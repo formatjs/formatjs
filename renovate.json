@@ -34,6 +34,12 @@
       "matchPackageNames": ["napi", "napi-derive"]
     },
     {
+      "description": "Group PyO3 and pythonize updates",
+      "groupName": "PyO3",
+      "matchManagers": ["cargo"],
+      "matchPackageNames": ["pyo3", "pythonize"]
+    },
+    {
       "description": "Keep Ruff parser, AST, and text ranges on the same revision",
       "groupName": "Ruff",
       "matchManagers": ["cargo"],
