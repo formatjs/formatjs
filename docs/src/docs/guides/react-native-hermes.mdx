@@ -1,9 +1,64 @@
 For React Native apps using Hermes, we recommend the native Hermes Intl SDK.
 
-[Install the SDK](/docs/guides/hermes-intl) for twelve Rust-backed Intl APIs.
-Install it before application JavaScript runs, then use `react-intl` normally.
-The [Android example](https://github.com/formatjs/hermes-intl) shows the native
-integration and tests rendered output.
+## Native Hermes SDK (recommended)
+
+For React Native 0.76+ apps using New Architecture and Hermes, install the
+autolinked wrapper packages for twelve Rust-backed Intl APIs and optional
+Rust-backed `Temporal`:
+
+<Tabs
+groupId="npm"
+defaultValue="npm"
+values={[
+{label: 'npm', value: 'npm'},
+{label: 'yarn', value: 'yarn'},
+{label: 'pnpm', value: 'pnpm'},
+]}>
+<TabItem value="npm">
+
+```sh
+npm install @formatjs/react-native-hermes-intl @formatjs/react-native-hermes-temporal
+cd ios && pod install
+```
+
+</TabItem>
+<TabItem value="yarn">
+
+```sh
+yarn add @formatjs/react-native-hermes-intl @formatjs/react-native-hermes-temporal
+cd ios && pod install
+```
+
+</TabItem>
+<TabItem value="pnpm">
+
+```sh
+pnpm add @formatjs/react-native-hermes-intl @formatjs/react-native-hermes-temporal
+cd ios && pod install
+```
+
+</TabItem>
+</Tabs>
+
+Omit `@formatjs/react-native-hermes-temporal` if you only need `Intl`. Import
+Intl first, then Temporal, at the top of your app entry point (`index.js` /
+`index.ts`) before application code or `react-intl`:
+
+```ts
+import '@formatjs/react-native-hermes-intl'
+import '@formatjs/react-native-hermes-temporal'
+```
+
+Gradle and CocoaPods automatically download, SHA-256 verify, and cache the
+matching prebuilt SDK archive for the active platform. The Temporal wrapper
+reads the device's current IANA timezone automatically (`CFTimeZoneCopySystem`
+on iOS/macOS, `persist.sys.timezone` on Android) and installs
+`globalThis.Temporal` and `Date.prototype.toTemporalInstant`.
+
+See the [Hermes Intl SDK guide](/docs/guides/hermes-intl) for custom locale
+subsets, `FORMATJS_HERMES_SDK` overrides, and direct CMake integration. The
+[Android example](https://github.com/formatjs/hermes-intl) shows native
+integration and rendered-output tests.
 
 The remaining sections cover TypeScript polyfills as a fallback when you cannot
 add native code or rebuild your app.
@@ -24,6 +79,7 @@ Hermes includes built-in support for some Intl APIs but not all. The following t
 | `Intl.DurationFormat`      | No              | `@formatjs/intl-durationformat`                         |
 | `Intl.Segmenter`           | No              | `@formatjs/intl-segmenter`                              |
 | `Intl.getCanonicalLocales` | Yes             | `@formatjs/intl-getcanonicallocales` (for older Hermes) |
+| `Temporal`                 | No              | `@formatjs/temporal`                                    |
 
 <Admonition type="info" title="Check your Hermes version">
   Hermes Intl support evolves between versions. Use the `shouldPolyfill`
@@ -31,7 +87,7 @@ Hermes includes built-in support for some Intl APIs but not all. The following t
   needed.
 </Admonition>
 
-## Installation
+## Polyfill installation
 
 Install only the polyfills your app requires:
 
