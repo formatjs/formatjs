@@ -119,6 +119,7 @@
     "packages/react-intl/server.ts",
     // React Native Codegen TurboModule spec loaded via package.json#codegenConfig.
     "packages/react-native-hermes-intl/src/NativeFormatjsHermesIntl.ts",
+    "packages/react-native-hermes-temporal/src/NativeFormatjsHermesTemporal.ts",
     "packages/svelte-intl/index.ts",
     "packages/ts-transformer/index.ts",
     "packages/ts-transformer/ts-jest-integration.ts",

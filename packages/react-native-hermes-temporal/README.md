@@ -1,0 +1,44 @@
+# @formatjs/react-native-hermes-temporal
+
+Drop-in native Rust-backed `Temporal` for React Native Hermes (New Architecture).
+
+Installs `globalThis.Temporal` and `Date.prototype.toTemporalInstant` backed by FormatJS Rust crates via a C++ TurboModule, with compiled IANA timezone and calendar data and live device timezone lookup (`CFTimeZoneCopySystem` on iOS/macOS, `persist.sys.timezone` on Android).
+
+## Requirements
+
+- React Native 0.76+ with New Architecture and Hermes enabled
+- Android minSdk 24 (`arm64-v8a`, `x86_64`)
+- iOS 15.1+ (`arm64` device, `arm64`/`x86_64` simulator)
+
+## Install
+
+```sh
+npm install @formatjs/react-native-hermes-intl @formatjs/react-native-hermes-temporal
+cd ios && pod install
+```
+
+Import once at the top of your app entry point (`index.js` / `index.ts`), with `react-native-hermes-intl` first so `Temporal.*.toLocaleString()`, `Intl.DateTimeFormat`, and `Intl.DurationFormat` share the native Rust locale bridge:
+
+```ts
+import '@formatjs/react-native-hermes-intl'
+import '@formatjs/react-native-hermes-temporal'
+```
+
+You can also install `@formatjs/react-native-hermes-temporal` standalone if you do not need `@formatjs/react-native-hermes-intl`. On non-Hermes runtimes (web, JSC, V8, Jest), the import is a no-op.
+
+## How prebuilt SDK archives work
+
+During native builds, Gradle (`android/CMakeLists.txt`) and CocoaPods (`FormatjsHermesTemporal.podspec`) automatically download, SHA-256 verify against `checksums.txt`, and cache the matching `formatjs-hermes-intl_v<version>` release archive for the active platform.
+
+To use a local SDK build instead of downloading, set `FORMATJS_HERMES_SDK` to the extracted SDK directory:
+
+```sh
+FORMATJS_HERMES_SDK=/path/to/formatjs-intl-sdk pod install
+```
+
+Optional environment variables:
+
+- `FORMATJS_HERMES_SDK`: path to a local extracted SDK directory (skips download)
+- `FORMATJS_HERMES_SDK_VERSION`: override the release version from `package.json`
+- `FORMATJS_HERMES_SDK_CACHE`: override the local SDK cache directory
+- `FORMATJS_HERMES_SDK_BASE_URL`: override the release download base URL (for mirrors)

@@ -1,0 +1,57 @@
+{
+  "name": "@formatjs/react-native-hermes-temporal",
+  "version": "0.0.1",
+  "description": "Drop-in native Rust-backed Temporal for React Native Hermes",
+  "keywords": [
+    "ecma262",
+    "formatjs",
+    "hermes",
+    "react-native",
+    "temporal",
+    "turbomodule"
+  ],
+  "homepage": "https://formatjs.io/docs/guides/hermes-intl#temporal",
+  "bugs": "https://github.com/formatjs/formatjs/issues",
+  "license": "MIT",
+  "author": "Long Ho <holevietlong@gmail.com>",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/formatjs/formatjs.git",
+    "directory": "packages/react-native-hermes-temporal"
+  },
+  "main": "src/index.js",
+  "types": "src/index.d.ts",
+  "sideEffects": true,
+  "files": [
+    "FormatjsHermesTemporal.podspec",
+    "LICENSE.md",
+    "README.md",
+    "android/CMakeLists.txt",
+    "android/build.gradle",
+    "android/src",
+    "cpp",
+    "ios",
+    "react-native.config.js",
+    "scripts/ensure-sdk.mjs",
+    "src"
+  ],
+  "formatjs": {
+    "sdkVersion": "2.0.2"
+  },
+  "codegenConfig": {
+    "name": "FormatjsHermesTemporalSpec",
+    "type": "modules",
+    "jsSrcsDir": "src",
+    "android": {
+      "javaPackageName": "io.formatjs.hermestemporal"
+    },
+    "ios": {
+      "modulesProvider": {
+        "NativeFormatjsHermesTemporal": "FormatjsHermesTemporalProvider"
+      }
+    }
+  },
+  "peerDependencies": {
+    "react-native": ">=0.76.0"
+  }
+}
