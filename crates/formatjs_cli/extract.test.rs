@@ -232,7 +232,8 @@ const msg = defineMessage({
         None,
         false,
         false,
-        true, // follow links
+        true,  // follow links
+        false, // check
     )
     .unwrap();
 
@@ -631,7 +632,8 @@ const messages = defineMessages({
         None,
         false,
         false,
-        true, // follow links
+        true,  // follow links
+        false, // check
     )
     .unwrap();
 
@@ -704,7 +706,8 @@ const messages = defineMessages({
         None,
         false,
         false,
-        true, // follow links
+        true,  // follow links
+        false, // check
     )
     .unwrap();
 
@@ -768,7 +771,8 @@ const greeting = defineMessage({
         None,
         false,
         false,
-        true, // follow links
+        true,  // follow links
+        false, // check
     )
     .unwrap();
 
@@ -825,6 +829,7 @@ export const messages = defineMessages({
         false,
         false,
         true,
+        false, // check
     )
     .unwrap();
 
@@ -865,6 +870,7 @@ intl.formatMessage({
         false,
         false,
         true,
+        false, // check
     )
     .unwrap();
 
@@ -909,6 +915,7 @@ const greeting = defineMessage({
         false,
         false,
         true,
+        false, // check
     )
     .unwrap();
 
@@ -931,6 +938,7 @@ const greeting = defineMessage({
         false,
         false,
         true,
+        false, // check
     )
     .unwrap();
 
@@ -970,7 +978,8 @@ const msg = defineMessage({
         None,
         false,
         false,
-        true, // follow links
+        true,  // follow links
+        false, // check
     )
     .unwrap();
 
@@ -990,7 +999,8 @@ const msg = defineMessage({
         None,
         false,
         false,
-        true, // follow links
+        true,  // follow links
+        false, // check
     )
     .unwrap();
 
@@ -1051,7 +1061,8 @@ const messages = defineMessages({
         None,
         false,
         false,
-        true, // follow links
+        true,  // follow links
+        false, // check
     )
     .unwrap();
 
@@ -1110,7 +1121,8 @@ const msg = defineMessage({
         None,
         false,
         false,
-        true, // follow links
+        true,  // follow links
+        false, // check
     )
     .unwrap();
 
@@ -1130,7 +1142,8 @@ const msg = defineMessage({
         None,
         false,
         false,
-        true, // follow links
+        true,  // follow links
+        false, // check
     )
     .unwrap();
 
@@ -1150,7 +1163,8 @@ const msg = defineMessage({
         None,
         false,
         false,
-        true, // follow links
+        true,  // follow links
+        false, // check
     )
     .unwrap();
 
@@ -1233,7 +1247,8 @@ const messages = defineMessages({
         None,
         false,
         false,
-        true, // follow links
+        true,  // follow links
+        false, // check
     )
     .unwrap();
 
@@ -1300,7 +1315,8 @@ const msg = defineMessage({
         None,
         false,
         false,
-        true, // follow links
+        true,  // follow links
+        false, // check
     )
     .unwrap();
 
@@ -1319,7 +1335,8 @@ const msg = defineMessage({
         None,
         false,
         false,
-        true, // follow links
+        true,  // follow links
+        false, // check
     )
     .unwrap();
 
@@ -1380,7 +1397,8 @@ const messages = defineMessages({
         None,
         false,
         false,
-        true, // follow links
+        true,  // follow links
+        false, // check
     )
     .unwrap();
 
@@ -1443,7 +1461,8 @@ const msg = defineMessage({
         None,
         false,
         false,
-        true, // follow links
+        true,  // follow links
+        false, // check
     )
     .unwrap();
 
@@ -1492,7 +1511,8 @@ const msg = defineMessage({
         None,
         false,
         false,
-        true, // follow links
+        true,  // follow links
+        false, // check
     )
     .unwrap();
 
@@ -1540,7 +1560,8 @@ const msg = defineMessage({
         None,
         false,
         false,
-        true, // follow links
+        true,  // follow links
+        false, // check
     )
     .unwrap();
 
@@ -1604,7 +1625,8 @@ const msg = defineMessage({
         None,
         false,
         false,
-        true, // follow links
+        true,  // follow links
+        false, // check
     )
     .unwrap();
 
@@ -1653,7 +1675,8 @@ const msg = defineMessage({
         None,
         false,
         false,
-        true, // follow links
+        true,  // follow links
+        false, // check
     )
     .unwrap();
 
@@ -1716,7 +1739,8 @@ function MyComponent() {
         None,
         false,
         false,
-        true, // follow links
+        true,  // follow links
+        false, // check
     )
     .unwrap();
 
@@ -1762,7 +1786,8 @@ const msg = defineMessage({
         None,
         false,
         false,
-        true, // follow links
+        true,  // follow links
+        false, // check
     )
     .unwrap();
 
@@ -1782,7 +1807,8 @@ const msg = defineMessage({
         None,
         false,
         false,
-        true, // follow links
+        true,  // follow links
+        false, // check
     )
     .unwrap();
 
@@ -1854,7 +1880,8 @@ const msg = defineMessage({
         None,
         false,
         false,
-        true, // follow links
+        true,  // follow links
+        false, // check
     );
 
     // Should succeed despite one file failing
@@ -1916,6 +1943,7 @@ fn test_extract_read_errors_preserve_catalog() {
                 false,
                 false,
                 true,
+                false, // check
             )
             .expect_err("Input read errors must fail extraction even without --throws");
 
@@ -1977,7 +2005,8 @@ const msg = defineMessage({
         None,
         false,
         false,
-        true, // follow links
+        true,  // follow links
+        false, // check
     );
 
     // Should fail because of the invalid file
@@ -2008,6 +2037,7 @@ fn test_extract_with_throws_true_fails_on_missing_input() {
         false,
         false,
         true,
+        false, // check
     )
     .unwrap_err();
 
@@ -2041,6 +2071,7 @@ fn test_extract_in_file_with_throws_true_fails_on_missing_input() {
         false,
         false,
         true,
+        false, // check
     )
     .unwrap_err();
 

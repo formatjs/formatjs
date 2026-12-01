@@ -159,6 +159,7 @@ pub fn extract(
     preserve_whitespace: bool,
     flatten: bool,
     follow_links: bool,
+    check: bool,
 ) -> Result<()> {
     let output = extract_to_string(
         files,
@@ -175,6 +176,11 @@ pub fn extract(
         flatten,
         follow_links,
     )?;
+
+    if check {
+        let out_f = out_file.context("--check requires --out-file to compare against")?;
+        return check_out_file(out_f, &output);
+    }
 
     if let Some(out_f) = out_file {
         // Create parent directories if they don't exist
@@ -195,6 +201,38 @@ pub fn extract(
     }
 
     Ok(())
+}
+
+/// Compare the extraction result with the file already on disk without touching it.
+///
+/// The extract command writes the serialized catalog followed by a newline, so the comparison uses the same
+/// representation. A missing catalog is reported as stale rather than as an I/O error, because that is the
+/// common case when extraction was never run.
+fn check_out_file(out_file: &Path, output: &str) -> Result<()> {
+    let expected = output.to_string() + "\n";
+    let existing = match fs::read_to_string(out_file) {
+        Ok(existing) => Some(existing),
+        Err(error) if error.kind() == io::ErrorKind::NotFound => None,
+        Err(error) => {
+            return Err(error)
+                .with_context(|| format!("Failed to read output from {}", out_file.display()));
+        }
+    };
+
+    if existing.as_deref() == Some(expected.as_str()) {
+        return Ok(());
+    }
+
+    let reason = if existing.is_none() {
+        "the file does not exist"
+    } else {
+        "the extracted messages differ from the file contents"
+    };
+    anyhow::bail!(
+        "{} is not up to date: {}. Re-run the extraction without --check to update it.",
+        out_file.display(),
+        reason
+    )
 }
 
 #[allow(clippy::too_many_arguments)]

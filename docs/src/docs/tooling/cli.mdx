@@ -455,6 +455,22 @@ becomes
 The goal is to provide as many full sentences as possible since fragmented
 sentences are not translator-friendly.
 
+### `--check`
+
+Check whether the file passed to `--out-file` is up to date instead of writing
+it. The file is left untouched, so this is safe to run against a working tree
+with uncommitted changes, e.g. in CI or a pre-commit hook:
+
+```sh
+formatjs extract "src/**/*.{ts,tsx}" --out-file lang/en.json --check
+```
+
+The command exits with a non-zero status and reports the catalog that needs
+updating when the catalog is missing or when extraction would change it. It
+requires `--out-file` and keeps every other `--out-file` option, such as
+`--ignore` and `--flatten`, in effect. Pair it with `formatjs verify
+--missing-keys` to also catch locales that do not have the new message yet.
+
 ## Verification
 
 Verify translation files to make sure keys are translated and messages are structurally compatible with source locale.

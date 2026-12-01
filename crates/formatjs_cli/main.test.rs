@@ -97,3 +97,100 @@ fn android_resources_verify_cli_uses_resource_directory_locales() {
     assert!(!output.status.success());
     assert!(String::from_utf8_lossy(&output.stderr).contains("Incompatible argument 1"));
 }
+
+#[test]
+fn extract_check_reports_stale_and_missing_catalogs_without_writing() {
+    let directory = tempfile::tempdir().unwrap();
+    let source = directory.path().join("src/index.tsx");
+    let catalog = directory.path().join("lang/en.json");
+    std::fs::create_dir_all(source.parent().unwrap()).unwrap();
+    std::fs::write(
+        &source,
+        "defineMessage({id: 'greeting', defaultMessage: 'Hello'});",
+    )
+    .unwrap();
+
+    let run_check = || {
+        std::process::Command::new(std::env::var("FORMATJS_TEST_CLI").unwrap())
+            .arg("extract")
+            .arg(&source)
+            .args([
+                "--id-interpolation-pattern",
+                "[sha512:contenthash:base64:6]",
+            ])
+            .arg("--out-file")
+            .arg(&catalog)
+            .arg("--check")
+            .output()
+            .unwrap()
+    };
+
+    // Missing catalog: reported as stale, and --check must not create the file.
+    let output = run_check();
+    assert!(!output.status.success());
+    assert!(
+        String::from_utf8_lossy(&output.stderr).contains("does not exist"),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    assert!(!catalog.exists());
+
+    // Write the catalog with a regular extraction, then --check must succeed and leave it byte-identical.
+    let written = std::process::Command::new(std::env::var("FORMATJS_TEST_CLI").unwrap())
+        .arg("extract")
+        .arg(&source)
+        .args([
+            "--id-interpolation-pattern",
+            "[sha512:contenthash:base64:6]",
+        ])
+        .arg("--out-file")
+        .arg(&catalog)
+        .output()
+        .unwrap();
+    assert!(
+        written.status.success(),
+        "{}",
+        String::from_utf8_lossy(&written.stderr)
+    );
+    let up_to_date = std::fs::read(&catalog).unwrap();
+
+    let output = run_check();
+    assert!(
+        output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    assert_eq!(std::fs::read(&catalog).unwrap(), up_to_date);
+
+    // Adding a message makes the catalog stale, and --check still must not rewrite it.
+    std::fs::write(
+        &source,
+        "defineMessage({id: 'greeting', defaultMessage: 'Hello'});\n\
+         defineMessage({id: 'farewell', defaultMessage: 'Bye'});",
+    )
+    .unwrap();
+    let output = run_check();
+    assert!(!output.status.success());
+    assert!(
+        String::from_utf8_lossy(&output.stderr).contains("is not up to date"),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    assert_eq!(std::fs::read(&catalog).unwrap(), up_to_date);
+
+    // Regenerating brings it back in sync.
+    let rewritten = std::process::Command::new(std::env::var("FORMATJS_TEST_CLI").unwrap())
+        .arg("extract")
+        .arg(&source)
+        .args([
+            "--id-interpolation-pattern",
+            "[sha512:contenthash:base64:6]",
+        ])
+        .arg("--out-file")
+        .arg(&catalog)
+        .output()
+        .unwrap();
+    assert!(rewritten.status.success());
+    assert!(run_check().status.success());
+    assert_ne!(std::fs::read(&catalog).unwrap(), up_to_date);
+}

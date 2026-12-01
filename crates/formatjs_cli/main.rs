@@ -160,6 +160,11 @@ enum Commands {
         /// Use --no-follow-links to disable.
         #[arg(long, default_value_t = true, action = clap::ArgAction::Set)]
         follow_links: bool,
+
+        /// Check whether the file given by --out-file is up to date instead of writing it.
+        /// Exits with a non-zero status and leaves the file untouched when extraction would change it.
+        #[arg(long, requires = "out_file")]
+        check: bool,
     },
 
     /// Compile extracted translation files into react-intl consumable JSON.
@@ -293,6 +298,7 @@ fn main() -> Result<()> {
             preserve_whitespace,
             flatten,
             follow_links,
+            check,
         } => {
             extract::extract(
                 files,
@@ -309,6 +315,7 @@ fn main() -> Result<()> {
                 *preserve_whitespace,
                 *flatten,
                 *follow_links,
+                *check,
             )?;
         }
         Commands::Compile {
