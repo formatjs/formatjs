@@ -228,7 +228,7 @@ the crate is not published to crates.io.
 
 **176 unit tests.** Integration tests via `packages/cli/integration-tests/` ensure 100% conformance with the TypeScript CLI (60/60 tests passing).
 
-The CLI and its N-API bindings require Rust 1.97 for OXC 0.153.
+The CLI and its N-API bindings require Rust 1.98 for ruff v0.17.6.
 
 ### `formatjs_cli_napi`
 

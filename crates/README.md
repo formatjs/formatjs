@@ -22,7 +22,7 @@ all inputs and runs its pinned Python toolchain; no separate preparation command
 is needed. DateTimeFormat extracts compressed records only with `compiled_data`.
 
 The workflow exports release sources with `git archive`, overlays the Bazel
-package sources, then runs Cargo 1.97+ from that writable checkout. Keeping the
+package sources, then runs Cargo 1.98+ from that writable checkout. Keeping the
 full Cargo workspace preserves its checked-in lockfile. Cargo handles dependency
 order for selected Intl packages.
 
