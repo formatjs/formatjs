@@ -1,0 +1,17 @@
+# gazelle:ignore
+load("@aspect_rules_js//js:defs.bzl", "js_test")
+
+js_test(
+    name = "package_test",
+    args = [
+        "--test",
+        "$(rootpath tests/package.test.mjs)",
+    ],
+    data = [
+        "package.json",
+        "scripts/ensure-sdk.mjs",
+        "src/index.js",
+        "tests/package.test.mjs",
+    ],
+    entry_point = "tests/package.test.mjs",
+)

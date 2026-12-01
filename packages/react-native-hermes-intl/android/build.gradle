@@ -1,0 +1,31 @@
+// Generates FormatjsHermesIntlSpec codegen headers for the C++ TurboModule
+// (android/CMakeLists.txt is included by React Native Android autolinking).
+apply plugin: "com.android.library"
+apply plugin: "com.facebook.react"
+
+def getExtOrDefault(name, fallback) {
+  return rootProject.ext.has(name) ? rootProject.ext.get(name) : fallback
+}
+
+android {
+  namespace "io.formatjs.hermesintl"
+  compileSdkVersion getExtOrDefault("compileSdkVersion", 36)
+  defaultConfig {
+    minSdkVersion getExtOrDefault("minSdkVersion", 24)
+  }
+}
+
+repositories {
+  google()
+  mavenCentral()
+}
+
+dependencies {
+  implementation "com.facebook.react:react-android"
+}
+
+react {
+  jsRootDir = file("../src/")
+  libraryName = "FormatjsHermesIntlSpec"
+  codegenJavaPackageName = "io.formatjs.hermesintl"
+}
