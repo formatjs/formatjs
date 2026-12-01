@@ -10,6 +10,14 @@ ts_binary(
 )
 
 ts_binary(
+    name = "compiled_timezones",
+    entry_point = "compiled_timezones.ts",
+    tsconfig_types = ["node"],
+    visibility = ["//crates/intl_datetimeformat:__pkg__"],
+    deps = [":scripts"],
+)
+
+ts_binary(
     name = "locales",
     entry_point = "locales.ts",
     tsconfig_types = ["node"],
@@ -28,6 +36,7 @@ ts_binary(
 formatjs_library(
     name = "scripts",
     srcs = [
+        "compiled_timezones.ts",
         "data.ts",
         "locales.ts",
         "timezones.ts",
@@ -42,5 +51,6 @@ formatjs_library(
         "//:node_modules/@types/minimist",
         "//:node_modules/@types/node",
         "//:node_modules/minimist",
+        "//packages/ecma402-abstract/types",
     ],
 )

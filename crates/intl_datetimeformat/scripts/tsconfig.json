@@ -6,5 +6,10 @@
     },
     "types": ["node"]
   },
-  "extends": "../../../tsconfig.json"
+  "extends": "../../../tsconfig.json",
+  "references": [
+    {
+      "path": "../../../packages/ecma402-abstract/types/tsconfig.json"
+    }
+  ]
 }
