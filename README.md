@@ -24,7 +24,7 @@ and distributed through npm.
 | JavaScript / TypeScript | npm             | React, Vue, Svelte, message formatting, Intl polyfills, build tools |
 | Rust                    | crates.io       | Message runtime, parsers, Intl cores                                |
 | Python                  | PyPI            | Rust-backed message runtime and parser bindings                     |
-| Hermes / React Native   | GitHub Releases | Native SDK with Rust libraries and C++/JSI installers               |
+| Hermes / React Native   | npm & GitHub Releases | Autolinked RN packages (`@formatjs/react-native-hermes-intl`, `@formatjs/react-native-hermes-temporal`) and native SDK |
 
 ### Intl APIs: npm and Rust
 
@@ -47,6 +47,7 @@ proposal ponyfill; the other rows implement standardized Intl APIs.
 | RelativeTimeFormat  | [`@formatjs/intl-relativetimeformat`](https://www.npmjs.com/package/@formatjs/intl-relativetimeformat)   | [`formatjs_intl_relativetimeformat`](https://crates.io/crates/formatjs_intl_relativetimeformat)   |
 | Segmenter           | [`@formatjs/intl-segmenter`](https://www.npmjs.com/package/@formatjs/intl-segmenter)                     | [`formatjs_intl_segmenter`](https://crates.io/crates/formatjs_intl_segmenter)                     |
 | supportedValuesOf   | [`@formatjs/intl-supportedvaluesof`](https://www.npmjs.com/package/@formatjs/intl-supportedvaluesof)     | [`formatjs_intl_supportedvaluesof`](https://crates.io/crates/formatjs_intl_supportedvaluesof)     |
+| Temporal            | [`@formatjs/temporal`](https://www.npmjs.com/package/@formatjs/temporal)                                 | [`formatjs_temporal`](https://crates.io/crates/formatjs_temporal)                                 |
 
 DateTimeFormat calendar add-ons are npm packages named
 `@formatjs/intl-datetimeformat-calendar-*`; see [calendar installation](https://formatjs.github.io/docs/polyfills/intl-datetimeformat/).
@@ -94,13 +95,22 @@ Standalone CLI binaries are also available in
 Install with `python -m pip install <package>`. These wheels bind the Rust
 implementations; see the [Python package READMEs](python/).
 
-### Native Hermes SDK (GitHub Releases)
+### Native Hermes SDK (npm & GitHub Releases)
 
+For React Native 0.76+ apps using New Architecture and Hermes, install the
+autolinked wrapper packages
+[`@formatjs/react-native-hermes-intl`](https://www.npmjs.com/package/@formatjs/react-native-hermes-intl)
+and optionally
+[`@formatjs/react-native-hermes-temporal`](https://www.npmjs.com/package/@formatjs/react-native-hermes-temporal).
+Gradle and CocoaPods automatically download, SHA-256 verify, and cache the
+matching prebuilt SDK archive.
+
+For direct native integration,
 [SDK releases](https://github.com/formatjs/formatjs/releases?q=formatjs-hermes-intl)
 ship prebuilt Rust libraries, public headers, C++/JSI adapters, JS installers,
-and checksums for Android, iOS/simulator, macOS, and Linux. Integrate the SDK into
-your native app, then install standard Intl APIs into its Hermes runtime.
-See [installation and supported targets](https://formatjs.github.io/docs/guides/hermes-intl/).
+and checksums for Android, iOS/simulator, macOS, and Linux, covering twelve
+standard Intl APIs and `Temporal`. See
+[installation and supported targets](https://formatjs.github.io/docs/guides/hermes-intl/).
 
 ## Big Thanks
 

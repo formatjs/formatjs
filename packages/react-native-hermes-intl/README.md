@@ -25,6 +25,20 @@ import '@formatjs/react-native-hermes-intl'
 
 On non-Hermes runtimes (web, JSC, V8, Jest), the import is a no-op.
 
+## Using with Temporal
+
+To also install Rust-backed `Temporal` (`globalThis.Temporal` and `Date.prototype.toTemporalInstant`), install `@formatjs/react-native-hermes-temporal` alongside this package and import Intl first:
+
+```sh
+npm install @formatjs/react-native-hermes-intl @formatjs/react-native-hermes-temporal
+cd ios && pod install
+```
+
+```ts
+import '@formatjs/react-native-hermes-intl'
+import '@formatjs/react-native-hermes-temporal'
+```
+
 ## How prebuilt SDK archives work
 
 During native builds, Gradle (`android/CMakeLists.txt`) and CocoaPods (`FormatjsHermesIntl.podspec`) automatically download, SHA-256 verify against `checksums.txt`, and cache the matching `formatjs-hermes-intl_v<version>` release archive for the active platform.

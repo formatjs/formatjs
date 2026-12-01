@@ -9,6 +9,11 @@ Use the TypeScript implementation on Node.js, in browsers, or on Hermes.
 npm install @formatjs/temporal
 ```
 
+For React Native 0.76+ apps on Hermes (New Architecture), use the autolinked
+Rust-backed `@formatjs/react-native-hermes-temporal` wrapper alongside
+`@formatjs/react-native-hermes-intl` instead; see the
+[Hermes Intl and Temporal guide](https://formatjs.github.io/docs/guides/hermes-intl#temporal).
+
 Import the namespace without changing globals:
 
 ```ts
