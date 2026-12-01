@@ -30,8 +30,11 @@ React Intl requires **Node.js 16 or later**, which includes full internationaliz
 
 ## React Native
 
-For Hermes apps, we recommend the native [Hermes Intl SDK](/docs/guides/hermes-intl).
-Install it before importing `react-intl`. Use the
+For Hermes apps, we recommend the native [Hermes Intl SDK](/docs/guides/hermes-intl)
+(drop-in `@formatjs/react-native-hermes-intl` and optional
+`@formatjs/react-native-hermes-temporal` packages for React Native 0.76+ with
+New Architecture). Import them at the top of your entry point before
+`react-intl`. Use the
 [TypeScript polyfill fallback](/docs/guides/react-native-hermes) if you cannot add
 native code or rebuild your app.
 
