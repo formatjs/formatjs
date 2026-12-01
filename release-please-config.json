@@ -449,6 +449,18 @@
       "prerelease-type": "rc.0",
       "prerelease": false
     },
+    "packages/react-native-hermes-intl": {
+      "component": "@formatjs/react-native-hermes-intl",
+      "extra-files": [
+        "package.json",
+        {
+          "type": "generic",
+          "path": "BUILD.bazel"
+        }
+      ],
+      "package-name": "@formatjs/react-native-hermes-intl",
+      "version-file": "BUILD.bazel"
+    },
     "packages/svelte-intl": {
       "component": "@formatjs/svelte-intl",
       "extra-files": [
