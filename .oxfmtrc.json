@@ -20,7 +20,9 @@
     "package.json",
     "packages/*/CHANGELOG.md",
     "packages/cli-lib/tests/extract/typescript/err.tsx",
+    "packages/cli/integration-tests/extract/optionalChaining/actual.tsx",
     "packages/cli/integration-tests/extract/typescript/err.tsx",
+    "packages/ts-transformer/tests/fixtures/optionalChaining.tsx",
     "target"
   ]
 }
