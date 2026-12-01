@@ -59,6 +59,12 @@ fn json_to_parser_options(options_json: &Value) -> ParserOptions {
         {
             options.requires_other_clause = requires_other_clause;
         }
+        if let Some(requires_other_select_clause) = obj
+            .get("requiresOtherSelectClause")
+            .and_then(|v| v.as_bool())
+        {
+            options.requires_other_select_clause = Some(requires_other_select_clause);
+        }
         if let Some(should_parse_skeletons) =
             obj.get("shouldParseSkeletons").and_then(|v| v.as_bool())
         {

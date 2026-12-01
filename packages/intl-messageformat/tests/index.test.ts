@@ -565,6 +565,34 @@ describe('IntlMessageFormat', function () {
         })
       }).not.toThrow()
     })
+
+    it('should not throw when requiresOtherSelectClause is false', function () {
+      const mf = new IntlMessageFormat(msg, 'en', undefined, {
+        requiresOtherSelectClause: false,
+      })
+      expect(mf.format({variable: 'b'})).toBe('B')
+    })
+
+    it('should throw when requiresOtherSelectClause is true and requiresOtherClause is false', function () {
+      expect(() => {
+        new IntlMessageFormat(msg, 'en', undefined, {
+          requiresOtherClause: false,
+          requiresOtherSelectClause: true,
+        })
+      }).toThrow(/MISSING_OTHER_CLAUSE/)
+    })
+  })
+
+  describe('plural message without other clause', function () {
+    const msg = '{count, plural, one {# item}}'
+
+    it('should still throw when only requiresOtherSelectClause is false', function () {
+      expect(() => {
+        new IntlMessageFormat(msg, 'en', undefined, {
+          requiresOtherSelectClause: false,
+        })
+      }).toThrow(/MISSING_OTHER_CLAUSE/)
+    })
   })
 
   describe('selectordinal arguments', function () {

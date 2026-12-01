@@ -53,7 +53,12 @@ pub struct ParserOptions {
     pub ignore_tag: bool,
 
     /// Should `select`, `selectordinal`, and `plural` arguments always include the `other` case clause.
+    /// For `select` arguments, `requires_other_select_clause` takes precedence when it is set.
     pub requires_other_clause: bool,
+
+    /// Should `select` arguments always include the `other` case clause.
+    /// `None` defaults to `requires_other_clause`.
+    pub requires_other_select_clause: Option<bool>,
 
     /// Whether to parse number/datetime skeleton into Intl.NumberFormatOptions
     /// and Intl.DateTimeFormatOptions, respectively.
@@ -316,8 +321,10 @@ pub struct Parser<'a> {
     locale: Option<Locale>,
     /// Whether to ignore HTML/XML tags
     ignore_tag: bool,
-    /// Whether to require 'other' clause in select/plural
+    /// Whether to require 'other' clause in plural/selectordinal
     requires_other_clause: bool,
+    /// Whether to require 'other' clause in select
+    requires_other_select_clause: bool,
     /// Whether to parse skeletons into options
     should_parse_skeletons: bool,
     /// Whether to capture location information
@@ -339,6 +346,9 @@ impl<'a> Parser<'a> {
             locale: options.locale,
             ignore_tag: options.ignore_tag,
             requires_other_clause: options.requires_other_clause,
+            requires_other_select_clause: options
+                .requires_other_select_clause
+                .unwrap_or(options.requires_other_clause),
             should_parse_skeletons: options.should_parse_skeletons,
             capture_location: options.capture_location,
             capture_escapes: options.capture_escapes,
@@ -1650,7 +1660,13 @@ impl<'a> Parser<'a> {
             );
         }
 
-        if self.requires_other_clause && !has_other_clause {
+        let requires_other_clause = if parent_arg_type == ArgType::Select {
+            self.requires_other_select_clause
+        } else {
+            self.requires_other_clause
+        };
+
+        if requires_other_clause && !has_other_clause {
             let location = if self.capture_location {
                 create_location(self.clone_position(), self.clone_position())
             } else {

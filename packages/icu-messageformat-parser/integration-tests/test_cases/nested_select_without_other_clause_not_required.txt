@@ -1,0 +1,164 @@
+{count, plural, one {{gender, select, female {She has # item}}} other {{gender, select, female {She has # items}}}}
+---
+{
+  "requiresOtherClause": true,
+  "requiresOtherSelectClause": false
+}
+---
+{
+  "val": [
+    {
+      "type": 6,
+      "value": "count",
+      "options": {
+        "one": {
+          "value": [
+            {
+              "type": 5,
+              "value": "gender",
+              "options": {
+                "female": {
+                  "value": [
+                    {
+                      "type": 0,
+                      "value": "She has # item",
+                      "location": {
+                        "start": {
+                          "offset": 46,
+                          "line": 1,
+                          "column": 47
+                        },
+                        "end": {
+                          "offset": 60,
+                          "line": 1,
+                          "column": 61
+                        }
+                      }
+                    }
+                  ],
+                  "location": {
+                    "start": {
+                      "offset": 45,
+                      "line": 1,
+                      "column": 46
+                    },
+                    "end": {
+                      "offset": 61,
+                      "line": 1,
+                      "column": 62
+                    }
+                  }
+                }
+              },
+              "location": {
+                "start": {
+                  "offset": 21,
+                  "line": 1,
+                  "column": 22
+                },
+                "end": {
+                  "offset": 62,
+                  "line": 1,
+                  "column": 63
+                }
+              }
+            }
+          ],
+          "location": {
+            "start": {
+              "offset": 20,
+              "line": 1,
+              "column": 21
+            },
+            "end": {
+              "offset": 63,
+              "line": 1,
+              "column": 64
+            }
+          }
+        },
+        "other": {
+          "value": [
+            {
+              "type": 5,
+              "value": "gender",
+              "options": {
+                "female": {
+                  "value": [
+                    {
+                      "type": 0,
+                      "value": "She has # items",
+                      "location": {
+                        "start": {
+                          "offset": 96,
+                          "line": 1,
+                          "column": 97
+                        },
+                        "end": {
+                          "offset": 111,
+                          "line": 1,
+                          "column": 112
+                        }
+                      }
+                    }
+                  ],
+                  "location": {
+                    "start": {
+                      "offset": 95,
+                      "line": 1,
+                      "column": 96
+                    },
+                    "end": {
+                      "offset": 112,
+                      "line": 1,
+                      "column": 113
+                    }
+                  }
+                }
+              },
+              "location": {
+                "start": {
+                  "offset": 71,
+                  "line": 1,
+                  "column": 72
+                },
+                "end": {
+                  "offset": 113,
+                  "line": 1,
+                  "column": 114
+                }
+              }
+            }
+          ],
+          "location": {
+            "start": {
+              "offset": 70,
+              "line": 1,
+              "column": 71
+            },
+            "end": {
+              "offset": 114,
+              "line": 1,
+              "column": 115
+            }
+          }
+        }
+      },
+      "offset": 0,
+      "pluralType": "cardinal",
+      "location": {
+        "start": {
+          "offset": 0,
+          "line": 1,
+          "column": 1
+        },
+        "end": {
+          "offset": 115,
+          "line": 1,
+          "column": 116
+        }
+      }
+    }
+  ],
+  "err": null
+}

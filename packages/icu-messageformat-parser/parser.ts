@@ -50,9 +50,15 @@ export interface ParserOptions {
   ignoreTag?: boolean
   /**
    * Should `select`, `selectordinal`, and `plural` arguments always include
-   * the `other` case clause.
+   * the `other` case clause. For `select` arguments,
+   * `requiresOtherSelectClause` takes precedence when it is set.
    */
   requiresOtherClause?: boolean
+  /**
+   * Should `select` arguments always include the `other` case clause.
+   * Defaults to `requiresOtherClause`.
+   */
+  requiresOtherSelectClause?: boolean
   /**
    * Whether to parse number/datetime skeleton
    * into Intl.NumberFormatOptions and Intl.DateTimeFormatOptions, respectively.
@@ -203,6 +209,7 @@ export class Parser {
 
   private ignoreTag: boolean
   private requiresOtherClause: boolean
+  private requiresOtherSelectClause: boolean
   private shouldParseSkeletons?: boolean
   private captureEscapes: boolean
 
@@ -212,6 +219,10 @@ export class Parser {
     this.ignoreTag = !!options.ignoreTag
     this.locale = options.locale
     this.requiresOtherClause = !!options.requiresOtherClause
+    this.requiresOtherSelectClause =
+      options.requiresOtherSelectClause === undefined
+        ? this.requiresOtherClause
+        : options.requiresOtherSelectClause
     this.shouldParseSkeletons = !!options.shouldParseSkeletons
     this.captureEscapes = !!options.captureEscapes
   }
@@ -1106,7 +1117,12 @@ export class Parser {
       )
     }
 
-    if (this.requiresOtherClause && !hasOtherClause) {
+    const requiresOtherClause =
+      parentArgType === 'select'
+        ? this.requiresOtherSelectClause
+        : this.requiresOtherClause
+
+    if (requiresOtherClause && !hasOtherClause) {
       return this.error(
         ErrorKind.MISSING_OTHER_CLAUSE,
         createLocation(this.clonePosition(), this.clonePosition())

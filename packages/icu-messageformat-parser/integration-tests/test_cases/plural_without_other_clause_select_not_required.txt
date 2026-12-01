@@ -1,0 +1,26 @@
+{count, plural, one {# item}}
+---
+{
+  "requiresOtherClause": true,
+  "requiresOtherSelectClause": false
+}
+---
+{
+  "val": null,
+  "err": {
+    "kind": 22,
+    "message": "{count, plural, one {# item}}",
+    "location": {
+      "start": {
+        "offset": 28,
+        "line": 1,
+        "column": 29
+      },
+      "end": {
+        "offset": 28,
+        "line": 1,
+        "column": 29
+      }
+    }
+  }
+}

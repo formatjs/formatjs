@@ -1,0 +1,110 @@
+{gender, select, female {She} male {He}} replied
+---
+{
+  "requiresOtherClause": true,
+  "requiresOtherSelectClause": false
+}
+---
+{
+  "val": [
+    {
+      "type": 5,
+      "value": "gender",
+      "options": {
+        "female": {
+          "value": [
+            {
+              "type": 0,
+              "value": "She",
+              "location": {
+                "start": {
+                  "offset": 25,
+                  "line": 1,
+                  "column": 26
+                },
+                "end": {
+                  "offset": 28,
+                  "line": 1,
+                  "column": 29
+                }
+              }
+            }
+          ],
+          "location": {
+            "start": {
+              "offset": 24,
+              "line": 1,
+              "column": 25
+            },
+            "end": {
+              "offset": 29,
+              "line": 1,
+              "column": 30
+            }
+          }
+        },
+        "male": {
+          "value": [
+            {
+              "type": 0,
+              "value": "He",
+              "location": {
+                "start": {
+                  "offset": 36,
+                  "line": 1,
+                  "column": 37
+                },
+                "end": {
+                  "offset": 38,
+                  "line": 1,
+                  "column": 39
+                }
+              }
+            }
+          ],
+          "location": {
+            "start": {
+              "offset": 35,
+              "line": 1,
+              "column": 36
+            },
+            "end": {
+              "offset": 39,
+              "line": 1,
+              "column": 40
+            }
+          }
+        }
+      },
+      "location": {
+        "start": {
+          "offset": 0,
+          "line": 1,
+          "column": 1
+        },
+        "end": {
+          "offset": 40,
+          "line": 1,
+          "column": 41
+        }
+      }
+    },
+    {
+      "type": 0,
+      "value": " replied",
+      "location": {
+        "start": {
+          "offset": 40,
+          "line": 1,
+          "column": 41
+        },
+        "end": {
+          "offset": 48,
+          "line": 1,
+          "column": 49
+        }
+      }
+    }
+  ],
+  "err": null
+}

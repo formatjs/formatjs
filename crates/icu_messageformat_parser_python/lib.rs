@@ -28,6 +28,7 @@ fn parse(
         ParserOptions {
             ignore_tag,
             requires_other_clause,
+            requires_other_select_clause: None,
             should_parse_skeletons,
             capture_location,
             capture_escapes,

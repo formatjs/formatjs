@@ -1,0 +1,26 @@
+{gender, select, female {She} male {He}} replied
+---
+{
+  "requiresOtherClause": false,
+  "requiresOtherSelectClause": true
+}
+---
+{
+  "val": null,
+  "err": {
+    "kind": 22,
+    "message": "{gender, select, female {She} male {He}} replied",
+    "location": {
+      "start": {
+        "offset": 39,
+        "line": 1,
+        "column": 40
+      },
+      "end": {
+        "offset": 39,
+        "line": 1,
+        "column": 40
+      }
+    }
+  }
+}
