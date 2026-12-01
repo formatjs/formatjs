@@ -11,8 +11,9 @@ headers. No Rust toolchain needed to consume an SDK.
 | `formatjs-hermes-intl-apple.tar.gz`   | iOS arm64, simulator arm64/x86_64, macOS arm64/x86_64 |
 
 Windows SDKs are not included. For drop-in autolinked React Native integration
-on Android and iOS, use `@formatjs/react-native-hermes-intl` instead of wiring
-these archives by hand.
+on Android and iOS, use `@formatjs/react-native-hermes-intl` (and
+`@formatjs/react-native-hermes-temporal` for Temporal) instead of wiring these
+archives by hand.
 
 ## Get the SDK
 

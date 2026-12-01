@@ -46,11 +46,12 @@ Pod::Spec.new do |s|
   }
 
   s.xcconfig = {
-    "OTHER_LDFLAGS[sdk=iphoneos*][arch=arm64]" => "$(inherited) \"#{sdk_path}/lib/aarch64-apple-ios/libformatjs_intl_hermes.a\" -lresolv",
-    "OTHER_LDFLAGS[sdk=iphonesimulator*][arch=arm64]" => "$(inherited) \"#{sdk_path}/lib/aarch64-apple-ios-sim/libformatjs_intl_hermes.a\" -lresolv",
-    "OTHER_LDFLAGS[sdk=iphonesimulator*][arch=x86_64]" => "$(inherited) \"#{sdk_path}/lib/x86_64-apple-ios/libformatjs_intl_hermes.a\" -lresolv",
-    "OTHER_LDFLAGS[sdk=macosx*][arch=arm64]" => "$(inherited) \"#{sdk_path}/lib/aarch64-apple-darwin/libformatjs_intl_hermes.a\" -lresolv",
-    "OTHER_LDFLAGS[sdk=macosx*][arch=x86_64]" => "$(inherited) \"#{sdk_path}/lib/x86_64-apple-darwin/libformatjs_intl_hermes.a\" -lresolv"
+    "FORMATJS_HERMES_INTL_LDFLAGS[sdk=iphoneos*][arch=arm64]" => "\"#{sdk_path}/lib/aarch64-apple-ios/libformatjs_intl_hermes.a\" -lresolv",
+    "FORMATJS_HERMES_INTL_LDFLAGS[sdk=iphonesimulator*][arch=arm64]" => "\"#{sdk_path}/lib/aarch64-apple-ios-sim/libformatjs_intl_hermes.a\" -lresolv",
+    "FORMATJS_HERMES_INTL_LDFLAGS[sdk=iphonesimulator*][arch=x86_64]" => "\"#{sdk_path}/lib/x86_64-apple-ios/libformatjs_intl_hermes.a\" -lresolv",
+    "FORMATJS_HERMES_INTL_LDFLAGS[sdk=macosx*][arch=arm64]" => "\"#{sdk_path}/lib/aarch64-apple-darwin/libformatjs_intl_hermes.a\" -lresolv",
+    "FORMATJS_HERMES_INTL_LDFLAGS[sdk=macosx*][arch=x86_64]" => "\"#{sdk_path}/lib/x86_64-apple-darwin/libformatjs_intl_hermes.a\" -lresolv",
+    "OTHER_LDFLAGS" => "$(inherited) $(FORMATJS_HERMES_INTL_LDFLAGS)"
   }
 
   install_modules_dependencies(s)

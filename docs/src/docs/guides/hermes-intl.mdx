@@ -99,8 +99,30 @@ then call `formatjs::installIntl(runtime, extensions)`.
 
 ## Temporal
 
-The SDK also supplies Rust-backed [Temporal](/docs/polyfills/temporal). Link its
-adapter alongside Intl, then install both before application scripts:
+The SDK also supplies Rust-backed [Temporal](/docs/polyfills/temporal).
+
+For React Native 0.76+ apps using New Architecture and Hermes, install the
+autolinked wrapper package alongside `@formatjs/react-native-hermes-intl`:
+
+```sh
+npm install @formatjs/react-native-hermes-intl @formatjs/react-native-hermes-temporal
+cd ios && pod install
+```
+
+Import Intl first, then Temporal, at the top of your entry point (`index.js` /
+`index.ts`) before application code:
+
+```ts
+import '@formatjs/react-native-hermes-intl'
+import '@formatjs/react-native-hermes-temporal'
+```
+
+The wrapper reads the device's current IANA timezone automatically
+(`CFTimeZoneCopySystem` on iOS/macOS and `persist.sys.timezone` on Android) and
+installs `globalThis.Temporal` and `Date.prototype.toTemporalInstant`.
+
+For direct CMake integration, link its adapter alongside Intl, then install both
+before application scripts:
 
 ```cmake
 formatjs_intl(appmodules)

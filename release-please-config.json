@@ -461,6 +461,18 @@
       "package-name": "@formatjs/react-native-hermes-intl",
       "version-file": "BUILD.bazel"
     },
+    "packages/react-native-hermes-temporal": {
+      "component": "@formatjs/react-native-hermes-temporal",
+      "extra-files": [
+        "package.json",
+        {
+          "type": "generic",
+          "path": "BUILD.bazel"
+        }
+      ],
+      "package-name": "@formatjs/react-native-hermes-temporal",
+      "version-file": "BUILD.bazel"
+    },
     "packages/svelte-intl": {
       "component": "@formatjs/svelte-intl",
       "extra-files": [
@@ -935,6 +947,11 @@
         {
           "type": "json",
           "path": "../../packages/react-native-hermes-intl/package.json",
+          "jsonpath": "$.formatjs.sdkVersion"
+        },
+        {
+          "type": "json",
+          "path": "../../packages/react-native-hermes-temporal/package.json",
           "jsonpath": "$.formatjs.sdkVersion"
         }
       ]
