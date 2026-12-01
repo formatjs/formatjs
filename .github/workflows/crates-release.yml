@@ -196,8 +196,8 @@ jobs:
       - name: Setup Cargo Toolchain
         if: ${{ steps.crates.outputs.has_crates == 'true' }}
         run: |
-          rustup toolchain install 1.97.0 --profile minimal
-          echo "RUSTUP_TOOLCHAIN=1.97.0" >> "$GITHUB_ENV"
+          rustup toolchain install 1.98.0 --profile minimal
+          echo "RUSTUP_TOOLCHAIN=1.98.0" >> "$GITHUB_ENV"
 
       - name: Validate Rust Crates
         if: ${{ steps.crates.outputs.has_crates == 'true' }}
