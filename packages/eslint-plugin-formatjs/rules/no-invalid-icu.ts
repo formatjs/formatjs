@@ -1,4 +1,10 @@
-import {parse} from '@formatjs/icu-messageformat-parser'
+import {
+  type MessageFormatElement,
+  isPluralElement,
+  isSelectElement,
+  isTagElement,
+  parse,
+} from '@formatjs/icu-messageformat-parser'
 import type {Node} from 'estree-jsx'
 import type {Rule} from 'eslint'
 import {
@@ -8,6 +14,75 @@ import {
 import {CORE_MESSAGES} from '#packages/eslint-plugin-formatjs/messages.js'
 
 export const name = 'no-invalid-icu'
+
+interface RequiresOtherClauseOptions {
+  select: boolean
+  plural: boolean
+  selectordinal: boolean
+}
+
+interface RuleOptions {
+  requiresOtherClause?: boolean | Partial<RequiresOtherClauseOptions>
+}
+
+function resolveRequiresOtherClause(
+  option: RuleOptions['requiresOtherClause']
+): RequiresOtherClauseOptions {
+  if (typeof option === 'boolean') {
+    return {
+      select: option,
+      plural: option,
+      selectordinal: option,
+    }
+  }
+  return {
+    select: option?.select ?? true,
+    plural: option?.plural ?? true,
+    selectordinal: option?.selectordinal ?? true,
+  }
+}
+
+function hasMissingOtherClause(
+  ast: MessageFormatElement[],
+  requiresOther: RequiresOtherClauseOptions
+): boolean {
+  for (const el of ast) {
+    if (isSelectElement(el)) {
+      if (
+        requiresOther.select &&
+        !Object.prototype.hasOwnProperty.call(el.options, 'other')
+      ) {
+        return true
+      }
+      for (const option of Object.values(el.options)) {
+        if (hasMissingOtherClause(option.value, requiresOther)) {
+          return true
+        }
+      }
+    } else if (isPluralElement(el)) {
+      const requires =
+        el.pluralType === 'ordinal'
+          ? requiresOther.selectordinal
+          : requiresOther.plural
+      if (
+        requires &&
+        !Object.prototype.hasOwnProperty.call(el.options, 'other')
+      ) {
+        return true
+      }
+      for (const option of Object.values(el.options)) {
+        if (hasMissingOtherClause(option.value, requiresOther)) {
+          return true
+        }
+      }
+    } else if (isTagElement(el)) {
+      if (hasMissingOtherClause(el.children, requiresOther)) {
+        return true
+      }
+    }
+  }
+  return false
+}
 
 function checkNode(context: Rule.RuleContext, node: Node) {
   const settings = getSettings(context)
@@ -30,6 +105,15 @@ function checkNode(context: Rule.RuleContext, node: Node) {
     return
   }
 
+  const ruleOptions = context.options[0] as RuleOptions | undefined
+  const requiresOther = resolveRequiresOtherClause(
+    ruleOptions?.requiresOtherClause
+  )
+  const requiresAllOther =
+    requiresOther.select && requiresOther.plural && requiresOther.selectordinal
+  const requiresAnyOther =
+    requiresOther.select || requiresOther.plural || requiresOther.selectordinal
+
   for (const [
     {
       message: {defaultMessage},
@@ -41,9 +125,23 @@ function checkNode(context: Rule.RuleContext, node: Node) {
     }
 
     try {
-      parse(defaultMessage, {
+      const ast = parse(defaultMessage, {
         ignoreTag: settings.ignoreTag,
+        requiresOtherClause: requiresAllOther,
       })
+      if (
+        !requiresAllOther &&
+        requiresAnyOther &&
+        hasMissingOtherClause(ast, requiresOther)
+      ) {
+        context.report({
+          node: messageNode,
+          messageId: 'parseError',
+          data: {
+            error: 'MISSING_OTHER_CLAUSE',
+          },
+        })
+      }
     } catch (e) {
       context.report({
         node: messageNode,
@@ -63,7 +161,28 @@ export const rule: Rule.RuleModule = {
       description: `Make sure ICU messages are formatted correctly with no bad select statements, plurals, etc.`,
     },
     fixable: 'code',
-    schema: [],
+    schema: [
+      {
+        type: 'object',
+        properties: {
+          requiresOtherClause: {
+            oneOf: [
+              {type: 'boolean'},
+              {
+                type: 'object',
+                properties: {
+                  select: {type: 'boolean'},
+                  plural: {type: 'boolean'},
+                  selectordinal: {type: 'boolean'},
+                },
+                additionalProperties: false,
+              },
+            ],
+          },
+        },
+        additionalProperties: false,
+      },
+    ],
     messages: CORE_MESSAGES,
   },
   create(context) {

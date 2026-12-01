@@ -949,6 +949,32 @@ formatMessage(
 )
 ```
 
+#### Options
+
+You can configure `requiresOtherClause` to control whether `select`, `plural`, and `selectordinal` arguments must include an `other` clause (all default to `true`, matching ICU MessageFormat). Pass a boolean to toggle all three, or an object to disable specific argument types:
+
+```js
+export default [
+  {
+    plugins: {
+      formatjs,
+    },
+    rules: {
+      'formatjs/no-invalid-icu': [
+        'error',
+        {
+          requiresOtherClause: {
+            select: false,
+            plural: true,
+            selectordinal: true,
+          },
+        },
+      ],
+    },
+  },
+]
+```
+
 ### `no-id`
 
 This bans explicit ID in `MessageDescriptor`.

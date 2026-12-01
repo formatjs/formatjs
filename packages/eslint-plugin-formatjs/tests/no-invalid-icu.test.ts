@@ -105,8 +105,162 @@ ruleTester.run(name, rule, {
           description: 'asd'
       })`,
     },
+    {
+      code: `
+        intl.formatMessage({
+          defaultMessage: '{gender, select, female {She} male {He}}',
+        })`,
+      options: [{requiresOtherClause: {select: false}}],
+    },
+    {
+      code: `
+        intl.formatMessage({
+          defaultMessage: '{count, plural, one {{gender, select, female {She} male {He}}} other {#}}',
+        })`,
+      options: [{requiresOtherClause: {select: false}}],
+    },
+    {
+      code: `
+        intl.formatMessage({
+          defaultMessage: '{count, plural, one {# item}}',
+        })`,
+      options: [{requiresOtherClause: {plural: false}}],
+    },
+    {
+      code: `
+        intl.formatMessage({
+          defaultMessage: '{place, selectordinal, one {#st}}',
+        })`,
+      options: [{requiresOtherClause: {selectordinal: false}}],
+    },
+    {
+      code: `
+        intl.formatMessage({
+          defaultMessage: '{gender, select, female {{count, plural, one {{place, selectordinal, one {#st}}}}} male {He}}',
+        })`,
+      options: [{requiresOtherClause: false}],
+    },
   ],
   invalid: [
+    {
+      code: `
+        intl.formatMessage({
+          defaultMessage: '{gender, select, female {She} male {He}}',
+        })`,
+      errors: [
+        {
+          messageId: 'parseError',
+          data: {
+            error: 'MISSING_OTHER_CLAUSE',
+          },
+        },
+      ],
+    },
+    {
+      code: `
+        intl.formatMessage({
+          defaultMessage: '{count, plural, one {# item}}',
+        })`,
+      options: [{requiresOtherClause: {select: false}}],
+      errors: [
+        {
+          messageId: 'parseError',
+          data: {
+            error: 'MISSING_OTHER_CLAUSE',
+          },
+        },
+      ],
+    },
+    {
+      code: `
+        intl.formatMessage({
+          defaultMessage: '{place, selectordinal, one {#st}}',
+        })`,
+      options: [{requiresOtherClause: {select: false}}],
+      errors: [
+        {
+          messageId: 'parseError',
+          data: {
+            error: 'MISSING_OTHER_CLAUSE',
+          },
+        },
+      ],
+    },
+    {
+      code: `
+        intl.formatMessage({
+          defaultMessage: '{gender, select, female {{count, plural, one {# item}}} male {He}}',
+        })`,
+      options: [{requiresOtherClause: {select: false}}],
+      errors: [
+        {
+          messageId: 'parseError',
+          data: {
+            error: 'MISSING_OTHER_CLAUSE',
+          },
+        },
+      ],
+    },
+    {
+      code: `
+        intl.formatMessage({
+          defaultMessage: '<b>{count, plural, one {# item}}</b>',
+        })`,
+      options: [{requiresOtherClause: {select: false}}],
+      errors: [
+        {
+          messageId: 'parseError',
+          data: {
+            error: 'MISSING_OTHER_CLAUSE',
+          },
+        },
+      ],
+    },
+    {
+      code: `
+        intl.formatMessage({
+          defaultMessage: '{place, selectordinal, one {#st}}',
+        })`,
+      options: [{requiresOtherClause: {plural: false}}],
+      errors: [
+        {
+          messageId: 'parseError',
+          data: {
+            error: 'MISSING_OTHER_CLAUSE',
+          },
+        },
+      ],
+    },
+    {
+      code: `
+        intl.formatMessage({
+          defaultMessage: '{count, plural, one {# item}}',
+        })`,
+      options: [{requiresOtherClause: {selectordinal: false}}],
+      errors: [
+        {
+          messageId: 'parseError',
+          data: {
+            error: 'MISSING_OTHER_CLAUSE',
+          },
+        },
+      ],
+    },
+    {
+      code: `
+        intl.formatMessage({
+          defaultMessage: '{gender, select, female {She} male {He}}',
+        })`,
+      options: [{requiresOtherClause: {plural: false, selectordinal: false}}],
+      errors: [
+        {
+          messageId: 'parseError',
+          data: {
+            error: 'MISSING_OTHER_CLAUSE',
+          },
+        },
+      ],
+    },
     {
       code: `
         intl.formatMessage({
