@@ -919,6 +919,11 @@
         {
           "type": "generic",
           "path": "package/SDK.MODULE.bazel"
+        },
+        {
+          "type": "json",
+          "path": "../../packages/react-native-hermes-intl/package.json",
+          "jsonpath": "$.formatjs.sdkVersion"
         }
       ]
     },

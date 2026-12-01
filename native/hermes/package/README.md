@@ -10,15 +10,16 @@ headers. No Rust toolchain needed to consume an SDK.
 | `formatjs-hermes-intl-android.tar.gz` | Android arm64-v8a, x86_64                             |
 | `formatjs-hermes-intl-apple.tar.gz`   | iOS arm64, simulator arm64/x86_64, macOS arm64/x86_64 |
 
-Windows SDKs are not included. The Android SDK supports native React
-Native integration; it does not install through npm alone.
+Windows SDKs are not included. For drop-in autolinked React Native integration
+on Android and iOS, use `@formatjs/react-native-hermes-intl` instead of wiring
+these archives by hand.
 
 ## Get the SDK
 
 SDK releases use `formatjs-hermes-intl_v<version>` in
 [FormatJS releases](https://github.com/formatjs/formatjs/releases?q=formatjs-hermes-intl).
 Each release includes all three archives, `version.txt`, and `checksums.txt`.
-If release archives are not available yet, build from source below.
+For custom locale subsets, build from source below.
 
 Download your archive and `checksums.txt` from the same release, then:
 

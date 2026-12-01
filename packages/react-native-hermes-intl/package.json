@@ -1,0 +1,58 @@
+{
+  "name": "@formatjs/react-native-hermes-intl",
+  "version": "0.1.0",
+  "description": "Drop-in native Rust-backed Intl for React Native Hermes",
+  "keywords": [
+    "ecma402",
+    "formatjs",
+    "hermes",
+    "i18n",
+    "intl",
+    "react-native",
+    "turbomodule"
+  ],
+  "homepage": "https://formatjs.io/docs/guides/hermes-intl",
+  "bugs": "https://github.com/formatjs/formatjs/issues",
+  "license": "MIT",
+  "author": "Long Ho <holevietlong@gmail.com>",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/formatjs/formatjs.git",
+    "directory": "packages/react-native-hermes-intl"
+  },
+  "main": "src/index.js",
+  "types": "src/index.d.ts",
+  "sideEffects": true,
+  "files": [
+    "FormatjsHermesIntl.podspec",
+    "LICENSE.md",
+    "README.md",
+    "android/CMakeLists.txt",
+    "android/build.gradle",
+    "android/src",
+    "cpp",
+    "ios",
+    "react-native.config.js",
+    "scripts/ensure-sdk.mjs",
+    "src"
+  ],
+  "formatjs": {
+    "sdkVersion": "2.0.2"
+  },
+  "codegenConfig": {
+    "name": "FormatjsHermesIntlSpec",
+    "type": "modules",
+    "jsSrcsDir": "src",
+    "android": {
+      "javaPackageName": "io.formatjs.hermesintl"
+    },
+    "ios": {
+      "modulesProvider": {
+        "NativeFormatjsHermesIntl": "FormatjsHermesIntlProvider"
+      }
+    }
+  },
+  "peerDependencies": {
+    "react-native": ">=0.76.0"
+  }
+}
