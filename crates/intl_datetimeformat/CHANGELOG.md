@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.2.0](https://github.com/formatjs/formatjs/compare/formatjs_intl_datetimeformat_v1.1.2...formatjs_intl_datetimeformat_v1.2.0) (2026-12-01)
+
+
+### Features
+
+* **intl_datetimeformat:** compile static IANA timezone tables ([#8274](https://github.com/formatjs/formatjs/issues/8274)) ([894ec2b](https://github.com/formatjs/formatjs/commit/894ec2bd403ead237bda42e4b2086d8afd2b24c1))
+
 ## [1.1.2](https://github.com/formatjs/formatjs/compare/formatjs_intl_datetimeformat_v1.1.1...formatjs_intl_datetimeformat_v1.1.2) (2026-11-26)
 
 
