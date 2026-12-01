@@ -564,7 +564,7 @@ has `props` that correspond to `DisplayNameOptions`. You might need a [polyfill]
 ```ts
 props: FormatDisplayNameOptions &
   {
-    value: string | number | Record<string, unknown>,
+    value: string | number | (Record<string, unknown>),
   }
 ```
 
