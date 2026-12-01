@@ -946,12 +946,12 @@
         },
         {
           "type": "json",
-          "path": "../../packages/react-native-hermes-intl/package.json",
+          "path": "/packages/react-native-hermes-intl/package.json",
           "jsonpath": "$.formatjs.sdkVersion"
         },
         {
           "type": "json",
-          "path": "../../packages/react-native-hermes-temporal/package.json",
+          "path": "/packages/react-native-hermes-temporal/package.json",
           "jsonpath": "$.formatjs.sdkVersion"
         }
       ]

@@ -193,4 +193,17 @@ assert.match(
   ),
   new RegExp(`version = "${SENTINEL_VERSION.replaceAll('.', '\\.')}"`)
 )
+for (const wrapperPkg of [
+  'packages/react-native-hermes-intl/package.json',
+  'packages/react-native-hermes-temporal/package.json',
+]) {
+  const wrapperUpdate = sdkCandidate.updates.find(
+    update => update.path === wrapperPkg
+  )
+  assert(wrapperUpdate, `SDK release must update ${wrapperPkg}`)
+  const updatedPkg = JSON.parse(
+    wrapperUpdate.updater.updateContent(readFileSync(wrapperPkg, 'utf8'))
+  )
+  assert.equal(updatedPkg.formatjs.sdkVersion, SENTINEL_VERSION)
+}
 console.log('Verified SDK release version propagation')
