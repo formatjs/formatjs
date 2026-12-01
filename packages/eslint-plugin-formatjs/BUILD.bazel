@@ -91,7 +91,7 @@ formatjs_library(
     repository = "formatjs/formatjs.git",
     tsconfig = packages_tsconfig(ESNEXT_TSCONFIG),
     type = "module",
-    version = "8.4.1",  # x-release-please-version
+    version = "8.5.0",  # x-release-please-version
     visibility = ["//visibility:public"],
     exports = {
         ".": "./index.js",

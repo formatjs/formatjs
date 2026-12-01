@@ -3,6 +3,14 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [8.5.0](https://github.com/formatjs/formatjs/compare/eslint-plugin-formatjs@8.4.1...eslint-plugin-formatjs@8.5.0) (2026-12-01)
+
+
+### Features
+
+* **eslint-plugin-formatjs:** add no-plural-one-without-count rule ([#8294](https://github.com/formatjs/formatjs/issues/8294)) ([fd0ba58](https://github.com/formatjs/formatjs/commit/fd0ba584b65c8a242b63755f2e6a31cbe2c4b1ea))
+* **eslint-plugin-formatjs:** allow configuring requiresOtherClause in no-invalid-icu ([#8291](https://github.com/formatjs/formatjs/issues/8291)) ([a2775c3](https://github.com/formatjs/formatjs/commit/a2775c39ee3757f2879e7877838c25696d869bd2))
+
 ## [8.4.1](https://github.com/formatjs/formatjs/compare/eslint-plugin-formatjs@8.4.0...eslint-plugin-formatjs@8.4.1) (2026-11-26)
 
 
