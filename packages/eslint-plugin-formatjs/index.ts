@@ -100,6 +100,10 @@ import {
   rule as noLiteralTemplatePlaceholder,
   name as noLiteralTemplatePlaceholderName,
 } from '#packages/eslint-plugin-formatjs/rules/no-literal-template-placeholder.js'
+import {
+  rule as noPluralOneWithoutCount,
+  name as noPluralOneWithoutCountName,
+} from '#packages/eslint-plugin-formatjs/rules/no-plural-one-without-count.js'
 
 // @ts-ignore - package.json only available in rolldown/typecheck builds, not vitest
 import * as packageJsonNs from './package.json' with {type: 'json'}
@@ -134,6 +138,7 @@ const rules: ESLint.Plugin['rules'] = {
   [noLiteralNumberSymbolName]: noLiteralNumberSymbol,
   [noCountWithoutPluralName]: noCountWithoutPlural,
   [noLiteralTemplatePlaceholderName]: noLiteralTemplatePlaceholder,
+  [noPluralOneWithoutCountName]: noPluralOneWithoutCount,
 }
 
 type Plugin = {
@@ -207,6 +212,7 @@ const configs: Plugin['configs'] = {
       'formatjs/no-literal-number-symbol': 'error',
       'formatjs/no-count-without-plural': 'error',
       'formatjs/no-literal-template-placeholder': 'error',
+      'formatjs/no-plural-one-without-count': 'error',
     },
   },
   recommended: {

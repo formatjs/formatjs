@@ -879,6 +879,37 @@ const messages = defineMessages({
 })
 ```
 
+### `no-plural-one-without-count`
+
+The `one` branch of a `plural` or `selectordinal` must show the count, with `#` or the plural's own argument. Put wording that only fits exactly one, like "Someone" or "Delete file", in `=1 {…}`, and keep a counted `one` for locales that need it (strict config's `enforce-plural-rules` requires `one`). In strict config.
+
+`#` inside a nested plural is that plural's count, so it doesn't satisfy the outer one.
+
+#### Why
+
+- `one` is not "exactly 1". Russian and Ukrainian use it for 21, 31 and 101, and French for 0 and 1.5. A translation that keeps the branch structure tells 21 people that "someone" joined.
+- [`no-missing-icu-plural-one-placeholders`](#no-missing-icu-plural-one-placeholders) catches `one {1 thing}`. This rule catches `one` branches with no number at all.
+
+```tsx
+const messages = defineMessages({
+  // WORKS
+  foo: {
+    defaultMessage:
+      '{count, plural, =1 {Someone joined} one {# member joined} other {# members joined}}',
+  },
+  // WORKS
+  bar: {
+    defaultMessage:
+      '{count, plural, =1 {Delete file} one {Delete # file} other {Delete # files}}',
+  },
+  // FAILS
+  baz: {
+    defaultMessage:
+      '{count, plural, one {Someone joined} other {# members joined}}',
+  },
+})
+```
+
 ### `enforce-id`
 
 This enforces generated ID to be set in `MessageDescriptor`.
