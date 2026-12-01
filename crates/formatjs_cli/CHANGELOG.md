@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.13.2](https://github.com/formatjs/formatjs/compare/formatjs_cli_v1.13.1...formatjs_cli_v1.13.2) (2026-12-01)
+
+
+### Bug Fixes
+
+* **deps:** update oxc to 0.160 ([#8277](https://github.com/formatjs/formatjs/issues/8277)) ([090e8b1](https://github.com/formatjs/formatjs/commit/090e8b1b95f8e49a588dd01962f0d43c466082da))
+* **deps:** update ruff to v0.17.6 ([#8252](https://github.com/formatjs/formatjs/issues/8252)) ([a977eb8](https://github.com/formatjs/formatjs/commit/a977eb87cb14c42f22007caf1e23d4c01978a99d))
+
 ## [1.13.1](https://github.com/formatjs/formatjs/compare/formatjs_cli_v1.13.0...formatjs_cli_v1.13.1) (2026-11-23)
 
 

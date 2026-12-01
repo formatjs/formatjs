@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.0.39](https://github.com/formatjs/formatjs/compare/@formatjs/cli-native-linux-x64-musl@1.0.38...@formatjs/cli-native-linux-x64-musl@1.0.39) (2026-12-01)
+
+
+### Bug Fixes
+
+* **deps:** update ruff to v0.17.6 ([#8252](https://github.com/formatjs/formatjs/issues/8252)) ([a977eb8](https://github.com/formatjs/formatjs/commit/a977eb87cb14c42f22007caf1e23d4c01978a99d))
+
 ## [1.0.38](https://github.com/formatjs/formatjs/compare/@formatjs/cli-native-linux-x64-musl@1.0.37...@formatjs/cli-native-linux-x64-musl@1.0.38) (2026-11-26)
 
 ## [1.0.37](https://github.com/formatjs/formatjs/compare/@formatjs/cli-native-linux-x64-musl@1.0.36...@formatjs/cli-native-linux-x64-musl@1.0.37) (2026-11-23)

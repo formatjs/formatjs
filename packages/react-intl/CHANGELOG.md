@@ -3,6 +3,13 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [12.2.3](https://github.com/formatjs/formatjs/compare/react-intl@12.2.2...react-intl@12.2.3) (2026-12-01)
+
+
+### Bug Fixes
+
+* **deps:** update formatjs monorepo ([#8266](https://github.com/formatjs/formatjs/issues/8266)) ([056e87f](https://github.com/formatjs/formatjs/commit/056e87f3aa446ab9740204d1368a833a1f3b5079))
+
 ## [12.2.2](https://github.com/formatjs/formatjs/compare/react-intl@12.2.1...react-intl@12.2.2) (2026-11-26)
 
 
