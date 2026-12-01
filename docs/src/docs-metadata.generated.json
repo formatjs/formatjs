@@ -53,7 +53,7 @@
   },
   "guides/hermes-intl": {
     "title": "Hermes Intl",
-    "description": "FormatJS provides twelve Rust-backed Intl APIs for Hermes. Download a prebuilt"
+    "description": "FormatJS provides twelve Rust-backed Intl APIs and Temporal for Hermes."
   },
   "guides/migrate-from-i18next": {
     "title": "Migrate From I18next",
