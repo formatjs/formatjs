@@ -598,10 +598,12 @@ impl<'a> MessageExtractor<'a> {
             if let ObjectPropertyKind::ObjectProperty(p) = prop {
                 let name = match &p.key {
                     PropertyKey::StaticIdentifier(key) => key.name.as_str(),
-                    PropertyKey::StringLiteral(key) => match key.value.as_str() {
-                        Some(name) => name,
-                        None => continue,
-                    },
+                    PropertyKey::StaticStringLiteral(key) | PropertyKey::StringLiteral(key) => {
+                        match key.value.as_str() {
+                            Some(name) => name,
+                            None => continue,
+                        }
+                    }
                     _ => continue,
                 };
                 match name {
