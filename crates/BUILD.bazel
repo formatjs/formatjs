@@ -40,7 +40,7 @@ cargo_release(
         "//crates/intl_durationformat:metadata": "intl_durationformat:FORMATJS_DURATION_METADATA",
         "//crates/intl_datetimeformat:timezone_links": "intl_datetimeformat:FORMATJS_TIMEZONE_LINKS",
         "//crates/intl_datetimeformat:locale_aliases": "intl_datetimeformat:FORMATJS_DATETIME_LOCALE_ALIASES",
-        "//packages/intl-datetimeformat:tz_all_json": "intl_datetimeformat:FORMATJS_COMPILED_TIMEZONES",
+        "//crates/intl_datetimeformat:compiled_timezones": "intl_datetimeformat:FORMATJS_COMPILED_TIMEZONES",
     },
     notices = ["//native/hermes/package:cargo_notices"],
     visibility = ["//visibility:public"],

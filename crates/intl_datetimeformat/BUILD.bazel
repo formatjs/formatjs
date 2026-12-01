@@ -47,6 +47,18 @@ ts_run_binary(
 )
 
 ts_run_binary(
+    name = "compiled_timezones",
+    outs = ["compiled_timezones.rs"],
+    args = [
+        "--out",
+        "$(rootpath compiled_timezones.rs)",
+    ],
+    tool = "//crates/intl_datetimeformat/scripts:compiled_timezones",
+    use_execroot_entry_point = False,
+    visibility = ["//crates:__pkg__"],
+)
+
+ts_run_binary(
     name = "locale_aliases",
     outs = ["locale-aliases.json"],
     args = [
@@ -152,7 +164,7 @@ rust_library(
     ],
     compile_data = [
         ":timezone_links",
-        "//packages/intl-datetimeformat:tz_all_json",
+        ":compiled_timezones",
         ":locale_aliases",
         ":compiled_locale_data",
         ":compiled_module",
@@ -163,7 +175,7 @@ rust_library(
     edition = "2024",
     rustc_env = {
         "FORMATJS_TIMEZONE_LINKS": "$(execpath :timezone_links)",
-        "FORMATJS_COMPILED_TIMEZONES": "$(execpath //packages/intl-datetimeformat:tz_all_json)",
+        "FORMATJS_COMPILED_TIMEZONES": "$(execpath :compiled_timezones)",
         "FORMATJS_DATETIME_LOCALE_ALIASES": "$(execpath :locale_aliases)",
         "FORMATJS_COMPILED_LOCALES": "$(execpath :compiled_module)",
     },
@@ -205,6 +217,16 @@ formatjs_rust_test(
         ":intl_datetimeformat",
         "@crates//:serde_json",
     ],
+)
+
+formatjs_rust_test(
+    name = "compiled_timezone_test",
+    size = "small",
+    srcs = ["compiled_timezone.test.rs"],
+    crate_name = "compiled_timezone_test",
+    crate_root = "compiled_timezone.test.rs",
+    edition = "2024",
+    deps = [":with_compiled_data"],  # keep
 )
 
 formatjs_rust_test(

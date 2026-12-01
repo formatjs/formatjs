@@ -15,6 +15,7 @@ struct PackedData {
     #[serde(default)]
     future: BTreeMap<String, FutureRule>,
 }
+#[derive(Clone, Copy)]
 struct Transition {
     seconds: i64,
     offset: TimeZoneOffset,
@@ -24,8 +25,62 @@ struct Zone {
     transitions: Vec<Transition>,
     future: Option<FutureRule>,
 }
+#[cfg(feature = "compiled_data")]
+struct CompiledZone {
+    key: &'static str,
+    name: &'static str,
+    transitions: &'static [Transition],
+    future: Option<FutureRule>,
+}
+#[cfg(feature = "compiled_data")]
+mod compiled {
+    use super::{CompiledZone, Transition};
+    use crate::timezone_future::{FutureRule, Rule, TimeZoneOffset};
+
+    include!(env!("FORMATJS_COMPILED_TIMEZONES"));
+
+    pub(super) fn get(key: &str) -> Option<&'static CompiledZone> {
+        let index = ZONES.binary_search_by_key(&key, |zone| zone.key).ok()?;
+        Some(&ZONES[index])
+    }
+}
+#[derive(Clone)]
+enum ZoneStore {
+    #[cfg(feature = "compiled_data")]
+    Compiled,
+    Dynamic(Arc<BTreeMap<String, Zone>>),
+}
+impl ZoneStore {
+    fn contains_key(&self, key: &str) -> bool {
+        match self {
+            #[cfg(feature = "compiled_data")]
+            Self::Compiled => compiled::get(key).is_some(),
+            Self::Dynamic(zones) => zones.contains_key(key),
+        }
+    }
+    fn zone_name(&self, key: &str) -> Option<&str> {
+        match self {
+            #[cfg(feature = "compiled_data")]
+            Self::Compiled => compiled::get(key).map(|zone| zone.name),
+            Self::Dynamic(zones) => zones.get(key).map(|zone| zone.name.as_str()),
+        }
+    }
+    fn lookup(&self, key: &str) -> Option<(&[Transition], Option<&FutureRule>)> {
+        match self {
+            #[cfg(feature = "compiled_data")]
+            Self::Compiled => {
+                let zone = compiled::get(key)?;
+                Some((zone.transitions, zone.future.as_ref()))
+            }
+            Self::Dynamic(zones) => {
+                let zone = zones.get(key)?;
+                Some((&zone.transitions, zone.future.as_ref()))
+            }
+        }
+    }
+}
 struct State {
-    zones: Arc<BTreeMap<String, Zone>>,
+    zones: ZoneStore,
     default: Option<String>,
     host_time_zone: Option<String>,
 }
@@ -53,7 +108,7 @@ impl Default for TimeZoneRegistry {
     fn default() -> Self {
         Self {
             state: Arc::new(RwLock::new(State {
-                zones: Arc::new(BTreeMap::new()),
+                zones: ZoneStore::Dynamic(Arc::new(BTreeMap::new())),
                 default: None,
                 host_time_zone: None,
             })),
@@ -281,11 +336,13 @@ impl TimeZoneRegistry {
     #[cfg(feature = "compiled_data")]
     // Proposal comparison §15.6.23 step 2.b: Install the compiled Intl timezone data.
     pub fn with_compiled_data() -> Self {
-        let registry = Self::default();
-        registry
-            .load_json(include_str!(env!("FORMATJS_COMPILED_TIMEZONES")))
-            .expect("generated IANA time zones");
-        registry
+        Self {
+            state: Arc::new(RwLock::new(State {
+                zones: ZoneStore::Compiled,
+                default: None,
+                host_time_zone: None,
+            })),
+        }
     }
 
     // Proposal comparison §15.6.23 step 2.b: Replace Intl offset data after successful decode.
@@ -293,7 +350,7 @@ impl TimeZoneRegistry {
         let packed = serde_json::from_str(json).map_err(|_| Error::InvalidTimeZoneData)?;
         let zones = decode(packed)?;
         // JS __addTZData replaces the entire map, including already-used zones.
-        self.state.write().expect("time zone registry").zones = Arc::new(zones);
+        self.state.write().expect("time zone registry").zones = ZoneStore::Dynamic(Arc::new(zones));
         Ok(())
     }
     // Proposal comparison §15.6.23 step 2.b: Capture the map used by offset lookup.
@@ -365,7 +422,7 @@ impl TimeZoneRegistry {
 
 #[derive(Clone)]
 pub struct TimeZoneSnapshot {
-    zones: Arc<BTreeMap<String, Zone>>,
+    zones: ZoneStore,
 }
 impl TimeZoneSnapshot {
     fn resolve_system_zone(&self, name: &str) -> Option<TimeZone> {
@@ -392,30 +449,24 @@ impl TimeZoneSnapshot {
             };
         }
         let lookup = zone.target.as_deref().unwrap_or(&zone.name);
-        let Some(data) = self.zones.get(&lookup.to_ascii_uppercase()) else {
+        let Some((transitions, future)) = self.zones.lookup(&lookup.to_ascii_uppercase()) else {
             return TimeZoneOffset {
                 seconds: 0,
                 in_dst: false,
             };
         };
         let seconds = epoch_nanoseconds.div_euclid(1_000_000_000);
-        if data
-            .transitions
+        if transitions
             .last()
             .is_some_and(|last| seconds > i128::from(last.seconds))
         {
-            if let Some(offset) = data
-                .future
-                .as_ref()
-                .and_then(|rule| rule.offset_at(epoch_nanoseconds))
-            {
+            if let Some(offset) = future.and_then(|rule| rule.offset_at(epoch_nanoseconds)) {
                 return offset;
             }
         }
-        let index = data
-            .transitions
-            .partition_point(|transition| i128::from(transition.seconds) <= seconds);
-        data.transitions[index.saturating_sub(1)].offset
+        let index =
+            transitions.partition_point(|transition| i128::from(transition.seconds) <= seconds);
+        transitions[index.saturating_sub(1)].offset
     }
     // ECMA-402 §11.5.11 steps 3–5 add the offset before civil projection.
     pub fn local_time(
@@ -459,13 +510,13 @@ impl TimeZoneSnapshot {
             }
             return self
                 .zones
-                .get(&key)
-                .map(|zone| named(name.clone(), zone.name.clone()))
+                .zone_name(&key)
+                .map(|target| named(name.clone(), target.into()))
                 .ok_or(Error::InvalidTimeZone);
         }
         self.zones
-            .get(&key)
-            .map(|zone| named(zone.name.clone(), zone.name.clone()))
+            .zone_name(&key)
+            .map(|target| named(target.into(), target.into()))
             .ok_or(Error::InvalidTimeZone)
     }
 }

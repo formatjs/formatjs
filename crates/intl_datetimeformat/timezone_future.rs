@@ -6,9 +6,9 @@ pub struct TimeZoneOffset {
     pub in_dst: bool,
 }
 
-#[derive(Deserialize)]
+#[derive(Clone, Copy, Deserialize)]
 #[serde(tag = "kind", rename_all = "lowercase")]
-enum Rule {
+pub(crate) enum Rule {
     Month {
         month: i64,
         week: i64,
@@ -35,7 +35,7 @@ fn year_start(year: i64) -> i64 {
 }
 
 impl Rule {
-    fn valid(&self) -> bool {
+    const fn valid(&self) -> bool {
         let (valid, seconds) = match *self {
             Self::Month {
                 month,
@@ -43,13 +43,13 @@ impl Rule {
                 weekday,
                 seconds,
             } => (
-                (1..=12).contains(&month) && (1..=5).contains(&week) && (0..=6).contains(&weekday),
+                month >= 1 && month <= 12 && week >= 1 && week <= 5 && weekday >= 0 && weekday <= 6,
                 seconds,
             ),
-            Self::Day { day, seconds } => ((0..=365).contains(&day), seconds),
-            Self::Julian { day, seconds } => ((1..=365).contains(&day), seconds),
+            Self::Day { day, seconds } => (day >= 0 && day <= 365, seconds),
+            Self::Julian { day, seconds } => (day >= 1 && day <= 365, seconds),
         };
-        valid && (-604_799..=604_799).contains(&seconds)
+        valid && seconds >= -604_799 && seconds <= 604_799
     }
 
     fn transition(&self, year: i64) -> i64 {
@@ -85,7 +85,7 @@ impl Rule {
     }
 }
 
-#[derive(Deserialize)]
+#[derive(Clone, Copy, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub(crate) struct FutureRule {
     standard_offset: i32,
@@ -95,14 +95,31 @@ pub(crate) struct FutureRule {
 }
 
 impl FutureRule {
-    pub fn valid(&self) -> bool {
-        if !(-93_599..=93_599).contains(&self.standard_offset) {
+    #[cfg(feature = "compiled_data")]
+    pub(crate) const fn new(
+        standard_offset: i32,
+        daylight_offset: Option<i32>,
+        start: Option<Rule>,
+        end: Option<Rule>,
+    ) -> Self {
+        let rule = Self {
+            standard_offset,
+            daylight_offset,
+            start,
+            end,
+        };
+        assert!(rule.valid(), "invalid compiled timezone future rule");
+        rule
+    }
+
+    pub const fn valid(&self) -> bool {
+        if self.standard_offset < -93_599 || self.standard_offset > 93_599 {
             return false;
         }
-        match (&self.daylight_offset, &self.start, &self.end) {
+        match (self.daylight_offset, self.start, self.end) {
             (None, None, None) => true,
             (Some(offset), Some(start), Some(end)) => {
-                (-93_599..=93_599).contains(offset) && start.valid() && end.valid()
+                offset >= -93_599 && offset <= 93_599 && start.valid() && end.valid()
             }
             _ => false,
         }
