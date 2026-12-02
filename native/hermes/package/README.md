@@ -7,7 +7,7 @@ headers. No Rust toolchain needed to consume an SDK.
 | Archive                               | Rust libraries                                        |
 | ------------------------------------- | ----------------------------------------------------- |
 | `formatjs-hermes-intl-desktop.tar.gz` | Linux x86_64 GNU, macOS arm64/x86_64                  |
-| `formatjs-hermes-intl-android.tar.gz` | Android arm64-v8a, x86_64                             |
+| `formatjs-hermes-intl-android.tar.gz` | Android arm64-v8a, armeabi-v7a, x86, x86_64           |
 | `formatjs-hermes-intl-apple.tar.gz`   | iOS arm64, simulator arm64/x86_64, macOS arm64/x86_64 |
 
 Windows SDKs are not included. For drop-in autolinked React Native integration

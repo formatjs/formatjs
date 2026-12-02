@@ -15,6 +15,22 @@ config_setting(
 )
 
 config_setting(
+    name = "android_armeabi_v7a",
+    constraint_values = [
+        "@platforms//os:android",
+        "@platforms//cpu:armv7",
+    ],
+)
+
+config_setting(
+    name = "android_x86",
+    constraint_values = [
+        "@platforms//os:android",
+        "@platforms//cpu:x86_32",
+    ],
+)
+
+config_setting(
     name = "android_x86_64",
     constraint_values = [
         "@platforms//os:android",
@@ -84,6 +100,8 @@ rust_static_library(
     ],
     compile_data = select({
         ":android_arm64": ["@androidndk//toolchains/llvm/prebuilt/linux-x86_64/sysroot:static_runtime_lib_aarch64-linux-android"],
+        ":android_armeabi_v7a": ["@androidndk//toolchains/llvm/prebuilt/linux-x86_64/sysroot:static_runtime_lib_arm-linux-androideabi"],
+        ":android_x86": ["@androidndk//toolchains/llvm/prebuilt/linux-x86_64/sysroot:static_runtime_lib_i686-linux-android"],
         ":android_x86_64": ["@androidndk//toolchains/llvm/prebuilt/linux-x86_64/sysroot:static_runtime_lib_x86_64-linux-android"],
         "//conditions:default": [],
     }),

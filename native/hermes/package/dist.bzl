@@ -53,6 +53,28 @@ android_archive, _android_archive_internal = with_cfg(native.filegroup).set(
     [Label("//native/hermes/package:android_arm64")],
 ).build()
 
+android_armeabi_v7a_archive, _android_armeabi_v7a_archive_internal = with_cfg(native.filegroup).set(
+    "compilation_mode",
+    "opt",
+).set(
+    Label("@rules_rust//rust/settings:lto"),
+    "thin",
+).set(
+    "platforms",
+    [Label("//native/hermes/package:android_armeabi_v7a")],
+).build()
+
+android_x86_archive, _android_x86_archive_internal = with_cfg(native.filegroup).set(
+    "compilation_mode",
+    "opt",
+).set(
+    Label("@rules_rust//rust/settings:lto"),
+    "thin",
+).set(
+    "platforms",
+    [Label("//native/hermes/package:android_x86")],
+).build()
+
 android_x86_64_archive, _android_x86_64_archive_internal = with_cfg(native.filegroup).set(
     "compilation_mode",
     "opt",
