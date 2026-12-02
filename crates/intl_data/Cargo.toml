@@ -11,4 +11,5 @@ path = "lib.rs"
 
 [dependencies]
 ciborium = "0.2.2"
+miniz_oxide = "0.9"
 serde = "1.0"

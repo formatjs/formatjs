@@ -1,8 +1,23 @@
-use formatjs_intl_data::{Compiled, Data, decode, refresh_locale_data};
+use ciborium::Value;
+use formatjs_intl_data::{
+    Compiled, Data, Pool, TAG_DEFLATE, TAG_DELETE, TAG_POOL_REF, decode, refresh_locale_data,
+};
 use std::{
     collections::BTreeMap,
     sync::{Arc, RwLock},
 };
+
+fn cbor_bytes(value: &Value) -> Vec<u8> {
+    let mut out = Vec::new();
+    ciborium::into_writer(value, &mut out).unwrap();
+    out
+}
+
+fn deflate_cbor(value: &Value) -> Vec<u8> {
+    let raw = cbor_bytes(value);
+    let compressed = miniz_oxide::deflate::compress_to_vec(&raw, 6);
+    cbor_bytes(&Value::Tag(TAG_DEFLATE, Box::new(Value::Bytes(compressed))))
+}
 
 static NUMBERS: Compiled<RwLock<Vec<u32>>> = Compiled::new(&[0x81, 0x01]);
 
@@ -40,4 +55,118 @@ fn reloading_a_pack_refreshes_only_its_undecoded_aliases() {
     assert_eq!(*locales["aa"].get().unwrap(), [2]);
     assert_eq!(*locales["aa-DJ"].get().unwrap(), [2]);
     assert!(locales["aa-ET"].get().is_err());
+}
+
+#[test]
+fn decode_inflates_deflate_envelope_and_rejects_corrupt_stream() {
+    let val = Value::Array(vec![Value::Integer(1.into()), Value::Integer(42.into())]);
+    let bytes = deflate_cbor(&val);
+    assert_eq!(decode::<Vec<u32>>(&bytes).unwrap(), vec![1, 42]);
+
+    let bad = cbor_bytes(&Value::Tag(
+        TAG_DEFLATE,
+        Box::new(Value::Bytes(vec![0xff, 0xff, 0xff])),
+    ));
+    assert!(decode::<Vec<u32>>(&bad).is_err());
+}
+
+#[test]
+fn parent_diff_merges_deletes_and_expands_nested_pool_refs() {
+    let map = |entries: Vec<(&str, Value)>| -> Value {
+        Value::Map(
+            entries
+                .into_iter()
+                .map(|(k, v)| (Value::Text(k.to_owned()), v))
+                .collect(),
+        )
+    };
+    let pool_ref = |idx: u32| Value::Tag(TAG_POOL_REF, Box::new(Value::Integer(idx.into())));
+
+    // Pool entry 0: inner shared map
+    let e0 = deflate_cbor(&map(vec![("leaf", Value::Text("shared".into()))]));
+    // Pool entry 1: outer map referencing pool entry 0
+    let e1 = cbor_bytes(&map(vec![
+        ("inner", pool_ref(0)),
+        ("keep", Value::Text("base".into())),
+        ("drop_me", Value::Text("gone".into())),
+    ]));
+    // Pool entry 2: pooled patch map
+    let e2 = deflate_cbor(&map(vec![
+        ("keep", Value::Text("overridden".into())),
+        ("drop_me", Value::Tag(TAG_DELETE, Box::new(Value::Null))),
+    ]));
+
+    let mut blob = Vec::new();
+    let mut offsets = vec![0u32];
+    for entry in [&e0, &e1, &e2] {
+        blob.extend_from_slice(entry);
+        offsets.push(blob.len() as u32);
+    }
+    let pool: &'static Pool = Box::leak(Box::new(Pool::new(
+        Box::leak(blob.into_boxed_slice()),
+        Box::leak(offsets.into_boxed_slice()),
+    )));
+
+    let parent_bytes: &'static [u8] = Box::leak(
+        deflate_cbor(&map(vec![
+            ("section", pool_ref(1)),
+            ("unchanged", Value::Text("from_parent".into())),
+        ]))
+        .into_boxed_slice(),
+    );
+    let child_bytes: &'static [u8] = Box::leak(
+        deflate_cbor(&map(vec![
+            ("section", pool_ref(2)),
+            ("added", Value::Text("from_child".into())),
+        ]))
+        .into_boxed_slice(),
+    );
+
+    type Rec = BTreeMap<String, Value>;
+    let parent: &'static Compiled<Rec> =
+        Box::leak(Box::new(Compiled::with_context(parent_bytes, None, Some(pool))));
+    let child: &'static Compiled<Rec> = Box::leak(Box::new(Compiled::with_context(
+        child_bytes,
+        Some(parent),
+        Some(pool),
+    )));
+
+    let decoded = Data::compiled(child).get().unwrap();
+    assert_eq!(decoded.get("unchanged"), Some(&Value::Text("from_parent".into())));
+    assert_eq!(decoded.get("added"), Some(&Value::Text("from_child".into())));
+    let section = match decoded.get("section") {
+        Some(Value::Map(entries)) => entries,
+        other => panic!("expected map, got {other:?}"),
+    };
+    let section_map: BTreeMap<String, Value> = section
+        .iter()
+        .map(|(k, v)| (k.as_text().unwrap().to_owned(), v.clone()))
+        .collect();
+    assert_eq!(section_map.get("keep"), Some(&Value::Text("overridden".into())));
+    assert!(!section_map.contains_key("drop_me"));
+    assert_eq!(
+        section_map.get("inner"),
+        Some(&map(vec![("leaf", Value::Text("shared".into()))]))
+    );
+}
+
+#[test]
+fn invalid_pool_refs_and_cycles_error() {
+    let pool_ref = |idx: u32| Value::Tag(TAG_POOL_REF, Box::new(Value::Integer(idx.into())));
+    let self_ref = cbor_bytes(&pool_ref(0));
+    let len = self_ref.len() as u32;
+    let pool: &'static Pool = Box::leak(Box::new(Pool::new(
+        Box::leak(self_ref.into_boxed_slice()),
+        Box::leak(vec![0u32, len].into_boxed_slice()),
+    )));
+
+    let cyclic_bytes: &'static [u8] = Box::leak(cbor_bytes(&pool_ref(0)).into_boxed_slice());
+    let cyclic: &'static Compiled<Value> =
+        Box::leak(Box::new(Compiled::with_context(cyclic_bytes, None, Some(pool))));
+    assert!(Data::compiled(cyclic).get().is_err());
+
+    let oob_bytes: &'static [u8] = Box::leak(cbor_bytes(&pool_ref(99)).into_boxed_slice());
+    let oob: &'static Compiled<Value> =
+        Box::leak(Box::new(Compiled::with_context(oob_bytes, None, Some(pool))));
+    assert!(Data::compiled(oob).get().is_err());
 }

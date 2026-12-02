@@ -18,6 +18,7 @@ rust_library(
     visibility = ["//visibility:public"],
     deps = [
         "@crates//:ciborium",
+        "@crates//:miniz_oxide",
         "@crates//:serde",
     ],
 )
@@ -33,7 +34,11 @@ formatjs_rust_test(
     srcs = ["lib.test.rs"],
     crate_name = "intl_data_test",
     edition = "2024",
-    deps = [":intl_data"],
+    deps = [
+        ":intl_data",
+        "@crates//:ciborium",
+        "@crates//:miniz_oxide",
+    ],
 )
 
 filegroup(

@@ -739,6 +739,7 @@ name = "formatjs_intl_data"
 version = "0.2.1"
 dependencies = [
  "ciborium",
+ "miniz_oxide",
  "serde",
 ]
 
@@ -751,6 +752,7 @@ dependencies = [
  "formatjs_intl_getcanonicallocales",
  "formatjs_intl_locale",
  "icu_plurals",
+ "miniz_oxide",
  "serde",
  "serde_json",
 ]
