@@ -1,6 +1,6 @@
 [package]
 name = "formatjs_intl_hermes"
-version = "0.4.4"
+version = "0.5.0"
 edition = "2024"
 authors = ["FormatJS Team", "Long Ho <holevietlong@gmail.com>"]
 description = "Rust C ABI assembly for FormatJS Hermes extensions"
