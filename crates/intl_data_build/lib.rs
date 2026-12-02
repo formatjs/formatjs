@@ -108,6 +108,41 @@ fn encode_maybe_deflate(value: &Value) -> Result<Vec<u8>> {
     }
 }
 
+fn values_equal(a: &Value, b: &Value) -> bool {
+    match (a, b) {
+        (Value::Map(am), Value::Map(bm)) => {
+            if am.len() != bm.len() {
+                return false;
+            }
+            if am.len() > 16 {
+                let mut index: HashMap<&str, &Value> = HashMap::with_capacity(bm.len());
+                let mut all_text = true;
+                for (k, v) in bm {
+                    if let Value::Text(s) = k {
+                        index.insert(s.as_str(), v);
+                    } else {
+                        all_text = false;
+                        break;
+                    }
+                }
+                if all_text {
+                    return am.iter().all(|(k, v)| match k {
+                        Value::Text(s) => index.get(s.as_str()).is_some_and(|bv| values_equal(v, bv)),
+                        _ => false,
+                    });
+                }
+            }
+            am.iter()
+                .all(|(ak, av)| bm.iter().any(|(bk, bv)| values_equal(ak, bk) && values_equal(av, bv)))
+        }
+        (Value::Array(aa), Value::Array(ba)) => {
+            aa.len() == ba.len() && aa.iter().zip(ba).all(|(x, y)| values_equal(x, y))
+        }
+        (Value::Tag(ta, va), Value::Tag(tb, vb)) => ta == tb && values_equal(va, vb),
+        _ => a == b,
+    }
+}
+
 fn find_parent(locale: &str, index_by_locale: &HashMap<String, usize>) -> Option<usize> {
     let mut current = locale;
     while let Some(pos) = current.rfind('-') {
@@ -427,6 +462,9 @@ pub fn generate_with_keys<T: DeserializeOwned>(
             .collect();
         let resolved = formatjs_intl_data::resolve_chain(&chain, &pool_slices)
             .map_err(|e| format!("Compiled {locale}: {e}"))?;
+        if !values_equal(&resolved, &full_values[index]) {
+            return Err(format!("Compiled {locale}: lossless round-trip mismatch").into());
+        }
         let _: T = resolved
             .deserialized()
             .map_err(|e| format!("Compiled {locale}: {e}"))?;
