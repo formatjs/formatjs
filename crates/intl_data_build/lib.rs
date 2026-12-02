@@ -127,13 +127,17 @@ fn values_equal(a: &Value, b: &Value) -> bool {
                 }
                 if all_text {
                     return am.iter().all(|(k, v)| match k {
-                        Value::Text(s) => index.get(s.as_str()).is_some_and(|bv| values_equal(v, bv)),
+                        Value::Text(s) => {
+                            index.get(s.as_str()).is_some_and(|bv| values_equal(v, bv))
+                        }
                         _ => false,
                     });
                 }
             }
-            am.iter()
-                .all(|(ak, av)| bm.iter().any(|(bk, bv)| values_equal(ak, bk) && values_equal(av, bv)))
+            am.iter().all(|(ak, av)| {
+                bm.iter()
+                    .any(|(bk, bv)| values_equal(ak, bk) && values_equal(av, bv))
+            })
         }
         (Value::Array(aa), Value::Array(ba)) => {
             aa.len() == ba.len() && aa.iter().zip(ba).all(|(x, y)| values_equal(x, y))
@@ -483,9 +487,7 @@ pub fn generate_with_keys<T: DeserializeOwned>(
         }
         fs::write(packs.join("pool.bin"), &pool_blob)?;
         let pool_relative = pack_dir_name.join("pool.bin");
-        source.push_str(&format!(
-            "static POOL_OFFSETS: &[u32] = &{offsets:?};\n"
-        ));
+        source.push_str(&format!("static POOL_OFFSETS: &[u32] = &{offsets:?};\n"));
         source.push_str(&format!(
             "static POOL: formatjs_intl_data::Pool = formatjs_intl_data::Pool::new(include_bytes!({:?}), POOL_OFFSETS);\n",
             pool_relative.to_str().ok_or("Invalid pool path")?
