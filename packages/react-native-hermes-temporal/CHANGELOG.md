@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.2.0](https://github.com/formatjs/formatjs/compare/@formatjs/react-native-hermes-temporal@0.1.0...@formatjs/react-native-hermes-temporal@0.2.0) (2026-12-02)
+
+
+### Features
+
+* **intl_hermes:** add Android armeabi-v7a and x86 ABI support ([#8300](https://github.com/formatjs/formatjs/issues/8300)) ([e81e150](https://github.com/formatjs/formatjs/commit/e81e150e768d90c1335b4828f4a367d90916a839))
+
 ## [0.1.0](https://github.com/formatjs/formatjs/compare/@formatjs/react-native-hermes-temporal@0.0.1...@formatjs/react-native-hermes-temporal@0.1.0) (2026-12-01)
 
 
