@@ -7,7 +7,7 @@ Installs `globalThis.Temporal` and `Date.prototype.toTemporalInstant` backed by 
 ## Requirements
 
 - React Native 0.76+ with New Architecture and Hermes enabled
-- Android minSdk 24 (`arm64-v8a`, `x86_64`)
+- Android minSdk 24 (`arm64-v8a`, `armeabi-v7a`, `x86`, `x86_64`)
 - iOS 15.1+ (`arm64` device, `arm64`/`x86_64` simulator)
 
 ## Install
