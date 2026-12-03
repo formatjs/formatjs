@@ -84,6 +84,26 @@ desired presentation timezone before formatting.
 Like `@formatjs/intl`, formatting returns the formatted value directly.
 Recovered missing translations and formatting failures are sent to `on_error`.
 
+`Intl` also exposes standalone value formatters (`format_number`,
+`format_number_to_parts`, `format_date`, `format_date_to_parts`, `format_time`,
+`format_time_to_parts`, `format_date_time_range`, `format_relative_time`,
+`format_plural`, `format_list`, `format_list_to_parts`, `format_display_name`,
+`format_duration`, `format_duration_to_parts`) using the negotiated locale and
+optional `time_zone`:
+
+```python
+from datetime import date, timedelta
+
+intl = Intl(["en-US"], "en-US", {"en-US": {}}, time_zone="America/New_York")
+intl.format_number(19.99, style="currency", currency="USD")
+intl.format_date(date(2024, 1, 2), date_style="medium")
+intl.format_relative_time(-1, "day", numeric="auto")
+intl.format_plural(2, type="ordinal")
+intl.format_list(["A", "B", "C"])
+intl.format_display_name("US", type="region")
+intl.format_duration(timedelta(hours=1, minutes=30), style="short")
+```
+
 Use `icu_messageformat` when catalog lookup happens elsewhere:
 
 ```python

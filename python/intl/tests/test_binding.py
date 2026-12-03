@@ -3,7 +3,7 @@ import hashlib
 from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import FrozenInstanceError
-from datetime import date, datetime
+from datetime import date, datetime, timedelta, timezone
 
 from intl import (
     Intl,
@@ -352,6 +352,167 @@ def test_rejects_invalid_calls_and_values() -> None:
     )
 
 
+def test_format_number_and_parts() -> None:
+    en = Intl(["en-US"], "en-US", {"en-US": {}})
+    de = Intl(["de-DE"], "en-US", {"en-US": {}, "de-DE": {}})
+
+    assert en.format_number(1234567.89) == "1,234,567.89"
+    assert de.format_number(1234567.89) == "1.234.567,89"
+    assert en.format_number(19.99, style="currency", currency="USD") == "$19.99"
+    assert en.format_number(0.256, style="percent", maximum_fraction_digits=1) == "25.6%"
+    assert en.format_number(1500, style="unit", unit="meter", unit_display="long") == "1,500 meters"
+    assert en.format_number(1200, notation="compact") == "1.2K"
+    assert en.format_number("1234.50", minimum_fraction_digits=2) == "1,234.50"
+    assert en.format_number(10**25, use_grouping=False) == "10000000000000000000000000"
+    assert en.format_number(-0.0) == "-0"
+    assert en.format_number(float("nan")) == "NaN"
+    assert en.format_number(float("inf")) == "∞"
+
+    parts = en.format_number_to_parts(1234.5, style="currency", currency="USD")
+    assert parts == [
+        {"type": "currency", "value": "$"},
+        {"type": "integer", "value": "1"},
+        {"type": "group", "value": ","},
+        {"type": "integer", "value": "234"},
+        {"type": "decimal", "value": "."},
+        {"type": "fraction", "value": "50"},
+    ]
+
+    assert_raises(TypeError, "not bool", lambda: en.format_number(True))
+    assert_raises(ValueError, "currency", lambda: en.format_number(1, style="currency"))
+
+
+def test_format_date_time_and_range() -> None:
+    en = Intl(["en-US"], "en-US", {"en-US": {}})
+    ny = Intl(["en-US"], "en-US", {"en-US": {}}, time_zone="America/New_York")
+    fr = Intl(["fr-FR"], "en-US", {"en-US": {}, "fr-FR": {}})
+
+    assert ny.time_zone == "America/New_York"
+    assert en.time_zone is None
+
+    utc_dt = datetime(2024, 1, 2, 15, 30, 0, tzinfo=timezone.utc)
+    naive_dt = datetime(2024, 1, 2, 15, 30, 0)
+    plain_date = date(2024, 1, 2)
+    epoch_ms = int(utc_dt.timestamp() * 1000)
+
+    assert en.format_date(plain_date, date_style="medium") == "Jan 2, 2024"
+    assert fr.format_date(plain_date, date_style="long") == "2 janvier 2024"
+    assert en.format_date(utc_dt, year="numeric", month="short", day="numeric") == "Jan 2, 2024"
+    assert en.format_date(epoch_ms, date_style="medium") == "Jan 2, 2024"
+
+    date_parts = en.format_date_to_parts(plain_date, year="numeric", month="short", day="numeric")
+    assert "".join(part["value"] for part in date_parts) == "Jan 2, 2024"
+    assert any(part["type"] == "year" and part["value"] == "2024" for part in date_parts)
+
+    # format_time defaults to numeric hour + minute when no time/style fields are passed.
+    assert en.format_time(naive_dt, hour12=False) == "15:30"
+    assert ny.format_time(utc_dt, hour12=False) == "10:30"
+    assert ny.format_time(utc_dt, hour12=False, time_zone="Asia/Tokyo") == "00:30"
+
+    time_parts = en.format_time_to_parts(naive_dt, hour12=False)
+    assert "".join(part["value"] for part in time_parts) == "15:30"
+    assert any(part["type"] == "hour" and part["value"] == "15" for part in time_parts)
+
+    range_text = en.format_date_time_range(
+        date(2024, 1, 2),
+        date(2024, 1, 5),
+        year="numeric",
+        month="short",
+        day="numeric",
+    )
+    assert "Jan" in range_text and "2" in range_text and "5" in range_text and "2024" in range_text
+
+    assert_raises(TypeError, "not bool", lambda: en.format_date(True))
+    assert_raises(
+        ValueError,
+        "time zone",
+        lambda: Intl(["en-US"], "en-US", {"en-US": {}}, time_zone="Not/A_Zone"),
+    )
+
+
+def test_format_relative_time() -> None:
+    en = Intl(["en-US"], "en-US", {"en-US": {}})
+    fr = Intl(["fr-FR"], "en-US", {"en-US": {}, "fr-FR": {}})
+
+    assert en.format_relative_time(-3, "day") == "3 days ago"
+    assert en.format_relative_time(2, "hour", style="short") == "in 2 hr."
+    assert en.format_relative_time(-1, "day", numeric="auto") == "yesterday"
+    assert en.format_relative_time(5) == "in 5 seconds"
+    assert fr.format_relative_time(-1, "day", numeric="auto") == "hier"
+
+    assert_raises(TypeError, "not bool", lambda: en.format_relative_time(True, "day"))
+    assert_raises(ValueError, "InvalidUnit", lambda: en.format_relative_time(1, "fortnight"))  # type: ignore[arg-type]
+
+
+def test_format_plural() -> None:
+    en = Intl(["en-US"], "en-US", {"en-US": {}})
+    pl = Intl(["pl"], "en-US", {"en-US": {}, "pl": {}})
+
+    assert en.format_plural(1) == "one"
+    assert en.format_plural(2) == "other"
+    assert en.format_plural(1, type="ordinal") == "one"
+    assert en.format_plural(2, type="ordinal") == "two"
+    assert en.format_plural(3, type="ordinal") == "few"
+    assert en.format_plural(4, type="ordinal") == "other"
+    assert pl.format_plural(1) == "one"
+    assert pl.format_plural(2) == "few"
+    assert pl.format_plural(5) == "many"
+
+    assert_raises(TypeError, "not bool", lambda: en.format_plural(False))
+
+
+def test_format_list_and_parts() -> None:
+    en = Intl(["en-US"], "en-US", {"en-US": {}})
+    fr = Intl(["fr-FR"], "en-US", {"en-US": {}, "fr-FR": {}})
+
+    assert en.format_list(["Apple", "Banana", "Cherry"]) == "Apple, Banana, and Cherry"
+    assert en.format_list(("A", "B"), type="disjunction") == "A or B"
+    assert en.format_list((x for x in ["1m", "20s"]), type="unit", style="short") == "1m, 20s"
+    assert fr.format_list(["A", "B", "C"]) == "A, B et C"
+
+    parts = en.format_list_to_parts(["A", "B"])
+    assert parts == [
+        {"type": "element", "value": "A"},
+        {"type": "literal", "value": " and "},
+        {"type": "element", "value": "B"},
+    ]
+
+
+def test_format_display_name() -> None:
+    en = Intl(["en-US"], "en-US", {"en-US": {}})
+    de = Intl(["de-DE"], "en-US", {"en-US": {}, "de-DE": {}})
+
+    assert en.format_display_name("US", type="region") == "United States"
+    assert de.format_display_name("US", type="region") == "Vereinigte Staaten"
+    assert en.format_display_name("USD", type="currency") == "US Dollar"
+    assert en.format_display_name("fr", type="language") == "French"
+    assert en.format_display_name("AA", type="region", fallback="none") is None
+    assert en.format_display_name("AA", type="region", fallback="code") == "AA"
+
+    assert_raises(ValueError, "InvalidCode", lambda: en.format_display_name("not-valid-999", type="region"))
+
+
+def test_format_duration_and_parts() -> None:
+    en = Intl(["en-US"], "en-US", {"en-US": {}})
+
+    assert en.format_duration({"hours": 1, "minutes": 30, "seconds": 5}, style="long") == (
+        "1 hour, 30 minutes, 5 seconds"
+    )
+    assert en.format_duration({"hours": 1, "minutes": 5, "seconds": 9}, style="digital") == (
+        "1:05:09"
+    )
+    assert en.format_duration(timedelta(hours=2, minutes=15), style="short") == "2 hr, 15 min"
+    assert en.format_duration(timedelta(seconds=-90), style="short") == "-1 min, 30 sec"
+    assert en.format_duration(timedelta(0), style="digital") == "0:00:00"
+
+    parts = en.format_duration_to_parts({"hours": 1, "minutes": 30}, style="short")
+    assert "".join(part["value"] for part in parts) == "1 hr, 30 min"
+    assert any(part.get("unit") == "hour" for part in parts)
+
+    assert_raises(ValueError, "unknown duration field", lambda: en.format_duration({"fortnights": 1}))
+    assert_raises(ValueError, "EmptyDuration", lambda: en.format_duration({}))
+
+
 if __name__ == "__main__":
     test_negotiates_locale()
     test_shared_catalog_preserves_fallback_and_errors()
@@ -366,3 +527,10 @@ if __name__ == "__main__":
     test_handles_missing_and_empty_messages()
     test_formats_standalone_weekdays()
     test_rejects_invalid_calls_and_values()
+    test_format_number_and_parts()
+    test_format_date_time_and_range()
+    test_format_relative_time()
+    test_format_plural()
+    test_format_list_and_parts()
+    test_format_display_name()
+    test_format_duration_and_parts()
