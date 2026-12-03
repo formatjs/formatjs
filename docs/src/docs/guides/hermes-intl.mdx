@@ -114,9 +114,11 @@ For bytecode-only startup, compile `js/extensions.js` with your runtime's exact
 ## Custom locale data
 
 Default SDKs compile Chromium desktop's UI language set (plus regional/script
-variants) and static IANA timezone/calendar tables directly into Rust, with no
-runtime JSON parsing or locale imports. Runtime timezone overrides remain
-available via `Intl.DateTimeFormat.__addTZData`.
+variants) and static IANA timezone/calendar tables directly into Rust using
+lossless parent-locale diffing, shared sub-map deduplication, and deflate
+compression (~8.6 MB compiled locale packs, decompressed on demand per locale),
+with no runtime JSON parsing or locale imports. Runtime timezone overrides
+remain available via `Intl.DateTimeFormat.__addTZData`.
 
 To ship a custom locale subset (for example `en,fr`, or `\*` for all CLDR
 locales), build an SDK from source using `--//crates/intl_data:locales=en,fr`

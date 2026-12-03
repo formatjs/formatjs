@@ -43,7 +43,7 @@ import '@formatjs/react-native-hermes-temporal'
 
 During native builds, Gradle (`android/CMakeLists.txt`) and CocoaPods (`FormatjsHermesIntl.podspec`) automatically download, SHA-256 verify against `checksums.txt`, and cache the matching `formatjs-hermes-intl_v<version>` release archive for the active platform.
 
-To use a custom locale subset or local SDK build instead of downloading, set `FORMATJS_HERMES_SDK` to the extracted SDK directory:
+Default archives compile Chromium desktop's UI language set with lossless parent-locale diffing, shared sub-map deduplication, and deflate compression (~8.6 MB compiled locale packs across all formatters, decompressed on demand per locale). To ship a smaller locale subset or local SDK build instead of downloading, set `FORMATJS_HERMES_SDK` to the extracted SDK directory:
 
 ```sh
 FORMATJS_HERMES_SDK=/path/to/formatjs-intl-sdk pod install
