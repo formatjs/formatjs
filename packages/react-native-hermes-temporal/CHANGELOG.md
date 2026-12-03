@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.3.0](https://github.com/formatjs/formatjs/compare/@formatjs/react-native-hermes-temporal@0.2.1...@formatjs/react-native-hermes-temporal@0.3.0) (2026-12-03)
+
+
+### Features
+
+* **intl_hermes:** add prebuilt all-locales SDK variant ([#8325](https://github.com/formatjs/formatjs/issues/8325)) ([b010f54](https://github.com/formatjs/formatjs/commit/b010f547e5f91d6080fc2dedff0e65ccf2e6cb37))
+
 ## [0.2.1](https://github.com/formatjs/formatjs/compare/@formatjs/react-native-hermes-temporal@0.2.0...@formatjs/react-native-hermes-temporal@0.2.1) (2026-12-03)
 
 
