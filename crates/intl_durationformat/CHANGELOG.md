@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.1.0](https://github.com/formatjs/formatjs/compare/formatjs_intl_durationformat_v1.0.3...formatjs_intl_durationformat_v1.1.0) (2026-12-03)
+
+
+### Features
+
+* **intl_python:** expose format_* methods from py_intl ([#8312](https://github.com/formatjs/formatjs/issues/8312)) ([ce4bbb1](https://github.com/formatjs/formatjs/commit/ce4bbb1dfc2d3925743262bc254c135f14813669))
+
 ## [1.0.3](https://github.com/formatjs/formatjs/compare/formatjs_intl_durationformat_v1.0.2...formatjs_intl_durationformat_v1.0.3) (2026-12-03)
 
 
