@@ -1,14 +1,18 @@
 use ciborium::value::Value;
+use formatjs_intl_data::{TAG_DEFLATE, TAG_DELETE, TAG_POOL_REF};
 use icu_plurals::provider::PluralRulesData;
 use serde::de::DeserializeOwned;
 use std::{
-    collections::{BTreeMap, BTreeSet},
+    collections::{BTreeMap, BTreeSet, HashMap},
     error::Error,
     fs,
     path::{Path, PathBuf},
 };
 
 type Result<T> = std::result::Result<T, Box<dyn Error>>;
+
+const POOL_MIN_BYTES: usize = 256;
+const DEFLATE_LEVEL: u8 = 6;
 
 fn canonical(tag: &str) -> Result<String> {
     formatjs_intl_getcanonicallocales::canonicalize_locale(tag)
@@ -76,6 +80,205 @@ fn compile(value: &mut Value) -> Result<()> {
         Value::Array(values) => {
             for value in values {
                 compile(value)?;
+            }
+        }
+        _ => {}
+    }
+    Ok(())
+}
+
+fn encode_cbor(value: &Value) -> Result<Vec<u8>> {
+    let mut bytes = Vec::new();
+    ciborium::ser::into_writer(value, &mut bytes)?;
+    Ok(bytes)
+}
+
+fn encode_maybe_deflate(value: &Value) -> Result<Vec<u8>> {
+    let raw = encode_cbor(value)?;
+    if raw.len() < 64 {
+        return Ok(raw);
+    }
+    let compressed = miniz_oxide::deflate::compress_to_vec(&raw, DEFLATE_LEVEL);
+    let tagged = Value::Tag(TAG_DEFLATE, Box::new(Value::Bytes(compressed)));
+    let wrapped = encode_cbor(&tagged)?;
+    if wrapped.len() < raw.len() {
+        Ok(wrapped)
+    } else {
+        Ok(raw)
+    }
+}
+
+fn values_equal(a: &Value, b: &Value) -> bool {
+    match (a, b) {
+        (Value::Map(am), Value::Map(bm)) => {
+            if am.len() != bm.len() {
+                return false;
+            }
+            if am.len() > 16 {
+                let mut index: HashMap<&str, &Value> = HashMap::with_capacity(bm.len());
+                let mut all_text = true;
+                for (k, v) in bm {
+                    if let Value::Text(s) = k {
+                        index.insert(s.as_str(), v);
+                    } else {
+                        all_text = false;
+                        break;
+                    }
+                }
+                if all_text {
+                    return am.iter().all(|(k, v)| match k {
+                        Value::Text(s) => {
+                            index.get(s.as_str()).is_some_and(|bv| values_equal(v, bv))
+                        }
+                        _ => false,
+                    });
+                }
+            }
+            am.iter().all(|(ak, av)| {
+                bm.iter()
+                    .any(|(bk, bv)| values_equal(ak, bk) && values_equal(av, bv))
+            })
+        }
+        (Value::Array(aa), Value::Array(ba)) => {
+            aa.len() == ba.len() && aa.iter().zip(ba).all(|(x, y)| values_equal(x, y))
+        }
+        (Value::Tag(ta, va), Value::Tag(tb, vb)) => ta == tb && values_equal(va, vb),
+        _ => a == b,
+    }
+}
+
+fn find_parent(locale: &str, index_by_locale: &HashMap<String, usize>) -> Option<usize> {
+    let mut current = locale;
+    while let Some(pos) = current.rfind('-') {
+        current = &current[..pos];
+        if let Some(&idx) = index_by_locale.get(current) {
+            return Some(idx);
+        }
+    }
+    None
+}
+
+fn diff_value(base: &Value, target: &Value) -> Value {
+    let (Value::Map(base_entries), Value::Map(target_entries)) = (base, target) else {
+        return target.clone();
+    };
+    let mut base_text_index: Option<HashMap<&str, usize>> =
+        if base_entries.len() > 16 && target_entries.len() > 4 {
+            let mut map = HashMap::with_capacity(base_entries.len());
+            for (idx, (k, _)) in base_entries.iter().enumerate() {
+                if let Value::Text(s) = k {
+                    map.insert(s.as_str(), idx);
+                }
+            }
+            Some(map)
+        } else {
+            None
+        };
+    let mut target_text_keys: Option<HashMap<&str, ()>> = if base_entries.len() > 16 {
+        let mut map = HashMap::with_capacity(target_entries.len());
+        for (k, _) in target_entries {
+            if let Value::Text(s) = k {
+                map.insert(s.as_str(), ());
+            }
+        }
+        Some(map)
+    } else {
+        None
+    };
+
+    let mut out = Vec::new();
+    for (k, tv) in target_entries {
+        let pos = match (&base_text_index, k) {
+            (Some(map), Value::Text(s)) => map.get(s.as_str()).copied(),
+            _ => base_entries.iter().position(|(bk, _)| bk == k),
+        };
+        match pos {
+            Some(idx) => {
+                let bv = &base_entries[idx].1;
+                if bv != tv {
+                    out.push((k.clone(), diff_value(bv, tv)));
+                }
+            }
+            None => out.push((k.clone(), tv.clone())),
+        }
+    }
+    for (bk, _) in base_entries {
+        let exists = match (&target_text_keys, bk) {
+            (Some(map), Value::Text(s)) => map.contains_key(s.as_str()),
+            _ => target_entries.iter().any(|(tk, _)| tk == bk),
+        };
+        if !exists {
+            out.push((bk.clone(), Value::Tag(TAG_DELETE, Box::new(Value::Null))));
+        }
+    }
+    let _ = (&mut base_text_index, &mut target_text_keys);
+    Value::Map(out)
+}
+
+fn count_maps(value: &Value, counts: &mut HashMap<Vec<u8>, usize>) -> Result<()> {
+    match value {
+        Value::Map(entries) => {
+            for (_, v) in entries {
+                count_maps(v, counts)?;
+            }
+            if entries.len() >= 2 {
+                let bytes = encode_cbor(value)?;
+                if bytes.len() >= POOL_MIN_BYTES {
+                    *counts.entry(bytes).or_insert(0) += 1;
+                }
+            }
+        }
+        Value::Array(items) => {
+            for item in items {
+                count_maps(item, counts)?;
+            }
+        }
+        _ => {}
+    }
+    Ok(())
+}
+
+fn intern_maps(
+    value: &mut Value,
+    counts: &HashMap<Vec<u8>, usize>,
+    pool_ids: &mut HashMap<Vec<u8>, usize>,
+    pool_entries: &mut Vec<Vec<u8>>,
+    parent_count: usize,
+) -> Result<()> {
+    match value {
+        Value::Map(entries) => {
+            if entries.len() >= 2 {
+                let bytes = encode_cbor(value)?;
+                if bytes.len() >= POOL_MIN_BYTES {
+                    let count = counts.get(&bytes).copied().unwrap_or(0);
+                    if count >= 2 && (parent_count == 0 || count > parent_count) {
+                        if let Some(&id) = pool_ids.get(&bytes) {
+                            *value = Value::Tag(TAG_POOL_REF, Box::new(Value::Integer(id.into())));
+                            return Ok(());
+                        }
+                        if let Value::Map(inner_entries) = value {
+                            for (_, v) in inner_entries {
+                                intern_maps(v, counts, pool_ids, pool_entries, count)?;
+                            }
+                        }
+                        let encoded = encode_maybe_deflate(value)?;
+                        let id = pool_entries.len();
+                        pool_ids.insert(bytes, id);
+                        pool_entries.push(encoded);
+                        *value = Value::Tag(TAG_POOL_REF, Box::new(Value::Integer(id.into())));
+                        return Ok(());
+                    }
+                }
+            }
+            if let Value::Map(inner_entries) = value {
+                for (_, v) in inner_entries {
+                    intern_maps(v, counts, pool_ids, pool_entries, parent_count)?;
+                }
+            }
+        }
+        Value::Array(items) => {
+            for item in items {
+                intern_maps(item, counts, pool_ids, pool_entries, 0)?;
             }
         }
         _ => {}
@@ -186,10 +389,14 @@ pub fn generate_with_keys<T: DeserializeOwned>(
         }
     }
     fs::create_dir_all(&packs)?;
-    let mut source = String::new();
+
     let mut order: Vec<_> = selected.into_iter().collect();
-    order.sort_by_key(|tag| (tag != "en", tag.clone()));
-    for (index, locale) in order.iter().enumerate() {
+    // Sort parents before children while keeping "en" first.
+    order.sort_by_key(|tag| (tag.matches('-').count(), tag != "en", tag.clone()));
+
+    let mut full_values: Vec<Value> = Vec::with_capacity(order.len());
+    let mut keys_list: Vec<Option<Vec<String>>> = Vec::with_capacity(order.len());
+    for locale in &order {
         let (input, _) = &available[locale];
         let mut json: serde_json::Value = serde_json::from_str(&fs::read_to_string(input)?)?;
         json["locale"] = locale.clone().into();
@@ -206,21 +413,108 @@ pub fn generate_with_keys<T: DeserializeOwned>(
         }
         let text = serde_json::to_string(&json)?;
         let data: T = serde_json::from_str(&text).map_err(|e| format!("{locale}: {e}"))?;
+        let keys = keys_for.map(|f| f(&data).into_iter().map(str::to_owned).collect());
         let mut value = Value::serialized(&json)?;
         compile(&mut value)?;
-        let mut bytes = Vec::new();
-        ciborium::ser::into_writer(&value, &mut bytes)?;
-        let _: T =
-            formatjs_intl_data::decode(&bytes).map_err(|e| format!("Compiled {locale}: {e}"))?;
+        full_values.push(value);
+        keys_list.push(keys);
+    }
+
+    let mut index_by_locale: HashMap<String, usize> = HashMap::with_capacity(order.len());
+    let mut parents: Vec<Option<usize>> = Vec::with_capacity(order.len());
+    let mut diffs: Vec<Value> = Vec::with_capacity(order.len());
+    for (index, locale) in order.iter().enumerate() {
+        let parent = find_parent(locale, &index_by_locale);
+        let diff = match parent {
+            Some(parent_idx) => diff_value(&full_values[parent_idx], &full_values[index]),
+            None => full_values[index].clone(),
+        };
+        index_by_locale.insert(locale.clone(), index);
+        parents.push(parent);
+        diffs.push(diff);
+    }
+
+    let mut counts: HashMap<Vec<u8>, usize> = HashMap::new();
+    for diff in &diffs {
+        count_maps(diff, &mut counts)?;
+    }
+
+    let mut pool_ids: HashMap<Vec<u8>, usize> = HashMap::new();
+    let mut pool_entries: Vec<Vec<u8>> = Vec::new();
+    for diff in &mut diffs {
+        intern_maps(diff, &counts, &mut pool_ids, &mut pool_entries, 0)?;
+    }
+
+    let mut encoded_locales: Vec<Vec<u8>> = Vec::with_capacity(order.len());
+    for diff in &diffs {
+        encoded_locales.push(encode_maybe_deflate(diff)?);
+    }
+
+    // Validate lossless round-trip decoding for every compiled locale.
+    let pool_slices: Vec<&[u8]> = pool_entries.iter().map(Vec::as_slice).collect();
+    for (index, locale) in order.iter().enumerate() {
+        let mut chain_indices = vec![index];
+        let mut cur = parents[index];
+        while let Some(p) = cur {
+            chain_indices.push(p);
+            cur = parents[p];
+        }
+        chain_indices.reverse();
+        let chain: Vec<&[u8]> = chain_indices
+            .iter()
+            .map(|&idx| encoded_locales[idx].as_slice())
+            .collect();
+        let resolved = formatjs_intl_data::resolve_chain(&chain, &pool_slices)
+            .map_err(|e| format!("Compiled {locale}: {e}"))?;
+        if !values_equal(&resolved, &full_values[index]) {
+            return Err(format!("Compiled {locale}: lossless round-trip mismatch").into());
+        }
+        let _: T = resolved
+            .deserialized()
+            .map_err(|e| format!("Compiled {locale}: {e}"))?;
+    }
+
+    let pack_dir_name = Path::new(packs.file_name().ok_or("Missing pack directory")?);
+    let mut source = String::new();
+    let has_pool = !pool_entries.is_empty();
+    if has_pool {
+        let mut pool_blob = Vec::new();
+        let mut offsets: Vec<u32> = Vec::with_capacity(pool_entries.len() + 1);
+        offsets.push(0);
+        for entry in &pool_entries {
+            pool_blob.extend_from_slice(entry);
+            offsets.push(u32::try_from(pool_blob.len()).map_err(|_| "Pool exceeds 4 GiB")?);
+        }
+        fs::write(packs.join("pool.bin"), &pool_blob)?;
+        let pool_relative = pack_dir_name.join("pool.bin");
+        source.push_str(&format!("static POOL_OFFSETS: &[u32] = &{offsets:?};\n"));
+        source.push_str(&format!(
+            "static POOL: formatjs_intl_data::Pool = formatjs_intl_data::Pool::new(include_bytes!({:?}), POOL_OFFSETS);\n",
+            pool_relative.to_str().ok_or("Invalid pool path")?
+        ));
+    }
+
+    for (index, locale) in order.iter().enumerate() {
         let filename = format!("{locale}.cbor");
-        fs::write(packs.join(&filename), bytes)?;
-        let relative = Path::new(packs.file_name().ok_or("Missing pack directory")?).join(filename);
-        source.push_str(&format!("static LOCALE_{index}: formatjs_intl_data::Compiled<{data_type}> = formatjs_intl_data::Compiled::new(include_bytes!({:?}));\n", relative.to_str().ok_or("Invalid path")?));
-        if let Some(keys_for) = keys_for {
+        fs::write(packs.join(&filename), &encoded_locales[index])?;
+        let relative = pack_dir_name.join(filename);
+        let rel_str = relative.to_str().ok_or("Invalid path")?;
+        if parents[index].is_none() && !has_pool {
             source.push_str(&format!(
-                "static KEYS_{index}: &[&str] = &{:?};\n",
-                keys_for(&data)
+                "static LOCALE_{index}: formatjs_intl_data::Compiled<{data_type}> = formatjs_intl_data::Compiled::new(include_bytes!({rel_str:?}));\n"
             ));
+        } else {
+            let parent_expr = match parents[index] {
+                Some(p) => format!("Some(&LOCALE_{p})"),
+                None => "None".to_owned(),
+            };
+            let pool_expr = if has_pool { "Some(&POOL)" } else { "None" };
+            source.push_str(&format!(
+                "static LOCALE_{index}: formatjs_intl_data::Compiled<{data_type}> = formatjs_intl_data::Compiled::with_context(include_bytes!({rel_str:?}), {parent_expr}, {pool_expr});\n"
+            ));
+        }
+        if let Some(keys) = &keys_list[index] {
+            source.push_str(&format!("static KEYS_{index}: &[&str] = &{keys:?};\n"));
         }
     }
     source.push_str("pub fn initialize(registry: &mut crate::registry::Registry) {\n");

@@ -14,6 +14,7 @@ rust_library(
         "//crates/intl_locale",
         "@crates//:ciborium",
         "@crates//:icu_plurals",
+        "@crates//:miniz_oxide",
         "@crates//:serde",
         "@crates//:serde_json",
     ],

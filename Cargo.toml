@@ -37,6 +37,7 @@ resolver = "3"
 
 [workspace.dependencies]
 ciborium = "0.2.2"
+miniz_oxide = "0.9"
 pretty_assertions = "1.4"
 pyo3 = { version = "0.30.1", features = ["abi3-py312"] }
 pythonize = "0.30.0"
