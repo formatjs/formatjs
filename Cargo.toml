@@ -27,6 +27,7 @@ members = [
   "crates/icu_messageformat_parser_python",
   "crates/icu_messageformat_python",
   "crates/intl_python",
+  "crates/temporal_python",
   "crates/formatjs_intl_macros",
   "crates/formatjs_intl",
   "crates/formatjs_cli",

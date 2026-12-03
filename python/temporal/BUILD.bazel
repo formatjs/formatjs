@@ -1,0 +1,55 @@
+load("@rules_python//python:defs.bzl", "py_library", "py_test")
+load("//tools/python:pyo3_extension.bzl", "copy_python_extension")
+load("//tools/python:wheel.bzl", "formatjs_python_wheel")
+
+py_library(
+    name = "temporal",
+    srcs = [
+        "temporal/__init__.py",
+    ],
+    data = [
+        "temporal/__init__.pyi",
+        "temporal/py.typed",
+    ],
+    imports = ["."],
+    visibility = ["//visibility:public"],
+)
+
+copy_python_extension(
+    name = "native_for_test",
+    src = "//crates/temporal_python:temporal",
+    module_name = "temporal._native",
+)
+
+py_test(
+    name = "python_test",
+    size = "small",
+    srcs = ["tests/test_binding.py"],
+    data = [":native_for_test"],
+    main = "tests/test_binding.py",
+    deps = [":temporal"],
+)
+
+formatjs_python_wheel(
+    name = "wheel",
+    description_file = "README.md",
+    distribution = "py_temporal",
+    extension = "//crates/temporal_python:temporal",
+    library = ":temporal",
+    license = "BSD-3-Clause",
+    strip_path_prefixes = [
+        "crates/temporal_python",
+        "python/temporal",
+    ],
+    summary = "TC39 Temporal date, time, duration, calendar, and time-zone primitives backed by FormatJS Rust",
+    version = "0.1.0",  # x-release-please-version
+)
+
+py_test(
+    name = "wheel_test",
+    size = "small",
+    srcs = ["tests/test_wheel.py"],
+    args = ["$(rootpath :wheel)"],
+    data = [":wheel"],
+    main = "tests/test_wheel.py",
+)

@@ -2914,6 +2914,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "temporal_python"
+version = "0.1.0"
+dependencies = [
+ "formatjs_temporal",
+ "pyo3",
+]
+
+[[package]]
 name = "textwrap"
 version = "0.16.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"

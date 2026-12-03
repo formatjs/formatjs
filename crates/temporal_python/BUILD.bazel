@@ -1,0 +1,17 @@
+load("//tools/python:pyo3_extension.bzl", "pyo3_extension")
+
+# gazelle:alias_kind pyo3_extension rust_library
+# gazelle:resolve rs formatjs_temporal //crates/temporal:with_compiled_data
+
+pyo3_extension(
+    name = "temporal",
+    srcs = ["lib.rs"],
+    crate_name = "_native",
+    crate_root = "lib.rs",
+    edition = "2024",
+    module_name = "temporal._native",
+    deps = [
+        "//crates/temporal:with_compiled_data",
+        "@crates//:pyo3",
+    ],
+)
