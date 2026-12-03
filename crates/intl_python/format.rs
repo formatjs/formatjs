@@ -359,9 +359,11 @@ pub(crate) fn format_plural(
 ) -> PyResult<&'static str> {
     let value = number_string_from_python(value)?;
     let options: PluralRulesOptions = depythonize_options(options)?;
-    let formatter = plural_registry()
-        .create(locale, &options)
+    let registry = plural_registry();
+    let resolved = registry
+        .negotiate(&[locale.to_owned()], false)
         .map_err(value_err)?;
+    let formatter = registry.create(&resolved, &options).map_err(value_err)?;
     formatter.select(&value).map_err(value_err)
 }
 
@@ -378,9 +380,11 @@ pub(crate) fn format_list(
     options: Option<&Bound<'_, PyDict>>,
 ) -> PyResult<String> {
     let options: ListFormatOptions = depythonize_options(options)?;
-    let formatter = list_registry()
-        .create(locale, &options)
+    let registry = list_registry();
+    let resolved = registry
+        .negotiate(&[locale.to_owned()], false)
         .map_err(value_err)?;
+    let formatter = registry.create(&resolved, &options).map_err(value_err)?;
     let utf16_values: Vec<Vec<u16>> = values
         .iter()
         .map(|item| item.encode_utf16().collect())
@@ -395,9 +399,11 @@ pub(crate) fn format_list_to_parts(
     options: Option<&Bound<'_, PyDict>>,
 ) -> PyResult<Py<PyAny>> {
     let options: ListFormatOptions = depythonize_options(options)?;
-    let formatter = list_registry()
-        .create(locale, &options)
+    let registry = list_registry();
+    let resolved = registry
+        .negotiate(&[locale.to_owned()], false)
         .map_err(value_err)?;
+    let formatter = registry.create(&resolved, &options).map_err(value_err)?;
     let utf16_values: Vec<Vec<u16>> = values
         .iter()
         .map(|item| item.encode_utf16().collect())
@@ -419,9 +425,11 @@ pub(crate) fn format_display_name(
     options: &Bound<'_, PyDict>,
 ) -> PyResult<Option<String>> {
     let options: DisplayNamesOptions = depythonize(options.as_any()).map_err(value_err)?;
-    let formatter = display_names_registry()
-        .create(locale, &options)
+    let registry = display_names_registry();
+    let resolved = registry
+        .negotiate(&[locale.to_owned()], false)
         .map_err(value_err)?;
+    let formatter = registry.create(&resolved, &options).map_err(value_err)?;
     formatter.of(value).map_err(value_err)
 }
 
