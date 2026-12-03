@@ -291,7 +291,8 @@ flags; existing C signatures remain numeric-text interfaces. The JSON query also
 accepts `string` / `startString` / `endString` flags for mathematical inputs.
 Existing raw decimal selection APIs retain zero-count behavior.
 
-The normal polyfill detects missing native String precision and strip mode support.
+`shouldPolyfill(locale, {stage3: true})` opts into detecting missing native String
+precision and strip mode support (`stage3` defaults to `false`).
 Public TS/Rust and Hermes source/bytecode tests cover retained zeros, exponent
 syntax, underflow, ranges and strip modes. See `conformance-tests/precision/README.md`
 for independent ICU rounding checks and their precision-inference limits.

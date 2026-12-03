@@ -93,7 +93,9 @@ new Intl.PluralRules('en', {trailingZeroDisplay: 'stripToMinimum'}).select(
 `stripToMinimum` strips source trailing zeros beyond the configured minimum
 fraction/significant digits. Digit maxima still limit precision. `stripIfInteger`
 strips the fraction when the rounded value is an integer. Both modes are returned
-by `resolvedOptions()`. The normal polyfill entry point detects missing native support.
+by `resolvedOptions()`. Because this is a Stage 3 proposal, `shouldPolyfill(locale)`
+does not require it by default; pass `shouldPolyfill(locale, {stage3: true})` to
+detect missing native support or import `@formatjs/intl-pluralrules/polyfill-force.js`.
 
 ## Installation
 

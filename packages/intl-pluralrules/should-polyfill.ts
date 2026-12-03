@@ -21,7 +21,18 @@ function supportsSourcePrecision() {
   )
 }
 
-export function shouldPolyfill(locale = 'en'): string | undefined {
+export interface ShouldPolyfillOptions {
+  /**
+   * Check for Stage 3 ECMA-402 proposal support (keep trailing zeros).
+   * Defaults to `false`.
+   */
+  stage3?: boolean
+}
+
+export function shouldPolyfill(
+  locale = 'en',
+  options?: ShouldPolyfillOptions
+): string | undefined {
   try {
     if (
       typeof Intl !== 'undefined' &&
@@ -29,7 +40,7 @@ export function shouldPolyfill(locale = 'en'): string | undefined {
       // ECMA-402 §17.2.2 provides the locale support query.
       // https://tc39.es/ecma402/#sec-intl.pluralrules.supportedlocalesof
       typeof Intl.PluralRules.supportedLocalesOf === 'function' &&
-      supportsSourcePrecision() &&
+      (!options?.stage3 || supportsSourcePrecision()) &&
       new Intl.PluralRules('en', {minimumFractionDigits: 2} as any).select(
         1
       ) !== 'one' &&

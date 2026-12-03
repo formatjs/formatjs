@@ -107,7 +107,9 @@ new Intl.NumberFormat('en', {trailingZeroDisplay: 'stripToMinimum'}).format(
 fraction/significant digits. `stripIfInteger` removes the fraction only when the
 rounded result is an integer. Exponent notation in input strings retains source
 precision too: `nf.format('1.20e1')` returns `"12.0"`.
-The normal polyfill entry point replaces native implementations missing this behavior.
+Because this is a Stage 3 proposal, `shouldPolyfill(locale)` does not require it by
+default; pass `shouldPolyfill(locale, {stage3: true})` to detect missing native
+support or import `@formatjs/intl-numberformat/polyfill-force.js`.
 
 #### Notation Styles
 

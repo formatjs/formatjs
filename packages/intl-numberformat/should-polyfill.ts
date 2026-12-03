@@ -88,7 +88,18 @@ function supportedLocalesOf(locale?: string | string[]) {
   return Intl.NumberFormat.supportedLocalesOf(locales).length === locales.length
 }
 
-export function shouldPolyfill(locale = 'en'): string | undefined {
+export interface ShouldPolyfillOptions {
+  /**
+   * Check for Stage 3 ECMA-402 proposal support (keep trailing zeros).
+   * Defaults to `false`.
+   */
+  stage3?: boolean
+}
+
+export function shouldPolyfill(
+  locale = 'en',
+  options?: ShouldPolyfillOptions
+): string | undefined {
   try {
     if (
       typeof Intl !== 'undefined' &&
@@ -99,7 +110,7 @@ export function shouldPolyfill(locale = 'en'): string | undefined {
       supportsES2020() &&
       supportsES2023() &&
       supportsRangeAndParts() &&
-      supportsSourcePrecision() &&
+      (!options?.stage3 || supportsSourcePrecision()) &&
       !onlySupportsEn() &&
       supportedLocalesOf(locale)
     )
