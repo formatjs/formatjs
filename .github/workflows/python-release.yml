@@ -72,7 +72,7 @@ jobs:
               icu_messageformat_parser@*) package=icu_messageformat_parser ;;
               icu_messageformat@*) package=icu_messageformat ;;
               py_intl@*) package=intl ;;
-              py_temporal@*) package=temporal ;;
+              py_intl_temporal@*) package=temporal ;;
               *)
                 echo "selected=false" >> "$GITHUB_OUTPUT"
                 exit 0

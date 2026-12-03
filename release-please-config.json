@@ -643,14 +643,14 @@
     "python/temporal": {
       "release-type": "python",
       "changelog-type": "default",
-      "component": "py_temporal",
+      "component": "py_intl_temporal",
       "extra-files": [
         {
           "type": "generic",
           "path": "BUILD.bazel"
         }
       ],
-      "package-name": "py_temporal"
+      "package-name": "py_intl_temporal"
     },
     "packages/intl-datetimeformat-calendar-buddhist": {
       "component": "@formatjs/intl-datetimeformat-calendar-buddhist",

@@ -33,7 +33,7 @@ py_test(
 formatjs_python_wheel(
     name = "wheel",
     description_file = "README.md",
-    distribution = "py_temporal",
+    distribution = "py_intl_temporal",
     extension = "//crates/temporal_python:temporal",
     library = ":temporal",
     license = "BSD-3-Clause",
