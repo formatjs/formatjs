@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.6.0](https://github.com/formatjs/formatjs/compare/py_intl@0.5.0...py_intl@0.6.0) (2026-12-03)
+
+
+### Features
+
+* **intl_python:** expose format_* methods from py_intl ([#8312](https://github.com/formatjs/formatjs/issues/8312)) ([ce4bbb1](https://github.com/formatjs/formatjs/commit/ce4bbb1dfc2d3925743262bc254c135f14813669))
+
 ## [0.5.0](https://github.com/formatjs/formatjs/compare/py_intl@0.4.0...py_intl@0.5.0) (2026-11-17)
 
 
