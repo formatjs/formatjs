@@ -1,4 +1,4 @@
-"""Unit tests for the py_temporal bindings."""
+"""Unit tests for the py_intl_temporal bindings."""
 
 from datetime import date, datetime, time, timedelta, timezone
 import unittest

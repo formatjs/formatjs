@@ -1,4 +1,4 @@
-"""Smoke test for the built py_temporal wheel."""
+"""Smoke test for the built py_intl_temporal wheel."""
 
 from pathlib import Path
 import sys

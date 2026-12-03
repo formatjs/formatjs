@@ -1,4 +1,4 @@
-# py-temporal
+# py-intl-temporal
 
 TC39 Temporal date, time, duration, calendar, and time-zone primitives for Python, backed by FormatJS's Rust `formatjs_temporal` core with compiled IANA time-zone and calendar data.
 
