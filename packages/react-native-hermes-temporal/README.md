@@ -28,7 +28,7 @@ You can also install `@formatjs/react-native-hermes-temporal` standalone if you 
 
 ## How prebuilt SDK archives work
 
-During native builds, Gradle (`android/CMakeLists.txt`) and CocoaPods (`FormatjsHermesTemporal.podspec`) automatically download, SHA-256 verify against `checksums.txt`, and cache the matching `formatjs-hermes-intl_v<version>` release archive for the active platform.
+During native builds, Gradle (`android/CMakeLists.txt`) and CocoaPods (`FormatjsHermesTemporal.podspec`) automatically download, SHA-256 verify against `checksums.txt`, and cache the matching `formatjs-hermes-intl_v<version>` release archive for the active platform. The shared Rust archive uses compressed compiled locale packs (~8.6 MB across all formatters) alongside static IANA timezone and calendar tables.
 
 To use a local SDK build instead of downloading, set `FORMATJS_HERMES_SDK` to the extracted SDK directory:
 

@@ -169,9 +169,11 @@ runs real Hermes without compiling Rust.
 ## Locale data
 
 The default archive includes locales selected by Chromium desktop's full-data
-UI language filter, including available region/script variants. This matches
-locale coverage, not Chrome's per-resource data trimming. Applications do not
-load locale JSON at startup.
+UI language filter, including available region/script variants. Compiled locale
+packs use lossless parent-locale diffing, shared sub-map deduplication, and
+deflate compression (~8.6 MB compiled packs across all six formatters) and
+decompress on demand per locale without runtime JSON parsing. Applications do
+not load locale JSON at startup.
 
 Choose a smaller set when building an SDK:
 
