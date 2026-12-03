@@ -58,7 +58,14 @@ jobs:
             --remote_header="x-buildbuddy-api-key=$BUILDBUDDY_ORG_API_KEY"
             --extra_toolchains=@androidndk//:all
           )
-          targets=(//native/hermes/package:sdk //native/hermes/package:android_sdk //native/hermes/package:apple_sdk)
+          targets=(
+            //native/hermes/package:sdk
+            //native/hermes/package:android_sdk
+            //native/hermes/package:apple_sdk
+            //native/hermes/package:sdk_all_locales
+            //native/hermes/package:android_sdk_all_locales
+            //native/hermes/package:apple_sdk_all_locales
+          )
           bazel build "${args[@]}" "${targets[@]}"
           mkdir artifacts
           for target in "${targets[@]}"; do
@@ -71,12 +78,16 @@ jobs:
           name: formatjs-hermes-intl-sdk
           path: |
             artifacts/formatjs-hermes-intl-desktop.tar.gz
+            artifacts/formatjs-hermes-intl-desktop-all-locales.tar.gz
             artifacts/formatjs-hermes-intl-android.tar.gz
+            artifacts/formatjs-hermes-intl-android-all-locales.tar.gz
             artifacts/version.txt
       - uses: actions/upload-artifact@v7
         with:
           name: formatjs-hermes-intl-apple-sdk
-          path: artifacts/formatjs-hermes-intl-apple.tar.gz
+          path: |
+            artifacts/formatjs-hermes-intl-apple.tar.gz
+            artifacts/formatjs-hermes-intl-apple-all-locales.tar.gz
 
   apple:
     needs: build

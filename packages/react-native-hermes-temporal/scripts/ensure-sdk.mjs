@@ -24,6 +24,11 @@ const PLATFORM_SENTINELS = {
   desktop: 'cmake/FormatJSIntl.cmake',
 }
 
+const LOCALE_SUFFIXES = {
+  chromium: '',
+  all: '-all-locales',
+}
+
 export function parseChecksums(text) {
   const map = new Map()
   for (const line of text.split(/\r?\n/)) {
@@ -70,6 +75,14 @@ export async function ensureSdk(platform, env = process.env) {
     return override
   }
 
+  const locales = env.FORMATJS_HERMES_SDK_LOCALES || 'chromium'
+  if (!(locales in LOCALE_SUFFIXES)) {
+    throw new Error(
+      `Unsupported FORMATJS_HERMES_SDK_LOCALES "${locales}". Expected "chromium" or "all"`
+    )
+  }
+  const localeSuffix = LOCALE_SUFFIXES[locales]
+
   const pkg = JSON.parse(
     readFileSync(join(PACKAGE_ROOT, 'package.json'), 'utf8')
   )
@@ -81,14 +94,14 @@ export async function ensureSdk(platform, env = process.env) {
   const cacheRoot = env.FORMATJS_HERMES_SDK_CACHE
     ? resolve(env.FORMATJS_HERMES_SDK_CACHE)
     : join(PACKAGE_ROOT, '.formatjs-hermes-sdk')
-  const targetDir = join(cacheRoot, version, platform)
+  const targetDir = join(cacheRoot, version, `${platform}${localeSuffix}`)
   const markerPath = join(targetDir, '.formatjs-sdk-complete')
 
   if (existsSync(markerPath) && existsSync(join(targetDir, sentinel))) {
     return targetDir
   }
 
-  const archiveName = `formatjs-hermes-intl-${platform}.tar.gz`
+  const archiveName = `formatjs-hermes-intl-${platform}${localeSuffix}.tar.gz`
   const baseUrl = (
     env.FORMATJS_HERMES_SDK_BASE_URL ||
     `https://github.com/formatjs/formatjs/releases/download/formatjs-hermes-intl_v${version}`
@@ -132,7 +145,7 @@ export async function ensureSdk(platform, env = process.env) {
 
     writeFileSync(
       join(extractDir, '.formatjs-sdk-complete'),
-      JSON.stringify({version, platform, sha256: actualHash}) + '\n'
+      JSON.stringify({version, platform, locales, sha256: actualHash}) + '\n'
     )
     rmSync(targetDir, {recursive: true, force: true})
     renameSync(extractDir, targetDir)

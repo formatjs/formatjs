@@ -4,11 +4,14 @@ Twelve Rust-backed Intl APIs, installed before your app runs. Rust libraries and
 locale data are prebuilt; your build compiles the C++ adapter against its own JSI
 headers. No Rust toolchain needed to consume an SDK.
 
-| Archive                               | Rust libraries                                        |
-| ------------------------------------- | ----------------------------------------------------- |
-| `formatjs-hermes-intl-desktop.tar.gz` | Linux x86_64 GNU, macOS arm64/x86_64                  |
-| `formatjs-hermes-intl-android.tar.gz` | Android arm64-v8a, armeabi-v7a, x86, x86_64           |
-| `formatjs-hermes-intl-apple.tar.gz`   | iOS arm64, simulator arm64/x86_64, macOS arm64/x86_64 |
+| Archive                                           | Rust libraries                                        | Locales                    |
+| ------------------------------------------------- | ----------------------------------------------------- | -------------------------- |
+| `formatjs-hermes-intl-desktop.tar.gz`             | Linux x86_64 GNU, macOS arm64/x86_64                  | Chromium UI (351, default) |
+| `formatjs-hermes-intl-android.tar.gz`             | Android arm64-v8a, armeabi-v7a, x86, x86_64           | Chromium UI (351, default) |
+| `formatjs-hermes-intl-apple.tar.gz`               | iOS arm64, simulator arm64/x86_64, macOS arm64/x86_64 | Chromium UI (351, default) |
+| `formatjs-hermes-intl-desktop-all-locales.tar.gz` | Linux x86_64 GNU, macOS arm64/x86_64                  | All CLDR (657)             |
+| `formatjs-hermes-intl-android-all-locales.tar.gz` | Android arm64-v8a, armeabi-v7a, x86, x86_64           | All CLDR (657)             |
+| `formatjs-hermes-intl-apple-all-locales.tar.gz`   | iOS arm64, simulator arm64/x86_64, macOS arm64/x86_64 | All CLDR (657)             |
 
 Windows SDKs are not included. For drop-in autolinked React Native integration
 on Android and iOS, use `@formatjs/react-native-hermes-intl` (and
@@ -19,8 +22,9 @@ archives by hand.
 
 SDK releases use `formatjs-hermes-intl_v<version>` in
 [FormatJS releases](https://github.com/formatjs/formatjs/releases?q=formatjs-hermes-intl).
-Each release includes all three archives, `version.txt`, and `checksums.txt`.
-For custom locale subsets, build from source below.
+Each release includes both Chromium-default and `all-locales` archives for
+desktop, Android, and Apple, plus `version.txt` and `checksums.txt`. For custom
+locale subsets, build from source below.
 
 Download your archive and `checksums.txt` from the same release, then:
 
@@ -169,13 +173,16 @@ runs real Hermes without compiling Rust.
 ## Locale data
 
 The default archive includes locales selected by Chromium desktop's full-data
-UI language filter, including available region/script variants. Compiled locale
-packs use lossless parent-locale diffing, shared sub-map deduplication, and
-deflate compression (~8.6 MB compiled packs across all six formatters) and
-decompress on demand per locale without runtime JSON parsing. Applications do
-not load locale JSON at startup.
+UI language filter (351 locales, including available region/script variants).
+Compiled locale packs use lossless parent-locale diffing, shared sub-map
+deduplication, and deflate compression (~8.55 MB compiled packs across all six
+formatters per ABI, vs ~19.95 MB for the prebuilt `all-locales` archives
+covering all 657 CLDR locales) and decompress on demand per locale without
+runtime JSON parsing. Applications do not load locale JSON at startup.
 
-Choose a smaller set when building an SDK:
+Use the prebuilt `*-all-locales.tar.gz` archives (or build `:sdk_all_locales`,
+`:android_sdk_all_locales`, `:apple_sdk_all_locales`) when you need all CLDR
+locales. Choose a smaller custom set when building an SDK:
 
 ```sh
 bazel build -c opt --//crates/intl_data:locales=en,fr //native/hermes/package:sdk

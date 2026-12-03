@@ -11,8 +11,15 @@ _HOSTS = [
     "windows_x86_64",
 ]
 
-def _archive(platform, llvm_target):
-    return with_cfg(native.filegroup).set(
+_ALL_LOCALES = ["*"]
+
+def _with_locales(builder, locales):
+    if locales != None:
+        return builder.set(Label("//crates/intl_data:locales"), locales)
+    return builder
+
+def _archive(platform, llvm_target, locales = None):
+    builder = with_cfg(native.filegroup).set(
         "compilation_mode",
         "opt",
     ).set(
@@ -30,7 +37,37 @@ def _archive(platform, llvm_target):
     ).set(
         Label("@llvm//config/bootstrap:experimental_stub_libgcc_s"),
         True,
-    ).build()
+    )
+    return _with_locales(builder, locales).build()
+
+def _android_archive(platform, locales = None):
+    builder = with_cfg(native.filegroup).set(
+        "compilation_mode",
+        "opt",
+    ).set(
+        Label("@rules_rust//rust/settings:lto"),
+        "thin",
+    ).set(
+        "platforms",
+        [Label(platform)],
+    )
+    return _with_locales(builder, locales).build()
+
+def _ios_archive(platform, ios_target, locales = None):
+    builder = with_cfg(native.filegroup).set(
+        "compilation_mode",
+        "opt",
+    ).set(
+        Label("@rules_rust//rust/settings:lto"),
+        "thin",
+    ).set(
+        "platforms",
+        [Label(platform)],
+    ).extend(
+        "extra_toolchains",
+        [Label("//tools/apple_archive:linux_" + host + "_to_" + ios_target) for host in ["x86_64", "aarch64"]],
+    )
+    return _with_locales(builder, locales).build()
 
 linux_archive, _linux_archive_internal = _archive(
     "//native/hermes/package:linux_x86_64",
@@ -42,93 +79,94 @@ darwin_archive, _darwin_archive_internal = _archive(
     "macos_aarch64",
 )
 
-android_archive, _android_archive_internal = with_cfg(native.filegroup).set(
-    "compilation_mode",
-    "opt",
-).set(
-    Label("@rules_rust//rust/settings:lto"),
-    "thin",
-).set(
-    "platforms",
-    [Label("//native/hermes/package:android_arm64")],
-).build()
-
-android_armeabi_v7a_archive, _android_armeabi_v7a_archive_internal = with_cfg(native.filegroup).set(
-    "compilation_mode",
-    "opt",
-).set(
-    Label("@rules_rust//rust/settings:lto"),
-    "thin",
-).set(
-    "platforms",
-    [Label("//native/hermes/package:android_armeabi_v7a")],
-).build()
-
-android_x86_archive, _android_x86_archive_internal = with_cfg(native.filegroup).set(
-    "compilation_mode",
-    "opt",
-).set(
-    Label("@rules_rust//rust/settings:lto"),
-    "thin",
-).set(
-    "platforms",
-    [Label("//native/hermes/package:android_x86")],
-).build()
-
-android_x86_64_archive, _android_x86_64_archive_internal = with_cfg(native.filegroup).set(
-    "compilation_mode",
-    "opt",
-).set(
-    Label("@rules_rust//rust/settings:lto"),
-    "thin",
-).set(
-    "platforms",
-    [Label("//native/hermes/package:android_x86_64")],
-).build()
-
 darwin_x86_64_archive, _darwin_x86_64_archive_internal = _archive(
     "//native/hermes/package:darwin_x86_64",
     "macos_x86_64",
 )
 
-ios_arm64_archive, _ios_arm64_archive_internal = with_cfg(native.filegroup).set(
-    "compilation_mode",
-    "opt",
-).set(
-    Label("@rules_rust//rust/settings:lto"),
-    "thin",
-).set(
-    "platforms",
-    [Label("//native/hermes/package:ios_arm64")],
-).extend(
-    "extra_toolchains",
-    [Label("//tools/apple_archive:linux_" + host + "_to_ios_arm64") for host in ["x86_64", "aarch64"]],
-).build()
+android_archive, _android_archive_internal = _android_archive(
+    "//native/hermes/package:android_arm64",
+)
 
-ios_sim_arm64_archive, _ios_sim_arm64_archive_internal = with_cfg(native.filegroup).set(
-    "compilation_mode",
-    "opt",
-).set(
-    Label("@rules_rust//rust/settings:lto"),
-    "thin",
-).set(
-    "platforms",
-    [Label("//native/hermes/package:ios_sim_arm64")],
-).extend(
-    "extra_toolchains",
-    [Label("//tools/apple_archive:linux_" + host + "_to_ios_sim_arm64") for host in ["x86_64", "aarch64"]],
-).build()
+android_armeabi_v7a_archive, _android_armeabi_v7a_archive_internal = _android_archive(
+    "//native/hermes/package:android_armeabi_v7a",
+)
 
-ios_sim_x86_64_archive, _ios_sim_x86_64_archive_internal = with_cfg(native.filegroup).set(
-    "compilation_mode",
-    "opt",
-).set(
-    Label("@rules_rust//rust/settings:lto"),
-    "thin",
-).set(
-    "platforms",
-    [Label("//native/hermes/package:ios_sim_x86_64")],
-).extend(
-    "extra_toolchains",
-    [Label("//tools/apple_archive:linux_" + host + "_to_ios_sim_x86_64") for host in ["x86_64", "aarch64"]],
-).build()
+android_x86_archive, _android_x86_archive_internal = _android_archive(
+    "//native/hermes/package:android_x86",
+)
+
+android_x86_64_archive, _android_x86_64_archive_internal = _android_archive(
+    "//native/hermes/package:android_x86_64",
+)
+
+ios_arm64_archive, _ios_arm64_archive_internal = _ios_archive(
+    "//native/hermes/package:ios_arm64",
+    "ios_arm64",
+)
+
+ios_sim_arm64_archive, _ios_sim_arm64_archive_internal = _ios_archive(
+    "//native/hermes/package:ios_sim_arm64",
+    "ios_sim_arm64",
+)
+
+ios_sim_x86_64_archive, _ios_sim_x86_64_archive_internal = _ios_archive(
+    "//native/hermes/package:ios_sim_x86_64",
+    "ios_sim_x86_64",
+)
+
+linux_all_locales_archive, _linux_all_locales_archive_internal = _archive(
+    "//native/hermes/package:linux_x86_64",
+    "linux_x86_64",
+    locales = _ALL_LOCALES,
+)
+
+darwin_all_locales_archive, _darwin_all_locales_archive_internal = _archive(
+    "//native/hermes/package:darwin_arm64",
+    "macos_aarch64",
+    locales = _ALL_LOCALES,
+)
+
+darwin_x86_64_all_locales_archive, _darwin_x86_64_all_locales_archive_internal = _archive(
+    "//native/hermes/package:darwin_x86_64",
+    "macos_x86_64",
+    locales = _ALL_LOCALES,
+)
+
+android_all_locales_archive, _android_all_locales_archive_internal = _android_archive(
+    "//native/hermes/package:android_arm64",
+    locales = _ALL_LOCALES,
+)
+
+android_armeabi_v7a_all_locales_archive, _android_armeabi_v7a_all_locales_archive_internal = _android_archive(
+    "//native/hermes/package:android_armeabi_v7a",
+    locales = _ALL_LOCALES,
+)
+
+android_x86_all_locales_archive, _android_x86_all_locales_archive_internal = _android_archive(
+    "//native/hermes/package:android_x86",
+    locales = _ALL_LOCALES,
+)
+
+android_x86_64_all_locales_archive, _android_x86_64_all_locales_archive_internal = _android_archive(
+    "//native/hermes/package:android_x86_64",
+    locales = _ALL_LOCALES,
+)
+
+ios_arm64_all_locales_archive, _ios_arm64_all_locales_archive_internal = _ios_archive(
+    "//native/hermes/package:ios_arm64",
+    "ios_arm64",
+    locales = _ALL_LOCALES,
+)
+
+ios_sim_arm64_all_locales_archive, _ios_sim_arm64_all_locales_archive_internal = _ios_archive(
+    "//native/hermes/package:ios_sim_arm64",
+    "ios_sim_arm64",
+    locales = _ALL_LOCALES,
+)
+
+ios_sim_x86_64_all_locales_archive, _ios_sim_x86_64_all_locales_archive_internal = _ios_archive(
+    "//native/hermes/package:ios_sim_x86_64",
+    "ios_sim_x86_64",
+    locales = _ALL_LOCALES,
+)
