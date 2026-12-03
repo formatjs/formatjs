@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.3.1](https://github.com/formatjs/formatjs/compare/@formatjs/react-native-hermes-intl@0.3.0...@formatjs/react-native-hermes-intl@0.3.1) (2026-12-03)
+
+
+### Performance Improvements
+
+* **intl_hermes:** ship compressed locale data in Hermes SDK and RN wrappers ([#8311](https://github.com/formatjs/formatjs/issues/8311)) ([95b3672](https://github.com/formatjs/formatjs/commit/95b367264a3d5e697a34e0527587e6d5200401f2))
+
 ## [0.3.0](https://github.com/formatjs/formatjs/compare/@formatjs/react-native-hermes-intl@0.2.0...@formatjs/react-native-hermes-intl@0.3.0) (2026-12-02)
 
 

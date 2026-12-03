@@ -1,5 +1,14 @@
 # Changelog
 
+## [0.2.4](https://github.com/formatjs/formatjs/compare/formatjs_intl_displaynames_v0.2.3...formatjs_intl_displaynames_v0.2.4) (2026-12-03)
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * formatjs_intl_data bumped from 0.2.1 to 0.2.2
+
 ## [0.2.3](https://github.com/formatjs/formatjs/compare/formatjs_intl_displaynames_v0.2.2...formatjs_intl_displaynames_v0.2.3) (2026-11-26)
 
 
