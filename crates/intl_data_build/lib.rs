@@ -380,12 +380,12 @@ pub fn generate_with_keys<T: DeserializeOwned>(
             selected.insert(aliases.get(&matched).unwrap_or(&matched).clone());
         }
     }
-    let mut calendar_patches: BTreeMap<String, Vec<serde_json::Value>> = BTreeMap::new();
+    let mut calendar_patches: BTreeMap<String, Vec<PathBuf>> = BTreeMap::new();
     for path in patches {
-        let patch: serde_json::Value = serde_json::from_str(&fs::read_to_string(path)?)?;
+        let patch: serde_json::Value = serde_json::from_str(&fs::read_to_string(&path)?)?;
         let locale = canonical(patch["locale"].as_str().ok_or("Missing patch locale")?)?;
         if selected.contains(&locale) {
-            calendar_patches.entry(locale).or_default().push(patch);
+            calendar_patches.entry(locale).or_default().push(path);
         }
     }
     fs::create_dir_all(&packs)?;
@@ -400,7 +400,8 @@ pub fn generate_with_keys<T: DeserializeOwned>(
         let (input, _) = &available[locale];
         let mut json: serde_json::Value = serde_json::from_str(&fs::read_to_string(input)?)?;
         json["locale"] = locale.clone().into();
-        for patch in calendar_patches.get(locale).into_iter().flatten() {
+        for patch_path in calendar_patches.remove(locale).into_iter().flatten() {
+            let patch: serde_json::Value = serde_json::from_str(&fs::read_to_string(&patch_path)?)?;
             let calendar = patch["calendar"].as_str().ok_or("Missing patch calendar")?;
             json["data"]["calendarData"][calendar] = patch["data"].clone();
             json["data"]["formats"][calendar] = patch["formats"].clone();
@@ -419,6 +420,7 @@ pub fn generate_with_keys<T: DeserializeOwned>(
         full_values.push(value);
         keys_list.push(keys);
     }
+    drop(calendar_patches);
 
     let mut index_by_locale: HashMap<String, usize> = HashMap::with_capacity(order.len());
     let mut parents: Vec<Option<usize>> = Vec::with_capacity(order.len());
@@ -438,17 +440,21 @@ pub fn generate_with_keys<T: DeserializeOwned>(
     for diff in &diffs {
         count_maps(diff, &mut counts)?;
     }
+    counts.retain(|_, count| *count >= 2);
 
     let mut pool_ids: HashMap<Vec<u8>, usize> = HashMap::new();
     let mut pool_entries: Vec<Vec<u8>> = Vec::new();
     for diff in &mut diffs {
         intern_maps(diff, &counts, &mut pool_ids, &mut pool_entries, 0)?;
     }
+    drop(counts);
+    drop(pool_ids);
 
     let mut encoded_locales: Vec<Vec<u8>> = Vec::with_capacity(order.len());
     for diff in &diffs {
         encoded_locales.push(encode_maybe_deflate(diff)?);
     }
+    drop(diffs);
 
     // Validate lossless round-trip decoding for every compiled locale.
     let pool_slices: Vec<&[u8]> = pool_entries.iter().map(Vec::as_slice).collect();
@@ -473,6 +479,7 @@ pub fn generate_with_keys<T: DeserializeOwned>(
             .deserialized()
             .map_err(|e| format!("Compiled {locale}: {e}"))?;
     }
+    drop(full_values);
 
     let pack_dir_name = Path::new(packs.file_name().ok_or("Missing pack directory")?);
     let mut source = String::new();
