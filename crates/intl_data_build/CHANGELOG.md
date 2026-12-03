@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.2.4](https://github.com/formatjs/formatjs/compare/formatjs_intl_data_build_v0.2.3...formatjs_intl_data_build_v0.2.4) (2026-12-03)
+
+
+### Performance Improvements
+
+* **intl_data_build:** reduce peak memory when compiling locale data ([#8324](https://github.com/formatjs/formatjs/issues/8324)) ([c5d12fe](https://github.com/formatjs/formatjs/commit/c5d12fee67d6bfdb9172f06788fe2737ee2d625e))
+
 ## [0.2.3](https://github.com/formatjs/formatjs/compare/formatjs_intl_data_build_v0.2.2...formatjs_intl_data_build_v0.2.3) (2026-12-03)
 
 
