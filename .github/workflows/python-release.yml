@@ -25,6 +25,7 @@ on:
           - icu_messageformat_parser
           - icu_messageformat
           - intl
+          - temporal
       dry_run:
         description: 'Build wheels without publishing to PyPI'
         type: boolean
@@ -71,6 +72,7 @@ jobs:
               icu_messageformat_parser@*) package=icu_messageformat_parser ;;
               icu_messageformat@*) package=icu_messageformat ;;
               py_intl@*) package=intl ;;
+              py_temporal@*) package=temporal ;;
               *)
                 echo "selected=false" >> "$GITHUB_OUTPUT"
                 exit 0
@@ -239,8 +241,8 @@ jobs:
           $wheel = (Get-ChildItem dist/*-win_amd64.whl).FullName
           python -m pip install --no-index $wheel
           python "python/$env:PACKAGE/tests/test_binding.py"
-          if ($env:PACKAGE -eq 'intl') {
-            python python/intl/tests/test_wheel.py $wheel
+          if ($env:PACKAGE -eq 'intl' -or $env:PACKAGE -eq 'temporal') {
+            python "python/$env:PACKAGE/tests/test_wheel.py" $wheel
           }
 
   publish:

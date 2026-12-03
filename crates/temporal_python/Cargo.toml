@@ -1,0 +1,13 @@
+[package]
+name = "temporal_python"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+[lib]
+path = "lib.rs"
+crate-type = ["cdylib"]
+
+[dependencies]
+formatjs_temporal = { path = "../temporal", features = ["compiled_data"] }
+pyo3.workspace = true
