@@ -145,3 +145,122 @@ test('ensure-sdk.mjs CLI works when invoked through a symlinked path', () => {
     rmSync(root, {recursive: true, force: true})
   }
 })
+
+test('ensureSdk supports FORMATJS_HERMES_SDK_LOCALES variants, isolates cache, and rejects invalid values', async () => {
+  const root = mkdtempSync(join(tmpdir(), 'formatjs-sdk-locales-'))
+  const cacheDir = join(root, 'cache')
+
+  const makeArchive = (name, marker) => {
+    const src = join(root, `src-${name}`)
+    const archivePath = join(root, name)
+    mkdirSync(join(src, 'cmake'), {recursive: true})
+    writeFileSync(join(src, 'cmake', 'FormatJSIntl.cmake'), `${marker}\n`)
+    execFileSync('tar', ['-czf', archivePath, '-C', src, '.'])
+    const bytes = readFileSync(archivePath)
+    const sha = createHash('sha256').update(bytes).digest('hex')
+    return {bytes, sha}
+  }
+
+  const chromium = makeArchive(
+    'formatjs-hermes-intl-android.tar.gz',
+    '# chromium'
+  )
+  const allLocales = makeArchive(
+    'formatjs-hermes-intl-android-all-locales.tar.gz',
+    '# all-locales'
+  )
+  const checksumsBody = [
+    `${chromium.sha}  formatjs-hermes-intl-android.tar.gz`,
+    `${allLocales.sha}  formatjs-hermes-intl-android-all-locales.tar.gz`,
+  ].join('\n')
+
+  const requestedUrls = []
+  const server = http.createServer((req, res) => {
+    requestedUrls.push(req.url)
+    if (req.url === '/checksums.txt') {
+      res.writeHead(200, {'content-type': 'text/plain'})
+      res.end(`${checksumsBody}\n`)
+      return
+    }
+    if (req.url === '/formatjs-hermes-intl-android.tar.gz') {
+      res.writeHead(200, {'content-type': 'application/gzip'})
+      res.end(chromium.bytes)
+      return
+    }
+    if (req.url === '/formatjs-hermes-intl-android-all-locales.tar.gz') {
+      res.writeHead(200, {'content-type': 'application/gzip'})
+      res.end(allLocales.bytes)
+      return
+    }
+    res.writeHead(404)
+    res.end()
+  })
+
+  await new Promise(resolve => server.listen(0, '127.0.0.1', resolve))
+  const {port} = server.address()
+  const baseUrl = `http://127.0.0.1:${port}`
+
+  try {
+    const defaultDir = await ensureSdk('android', {
+      FORMATJS_HERMES_SDK_VERSION: '9.9.9',
+      FORMATJS_HERMES_SDK_CACHE: cacheDir,
+      FORMATJS_HERMES_SDK_BASE_URL: baseUrl,
+    })
+    assert.equal(defaultDir, join(cacheDir, '9.9.9', 'android'))
+    assert.equal(
+      readFileSync(join(defaultDir, 'cmake', 'FormatJSIntl.cmake'), 'utf8'),
+      '# chromium\n'
+    )
+
+    // Explicit "chromium" hits the same cache directory without new HTTP requests.
+    const explicitChromiumDir = await ensureSdk('android', {
+      FORMATJS_HERMES_SDK_VERSION: '9.9.9',
+      FORMATJS_HERMES_SDK_CACHE: cacheDir,
+      FORMATJS_HERMES_SDK_BASE_URL: baseUrl,
+      FORMATJS_HERMES_SDK_LOCALES: 'chromium',
+    })
+    assert.equal(explicitChromiumDir, defaultDir)
+    assert.equal(requestedUrls.length, 2)
+
+    // "all" downloads the -all-locales archive into a separate cache directory.
+    const allDir = await ensureSdk('android', {
+      FORMATJS_HERMES_SDK_VERSION: '9.9.9',
+      FORMATJS_HERMES_SDK_CACHE: cacheDir,
+      FORMATJS_HERMES_SDK_BASE_URL: baseUrl,
+      FORMATJS_HERMES_SDK_LOCALES: 'all',
+    })
+    assert.equal(allDir, join(cacheDir, '9.9.9', 'android-all-locales'))
+    assert.notEqual(allDir, defaultDir)
+    assert.equal(
+      readFileSync(join(allDir, 'cmake', 'FormatJSIntl.cmake'), 'utf8'),
+      '# all-locales\n'
+    )
+    assert.ok(
+      requestedUrls.includes('/formatjs-hermes-intl-android-all-locales.tar.gz')
+    )
+
+    // Switching back to default still serves the chromium cache cleanly.
+    const backToDefault = await ensureSdk('android', {
+      FORMATJS_HERMES_SDK_VERSION: '9.9.9',
+      FORMATJS_HERMES_SDK_CACHE: cacheDir,
+      FORMATJS_HERMES_SDK_BASE_URL: baseUrl,
+    })
+    assert.equal(backToDefault, defaultDir)
+    assert.equal(requestedUrls.length, 4)
+
+    // Invalid value fails with a clear error.
+    await assert.rejects(
+      () =>
+        ensureSdk('android', {
+          FORMATJS_HERMES_SDK_VERSION: '9.9.9',
+          FORMATJS_HERMES_SDK_CACHE: cacheDir,
+          FORMATJS_HERMES_SDK_BASE_URL: baseUrl,
+          FORMATJS_HERMES_SDK_LOCALES: 'en,fr',
+        }),
+      /Expected "chromium" or "all"/
+    )
+  } finally {
+    server.close()
+    rmSync(root, {recursive: true, force: true})
+  }
+})

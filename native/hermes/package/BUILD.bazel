@@ -5,7 +5,29 @@ load("@rules_pkg//pkg:mappings.bzl", "pkg_attributes", "pkg_files", "strip_prefi
 load("@rules_pkg//pkg:tar.bzl", "pkg_tar")
 load("//tools:rolldown.bzl", "rolldown_bundle")
 load("//tools:tsconfig.bzl", "ESNEXT_TSCONFIG")
-load(":dist.bzl", "android_archive", "android_armeabi_v7a_archive", "android_x86_64_archive", "android_x86_archive", "darwin_archive", "darwin_x86_64_archive", "ios_arm64_archive", "ios_sim_arm64_archive", "ios_sim_x86_64_archive", "linux_archive")
+load(
+    ":dist.bzl",
+    "android_all_locales_archive",
+    "android_archive",
+    "android_armeabi_v7a_all_locales_archive",
+    "android_armeabi_v7a_archive",
+    "android_x86_64_all_locales_archive",
+    "android_x86_64_archive",
+    "android_x86_all_locales_archive",
+    "android_x86_archive",
+    "darwin_all_locales_archive",
+    "darwin_archive",
+    "darwin_x86_64_all_locales_archive",
+    "darwin_x86_64_archive",
+    "ios_arm64_all_locales_archive",
+    "ios_arm64_archive",
+    "ios_sim_arm64_all_locales_archive",
+    "ios_sim_arm64_archive",
+    "ios_sim_x86_64_all_locales_archive",
+    "ios_sim_x86_64_archive",
+    "linux_all_locales_archive",
+    "linux_archive",
+)
 
 exports_files(
     ["THIRD_PARTY_NOTICES.html"],
@@ -723,6 +745,199 @@ pkg_tar(
         ":sdk_sources",
     ],
     out = "formatjs-hermes-intl-apple.tar.gz",
+    extension = "tar.gz",
+    tags = ["manual"],
+    visibility = ["//visibility:public"],
+)
+
+linux_all_locales_archive(
+    name = "linux_all_locales_static_library",
+    srcs = ["//crates/intl_hermes:with_compiled_data"],
+    tags = ["manual"],
+)
+
+pkg_files(
+    name = "linux_all_locales_library",
+    srcs = [":linux_all_locales_static_library"],
+    attributes = pkg_attributes(mode = "0644"),
+    renames = {":linux_all_locales_static_library": "lib/x86_64-unknown-linux-gnu/libformatjs_intl_hermes.a"},
+    tags = ["manual"],
+)
+
+darwin_all_locales_archive(
+    name = "darwin_all_locales_static_library",
+    srcs = ["//crates/intl_hermes:with_compiled_data"],
+    tags = ["manual"],
+)
+
+pkg_files(
+    name = "darwin_all_locales_library",
+    srcs = [":darwin_all_locales_static_library"],
+    attributes = pkg_attributes(mode = "0644"),
+    renames = {":darwin_all_locales_static_library": "lib/aarch64-apple-darwin/libformatjs_intl_hermes.a"},
+    tags = ["manual"],
+)
+
+darwin_x86_64_all_locales_archive(
+    name = "darwin_x86_64_all_locales_static_library",
+    srcs = ["//crates/intl_hermes:with_compiled_data"],
+    tags = ["manual"],
+)
+
+pkg_files(
+    name = "darwin_x86_64_all_locales_library",
+    srcs = [":darwin_x86_64_all_locales_static_library"],
+    attributes = pkg_attributes(mode = "0644"),
+    renames = {":darwin_x86_64_all_locales_static_library": "lib/x86_64-apple-darwin/libformatjs_intl_hermes.a"},
+    tags = ["manual"],
+)
+
+android_all_locales_archive(
+    name = "android_all_locales_static_library",
+    srcs = ["//crates/intl_hermes:with_compiled_data"],
+    tags = ["manual"],
+)
+
+pkg_files(
+    name = "android_all_locales_library",
+    srcs = [":android_all_locales_static_library"],
+    attributes = pkg_attributes(mode = "0644"),
+    renames = {":android_all_locales_static_library": "lib/aarch64-linux-android/libformatjs_intl_hermes.a"},
+    tags = ["manual"],
+)
+
+android_armeabi_v7a_all_locales_archive(
+    name = "android_armeabi_v7a_all_locales_static_library",
+    srcs = ["//crates/intl_hermes:with_compiled_data"],
+    tags = ["manual"],
+)
+
+pkg_files(
+    name = "android_armeabi_v7a_all_locales_library",
+    srcs = [":android_armeabi_v7a_all_locales_static_library"],
+    attributes = pkg_attributes(mode = "0644"),
+    renames = {":android_armeabi_v7a_all_locales_static_library": "lib/armv7-linux-androideabi/libformatjs_intl_hermes.a"},
+    tags = ["manual"],
+)
+
+android_x86_all_locales_archive(
+    name = "android_x86_all_locales_static_library",
+    srcs = ["//crates/intl_hermes:with_compiled_data"],
+    tags = ["manual"],
+)
+
+pkg_files(
+    name = "android_x86_all_locales_library",
+    srcs = [":android_x86_all_locales_static_library"],
+    attributes = pkg_attributes(mode = "0644"),
+    renames = {":android_x86_all_locales_static_library": "lib/i686-linux-android/libformatjs_intl_hermes.a"},
+    tags = ["manual"],
+)
+
+android_x86_64_all_locales_archive(
+    name = "android_x86_64_all_locales_static_library",
+    srcs = ["//crates/intl_hermes:with_compiled_data"],
+    tags = ["manual"],
+)
+
+pkg_files(
+    name = "android_x86_64_all_locales_library",
+    srcs = [":android_x86_64_all_locales_static_library"],
+    attributes = pkg_attributes(mode = "0644"),
+    renames = {":android_x86_64_all_locales_static_library": "lib/x86_64-linux-android/libformatjs_intl_hermes.a"},
+    tags = ["manual"],
+)
+
+ios_arm64_all_locales_archive(
+    name = "ios_arm64_all_locales_static_library",
+    srcs = ["//crates/intl_hermes:with_compiled_data"],
+    tags = ["manual"],
+)
+
+pkg_files(
+    name = "ios_arm64_all_locales_library",
+    srcs = [":ios_arm64_all_locales_static_library"],
+    attributes = pkg_attributes(mode = "0644"),
+    renames = {":ios_arm64_all_locales_static_library": "lib/aarch64-apple-ios/libformatjs_intl_hermes.a"},
+    tags = ["manual"],
+)
+
+ios_sim_arm64_all_locales_archive(
+    name = "ios_sim_arm64_all_locales_static_library",
+    srcs = ["//crates/intl_hermes:with_compiled_data"],
+    tags = ["manual"],
+)
+
+pkg_files(
+    name = "ios_sim_arm64_all_locales_library",
+    srcs = [":ios_sim_arm64_all_locales_static_library"],
+    attributes = pkg_attributes(mode = "0644"),
+    renames = {":ios_sim_arm64_all_locales_static_library": "lib/aarch64-apple-ios-sim/libformatjs_intl_hermes.a"},
+    tags = ["manual"],
+)
+
+ios_sim_x86_64_all_locales_archive(
+    name = "ios_sim_x86_64_all_locales_static_library",
+    srcs = ["//crates/intl_hermes:with_compiled_data"],
+    tags = ["manual"],
+)
+
+pkg_files(
+    name = "ios_sim_x86_64_all_locales_library",
+    srcs = [":ios_sim_x86_64_all_locales_static_library"],
+    attributes = pkg_attributes(mode = "0644"),
+    renames = {":ios_sim_x86_64_all_locales_static_library": "lib/x86_64-apple-ios/libformatjs_intl_hermes.a"},
+    tags = ["manual"],
+)
+
+pkg_tar(
+    name = "sdk_all_locales",
+    srcs = [
+        ":darwin_all_locales_library",
+        ":darwin_x86_64_all_locales_library",
+        ":datetimeformat_calendar_data",
+        ":datetimeformat_timezone_data",
+        ":hermes_contrib_sources",
+        ":linux_all_locales_library",
+        ":sdk_sources",
+    ],
+    out = "formatjs-hermes-intl-desktop-all-locales.tar.gz",
+    extension = "tar.gz",
+    tags = ["manual"],
+    visibility = ["//visibility:public"],
+)
+
+pkg_tar(
+    name = "android_sdk_all_locales",
+    srcs = [
+        ":android_all_locales_library",
+        ":android_armeabi_v7a_all_locales_library",
+        ":android_x86_64_all_locales_library",
+        ":android_x86_all_locales_library",
+        ":datetimeformat_calendar_data",
+        ":datetimeformat_timezone_data",
+        ":hermes_contrib_sources",
+        ":sdk_sources",
+    ],
+    out = "formatjs-hermes-intl-android-all-locales.tar.gz",
+    extension = "tar.gz",
+    tags = ["manual"],
+    visibility = ["//visibility:public"],
+)
+
+pkg_tar(
+    name = "apple_sdk_all_locales",
+    srcs = [
+        ":darwin_all_locales_library",
+        ":darwin_x86_64_all_locales_library",
+        ":datetimeformat_calendar_data",
+        ":datetimeformat_timezone_data",
+        ":ios_arm64_all_locales_library",
+        ":ios_sim_arm64_all_locales_library",
+        ":ios_sim_x86_64_all_locales_library",
+        ":sdk_sources",
+    ],
+    out = "formatjs-hermes-intl-apple-all-locales.tar.gz",
     extension = "tar.gz",
     tags = ["manual"],
     visibility = ["//visibility:public"],

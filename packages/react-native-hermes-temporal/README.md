@@ -28,7 +28,7 @@ You can also install `@formatjs/react-native-hermes-temporal` standalone if you 
 
 ## How prebuilt SDK archives work
 
-During native builds, Gradle (`android/CMakeLists.txt`) and CocoaPods (`FormatjsHermesTemporal.podspec`) automatically download, SHA-256 verify against `checksums.txt`, and cache the matching `formatjs-hermes-intl_v<version>` release archive for the active platform. The shared Rust archive uses compressed compiled locale packs (~8.6 MB across all formatters) alongside static IANA timezone and calendar tables.
+During native builds, Gradle (`android/CMakeLists.txt`) and CocoaPods (`FormatjsHermesTemporal.podspec`) automatically download, SHA-256 verify against `checksums.txt`, and cache the matching `formatjs-hermes-intl_v<version>` release archive for the active platform. The shared Rust archive uses compressed compiled locale packs (~8.55 MB for the default Chromium 351-locale variant, or ~19.95 MB with `FORMATJS_HERMES_SDK_LOCALES=all` for all 657 CLDR locales, per ABI) alongside static IANA timezone and calendar tables.
 
 To use a local SDK build instead of downloading, set `FORMATJS_HERMES_SDK` to the extracted SDK directory:
 
@@ -39,6 +39,7 @@ FORMATJS_HERMES_SDK=/path/to/formatjs-intl-sdk pod install
 Optional environment variables:
 
 - `FORMATJS_HERMES_SDK`: path to a local extracted SDK directory (skips download)
+- `FORMATJS_HERMES_SDK_LOCALES`: prebuilt locale variant to download: `chromium` (default, 351 locales, ~8.55 MB) or `all` (all 657 CLDR locales, ~19.95 MB)
 - `FORMATJS_HERMES_SDK_VERSION`: override the release version from `package.json`
 - `FORMATJS_HERMES_SDK_CACHE`: override the local SDK cache directory
 - `FORMATJS_HERMES_SDK_BASE_URL`: override the release download base URL (for mirrors)
