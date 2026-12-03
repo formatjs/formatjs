@@ -3,6 +3,13 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [10.2.0](https://github.com/formatjs/formatjs/compare/@formatjs/intl-numberformat@10.1.2...@formatjs/intl-numberformat@10.2.0) (2026-12-03)
+
+
+### Features
+
+* opt-in stage3 check in shouldPolyfill ([#8318](https://github.com/formatjs/formatjs/issues/8318)) ([b6ce641](https://github.com/formatjs/formatjs/commit/b6ce641939b24c73f678bfaa5eb04fab672e9774))
+
 ## [10.1.2](https://github.com/formatjs/formatjs/compare/@formatjs/intl-numberformat@10.1.1...@formatjs/intl-numberformat@10.1.2) (2026-11-26)
 
 
