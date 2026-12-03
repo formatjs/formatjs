@@ -39,6 +39,32 @@ formatting errors while `format_message` continues through FormatJS fallback.
 Datetime fields are formatted as supplied; convert timezone-aware values before
 formatting when another presentation timezone is required.
 
+## Formatting values
+
+`Intl` also exposes the standalone ECMA-402 formatters using the instance's
+negotiated locale (and optional default `time_zone`):
+
+```python
+from datetime import date, datetime, timedelta, timezone
+
+intl = Intl(["en-US"], "en-US", {"en-US": {}}, time_zone="America/New_York")
+
+intl.format_number(19.99, style="currency", currency="USD")          # "$19.99"
+intl.format_number_to_parts(1234.5, style="currency", currency="USD")
+intl.format_date(date(2024, 1, 2), date_style="medium")              # "Jan 2, 2024"
+intl.format_date_to_parts(date(2024, 1, 2), year="numeric", month="short", day="numeric")
+intl.format_time(datetime(2024, 1, 2, 15, 30, tzinfo=timezone.utc))  # "10:30 AM"
+intl.format_time_to_parts(datetime(2024, 1, 2, 15, 30, tzinfo=timezone.utc))
+intl.format_date_time_range(date(2024, 1, 2), date(2024, 1, 5), date_style="medium")
+intl.format_relative_time(-1, "day", numeric="auto")                 # "yesterday"
+intl.format_plural(2, type="ordinal")                                # "two"
+intl.format_list(["A", "B", "C"])                                    # "A, B, and C"
+intl.format_list_to_parts(["A", "B"])
+intl.format_display_name("US", type="region")                        # "United States"
+intl.format_duration(timedelta(hours=1, minutes=30), style="short")  # "1 hr, 30 min"
+intl.format_duration_to_parts({"hours": 1, "minutes": 30}, style="short")
+```
+
 ## Reusing catalogs
 
 Build a `MessageCatalog` once, then share it across request-scoped `Intl` instances:

@@ -1,3 +1,5 @@
+mod format;
+
 use base64::Engine;
 use formatjs_icu_messageformat::{DateTimeValue, Value, Values};
 use formatjs_intl::{
@@ -149,6 +151,7 @@ impl PyMessageCatalog {
 #[pyclass(name = "Intl", unsendable)]
 struct PyIntl {
     intl: Intl,
+    time_zone: Option<String>,
     callback_error: Arc<Mutex<Option<PyErr>>>,
 }
 
@@ -168,13 +171,17 @@ fn source_name(source: MessageSource) -> &'static str {
 #[pymethods]
 impl PyIntl {
     #[new]
-    #[pyo3(signature = (requested_locales, default_locale, messages, on_error = None))]
+    #[pyo3(signature = (requested_locales, default_locale, messages, on_error = None, time_zone = None))]
     fn new(
         requested_locales: Vec<String>,
         default_locale: String,
         messages: &Bound<'_, PyAny>,
         on_error: Option<Py<PyAny>>,
+        time_zone: Option<String>,
     ) -> PyResult<Self> {
+        if let Some(ref tz) = time_zone {
+            format::validate_time_zone(tz)?;
+        }
         let catalog = if let Ok(shared) = messages.extract::<PyRef<'_, PyMessageCatalog>>() {
             shared.catalog.clone()
         } else {
@@ -217,6 +224,7 @@ impl PyIntl {
         }
         Ok(Self {
             intl,
+            time_zone,
             callback_error,
         })
     }
@@ -224,6 +232,11 @@ impl PyIntl {
     #[getter]
     fn locale(&self) -> String {
         self.intl.locale().to_string()
+    }
+
+    #[getter]
+    fn time_zone(&self) -> Option<&str> {
+        self.time_zone.as_deref()
     }
 
     #[pyo3(signature = (id = None, *, default_message = "", description = None, values = None))]
@@ -266,6 +279,171 @@ impl PyIntl {
             return Err(error);
         }
         Ok(formatted)
+    }
+
+    #[pyo3(signature = (value, options = None))]
+    fn format_number(
+        &self,
+        value: &Bound<'_, PyAny>,
+        options: Option<&Bound<'_, PyDict>>,
+    ) -> PyResult<String> {
+        format::format_number(&self.intl.locale().to_string(), value, options)
+    }
+
+    #[pyo3(signature = (value, options = None))]
+    fn format_number_to_parts(
+        &self,
+        py: Python<'_>,
+        value: &Bound<'_, PyAny>,
+        options: Option<&Bound<'_, PyDict>>,
+    ) -> PyResult<Py<PyAny>> {
+        format::format_number_to_parts(py, &self.intl.locale().to_string(), value, options)
+    }
+
+    #[pyo3(signature = (value, options = None))]
+    fn format_date(
+        &self,
+        value: &Bound<'_, PyAny>,
+        options: Option<&Bound<'_, PyDict>>,
+    ) -> PyResult<String> {
+        format::format_date(
+            &self.intl.locale().to_string(),
+            self.time_zone.as_deref(),
+            value,
+            options,
+            false,
+        )
+    }
+
+    #[pyo3(signature = (value, options = None))]
+    fn format_date_to_parts(
+        &self,
+        py: Python<'_>,
+        value: &Bound<'_, PyAny>,
+        options: Option<&Bound<'_, PyDict>>,
+    ) -> PyResult<Py<PyAny>> {
+        format::format_date_to_parts(
+            py,
+            &self.intl.locale().to_string(),
+            self.time_zone.as_deref(),
+            value,
+            options,
+            false,
+        )
+    }
+
+    #[pyo3(signature = (value, options = None))]
+    fn format_time(
+        &self,
+        value: &Bound<'_, PyAny>,
+        options: Option<&Bound<'_, PyDict>>,
+    ) -> PyResult<String> {
+        format::format_date(
+            &self.intl.locale().to_string(),
+            self.time_zone.as_deref(),
+            value,
+            options,
+            true,
+        )
+    }
+
+    #[pyo3(signature = (value, options = None))]
+    fn format_time_to_parts(
+        &self,
+        py: Python<'_>,
+        value: &Bound<'_, PyAny>,
+        options: Option<&Bound<'_, PyDict>>,
+    ) -> PyResult<Py<PyAny>> {
+        format::format_date_to_parts(
+            py,
+            &self.intl.locale().to_string(),
+            self.time_zone.as_deref(),
+            value,
+            options,
+            true,
+        )
+    }
+
+    #[pyo3(signature = (start, end, options = None))]
+    fn format_date_time_range(
+        &self,
+        start: &Bound<'_, PyAny>,
+        end: &Bound<'_, PyAny>,
+        options: Option<&Bound<'_, PyDict>>,
+    ) -> PyResult<String> {
+        format::format_date_time_range(
+            &self.intl.locale().to_string(),
+            self.time_zone.as_deref(),
+            start,
+            end,
+            options,
+        )
+    }
+
+    #[pyo3(signature = (value, unit = "second", options = None))]
+    fn format_relative_time(
+        &self,
+        value: &Bound<'_, PyAny>,
+        unit: &str,
+        options: Option<&Bound<'_, PyDict>>,
+    ) -> PyResult<String> {
+        format::format_relative_time(&self.intl.locale().to_string(), value, unit, options)
+    }
+
+    #[pyo3(signature = (value, options = None))]
+    fn format_plural(
+        &self,
+        value: &Bound<'_, PyAny>,
+        options: Option<&Bound<'_, PyDict>>,
+    ) -> PyResult<&'static str> {
+        format::format_plural(&self.intl.locale().to_string(), value, options)
+    }
+
+    #[pyo3(signature = (values, options = None))]
+    fn format_list(
+        &self,
+        values: Vec<String>,
+        options: Option<&Bound<'_, PyDict>>,
+    ) -> PyResult<String> {
+        format::format_list(&self.intl.locale().to_string(), values, options)
+    }
+
+    #[pyo3(signature = (values, options = None))]
+    fn format_list_to_parts(
+        &self,
+        py: Python<'_>,
+        values: Vec<String>,
+        options: Option<&Bound<'_, PyDict>>,
+    ) -> PyResult<Py<PyAny>> {
+        format::format_list_to_parts(py, &self.intl.locale().to_string(), values, options)
+    }
+
+    #[pyo3(signature = (value, options))]
+    fn format_display_name(
+        &self,
+        value: &str,
+        options: &Bound<'_, PyDict>,
+    ) -> PyResult<Option<String>> {
+        format::format_display_name(&self.intl.locale().to_string(), value, options)
+    }
+
+    #[pyo3(signature = (value, options = None))]
+    fn format_duration(
+        &self,
+        value: &Bound<'_, PyAny>,
+        options: Option<&Bound<'_, PyDict>>,
+    ) -> PyResult<String> {
+        format::format_duration(&self.intl.locale().to_string(), value, options)
+    }
+
+    #[pyo3(signature = (value, options = None))]
+    fn format_duration_to_parts(
+        &self,
+        py: Python<'_>,
+        value: &Bound<'_, PyAny>,
+        options: Option<&Bound<'_, PyDict>>,
+    ) -> PyResult<Py<PyAny>> {
+        format::format_duration_to_parts(py, &self.intl.locale().to_string(), value, options)
     }
 }
 

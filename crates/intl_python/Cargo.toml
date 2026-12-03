@@ -13,6 +13,29 @@ base64 = "0.23"
 formatjs_icu_messageformat = { path = "../icu_messageformat" }
 formatjs_icu_messageformat_parser = { path = "../icu_messageformat_parser" }
 formatjs_intl = { path = "../formatjs_intl" }
+formatjs_intl_datetimeformat = { path = "../intl_datetimeformat", features = [
+  "compiled_data",
+] }
+formatjs_intl_displaynames = { path = "../intl_displaynames", features = [
+  "compiled_data",
+] }
+formatjs_intl_durationformat = { path = "../intl_durationformat", features = [
+  "compiled_data",
+] }
+formatjs_intl_listformat = { path = "../intl_listformat", features = [
+  "compiled_data",
+] }
+formatjs_intl_numberformat = { path = "../intl_numberformat", features = [
+  "compiled_data",
+] }
+formatjs_intl_pluralrules = { path = "../intl_pluralrules", features = [
+  "compiled_data",
+] }
+formatjs_intl_relativetimeformat = { path = "../intl_relativetimeformat", features = [
+  "compiled_data",
+] }
 icu_locale = "2.1"
 pyo3.workspace = true
+pythonize.workspace = true
+serde = { version = "1.0", features = ["derive"] }
 sha2 = "0.11"

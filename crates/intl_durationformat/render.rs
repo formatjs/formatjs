@@ -140,6 +140,11 @@ impl Renderer {
         }
     }
 
+    #[cfg(feature = "compiled_data")]
+    pub fn with_compiled_data() -> Self {
+        Self::initial()
+    }
+
     pub(crate) fn supported_numbering_systems(&mut self, candidates: &[String]) -> &[String] {
         if self.supported_systems.is_empty() {
             self.supported_systems = candidates
