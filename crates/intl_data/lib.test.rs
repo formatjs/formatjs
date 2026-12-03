@@ -123,8 +123,11 @@ fn parent_diff_merges_deletes_and_expands_nested_pool_refs() {
     );
 
     type Rec = BTreeMap<String, Value>;
-    let parent: &'static Compiled<Rec> =
-        Box::leak(Box::new(Compiled::with_context(parent_bytes, None, Some(pool))));
+    let parent: &'static Compiled<Rec> = Box::leak(Box::new(Compiled::with_context(
+        parent_bytes,
+        None,
+        Some(pool),
+    )));
     let child: &'static Compiled<Rec> = Box::leak(Box::new(Compiled::with_context(
         child_bytes,
         Some(parent),
@@ -132,8 +135,14 @@ fn parent_diff_merges_deletes_and_expands_nested_pool_refs() {
     )));
 
     let decoded = Data::compiled(child).get().unwrap();
-    assert_eq!(decoded.get("unchanged"), Some(&Value::Text("from_parent".into())));
-    assert_eq!(decoded.get("added"), Some(&Value::Text("from_child".into())));
+    assert_eq!(
+        decoded.get("unchanged"),
+        Some(&Value::Text("from_parent".into()))
+    );
+    assert_eq!(
+        decoded.get("added"),
+        Some(&Value::Text("from_child".into()))
+    );
     let section = match decoded.get("section") {
         Some(Value::Map(entries)) => entries,
         other => panic!("expected map, got {other:?}"),
@@ -142,7 +151,10 @@ fn parent_diff_merges_deletes_and_expands_nested_pool_refs() {
         .iter()
         .map(|(k, v)| (k.as_text().unwrap().to_owned(), v.clone()))
         .collect();
-    assert_eq!(section_map.get("keep"), Some(&Value::Text("overridden".into())));
+    assert_eq!(
+        section_map.get("keep"),
+        Some(&Value::Text("overridden".into()))
+    );
     assert!(!section_map.contains_key("drop_me"));
     assert_eq!(
         section_map.get("inner"),
@@ -161,12 +173,18 @@ fn invalid_pool_refs_and_cycles_error() {
     )));
 
     let cyclic_bytes: &'static [u8] = Box::leak(cbor_bytes(&pool_ref(0)).into_boxed_slice());
-    let cyclic: &'static Compiled<Value> =
-        Box::leak(Box::new(Compiled::with_context(cyclic_bytes, None, Some(pool))));
+    let cyclic: &'static Compiled<Value> = Box::leak(Box::new(Compiled::with_context(
+        cyclic_bytes,
+        None,
+        Some(pool),
+    )));
     assert!(Data::compiled(cyclic).get().is_err());
 
     let oob_bytes: &'static [u8] = Box::leak(cbor_bytes(&pool_ref(99)).into_boxed_slice());
-    let oob: &'static Compiled<Value> =
-        Box::leak(Box::new(Compiled::with_context(oob_bytes, None, Some(pool))));
+    let oob: &'static Compiled<Value> = Box::leak(Box::new(Compiled::with_context(
+        oob_bytes,
+        None,
+        Some(pool),
+    )));
     assert!(Data::compiled(oob).get().is_err());
 }
