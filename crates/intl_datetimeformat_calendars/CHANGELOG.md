@@ -1,5 +1,14 @@
 # Changelog
 
+## [1.0.4](https://github.com/formatjs/formatjs/compare/formatjs_intl_datetimeformat_calendars_v1.0.3...formatjs_intl_datetimeformat_calendars_v1.0.4) (2026-12-03)
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * formatjs_intl_datetimeformat bumped from 1.2.0 to 1.2.1
+
 ## [1.0.3](https://github.com/formatjs/formatjs/compare/formatjs_intl_datetimeformat_calendars_v1.0.2...formatjs_intl_datetimeformat_calendars_v1.0.3) (2026-12-01)
 
 

@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.2.2](https://github.com/formatjs/formatjs/compare/formatjs_intl_data_v0.2.1...formatjs_intl_data_v0.2.2) (2026-12-03)
+
+
+### Performance Improvements
+
+* **intl_data:** compress compiled locale data with parent diffs and shared pool ([#8304](https://github.com/formatjs/formatjs/issues/8304)) ([54ab4e5](https://github.com/formatjs/formatjs/commit/54ab4e568eaa536ea1f626e956f8354f8ae7fc5e))
+
 ## [0.2.1](https://github.com/formatjs/formatjs/compare/formatjs_intl_data_v0.2.0...formatjs_intl_data_v0.2.1) (2026-11-26)
 
 

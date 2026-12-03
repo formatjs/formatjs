@@ -1,5 +1,14 @@
 # Changelog
 
+## [0.3.2](https://github.com/formatjs/formatjs/compare/formatjs_intl_pluralrules_v0.3.1...formatjs_intl_pluralrules_v0.3.2) (2026-12-03)
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * formatjs_intl_data bumped from 0.2.1 to 0.2.2
+
 ## [0.3.1](https://github.com/formatjs/formatjs/compare/formatjs_intl_pluralrules_v0.3.0...formatjs_intl_pluralrules_v0.3.1) (2026-11-26)
 
 
