@@ -30,13 +30,19 @@ it.each(['formatRange', 'formatRangeToParts', 'formatToParts'] as const)(
   }
 )
 
-it('detects missing source precision in native NumberFormat', () => {
+it('detects missing source precision in native NumberFormat only when stage3 is enabled', () => {
   const original = Intl.NumberFormat
   try {
     ;(Intl as any).NumberFormat = NumberFormat
     expect(shouldPolyfill('en')).toBeUndefined()
+    expect(shouldPolyfill('en', {stage3: true})).toBeUndefined()
     ;(Intl as any).NumberFormat = class extends NumberFormat {
       constructor(...args: ConstructorParameters<typeof NumberFormat>) {
+        if ((args[1] as any)?.trailingZeroDisplay === 'stripToMinimum') {
+          throw new RangeError(
+            'Value stripToMinimum out of range for Intl.NumberFormat options property trailingZeroDisplay'
+          )
+        }
         super(...args)
         const format = this.format
         Object.defineProperty(this, 'format', {
@@ -45,7 +51,9 @@ it('detects missing source precision in native NumberFormat', () => {
         })
       }
     }
-    expect(shouldPolyfill('en')).toBe('en')
+    expect(shouldPolyfill('en')).toBeUndefined()
+    expect(shouldPolyfill('en', {stage3: false})).toBeUndefined()
+    expect(shouldPolyfill('en', {stage3: true})).toBe('en')
   } finally {
     ;(Intl as any).NumberFormat = original
   }
