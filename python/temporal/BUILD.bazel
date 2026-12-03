@@ -42,7 +42,7 @@ formatjs_python_wheel(
         "python/temporal",
     ],
     summary = "TC39 Temporal date, time, duration, calendar, and time-zone primitives backed by FormatJS Rust",
-    version = "0.1.0",  # x-release-please-version
+    version = "0.2.0",  # x-release-please-version
 )
 
 py_test(
