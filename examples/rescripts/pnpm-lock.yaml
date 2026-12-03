@@ -200,8 +200,8 @@ importers:
         specifier: 13.0.11
         version: 13.0.11
       eslint-plugin-formatjs:
-        specifier: 8.1.4
-        version: 8.1.4(eslint@10.15.0(jiti@1.21.7)(supports-color@8.1.1))
+        specifier: 8.3.0
+        version: 8.3.0(eslint@10.15.0(jiti@1.21.7)(supports-color@8.1.1))
       react:
         specifier: 19.3.1
         version: 19.3.1
@@ -3038,8 +3038,8 @@ packages:
       '@babel/plugin-transform-react-jsx': ^7.14.9
       eslint: ^8.1.0
 
-  eslint-plugin-formatjs@8.1.4:
-    resolution: {integrity: sha512-cg3l+NAAyKNZ+h88LmOfjNrRjyFvLZkJ495CDPilf2NMPYlSy39PqbrLSLO7HDQ3uC1t5nuF5lD7DX3tVp5ptQ==}
+  eslint-plugin-formatjs@8.3.0:
+    resolution: {integrity: sha512-sGJbzovxUsNYiCBYgXgFl2Nu26JKaQeNkVFiQg/dUg5UYUvJfQR1lj5Tlj+hzo5x7i5jBZccpam+av4JSucpzw==}
     peerDependencies:
       eslint: 9 || 10
 
@@ -9850,7 +9850,7 @@ snapshots:
       lodash: 4.18.1
       string-natural-compare: 3.0.1
 
-  eslint-plugin-formatjs@8.1.4(eslint@10.15.0(jiti@1.21.7)(supports-color@8.1.1)):
+  eslint-plugin-formatjs@8.3.0(eslint@10.15.0(jiti@1.21.7)(supports-color@8.1.1)):
     dependencies:
       '@formatjs/icu-messageformat-parser': 3.5.23
       '@formatjs/ts-transformer': 4.5.3
