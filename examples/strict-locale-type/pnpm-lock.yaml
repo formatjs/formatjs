@@ -192,8 +192,8 @@ importers:
         specifier: 19.3.1
         version: 19.3.1(react@19.3.1)
       react-intl:
-        specifier: 12.2.1
-        version: 12.2.1(@types/react@19.3.3)(react@19.3.1)
+        specifier: 12.2.2
+        version: 12.2.2(@types/react@19.3.3)(react@19.3.1)
     devDependencies:
       '@types/react':
         specifier: 19.3.3
@@ -1134,8 +1134,8 @@ packages:
     peerDependencies:
       react: ^19.3.1
 
-  react-intl@12.2.1:
-    resolution: {integrity: sha512-RAvv36BaFDw/4HAUDmTBStvdfrKxmg0UOMv3ojeB4qPBs7tXbv8qeSThKrpe3MeSaRijJtUeZK9SP/WBcFoKDg==}
+  react-intl@12.2.2:
+    resolution: {integrity: sha512-98Cf56W6JvChOHLdqgPi5PenkptaBh364rDbt/bUAHSAdFTVTrwvYYyVUvAxI0IoHTFwtQgHhMuMoYYY7LRdRg==}
     peerDependencies:
       '@types/react': '>=18.0.0'
       react: '>=18.0.0'
@@ -2245,7 +2245,7 @@ snapshots:
       react: 19.3.1
       scheduler: 0.28.0
 
-  react-intl@12.2.1(@types/react@19.3.3)(react@19.3.1):
+  react-intl@12.2.2(@types/react@19.3.3)(react@19.3.1):
     dependencies:
       '@formatjs/icu-messageformat-parser': 3.5.23
       '@formatjs/intl': 6.2.1
