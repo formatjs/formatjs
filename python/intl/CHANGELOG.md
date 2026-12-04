@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.7.0](https://github.com/formatjs/formatjs/compare/py_intl@0.6.1...py_intl@0.7.0) (2026-12-04)
+
+
+### Features
+
+* **intl_python:** bundle all CLDR locales in py_intl release wheels ([#8335](https://github.com/formatjs/formatjs/issues/8335)) ([fe6de07](https://github.com/formatjs/formatjs/commit/fe6de071ddccd8c240fe0887874e87028fb57234))
+
 ## [0.6.1](https://github.com/formatjs/formatjs/compare/py_intl@0.6.0...py_intl@0.6.1) (2026-12-04)
 
 
