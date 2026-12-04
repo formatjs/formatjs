@@ -19,6 +19,7 @@
   nativeCreate: (handle: object, request: string) => object | number
   nativeReleaseConstruction: (handle: object) => void
   nativeQuery: (handle: object, request: string) => string | number
+  nativeFormatNumber: (handle: object, value: number) => string | number
 }) {
   'use strict'
   const {
@@ -38,6 +39,7 @@
     nativeCreate,
     nativeReleaseConstruction,
     nativeQuery,
+    nativeFormatNumber,
   } = native
   const apply = Reflect.apply,
     create = Object.create,
@@ -72,7 +74,22 @@
       // A partial host Intl can fail before the time-zone query.
     }
   })()
+  let hostZoneChecked = false
   let lastHostZone: string | undefined
+  const LOCALE_DATE_CACHE_LIMIT = 64
+  const localeDateCache = new Map<string, Slot>()
+  let cacheEpoch = 0
+  function invalidateCache(): void {
+    cacheEpoch++
+    localeDateCache.clear()
+  }
+  function cacheSet(key: string, value: Slot): void {
+    if (localeDateCache.size >= LOCALE_DATE_CACHE_LIMIT) {
+      const oldest = localeDateCache.keys().next().value
+      if (oldest !== undefined) localeDateCache.delete(oldest)
+    }
+    localeDateCache.set(key, value)
+  }
   const canonicalize = intl.getCanonicalLocales
   if (typeof canonicalize !== 'function')
     throw new BadReceiver(
@@ -201,14 +218,33 @@
   ): string {
     const milliseconds = apply(dateGetTime, receiver, []) as number
     if (milliseconds !== milliseconds) return 'Invalid Date'
+    if (
+      optionsInput === undefined &&
+      (locales === undefined || typeof locales === 'string')
+    ) {
+      const key = mode + '\0' + (locales === undefined ? '\x01' : locales)
+      const cached = localeDateCache.get(key)
+      if (cached !== undefined) return formatNumberDirect(cached, milliseconds)
+      const formatter = initialize(
+        create(prototype),
+        locales,
+        undefined,
+        undefined,
+        mode
+      )
+      const state = slot(formatter)
+      cacheSet(key, state)
+      return formatNumberDirect(state, milliseconds)
+    }
     const formatter = initialize(
       create(prototype),
       locales,
       optionsInput,
       undefined,
-      mode
+      mode,
+      true
     )
-    return single(slot(formatter), milliseconds, 'format')
+    return formatNumberDirect(slot(formatter), milliseconds)
   }
   // ECMA-402 §9.2.11 uses GetOption for string fields and their defaults.
   // https://tc39.es/ecma402/#sec-getoption
@@ -266,6 +302,7 @@
   // ECMA-402 §11.1.2 step 18 reads the host's zone for omitted options.
   // https://tc39.es/ecma402/#sec-createdatetimeformat
   function updateHostTimeZone(): void {
+    hostZoneChecked = true
     if (!hostTimeZoneProvider) return
     const {Constructor, resolvedOptions} = hostTimeZoneProvider
     let zone: string | undefined
@@ -282,6 +319,10 @@
     if (zone === lastHostZone) return
     checked(nativeDefaultZone('{"hostTimeZone":' + quote(zone ?? '') + '}'))
     lastHostZone = zone
+    invalidateCache()
+  }
+  function ensureHostTimeZone(): void {
+    if (!hostZoneChecked) updateHostTimeZone()
   }
   function slot(receiver: unknown): Slot {
     const value = apply(getSlot, slots, [receiver]) as Slot | undefined
@@ -334,6 +375,26 @@
       quote(number === 0 && 1 / number === -Infinity ? '-0' : `${number}`) +
       '}'
     )
+  }
+  function formatNumberDirect(state: Slot, ms: number): string {
+    const result = nativeFormatNumber(state.handle, ms)
+    if (typeof result === 'number') checked(result)
+    return result as string
+  }
+  function formatSingle(state: Slot, input: unknown): string {
+    if (typeof input === 'number') return formatNumberDirect(state, input)
+    if (input === undefined) return formatNumberDirect(state, dateNow())
+    if (input !== null && typeof input === 'object' && readers.length) {
+      let isDate = false
+      try {
+        apply(dateGetTime, input, [])
+        isDate = true
+      } catch {
+        /* Intrinsic brand check. */
+      }
+      if (!isDate) return single(state, input, 'format')
+    }
+    return formatNumberDirect(state, +(input as any))
   }
   function single(state: Slot, input: unknown, operation: string): any {
     const request =
@@ -449,50 +510,201 @@
   }
   // ECMA-402 §11.1.2 creates the formatter in phases across the Rust bridge.
   // https://tc39.es/ecma402/#sec-createdatetimeformat
+  function readComponents(opts: any): string {
+    const components = create(null)
+    for (let index = 0; index < componentNames.length; index++) {
+      const key = componentNames[index]
+      if (key === 'fractionalSecondDigits') {
+        // ECMA-402 §9.2.13 steps 2–4 check bounds before truncation.
+        // https://tc39.es/ecma402/#sec-defaultnumberoption
+        const raw = opts[key]
+        if (raw !== undefined) {
+          const digits = +(raw as any)
+          if (!(digits >= 1 && digits <= 3))
+            throw new BadOption('Invalid fractionalSecondDigits')
+          components[key] = floor(digits)
+        }
+      } else {
+        const choices =
+          key === 'month'
+            ? ['2-digit', 'numeric', 'narrow', 'short', 'long']
+            : key === 'timeZoneName'
+              ? [
+                  'long',
+                  'short',
+                  'longOffset',
+                  'shortOffset',
+                  'longGeneric',
+                  'shortGeneric',
+                ]
+              : key === 'weekday' || key === 'era' || key === 'dayPeriod'
+                ? textWidths
+                : numericWidths
+        components[key] = option(opts, key, choices)
+      }
+    }
+    return record(components, componentNames)
+  }
+  function readLate(
+    opts: any,
+    temporal?: TemporalValue,
+    dateLocale?: 'all' | 'date' | 'time'
+  ): string {
+    const late = create(null)
+    // ECMA-402 §11.1.2 steps 26–30 read the matcher, then both styles.
+    // https://tc39.es/ecma402/#sec-createdatetimeformat
+    late.formatMatcher = option(
+      opts,
+      'formatMatcher',
+      ['basic', 'best fit'],
+      'best fit'
+    )
+    late.dateStyle = option(opts, 'dateStyle', styles)
+    late.timeStyle = option(opts, 'timeStyle', styles)
+    // ECMA-402 §11.1.2 steps 31.b–c reject styles outside the required fields.
+    // https://tc39.es/ecma402/#sec-createdatetimeformat
+    if (dateLocale === 'date' && late.timeStyle !== undefined)
+      throw new BadReceiver('timeStyle is not valid for toLocaleDateString')
+    if (dateLocale === 'time' && late.dateStyle !== undefined)
+      throw new BadReceiver('dateStyle is not valid for toLocaleTimeString')
+    late.dateLocale = dateLocale
+    if (temporal) {
+      if (temporal.kind === 'PlainTime' && late.dateStyle !== undefined)
+        throw new BadReceiver('dateStyle is not valid for PlainTime')
+      if (
+        (temporal.kind === 'PlainDate' ||
+          temporal.kind === 'PlainYearMonth' ||
+          temporal.kind === 'PlainMonthDay') &&
+        late.timeStyle !== undefined
+      )
+        throw new BadReceiver('timeStyle is not valid for plain dates')
+      if (temporal.kind === 'ZonedDateTime') late.zonedLocale = true
+    }
+    return record(late, createNames)
+  }
   function initialize(
     receiver: any,
     locales: unknown,
     optionsInput: unknown,
     temporal?: TemporalValue,
-    dateLocale?: 'all' | 'date' | 'time'
+    dateLocale?: 'all' | 'date' | 'time',
+    cacheable?: boolean
   ): any {
+    const startEpoch = cacheEpoch
+    // ECMA-402 §9.2.8 steps 1–6 read locales before options and descriptors.
+    // https://tc39.es/ecma402/#sec-resolveoptions
+    const requested = tags(apply(canonicalize, intl, [locales]) as string[])
+    const opts = options(optionsInput),
+      early = create(null)
+    early.localeMatcher = option(
+      opts,
+      'localeMatcher',
+      ['lookup', 'best fit'],
+      'best fit'
+    )
+    early.calendar = option(opts, 'calendar')
+    if (early.calendar !== undefined && !unicodeType(early.calendar))
+      throw new BadOption('Malformed calendar')
+    early.numberingSystem = option(opts, 'numberingSystem')
+    if (
+      early.numberingSystem !== undefined &&
+      !unicodeType(early.numberingSystem)
+    )
+      throw new BadOption('Malformed numbering system')
+    const hour12 = opts.hour12
+    if (hour12 !== undefined) early.hour12 = !!hour12
+    early.hourCycle = option(opts, 'hourCycle', ['h11', 'h12', 'h23', 'h24'])
+    const earlyJson = record(early, earlyNames)
+    if (cacheable && localeDateCache.size > 0) {
+      const zone = opts.timeZone
+      const zoneStr = zone === undefined ? undefined : `${zone}`
+      if (zoneStr === undefined) ensureHostTimeZone()
+      const zoneJson = zoneStr === undefined ? 'null' : quote(zoneStr)
+      if (zoneStr === undefined || nativeHasZone(zoneStr) === true) {
+        const componentsJson = readComponents(opts)
+        const lateJson = readLate(opts, temporal, dateLocale)
+        const key =
+          dateLocale +
+          '\x02' +
+          requested +
+          '\0' +
+          earlyJson +
+          '\0' +
+          zoneJson +
+          '\0' +
+          componentsJson +
+          '\0' +
+          lateJson
+        if (cacheEpoch === startEpoch) {
+          const cached = localeDateCache.get(key)
+          if (cached !== undefined) {
+            apply(setSlot, slots, [receiver, cached])
+            return receiver
+          }
+        }
+        const construction = handle(nativeBegin())
+        try {
+          checked(
+            nativeResolve(
+              construction,
+              '{"locales":' + requested + ',"options":' + earlyJson + '}'
+            )
+          )
+          checked(nativeZone(construction, zoneJson))
+          checked(nativeCapture(construction, componentsJson))
+          const model = handle(nativeCreate(construction, lateJson))
+          const state: Slot = {handle: model, callbacks, bound: undefined}
+          if (cacheEpoch === startEpoch) cacheSet(key, state)
+          apply(setSlot, slots, [receiver, state])
+          return receiver
+        } finally {
+          nativeReleaseConstruction(construction)
+        }
+      }
+      const construction = handle(nativeBegin())
+      try {
+        checked(
+          nativeResolve(
+            construction,
+            '{"locales":' + requested + ',"options":' + earlyJson + '}'
+          )
+        )
+        checked(nativeZone(construction, zoneJson))
+        const componentsJson = readComponents(opts)
+        checked(nativeCapture(construction, componentsJson))
+        const lateJson = readLate(opts, temporal, dateLocale)
+        const model = handle(nativeCreate(construction, lateJson))
+        const state: Slot = {handle: model, callbacks, bound: undefined}
+        if (cacheEpoch === startEpoch) {
+          cacheSet(
+            dateLocale +
+              '\x02' +
+              requested +
+              '\0' +
+              earlyJson +
+              '\0' +
+              zoneJson +
+              '\0' +
+              componentsJson +
+              '\0' +
+              lateJson,
+            state
+          )
+        }
+        apply(setSlot, slots, [receiver, state])
+        return receiver
+      } finally {
+        nativeReleaseConstruction(construction)
+      }
+    }
     const construction = handle(nativeBegin())
     try {
-      // ECMA-402 §9.2.8 steps 1–6 read locales before options and descriptors.
-      // https://tc39.es/ecma402/#sec-resolveoptions
-      const requested = tags(apply(canonicalize, intl, [locales]) as string[])
-      const opts = options(optionsInput),
-        early = create(null),
-        components = create(null),
-        late = create(null)
-      early.localeMatcher = option(
-        opts,
-        'localeMatcher',
-        ['lookup', 'best fit'],
-        'best fit'
-      )
-      early.calendar = option(opts, 'calendar')
-      if (early.calendar !== undefined && !unicodeType(early.calendar))
-        throw new BadOption('Malformed calendar')
-      early.numberingSystem = option(opts, 'numberingSystem')
-      if (
-        early.numberingSystem !== undefined &&
-        !unicodeType(early.numberingSystem)
-      )
-        throw new BadOption('Malformed numbering system')
-      const hour12 = opts.hour12
-      if (hour12 !== undefined) early.hour12 = !!hour12
-      early.hourCycle = option(opts, 'hourCycle', ['h11', 'h12', 'h23', 'h24'])
       // ECMA-402 §11.1.2 steps 2–14 retain locale data before reading timeZone.
       // https://tc39.es/ecma402/#sec-createdatetimeformat
       checked(
         nativeResolve(
           construction,
-          '{"locales":' +
-            requested +
-            ',"options":' +
-            record(early, earlyNames) +
-            '}'
+          '{"locales":' + requested + ',"options":' + earlyJson + '}'
         )
       )
       let zone = opts.timeZone
@@ -503,80 +715,35 @@
       }
       // The Temporal integration reads timeZone before looking up the host default.
       // https://github.com/tc39/ecma402/pull/1044
-      if (zone === undefined) updateHostTimeZone()
+      if (zone === undefined) ensureHostTimeZone()
       // ECMA-402 §11.1.2 step 18 uses GetOption, which throws for Symbols.
       // https://tc39.es/ecma402/#sec-createdatetimeformat
       // https://tc39.es/ecma402/#sec-getoption
-      checked(
-        nativeZone(construction, zone === undefined ? 'null' : quote(`${zone}`))
-      )
-      for (let index = 0; index < componentNames.length; index++) {
-        const key = componentNames[index]
-        if (key === 'fractionalSecondDigits') {
-          // ECMA-402 §9.2.13 steps 2–4 check bounds before truncation.
-          // https://tc39.es/ecma402/#sec-defaultnumberoption
-          const raw = opts[key]
-          if (raw !== undefined) {
-            const digits = +(raw as any)
-            if (!(digits >= 1 && digits <= 3))
-              throw new BadOption('Invalid fractionalSecondDigits')
-            components[key] = floor(digits)
-          }
-        } else {
-          const choices =
-            key === 'month'
-              ? ['2-digit', 'numeric', 'narrow', 'short', 'long']
-              : key === 'timeZoneName'
-                ? [
-                    'long',
-                    'short',
-                    'longOffset',
-                    'shortOffset',
-                    'longGeneric',
-                    'shortGeneric',
-                  ]
-                : key === 'weekday' || key === 'era' || key === 'dayPeriod'
-                  ? textWidths
-                  : numericWidths
-          components[key] = option(opts, key, choices)
-        }
-      }
-      checked(nativeCapture(construction, record(components, componentNames)))
-      // ECMA-402 §11.1.2 steps 26–30 read the matcher, then both styles.
-      // https://tc39.es/ecma402/#sec-createdatetimeformat
-      late.formatMatcher = option(
-        opts,
-        'formatMatcher',
-        ['basic', 'best fit'],
-        'best fit'
-      )
-      late.dateStyle = option(opts, 'dateStyle', styles)
-      late.timeStyle = option(opts, 'timeStyle', styles)
-      // ECMA-402 §11.1.2 steps 31.b–c reject styles outside the required fields.
-      // https://tc39.es/ecma402/#sec-createdatetimeformat
-      if (dateLocale === 'date' && late.timeStyle !== undefined)
-        throw new BadReceiver('timeStyle is not valid for toLocaleDateString')
-      if (dateLocale === 'time' && late.dateStyle !== undefined)
-        throw new BadReceiver('dateStyle is not valid for toLocaleTimeString')
-      late.dateLocale = dateLocale
-      if (temporal) {
-        if (temporal.kind === 'PlainTime' && late.dateStyle !== undefined)
-          throw new BadReceiver('dateStyle is not valid for PlainTime')
-        if (
-          (temporal.kind === 'PlainDate' ||
-            temporal.kind === 'PlainYearMonth' ||
-            temporal.kind === 'PlainMonthDay') &&
-          late.timeStyle !== undefined
-        )
-          throw new BadReceiver('timeStyle is not valid for plain dates')
-        if (temporal.kind === 'ZonedDateTime') late.zonedLocale = true
-      }
-      const model = handle(
-        nativeCreate(construction, record(late, createNames))
-      )
+      const zoneJson = zone === undefined ? 'null' : quote(`${zone}`)
+      checked(nativeZone(construction, zoneJson))
+      const componentsJson = readComponents(opts)
+      checked(nativeCapture(construction, componentsJson))
+      const lateJson = readLate(opts, temporal, dateLocale)
+      const model = handle(nativeCreate(construction, lateJson))
       // ECMA-402 §11.1.2 steps 33–35 finish the private state and return.
       // https://tc39.es/ecma402/#sec-createdatetimeformat
       const state: Slot = {handle: model, callbacks, bound: undefined}
+      if (cacheable && cacheEpoch === startEpoch) {
+        cacheSet(
+          dateLocale +
+            '\x02' +
+            requested +
+            '\0' +
+            earlyJson +
+            '\0' +
+            zoneJson +
+            '\0' +
+            componentsJson +
+            '\0' +
+            lateJson,
+          state
+        )
+      }
       apply(setSlot, slots, [receiver, state])
       return receiver
     } finally {
@@ -670,6 +837,7 @@
       checked(
         nativeDefaultZone(zone === undefined ? 'null' : quote(string(zone)))
       )
+      invalidateCache()
     },
     getDefaultTimeZone(): string {
       updateHostTimeZone()
@@ -694,6 +862,7 @@
   function registerCalendar(pack: any): void {
     if (typeof pack === 'string') {
       checked(nativeLoadCalendar(pack))
+      invalidateCache()
       return
     }
     const {calendar, dateFromTime} = pack
@@ -726,6 +895,7 @@
     }
     property(callbacks, name, wrapper)
     checked(nativeCalendar(name, wrapper))
+    invalidateCache()
   }
   function load(kind: number, packs: unknown[]): void {
     for (let index = 0; index < packs.length; index++) {
@@ -734,6 +904,7 @@
         throw new BadReceiver('Expected native DateTimeFormat JSON pack')
       checked(nativeLoad(kind, pack))
     }
+    invalidateCache()
   }
   const instanceNames = [
     'resolvedOptions',
@@ -752,8 +923,7 @@
     apply(_target, receiver) {
       const state = unwrap(receiver)
       if (state.bound === undefined) {
-        const bound = (input?: unknown): string =>
-          single(state, input, 'format')
+        const bound = (input?: unknown): string => formatSingle(state, input)
         property(bound, 'name', '', false)
         state.bound = bound
       }

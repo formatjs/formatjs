@@ -58,6 +58,12 @@ void installNumberFormat(jsi::Runtime &runtime, jsi::Object &extensions) {
     Bytes bytes;
     return result(rt, formatjs_number_query(model->handle.get(), bytesOf(data), data.size(), &bytes.value), bytes);
   });
+  hermes_bridge::bind(runtime, bridge, "nativeFormatNumber", "numberFormatNumber", 2, [](jsi::Runtime &rt, const jsi::Value &, const jsi::Value *args, size_t count) -> jsi::Value {
+    if (count != 2 || !args[1].isNumber()) throw jsi::JSError(rt, "Expected number record and number");
+    auto model = record(rt, args[0]);
+    Bytes bytes;
+    return result(rt, formatjs_number_format_f64(model->handle.get(), args[1].asNumber(), &bytes.value), bytes);
+  });
   extensions.getPropertyAsFunction(runtime, "IntlNumberFormat").call(runtime, bridge);
 }
 void installNumberFormat(jsi::Runtime &runtime) {

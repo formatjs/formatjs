@@ -42,7 +42,10 @@ unsafe fn input<'a>(data: *const u8, len: usize) -> Result<&'a str, i32> {
     str::from_utf8(unsafe { slice::from_raw_parts(data, len) }).map_err(|_| 2)
 }
 unsafe fn output(value: Value, out: *mut NumberBytes) {
-    let data = value.to_string().into_bytes().into_boxed_slice();
+    unsafe { output_bytes(value.to_string().into_bytes(), out) };
+}
+unsafe fn output_bytes(value: Vec<u8>, out: *mut NumberBytes) {
+    let data = value.into_boxed_slice();
     let len = data.len();
     unsafe {
         out.write(NumberBytes {
@@ -379,6 +382,52 @@ pub unsafe extern "C" fn formatjs_number_query(
         };
         unsafe {
             output(result, out);
+        }
+        Ok(())
+    })
+}
+/// Fast path for formatting a JS number directly to raw UTF-8 bytes without JSON.
+/// # Safety
+/// Handle live; out writable. Free result once.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn formatjs_number_format_f64(
+    handle: *const NumberHandle,
+    value: f64,
+    out: *mut NumberBytes,
+) -> i32 {
+    if out.is_null() {
+        return 2;
+    }
+    unsafe {
+        out.write(NumberBytes::EMPTY);
+    }
+    if handle.is_null() {
+        return 2;
+    }
+    guarded(|| {
+        let model = unsafe { &(*handle).0 };
+        let formatted = if value.is_nan() {
+            model.format("NaN")
+        } else if value.is_infinite() {
+            model.format(if value.is_sign_negative() {
+                "-Infinity"
+            } else {
+                "Infinity"
+            })
+        } else if value == 0.0 {
+            model.format(if value.is_sign_negative() { "-0" } else { "0" })
+        } else {
+            let abs = value.abs();
+            let text = if !(1e-6..1e21).contains(&abs) {
+                format!("{value:e}")
+            } else {
+                value.to_string()
+            };
+            model.format(&text)
+        }
+        .map_err(status)?;
+        unsafe {
+            output_bytes(formatted.into_bytes(), out);
         }
         Ok(())
     })
