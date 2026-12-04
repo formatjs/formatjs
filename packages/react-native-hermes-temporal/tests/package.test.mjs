@@ -14,7 +14,11 @@ import {tmpdir} from 'node:os'
 import {dirname, join, resolve} from 'node:path'
 import test from 'node:test'
 import {fileURLToPath} from 'node:url'
-import {ensureSdk, parseChecksums} from '../scripts/ensure-sdk.mjs'
+import {
+  ensureSdk,
+  parseChecksums,
+  resolveDefaultCacheRoot,
+} from '../scripts/ensure-sdk.mjs'
 
 test('parseChecksums extracts sha256 entries', () => {
   const hash = 'a'.repeat(64)
@@ -263,4 +267,55 @@ test('ensureSdk supports FORMATJS_HERMES_SDK_LOCALES variants, isolates cache, a
     server.close()
     rmSync(root, {recursive: true, force: true})
   }
+})
+
+test('resolveDefaultCacheRoot uses OS user cache directory by default and honors overrides', () => {
+  const pkgRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..')
+
+  assert.equal(
+    resolveDefaultCacheRoot(
+      {FORMATJS_HERMES_SDK_CACHE: '/custom/cache'},
+      'linux',
+      () => '/home/alice'
+    ),
+    resolve('/custom/cache')
+  )
+  assert.equal(
+    resolveDefaultCacheRoot(
+      {XDG_CACHE_HOME: '/xdg/cache'},
+      'linux',
+      () => '/home/alice'
+    ),
+    join(resolve('/xdg/cache'), 'formatjs-hermes-sdk')
+  )
+  assert.equal(
+    resolveDefaultCacheRoot({}, 'darwin', () => '/Users/alice'),
+    join('/Users/alice', 'Library', 'Caches', 'formatjs-hermes-sdk')
+  )
+  assert.equal(
+    resolveDefaultCacheRoot({}, 'linux', () => '/home/alice'),
+    join('/home/alice', '.cache', 'formatjs-hermes-sdk')
+  )
+  assert.equal(
+    resolveDefaultCacheRoot(
+      {LOCALAPPDATA: '/Users/alice/AppData/Local'},
+      'win32',
+      () => '/Users/alice'
+    ),
+    join(resolve('/Users/alice/AppData/Local'), 'formatjs-hermes-sdk')
+  )
+  assert.equal(
+    resolveDefaultCacheRoot({}, 'win32', () => '/Users/alice'),
+    join('/Users/alice', 'AppData', 'Local', 'formatjs-hermes-sdk')
+  )
+  assert.equal(
+    resolveDefaultCacheRoot({}, 'linux', () => {
+      throw new Error('no home')
+    }),
+    join(pkgRoot, '.formatjs-hermes-sdk')
+  )
+  assert.equal(
+    resolveDefaultCacheRoot({}, 'linux', () => ''),
+    join(pkgRoot, '.formatjs-hermes-sdk')
+  )
 })
