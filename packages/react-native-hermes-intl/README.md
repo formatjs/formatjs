@@ -60,5 +60,5 @@ Optional environment variables:
 - `FORMATJS_HERMES_SDK`: path to a local extracted SDK directory (skips download)
 - `FORMATJS_HERMES_SDK_LOCALES`: prebuilt locale variant to download: `chromium` (default, 351 locales, ~8.55 MB) or `all` (all 657 CLDR locales, ~19.95 MB)
 - `FORMATJS_HERMES_SDK_VERSION`: override the release version from `package.json`
-- `FORMATJS_HERMES_SDK_CACHE`: override the local SDK cache directory
+- `FORMATJS_HERMES_SDK_CACHE`: override the local SDK cache directory. By default, downloaded SDKs are cached outside `node_modules` in the OS user cache directory (`~/Library/Caches/formatjs-hermes-sdk` on macOS, `%LOCALAPPDATA%\formatjs-hermes-sdk` on Windows, `$XDG_CACHE_HOME/formatjs-hermes-sdk` or `~/.cache/formatjs-hermes-sdk` on Linux) so clean installs reuse the archive. In CI, set `FORMATJS_HERMES_SDK_CACHE` to a persisted cache path (or cache the default directory) to avoid re-downloading on every run.
 - `FORMATJS_HERMES_SDK_BASE_URL`: override the release download base URL (for mirrors)

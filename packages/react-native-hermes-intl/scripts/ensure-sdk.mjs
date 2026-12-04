@@ -11,6 +11,7 @@ import {
   rmSync,
   writeFileSync,
 } from 'node:fs'
+import {homedir} from 'node:os'
 import {dirname, join, resolve} from 'node:path'
 import {Readable} from 'node:stream'
 import {pipeline} from 'node:stream/promises'
@@ -56,6 +57,38 @@ async function downloadFile(url, destPath) {
   await pipeline(Readable.fromWeb(response.body), createWriteStream(destPath))
 }
 
+export function resolveDefaultCacheRoot(
+  env = process.env,
+  platform = process.platform,
+  getHomeDir = homedir
+) {
+  if (env.FORMATJS_HERMES_SDK_CACHE) {
+    return resolve(env.FORMATJS_HERMES_SDK_CACHE)
+  }
+  if (env.XDG_CACHE_HOME) {
+    return join(resolve(env.XDG_CACHE_HOME), 'formatjs-hermes-sdk')
+  }
+  if (platform === 'win32' && env.LOCALAPPDATA) {
+    return join(resolve(env.LOCALAPPDATA), 'formatjs-hermes-sdk')
+  }
+  let home = ''
+  try {
+    home = getHomeDir()
+  } catch {
+    home = ''
+  }
+  if (!home) {
+    return join(PACKAGE_ROOT, '.formatjs-hermes-sdk')
+  }
+  if (platform === 'darwin') {
+    return join(home, 'Library', 'Caches', 'formatjs-hermes-sdk')
+  }
+  if (platform === 'win32') {
+    return join(home, 'AppData', 'Local', 'formatjs-hermes-sdk')
+  }
+  return join(home, '.cache', 'formatjs-hermes-sdk')
+}
+
 export async function ensureSdk(platform, env = process.env) {
   if (!(platform in PLATFORM_SENTINELS)) {
     throw new Error(
@@ -91,9 +124,7 @@ export async function ensureSdk(platform, env = process.env) {
     throw new Error('Unable to determine FormatJS Hermes SDK version')
   }
 
-  const cacheRoot = env.FORMATJS_HERMES_SDK_CACHE
-    ? resolve(env.FORMATJS_HERMES_SDK_CACHE)
-    : join(PACKAGE_ROOT, '.formatjs-hermes-sdk')
+  const cacheRoot = resolveDefaultCacheRoot(env)
   const targetDir = join(cacheRoot, version, `${platform}${localeSuffix}`)
   const markerPath = join(targetDir, '.formatjs-sdk-complete')
 
