@@ -65,7 +65,11 @@ rust_library(
         "table_calendar.rs",
         "tables.rs",
     ],
-    compile_data = [":calendar-data/%s.json" % calendar for calendar in CALENDARS],
+    compile_data = [
+        ":calendar-data/chinese.json",
+        ":calendar-data/dangi.json",
+        ":calendar-data/islamic-umalqura.json",
+    ],
     crate_features = [
         "compiled_data",
         "provider",
@@ -74,8 +78,9 @@ rust_library(
     crate_root = "lib.rs",
     edition = "2024",
     rustc_env = {
-        "FORMATJS_CALENDAR_%s" % calendar.upper().replace("-", "_"): "$(execpath :calendar-data/%s.json)" % calendar
-        for calendar in CALENDARS
+        "FORMATJS_CALENDAR_CHINESE": "$(execpath :calendar-data/chinese.json)",
+        "FORMATJS_CALENDAR_DANGI": "$(execpath :calendar-data/dangi.json)",
+        "FORMATJS_CALENDAR_ISLAMIC_UMALQURA": "$(execpath :calendar-data/islamic-umalqura.json)",
     },
     visibility = ["//visibility:public"],
     deps = COMPILED_DEPS,

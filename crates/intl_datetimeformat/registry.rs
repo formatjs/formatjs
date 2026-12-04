@@ -3,9 +3,7 @@ use crate::{
     calendar::{CalendarProvider, CalendarRegistry},
     data::{CalendarPatch, HourCycle, LocaleData, RawLocale},
 };
-#[cfg(feature = "compiled_data")]
 use formatjs_intl_data::Compiled;
-use formatjs_intl_data::Data;
 use formatjs_intl_getcanonicallocales::get_canonical_locales;
 use formatjs_intl_locale::{Locale, LocaleOptions, matcher};
 use serde::{Deserialize, Serialize};
@@ -37,7 +35,7 @@ pub struct Resolution {
 
 struct CompiledLocale {
     locale: String,
-    raw: Data<RawLocale>,
+    compiled: &'static Compiled<RawLocale>,
     calendar_candidates: &'static [&'static str],
     prepared: OnceLock<Option<Arc<LocaleData>>>,
 }
@@ -45,10 +43,11 @@ impl CompiledLocale {
     fn get(&self) -> Result<Arc<LocaleData>, Error> {
         self.prepared
             .get_or_init(|| {
-                self.raw
-                    .get()
+                self.compiled
+                    .decode_owned()
                     .ok()
-                    .and_then(|raw| Registry::prepare(&raw, &[]).ok())
+                    .and_then(|raw| LocaleData::from_raw(raw).ok())
+                    .map(Arc::new)
             })
             .clone()
             .ok_or(Error::InvalidLocaleData)
@@ -193,7 +192,7 @@ impl Registry {
     ) {
         let record = Arc::new(CompiledLocale {
             locale: locale.into(),
-            raw: Data::compiled(data),
+            compiled: data,
             calendar_candidates,
             prepared: OnceLock::new(),
         });
@@ -344,7 +343,10 @@ impl Registry {
         let locale = patch.locale.clone();
         if !self.raw.contains_key(&locale) {
             if let Some(record) = self.compiled.get(&locale) {
-                let raw = record.raw.get().map_err(|_| Error::InvalidLocaleData)?;
+                let raw = record
+                    .compiled
+                    .get()
+                    .map_err(|_| Error::InvalidLocaleData)?;
                 self.raw.insert(locale.clone(), raw);
             }
         }

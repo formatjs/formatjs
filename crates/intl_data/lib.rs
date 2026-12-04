@@ -101,17 +101,17 @@ impl<T: DeserializeOwned + 'static> Compiled<T> {
             None => Ok(patch),
         }
     }
-    pub fn get(&self) -> Result<Arc<T>, String> {
+    pub fn decode_owned(&self) -> Result<T, String> {
         if self.parent.is_none() && self.pool.is_none() {
-            return decode(self.bytes).map(Arc::new);
+            return decode(self.bytes);
         }
         let pool = self.pool.map(PoolSource::Static);
         let mut value = self.resolve_raw(pool.as_ref())?;
         expand_pool(&mut value, pool.as_ref(), 0)?;
-        value
-            .deserialized()
-            .map(Arc::new)
-            .map_err(|error| error.to_string())
+        value.deserialized().map_err(|error| error.to_string())
+    }
+    pub fn get(&self) -> Result<Arc<T>, String> {
+        self.decode_owned().map(Arc::new)
     }
 }
 
