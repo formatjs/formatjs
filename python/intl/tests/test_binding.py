@@ -513,6 +513,27 @@ def test_format_duration_and_parts() -> None:
     assert_raises(ValueError, "EmptyDuration", lambda: en.format_duration({}))
 
 
+def test_format_methods_negotiate_regional_locales() -> None:
+    for locale, expected_plural in [
+        ("en-GB", "one"),
+        ("fr-CA", "one"),
+        ("es-MX", "one"),
+        ("zh-CN", "other"),
+        ("zh-TW", "other"),
+        ("ar-SA", "one"),
+        ("en-ZZ", "one"),
+    ]:
+        runtime = Intl([locale], locale, {locale: {}})
+        actual = runtime.format_plural(1)
+        assert actual == expected_plural, f"{locale}: got {actual!r}, expected {expected_plural!r}"
+        assert runtime.format_list(["a", "b"])
+        assert runtime.format_list_to_parts(["a", "b"])
+        assert runtime.format_display_name("US", type="region")
+        assert runtime.format_number(1234.5)
+        assert runtime.format_relative_time(-1, "day")
+        assert runtime.format_duration({"hours": 1})
+
+
 if __name__ == "__main__":
     test_negotiates_locale()
     test_shared_catalog_preserves_fallback_and_errors()
@@ -534,3 +555,4 @@ if __name__ == "__main__":
     test_format_list_and_parts()
     test_format_display_name()
     test_format_duration_and_parts()
+    test_format_methods_negotiate_regional_locales()
