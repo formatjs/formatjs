@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.6.1](https://github.com/formatjs/formatjs/compare/py_intl@0.6.0...py_intl@0.6.1) (2026-12-04)
+
+
+### Bug Fixes
+
+* **intl_python:** negotiate locales in format_plural, format_list, and format_display_name ([#8331](https://github.com/formatjs/formatjs/issues/8331)) ([858bdc2](https://github.com/formatjs/formatjs/commit/858bdc2aa83f33a0bed78cf51128346b67a0179d))
+
 ## [0.6.0](https://github.com/formatjs/formatjs/compare/py_intl@0.5.0...py_intl@0.6.0) (2026-12-03)
 
 
