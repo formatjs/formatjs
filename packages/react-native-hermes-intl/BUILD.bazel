@@ -16,6 +16,13 @@ copy_to_bin(
     visibility = ["//visibility:public"],
 )
 
+genrule(
+    name = "extensions_js",
+    srcs = ["//native/hermes:extension_bundle_js"],
+    outs = ["src/extensions.js"],
+    cmd = "printf 'export default function createExtensions() {\\nreturn ' > $@; cat $< >> $@; printf '}\\n' >> $@",
+)
+
 npm_package(
     name = "pkg",
     srcs = [
@@ -26,6 +33,7 @@ npm_package(
         "android/build.gradle",
         "react-native.config.js",
         "scripts/ensure-sdk.mjs",
+        ":extensions_js",
         ":package_json",
     ] + glob([
         "android/src/**",
@@ -48,6 +56,7 @@ js_test(
         "scripts/ensure-sdk.mjs",
         "src/index.js",
         "tests/package.test.mjs",
+        ":extensions_js",
     ],
     entry_point = "tests/package.test.mjs",
 )

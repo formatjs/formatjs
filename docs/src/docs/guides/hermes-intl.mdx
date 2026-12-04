@@ -120,13 +120,17 @@ Default SDKs compile Chromium desktop's UI language set (351 locales, including
 regional/script variants) and static IANA timezone/calendar tables directly into
 Rust using lossless parent-locale diffing, shared sub-map deduplication, and
 deflate compression (~8.55 MB compiled locale packs per ABI, decompressed on
-demand per locale), with no runtime JSON parsing or locale imports. Runtime
-timezone overrides remain available via `Intl.DateTimeFormat.__addTZData`.
+demand per locale; ~30 MB total linked binary per ABI on Android / ~31 MB
+installed / ~15 MB compressed download once IANA timezone tables, calendar data,
+collation/segmenter/ICU4X tables, and native code are included), with no runtime
+JSON parsing or locale imports. Runtime timezone overrides remain available via
+`Intl.DateTimeFormat.__addTZData`.
 
 If you need all 657 CLDR locales without building from source, use the prebuilt
-`*-all-locales.tar.gz` archives (~19.95 MB compiled locale packs per ABI). In
-React Native, set `FORMATJS_HERMES_SDK_LOCALES=all` before running `pod install`
-or Gradle so the wrappers download and cache the `all-locales` variant.
+`*-all-locales.tar.gz` archives (~19.95 MB compiled locale packs per ABI, ~41 MB
+total linked binary per ABI). In React Native, set
+`FORMATJS_HERMES_SDK_LOCALES=all` before running `pod install` or Gradle so the
+wrappers download and cache the `all-locales` variant.
 
 To ship a custom locale subset (for example `en,fr`), build an SDK from source
 using `--//crates/intl_data:locales=en,fr` and point `FORMATJS_HERMES_SDK` at

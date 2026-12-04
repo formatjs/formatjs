@@ -178,7 +178,11 @@ Compiled locale packs use lossless parent-locale diffing, shared sub-map
 deduplication, and deflate compression (~8.55 MB compiled packs across all six
 formatters per ABI, vs ~19.95 MB for the prebuilt `all-locales` archives
 covering all 657 CLDR locales) and decompress on demand per locale without
-runtime JSON parsing. Applications do not load locale JSON at startup.
+runtime JSON parsing. Including static IANA timezone tables, calendar data,
+collation/segmenter/ICU4X tables, and native Rust/C++ code, the total linked
+binary footprint is ~30 MB per ABI on Android (~31 MB installed / ~15 MB
+compressed download) for the default Chromium variant and ~41 MB per ABI for
+`all-locales`. Applications do not load locale JSON at startup.
 
 Use the prebuilt `*-all-locales.tar.gz` archives (or build `:sdk_all_locales`,
 `:android_sdk_all_locales`, `:apple_sdk_all_locales`) when you need all CLDR

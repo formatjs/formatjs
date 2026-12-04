@@ -122,6 +122,32 @@ test('index.js is a safe no-op when not running under Hermes', async () => {
   assert.equal(install(), false)
 })
 
+test('extensions.js exports all twelve pre-bundled Intl extension factories', async () => {
+  const {default: createExtensions} = await import('../src/extensions.js')
+  const extensions = createExtensions()
+  const expectedNames = [
+    'IntlGetCanonicalLocales',
+    'IntlSupportedValuesOf',
+    'IntlLocale',
+    'IntlPluralRules',
+    'IntlListFormat',
+    'IntlDisplayNames',
+    'IntlSegmenter',
+    'IntlCollator',
+    'IntlNumberFormat',
+    'IntlRelativeTimeFormat',
+    'IntlDateTimeFormat',
+    'IntlDurationFormat',
+  ]
+  for (const name of expectedNames) {
+    assert.equal(
+      typeof extensions[name],
+      'function',
+      `expected ${name} to be a factory function`
+    )
+  }
+})
+
 test('ensure-sdk.mjs CLI works when invoked through a symlinked path', () => {
   const root = mkdtempSync(join(tmpdir(), 'formatjs-sdk-symlink-'))
   try {
