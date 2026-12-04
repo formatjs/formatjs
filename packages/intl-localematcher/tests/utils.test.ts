@@ -1,7 +1,16 @@
 import {
+  canonicalCache,
+  distanceCache,
   findBestMatch,
   findMatchingDistance,
+  MAX_CACHED_DISTANCES,
+  MAX_CACHED_KEY_LENGTH,
+  MAX_CACHED_MATCHES,
+  MAX_CACHED_TAGS,
+  maximalCache,
+  prepare,
 } from '#packages/intl-localematcher/abstract/utils.js'
+import {match} from '#packages/intl-localematcher/index.js'
 import {expect, test} from 'vitest'
 test.each([
   ['es-CO', 'es', 5],
@@ -812,4 +821,36 @@ test('checks cached locale lists without a mutable array predicate', () => {
     Array.prototype.some = original
   }
   expect(actual).toBe('fr')
+})
+
+// en-US is an equivalent match for en-x-*, fr only a distance match: each takes
+// a different path into the per-list match cache.
+test.each([[['en-US', 'de']], [['fr', 'de']]])(
+  'distinct requested tags keep caches bounded for %j',
+  supported => {
+    const expected = match(['en-x-first'], supported, 'de')
+    for (let i = 0; i < MAX_CACHED_TAGS + 100; i++) {
+      expect(match([`en-x-${i.toString(36)}`], supported, 'de')).toBe(expected)
+    }
+    expect(canonicalCache.size()).toBe(MAX_CACHED_TAGS)
+    expect(maximalCache.size()).toBe(MAX_CACHED_TAGS)
+    expect(prepare(supported).best.size()).toBe(MAX_CACHED_MATCHES)
+    expect(match(['en-x-first'], supported, 'de')).toBe(expected)
+  }
+)
+
+test('distinct requested tags keep the distance cache bounded', () => {
+  for (let i = 0; i < MAX_CACHED_DISTANCES + 100; i++) {
+    expect(findMatchingDistance(`en-x-${i.toString(36)}`, 'en-US')).toBe(0.125)
+  }
+  expect(distanceCache.size()).toBe(MAX_CACHED_DISTANCES)
+})
+
+test('matches overlong tags without caching them', () => {
+  const tag = `en${'-x-abcdefgh'.padEnd(MAX_CACHED_KEY_LENGTH, '-abcdefgh')}`
+  const supported = ['en-US', 'de']
+  expect(match([tag], supported, 'de')).toBe('en-US')
+  expect(canonicalCache.get(tag)).toBeUndefined()
+  expect(maximalCache.get(tag)).toBeUndefined()
+  expect(prepare(supported).best.size()).toBe(0)
 })

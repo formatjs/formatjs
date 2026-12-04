@@ -32,7 +32,9 @@ Lookup matching remains RFC 4647 prefix lookup.
 
 ### Performance
 
-Canonical tags and maximized LSRs are memoized. Supported lists cache raw LSR
+Canonical tags, maximized LSRs and pairwise distances are memoized in LRU caches
+(`abstract/LruCache.ts`). Requested tags are arbitrary input, so any cache keyed on
+them must be bounded; limits live in `abstract/utils.ts`. Supported lists cache raw LSR
 indexes, maximized indexes, and default/paradigm ordering. The public resolver
 preserves array identity and reuses Set snapshots after checking their contents;
 array and Set mutations invalidate cached best-fit matching state.

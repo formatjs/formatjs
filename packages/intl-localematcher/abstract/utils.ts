@@ -10,6 +10,10 @@ import {
   stringIndexOf,
   stringSlice,
 } from '#packages/intl-localematcher/abstract/intrinsics.js'
+import {
+  createLruCache,
+  type LruCache,
+} from '#packages/intl-localematcher/abstract/LruCache.js'
 import {memoize} from '@formatjs/fast-memoize'
 import {matchingData} from '@formatjs_generated/cldr.core/matching.js'
 
@@ -206,6 +210,29 @@ function fields(tag: string): LSR {
   }
 }
 
+// Requested tags are arbitrary input, so every cache keyed on them is bounded.
+// 2048 tags is about twice the number of CLDR locales. Distances get more room
+// because they are keyed per desired/supported pair.
+export const MAX_CACHED_TAGS = 2048
+export const MAX_CACHED_DISTANCES: number = 4 * MAX_CACHED_TAGS
+export const MAX_CACHED_MATCHES = 256
+// Entry counts alone do not bound memory, since callers control tag length. Real
+// tags, and pairs of them, are far shorter than this.
+export const MAX_CACHED_KEY_LENGTH = 128
+
+export const canonicalCache: LruCache<string> = createLruCache(
+  MAX_CACHED_TAGS,
+  MAX_CACHED_KEY_LENGTH
+)
+export const maximalCache: LruCache<LSR> = createLruCache(
+  MAX_CACHED_TAGS,
+  MAX_CACHED_KEY_LENGTH
+)
+export const distanceCache: LruCache<number> = createLruCache(
+  MAX_CACHED_DISTANCES,
+  MAX_CACHED_KEY_LENGTH
+)
+
 const stringKey = (value: any): string => value
 const canonicalize = memoize(
   (tag: string): string => {
@@ -221,7 +248,7 @@ const canonicalize = memoize(
     // ECMA-402 §9.2.4: reuse supplied locale canonicalization on the slow path.
     return CanonicalizeLocaleList(tag)[0]
   },
-  {serializer: stringKey}
+  {serializer: stringKey, cache: {create: () => canonicalCache}}
 )
 type LocaleField = 'language' | 'script' | 'region'
 type LocaleFieldReader<K extends LocaleField> = (
@@ -394,7 +421,7 @@ const maximal = memoize(
       key: `${language}|${script}|${region}|${flags}`,
     }
   },
-  {serializer: stringKey}
+  {serializer: stringKey, cache: {create: () => maximalCache}}
 )
 
 function rawKey(tag: string): string {
@@ -485,7 +512,10 @@ export const findMatchingDistance: (
 ) => number = memoize(
   (desired: string, supported: string): number =>
     distance(maximal(canonicalize(desired)), maximal(canonicalize(supported))),
-  {serializer: (args: string[]) => `${args[0]}|${args[1]}`}
+  {
+    serializer: (args: string[]) => `${args[0]}|${args[1]}`,
+    cache: {create: () => distanceCache},
+  }
 )
 
 interface LocaleMatchingResult {
@@ -500,7 +530,7 @@ interface Supported {
   maximal?: LSR[]
   exact?: Map<string, number>
   orders: Map<string, number[]>
-  best: Map<string, {index: number; distance: number}>
+  best: LruCache<{index: number; distance: number}>
 }
 const supportedCache = new WeakMap<readonly string[], Supported>()
 const getSupported = supportedCache.get.bind(supportedCache)
@@ -532,7 +562,7 @@ function equivalentKey(lsr: LSR): string {
   return `${lsr.language}|${lsr.script}|${lsr.region}`
 }
 
-function prepare(locales: readonly string[]): Supported {
+export function prepare(locales: readonly string[]): Supported {
   // Frozen caller arrays may have getters; only our own snapshots are stable.
   const immutable = isLocaleListImmutable(locales)
   let result = getSupported(locales)
@@ -553,7 +583,7 @@ function prepare(locales: readonly string[]): Supported {
       tags: [],
       raw: new LocaleMap(),
       orders: new LocaleMap(),
-      best: new LocaleMap(),
+      best: createLruCache(MAX_CACHED_MATCHES, MAX_CACHED_KEY_LENGTH),
     } as Supported
     setSupported(locales, result)
   }
@@ -582,12 +612,6 @@ const setLocaleMap = Function.prototype.call.bind(LocaleMap.prototype.set) as <
   key: K,
   value: V
 ) => void
-
-const localeMapSize = Object.getOwnPropertyDescriptor(
-  LocaleMap.prototype,
-  'size'
-)!.get!
-const clearLocaleMap = LocaleMap.prototype.clear
 
 function rawMatch(data: Supported, key: string): number | undefined {
   // ECMA-402 §9.2.7 step 2.a: retain the private best-fit exact-key cache.
@@ -717,12 +741,12 @@ export function findBestMatch(
     const cacheKey = `${canonical}|${defaultLocale}`
     if (!collectDistances) {
       const equivalent =
-        getLocaleMap(data.best, cacheKey) || equivalentMatch(desired, data)
+        data.best.get(cacheKey) || equivalentMatch(desired, data)
       if (
         equivalent &&
         equivalent.distance < minDistance(1, MIN_LSR_DISTANCE)
       ) {
-        setLocaleMap(data.best, cacheKey, equivalent)
+        data.best.set(cacheKey, equivalent)
         if (equivalent.distance < bestDistance) {
           bestDistance = equivalent.distance
           result.matchedDesiredLocale = desiredTag
@@ -741,7 +765,7 @@ export function findBestMatch(
         result.distances[desiredTag] = {[supportedLocales[exact]]: i * demotion}
       return result
     }
-    let best = collectDistances ? undefined : getLocaleMap(data.best, cacheKey)
+    let best = collectDistances ? undefined : data.best.get(cacheKey)
     if (!best) {
       best = {index: -1, distance: Infinity}
       const distances: Record<string, number> = {}
@@ -763,11 +787,7 @@ export function findBestMatch(
         }
       }
       if (collectDistances) result.distances[desiredTag] = distances
-      else {
-        if (apply(localeMapSize, data.best, []) >= 256)
-          apply(clearLocaleMap, data.best, [])
-        setLocaleMap(data.best, cacheKey, best)
-      }
+      else data.best.set(cacheKey, best)
     }
     if (best.distance < bestDistance) {
       bestDistance = best.distance
