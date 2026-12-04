@@ -3,6 +3,15 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [7.2.1](https://github.com/formatjs/formatjs/compare/@formatjs/intl-pluralrules@7.2.0...@formatjs/intl-pluralrules@7.2.1) (2026-12-04)
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @formatjs/intl-localematcher bumped to 0.10.4
+
 ## [7.2.0](https://github.com/formatjs/formatjs/compare/@formatjs/intl-pluralrules@7.1.2...@formatjs/intl-pluralrules@7.2.0) (2026-12-03)
 
 

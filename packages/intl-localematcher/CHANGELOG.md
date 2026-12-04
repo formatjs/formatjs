@@ -3,6 +3,13 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [0.10.4](https://github.com/formatjs/formatjs/compare/@formatjs/intl-localematcher@0.10.3...@formatjs/intl-localematcher@0.10.4) (2026-12-04)
+
+
+### Bug Fixes
+
+* **@formatjs/intl-localematcher:** bound memoization caches ([#8336](https://github.com/formatjs/formatjs/issues/8336)) ([7cf1ac0](https://github.com/formatjs/formatjs/commit/7cf1ac0b762b4a4b7ec922d0b71daf9e44c82ba4))
+
 ## [0.10.3](https://github.com/formatjs/formatjs/compare/@formatjs/intl-localematcher@0.10.2...@formatjs/intl-localematcher@0.10.3) (2026-11-26)
 
 

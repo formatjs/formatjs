@@ -1,6 +1,6 @@
 {
   "name": "@formatjs/intl-collator",
-  "version": "0.3.4",
+  "version": "0.3.5",
   "description": "Intl.Collator polyfill",
   "keywords": [
     "collator",

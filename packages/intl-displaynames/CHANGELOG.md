@@ -3,6 +3,15 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [8.0.6](https://github.com/formatjs/formatjs/compare/@formatjs/intl-displaynames@8.0.5...@formatjs/intl-displaynames@8.0.6) (2026-12-04)
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @formatjs/intl-localematcher bumped to 0.10.4
+
 ## [8.0.5](https://github.com/formatjs/formatjs/compare/@formatjs/intl-displaynames@8.0.4...@formatjs/intl-displaynames@8.0.5) (2026-11-26)
 
 
