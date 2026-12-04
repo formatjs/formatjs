@@ -21,7 +21,7 @@ copy_python_extension = rule(
     doc = "Place a native extension at its target-platform Python import path.",
 )
 
-def pyo3_extension(name, srcs, deps, module_name, visibility = None, crate_root = None, crate_name = "_native", edition = "2024", proc_macro_deps = []):
+def pyo3_extension(name, srcs, deps, module_name, visibility = None, crate_root = None, crate_name = "_native", edition = "2024", proc_macro_deps = [], compile_data = [], rustc_env = {}):
     """Build an abi3 extension at its import-package path."""
     basename = module_name.split(".")[-1]
 
@@ -33,10 +33,11 @@ def pyo3_extension(name, srcs, deps, module_name, visibility = None, crate_root 
             "//conditions:default": "dynamic",
         }),
         srcs = srcs,
-        compile_data = select({
+        compile_data = compile_data + select({
             "@platforms//os:linux": ["@llvm//runtimes/libunwind:libunwind.static"],
             "//conditions:default": [],
         }),
+        rustc_env = rustc_env,
         crate_features = [
             "pyo3/abi3-py312",
             "pyo3/extension-module",

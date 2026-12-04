@@ -7,10 +7,12 @@ py_library(
     srcs = [
         "intl/__init__.py",
         "intl/codegen.py",
+        "intl/utils.py",
     ],
     data = [
         "intl/__init__.pyi",
         "intl/py.typed",
+        "intl/utils.pyi",
     ],
     imports = ["."],
     visibility = ["//visibility:public"],
@@ -28,6 +30,15 @@ py_test(
     srcs = ["tests/test_binding.py"],
     data = [":native_for_test"],
     main = "tests/test_binding.py",
+    deps = [":intl"],
+)
+
+py_test(
+    name = "utils_test",
+    size = "small",
+    srcs = ["tests/test_utils.py"],
+    data = [":native_for_test"],
+    main = "tests/test_utils.py",
     deps = [":intl"],
 )
 

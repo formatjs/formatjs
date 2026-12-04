@@ -1,3 +1,4 @@
+load("//tools:index.bzl", "ts_run_binary")
 load("//tools/python:pyo3_extension.bzl", "pyo3_extension")
 
 # gazelle:alias_kind pyo3_extension rust_library
@@ -9,16 +10,31 @@ load("//tools/python:pyo3_extension.bzl", "pyo3_extension")
 # gazelle:resolve rs formatjs_intl_pluralrules //crates/intl_pluralrules:with_compiled_data
 # gazelle:resolve rs formatjs_intl_relativetimeformat //crates/intl_relativetimeformat:with_compiled_data
 
+ts_run_binary(
+    name = "currency_data",
+    outs = ["currency_data.json"],
+    args = [
+        "--out",
+        "$(rootpath :currency_data.json)",
+    ],
+    tool = "//crates/intl_python/scripts:currency_data",
+    # Generator dependencies follow the Linux execution platform during cross-builds.
+    use_execroot_entry_point = False,
+)
+
 pyo3_extension(
     name = "intl",
     srcs = [
         "format.rs",
         "lib.rs",
+        "utils.rs",
     ],
+    compile_data = [":currency_data"],
     crate_name = "_native",
     crate_root = "lib.rs",
     edition = "2024",
     module_name = "intl._native",
+    rustc_env = {"FORMATJS_CURRENCY_DATA": "$(execpath :currency_data)"},
     deps = [
         "//crates/formatjs_intl",
         "//crates/icu_messageformat",
@@ -35,6 +51,7 @@ pyo3_extension(
         "@crates//:pyo3",
         "@crates//:pythonize",
         "@crates//:serde",
+        "@crates//:serde_json",
         "@crates//:sha2",
     ],
 )

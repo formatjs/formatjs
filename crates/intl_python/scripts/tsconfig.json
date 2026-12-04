@@ -1,0 +1,7 @@
+{
+  "compilerOptions": {
+    "composite": true,
+    "types": ["node"]
+  },
+  "extends": "../../../tsconfig.json"
+}
