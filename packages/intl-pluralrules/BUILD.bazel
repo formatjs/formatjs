@@ -74,7 +74,7 @@ formatjs_library(
     ],
     type = "module",
     types = True,
-    version = "7.2.0",  # x-release-please-version
+    version = "7.2.1",  # x-release-please-version
     visibility = ["//visibility:public"],
     exports = {
         ".": "./index.js",

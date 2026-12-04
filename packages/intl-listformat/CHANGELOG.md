@@ -3,6 +3,15 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [9.1.3](https://github.com/formatjs/formatjs/compare/@formatjs/intl-listformat@9.1.2...@formatjs/intl-listformat@9.1.3) (2026-12-04)
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @formatjs/intl-localematcher bumped to 0.10.4
+
 ## [9.1.2](https://github.com/formatjs/formatjs/compare/@formatjs/intl-listformat@9.1.1...@formatjs/intl-listformat@9.1.2) (2026-11-26)
 
 
