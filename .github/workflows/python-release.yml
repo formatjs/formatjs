@@ -113,7 +113,13 @@ jobs:
       - name: Test Python Binding
         env:
           PACKAGE: ${{ needs.select.outputs.package }}
-        run: bazel test "//python/$PACKAGE:python_test" --test_output=errors
+        run: |
+          set -euo pipefail
+          bazel_args=(--test_output=errors)
+          if [[ "$PACKAGE" == "intl" ]]; then
+            bazel_args+=(--//crates/intl_data:locales=*)
+          fi
+          bazel test "${bazel_args[@]}" "//python/$PACKAGE:python_test"
 
       - name: Build Wheels
         env:
@@ -138,6 +144,9 @@ jobs:
               --compilation_mode=opt
               --platforms="$platform"
             )
+            if [[ "$PACKAGE" == "intl" ]]; then
+              bazel_args+=(--//crates/intl_data:locales=*)
+            fi
             bazel build "${bazel_args[@]}" "$target"
             wheel=$(bazel cquery "${bazel_args[@]}" --output=files "$target" | tail -n 1)
             cp "$wheel" dist/
@@ -195,6 +204,16 @@ jobs:
         run: |
           python -m pip install --no-index dist/*-manylinux_2_28_x86_64.whl
           python -c 'import importlib, os; importlib.import_module(os.environ["PACKAGE"])'
+          if [[ "$PACKAGE" == "intl" ]]; then
+            python -c '
+          from datetime import datetime, timezone
+          from intl import Intl
+          dt = datetime(2026, 3, 31, 14, 30, tzinfo=timezone.utc)
+          for loc, expected in [("is-IS", "mars"), ("mk-MK", "март"), ("sq-AL", "mars"), ("kk-KZ", "наурыз")]:
+              out = Intl([loc], loc, {loc: {}}).format_date(dt, date_style="full", time_zone="UTC")
+              assert expected in out, f"{loc}: {out!r}"
+          '
+          fi
 
       - name: Upload Wheel
         uses: actions/upload-artifact@v7
