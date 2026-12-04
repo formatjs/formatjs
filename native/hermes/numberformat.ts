@@ -8,6 +8,7 @@
   nativeResolve: (request: string) => object | number
   nativeCreate: (resolved: object, options: string) => object | number
   nativeQuery: (handle: object, request: string) => string | number
+  nativeFormatNumber: (handle: object, value: number) => string | number
 }) {
   'use strict'
   const {
@@ -19,6 +20,7 @@
     nativeResolve,
     nativeCreate,
     nativeQuery,
+    nativeFormatNumber,
   } = native
   const apply = Reflect.apply
   const create = Object.create
@@ -263,16 +265,37 @@
     'useGrouping',
     'signDisplay',
   ]
+  const LOCALE_NUMBER_CACHE_LIMIT = 64
+  const localeNumberCache = new Map<string, object>()
+  let cacheEpoch = 0
+  function invalidateCache(): void {
+    cacheEpoch++
+    localeNumberCache.clear()
+  }
+  function cacheSet(key: string, handle: object): void {
+    if (localeNumberCache.size >= LOCALE_NUMBER_CACHE_LIMIT) {
+      const oldest = localeNumberCache.keys().next().value
+      if (oldest !== undefined) localeNumberCache.delete(oldest)
+    }
+    localeNumberCache.set(key, handle)
+  }
   function configured(seed: object, values: Values): object {
     const result = nativeCreate(seed, record(values, valueNames))
     if (typeof result === 'number') decoded(result)
     return result as object
   }
+  function resolveSeed(request: string): object {
+    const resolved = nativeResolve(request)
+    if (typeof resolved === 'number') decoded(resolved)
+    return resolved as object
+  }
   function initialize(
     locales: unknown,
     optionsInput: unknown,
-    newTarget: any
+    newTarget: any,
+    cacheable?: boolean
   ): object {
+    const startEpoch = cacheEpoch
     // ECMA-402 §16.1.1: allocate before locale and option coercion.
     // The construct trap prevents Hermes from reading the prototype twice.
     // https://tc39.es/ecma402/#sec-intl.numberformat
@@ -300,15 +323,16 @@
       !unicodeType(resolution.numberingSystem)
     )
       throw new BadOption('Invalid numberingSystem')
-    const resolved = nativeResolve(
+    const resolveRequest =
       '{"locales":' +
-        requested +
-        ',"options":' +
-        record(resolution, ['localeMatcher', 'numberingSystem']) +
-        '}'
-    )
-    if (typeof resolved === 'number') decoded(resolved)
-    const seed = resolved as object
+      requested +
+      ',"options":' +
+      record(resolution, ['localeMatcher', 'numberingSystem']) +
+      '}'
+    let seed: object | undefined =
+      cacheable && localeNumberCache.size > 0
+        ? undefined
+        : resolveSeed(resolveRequest)
     const values: Values = create(null)
     // ECMA-402 §16.1.3 reads style, currency, and unit options in order.
     // https://tc39.es/ecma402/#sec-setnumberformatunitoptions
@@ -431,7 +455,47 @@
       values.maximumFractionDigits = number(maxFraction, 0, 100, undefined)
     }
     // Resolve precision/defaults and reject increment conflicts before the next Get.
-    configured(seed, values)
+    let resolvedMinFrac: number | undefined
+    let resolvedMaxFrac: number | undefined
+    if (needFraction) {
+      let minDefault = 0
+      let maxDefault = style === 'percent' ? 0 : 3
+      if (style === 'currency' && notation === 'standard') {
+        const key = apply(upper, currency!, [])
+        const digits = apply(own, metadata.currencyDigits, [key])
+          ? metadata.currencyDigits[key]
+          : 2
+        minDefault = digits
+        maxDefault = digits
+      }
+      const effMaxDefault = increment === 1 ? maxDefault : minDefault
+      let minF = values.minimumFractionDigits as number | undefined
+      let maxF = values.maximumFractionDigits as number | undefined
+      if (minF === undefined) {
+        const bound = maxF === undefined ? effMaxDefault : maxF
+        minF = minDefault < bound ? minDefault : bound
+      }
+      if (maxF === undefined) {
+        maxF = effMaxDefault > minF ? effMaxDefault : minF
+      }
+      if (minF > maxF) throw new BadOption('Invalid maximumFractionDigits')
+      resolvedMinFrac = minF
+      resolvedMaxFrac = maxF
+    }
+    if (increment !== 1) {
+      const isFraction =
+        (needSignificant || needFraction) &&
+        priority === 'auto' &&
+        !hasSignificant
+      if (!isFraction)
+        throw new BadReceiver(
+          'roundingIncrement requires fraction-digits rounding'
+        )
+      if (resolvedMinFrac !== resolvedMaxFrac)
+        throw new BadOption(
+          'roundingIncrement requires equal minimum and maximum fraction digits'
+        )
+    }
     values.compactDisplay = option(
       opts,
       'compactDisplay',
@@ -461,8 +525,23 @@
     )
     // ECMA-402 §16.4: the handle owns resolved state and the wrapper caches [[BoundFormat]].
     // https://tc39.es/ecma402/#sec-properties-of-intl-numberformat-instances
+    let handle: object
+    if (cacheable && cacheEpoch === startEpoch) {
+      const key = '\x02' + resolveRequest + '\0' + record(values, valueNames)
+      const cached = localeNumberCache.get(key)
+      if (cached !== undefined) {
+        handle = cached
+      } else {
+        if (seed === undefined) seed = resolveSeed(resolveRequest)
+        handle = configured(seed, values)
+        if (cacheEpoch === startEpoch) cacheSet(key, handle)
+      }
+    } else {
+      if (seed === undefined) seed = resolveSeed(resolveRequest)
+      handle = configured(seed, values)
+    }
     const value = create(null) as State
-    value.handle = configured(seed, values)
+    value.handle = handle
     value.bound = undefined
     apply(setSlot, slots, [receiver, value])
     return receiver
@@ -532,6 +611,11 @@
     )
   }
   function formatNumber(handle: object, input: unknown): string {
+    if (typeof input === 'number') {
+      const result = nativeFormatNumber(handle, input)
+      if (typeof result === 'number') decoded(result)
+      return result as string
+    }
     return decoded(
       nativeQuery(
         handle,
@@ -669,6 +753,7 @@
         const status = nativeLoad(pack)
         if (status !== 0) decoded(status)
       }
+      invalidateCache()
     },
     __addUnitData(locale: unknown, data: unknown): void {
       if (typeof locale !== 'string' || typeof data !== 'string')
@@ -677,6 +762,7 @@
         '{"locale":' + quote(locale) + ',"data":' + data + '}'
       )
       if (status !== 0) decoded(status)
+      invalidateCache()
     },
     getDefaultLocale(): string {
       return decoded(nativeInfo()).default || ''
@@ -730,22 +816,40 @@
   // ECMA-402 §8.2.7 exposes %Intl.NumberFormat% on Intl.
   // https://tc39.es/ecma402/#sec-intl.numberformat-intro
   property(intl, 'NumberFormat', NumberFormat)
+  function toLocaleNumber(
+    value: number | bigint,
+    locales: unknown,
+    optionsInput: unknown
+  ): string {
+    if (
+      optionsInput === undefined &&
+      (locales === undefined || typeof locales === 'string')
+    ) {
+      const key = locales === undefined ? '\x01' : locales
+      const cached = localeNumberCache.get(key)
+      if (cached !== undefined) return formatNumber(cached, value)
+      const formatter = initialize(locales, undefined, NumberFormat)
+      const handle = state(formatter).handle
+      cacheSet(key, handle)
+      return formatNumber(handle, value)
+    }
+    const formatter = initialize(locales, optionsInput, NumberFormat, true)
+    return formatNumber(state(formatter).handle, value)
+  }
   const numberMethods = {
     // ECMA-402 §20.2.1 steps 1–3 validate the receiver, then call FormatNumeric.
     // https://tc39.es/ecma402/#sup-number.prototype.tolocalestring
     toLocaleString(this: unknown) {
       const value = apply(numberValueOf, this, [])
-      const formatter = new NumberFormat(arguments[0], arguments[1])
-      return formatNumber(state(formatter).handle, value)
+      return toLocaleNumber(value, arguments[0], arguments[1])
     },
   }
   const bigIntMethods = {
     // ECMA-402 §20.3.1 steps 1–3 format the BigInt mathematical value exactly.
     // https://tc39.es/ecma402/#sup-bigint.prototype.tolocalestring
     toLocaleString(this: unknown) {
-      const value = apply(bigIntValueOf!, this, [])
-      const formatter = new NumberFormat(arguments[0], arguments[1])
-      return formatNumber(state(formatter).handle, value)
+      const value = apply(bigIntValueOf!, this, []) as bigint
+      return toLocaleNumber(value, arguments[0], arguments[1])
     },
   }
   property(Number.prototype, 'toLocaleString', numberMethods.toLocaleString)

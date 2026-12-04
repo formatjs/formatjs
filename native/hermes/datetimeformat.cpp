@@ -242,6 +242,13 @@ std::unique_ptr<DateTimeFormatInstallation> installDateTimeFormat(jsi::Runtime &
     auto status = formatjs_datetime_query(handle, bytesOf(data), data.size(), &bytes.value);
     return state.result(status, bytes);
   });
+  add("nativeFormatNumber", 2, [](State &state, jsi::Runtime &rt, const jsi::Value *args, size_t count) -> jsi::Value {
+    if (count != 2 || !args[1].isNumber()) throw jsi::JSError(rt, "Expected DateTimeFormat record and number");
+    auto *handle = state.get<Formatter>(args[0]);
+    Bytes bytes;
+    auto status = formatjs_datetime_format_number(handle, args[1].asNumber(), &bytes.value);
+    return state.result(status, bytes);
+  });
   extensions.getPropertyAsFunction(runtime, "IntlDateTimeFormat").call(runtime, bridge);
   return std::unique_ptr<DateTimeFormatInstallation>(new DateTimeFormatInstallation(std::move(state)));
 }

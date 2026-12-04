@@ -611,6 +611,36 @@ pub unsafe extern "C" fn formatjs_datetime_query(
         Ok(())
     })
 }
+/// Fast path for formatting a numeric timestamp directly to raw UTF-8 bytes without JSON.
+/// # Safety
+/// Handle live on entry; out writable. Reentrant destruction is allowed.
+/// Free successful bytes once. Foreign callback failures return status 5.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn formatjs_datetime_format_number(
+    handle: *const DateTimeHandle,
+    value: f64,
+    out: *mut DateTimeBytes,
+) -> i32 {
+    if out.is_null() {
+        return 2;
+    }
+    unsafe {
+        out.write(DateTimeBytes::EMPTY);
+    }
+    if handle.is_null() {
+        return 2;
+    }
+    guarded(|| {
+        let formatter = unsafe { (&*handle).0.clone() };
+        let formatted = formatter
+            .format(&crate::DateTimeValue::Number(value))
+            .map_err(status)?;
+        unsafe {
+            output(formatted.into_bytes(), out);
+        }
+        Ok(())
+    })
+}
 /// # Safety
 /// Construction null or live and uniquely owned. Do not reuse after destruction.
 #[unsafe(no_mangle)]

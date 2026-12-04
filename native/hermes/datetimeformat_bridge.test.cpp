@@ -134,13 +134,15 @@ int main(int argc, char **argv) {
       }));
       check(Constructor.getDefaultTimeZone() === 'America/New_York');
       var localOptions = {hour:'numeric', minute:'numeric', hourCycle:'h23'};
-      check(new Constructor('en', localOptions).format(0) === '19:00');
       var before = hostReads;
+      check(new Constructor('en', localOptions).format(0) === '19:00');
       check(new Constructor('en', {timeZone:'UTC'}).resolvedOptions().timeZone === 'UTC');
       var zoneError;
       try { new Constructor('en', {timeZone: Symbol('UTC')}); }
       catch (error) { zoneError = error; }
       check(zoneError instanceof TypeError);
+      // Repeated construction reuses the cached host timezone without re-querying HostDateTimeFormat.
+      check(new Constructor('en').resolvedOptions().timeZone === 'America/New_York');
       check(hostReads === before);
       var getterReads = 0;
       var resolved = new Constructor('en', {
@@ -151,8 +153,12 @@ int main(int argc, char **argv) {
         }
       }).resolvedOptions();
       check(getterReads === 1);
+      check(hostReads === before);
+      check(resolved.timeZone === 'America/New_York');
+      // getDefaultTimeZone() refreshes the cached host timezone.
+      check(Constructor.getDefaultTimeZone() === 'Asia/Tokyo');
       check(hostReads === before + 1);
-      check(resolved.timeZone === 'Asia/Tokyo');
+      check(new Constructor('en').resolvedOptions().timeZone === 'Asia/Tokyo');
       hostZone = 'America/New_York';
       Constructor.__setDefaultTimeZone('+05:30');
       check(Constructor.getDefaultTimeZone() === '+05:30');
@@ -160,6 +166,7 @@ int main(int argc, char **argv) {
       Constructor.__setDefaultTimeZone();
       check(Constructor.getDefaultTimeZone() === 'America/New_York');
       brokenHost = true;
+      check(Constructor.getDefaultTimeZone() === 'Asia/Tokyo');
       check(new Constructor('en').resolvedOptions().timeZone === 'Asia/Tokyo');
       check(new Constructor('en', localOptions).format(0) === '09:00');
       brokenHost = false;
@@ -175,11 +182,20 @@ int main(int argc, char **argv) {
       check(hostOptionReads === 0);
       hostOptions = undefined;
       hostZone = 'Africa/Accra';
+      check(Constructor.getDefaultTimeZone() === 'Africa/Accra');
       check(new Constructor('en').resolvedOptions().timeZone === 'Africa/Accra');
       check(new Constructor('en', localOptions).format(0) ===
             new Constructor('en', {...localOptions, timeZone: hostZone}).format(0));
       hostZone = 'US/Eastern';
+      check(Constructor.getDefaultTimeZone() === 'America/New_York');
       check(new Constructor('en').resolvedOptions().timeZone === 'America/New_York');
+      // Cached Date.prototype.toLocaleString respects __setDefaultTimeZone invalidation.
+      var epoch = new Date(0);
+      check(epoch.toLocaleTimeString('en', localOptions) === '19:00');
+      check(epoch.toLocaleTimeString('en', localOptions) === '19:00');
+      Constructor.__setDefaultTimeZone('UTC');
+      check(epoch.toLocaleTimeString('en', localOptions) === '00:00');
+      Constructor.__setDefaultTimeZone();
       HostDateTimeFormat.prototype.resolvedOptions = function() { throw new Error('replaced'); };
       check(Constructor.getDefaultTimeZone() === 'America/New_York');
       Constructor.__addTZData(JSON.stringify({abbrvs:'EST', offsets:'-dw0', zones:[]}));
