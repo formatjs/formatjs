@@ -3,6 +3,7 @@
 #include <FormatjsHermesIntlSpecJSI.h>
 
 #include <memory>
+#include <optional>
 #include <string>
 
 namespace facebook::react {
@@ -14,7 +15,9 @@ class NativeFormatjsHermesIntl
 
   static constexpr auto kModuleName = "NativeFormatjsHermesIntl";
 
-  bool install(jsi::Runtime& runtime);
+  bool install(
+      jsi::Runtime& runtime,
+      std::optional<jsi::Object> extensions);
 };
 
 }  // namespace facebook::react

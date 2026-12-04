@@ -1,3 +1,5 @@
+import createExtensions from './extensions.js'
+
 let installed = false
 
 export function isHermes() {
@@ -13,7 +15,7 @@ export function install() {
   }
   const {TurboModuleRegistry} = require('react-native')
   const module = TurboModuleRegistry.getEnforcing('NativeFormatjsHermesIntl')
-  installed = Boolean(module.install())
+  installed = Boolean(module.install(createExtensions()))
   return installed
 }
 
