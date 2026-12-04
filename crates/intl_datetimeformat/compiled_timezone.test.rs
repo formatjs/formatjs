@@ -69,3 +69,79 @@ fn load_json_overrides_compiled_timezones() {
     assert!(registry.resolve("America/New_York").is_err());
     assert!(registry.resolve("UTC").is_ok());
 }
+
+#[test]
+fn compiled_locale_lazy_timezone_names_and_non_gregory_calendar_format() {
+    use formatjs_intl_datetimeformat::{
+        DateTimeValue,
+        fields::{Components, NumericWidth, Width, ZoneWidth},
+        registry::ResolutionOptions,
+        selection::Options,
+    };
+
+    let runtime = Runtime::with_compiled_data();
+    let winter_ms = 1_705_320_000_000.0; // 2024-01-15T12:00:00Z
+
+    // Formatting with timeZoneName lazily decodes the timezone table on demand.
+    let construction = runtime.begin();
+    let resolution = construction
+        .resolve(&["en-US".into()], &ResolutionOptions::default())
+        .unwrap();
+    let zone = construction.time_zone(Some("America/New_York")).unwrap();
+    let config = construction
+        .capture(
+            resolution,
+            Components {
+                year: Some(NumericWidth::Numeric),
+                month: Some(Width::Short),
+                day: Some(NumericWidth::Numeric),
+                time_zone_name: Some(ZoneWidth::Long),
+                ..Components::default()
+            },
+        )
+        .unwrap()
+        .select(&Options::default())
+        .unwrap();
+    let formatted = construction
+        .finish(config, zone)
+        .format(&DateTimeValue::Number(winter_ms))
+        .unwrap();
+    assert!(
+        formatted.contains("Eastern Standard Time"),
+        "expected Eastern Standard Time in {formatted:?}"
+    );
+
+    // Formatting with a non-gregory calendar lazily decodes that calendar's formats/data.
+    let construction = runtime.begin();
+    let resolution = construction
+        .resolve(
+            &["en-US".into()],
+            &ResolutionOptions {
+                calendar: Some("japanese".into()),
+                ..ResolutionOptions::default()
+            },
+        )
+        .unwrap();
+    let zone = construction.time_zone(Some("UTC")).unwrap();
+    let config = construction
+        .capture(
+            resolution,
+            Components {
+                year: Some(NumericWidth::Numeric),
+                month: Some(Width::Long),
+                day: Some(NumericWidth::Numeric),
+                ..Components::default()
+            },
+        )
+        .unwrap()
+        .select(&Options::default())
+        .unwrap();
+    let jp_formatted = construction
+        .finish(config, zone)
+        .format(&DateTimeValue::Number(winter_ms))
+        .unwrap();
+    assert!(
+        jp_formatted.contains("January"),
+        "expected January in {jp_formatted:?}"
+    );
+}

@@ -41,6 +41,7 @@ rust_library(
     visibility = ["//visibility:public"],
     deps = [
         "//crates/intl_datetimeformat",
+        "@crates//:miniz_oxide",
         "@crates//:serde",
         "@crates//:serde_json",
     ],
@@ -48,9 +49,33 @@ rust_library(
 
 COMPILED_DEPS = [
     "//crates/intl_datetimeformat:with_compiled_data",
+    "@crates//:miniz_oxide",
     "@crates//:serde",
     "@crates//:serde_json",
 ]
+
+COMPILED_TABLE_CALENDARS = [
+    "chinese",
+    "dangi",
+    "islamic-umalqura",
+]
+
+[
+    genrule(
+        name = "calendar_data_zlib_%s" % calendar.replace("-", "_"),
+        srcs = [":calendar-data/%s.json" % calendar],
+        outs = ["calendar-data-zlib/%s.zlib" % calendar],
+        cmd = "$(execpath //crates/intl_data_build:zlib) $(execpath :calendar-data/%s.json) $@" % calendar,
+        tools = ["//crates/intl_data_build:zlib"],
+    )
+    for calendar in COMPILED_TABLE_CALENDARS
+]
+
+filegroup(
+    name = "calendar_data_compiled_zlib",
+    srcs = [":calendar-data-zlib/%s.zlib" % calendar for calendar in COMPILED_TABLE_CALENDARS],
+    visibility = ["//crates:__pkg__"],
+)
 
 rust_library(
     name = "with_compiled_data",
@@ -66,9 +91,9 @@ rust_library(
         "tables.rs",
     ],
     compile_data = [
-        ":calendar-data/chinese.json",
-        ":calendar-data/dangi.json",
-        ":calendar-data/islamic-umalqura.json",
+        ":calendar-data-zlib/chinese.zlib",
+        ":calendar-data-zlib/dangi.zlib",
+        ":calendar-data-zlib/islamic-umalqura.zlib",
     ],
     crate_features = [
         "compiled_data",
@@ -78,9 +103,9 @@ rust_library(
     crate_root = "lib.rs",
     edition = "2024",
     rustc_env = {
-        "FORMATJS_CALENDAR_CHINESE": "$(execpath :calendar-data/chinese.json)",
-        "FORMATJS_CALENDAR_DANGI": "$(execpath :calendar-data/dangi.json)",
-        "FORMATJS_CALENDAR_ISLAMIC_UMALQURA": "$(execpath :calendar-data/islamic-umalqura.json)",
+        "FORMATJS_CALENDAR_CHINESE": "$(execpath :calendar-data-zlib/chinese.zlib)",
+        "FORMATJS_CALENDAR_DANGI": "$(execpath :calendar-data-zlib/dangi.zlib)",
+        "FORMATJS_CALENDAR_ISLAMIC_UMALQURA": "$(execpath :calendar-data-zlib/islamic-umalqura.zlib)",
     },
     visibility = ["//visibility:public"],
     deps = COMPILED_DEPS,

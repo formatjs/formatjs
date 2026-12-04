@@ -66,8 +66,14 @@ pub struct Data {
 pub fn load() -> Result<&'static Data, Error> {
     static DATA: OnceLock<Result<Data, String>> = OnceLock::new();
     DATA.get_or_init(|| {
-        let mut data: Data = serde_json::from_str(include_str!(env!("FORMATJS_COLLATION_DATA")))
-            .map_err(|error| error.to_string())?;
+        let raw = include_bytes!(env!("FORMATJS_COLLATION_DATA"));
+        let mut data: Data = if raw.first() == Some(&0x78) {
+            let decompressed = miniz_oxide::inflate::decompress_to_vec_zlib(raw)
+                .map_err(|error| format!("failed to decompress collation data: {error:?}"))?;
+            serde_json::from_slice(&decompressed).map_err(|error| error.to_string())?
+        } else {
+            serde_json::from_slice(raw).map_err(|error| error.to_string())?
+        };
         formatjs_intl_locale::matcher::include_host_locale(&mut data.available);
         Ok(data)
     })

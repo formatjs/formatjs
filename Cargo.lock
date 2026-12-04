@@ -730,6 +730,7 @@ dependencies = [
  "formatjs_intl_getcanonicallocales",
  "formatjs_intl_locale",
  "icu_normalizer",
+ "miniz_oxide",
  "serde",
  "serde_json",
 ]
@@ -776,6 +777,7 @@ name = "formatjs_intl_datetimeformat_calendars"
 version = "1.0.4"
 dependencies = [
  "formatjs_intl_datetimeformat",
+ "miniz_oxide",
  "serde",
  "serde_json",
 ]

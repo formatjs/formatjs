@@ -1,6 +1,7 @@
 use ciborium::Value;
 use formatjs_intl_data::{
-    Compiled, Data, Pool, TAG_DEFLATE, TAG_DELETE, TAG_POOL_REF, decode, refresh_locale_data,
+    Compiled, Data, Pool, TAG_DEFLATE, TAG_DELETE, TAG_POOL_REF, decode, expand_and_deserialize,
+    refresh_locale_data,
 };
 use std::{
     collections::BTreeMap,
@@ -187,4 +188,65 @@ fn invalid_pool_refs_and_cycles_error() {
         Some(pool),
     )));
     assert!(Data::compiled(oob).get().is_err());
+}
+
+#[test]
+fn resolve_unexpanded_defers_pool_expansion_for_extracted_sections() {
+    let map = |entries: Vec<(&str, Value)>| -> Value {
+        Value::Map(
+            entries
+                .into_iter()
+                .map(|(k, v)| (Value::Text(k.to_owned()), v))
+                .collect(),
+        )
+    };
+    let pool_ref = |idx: u32| Value::Tag(TAG_POOL_REF, Box::new(Value::Integer(idx.into())));
+
+    let e0 = deflate_cbor(&map(vec![("nested", Value::Text("lazy_val".into()))]));
+    let e1 = deflate_cbor(&map(vec![("eager", Value::Text("fast_val".into()))]));
+
+    let mut blob = Vec::new();
+    let mut offsets = vec![0u32];
+    for entry in [&e0, &e1] {
+        blob.extend_from_slice(entry);
+        offsets.push(blob.len() as u32);
+    }
+    let pool: &'static Pool = Box::leak(Box::new(Pool::new(
+        Box::leak(blob.into_boxed_slice()),
+        Box::leak(offsets.into_boxed_slice()),
+    )));
+
+    let parent_bytes: &'static [u8] = Box::leak(
+        deflate_cbor(&map(vec![("deferred", pool_ref(0)), ("kept", pool_ref(1))]))
+            .into_boxed_slice(),
+    );
+    let parent: &'static Compiled<BTreeMap<String, Value>> = Box::leak(Box::new(
+        Compiled::with_context(parent_bytes, None, Some(pool)),
+    ));
+
+    let unexpanded = parent.resolve_unexpanded().unwrap();
+    let Value::Map(entries) = unexpanded else {
+        panic!("expected map");
+    };
+    let mut deferred = None;
+    let mut kept = None;
+    for (k, v) in entries {
+        match k.as_text() {
+            Some("deferred") => deferred = Some(v),
+            Some("kept") => kept = Some(v),
+            _ => {}
+        }
+    }
+    // Deferred entry is still an unexpanded pool ref until explicitly expanded.
+    assert!(matches!(deferred, Some(Value::Tag(TAG_POOL_REF, _))));
+    let deferred_map: BTreeMap<String, String> =
+        expand_and_deserialize(deferred.unwrap(), parent.pool()).unwrap();
+    assert_eq!(
+        deferred_map.get("nested").map(String::as_str),
+        Some("lazy_val")
+    );
+
+    let kept_map: BTreeMap<String, String> =
+        expand_and_deserialize(kept.unwrap(), parent.pool()).unwrap();
+    assert_eq!(kept_map.get("eager").map(String::as_str), Some("fast_val"));
 }
