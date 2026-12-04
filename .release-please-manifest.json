@@ -52,7 +52,7 @@
   "python/icu_skeleton_parser": "0.2.0",
   "python/icu_messageformat_parser": "0.2.0",
   "python/icu_messageformat": "0.2.0",
-  "python/intl": "0.6.0",
+  "python/intl": "0.6.1",
   "python/temporal": "0.2.0",
   "packages/intl-datetimeformat-calendar-buddhist": "1.1.10",
   "packages/intl-datetimeformat-calendar-coptic": "1.1.10",
