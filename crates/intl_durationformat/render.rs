@@ -118,9 +118,11 @@ impl NumberKey {
 /// memoized formatters retain their data when later packs replace registry entries.
 #[derive(Default)]
 pub struct Renderer {
-    numbers: number::registry::Registry,
+    #[cfg(feature = "compiled_data")]
+    use_compiled_data: bool,
+    numbers: Option<number::registry::Registry>,
     supported_systems: Vec<String>,
-    lists: list::registry::Registry,
+    lists: Option<list::registry::Registry>,
     number_cache: HashMap<NumberKey, number::NumberFormat>,
     list_cache: HashMap<(String, Width), list::ListFormat>,
 }
@@ -129,8 +131,7 @@ impl Renderer {
         #[cfg(feature = "compiled_data")]
         {
             Self {
-                numbers: number::registry::Registry::with_compiled_data(),
-                lists: list::registry::Registry::with_compiled_data(),
+                use_compiled_data: true,
                 ..Self::default()
             }
         }
@@ -145,12 +146,43 @@ impl Renderer {
         Self::initial()
     }
 
+    fn init_numbers(
+        slot: &mut Option<number::registry::Registry>,
+        #[cfg(feature = "compiled_data")] use_compiled_data: bool,
+    ) -> &mut number::registry::Registry {
+        slot.get_or_insert_with(|| {
+            #[cfg(feature = "compiled_data")]
+            if use_compiled_data {
+                return number::registry::Registry::with_compiled_data();
+            }
+            number::registry::Registry::default()
+        })
+    }
+
+    fn init_lists(
+        slot: &mut Option<list::registry::Registry>,
+        #[cfg(feature = "compiled_data")] use_compiled_data: bool,
+    ) -> &mut list::registry::Registry {
+        slot.get_or_insert_with(|| {
+            #[cfg(feature = "compiled_data")]
+            if use_compiled_data {
+                return list::registry::Registry::with_compiled_data();
+            }
+            list::registry::Registry::default()
+        })
+    }
+
     pub(crate) fn supported_numbering_systems(&mut self, candidates: &[String]) -> &[String] {
         if self.supported_systems.is_empty() {
+            let numbers = Self::init_numbers(
+                &mut self.numbers,
+                #[cfg(feature = "compiled_data")]
+                self.use_compiled_data,
+            );
             self.supported_systems = candidates
                 .iter()
                 .filter(|system| {
-                    self.numbers
+                    numbers
                         .create(
                             &["en".into()],
                             &number::Options {
@@ -169,13 +201,28 @@ impl Renderer {
     }
 
     pub fn add_number_data(&mut self, json: &str) -> Result<(), RenderError> {
-        Ok(self.numbers.add_locale_data(json)?)
+        let numbers = Self::init_numbers(
+            &mut self.numbers,
+            #[cfg(feature = "compiled_data")]
+            self.use_compiled_data,
+        );
+        Ok(numbers.add_locale_data(json)?)
     }
     pub fn add_number_unit_data(&mut self, locale: &str, json: &str) -> Result<(), RenderError> {
-        Ok(self.numbers.add_unit_data(locale, json)?)
+        let numbers = Self::init_numbers(
+            &mut self.numbers,
+            #[cfg(feature = "compiled_data")]
+            self.use_compiled_data,
+        );
+        Ok(numbers.add_unit_data(locale, json)?)
     }
     pub fn add_list_data(&mut self, json: &str) -> Result<(), RenderError> {
-        Ok(self.lists.add_locale_data(json)?)
+        let lists = Self::init_lists(
+            &mut self.lists,
+            #[cfg(feature = "compiled_data")]
+            self.use_compiled_data,
+        );
+        Ok(lists.add_locale_data(json)?)
     }
     fn number(&mut self, key: NumberKey) -> Result<&number::NumberFormat, RenderError> {
         use std::collections::hash_map::Entry;
@@ -183,9 +230,13 @@ impl Renderer {
             Entry::Occupied(entry) => entry.into_mut(),
             Entry::Vacant(entry) => {
                 let key = entry.key();
-                let formatter = self
-                    .numbers
-                    .create(std::slice::from_ref(&key.locale), &key.options())?;
+                let numbers = Self::init_numbers(
+                    &mut self.numbers,
+                    #[cfg(feature = "compiled_data")]
+                    self.use_compiled_data,
+                );
+                let formatter =
+                    numbers.create(std::slice::from_ref(&key.locale), &key.options())?;
                 entry.insert(formatter)
             }
         })
@@ -317,8 +368,13 @@ impl Renderer {
         };
         let key = (locale.to_owned(), width);
         if !self.list_cache.contains_key(&key) {
-            let locale = self.lists.negotiate(&[locale.to_owned()], false)?;
-            let formatter = self.lists.create(
+            let lists = Self::init_lists(
+                &mut self.lists,
+                #[cfg(feature = "compiled_data")]
+                self.use_compiled_data,
+            );
+            let locale = lists.negotiate(&[locale.to_owned()], false)?;
+            let formatter = lists.create(
                 &locale,
                 &list::Options {
                     kind: list::Type::Unit,
