@@ -23,6 +23,7 @@ const nextKey = call.bind(Object.getPrototypeOf(new LruMap().keys()).next) as (
   keys: Iterator<string>
 ) => IteratorResult<string>
 
+/** Bounded LRU cache for locale-matching memoization. */
 export interface LruCache<V> {
   get(key: string): V | undefined
   set(key: string, value: V): void
