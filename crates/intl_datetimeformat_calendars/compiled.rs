@@ -22,11 +22,11 @@ pub(crate) fn register(runtime: &Runtime) -> Result<(), Error> {
     for name in ARITHMETIC_CALENDARS {
         Provider::arithmetic(name)?.register(runtime);
     }
-    Provider::lazy_lunisolar("chinese", include_str!(env!("FORMATJS_CALENDAR_CHINESE")))
+    Provider::lazy_lunisolar("chinese", include_bytes!(env!("FORMATJS_CALENDAR_CHINESE")))
         .register(runtime);
-    Provider::lazy_lunisolar("dangi", include_str!(env!("FORMATJS_CALENDAR_DANGI")))
+    Provider::lazy_lunisolar("dangi", include_bytes!(env!("FORMATJS_CALENDAR_DANGI")))
         .register(runtime);
-    Provider::lazy_umm_alqura(include_str!(env!("FORMATJS_CALENDAR_ISLAMIC_UMALQURA")))
+    Provider::lazy_umm_alqura(include_bytes!(env!("FORMATJS_CALENDAR_ISLAMIC_UMALQURA")))
         .register(runtime);
     Ok(())
 }

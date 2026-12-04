@@ -1,5 +1,16 @@
+load("@rules_rs//rs:rust_binary.bzl", "rust_binary")
 load("@rules_rs//rs:rust_library.bzl", "rust_library")
 load("//tools:rust_test.bzl", "formatjs_rust_test")
+
+rust_binary(
+    name = "zlib",
+    srcs = ["zlib.rs"],
+    crate_name = "formatjs_intl_data_zlib",
+    crate_root = "zlib.rs",
+    edition = "2024",
+    visibility = ["//visibility:public"],
+    deps = ["@crates//:miniz_oxide"],
+)
 
 rust_library(
     name = "intl_data_build",

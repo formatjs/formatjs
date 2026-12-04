@@ -1,4 +1,4 @@
-use ciborium::value::Value;
+pub use ciborium::value::Value;
 use serde::de::DeserializeOwned;
 use std::{
     collections::{BTreeMap, HashMap},
@@ -45,6 +45,14 @@ impl Pool {
             .get(start..end)
             .ok_or_else(|| format!("Invalid compiled pool slice {start}..{end}"))
     }
+    /// If `value` is a `TAG_POOL_REF`, decode its direct CBOR entry without
+    /// expanding nested pool references inside it.
+    pub fn resolve_one(&self, value: &Value) -> Result<Option<Value>, String> {
+        let Value::Tag(TAG_POOL_REF, inner) = value else {
+            return Ok(None);
+        };
+        resolve_pool_entry(inner, Some(&PoolSource::Static(self))).map(Some)
+    }
 }
 
 enum PoolSource<'a> {
@@ -90,6 +98,9 @@ impl<T: DeserializeOwned + 'static> Compiled<T> {
             marker: PhantomData,
         }
     }
+    pub const fn pool(&self) -> Option<&'static Pool> {
+        self.pool
+    }
     fn resolve_raw(&self, pool: Option<&PoolSource<'_>>) -> Result<Value, String> {
         let patch = decode_value(self.bytes)?;
         match self.parent {
@@ -101,18 +112,34 @@ impl<T: DeserializeOwned + 'static> Compiled<T> {
             None => Ok(patch),
         }
     }
+    /// Resolve the parent chain into a CBOR `Value` without expanding pool references
+    /// in untouched subtrees. Callers can split out large optional sections and expand
+    /// them lazily with `expand_and_deserialize`.
+    pub fn resolve_unexpanded(&self) -> Result<Value, String> {
+        let pool = self.pool.map(PoolSource::Static);
+        self.resolve_raw(pool.as_ref())
+    }
     pub fn decode_owned(&self) -> Result<T, String> {
         if self.parent.is_none() && self.pool.is_none() {
             return decode(self.bytes);
         }
-        let pool = self.pool.map(PoolSource::Static);
-        let mut value = self.resolve_raw(pool.as_ref())?;
-        expand_pool(&mut value, pool.as_ref(), 0)?;
-        value.deserialized().map_err(|error| error.to_string())
+        let value = self.resolve_unexpanded()?;
+        expand_and_deserialize(value, self.pool)
     }
     pub fn get(&self) -> Result<Arc<T>, String> {
         self.decode_owned().map(Arc::new)
     }
+}
+
+pub fn expand_and_deserialize<T: DeserializeOwned>(
+    mut value: Value,
+    pool: Option<&'static Pool>,
+) -> Result<T, String> {
+    if let Some(pool) = pool {
+        let source = PoolSource::Static(pool);
+        expand_pool(&mut value, Some(&source), 0)?;
+    }
+    value.deserialized().map_err(|error| error.to_string())
 }
 
 pub struct Lazy<T: 'static> {
@@ -177,7 +204,50 @@ fn read_exact_cbor<T: DeserializeOwned>(bytes: &[u8]) -> Result<T, String> {
     Ok(value)
 }
 
+fn cbor_byte_slice(bytes: &[u8]) -> Option<&[u8]> {
+    let (&head, rest) = bytes.split_first()?;
+    if head >> 5 != 2 {
+        return None;
+    }
+    let (len, payload) = match head & 0x1f {
+        n @ 0..=23 => (usize::from(n), rest),
+        24 => {
+            let (&n, tail) = rest.split_first()?;
+            (usize::from(n), tail)
+        }
+        25 => {
+            let (n, tail) = rest.split_at_checked(2)?;
+            (usize::from(u16::from_be_bytes([n[0], n[1]])), tail)
+        }
+        26 => {
+            let (n, tail) = rest.split_at_checked(4)?;
+            (
+                usize::try_from(u32::from_be_bytes([n[0], n[1], n[2], n[3]])).ok()?,
+                tail,
+            )
+        }
+        27 => {
+            let (n, tail) = rest.split_at_checked(8)?;
+            (
+                usize::try_from(u64::from_be_bytes([
+                    n[0], n[1], n[2], n[3], n[4], n[5], n[6], n[7],
+                ]))
+                .ok()?,
+                tail,
+            )
+        }
+        _ => return None,
+    };
+    (payload.len() == len).then_some(payload)
+}
+
 fn inflate_tagged(bytes: &[u8]) -> Result<Vec<u8>, String> {
+    if let Some(rest) = bytes.strip_prefix(&DEFLATE_TAG_PREFIX)
+        && let Some(compressed) = cbor_byte_slice(rest)
+    {
+        return miniz_oxide::inflate::decompress_to_vec(compressed)
+            .map_err(|error| format!("Compiled locale inflate failed: {error}"));
+    }
     let value: Value = read_exact_cbor(bytes)?;
     match value {
         Value::Tag(TAG_DEFLATE, inner) => match *inner {

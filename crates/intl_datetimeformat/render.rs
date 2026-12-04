@@ -252,7 +252,7 @@ impl RenderData {
                     let data_zone = zone.data_identifier();
                     let width = format.time_zone_name.unwrap_or(ZoneWidth::Short);
                     let zone_names = if local.epoch_nanoseconds >= 0 || data_zone == "UTC" {
-                        self.locale.metadata.time_zone_name.get(data_zone)
+                        self.locale.time_zone_name(data_zone)
                     } else {
                         None
                     };
@@ -266,15 +266,15 @@ impl RenderData {
                         ZoneWidth::Long => names.long.as_ref(),
                         _ => None,
                     });
-                    let specific = self.locale.metadata.time_zone_name.get(data_zone).and_then(
-                        |names| match (width, in_dst) {
+                    let specific = self.locale.time_zone_name(data_zone).and_then(|names| {
+                        match (width, in_dst) {
                             (ZoneWidth::Long, false) => names.long_standard.as_ref(),
                             (ZoneWidth::Long, true) => names.long_daylight.as_ref(),
                             (ZoneWidth::Short, false) => names.short_standard.as_ref(),
                             (ZoneWidth::Short, true) => names.short_daylight.as_ref(),
                             _ => None,
-                        },
-                    );
+                        }
+                    });
                     let name = specific
                         .filter(|name| !name.is_empty())
                         .or_else(|| generic.filter(|name| !name.is_empty()))

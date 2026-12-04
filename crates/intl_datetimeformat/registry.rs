@@ -42,13 +42,7 @@ struct CompiledLocale {
 impl CompiledLocale {
     fn get(&self) -> Result<Arc<LocaleData>, Error> {
         self.prepared
-            .get_or_init(|| {
-                self.compiled
-                    .decode_owned()
-                    .ok()
-                    .and_then(|raw| LocaleData::from_raw(raw).ok())
-                    .map(Arc::new)
-            })
+            .get_or_init(|| LocaleData::from_compiled(self.compiled).ok().map(Arc::new))
             .clone()
             .ok_or(Error::InvalidLocaleData)
     }

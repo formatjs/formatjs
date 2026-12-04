@@ -23,7 +23,7 @@ cargo_release(
         "//crates/intl_supportedvaluesof:cargo_sources",
         "//crates/temporal:cargo_sources",
     ],
-    calendars = "//crates/intl_datetimeformat_calendars:calendar_data",
+    calendars = "//crates/intl_datetimeformat_calendars:calendar_data_compiled_zlib",
     compiled = {
         "//crates/intl_numberformat:compiled_locale_data": "intl_numberformat",
         "//crates/intl_datetimeformat:compiled_locale_data": "intl_datetimeformat",
@@ -35,7 +35,7 @@ cargo_release(
     metadata = {
         "//crates/temporal:calendar_data": "temporal:FORMATJS_TEMPORAL_CALENDARS",
         "//crates/temporal:time_zones_data": "temporal:FORMATJS_TEMPORAL_TIME_ZONES",
-        "//crates/intl_collator:data": "intl_collator:FORMATJS_COLLATION_DATA",
+        "//crates/intl_collator:data_zlib": "intl_collator:FORMATJS_COLLATION_DATA",
         "//crates/intl_numberformat:metadata": "intl_numberformat:FORMATJS_NUMBER_METADATA",
         "//crates/intl_durationformat:metadata": "intl_durationformat:FORMATJS_DURATION_METADATA",
         "//crates/intl_datetimeformat:timezone_links": "intl_datetimeformat:FORMATJS_TIMEZONE_LINKS",

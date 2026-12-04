@@ -33,12 +33,12 @@ enum Implementation {
     Lunisolar(Lunisolar),
     #[cfg(feature = "compiled_data")]
     LazyUmmAlQura {
-        json: &'static str,
+        data: &'static [u8],
         table: OnceLock<Result<UmmAlQura, Error>>,
     },
     #[cfg(feature = "compiled_data")]
     LazyLunisolar {
-        json: &'static str,
+        data: &'static [u8],
         table: OnceLock<Result<Lunisolar, Error>>,
     },
 }
@@ -98,21 +98,21 @@ impl Provider {
         })
     }
     #[cfg(feature = "compiled_data")]
-    pub(crate) fn lazy_umm_alqura(json: &'static str) -> Self {
+    pub(crate) fn lazy_umm_alqura(data: &'static [u8]) -> Self {
         Self {
             name: "islamic-umalqura",
             implementation: Implementation::LazyUmmAlQura {
-                json,
+                data,
                 table: OnceLock::new(),
             },
         }
     }
     #[cfg(feature = "compiled_data")]
-    pub(crate) fn lazy_lunisolar(name: &'static str, json: &'static str) -> Self {
+    pub(crate) fn lazy_lunisolar(name: &'static str, data: &'static [u8]) -> Self {
         Self {
             name,
             implementation: Implementation::LazyLunisolar {
-                json,
+                data,
                 table: OnceLock::new(),
             },
         }
@@ -133,10 +133,10 @@ impl CalendarProvider for Provider {
             Implementation::UmmAlQura(data) => data.date_from_time(milliseconds),
             Implementation::Lunisolar(data) => data.date_from_time(milliseconds),
             #[cfg(feature = "compiled_data")]
-            Implementation::LazyUmmAlQura { json, table } => {
+            Implementation::LazyUmmAlQura { data, table } => {
                 let data = table
-                    .get_or_init(|| match serde_json::from_str::<RawProvider>(json) {
-                        Ok(RawProvider::IslamicUmalqura { data }) => UmmAlQura::new(data),
+                    .get_or_init(|| match decode_raw_provider(data)? {
+                        RawProvider::IslamicUmalqura { data } => UmmAlQura::new(data),
                         _ => Err(Error::InvalidLocaleData),
                     })
                     .as_ref()
@@ -144,10 +144,10 @@ impl CalendarProvider for Provider {
                 data.date_from_time(milliseconds)
             }
             #[cfg(feature = "compiled_data")]
-            Implementation::LazyLunisolar { json, table } => {
+            Implementation::LazyLunisolar { data, table } => {
                 let data = table
-                    .get_or_init(|| match serde_json::from_str::<RawProvider>(json) {
-                        Ok(RawProvider::Chinese { data } | RawProvider::Dangi { data }) => {
+                    .get_or_init(|| match decode_raw_provider(data)? {
+                        RawProvider::Chinese { data } | RawProvider::Dangi { data } => {
                             Lunisolar::new(data)
                         }
                         _ => Err(Error::InvalidLocaleData),
@@ -157,5 +157,16 @@ impl CalendarProvider for Provider {
                 data.date_from_time(milliseconds)
             }
         }
+    }
+}
+
+#[cfg(feature = "compiled_data")]
+fn decode_raw_provider(raw: &[u8]) -> Result<RawProvider, Error> {
+    if raw.first() == Some(&0x78) {
+        let decompressed = miniz_oxide::inflate::decompress_to_vec_zlib(raw)
+            .map_err(|_| Error::InvalidLocaleData)?;
+        serde_json::from_slice(&decompressed).map_err(|_| Error::InvalidLocaleData)
+    } else {
+        serde_json::from_slice(raw).map_err(|_| Error::InvalidLocaleData)
     }
 }
