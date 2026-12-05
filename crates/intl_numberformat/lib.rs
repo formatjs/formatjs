@@ -10,7 +10,7 @@ pub mod registry;
 
 pub use data::LocaleData;
 use formatjs_intl_locale::{Locale, LocaleOptions};
-use formatjs_intl_pluralrules::digits::{Digits, Options as DigitOptions};
+use formatjs_intl_pluralrules::digits::Digits;
 pub use formatjs_intl_pluralrules::mathematical::MathematicalValue;
 pub use options::{Grouping, GroupingInput, Options, ResolvedOptions};
 use serde::Serialize;
@@ -34,6 +34,14 @@ impl Part {
     }
 }
 
+/// Lightweight locale + numbering system snapshot captured before later option
+/// getters can mutate the registry.
+pub struct ResolvedLocale {
+    pub(crate) data: Arc<LocaleData>,
+    pub(crate) locale: String,
+    pub(crate) system: String,
+}
+
 // ECMA-402 §16.4: retain resolved locale data, numbering, style and digit options.
 // https://tc39.es/ecma402/#sec-properties-of-intl-numberformat-instances
 pub struct NumberFormat {
@@ -44,15 +52,13 @@ pub struct NumberFormat {
     style_plans: Option<[usize; 6]>,
 }
 impl NumberFormat {
-    pub(crate) fn new(
+    pub(crate) fn resolve_locale(
         data: Arc<LocaleData>,
         locale: String,
         requested: Option<&str>,
-        options: &Options,
-    ) -> Result<Self, Error> {
-        let option_system = options
-            .numbering_system
-            .as_deref()
+        numbering_system: Option<&str>,
+    ) -> Result<ResolvedLocale, Error> {
+        let option_system = numbering_system
             .map(|value| {
                 Locale::new(
                     "und",
@@ -65,15 +71,17 @@ impl NumberFormat {
                 .map(|locale| locale.keyword("nu").unwrap_or("").to_owned())
             })
             .transpose()?;
-        let request = requested
-            .map(|tag| Locale::new(tag, &Default::default()))
-            .transpose()
-            .map_err(|_| Error::InvalidLocale)?;
+        let requested_nu = if let Some(tag) = requested.filter(|tag| tag.contains("-u-")) {
+            let parsed = Locale::new(tag, &Default::default()).map_err(|_| Error::InvalidLocale)?;
+            parsed.keyword("nu").map(str::to_owned)
+        } else {
+            None
+        };
         let mut system = data.nu[0].clone();
         let mut extension = false;
-        if let Some(requested) = request.as_ref().and_then(|locale| locale.keyword("nu")) {
-            if data.nu.iter().any(|value| value == requested) {
-                system = requested.into();
+        if let Some(requested_nu) = requested_nu.as_deref() {
+            if data.nu.iter().any(|value| value == requested_nu) {
+                system = requested_nu.into();
                 extension = true;
             }
         }
@@ -99,7 +107,28 @@ impl NumberFormat {
         } else {
             locale
         };
-        Self::with_locale(data, locale, system, options)
+        Ok(ResolvedLocale {
+            data,
+            locale,
+            system,
+        })
+    }
+    pub(crate) fn from_resolved(
+        resolved: &ResolvedLocale,
+        options: &Options,
+    ) -> Result<Self, Error> {
+        Self::with_locale(
+            resolved.data.clone(),
+            resolved.locale.clone(),
+            resolved.system.clone(),
+            options,
+        )
+    }
+    pub(crate) fn into_formatter(
+        resolved: ResolvedLocale,
+        options: &Options,
+    ) -> Result<Self, Error> {
+        Self::with_locale(resolved.data, resolved.locale, resolved.system, options)
     }
     pub(crate) fn reconfigure(&self, options: &Options) -> Result<Self, Error> {
         Self::with_locale(
@@ -116,20 +145,13 @@ impl NumberFormat {
         options: &Options,
     ) -> Result<Self, Error> {
         let resolved = options::resolve(locale, system.clone(), options)?;
-        let digit_values = serde_json::to_value(&resolved.digits)
-            .map_err(|error| Error::InvalidData(error.to_string()))?;
         // Label selection uses the active digit limits and its own rounding
         // defaults. The formatter has already applied the caller's rounding.
         // https://unicode.org/reports/tr35/tr35-numbers.html#Language_Plural_Rules
-        let plural_options = DigitOptions {
-            minimum_integer_digits: digit_values["minimumIntegerDigits"].as_f64(),
-            minimum_fraction_digits: digit_values["minimumFractionDigits"].as_f64(),
-            maximum_fraction_digits: digit_values["maximumFractionDigits"].as_f64(),
-            minimum_significant_digits: digit_values["minimumSignificantDigits"].as_f64(),
-            maximum_significant_digits: digit_values["maximumSignificantDigits"].as_f64(),
-            ..Default::default()
-        };
-        let plural_digits = Digits::new(&plural_options, false).map_err(options::digit_error)?;
+        let plural_digits = resolved
+            .digits
+            .for_plural_selection()
+            .map_err(options::digit_error)?;
         let system = data.numbers.system(&system)?.to_owned();
         let mut formatter = Self {
             data,

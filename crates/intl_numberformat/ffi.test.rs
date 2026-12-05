@@ -267,3 +267,159 @@ fn abi_support_and_protocol_validation_return_owned_or_empty_results() {
         2
     );
 }
+fn decode_packed_parts(bytes: NumberBytes) -> Vec<(String, String, u8)> {
+    let buf = unsafe { slice::from_raw_parts(bytes.data, bytes.len) };
+    let mut off = 0usize;
+    let count = u32::from_le_bytes(buf[off..off + 4].try_into().unwrap()) as usize;
+    off += 4;
+    let mut out = Vec::with_capacity(count);
+    for _ in 0..count {
+        let kind_len = buf[off] as usize;
+        let source = buf[off + 1];
+        off += 2;
+        let val_len = u32::from_le_bytes(buf[off..off + 4].try_into().unwrap()) as usize;
+        off += 4;
+        let kind = std::str::from_utf8(&buf[off..off + kind_len])
+            .unwrap()
+            .to_owned();
+        off += kind_len;
+        let val = std::str::from_utf8(&buf[off..off + val_len])
+            .unwrap()
+            .to_owned();
+        off += val_len;
+        out.push((kind, val, source));
+    }
+    assert_eq!(off, buf.len());
+    unsafe { formatjs_number_bytes_free(bytes) };
+    out
+}
+fn default_number_options() -> NumberOptions {
+    NumberOptions {
+        style: 0,
+        currency: NumberSlice {
+            data: ptr::null(),
+            len: 0,
+        },
+        currency_display: 0,
+        currency_sign: 0,
+        unit: NumberSlice {
+            data: ptr::null(),
+            len: 0,
+        },
+        unit_display: 0,
+        notation: 0,
+        compact_display: 0,
+        use_grouping: 0,
+        sign_display: 0,
+        rounding_mode: 0,
+        rounding_priority: 0,
+        trailing_zero_display: 0,
+        rounding_increment: -1,
+        minimum_integer_digits: -1,
+        minimum_fraction_digits: -1,
+        maximum_fraction_digits: -1,
+        minimum_significant_digits: -1,
+        maximum_significant_digits: -1,
+    }
+}
+#[test]
+fn abi_typed_create_and_packed_format_to_parts_match_json_abi() {
+    let registry = Registry::new();
+    assert_eq!(registry.load(EN), 0);
+    let en = NumberSlice {
+        data: b"en".as_ptr(),
+        len: 2,
+    };
+    let mut default_handle = ptr::null_mut();
+    assert_eq!(
+        unsafe { formatjs_number_create_default_typed(registry.0, &en, 1, &mut default_handle) },
+        0
+    );
+    let default_handle = Handle(default_handle);
+    let mut parts_bytes = NumberBytes {
+        data: ptr::null_mut(),
+        len: 0,
+    };
+    assert_eq!(
+        unsafe { formatjs_number_format_to_parts_f64(default_handle.0, 1234.5, &mut parts_bytes) },
+        0
+    );
+    assert_eq!(
+        decode_packed_parts(parts_bytes),
+        vec![
+            ("integer".into(), "1".into(), 0),
+            ("group".into(), ",".into(), 0),
+            ("integer".into(), "234".into(), 0),
+            ("decimal".into(), ".".into(), 0),
+            ("fraction".into(), "5".into(), 0),
+        ]
+    );
+    let huge = "9007199254740993";
+    let mut input_parts = NumberBytes {
+        data: ptr::null_mut(),
+        len: 0,
+    };
+    assert_eq!(
+        unsafe {
+            formatjs_number_format_to_parts_input(
+                default_handle.0,
+                huge.as_ptr(),
+                huge.len(),
+                true,
+                false,
+                &mut input_parts,
+            )
+        },
+        0
+    );
+    let joined: String = decode_packed_parts(input_parts)
+        .into_iter()
+        .map(|(_, value, _)| value)
+        .collect();
+    assert_eq!(joined, "9,007,199,254,740,993");
+    let mut resolution = ptr::null_mut();
+    assert_eq!(
+        unsafe {
+            formatjs_number_resolve_typed(
+                registry.0,
+                &en,
+                1,
+                false,
+                ptr::null(),
+                0,
+                &mut resolution,
+            )
+        },
+        0
+    );
+    assert!(!resolution.is_null());
+    // Overwriting registry after resolve must not affect the already-resolved snapshot.
+    let mut replacement: Value = serde_json::from_str(EN).unwrap();
+    replacement["data"]["numbers"]["symbols"]["latn"]["decimal"] = json!(",");
+    assert_eq!(registry.load(&replacement.to_string()), 0);
+    let mut opts = default_number_options();
+    opts.style = 2; // currency
+    opts.currency = NumberSlice {
+        data: b"USD".as_ptr(),
+        len: 3,
+    };
+    let mut currency_handle = ptr::null_mut();
+    assert_eq!(
+        unsafe { formatjs_number_create_typed(resolution, &opts, &mut currency_handle) },
+        0
+    );
+    let currency_handle = Handle(currency_handle);
+    assert_eq!(currency_handle.format("12.5", false), json!("$12.50"));
+    // Missing currency with currency style returns TypeError (4).
+    opts.currency = NumberSlice {
+        data: ptr::null(),
+        len: 0,
+    };
+    let mut err_handle = ptr::null_mut();
+    assert_eq!(
+        unsafe { formatjs_number_create_typed(resolution, &opts, &mut err_handle) },
+        4
+    );
+    assert!(err_handle.is_null());
+    unsafe { formatjs_number_resolution_destroy(resolution) };
+}

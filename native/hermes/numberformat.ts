@@ -9,6 +9,44 @@
   nativeCreate: (resolved: object, options: string) => object | number
   nativeQuery: (handle: object, request: string) => string | number
   nativeFormatNumber: (handle: object, value: number) => string | number
+  nativeCreateDefault: (locales: string | string[]) => object | number
+  nativeResolveTyped: (
+    locales: string | string[],
+    lookup: boolean,
+    numberingSystem: string | undefined
+  ) => object | number
+  nativeCreateTyped: (
+    seed: object,
+    style: number,
+    currency: string | undefined,
+    currencyDisplay: number,
+    currencySign: number,
+    unit: string | undefined,
+    unitDisplay: number,
+    notation: number,
+    compactDisplay: number,
+    useGrouping: number,
+    signDisplay: number,
+    roundingMode: number,
+    roundingPriority: number,
+    trailingZeroDisplay: number,
+    minInt: number | undefined,
+    minFrac: number | undefined,
+    maxFrac: number | undefined,
+    minSig: number | undefined,
+    maxSig: number | undefined,
+    roundingInc: number | undefined
+  ) => object | number
+  nativeFormatToPartsNumber: (
+    handle: object,
+    value: number
+  ) => object[] | number
+  nativeFormatToPartsInput: (
+    handle: object,
+    text: string,
+    bigint: boolean,
+    string: boolean
+  ) => object[] | number
 }) {
   'use strict'
   const {
@@ -17,10 +55,13 @@
     nativeUnits,
     nativeInfo,
     nativeSupported,
-    nativeResolve,
-    nativeCreate,
     nativeQuery,
     nativeFormatNumber,
+    nativeCreateDefault,
+    nativeResolveTyped,
+    nativeCreateTyped,
+    nativeFormatToPartsNumber,
+    nativeFormatToPartsInput,
   } = native
   const apply = Reflect.apply
   const create = Object.create
@@ -127,22 +168,18 @@
       throw new BadOption('Invalid digit option')
     return floor(numeric)
   }
-  type Values = Record<string, string | number | boolean | undefined>
-  function record(values: Values, names: string[]): string {
-    let result = '{',
-      separator = ''
-    for (let index = 0; index < names.length; index++) {
-      const name = names[index],
-        value = values[name]
-      if (value === undefined) continue
-      result +=
-        separator +
-        quote(name) +
-        ':' +
-        (typeof value === 'string' ? quote(value) : `${value}`)
-      separator = ','
-    }
-    return result + '}'
+  function optionIndex(
+    opts: any,
+    name: string,
+    values: readonly string[],
+    fallback: number
+  ): number {
+    const raw = opts[name]
+    if (raw === undefined) return fallback
+    const value = `${raw}`
+    for (let index = 0; index < values.length; index++)
+      if (values[index] === value) return index
+    throw new BadOption(`Invalid ${name}`)
   }
   function state(receiver: unknown): State {
     const value = apply(getSlot, slots, [receiver])
@@ -244,27 +281,54 @@
       units[apply(slice, unit, [position + 5])] === true
     )
   }
-  const valueNames = [
-    'style',
-    'currency',
-    'currencyDisplay',
-    'currencySign',
-    'unit',
-    'unitDisplay',
-    'notation',
-    'minimumIntegerDigits',
-    'minimumFractionDigits',
-    'maximumFractionDigits',
-    'minimumSignificantDigits',
-    'maximumSignificantDigits',
-    'roundingIncrement',
-    'roundingMode',
-    'roundingPriority',
-    'trailingZeroDisplay',
-    'compactDisplay',
-    'useGrouping',
-    'signDisplay',
-  ]
+  const STYLE_VALUES = ['decimal', 'percent', 'currency', 'unit'] as const
+  const CURRENCY_DISPLAY_VALUES = [
+    'symbol',
+    'code',
+    'narrowSymbol',
+    'name',
+  ] as const
+  const CURRENCY_SIGN_VALUES = ['standard', 'accounting'] as const
+  const UNIT_DISPLAY_VALUES = ['short', 'narrow', 'long'] as const
+  const NOTATION_VALUES = [
+    'standard',
+    'scientific',
+    'engineering',
+    'compact',
+  ] as const
+  const COMPACT_DISPLAY_VALUES = ['short', 'long'] as const
+  const SIGN_DISPLAY_VALUES = [
+    'auto',
+    'never',
+    'always',
+    'exceptZero',
+    'negative',
+  ] as const
+  const ROUNDING_MODE_VALUES = [
+    'halfExpand',
+    'ceil',
+    'floor',
+    'expand',
+    'trunc',
+    'halfCeil',
+    'halfFloor',
+    'halfTrunc',
+    'halfEven',
+  ] as const
+  const ROUNDING_PRIORITY_VALUES = [
+    'auto',
+    'morePrecision',
+    'lessPrecision',
+  ] as const
+  const TRAILING_ZERO_VALUES = [
+    'auto',
+    'stripIfInteger',
+    'stripToMinimum',
+  ] as const
+  const LOCALE_MATCHER_VALUES = ['best fit', 'lookup'] as const
+  const INCREMENTS = [
+    1, 2, 5, 10, 20, 25, 50, 100, 200, 250, 500, 1000, 2000, 2500, 5000,
+  ] as const
   const LOCALE_NUMBER_CACHE_LIMIT = 64
   const localeNumberCache = new Map<string, object>()
   let cacheEpoch = 0
@@ -279,13 +343,12 @@
     }
     localeNumberCache.set(key, handle)
   }
-  function configured(seed: object, values: Values): object {
-    const result = nativeCreate(seed, record(values, valueNames))
-    if (typeof result === 'number') decoded(result)
-    return result as object
-  }
-  function resolveSeed(request: string): object {
-    const resolved = nativeResolve(request)
+  function resolveSeed(
+    locales: string | string[],
+    lookup: boolean,
+    numberingSystem: string | undefined
+  ): object {
+    const resolved = nativeResolveTyped(locales, lookup, numberingSystem)
     if (typeof resolved === 'number') decoded(resolved)
     return resolved as object
   }
@@ -303,45 +366,36 @@
     const receiver = create(
       isObject(requestedPrototype) ? requestedPrototype : prototype
     )
-    const requested = tags(apply(canonicalize, intl, [locales]) as string[])
+    const canonicalLocales = apply(canonicalize, intl, [locales]) as string[]
+    const localeArg: string | string[] =
+      canonicalLocales.length === 1 ? canonicalLocales[0] : canonicalLocales
+    if (optionsInput === undefined) {
+      const result = nativeCreateDefault(localeArg)
+      if (typeof result === 'number') decoded(result)
+      const value = create(null) as State
+      value.handle = result as object
+      value.bound = undefined
+      apply(setSlot, slots, [receiver, value])
+      return receiver
+    }
     const opts = options(optionsInput)
-    const resolution = create(null)
-    resolution.localeMatcher = option(
-      opts,
-      'localeMatcher',
-      ['lookup', 'best fit'],
-      'best fit'
-    )
-    resolution.numberingSystem = option(
+    const lookup =
+      optionIndex(opts, 'localeMatcher', LOCALE_MATCHER_VALUES, 0) === 1
+    const numberingSystem = option(
       opts,
       'numberingSystem',
       undefined,
       undefined
     )
-    if (
-      resolution.numberingSystem !== undefined &&
-      !unicodeType(resolution.numberingSystem)
-    )
+    if (numberingSystem !== undefined && !unicodeType(numberingSystem))
       throw new BadOption('Invalid numberingSystem')
-    const resolveRequest =
-      '{"locales":' +
-      requested +
-      ',"options":' +
-      record(resolution, ['localeMatcher', 'numberingSystem']) +
-      '}'
     let seed: object | undefined =
       cacheable && localeNumberCache.size > 0
         ? undefined
-        : resolveSeed(resolveRequest)
-    const values: Values = create(null)
+        : resolveSeed(localeArg, lookup, numberingSystem)
     // ECMA-402 §16.1.3 reads style, currency, and unit options in order.
     // https://tc39.es/ecma402/#sec-setnumberformatunitoptions
-    const style = (values.style = option(
-      opts,
-      'style',
-      ['decimal', 'percent', 'currency', 'unit'],
-      'decimal'
-    ))
+    const style = optionIndex(opts, 'style', STYLE_VALUES, 0)
     let currency = option(opts, 'currency', undefined, undefined)
     // ECMA-402 §6.3.1 requires exactly three ASCII letters.
     // https://tc39.es/ecma402/#sec-iswellformedcurrencycode
@@ -353,114 +407,83 @@
           throw new BadOption('Invalid currency')
       }
       currency = apply(upper, currency, []) as string
-      values.currency = currency
     }
-    if (style === 'currency' && currency === undefined)
+    if (style === 2 && currency === undefined)
       throw new BadReceiver('currency must be defined')
-    values.currencyDisplay = option(
+    const currencyDisplay = optionIndex(
       opts,
       'currencyDisplay',
-      ['code', 'symbol', 'narrowSymbol', 'name'],
-      'symbol'
+      CURRENCY_DISPLAY_VALUES,
+      0
     )
-    values.currencySign = option(
+    const currencySign = optionIndex(
       opts,
       'currencySign',
-      ['standard', 'accounting'],
-      'standard'
+      CURRENCY_SIGN_VALUES,
+      0
     )
-    const unit = (values.unit = option(opts, 'unit', undefined, undefined))
+    const unit = option(opts, 'unit', undefined, undefined)
     if (unit !== undefined && !validUnit(unit))
       throw new BadOption('Invalid unit')
-    if (style === 'unit' && unit === undefined)
+    if (style === 3 && unit === undefined)
       throw new BadReceiver('unit must be defined')
-    values.unitDisplay = option(
-      opts,
-      'unitDisplay',
-      ['short', 'narrow', 'long'],
-      'short'
-    )
-    const notation = (values.notation = option(
-      opts,
-      'notation',
-      ['standard', 'scientific', 'engineering', 'compact'],
-      'standard'
-    ))
+    const unitDisplay = optionIndex(opts, 'unitDisplay', UNIT_DISPLAY_VALUES, 0)
+    const notation = optionIndex(opts, 'notation', NOTATION_VALUES, 0)
     // ECMA-402 §16.1.2 reads precision values, then coerces active branches.
     // https://tc39.es/ecma402/#sec-setnumberformatdigitoptions
-    values.minimumIntegerDigits = number(opts.minimumIntegerDigits, 1, 21, 1)
+    const minInt = number(opts.minimumIntegerDigits, 1, 21, 1)
     const minFraction = opts.minimumFractionDigits,
       maxFraction = opts.maximumFractionDigits
     const minSignificant = opts.minimumSignificantDigits,
       maxSignificant = opts.maximumSignificantDigits
-    const increment = (values.roundingIncrement = number(
-      opts.roundingIncrement,
-      1,
-      5000,
-      1
-    )!)
-    const increments = [
-      1, 2, 5, 10, 20, 25, 50, 100, 200, 250, 500, 1000, 2000, 2500, 5000,
-    ]
+    const increment = number(opts.roundingIncrement, 1, 5000, 1)!
     let valid = false
-    for (let index = 0; index < increments.length; index++)
-      if (increment === increments[index]) valid = true
+    for (let index = 0; index < INCREMENTS.length; index++)
+      if (increment === INCREMENTS[index]) valid = true
     if (!valid) throw new BadOption('Invalid roundingIncrement')
-    values.roundingMode = option(
+    const roundingMode = optionIndex(
       opts,
       'roundingMode',
-      [
-        'ceil',
-        'floor',
-        'expand',
-        'trunc',
-        'halfCeil',
-        'halfFloor',
-        'halfExpand',
-        'halfTrunc',
-        'halfEven',
-      ],
-      'halfExpand'
+      ROUNDING_MODE_VALUES,
+      0
     )
-    const priority = (values.roundingPriority = option(
+    const priority = optionIndex(
       opts,
       'roundingPriority',
-      ['auto', 'morePrecision', 'lessPrecision'],
-      'auto'
-    ))
-    values.trailingZeroDisplay = option(
+      ROUNDING_PRIORITY_VALUES,
+      0
+    )
+    const trailingZeroDisplay = optionIndex(
       opts,
       'trailingZeroDisplay',
-      ['auto', 'stripIfInteger', 'stripToMinimum'],
-      'auto'
+      TRAILING_ZERO_VALUES,
+      0
     )
     const hasSignificant =
       minSignificant !== undefined || maxSignificant !== undefined
     const hasFraction = minFraction !== undefined || maxFraction !== undefined
-    const needSignificant = priority !== 'auto' || hasSignificant
+    const needSignificant = priority !== 0 || hasSignificant
     const needFraction =
-      priority !== 'auto' ||
-      !(hasSignificant || (!hasFraction && notation === 'compact'))
+      priority !== 0 || !(hasSignificant || (!hasFraction && notation === 3))
+    let minSig: number | undefined
+    let maxSig: number | undefined
     if (needSignificant) {
-      const minimum = (values.minimumSignificantDigits = number(
-        minSignificant,
-        1,
-        21,
-        1
-      )!)
-      values.maximumSignificantDigits = number(maxSignificant, minimum, 21, 21)
+      minSig = number(minSignificant, 1, 21, 1)!
+      maxSig = number(maxSignificant, minSig, 21, 21)
     }
+    let minFrac: number | undefined
+    let maxFrac: number | undefined
     if (needFraction) {
-      values.minimumFractionDigits = number(minFraction, 0, 100, undefined)
-      values.maximumFractionDigits = number(maxFraction, 0, 100, undefined)
+      minFrac = number(minFraction, 0, 100, undefined)
+      maxFrac = number(maxFraction, 0, 100, undefined)
     }
     // Resolve precision/defaults and reject increment conflicts before the next Get.
     let resolvedMinFrac: number | undefined
     let resolvedMaxFrac: number | undefined
     if (needFraction) {
       let minDefault = 0
-      let maxDefault = style === 'percent' ? 0 : 3
-      if (style === 'currency' && notation === 'standard') {
+      let maxDefault = style === 1 ? 0 : 3
+      if (style === 2 && notation === 0) {
         const key = apply(upper, currency!, [])
         const digits = apply(own, metadata.currencyDigits, [key])
           ? metadata.currencyDigits[key]
@@ -469,8 +492,8 @@
         maxDefault = digits
       }
       const effMaxDefault = increment === 1 ? maxDefault : minDefault
-      let minF = values.minimumFractionDigits as number | undefined
-      let maxF = values.maximumFractionDigits as number | undefined
+      let minF = minFrac
+      let maxF = maxFrac
       if (minF === undefined) {
         const bound = maxF === undefined ? effMaxDefault : maxF
         minF = minDefault < bound ? minDefault : bound
@@ -484,9 +507,7 @@
     }
     if (increment !== 1) {
       const isFraction =
-        (needSignificant || needFraction) &&
-        priority === 'auto' &&
-        !hasSignificant
+        (needSignificant || needFraction) && priority === 0 && !hasSignificant
       if (!isFraction)
         throw new BadReceiver(
           'roundingIncrement requires fraction-digits rounding'
@@ -496,49 +517,137 @@
           'roundingIncrement requires equal minimum and maximum fraction digits'
         )
     }
-    values.compactDisplay = option(
+    const compactDisplay = optionIndex(
       opts,
       'compactDisplay',
-      ['short', 'long'],
-      'short'
+      COMPACT_DISPLAY_VALUES,
+      0
     )
     // ECMA-402 §9.2.12 tests booleans before coercing legacy strings.
     // https://tc39.es/ecma402/#sec-getbooleanorstringnumberformatoption
     const grouping = opts.useGrouping
-    const defaultGrouping = notation === 'compact' ? 'min2' : 'auto'
-    if (grouping === undefined) values.useGrouping = defaultGrouping
-    else if (!grouping) values.useGrouping = false
-    else if (grouping === true) values.useGrouping = true
+    const defaultGrouping = notation === 3 ? 2 : 0
+    let useGrouping: number
+    if (grouping === undefined) useGrouping = defaultGrouping
+    else if (!grouping) useGrouping = 3
+    else if (grouping === true) useGrouping = 4
     else {
       const text = `${grouping}`
-      if (text === 'true' || text === 'false')
-        values.useGrouping = defaultGrouping
-      else if (text === 'auto' || text === 'always' || text === 'min2')
-        values.useGrouping = text
+      if (text === 'true' || text === 'false') useGrouping = defaultGrouping
+      else if (text === 'auto') useGrouping = 0
+      else if (text === 'always') useGrouping = 1
+      else if (text === 'min2') useGrouping = 2
       else throw new BadOption('Invalid useGrouping')
     }
-    values.signDisplay = option(
-      opts,
-      'signDisplay',
-      ['auto', 'never', 'always', 'exceptZero', 'negative'],
-      'auto'
-    )
+    const signDisplay = optionIndex(opts, 'signDisplay', SIGN_DISPLAY_VALUES, 0)
     // ECMA-402 §16.4: the handle owns resolved state and the wrapper caches [[BoundFormat]].
     // https://tc39.es/ecma402/#sec-properties-of-intl-numberformat-instances
     let handle: object
     if (cacheable && cacheEpoch === startEpoch) {
-      const key = '\x02' + resolveRequest + '\0' + record(values, valueNames)
+      const key =
+        '\x02' +
+        (typeof localeArg === 'string' ? localeArg : tags(canonicalLocales)) +
+        '|' +
+        (lookup ? 1 : 0) +
+        '|' +
+        (numberingSystem ?? '') +
+        '|' +
+        style +
+        '|' +
+        (currency ?? '') +
+        '|' +
+        currencyDisplay +
+        '|' +
+        currencySign +
+        '|' +
+        (unit ?? '') +
+        '|' +
+        unitDisplay +
+        '|' +
+        notation +
+        '|' +
+        compactDisplay +
+        '|' +
+        useGrouping +
+        '|' +
+        signDisplay +
+        '|' +
+        roundingMode +
+        '|' +
+        priority +
+        '|' +
+        trailingZeroDisplay +
+        '|' +
+        (minInt ?? '') +
+        '|' +
+        (minFrac ?? '') +
+        '|' +
+        (maxFrac ?? '') +
+        '|' +
+        (minSig ?? '') +
+        '|' +
+        (maxSig ?? '') +
+        '|' +
+        increment
       const cached = localeNumberCache.get(key)
       if (cached !== undefined) {
         handle = cached
       } else {
-        if (seed === undefined) seed = resolveSeed(resolveRequest)
-        handle = configured(seed, values)
+        if (seed === undefined)
+          seed = resolveSeed(localeArg, lookup, numberingSystem)
+        const created = nativeCreateTyped(
+          seed,
+          style,
+          currency,
+          currencyDisplay,
+          currencySign,
+          unit,
+          unitDisplay,
+          notation,
+          compactDisplay,
+          useGrouping,
+          signDisplay,
+          roundingMode,
+          priority,
+          trailingZeroDisplay,
+          minInt,
+          minFrac,
+          maxFrac,
+          minSig,
+          maxSig,
+          increment
+        )
+        if (typeof created === 'number') decoded(created)
+        handle = created as object
         if (cacheEpoch === startEpoch) cacheSet(key, handle)
       }
     } else {
-      if (seed === undefined) seed = resolveSeed(resolveRequest)
-      handle = configured(seed, values)
+      if (seed === undefined)
+        seed = resolveSeed(localeArg, lookup, numberingSystem)
+      const created = nativeCreateTyped(
+        seed,
+        style,
+        currency,
+        currencyDisplay,
+        currencySign,
+        unit,
+        unitDisplay,
+        notation,
+        compactDisplay,
+        useGrouping,
+        signDisplay,
+        roundingMode,
+        priority,
+        trailingZeroDisplay,
+        minInt,
+        minFrac,
+        maxFrac,
+        minSig,
+        maxSig,
+        increment
+      )
+      if (typeof created === 'number') decoded(created)
+      handle = created as object
     }
     const value = create(null) as State
     value.handle = handle
@@ -677,14 +786,20 @@
     // https://tc39.es/ecma402/#sec-intl.numberformat.prototype.formattoparts
     formatToParts(this: unknown, value: unknown): object[] {
       const handle = state(this).handle
-      return decoded(
-        nativeQuery(
-          handle,
-          '{"method":"formatToParts","value":' +
-            numeric(mathematical(value)) +
-            '}'
-        )
+      if (typeof value === 'number') {
+        const result = nativeFormatToPartsNumber(handle, value)
+        if (typeof result === 'number') decoded(result)
+        return result as object[]
+      }
+      const m = mathematical(value)
+      const result = nativeFormatToPartsInput(
+        handle,
+        m.text,
+        m.bigint,
+        m.string
       )
+      if (typeof result === 'number') decoded(result)
+      return result as object[]
     },
     // ECMA-402 §16.3.4 delegates receiver validation and endpoint coercion.
     // https://tc39.es/ecma402/#sec-intl.numberformat.prototype.formatrange
