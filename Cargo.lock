@@ -1637,6 +1637,7 @@ dependencies = [
  "pyo3",
  "pythonize",
  "serde",
+ "serde_json",
  "sha2",
 ]
 
