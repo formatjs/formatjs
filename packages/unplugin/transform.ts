@@ -90,7 +90,7 @@ export function transform(
     additionalFunctionNames = [],
     ast: preParseAst = false,
     preserveWhitespace = false,
-    flatten = true,
+    flatten = false,
   } = options
 
   const componentNames = new Set([

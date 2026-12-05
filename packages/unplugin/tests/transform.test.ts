@@ -336,7 +336,7 @@ describe('@formatjs/unplugin transform', () => {
         {content: flattenedMessage}
       )
 
-      expect(t(input, {ast: true})).toBe(
+      expect(t(input, {ast: true, flatten: true})).toBe(
         `defineMessages({example: {id: "${expectedId}", defaultMessage: [{"type":0,"value":"The URL is defined as <Issuer URL>/.well-known/openid-configuration."}]}})`
       )
     })
@@ -476,6 +476,16 @@ describe('@formatjs/unplugin transform', () => {
       expect(idWithFlatten).toBeDefined()
       expect(idWithoutFlatten).toBeDefined()
       expect(idWithFlatten).not.toBe(idWithoutFlatten)
+    })
+
+    test('defaults flatten to false to match formatjs extract and babel-plugin-formatjs (GH #8357)', () => {
+      const input = `<FormattedMessage description="profile.postsCount" defaultMessage="{val, number, ::compact-short group-on-aligned} {val, plural, one {post} other {posts}}" />`
+      expect(t(input)).toBe(
+        `<FormattedMessage id="PAeBnW" defaultMessage="{val, number, ::compact-short group-on-aligned} {val, plural, one {post} other {posts}}" />`
+      )
+      expect(t(input, {flatten: true})).toBe(
+        `<FormattedMessage id="XkLTlZ" defaultMessage="{val, number, ::compact-short group-on-aligned} {val, plural, one {post} other {posts}}" />`
+      )
     })
 
     test('flatten is a no-op for plain messages without selectors', () => {
