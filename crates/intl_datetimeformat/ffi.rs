@@ -554,13 +554,34 @@ pub unsafe extern "C" fn formatjs_datetime_create(
     })
 }
 #[derive(Deserialize)]
+#[serde(rename_all = "lowercase")]
+enum TransitionDirection {
+    Next,
+    Previous,
+}
+#[derive(Deserialize)]
 #[serde(tag = "op", rename_all = "camelCase", deny_unknown_fields)]
 enum Query {
     Resolved {},
-    Format { value: Value },
-    Parts { value: Value },
-    Range { first: Value, second: Value },
-    RangeParts { first: Value, second: Value },
+    Format {
+        value: Value,
+    },
+    Parts {
+        value: Value,
+    },
+    Range {
+        first: Value,
+        second: Value,
+    },
+    RangeParts {
+        first: Value,
+        second: Value,
+    },
+    TemporalTimeZone {
+        instant: String,
+        #[serde(default)]
+        direction: Option<TransitionDirection>,
+    },
 }
 /// # Safety
 /// Handle live on entry; input readable; out writable. Reentrant destruction is allowed.
@@ -604,6 +625,24 @@ pub unsafe extern "C" fn formatjs_datetime_query(
                     .format_range_to_parts(&first.into_value()?, &second.into_value()?)
                     .map_err(status)?,
             )?,
+            Query::TemporalTimeZone { instant, direction } => {
+                const INSTANT_LIMIT_NS: i128 = 8_640_000_000_000_000_000_000;
+                let instant = instant.parse::<i128>().map_err(|_| 2)?;
+                if !(-INSTANT_LIMIT_NS..=INSTANT_LIMIT_NS).contains(&instant) {
+                    return Err(2);
+                }
+                match direction {
+                    None => encode(&formatter.time_zone_offset_nanoseconds(instant).to_string())?,
+                    Some(direction) => encode(
+                        &formatter
+                            .time_zone_transition(
+                                instant,
+                                matches!(direction, TransitionDirection::Next),
+                            )
+                            .map(|value| value.to_string()),
+                    )?,
+                }
+            }
         };
         unsafe {
             output(bytes, out);

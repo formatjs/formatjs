@@ -646,3 +646,50 @@ fn abi_warm_formatter_reads_replacement_locale_names() {
     assert_eq!(registry.load(0, &data.to_string()), 0);
     assert!(handle.query(query).unwrap().contains("Changed"));
 }
+
+#[test]
+fn abi_temporal_timezone_query_returns_offsets_and_transitions() {
+    let registry = Registry::new();
+    assert_eq!(
+        registry.load(
+            2,
+            r#"{"abbrvs":"EST|EDT","offsets":"-dw0|-b40","zones":["America/New_York|,0,0,0|2s,1,1,1|5k,0,0,0"]}"#
+        ),
+        0
+    );
+    let construction = Construction::begin(&registry);
+    assert_eq!(construction.resolve(json!({})), 0);
+    assert_eq!(construction.zone(json!("America/New_York")), 0);
+    assert_eq!(construction.capture(json!({})), 0);
+    let handle = construction.finish(json!({})).ok().unwrap();
+    assert_eq!(
+        handle
+            .query(json!({"op":"temporalTimeZone","instant":"50000000000"}))
+            .unwrap(),
+        r#""-18000000000000""#
+    );
+    assert_eq!(
+        handle
+            .query(json!({"op":"temporalTimeZone","instant":"150000000000"}))
+            .unwrap(),
+        r#""-14400000000000""#
+    );
+    assert_eq!(
+        handle
+            .query(json!({"op":"temporalTimeZone","instant":"50000000000","direction":"next"}))
+            .unwrap(),
+        r#""100000000000""#
+    );
+    assert_eq!(
+        handle
+            .query(json!({"op":"temporalTimeZone","instant":"250000000000","direction":"previous"}))
+            .unwrap(),
+        r#""200000000000""#
+    );
+    assert_eq!(
+        handle
+            .query(json!({"op":"temporalTimeZone","instant":"250000000000","direction":"next"}))
+            .unwrap(),
+        "null"
+    );
+}

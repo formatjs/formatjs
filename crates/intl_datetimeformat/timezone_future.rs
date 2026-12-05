@@ -94,7 +94,34 @@ pub(crate) struct FutureRule {
     end: Option<Rule>,
 }
 
+pub(crate) fn year_from_seconds(seconds: i64) -> i64 {
+    let day = seconds.div_euclid(86_400);
+    let mut year = 1970 + (day * 400).div_euclid(146_097);
+    while year_start(year) > day {
+        year -= 1;
+    }
+    while year_start(year + 1) <= day {
+        year += 1;
+    }
+    year
+}
+
 impl FutureRule {
+    pub(crate) const fn standard_offset(&self) -> i32 {
+        self.standard_offset
+    }
+
+    pub(crate) const fn daylight_offset(&self) -> Option<i32> {
+        self.daylight_offset
+    }
+
+    pub(crate) fn events(&self, year: i64) -> Option<(i64, i64)> {
+        let daylight = self.daylight_offset?;
+        let begin = self.start.as_ref()?.transition(year) - i64::from(self.standard_offset);
+        let end = self.end.as_ref()?.transition(year) - i64::from(daylight);
+        Some((begin, end))
+    }
+
     #[cfg(feature = "compiled_data")]
     pub(crate) const fn new(
         standard_offset: i32,
@@ -262,5 +289,18 @@ mod tests {
                 );
             }
         }
+    }
+
+    #[test]
+    fn future_rule_exposes_offsets_and_yearly_events() {
+        let future = rule(
+            r#"{"standardOffset":-18000,"daylightOffset":-14400,"start":{"kind":"month","month":3,"week":2,"weekday":0,"seconds":7200},"end":{"kind":"month","month":11,"week":1,"weekday":0,"seconds":7200}}"#,
+        );
+        assert_eq!(future.standard_offset(), -18000);
+        assert_eq!(future.daylight_offset(), Some(-14400));
+        let (begin, end) = future.events(2500).unwrap();
+        assert_eq!(year_from_seconds(begin), 2500);
+        assert_eq!(year_from_seconds(end), 2500);
+        assert!(begin < end);
     }
 }

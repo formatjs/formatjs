@@ -1,5 +1,5 @@
-use crate::timezone_future::FutureRule;
 pub use crate::timezone_future::TimeZoneOffset;
+use crate::timezone_future::{FutureRule, year_from_seconds};
 use crate::{Error, civil::CivilDateTime};
 use serde::Deserialize;
 use std::{
@@ -467,6 +467,124 @@ impl TimeZoneSnapshot {
         let index =
             transitions.partition_point(|transition| i128::from(transition.seconds) <= seconds);
         transitions[index.saturating_sub(1)].offset
+    }
+
+    // Proposal comparison §6.3.46 steps 9.a and 10.b: Find the next/previous offset change.
+    pub fn transition(&self, zone: &TimeZone, epoch_nanoseconds: i128, next: bool) -> Option<i128> {
+        const INSTANT_LIMIT_NS: i128 = 8_640_000_000_000_000_000_000;
+        if zone.fixed.is_some()
+            || !(-INSTANT_LIMIT_NS..=INSTANT_LIMIT_NS).contains(&epoch_nanoseconds)
+        {
+            return None;
+        }
+        let lookup = zone.target.as_deref().unwrap_or(&zone.name);
+        let (transitions, future) = self.zones.lookup(&lookup.to_ascii_uppercase())?;
+        let offset_seconds = |seconds: i64| {
+            self.offset_at(zone, i128::from(seconds) * 1_000_000_000)
+                .seconds
+        };
+        let mut best: Option<i128> = None;
+        let mut consider = |seconds: i64| -> bool {
+            if seconds == i64::MIN {
+                return false;
+            }
+            let raw = i128::from(seconds) * 1_000_000_000;
+            if !(-INSTANT_LIMIT_NS..=INSTANT_LIMIT_NS).contains(&raw) {
+                return false;
+            }
+            if if next {
+                raw <= epoch_nanoseconds
+            } else {
+                raw >= epoch_nanoseconds
+            } {
+                return false;
+            }
+            if best.is_some_and(|old| if next { raw >= old } else { raw <= old }) {
+                return false;
+            }
+            if offset_seconds(seconds) != offset_seconds(seconds - 1) {
+                best = Some(raw);
+                return true;
+            }
+            false
+        };
+        let finite = transitions.get(1..).unwrap_or(&[]);
+        let index = finite.partition_point(|event| {
+            i128::from(event.seconds) * 1_000_000_000 <= epoch_nanoseconds
+        });
+        if next {
+            for event in &finite[index..] {
+                if consider(event.seconds) {
+                    break;
+                }
+            }
+        } else {
+            for event in finite[..index].iter().rev() {
+                if consider(event.seconds) {
+                    break;
+                }
+            }
+        }
+        let cutoff = transitions.last().map_or(i64::MIN, |last| last.seconds);
+        if future.is_some()
+            && cutoff != i64::MIN
+            && let Some(seam) = cutoff.checked_add(1)
+        {
+            consider(seam);
+        }
+        let explicit = best;
+        let Some(future) = future else {
+            return best;
+        };
+        let Some(daylight) = future.daylight_offset() else {
+            return best;
+        };
+        let seconds = epoch_nanoseconds.div_euclid(1_000_000_000);
+        if daylight == future.standard_offset()
+            || (!next && seconds < i128::from(cutoff))
+            || (next && explicit.is_some())
+        {
+            return best;
+        }
+        let year = year_from_seconds(seconds as i64);
+        let edge = if cutoff == i64::MIN {
+            year
+        } else {
+            year_from_seconds(cutoff)
+        };
+        let start_year = if next { year.max(edge) } else { year };
+        let mut recurring: Option<i128> = None;
+        for distance in -1..=401 {
+            let y = start_year + if next { distance } else { -distance };
+            let Some((begin, end)) = future.events(y) else {
+                continue;
+            };
+            for event in [begin, end] {
+                if event <= cutoff {
+                    continue;
+                }
+                let raw = i128::from(event) * 1_000_000_000;
+                if !(-INSTANT_LIMIT_NS..=INSTANT_LIMIT_NS).contains(&raw) {
+                    continue;
+                }
+                if (if next {
+                    raw > epoch_nanoseconds
+                } else {
+                    raw < epoch_nanoseconds
+                }) && recurring.is_none_or(|old| if next { raw < old } else { raw > old })
+                    && offset_seconds(event) != offset_seconds(event - 1)
+                {
+                    recurring = Some(raw);
+                }
+            }
+            if distance >= 1 && recurring.is_some() {
+                break;
+            }
+            if !next && cutoff != i64::MIN && y < edge - 1 {
+                break;
+            }
+        }
+        recurring.or(best)
     }
     // ECMA-402 §11.5.11 steps 3–5 add the offset before civil projection.
     pub fn local_time(
