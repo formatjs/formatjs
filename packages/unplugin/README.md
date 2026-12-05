@@ -161,3 +161,11 @@ formatjs({
   },
 })
 ```
+
+## Migrating from v1 to v2
+
+`flatten` now defaults to `false` to match `formatjs extract`, `babel-plugin-formatjs`, and `@formatjs/ts-transformer`. If you extract messages with `formatjs extract --flatten`, pass `flatten: true` explicitly:
+
+```ts
+formatjs({flatten: true})
+```
