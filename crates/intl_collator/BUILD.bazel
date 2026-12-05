@@ -31,12 +31,25 @@ ts_run_binary(
     visibility = ["//crates:__pkg__"],
 )
 
+rust_binary(
+    name = "compile_data",
+    srcs = ["compile_data.rs"],
+    crate_name = "compile_data",
+    crate_root = "compile_data.rs",
+    edition = "2024",
+    deps = [
+        "@crates//:miniz_oxide",
+        "@crates//:serde",
+        "@crates//:serde_json",
+    ],
+)
+
 genrule(
-    name = "data_zlib",
+    name = "data_bin",
     srcs = [":data"],
-    outs = ["collation_data.json.zlib"],
-    cmd = "$(execpath //crates/intl_data_build:zlib) $(execpath :data) $@",
-    tools = ["//crates/intl_data_build:zlib"],
+    outs = ["collation_data.bin"],
+    cmd = "$(execpath :compile_data) $(execpath :data) $@",
+    tools = [":compile_data"],
     visibility = ["//crates:__pkg__"],
 )
 
@@ -48,11 +61,11 @@ rust_library(
         "ffi.rs",
         "lib.rs",
     ],
-    compile_data = [":data_zlib"],
+    compile_data = [":data_bin"],
     crate_name = "formatjs_intl_collator",
     crate_root = "lib.rs",
     edition = "2024",
-    rustc_env = {"FORMATJS_COLLATION_DATA": "$(execpath :data_zlib)"},
+    rustc_env = {"FORMATJS_COLLATION_DATA": "$(execpath :data_bin)"},
     visibility = ["//visibility:public"],
     deps = [
         "//crates/intl_getcanonicallocales",
