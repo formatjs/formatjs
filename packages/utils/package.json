@@ -1,6 +1,6 @@
 {
   "name": "@formatjs/utils",
-  "version": "2.2.13",
+  "version": "3.0.0",
   "description": "Collection of useful intl utilities",
   "keywords": [
     "i18n",

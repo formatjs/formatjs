@@ -3,6 +3,15 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [5.5.3](https://github.com/formatjs/formatjs/compare/@formatjs/intl-locale@5.5.2...@formatjs/intl-locale@5.5.3) (2026-12-05)
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @formatjs/intl-getcanonicallocales bumped to 4.0.0
+
 ## [5.5.2](https://github.com/formatjs/formatjs/compare/@formatjs/intl-locale@5.5.1...@formatjs/intl-locale@5.5.2) (2026-11-26)
 
 

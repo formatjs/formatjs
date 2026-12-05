@@ -1,5 +1,16 @@
 # Changelog
 
+## [1.0.0](https://github.com/formatjs/formatjs/compare/py_intl@0.8.0...py_intl@1.0.0) (2026-12-05)
+
+
+### ⚠ BREAKING CHANGES
+
+* **intl_python:** `intl.utils.currency_minor_units` is removed, and `intl.utils.currency_minor_scale` now uses CLDR `currencyData` fraction digits (e.g. `IDR`/`HUF`/`COP` return `1` instead of `100`) instead of ISO 4217 minor units.
+
+### Features
+
+* **intl_python:** use CLDR currencyData for currency_minor_scale and drop ISO 4217 ([#8352](https://github.com/formatjs/formatjs/issues/8352)) ([a584b9e](https://github.com/formatjs/formatjs/commit/a584b9ed10588e72a57c18eb6a12bc6c4ec020f9))
+
 ## [0.8.0](https://github.com/formatjs/formatjs/compare/py_intl@0.7.0...py_intl@0.8.0) (2026-12-05)
 
 
