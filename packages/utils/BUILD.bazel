@@ -1,24 +1,17 @@
-load("@bazel_lib//lib:copy_file.bzl", "copy_file")
 load("//tools:compile.bzl", "formatjs_library")
 load("//tools:test.bzl", "formatjs_test")
-
-exports_files([
-    # This comes from https://www.six-group.com/dam/download/financial-information/data-center/iso-currrency/lists/list-one.xml
-    # We check this in bc they don't version this file
-    "data/list-one.xml",
-])
 
 formatjs_library(
     name = "utils",
     package_name = "@formatjs/utils",
     srcs = [
         "countryCodes.ts",
+        "currencyMinorScale.ts",
         "defaultCurrency.ts",
         "defaultLocale.ts",
         "defaultTimezone.ts",
         "index.ts",
         "iso3166Alpha3CountryCodes.ts",
-        "iso4217.ts",
     ],
     author = "Long Ho <holevietlong@gmail.com>",
     bugs = "https://github.com/formatjs/formatjs/issues",
@@ -58,11 +51,4 @@ formatjs_test(
         ":utils",
         "//:node_modules/vitest",
     ],
-)
-
-copy_file(
-    name = "iso-4217",
-    src = "data/list-one.xml",
-    out = "iso4217.xml",
-    visibility = ["//packages/intl-getcanonicallocales:__pkg__"],
 )

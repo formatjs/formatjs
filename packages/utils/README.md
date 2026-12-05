@@ -12,7 +12,7 @@ npm install @formatjs/utils
 
 - Country code canonicalization (ISO 3166)
 - Default currency lookup by country
-- Currency minor units and scale calculations (ISO 4217)
+- Currency minor units and scale calculations (CLDR)
 - Default locale detection
 - Default timezone detection
 
@@ -60,7 +60,7 @@ countriesUsingDefaultCurrency('USD') // ['US', 'EC', 'SV', ...]
 
 #### `currencyMinorScale(currencyCode: string): number`
 
-Returns the minor unit scale for a given ISO 4217 currency code. The minor unit scale is the power of 10 representing the number of decimal places used for the currency.
+Returns the minor unit scale for a given currency code from CLDR supplemental `currencyData`. The minor unit scale is the power of 10 representing the number of CLDR fraction digits used for the currency.
 
 ```typescript
 import {currencyMinorScale} from '@formatjs/utils'
