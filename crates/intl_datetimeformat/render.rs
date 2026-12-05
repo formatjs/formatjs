@@ -714,8 +714,8 @@ impl RangeSnapshot {
             return Ok(parts);
         };
         let field = FIELDS[index];
-        let selected = profile
-            .range_patterns
+        let range_patterns = profile.range_patterns()?;
+        let selected = range_patterns
             .get(field)
             .filter(|selected| {
                 // Some combined-style intervals contain only the time pattern.
@@ -737,7 +737,7 @@ impl RangeSnapshot {
                         })
                 })
             })
-            .or_else(|| profile.range_patterns.get("default"));
+            .or_else(|| range_patterns.get("default"));
         // Step 18.a uses the default only when no field interval applies.
         let fallback;
         let patterns = if let Some(selected) = selected {

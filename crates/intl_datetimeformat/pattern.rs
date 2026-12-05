@@ -72,11 +72,16 @@ impl<'de, T: Deserialize<'de>> Deserialize<'de> for RawPatterns<T> {
                 f.write_str("ordered pattern map")
             }
             fn visit_map<A: MapAccess<'de>>(self, mut map: A) -> Result<Self::Value, A::Error> {
-                let mut entries = Vec::new();
+                let hint = map.size_hint().unwrap_or(0);
+                let mut entries: Vec<(String, T)> = Vec::with_capacity(hint);
+                let mut indices: std::collections::HashMap<String, usize> =
+                    std::collections::HashMap::with_capacity(hint);
                 while let Some((key, value)) = map.next_entry::<String, T>()? {
-                    if let Some((_, previous)) = entries.iter_mut().find(|(name, _)| name == &key) {
-                        *previous = value;
+                    if let Some(&index) = indices.get(&key) {
+                        entries[index].1 = value;
                     } else {
+                        let index = entries.len();
+                        indices.insert(key.clone(), index);
                         entries.push((key, value));
                     }
                 }
@@ -231,8 +236,54 @@ fn maximum(character: char) -> usize {
         _ => 0,
     }
 }
-fn replace_tokens(pattern: &str, fields: &mut Components) -> Result<(String, u16), Error> {
+fn field_for_char(character: char) -> Option<crate::fields::Field> {
     use crate::fields::Field;
+    match character {
+        'G' => Some(Field::Era),
+        'y' | 'Y' | 'u' | 'U' | 'r' => Some(Field::Year),
+        'M' | 'L' => Some(Field::Month),
+        'd' | 'D' | 'F' | 'g' => Some(Field::Day),
+        'E' | 'e' | 'c' => Some(Field::Weekday),
+        'B' => Some(Field::DayPeriod),
+        'h' | 'H' | 'K' | 'k' => Some(Field::Hour),
+        'm' => Some(Field::Minute),
+        's' | 'A' => Some(Field::Second),
+        'S' => Some(Field::FractionalSecondDigits),
+        'z' | 'Z' | 'O' | 'v' | 'V' | 'X' | 'x' => Some(Field::TimeZoneName),
+        _ => None,
+    }
+}
+pub(crate) fn scan_fields(pattern: &str) -> Result<(Components, u16), Error> {
+    let mut fields = Components::default();
+    let mut mask = 0;
+    let mut quoted = false;
+    let mut chars = pattern.chars().peekable();
+    while let Some(character) = chars.next() {
+        if character == '\'' {
+            if chars.peek() == Some(&'\'') {
+                chars.next();
+            } else {
+                quoted = !quoted;
+            }
+            continue;
+        }
+        let maximum = maximum(character);
+        if quoted || maximum == 0 {
+            continue;
+        }
+        let mut length = 1;
+        while length < maximum && chars.peek() == Some(&character) {
+            chars.next();
+            length += 1;
+        }
+        token(character, length, &mut fields)?;
+        if let Some(field) = field_for_char(character) {
+            mask |= field.bit();
+        }
+    }
+    Ok((fields, mask))
+}
+fn replace_tokens(pattern: &str, fields: &mut Components) -> Result<(String, u16), Error> {
     let mut mask = 0;
     let mut result = String::new();
     let mut quoted = false;
@@ -258,21 +309,7 @@ fn replace_tokens(pattern: &str, fields: &mut Components) -> Result<(String, u16
             length += 1;
         }
         result.push_str(token(character, length, fields)?);
-        let field = match character {
-            'G' => Some(Field::Era),
-            'y' | 'Y' | 'u' | 'U' | 'r' => Some(Field::Year),
-            'M' | 'L' => Some(Field::Month),
-            'd' | 'D' | 'F' | 'g' => Some(Field::Day),
-            'E' | 'e' | 'c' => Some(Field::Weekday),
-            'B' => Some(Field::DayPeriod),
-            'h' | 'H' | 'K' | 'k' => Some(Field::Hour),
-            'm' => Some(Field::Minute),
-            's' | 'A' => Some(Field::Second),
-            'S' => Some(Field::FractionalSecondDigits),
-            'z' | 'Z' | 'O' | 'v' | 'V' | 'X' | 'x' => Some(Field::TimeZoneName),
-            _ => None,
-        };
-        if let Some(field) = field {
+        if let Some(field) = field_for_char(character) {
             mask |= field.bit();
         }
     }
@@ -455,6 +492,25 @@ pub fn range_pattern_info(pattern: &str) -> (&str, Option<bool>) {
     } else {
         (pattern, None)
     }
+}
+
+pub(crate) fn parse_single(skeleton: &str, raw_pattern: &str) -> Result<Format, Error> {
+    let processed = process(raw_pattern)?;
+    let (mut components, fields_mask) = scan_fields(skeleton)?;
+    components.month_standalone = processed.fields.month_standalone;
+    components.weekday_standalone = processed.fields.weekday_standalone;
+    Ok(Format {
+        pattern: processed.pattern,
+        pattern12: processed.pattern12,
+        skeleton: skeleton.into(),
+        raw_pattern: raw_pattern.into(),
+        range_patterns: BTreeMap::new(),
+        range_patterns12: BTreeMap::new(),
+        components,
+        pattern_fields: processed.fields,
+        fields_mask,
+        pattern_fields_mask: processed.fields_mask,
+    })
 }
 
 pub fn parse(
