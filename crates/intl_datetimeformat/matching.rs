@@ -508,51 +508,53 @@ pub(crate) fn match_calendar(
     calendar: &CalendarLocale,
     best_fit: bool,
 ) -> Result<(Format, RangeSource), Error> {
-    let summaries = calendar.format_summaries()?;
-    let supplemental = date_with_time_zone_calendar(options, summaries, calendar, best_fit)?;
-    let score = if best_fit {
-        best_fit_score
-    } else {
-        basic_score
-    };
-    let base = summaries
-        .iter()
-        .enumerate()
-        .map(|(index, summary)| SummaryCandidate::Indexed(index, summary));
-    let winner = if let Some(ref supp) = supplemental {
-        best(
-            options,
-            base.chain(std::iter::once(SummaryCandidate::Supplemental(supp))),
-            score,
-            best_fit,
-        )?
-    } else {
-        best(options, base, score, best_fit)?
-    };
-    match winner {
-        SummaryCandidate::Indexed(index, _) => {
-            let selected = calendar.parse_format_single(index)?;
-            let range_source = RangeSource::Single {
-                skeleton: selected.skeleton.clone(),
-                raw_pattern: selected.raw_pattern.clone(),
-                exact: true,
-            };
-            let format = if best_fit {
-                adjust_best_fit(options, &selected)?
-            } else {
-                with_pattern_fields(&selected)
-            };
-            Ok((format, range_source))
+    calendar.cached_match(options, best_fit, || {
+        let summaries = calendar.format_summaries()?;
+        let supplemental = date_with_time_zone_calendar(options, summaries, calendar, best_fit)?;
+        let score = if best_fit {
+            best_fit_score
+        } else {
+            basic_score
+        };
+        let base = summaries
+            .iter()
+            .enumerate()
+            .map(|(index, summary)| SummaryCandidate::Indexed(index, summary));
+        let winner = if let Some(ref supp) = supplemental {
+            best(
+                options,
+                base.chain(std::iter::once(SummaryCandidate::Supplemental(supp))),
+                score,
+                best_fit,
+            )?
+        } else {
+            best(options, base, score, best_fit)?
+        };
+        match winner {
+            SummaryCandidate::Indexed(index, _) => {
+                let selected = calendar.parse_format_single(index)?;
+                let range_source = RangeSource::Single {
+                    skeleton: selected.skeleton.clone(),
+                    raw_pattern: selected.raw_pattern.clone(),
+                    exact: true,
+                };
+                let format = if best_fit {
+                    adjust_best_fit(options, &selected)?
+                } else {
+                    with_pattern_fields(&selected)
+                };
+                Ok((format, range_source))
+            }
+            SummaryCandidate::Supplemental(supp) => {
+                let format = if best_fit {
+                    adjust_best_fit(options, supp)?
+                } else {
+                    with_pattern_fields(supp)
+                };
+                Ok((format, RangeSource::Empty))
+            }
         }
-        SummaryCandidate::Supplemental(supp) => {
-            let format = if best_fit {
-                adjust_best_fit(options, supp)?
-            } else {
-                with_pattern_fields(supp)
-            };
-            Ok((format, RangeSource::Empty))
-        }
-    }
+    })
 }
 
 pub(crate) fn style_calendar(
@@ -572,21 +574,8 @@ pub(crate) fn style_calendar(
             } else {
                 let mut options = format.components;
                 options.hour12 = hour12;
-                let summaries = calendar.format_summaries()?;
-                let winner = best(
-                    options,
-                    summaries
-                        .iter()
-                        .enumerate()
-                        .map(|(index, summary)| SummaryCandidate::Indexed(index, summary)),
-                    best_fit_score,
-                    true,
-                )?;
-                let SummaryCandidate::Indexed(index, _) = winner else {
-                    return Err(Error::MissingFormats);
-                };
-                let selected = calendar.parse_format_single(index)?;
-                Ok((adjust_best_fit(options, &selected)?, true))
+                let (matched, _) = match_calendar(options, calendar, true)?;
+                Ok((matched, true))
             }
         })
         .transpose()?;

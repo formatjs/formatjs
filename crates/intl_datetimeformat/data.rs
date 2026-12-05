@@ -1,18 +1,52 @@
 use crate::{
     Error,
     calendar::CalendarRegistry,
-    fields::TextWidth,
+    fields::{Components, TextWidth},
     locale_patterns::{CalendarPatterns, FormatSummary, IntervalFormatTemplates, IntervalFormats},
-    matching::{StyleData, Styles},
+    matching::{RangeSource, StyleData, Styles},
     numbers::NumberData,
     pattern::{Format, RawPatterns},
 };
 use serde::{Deserialize, Serialize};
 use std::{
-    collections::BTreeMap,
+    collections::{BTreeMap, HashMap, VecDeque},
     fmt,
     sync::{Arc, Mutex, OnceLock},
 };
+
+const MATCH_CACHE_CAPACITY: usize = 64;
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+struct MatchCacheKey {
+    options: Components,
+    best_fit: bool,
+}
+
+#[derive(Debug, Default)]
+struct MatchCache {
+    entries: HashMap<MatchCacheKey, (Format, RangeSource)>,
+    order: VecDeque<MatchCacheKey>,
+}
+
+impl MatchCache {
+    fn get(&self, key: &MatchCacheKey) -> Option<(Format, RangeSource)> {
+        self.entries.get(key).cloned()
+    }
+
+    fn insert(&mut self, key: MatchCacheKey, value: (Format, RangeSource)) {
+        if let Some(existing) = self.entries.get_mut(&key) {
+            *existing = value;
+            return;
+        }
+        if self.entries.len() >= MATCH_CACHE_CAPACITY {
+            if let Some(oldest) = self.order.pop_front() {
+                self.entries.remove(&oldest);
+            }
+        }
+        self.order.push_back(key);
+        self.entries.insert(key, value);
+    }
+}
 
 #[derive(Debug, Clone, Deserialize, Serialize)]
 pub struct Widths<T> {
@@ -154,6 +188,7 @@ impl RawCalendar {
             formats_from: None,
             styles: OnceLock::new(),
             styles_single: OnceLock::new(),
+            match_cache: Mutex::new(MatchCache::default()),
         }
     }
 }
@@ -237,9 +272,32 @@ pub struct CalendarLocale {
     formats_from: Option<Arc<CalendarLocale>>,
     styles: OnceLock<Result<StyleData, Error>>,
     styles_single: OnceLock<Result<StyleData, Error>>,
+    match_cache: Mutex<MatchCache>,
 }
 
 impl CalendarLocale {
+    pub(crate) fn cached_match<F>(
+        &self,
+        options: Components,
+        best_fit: bool,
+        compute: F,
+    ) -> Result<(Format, RangeSource), Error>
+    where
+        F: FnOnce() -> Result<(Format, RangeSource), Error>,
+    {
+        let key = MatchCacheKey { options, best_fit };
+        if let Ok(cache) = self.match_cache.lock() {
+            if let Some(hit) = cache.get(&key) {
+                return Ok(hit);
+            }
+        }
+        let result = compute()?;
+        if let Ok(mut cache) = self.match_cache.lock() {
+            cache.insert(key, result.clone());
+        }
+        Ok(result)
+    }
+
     pub fn interval_fallback(&self) -> &str {
         &self.raw.interval_formats.interval_format_fallback
     }
@@ -768,5 +826,109 @@ impl LocaleData {
 impl<'de> Deserialize<'de> for LocaleData {
     fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
         Self::from_raw(RawLocale::deserialize(deserializer)?).map_err(serde::de::Error::custom)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::fields::{NumericWidth, TextWidth, Width, ZoneWidth};
+
+    fn dummy_value() -> (Format, RangeSource) {
+        let format = Format::parse("yMd", "M/d/y").expect("valid dummy pattern");
+        (format, RangeSource::Fallback)
+    }
+
+    #[test]
+    fn match_cache_enforces_bounded_fifo_capacity() {
+        let mut cache = MatchCache::default();
+        let value = dummy_value();
+        let widths = [
+            None,
+            Some(NumericWidth::Numeric),
+            Some(NumericWidth::TwoDigit),
+        ];
+        let text_widths = [
+            None,
+            Some(TextWidth::Narrow),
+            Some(TextWidth::Short),
+            Some(TextWidth::Long),
+        ];
+        let mut keys = Vec::new();
+        for year in widths {
+            for day in widths {
+                for weekday in text_widths {
+                    for best_fit in [false, true] {
+                        let key = MatchCacheKey {
+                            options: Components {
+                                year,
+                                day,
+                                weekday,
+                                ..Components::default()
+                            },
+                            best_fit,
+                        };
+                        keys.push(key);
+                        cache.insert(key, value.clone());
+                        assert!(cache.entries.len() <= MATCH_CACHE_CAPACITY);
+                        assert_eq!(cache.entries.len(), cache.order.len());
+                    }
+                }
+            }
+        }
+        assert!(keys.len() > MATCH_CACHE_CAPACITY);
+        assert_eq!(cache.entries.len(), MATCH_CACHE_CAPACITY);
+        // Oldest keys were evicted; newest MATCH_CACHE_CAPACITY keys remain.
+        let evicted_count = keys.len() - MATCH_CACHE_CAPACITY;
+        for key in &keys[..evicted_count] {
+            assert!(cache.get(key).is_none());
+        }
+        for key in &keys[evicted_count..] {
+            assert!(cache.get(key).is_some());
+        }
+        // Re-inserting an existing key does not evict or duplicate order entries.
+        let existing = keys[keys.len() - 1];
+        cache.insert(existing, value);
+        assert_eq!(cache.entries.len(), MATCH_CACHE_CAPACITY);
+        assert_eq!(cache.order.len(), MATCH_CACHE_CAPACITY);
+    }
+
+    #[test]
+    fn match_cache_distinguishes_best_fit_and_zone_width() {
+        let mut cache = MatchCache::default();
+        let base = Components {
+            year: Some(NumericWidth::Numeric),
+            month: Some(Width::Numeric),
+            day: Some(NumericWidth::Numeric),
+            ..Components::default()
+        };
+        let with_tz = Components {
+            time_zone_name: Some(ZoneWidth::Short),
+            ..base
+        };
+        let key_basic = MatchCacheKey {
+            options: base,
+            best_fit: false,
+        };
+        let key_best_fit = MatchCacheKey {
+            options: base,
+            best_fit: true,
+        };
+        let key_tz = MatchCacheKey {
+            options: with_tz,
+            best_fit: true,
+        };
+
+        let f_basic = Format::parse("yMd", "M/d/y").unwrap();
+        let f_best = Format::parse("yMd", "MM/dd/y").unwrap();
+        let f_tz = Format::parse("yMdz", "M/d/y z").unwrap();
+
+        cache.insert(key_basic, (f_basic, RangeSource::Fallback));
+        cache.insert(key_best_fit, (f_best, RangeSource::Fallback));
+        cache.insert(key_tz, (f_tz, RangeSource::Fallback));
+
+        assert_eq!(cache.get(&key_basic).unwrap().0.raw, "M/d/y");
+        assert_eq!(cache.get(&key_best_fit).unwrap().0.raw, "MM/dd/y");
+        assert_eq!(cache.get(&key_tz).unwrap().0.raw, "M/d/y z");
     }
 }
