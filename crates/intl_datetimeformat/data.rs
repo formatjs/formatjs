@@ -2,7 +2,7 @@ use crate::{
     Error,
     calendar::CalendarRegistry,
     fields::TextWidth,
-    locale_patterns::{CalendarPatterns, IntervalFormatTemplates, IntervalFormats},
+    locale_patterns::{CalendarPatterns, FormatSummary, IntervalFormatTemplates, IntervalFormats},
     matching::{StyleData, Styles},
     numbers::NumberData,
     pattern::{Format, RawPatterns},
@@ -150,8 +150,10 @@ impl RawCalendar {
                 expanded: OnceLock::new(),
             },
             formats: OnceLock::new(),
+            format_summaries: OnceLock::new(),
             formats_from: None,
             styles: OnceLock::new(),
+            styles_single: OnceLock::new(),
         }
     }
 }
@@ -230,9 +232,11 @@ pub struct CalendarLocale {
     pub names: CalendarNames,
     raw: CalendarPatterns,
     formats: OnceLock<Result<Vec<Format>, Error>>,
+    format_summaries: OnceLock<Result<Vec<FormatSummary>, Error>>,
     // ISO shares format lists even when localized names/styles differ.
     formats_from: Option<Arc<CalendarLocale>>,
     styles: OnceLock<Result<StyleData, Error>>,
+    styles_single: OnceLock<Result<StyleData, Error>>,
 }
 
 impl CalendarLocale {
@@ -250,6 +254,58 @@ impl CalendarLocale {
             .map(Vec::as_slice)
             .map_err(|error| *error)
     }
+
+    pub(crate) fn format_summaries(&self) -> Result<&[FormatSummary], Error> {
+        if let Some(source) = &self.formats_from {
+            return source.format_summaries();
+        }
+        self.format_summaries
+            .get_or_init(|| self.raw.format_summaries())
+            .as_ref()
+            .map(Vec::as_slice)
+            .map_err(|error| *error)
+    }
+
+    pub(crate) fn parse_format_single(&self, index: usize) -> Result<Format, Error> {
+        if let Some(source) = &self.formats_from {
+            return source.parse_format_single(index);
+        }
+        self.raw.parse_format_single(index)
+    }
+
+    pub(crate) fn find_skeleton_single(&self, skeleton: &str) -> Result<Option<Format>, Error> {
+        if let Some(source) = &self.formats_from {
+            return source.find_skeleton_single(skeleton);
+        }
+        self.raw.find_skeleton_single(skeleton)
+    }
+
+    pub(crate) fn parse_format_with_ranges(
+        &self,
+        skeleton: &str,
+        raw: &str,
+    ) -> Result<Format, Error> {
+        if let Some(source) = &self.formats_from {
+            return source.parse_format_with_ranges(skeleton, raw);
+        }
+        self.raw.parse_format_full(skeleton, raw, true)
+    }
+
+    pub(crate) fn parse_style_with_ranges(
+        &self,
+        skeleton: &str,
+        raw: &str,
+    ) -> Result<Format, Error> {
+        self.raw.parse_format_full(skeleton, raw, false)
+    }
+
+    pub(crate) fn styles_single(&self) -> Result<&StyleData, Error> {
+        self.styles_single
+            .get_or_init(|| self.raw.styles_single())
+            .as_ref()
+            .map_err(|error| *error)
+    }
+
     pub fn styles(&self) -> Result<&StyleData, Error> {
         self.styles
             .get_or_init(|| self.raw.styles())
@@ -517,7 +573,7 @@ impl LocaleData {
             data.gregory
                 .clone()
                 .with_formats(RawPatterns::default())
-                .styles()?;
+                .styles_single()?;
         }
         let needs_gregory_fallback = lazy_formats
             .keys()
@@ -536,7 +592,7 @@ impl LocaleData {
         let gregory_raw = data.calendar_data.remove("gregory").unwrap_or(data.gregory);
         let gregory = Arc::new(gregory_raw.with_formats(gregory_formats));
         if !gregory_override {
-            gregory.styles()?;
+            gregory.styles_single()?;
         }
 
         let mut calendars = BTreeMap::new();
@@ -612,7 +668,7 @@ impl LocaleData {
             data.gregory
                 .clone()
                 .with_formats(RawPatterns::default())
-                .styles()?;
+                .styles_single()?;
         }
         let mut calendars = BTreeMap::new();
         for (calendar, formats) in data.formats.0 {
@@ -631,7 +687,7 @@ impl LocaleData {
             _ => return Err(Error::InvalidLocaleData),
         };
         if !gregory_override {
-            gregory.styles()?;
+            gregory.styles_single()?;
         }
         let iso = if let Some(CalendarEntry::Ready(iso)) = calendars.get("iso8601") {
             iso.clone()

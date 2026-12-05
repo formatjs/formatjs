@@ -239,6 +239,12 @@ impl IntervalFormats {
     }
 }
 
+#[derive(Debug, Clone, Copy)]
+pub(crate) struct FormatSummary {
+    pub components: Components,
+    pub pattern_fields: Components,
+}
+
 #[derive(Debug, Clone, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct CalendarPatterns {
@@ -264,6 +270,71 @@ impl CalendarPatterns {
                 .expand_templates(&self.interval_format_templates)
         })
     }
+    pub(crate) fn format_summaries(&self) -> Result<Vec<FormatSummary>, Error> {
+        let mut out = Vec::with_capacity(self.formats.0.len());
+        for (skeleton, raw) in &self.formats.0 {
+            let (pattern_fields, _) = pattern::scan_fields(raw)?;
+            let (mut components, _) = pattern::scan_fields(skeleton)?;
+            components.month_standalone = pattern_fields.month_standalone;
+            components.weekday_standalone = pattern_fields.weekday_standalone;
+            out.push(FormatSummary {
+                components,
+                pattern_fields,
+            });
+        }
+        Ok(out)
+    }
+
+    pub(crate) fn parse_format_single(&self, index: usize) -> Result<Format, Error> {
+        let (skeleton, raw) = self.formats.0.get(index).ok_or(Error::MissingFormats)?;
+        pattern::parse_single(skeleton, raw)
+    }
+
+    pub(crate) fn find_skeleton_single(&self, skeleton: &str) -> Result<Option<Format>, Error> {
+        let Some((skel, raw)) = self.formats.0.iter().find(|(s, _)| s == skeleton) else {
+            return Ok(None);
+        };
+        Ok(Some(pattern::parse_single(skel, raw)?))
+    }
+
+    pub(crate) fn parse_format_full(
+        &self,
+        skeleton: &str,
+        raw: &str,
+        exact: bool,
+    ) -> Result<Format, Error> {
+        self.intervals().parse(skeleton, raw, exact)
+    }
+
+    pub(crate) fn styles_single(&self) -> Result<StyleData, Error> {
+        let parse = |raw: &Styles<String>| -> Result<Styles<Format>, Error> {
+            Ok(Styles {
+                full: pattern::parse_single(&raw.full, &raw.full)?,
+                long: pattern::parse_single(&raw.long, &raw.long)?,
+                medium: pattern::parse_single(&raw.medium, &raw.medium)?,
+                short: pattern::parse_single(&raw.short, &raw.short)?,
+            })
+        };
+        let connectors = |connector: &Styles<String>| -> Result<Styles<String>, Error> {
+            Ok(Styles {
+                full: pattern::process(&connector.full)?.pattern,
+                long: pattern::process(&connector.long)?.pattern,
+                medium: pattern::process(&connector.medium)?.pattern,
+                short: pattern::process(&connector.short)?.pattern,
+            })
+        };
+        Ok(StyleData {
+            date: parse(&self.date_format)?,
+            time: parse(&self.time_format)?,
+            connector: connectors(
+                self.date_time_format_at_time
+                    .as_ref()
+                    .unwrap_or(&self.date_time_format),
+            )?,
+            range_connector: connectors(&self.date_time_format)?,
+        })
+    }
+
     pub fn formats(&self) -> Result<Vec<Format>, Error> {
         self.formats
             .0
