@@ -1,4 +1,4 @@
-"""Tests for intl.utils CLDR and ISO 4217 helpers."""
+"""Tests for intl.utils CLDR helpers."""
 
 from datetime import date, datetime, timezone
 import unittest
@@ -6,37 +6,20 @@ import unittest
 from intl.utils import (
     currency_digits,
     currency_minor_scale,
-    currency_minor_units,
     default_currency,
     territory_currencies,
 )
 
 
 class UtilsTest(unittest.TestCase):
-    def test_currency_minor_units_iso4217(self) -> None:
-        self.assertEqual(currency_minor_units("USD"), 2)
-        self.assertEqual(currency_minor_units("usd"), 2)
-        self.assertEqual(currency_minor_units("EUR"), 2)
-        self.assertEqual(currency_minor_units("JPY"), 0)
-        self.assertEqual(currency_minor_units("KRW"), 0)
-        self.assertEqual(currency_minor_units("KWD"), 3)
-        self.assertEqual(currency_minor_units("BHD"), 3)
-        self.assertEqual(currency_minor_units("CLF"), 4)
-        # ISO 4217 minor units stay 2 even where CLDR display digits are 0.
-        self.assertEqual(currency_minor_units("IDR"), 2)
-        self.assertEqual(currency_minor_units("HUF"), 2)
-        self.assertEqual(currency_minor_units("COP"), 2)
-
-        for invalid in ("", "US", "USDD", "UNKNOWN", "XXX", "XAU"):
-            with self.assertRaises(ValueError):
-                currency_minor_units(invalid)
-
     def test_currency_minor_scale(self) -> None:
         self.assertEqual(currency_minor_scale("USD"), 100)
         self.assertEqual(currency_minor_scale("JPY"), 1)
         self.assertEqual(currency_minor_scale("KWD"), 1000)
         self.assertEqual(currency_minor_scale("CLF"), 10000)
-        self.assertEqual(currency_minor_scale("IDR"), 100)
+        self.assertEqual(currency_minor_scale("IDR"), 1)
+        self.assertEqual(currency_minor_scale("TWD"), 100)
+        self.assertEqual(currency_minor_scale("TWD", cash=True), 1)
         with self.assertRaises(ValueError):
             currency_minor_scale("UNKNOWN")
 

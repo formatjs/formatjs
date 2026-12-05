@@ -474,7 +474,6 @@ fn _native(module: &Bound<'_, PyModule>) -> PyResult<()> {
     module.add_class::<PyIntl>()?;
     module.add_function(wrap_pyfunction!(_message_arguments, module)?)?;
     module.add_function(wrap_pyfunction!(negotiate, module)?)?;
-    module.add_function(wrap_pyfunction!(utils::currency_minor_units, module)?)?;
     module.add_function(wrap_pyfunction!(utils::currency_minor_scale, module)?)?;
     module.add_function(wrap_pyfunction!(utils::currency_digits, module)?)?;
     module.add_function(wrap_pyfunction!(utils::territory_currencies, module)?)?;

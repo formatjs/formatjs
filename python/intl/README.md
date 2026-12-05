@@ -139,24 +139,22 @@ not independently from each translation.
 
 ## Currency and territory utilities
 
-`intl.utils` exposes CLDR and ISO 4217 currency/territory helpers backed by the
-same compiled data shipped in the wheel:
+`intl.utils` exposes CLDR currency and territory helpers backed by the same
+compiled data shipped in the wheel:
 
 ```python
 from datetime import date
 from intl.utils import (
     currency_digits,
     currency_minor_scale,
-    currency_minor_units,
     default_currency,
     territory_currencies,
 )
 
-currency_minor_units("USD")       # 2 (ISO 4217 minor units, for billing/storage)
-currency_minor_units("IDR")       # 2
-currency_minor_scale("KWD")       # 1000
-currency_digits("IDR")            # 0 (CLDR display fraction digits)
+currency_digits("USD")            # 2 (CLDR fraction digits)
+currency_digits("IDR")            # 0
 currency_digits("TWD", cash=True) # 0 (CLDR cash rounding digits)
+currency_minor_scale("KWD")       # 1000 (10 ** currency_digits("KWD"))
 default_currency("JP")            # "JPY"
 territory_currencies("DE", start_date=date(1995, 1, 1), end_date=date(1995, 12, 31))  # ["DEM"]
 ```

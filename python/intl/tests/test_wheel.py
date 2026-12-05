@@ -15,9 +15,9 @@ def check_wheel(root: Path) -> None:
     assert Path(intl.__file__).is_relative_to(root)
     assert Path(codegen.__file__).is_relative_to(root)
     assert Path(utils.__file__).is_relative_to(root)
-    assert utils.currency_minor_units("USD") == 2
-    assert utils.currency_minor_units("IDR") == 2
+    assert utils.currency_digits("USD") == 2
     assert utils.currency_digits("IDR") == 0
+    assert utils.currency_minor_scale("KWD") == 1000
     assert utils.default_currency("US") == "USD"
     assert utils.territory_currencies("DE") == ["EUR"]
     source, stub = codegen.generate({"total": "{n, number}"})

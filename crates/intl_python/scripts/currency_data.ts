@@ -1,7 +1,6 @@
 import {writeFileSync} from 'node:fs'
 import minimist from 'minimist'
 import supplementalCurrencyData from 'cldr-core/supplemental/currencyData.json' with {type: 'json'}
-import iso4217MinorUnits from '@formatjs_generated/cldr.core/currencyMinorUnits.js'
 
 interface Args extends minimist.ParsedArgs {
   out: string
@@ -97,7 +96,6 @@ function main(args: Args) {
   writeFileSync(
     args.out,
     JSON.stringify({
-      minorUnits: iso4217MinorUnits,
       defaultDigits,
       fractions,
       regions,

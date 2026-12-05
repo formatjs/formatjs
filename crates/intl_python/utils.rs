@@ -29,7 +29,6 @@ fn default_true() -> bool {
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
 struct CurrencyData {
-    minor_units: BTreeMap<String, u8>,
     default_digits: u8,
     fractions: BTreeMap<String, FractionEntry>,
     regions: BTreeMap<String, Vec<RegionCurrencyEntry>>,
@@ -55,19 +54,10 @@ fn normalize_currency_code(currency: &str) -> PyResult<String> {
 }
 
 #[pyfunction]
-pub(crate) fn currency_minor_units(currency: &str) -> PyResult<u8> {
-    let code = currency.to_ascii_uppercase();
-    load()?
-        .minor_units
-        .get(&code)
-        .copied()
-        .ok_or_else(|| PyValueError::new_err(format!("Unknown currency code: {currency}")))
-}
-
-#[pyfunction]
-pub(crate) fn currency_minor_scale(currency: &str) -> PyResult<u64> {
-    let units = currency_minor_units(currency)?;
-    Ok(10_u64.pow(u32::from(units)))
+#[pyo3(signature = (currency, cash = false))]
+pub(crate) fn currency_minor_scale(currency: &str, cash: bool) -> PyResult<u64> {
+    let digits = currency_digits(currency, cash)?;
+    Ok(10_u64.pow(u32::from(digits)))
 }
 
 #[pyfunction]
