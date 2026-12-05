@@ -3,6 +3,17 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [4.0.0](https://github.com/formatjs/formatjs/compare/@formatjs/intl-getcanonicallocales@3.4.2...@formatjs/intl-getcanonicallocales@4.0.0) (2026-12-05)
+
+
+### ⚠ BREAKING CHANGES
+
+* **@formatjs/utils:** `currencyMinorScale` now derives fraction digits from CLDR supplemental `currencyData` instead of ISO 4217. Currencies where CLDR display digits differ from ISO 4217 (for example `IDR`, `HUF`, `COP`, `IQD`) now return `1` instead of `100` or `1000`.
+
+### Features
+
+* **@formatjs/utils:** derive currencyMinorScale from CLDR currencyData instead of ISO 4217 ([#8354](https://github.com/formatjs/formatjs/issues/8354)) ([8c680fe](https://github.com/formatjs/formatjs/commit/8c680fe6d67c7bf1a20ae3da1367ae03acf83fa0))
+
 ## [3.4.2](https://github.com/formatjs/formatjs/compare/@formatjs/intl-getcanonicallocales@3.4.1...@formatjs/intl-getcanonicallocales@3.4.2) (2026-11-26)
 
 

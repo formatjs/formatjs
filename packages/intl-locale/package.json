@@ -1,6 +1,6 @@
 {
   "name": "@formatjs/intl-locale",
-  "version": "5.5.2",
+  "version": "5.5.3",
   "description": "Intl.Locale polyfill",
   "keywords": [
     "ecma402",
