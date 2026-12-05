@@ -35,7 +35,7 @@ cargo_release(
     metadata = {
         "//crates/temporal:calendar_data": "temporal:FORMATJS_TEMPORAL_CALENDARS",
         "//crates/temporal:time_zones_data": "temporal:FORMATJS_TEMPORAL_TIME_ZONES",
-        "//crates/intl_collator:data_zlib": "intl_collator:FORMATJS_COLLATION_DATA",
+        "//crates/intl_collator:data_bin": "intl_collator:FORMATJS_COLLATION_DATA",
         "//crates/intl_numberformat:metadata": "intl_numberformat:FORMATJS_NUMBER_METADATA",
         "//crates/intl_durationformat:metadata": "intl_durationformat:FORMATJS_DURATION_METADATA",
         "//crates/intl_datetimeformat:timezone_links": "intl_datetimeformat:FORMATJS_TIMEZONE_LINKS",

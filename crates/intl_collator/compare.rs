@@ -144,29 +144,19 @@ fn root_at(
     if let Some(entry) = prefix {
         return (entry.elements.clone(), entry.code_points.len());
     }
-    let mut node = &data.trie;
-    let mut matched = None;
     let end = if suppress_root_context {
         start + 1
     } else {
         input.len()
     };
-    for (offset, point) in input[start..end].iter().enumerate() {
-        let Some(next) = node.next.get(point) else {
-            break;
-        };
-        node = next;
-        if let Some(index) = node.value {
-            matched = Some((index, offset + 1));
-        }
-    }
+    let matched = data.trie.longest_match(&input[start..end]);
     if let Some(entry) =
         tailored.filter(|entry| matched.is_none_or(|(_, length)| entry.points.len() >= length))
     {
         return (entry.elements.clone(), entry.points.len());
     }
     matched
-        .map(|(index, length)| (data.elements[index].clone(), length))
+        .map(|(index, length)| (data.elements.get(index), length))
         // UTS #10 §10.1.1–3 puts lone surrogates in the unassigned group.
         // CLDR radical-stroke weights share the Han group with explicit entries.
         // https://www.unicode.org/reports/tr10/#Implicit_Weights
@@ -459,12 +449,7 @@ fn tailored_case_elements(data: &Data, points: &[u32], tailored: &[Element]) -> 
         .collect()
 }
 fn find_tailoring_locale<'a>(data: &Data, mut locale: &'a str, collation: &str) -> &'a str {
-    while locale != "root"
-        && !data
-            .tailorings
-            .get(locale)
-            .is_some_and(|values| values.contains_key(collation))
-    {
+    while locale != "root" && !data.has_tailoring(locale, collation) {
         locale = locale.rsplit_once('-').map_or("root", |(parent, _)| parent);
     }
     locale
@@ -481,14 +466,10 @@ fn apply_tailoring(
     if !active.insert(key.clone()) {
         return;
     }
-    if let Some(packed) = data
-        .tailorings
-        .get(locale)
-        .and_then(|values| values.get(collation))
-    {
+    if let Some(rules) = data.load_tailoring_rules(locale, collation) {
         let mut reset: Option<&Vec<Value>> = None;
         let mut relations = Vec::new();
-        for rule in &packed.rules {
+        for rule in &rules {
             match text(rule, 0) {
                 "setting" => {
                     if let Some(reset) = reset.take() {
