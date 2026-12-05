@@ -331,4 +331,14 @@ impl DateTimeFormat {
             .map(|part| part.value)
             .collect())
     }
+    // ECMA-262 §21.4.1.21: Expose the formatter's UTC offset in nanoseconds.
+    pub fn time_zone_offset_nanoseconds(&self, epoch_nanoseconds: i128) -> i128 {
+        let zones = self.runtime.zones.snapshot();
+        i128::from(zones.offset_at(&self.zone, epoch_nanoseconds).seconds) * 1_000_000_000
+    }
+    // Proposal comparison §6.3.46 steps 9.a and 10.b: Expose next/previous transitions.
+    pub fn time_zone_transition(&self, epoch_nanoseconds: i128, next: bool) -> Option<i128> {
+        let zones = self.runtime.zones.snapshot();
+        zones.transition(&self.zone, epoch_nanoseconds, next)
+    }
 }

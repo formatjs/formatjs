@@ -208,3 +208,35 @@ fn construction_reads_default_timezone_after_earlier_options() {
     assert_eq!(zone.identifier(), "US/Eastern");
     assert_eq!(zone.data_identifier(), "America/New_York");
 }
+
+#[test]
+fn transition_lookup_handles_historical_and_no_future_dst_zones() {
+    let registry = TimeZoneRegistry::default();
+    registry.load_json(PACK).unwrap();
+    let snapshot = registry.snapshot();
+    let zone = snapshot.resolve("America/New_York").unwrap();
+    // PACK transitions at base-36 2s (100s) and 5k (200s) with no future rule.
+    assert_eq!(
+        snapshot.transition(&zone, 50_000_000_000, true),
+        Some(100_000_000_000)
+    );
+    assert_eq!(
+        snapshot.transition(&zone, 100_000_000_000, true),
+        Some(200_000_000_000)
+    );
+    assert_eq!(snapshot.transition(&zone, 200_000_000_000, true), None);
+    assert_eq!(
+        snapshot.transition(&zone, 250_000_000_000, false),
+        Some(200_000_000_000)
+    );
+    assert_eq!(
+        snapshot.transition(&zone, 200_000_000_000, false),
+        Some(100_000_000_000)
+    );
+    assert_eq!(snapshot.transition(&zone, 100_000_000_000, false), None);
+
+    // Fixed offset zones never have transitions.
+    let fixed = snapshot.resolve("+05:30").unwrap();
+    assert_eq!(snapshot.transition(&fixed, 0, true), None);
+    assert_eq!(snapshot.transition(&fixed, 0, false), None);
+}

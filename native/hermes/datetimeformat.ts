@@ -48,6 +48,8 @@
     assign = Object.assign,
     object = Object,
     string = String,
+    bigInt = BigInt,
+    symbolFor = Symbol.for,
     floor = Math.floor,
     parse = JSON.parse,
     stringify = JSON.stringify,
@@ -897,6 +899,7 @@
     checked(nativeCalendar(name, wrapper))
     invalidateCache()
   }
+  let timeZoneDataGeneration = {}
   function load(kind: number, packs: unknown[]): void {
     for (let index = 0; index < packs.length; index++) {
       const pack = packs[index]
@@ -904,8 +907,52 @@
         throw new BadReceiver('Expected native DateTimeFormat JSON pack')
       checked(nativeLoad(kind, pack))
     }
+    if (kind === 2) timeZoneDataGeneration = {}
     invalidateCache()
   }
+  const TEMPORAL_INSTANT_LIMIT = bigInt('8640000000000000000000')
+  define(
+    methods.formatToParts,
+    symbolFor('@formatjs/intl-datetimeformat/queryTemporalTimeZone'),
+    {
+      value(
+        this: unknown,
+        instant: unknown,
+        direction?: unknown
+      ): bigint | null | undefined {
+        const state = apply(getSlot, slots, [this]) as Slot | undefined
+        if (
+          !state ||
+          typeof instant !== 'bigint' ||
+          instant < -TEMPORAL_INSTANT_LIMIT ||
+          instant > TEMPORAL_INSTANT_LIMIT
+        )
+          return undefined
+        if (
+          direction !== undefined &&
+          direction !== 'next' &&
+          direction !== 'previous'
+        )
+          return undefined
+        const payload =
+          direction === undefined
+            ? '{"op":"temporalTimeZone","instant":"' + string(instant) + '"}'
+            : '{"op":"temporalTimeZone","instant":"' +
+              string(instant) +
+              '","direction":"' +
+              direction +
+              '"}'
+        const raw = decoded(nativeQuery(state.handle, payload))
+        if (raw === null) return null
+        return typeof raw === 'string' ? bigInt(raw) : undefined
+      },
+    }
+  )
+  define(
+    methods.formatToParts,
+    symbolFor('@formatjs/intl-datetimeformat/timeZoneDataGeneration'),
+    {value: () => timeZoneDataGeneration}
+  )
   const instanceNames = [
     'resolvedOptions',
     'formatToParts',
