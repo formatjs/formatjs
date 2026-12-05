@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.2.4](https://github.com/formatjs/formatjs/compare/formatjs_intl_collator_v0.2.3...formatjs_intl_collator_v0.2.4) (2026-12-05)
+
+
+### Performance Improvements
+
+* **intl_datetimeformat:** lazy-decode locale sections and zlib-compress static data ([#8343](https://github.com/formatjs/formatjs/issues/8343)) ([b56e502](https://github.com/formatjs/formatjs/commit/b56e502c8cc3a3e0433b9f74188cab5d448ab986))
+
 ## [0.2.3](https://github.com/formatjs/formatjs/compare/formatjs_intl_collator_v0.2.2...formatjs_intl_collator_v0.2.3) (2026-11-26)
 
 

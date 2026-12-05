@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.8.0](https://github.com/formatjs/formatjs/compare/py_intl@0.7.0...py_intl@0.8.0) (2026-12-05)
+
+
+### Features
+
+* **intl_python:** add intl.utils for currency digits, ISO 4217 minor units, and territory currencies ([#8347](https://github.com/formatjs/formatjs/issues/8347)) ([e919923](https://github.com/formatjs/formatjs/commit/e91992397afc537737f46e716159b356e489ae05))
+
 ## [0.7.0](https://github.com/formatjs/formatjs/compare/py_intl@0.6.1...py_intl@0.7.0) (2026-12-04)
 
 

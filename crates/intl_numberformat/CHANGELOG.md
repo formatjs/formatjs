@@ -1,5 +1,20 @@
 # Changelog
 
+## [0.3.3](https://github.com/formatjs/formatjs/compare/formatjs_intl_numberformat_v0.3.2...formatjs_intl_numberformat_v0.3.3) (2026-12-05)
+
+
+### Performance Improvements
+
+* **intl_hermes:** direct numeric FFI fast paths and prototype formatter caches ([#8341](https://github.com/formatjs/formatjs/issues/8341)) ([5d0b2d4](https://github.com/formatjs/formatjs/commit/5d0b2d48351414ebd4cc84ccb7ac4e1e0b007e90))
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * formatjs_intl_data bumped from 0.2.2 to 0.2.3
+    * formatjs_intl_pluralrules bumped from 0.3.2 to 0.3.3
+
 ## [0.3.2](https://github.com/formatjs/formatjs/compare/formatjs_intl_numberformat_v0.3.1...formatjs_intl_numberformat_v0.3.2) (2026-12-03)
 
 

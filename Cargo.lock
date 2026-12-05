@@ -725,7 +725,7 @@ dependencies = [
 
 [[package]]
 name = "formatjs_intl_collator"
-version = "0.2.3"
+version = "0.2.4"
 dependencies = [
  "formatjs_intl_getcanonicallocales",
  "formatjs_intl_locale",
@@ -737,7 +737,7 @@ dependencies = [
 
 [[package]]
 name = "formatjs_intl_data"
-version = "0.2.2"
+version = "0.2.3"
 dependencies = [
  "ciborium",
  "miniz_oxide",
@@ -746,7 +746,7 @@ dependencies = [
 
 [[package]]
 name = "formatjs_intl_data_build"
-version = "0.2.4"
+version = "0.2.5"
 dependencies = [
  "ciborium",
  "formatjs_intl_data",
@@ -760,7 +760,7 @@ dependencies = [
 
 [[package]]
 name = "formatjs_intl_datetimeformat"
-version = "1.2.1"
+version = "1.2.2"
 dependencies = [
  "formatjs_intl_data",
  "formatjs_intl_getcanonicallocales",
@@ -774,7 +774,7 @@ dependencies = [
 
 [[package]]
 name = "formatjs_intl_datetimeformat_calendars"
-version = "1.0.4"
+version = "1.0.5"
 dependencies = [
  "formatjs_intl_datetimeformat",
  "miniz_oxide",
@@ -784,7 +784,7 @@ dependencies = [
 
 [[package]]
 name = "formatjs_intl_displaynames"
-version = "0.2.4"
+version = "0.2.5"
 dependencies = [
  "formatjs_intl_data",
  "formatjs_intl_getcanonicallocales",
@@ -795,7 +795,7 @@ dependencies = [
 
 [[package]]
 name = "formatjs_intl_durationformat"
-version = "1.1.0"
+version = "1.1.1"
 dependencies = [
  "formatjs_intl_getcanonicallocales",
  "formatjs_intl_listformat",
@@ -815,7 +815,7 @@ dependencies = [
 
 [[package]]
 name = "formatjs_intl_hermes"
-version = "0.5.2"
+version = "0.5.3"
 dependencies = [
  "formatjs_intl_collator",
  "formatjs_intl_datetimeformat",
@@ -834,7 +834,7 @@ dependencies = [
 
 [[package]]
 name = "formatjs_intl_listformat"
-version = "1.0.2"
+version = "1.0.3"
 dependencies = [
  "formatjs_intl_data",
  "formatjs_intl_locale",
@@ -875,7 +875,7 @@ dependencies = [
 
 [[package]]
 name = "formatjs_intl_numberformat"
-version = "0.3.2"
+version = "0.3.3"
 dependencies = [
  "formatjs_intl_data",
  "formatjs_intl_getcanonicallocales",
@@ -889,7 +889,7 @@ dependencies = [
 
 [[package]]
 name = "formatjs_intl_pluralrules"
-version = "0.3.2"
+version = "0.3.3"
 dependencies = [
  "fixed_decimal",
  "formatjs_intl_data",
@@ -902,7 +902,7 @@ dependencies = [
 
 [[package]]
 name = "formatjs_intl_relativetimeformat"
-version = "0.2.4"
+version = "0.2.5"
 dependencies = [
  "formatjs_intl_data",
  "formatjs_intl_getcanonicallocales",
@@ -941,7 +941,7 @@ version = "0.2.0"
 
 [[package]]
 name = "formatjs_temporal"
-version = "2.0.4"
+version = "2.0.5"
 dependencies = [
  "formatjs_intl_datetimeformat_calendars",
  "serde_json",

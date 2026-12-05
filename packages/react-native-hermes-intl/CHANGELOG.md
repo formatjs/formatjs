@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.4.1](https://github.com/formatjs/formatjs/compare/@formatjs/react-native-hermes-intl@0.4.0...@formatjs/react-native-hermes-intl@0.4.1) (2026-12-05)
+
+
+### Bug Fixes
+
+* **intl_hermes:** default SDK cache to user cache directory ([#8339](https://github.com/formatjs/formatjs/issues/8339)) ([6a27b43](https://github.com/formatjs/formatjs/commit/6a27b433f23091150cab5c63916d8233680ca177))
+
+
+### Performance Improvements
+
+* **intl_hermes:** bundle precompiled extensions and document linked binary sizes ([#8342](https://github.com/formatjs/formatjs/issues/8342)) ([5782832](https://github.com/formatjs/formatjs/commit/57828325e389849028b9d93b2a6775e7483fe7a4))
+
 ## [0.4.0](https://github.com/formatjs/formatjs/compare/@formatjs/react-native-hermes-intl@0.3.1...@formatjs/react-native-hermes-intl@0.4.0) (2026-12-03)
 
 

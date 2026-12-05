@@ -1,5 +1,23 @@
 # Changelog
 
+## [1.2.2](https://github.com/formatjs/formatjs/compare/formatjs_intl_datetimeformat_v1.2.1...formatjs_intl_datetimeformat_v1.2.2) (2026-12-05)
+
+
+### Performance Improvements
+
+* **intl_datetimeformat:** eliminate RawLocale double retention and lazy-load calendar providers ([#8340](https://github.com/formatjs/formatjs/issues/8340)) ([d396fe4](https://github.com/formatjs/formatjs/commit/d396fe489644d61f9fc6fe3c2f9d2c4aed8d932e))
+* **intl_datetimeformat:** lazy-decode locale sections and zlib-compress static data ([#8343](https://github.com/formatjs/formatjs/issues/8343)) ([b56e502](https://github.com/formatjs/formatjs/commit/b56e502c8cc3a3e0433b9f74188cab5d448ab986))
+* **intl_hermes:** direct numeric FFI fast paths and prototype formatter caches ([#8341](https://github.com/formatjs/formatjs/issues/8341)) ([5d0b2d4](https://github.com/formatjs/formatjs/commit/5d0b2d48351414ebd4cc84ccb7ac4e1e0b007e90))
+* **intl_hermes:** expose native Temporal time zone query on DateTimeFormat ([#8350](https://github.com/formatjs/formatjs/issues/8350)) ([c33bbb9](https://github.com/formatjs/formatjs/commit/c33bbb9a7b80ca5370ed34947e3cc32c803133ed))
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * formatjs_intl_data bumped from 0.2.2 to 0.2.3
+    * formatjs_intl_numberformat bumped from 0.3.2 to 0.3.3
+
 ## [1.2.1](https://github.com/formatjs/formatjs/compare/formatjs_intl_datetimeformat_v1.2.0...formatjs_intl_datetimeformat_v1.2.1) (2026-12-03)
 
 

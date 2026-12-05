@@ -1,6 +1,6 @@
 {
   "name": "@formatjs/react-native-hermes-temporal",
-  "version": "0.3.0",
+  "version": "0.3.1",
   "description": "Drop-in native Rust-backed Temporal for React Native Hermes",
   "keywords": [
     "ecma262",
@@ -36,7 +36,7 @@
     "src"
   ],
   "formatjs": {
-    "sdkVersion": "2.3.0"
+    "sdkVersion": "2.3.1"
   },
   "codegenConfig": {
     "name": "FormatjsHermesTemporalSpec",
