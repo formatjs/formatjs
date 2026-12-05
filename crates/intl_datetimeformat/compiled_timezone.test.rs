@@ -145,3 +145,73 @@ fn compiled_locale_lazy_timezone_names_and_non_gregory_calendar_format() {
         "expected January in {jp_formatted:?}"
     );
 }
+
+#[test]
+fn compiled_locale_lazy_range_hydration_formats_ranges() {
+    use formatjs_intl_datetimeformat::{
+        DateTimeValue, Runtime,
+        fields::{Components, NumericWidth, Width},
+        registry::ResolutionOptions,
+        selection::Options,
+    };
+
+    let runtime = Runtime::with_compiled_data();
+    let start_ms = 1_705_320_000_000.0; // 2024-01-15T12:00:00Z
+    let end_ms = 1_705_492_800_000.0; // 2024-01-17T12:00:00Z
+
+    // Component skeleton formatRange hydrates ranges lazily on demand.
+    let construction = runtime.begin();
+    let resolution = construction
+        .resolve(&["en-GB".into()], &ResolutionOptions::default())
+        .unwrap();
+    let zone = construction.time_zone(Some("UTC")).unwrap();
+    let config = construction
+        .capture(
+            resolution,
+            Components {
+                year: Some(NumericWidth::Numeric),
+                month: Some(Width::Long),
+                day: Some(NumericWidth::Numeric),
+                ..Components::default()
+            },
+        )
+        .unwrap()
+        .select(&Options::default())
+        .unwrap();
+    let dtf = construction.finish(config, zone);
+    let range = dtf
+        .format_range(
+            &DateTimeValue::Number(start_ms),
+            &DateTimeValue::Number(end_ms),
+        )
+        .unwrap();
+    assert!(range.contains("15"), "expected 15 in {range:?}");
+    assert!(range.contains("17"), "expected 17 in {range:?}");
+
+    // Combined dateStyle + timeStyle formatRange hydrates combined intervals lazily.
+    let construction = runtime.begin();
+    let resolution = construction
+        .resolve(&["en-US".into()], &ResolutionOptions::default())
+        .unwrap();
+    let zone = construction.time_zone(Some("UTC")).unwrap();
+    let config = construction
+        .capture(resolution, Components::default())
+        .unwrap()
+        .select(&Options {
+            date_style: Some("medium".into()),
+            time_style: Some("short".into()),
+            ..Options::default()
+        })
+        .unwrap();
+    let dtf = construction.finish(config, zone);
+    let styled_range = dtf
+        .format_range(
+            &DateTimeValue::Number(start_ms),
+            &DateTimeValue::Number(start_ms + 3_600_000.0),
+        )
+        .unwrap();
+    assert!(
+        styled_range.contains("12:00") && styled_range.contains("1:00"),
+        "expected time range in {styled_range:?}"
+    );
+}

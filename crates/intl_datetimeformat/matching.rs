@@ -2,9 +2,62 @@ use crate::{
     Error,
     data::CalendarLocale,
     fields::{Components, Field, Value, Width, ZoneWidth},
+    locale_patterns::FormatSummary,
     pattern::{self, Format, RangePattern, Source},
 };
 use serde::{Deserialize, Serialize};
+use std::collections::BTreeMap;
+
+#[derive(Debug, Clone)]
+pub(crate) enum RangeSource {
+    Single {
+        skeleton: String,
+        raw_pattern: String,
+        exact: bool,
+    },
+    CombinedStyle {
+        date: Style,
+        time_skeleton: String,
+        time_raw: String,
+        time_exact: bool,
+    },
+    Empty,
+}
+
+trait MatchCandidate: Copy {
+    fn components(self) -> Components;
+    fn pattern_fields(self) -> Components;
+}
+
+impl MatchCandidate for &Format {
+    fn components(self) -> Components {
+        self.components
+    }
+    fn pattern_fields(self) -> Components {
+        self.pattern_fields
+    }
+}
+
+#[derive(Clone, Copy)]
+enum SummaryCandidate<'a> {
+    Indexed(usize, &'a FormatSummary),
+    Supplemental(&'a Format),
+}
+
+impl MatchCandidate for SummaryCandidate<'_> {
+    fn components(self) -> Components {
+        match self {
+            Self::Indexed(_, summary) => summary.components,
+            Self::Supplemental(format) => format.components,
+        }
+    }
+    fn pattern_fields(self) -> Components {
+        match self {
+            Self::Indexed(_, summary) => summary.pattern_fields,
+            Self::Supplemental(format) => format.pattern_fields,
+        }
+    }
+}
 
 // ECMA-402 §11.5.2 steps 10.b.vii.5–9 clamp and score the width delta.
 // https://tc39.es/ecma402/#sec-basicformatmatcher
@@ -94,14 +147,15 @@ pub fn best_fit_score(options: Components, format: Components) -> i32 {
     }
     score
 }
-fn best<'a, I>(
+fn best<T, I>(
     options: Components,
     formats: I,
     score: fn(Components, Components) -> i32,
     best_fit: bool,
-) -> Result<&'a Format, Error>
+) -> Result<T, Error>
 where
-    I: IntoIterator<Item = &'a Format>,
+    T: MatchCandidate,
+    I: IntoIterator<Item = T>,
     I::IntoIter: Clone,
 {
     let formats = formats.into_iter();
@@ -113,34 +167,31 @@ where
     let select_hour_cycle = options.hour.is_some()
         && options.hour12.is_some()
         && formats.clone().any(|format| {
-            format.pattern_fields.hour.is_some() && hour_cycle_matches(format.pattern_fields)
+            let pattern_fields = format.pattern_fields();
+            pattern_fields.hour.is_some() && hour_cycle_matches(pattern_fields)
         });
     // ECMA-402 §11.5.2 steps 8–10 initialize scores and visit formats in order.
     // https://tc39.es/ecma402/#sec-basicformatmatcher
-    let mut best = None;
+    let mut best: Option<T> = None;
     let mut best_score = i32::MIN;
     for format in formats {
-        if select_hour_cycle
-            && format.pattern_fields.hour.is_some()
-            && !hour_cycle_matches(format.pattern_fields)
+        let pattern_fields = format.pattern_fields();
+        if select_hour_cycle && pattern_fields.hour.is_some() && !hour_cycle_matches(pattern_fields)
         {
             continue;
         }
+        let components = format.components();
         // ECMA-402 §11.5.2 step 10.b.iii reads the format record's actual widths.
         // https://tc39.es/ecma402/#sec-basicformatmatcher
-        let fields = if best_fit {
-            format.components
-        } else {
-            format.pattern_fields
-        };
+        let fields = if best_fit { components } else { pattern_fields };
         // Step 10.c keeps the first format on a tie. Best fit can prefer a month width.
         let score = score(options, fields);
         if score > best_score
             || (best_fit
                 && score == best_score
                 && options.month.is_some()
-                && format.components.month == options.month
-                && best.is_some_and(|best: &Format| best.components.month != options.month))
+                && components.month == options.month
+                && best.is_some_and(|best| best.components().month != options.month))
         {
             best = Some(format);
             best_score = score;
@@ -245,97 +296,6 @@ pub struct StyleData {
     pub range_connector: Styles<String>,
 }
 
-// LDML combines missing skeleton fields with a locale connector. A zone can
-// supply the time side without introducing clock fields.
-// https://unicode.org/reports/tr35/tr35-dates.html#Missing_Skeleton_Fields
-// https://github.com/formatjs/formatjs/issues/8039
-fn date_with_time_zone(
-    options: Components,
-    formats: &[Format],
-    calendar: &CalendarLocale,
-    best_fit: bool,
-) -> Result<Option<Format>, Error> {
-    let Some(zone) = options.time_zone_name else {
-        return Ok(None);
-    };
-    let has_clock = |fields: Components| {
-        fields.hour.is_some()
-            || fields.minute.is_some()
-            || fields.second.is_some()
-            || fields.day_period.is_some()
-            || fields.fractional_second_digits.is_some()
-    };
-    if has_clock(options) {
-        return Ok(None);
-    }
-    let dates = formats
-        .iter()
-        .filter(|f| !has_clock(f.components) && f.components.time_zone_name.is_none());
-    let score = if best_fit {
-        best_fit_score
-    } else {
-        basic_score
-    };
-    let Ok(selected) = best(options, dates, score, best_fit) else {
-        return Ok(None);
-    };
-    let mut format = if best_fit {
-        adjust_best_fit(options, selected)?
-    } else {
-        with_pattern_fields(selected)
-    };
-    let style = match format.components.month {
-        Some(Width::Long) if format.components.weekday.is_some() => Style::Full,
-        Some(Width::Long) => Style::Long,
-        Some(Width::Short) => Style::Medium,
-        _ => Style::Short,
-    };
-    format.pattern = calendar
-        .styles()?
-        .connector
-        .get(style)
-        .replacen("{0}", "{timeZoneName}", 1)
-        .replacen("{1}", &format.pattern, 1);
-    format.pattern12 = format.pattern.clone();
-    format.components.time_zone_name = Some(zone);
-    format.fields_mask |= Field::TimeZoneName.bit();
-    // The synthesized pattern uses the widths already selected for the date.
-    // https://tc39.es/ecma402/#sec-bestfitformatmatcher
-    format.pattern_fields = format.components;
-    format.pattern_fields_mask = format.fields_mask;
-    // Date-only interval records do not include the zone.
-    format.range_patterns.clear();
-    format.range_patterns12.clear();
-    Ok(Some(format))
-}
-
-pub(crate) fn match_components(
-    options: Components,
-    formats: &[Format],
-    calendar: &CalendarLocale,
-    best_fit: bool,
-) -> Result<Format, Error> {
-    let Some(supplemental) = date_with_time_zone(options, formats, calendar, best_fit)? else {
-        return if best_fit {
-            self::best_fit(options, formats)
-        } else {
-            basic(options, formats)
-        };
-    };
-    // ECMA-402 §11.5.2 step 10.c keeps the first format on a tie.
-    // https://tc39.es/ecma402/#sec-basicformatmatcher
-    let candidates = formats.iter().chain(std::iter::once(&supplemental));
-    if best_fit {
-        adjust_best_fit(options, best(options, candidates, best_fit_score, true)?)
-    } else {
-        Ok(with_pattern_fields(best(
-            options,
-            candidates,
-            basic_score,
-            false,
-        )?))
-    }
-}
 // ECMA-402 §11.5.1. https://tc39.es/ecma402/#sec-date-time-style-format
 pub fn style(
     date: Option<Style>,
@@ -401,75 +361,356 @@ pub fn style(
             // https://tc39.es/ecma402/#sec-datetimeformat-date-range-record
             // https://tc39.es/ecma402/#sec-datetimeformat-time-range-record
             // https://tc39.es/ecma402/#sec-datetimeformat-style-range-record
-            let combine = |ranges: std::collections::BTreeMap<String, RangePattern>,
-                           time_pattern: &str| {
-                ranges
-                    .into_iter()
-                    .filter(|(field, _)| {
-                        !matches!(field.as_str(), "era" | "year" | "month" | "day")
-                    })
-                    .map(|(field, mut range)| {
-                        if field == "default" {
-                            let endpoint = data
-                                .connector
-                                .get(date)
-                                .replace("{0}", time_pattern)
-                                .replace("{1}", &range_date.pattern);
-                            if let Some(parts) =
-                                pattern::expand_fallback(&range.pattern_parts, &endpoint)
-                            {
-                                range.pattern_parts = parts;
-                            }
-                        } else {
-                            let reversed = range
-                                .pattern_parts
-                                .iter()
-                                .find(|part| part.source != Source::Shared)
-                                .is_some_and(|part| part.source == Source::EndRange);
-                            let time_pattern = range
-                                .pattern_parts
-                                .iter()
-                                .map(|part| part.pattern.as_str())
-                                .collect::<String>();
-                            let combined = data
-                                .range_connector
-                                .get(date)
-                                .replacen("{0}", &time_pattern, 1)
-                                .replacen("{1}", &range_date.pattern, 1);
-                            range.pattern_parts = pattern::split_range(&combined);
-                            if reversed {
-                                for part in &mut range.pattern_parts {
-                                    part.source = match part.source {
-                                        Source::StartRange => Source::EndRange,
-                                        Source::EndRange => Source::StartRange,
-                                        Source::Shared => Source::Shared,
-                                    };
-                                }
-                            }
-                        }
-                        for date_field in Field::ALL {
-                            if range.components.get(date_field).is_none() {
-                                range.components.set_from(date_field, range_date.components);
-                            }
-                        }
-                        range.components.month_standalone = range
-                            .components
-                            .month_standalone
-                            .or(range_date.components.month_standalone);
-                        range.components.weekday_standalone = range
-                            .components
-                            .weekday_standalone
-                            .or(range_date.components.weekday_standalone);
-                        (field, range)
-                    })
-                    .collect()
-            };
-            result.range_patterns = combine(time.range_patterns, &time.pattern);
-            result.range_patterns12 = combine(time.range_patterns12, &time.pattern12);
+            result.range_patterns =
+                combine_style_ranges(data, date, &range_date, time.range_patterns, &time.pattern);
+            result.range_patterns12 = combine_style_ranges(
+                data,
+                date,
+                &range_date,
+                time.range_patterns12,
+                &time.pattern12,
+            );
             Ok(result)
         }
         (Some(date), None) => Ok(data.date.get(date).clone()),
         (None, Some(time)) => Ok(time),
         _ => Err(Error::MissingFormats),
+    }
+}
+
+fn combine_style_ranges(
+    data: &StyleData,
+    date: Style,
+    range_date: &Format,
+    ranges: BTreeMap<String, RangePattern>,
+    time_pattern: &str,
+) -> BTreeMap<String, RangePattern> {
+    ranges
+        .into_iter()
+        .filter(|(field, _)| !matches!(field.as_str(), "era" | "year" | "month" | "day"))
+        .map(|(field, mut range)| {
+            if field == "default" {
+                let endpoint = data
+                    .connector
+                    .get(date)
+                    .replace("{0}", time_pattern)
+                    .replace("{1}", &range_date.pattern);
+                if let Some(parts) = pattern::expand_fallback(&range.pattern_parts, &endpoint) {
+                    range.pattern_parts = parts;
+                }
+            } else {
+                let reversed = range
+                    .pattern_parts
+                    .iter()
+                    .find(|part| part.source != Source::Shared)
+                    .is_some_and(|part| part.source == Source::EndRange);
+                let time_pattern = range
+                    .pattern_parts
+                    .iter()
+                    .map(|part| part.pattern.as_str())
+                    .collect::<String>();
+                let combined = data
+                    .range_connector
+                    .get(date)
+                    .replacen("{0}", &time_pattern, 1)
+                    .replacen("{1}", &range_date.pattern, 1);
+                range.pattern_parts = pattern::split_range(&combined);
+                if reversed {
+                    for part in &mut range.pattern_parts {
+                        part.source = match part.source {
+                            Source::StartRange => Source::EndRange,
+                            Source::EndRange => Source::StartRange,
+                            Source::Shared => Source::Shared,
+                        };
+                    }
+                }
+            }
+            for date_field in Field::ALL {
+                if range.components.get(date_field).is_none() {
+                    range.components.set_from(date_field, range_date.components);
+                }
+            }
+            range.components.month_standalone = range
+                .components
+                .month_standalone
+                .or(range_date.components.month_standalone);
+            range.components.weekday_standalone = range
+                .components
+                .weekday_standalone
+                .or(range_date.components.weekday_standalone);
+            (field, range)
+        })
+        .collect()
+}
+
+fn date_with_time_zone_calendar(
+    options: Components,
+    summaries: &[FormatSummary],
+    calendar: &CalendarLocale,
+    best_fit: bool,
+) -> Result<Option<Format>, Error> {
+    let Some(zone) = options.time_zone_name else {
+        return Ok(None);
+    };
+    let has_clock = |fields: Components| {
+        fields.hour.is_some()
+            || fields.minute.is_some()
+            || fields.second.is_some()
+            || fields.day_period.is_some()
+            || fields.fractional_second_digits.is_some()
+    };
+    if has_clock(options) {
+        return Ok(None);
+    }
+    let dates = summaries
+        .iter()
+        .enumerate()
+        .filter(|(_, f)| !has_clock(f.components) && f.components.time_zone_name.is_none())
+        .map(|(index, summary)| SummaryCandidate::Indexed(index, summary));
+    let score = if best_fit {
+        best_fit_score
+    } else {
+        basic_score
+    };
+    let Ok(SummaryCandidate::Indexed(index, _)) = best(options, dates, score, best_fit) else {
+        return Ok(None);
+    };
+    let selected = calendar.parse_format_single(index)?;
+    let mut format = if best_fit {
+        adjust_best_fit(options, &selected)?
+    } else {
+        with_pattern_fields(&selected)
+    };
+    let style = match format.components.month {
+        Some(Width::Long) if format.components.weekday.is_some() => Style::Full,
+        Some(Width::Long) => Style::Long,
+        Some(Width::Short) => Style::Medium,
+        _ => Style::Short,
+    };
+    format.pattern = calendar
+        .styles_single()?
+        .connector
+        .get(style)
+        .replacen("{0}", "{timeZoneName}", 1)
+        .replacen("{1}", &format.pattern, 1);
+    format.pattern12 = format.pattern.clone();
+    format.components.time_zone_name = Some(zone);
+    format.fields_mask |= Field::TimeZoneName.bit();
+    format.pattern_fields = format.components;
+    format.pattern_fields_mask = format.fields_mask;
+    format.range_patterns.clear();
+    format.range_patterns12.clear();
+    Ok(Some(format))
+}
+
+pub(crate) fn match_calendar(
+    options: Components,
+    calendar: &CalendarLocale,
+    best_fit: bool,
+) -> Result<(Format, RangeSource), Error> {
+    let summaries = calendar.format_summaries()?;
+    let supplemental = date_with_time_zone_calendar(options, summaries, calendar, best_fit)?;
+    let score = if best_fit {
+        best_fit_score
+    } else {
+        basic_score
+    };
+    let base = summaries
+        .iter()
+        .enumerate()
+        .map(|(index, summary)| SummaryCandidate::Indexed(index, summary));
+    let winner = if let Some(ref supp) = supplemental {
+        best(
+            options,
+            base.chain(std::iter::once(SummaryCandidate::Supplemental(supp))),
+            score,
+            best_fit,
+        )?
+    } else {
+        best(options, base, score, best_fit)?
+    };
+    match winner {
+        SummaryCandidate::Indexed(index, _) => {
+            let selected = calendar.parse_format_single(index)?;
+            let range_source = RangeSource::Single {
+                skeleton: selected.skeleton.clone(),
+                raw_pattern: selected.raw_pattern.clone(),
+                exact: true,
+            };
+            let format = if best_fit {
+                adjust_best_fit(options, &selected)?
+            } else {
+                with_pattern_fields(&selected)
+            };
+            Ok((format, range_source))
+        }
+        SummaryCandidate::Supplemental(supp) => {
+            let format = if best_fit {
+                adjust_best_fit(options, supp)?
+            } else {
+                with_pattern_fields(supp)
+            };
+            Ok((format, RangeSource::Empty))
+        }
+    }
+}
+
+pub(crate) fn style_calendar(
+    date: Option<Style>,
+    time: Option<Style>,
+    calendar: &CalendarLocale,
+    hour12: Option<bool>,
+) -> Result<(Format, RangeSource), Error> {
+    let data = calendar.styles_single()?;
+    let time_selected = time
+        .map(|style| -> Result<(Format, bool), Error> {
+            let format = data.time.get(style);
+            if hour12.is_none()
+                || (hour12 == Some(true)) == (format.components.hour12 == Some(true))
+            {
+                Ok((format.clone(), false))
+            } else {
+                let mut options = format.components;
+                options.hour12 = hour12;
+                let summaries = calendar.format_summaries()?;
+                let winner = best(
+                    options,
+                    summaries
+                        .iter()
+                        .enumerate()
+                        .map(|(index, summary)| SummaryCandidate::Indexed(index, summary)),
+                    best_fit_score,
+                    true,
+                )?;
+                let SummaryCandidate::Indexed(index, _) = winner else {
+                    return Err(Error::MissingFormats);
+                };
+                let selected = calendar.parse_format_single(index)?;
+                Ok((adjust_best_fit(options, &selected)?, true))
+            }
+        })
+        .transpose()?;
+    match (date, time_selected) {
+        (Some(date), Some((time, time_exact))) => {
+            let mut result = data.date.get(date).clone();
+            for field in Field::ALL {
+                if time.fields_mask & field.bit() != 0 {
+                    result.components.set_from(field, time.components);
+                }
+            }
+            if time.components.hour12.is_some() {
+                result.components.hour12 = time.components.hour12;
+            }
+            result.fields_mask |= time.fields_mask;
+            result.raw_pattern = time.raw_pattern.clone();
+            result.skeleton = time.skeleton.clone();
+            result.pattern_fields = time.pattern_fields;
+            result.pattern_fields_mask = time.pattern_fields_mask;
+            result.pattern = data
+                .connector
+                .get(date)
+                .replacen("{0}", &time.pattern, 1)
+                .replacen("{1}", &data.date.get(date).pattern, 1);
+            result.pattern12 = data
+                .connector
+                .get(date)
+                .replacen("{0}", &time.pattern12, 1)
+                .replacen("{1}", &data.date.get(date).pattern, 1);
+            let range_source = RangeSource::CombinedStyle {
+                date,
+                time_skeleton: time.skeleton,
+                time_raw: time.raw_pattern,
+                time_exact,
+            };
+            Ok((result, range_source))
+        }
+        (Some(date), None) => {
+            let format = data.date.get(date).clone();
+            let range_source = RangeSource::Single {
+                skeleton: format.skeleton.clone(),
+                raw_pattern: format.raw_pattern.clone(),
+                exact: false,
+            };
+            Ok((format, range_source))
+        }
+        (None, Some((time, time_exact))) => {
+            let range_source = RangeSource::Single {
+                skeleton: time.skeleton.clone(),
+                raw_pattern: time.raw_pattern.clone(),
+                exact: time_exact,
+            };
+            Ok((time, range_source))
+        }
+        _ => Err(Error::MissingFormats),
+    }
+}
+
+impl RangeSource {
+    pub(crate) fn hydrate(
+        &self,
+        calendar: &CalendarLocale,
+    ) -> Result<
+        (
+            BTreeMap<String, RangePattern>,
+            BTreeMap<String, RangePattern>,
+        ),
+        Error,
+    > {
+        match self {
+            Self::Empty => Ok((BTreeMap::new(), BTreeMap::new())),
+            Self::Single {
+                skeleton,
+                raw_pattern,
+                exact,
+            } => {
+                let format = if *exact {
+                    calendar.parse_format_with_ranges(skeleton, raw_pattern)?
+                } else {
+                    calendar.parse_style_with_ranges(skeleton, raw_pattern)?
+                };
+                Ok((format.range_patterns, format.range_patterns12))
+            }
+            Self::CombinedStyle {
+                date,
+                time_skeleton,
+                time_raw,
+                time_exact,
+            } => {
+                let data = calendar.styles_single()?;
+                let time = if *time_exact {
+                    calendar.parse_format_with_ranges(time_skeleton, time_raw)?
+                } else {
+                    calendar.parse_style_with_ranges(time_skeleton, time_raw)?
+                };
+                let date_format = data.date.get(*date);
+                let mut range_date = date_format.clone();
+                if *date == Style::Medium
+                    && date_format
+                        .components
+                        .month
+                        .map(Value::Width)
+                        .is_some_and(Value::numeric)
+                {
+                    if let Some(format) = calendar.find_skeleton_single("yMd")? {
+                        range_date.pattern = format.pattern;
+                    }
+                }
+                let ranges = combine_style_ranges(
+                    data,
+                    *date,
+                    &range_date,
+                    time.range_patterns,
+                    &time.pattern,
+                );
+                let ranges12 = combine_style_ranges(
+                    data,
+                    *date,
+                    &range_date,
+                    time.range_patterns12,
+                    &time.pattern12,
+                );
+                Ok((ranges, ranges12))
+            }
+        }
     }
 }
