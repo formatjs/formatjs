@@ -135,16 +135,17 @@ musl), and Windows x64.
 
 ## Options
 
-| Option                     | Type         | Default                         | Description                             |
-| -------------------------- | ------------ | ------------------------------- | --------------------------------------- |
-| `idInterpolationPattern`   | `string`     | `[sha512:contenthash:base64:6]` | Pattern for generating message IDs      |
-| `overrideIdFn`             | `function`   | —                               | Custom function to generate message IDs |
-| `removeDefaultMessage`     | `boolean`    | `false`                         | Remove `defaultMessage` from output     |
-| `additionalComponentNames` | `string[]`   | `[]`                            | Extra JSX component names to process    |
-| `additionalFunctionNames`  | `string[]`   | `[]`                            | Extra function names to process         |
-| `ast`                      | `boolean`    | `false`                         | Pre-parse `defaultMessage` into AST     |
-| `preserveWhitespace`       | `boolean`    | `false`                         | Keep original whitespace in messages    |
-| `filter`                   | `HookFilter` | JS/TS outside `node_modules`    | Filter modules before transformation    |
+| Option                     | Type         | Default                         | Description                                                |
+| -------------------------- | ------------ | ------------------------------- | ---------------------------------------------------------- |
+| `idInterpolationPattern`   | `string`     | `[sha512:contenthash:base64:6]` | Pattern for generating message IDs                         |
+| `overrideIdFn`             | `function`   | —                               | Custom function to generate message IDs                    |
+| `removeDefaultMessage`     | `boolean`    | `false`                         | Remove `defaultMessage` from output                        |
+| `additionalComponentNames` | `string[]`   | `[]`                            | Extra JSX component names to process                       |
+| `additionalFunctionNames`  | `string[]`   | `[]`                            | Extra function names to process                            |
+| `ast`                      | `boolean`    | `false`                         | Pre-parse `defaultMessage` into AST                        |
+| `preserveWhitespace`       | `boolean`    | `false`                         | Keep original whitespace in messages                       |
+| `flatten`                  | `boolean`    | `false`                         | Hoist selectors and flatten sentences before ID generation |
+| `filter`                   | `HookFilter` | JS/TS outside `node_modules`    | Filter modules before transformation                       |
 
 ### Transform Hook Filters
 

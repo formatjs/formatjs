@@ -252,3 +252,7 @@ Pre-parse `defaultMessage` into AST for faster runtime perf. This flag doesn't d
 ### **`preserveWhitespace`**
 
 When set to true, message trimming is disabled.
+
+### **`flatten`**
+
+Whether to hoist selectors & flatten sentences as much as possible before ID generation. Defaults to `false` to match `formatjs extract`, `babel-plugin-formatjs`, and `@formatjs/ts-transformer`. Set `flatten: true` when using `formatjs extract --flatten` so generated IDs stay identical.

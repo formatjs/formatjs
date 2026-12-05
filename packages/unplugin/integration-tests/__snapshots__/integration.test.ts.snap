@@ -6,8 +6,8 @@ function defineMessage(msg2) {
   return msg2;
 }
 var msg = defineMessage({
-  id: "jWws65",
-  defaultMessage: [{ "type": 6, "value": "count", "options": { "one": { "value": [{ "type": 0, "value": "You have " }, { "type": 7 }, { "type": 0, "value": " item" }] }, "other": { "value": [{ "type": 0, "value": "You have " }, { "type": 7 }, { "type": 0, "value": " items" }] } }, "offset": 0, "pluralType": "cardinal" }]
+  id: "yVWDDe",
+  defaultMessage: [{ "type": 0, "value": "You have " }, { "type": 6, "value": "count", "options": { "one": { "value": [{ "type": 7 }, { "type": 0, "value": " item" }] }, "other": { "value": [{ "type": 7 }, { "type": 0, "value": " items" }] } }, "offset": 0, "pluralType": "cardinal" }]
 });
 export {
   msg
@@ -127,8 +127,8 @@ exports[`@formatjs/unplugin — rollup > ast option pre-parses defaultMessage 1`
   return msg
 }
 
-const msg = defineMessage({id: "jWws65", 
-  defaultMessage: [{"type":6,"value":"count","options":{"one":{"value":[{"type":0,"value":"You have "},{"type":7},{"type":0,"value":" item"}]},"other":{"value":[{"type":0,"value":"You have "},{"type":7},{"type":0,"value":" items"}]}},"offset":0,"pluralType":"cardinal"}],
+const msg = defineMessage({id: "yVWDDe", 
+  defaultMessage: [{"type":0,"value":"You have "},{"type":6,"value":"count","options":{"one":{"value":[{"type":7},{"type":0,"value":" item"}]},"other":{"value":[{"type":7},{"type":0,"value":" items"}]}},"offset":0,"pluralType":"cardinal"}],
 });
 
 export { msg };
@@ -254,8 +254,8 @@ function defineMessage(msg) {
   return msg
 }
 
-const msg = defineMessage({id: "jWws65", 
-  defaultMessage: [{"type":6,"value":"count","options":{"one":{"value":[{"type":0,"value":"You have "},{"type":7},{"type":0,"value":" item"}]},"other":{"value":[{"type":0,"value":"You have "},{"type":7},{"type":0,"value":" items"}]}},"offset":0,"pluralType":"cardinal"}],
+const msg = defineMessage({id: "yVWDDe", 
+  defaultMessage: [{"type":0,"value":"You have "},{"type":6,"value":"count","options":{"one":{"value":[{"type":7},{"type":0,"value":" item"}]},"other":{"value":[{"type":7},{"type":0,"value":" items"}]}},"offset":0,"pluralType":"cardinal"}],
 })
 
 __webpack_require__.d(__webpack_exports__, {
@@ -585,33 +585,22 @@ function defineMessage(msg) {
 	return msg;
 }
 var msg = defineMessage({
-	id: "jWws65",
+	id: "yVWDDe",
 	defaultMessage: [{
+		"type": 0,
+		"value": "You have "
+	}, {
 		"type": 6,
 		"value": "count",
 		"options": {
-			"one": { "value": [
-				{
-					"type": 0,
-					"value": "You have "
-				},
-				{ "type": 7 },
-				{
-					"type": 0,
-					"value": " item"
-				}
-			] },
-			"other": { "value": [
-				{
-					"type": 0,
-					"value": "You have "
-				},
-				{ "type": 7 },
-				{
-					"type": 0,
-					"value": " items"
-				}
-			] }
+			"one": { "value": [{ "type": 7 }, {
+				"type": 0,
+				"value": " item"
+			}] },
+			"other": { "value": [{ "type": 7 }, {
+				"type": 0,
+				"value": " items"
+			}] }
 		},
 		"offset": 0,
 		"pluralType": "cardinal"
@@ -707,8 +696,8 @@ exports[`@formatjs/unplugin — webpack > ast option pre-parses defaultMessage 1
   return msg
 }
 
-const msg = defineMessage({id: "jWws65", 
-  defaultMessage: [{"type":6,"value":"count","options":{"one":{"value":[{"type":0,"value":"You have "},{"type":7},{"type":0,"value":" item"}]},"other":{"value":[{"type":0,"value":"You have "},{"type":7},{"type":0,"value":" items"}]}},"offset":0,"pluralType":"cardinal"}],
+const msg = defineMessage({id: "yVWDDe", 
+  defaultMessage: [{"type":0,"value":"You have "},{"type":6,"value":"count","options":{"one":{"value":[{"type":7},{"type":0,"value":" item"}]},"other":{"value":[{"type":7},{"type":0,"value":" items"}]}},"offset":0,"pluralType":"cardinal"}],
 })
 
 export { msg };

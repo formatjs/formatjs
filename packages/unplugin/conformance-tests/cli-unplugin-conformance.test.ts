@@ -1,9 +1,9 @@
 /**
  * Conformance tests: formatjs_cli extract vs @formatjs/unplugin transform
  *
- * Verifies that the unplugin (with its default options: flatten=true,
- * idInterpolationPattern='[sha512:contenthash:base64:6]') generates the same
- * message IDs as `formatjs_cli extract --flatten`.
+ * Verifies that the unplugin generates the same message IDs as `formatjs_cli extract`
+ * both with default options (`flatten=false`) and with flattening enabled
+ * (`flatten=true` vs `formatjs_cli extract --flatten`).
  *
  * This ensures that messages extracted at build time by the CLI and messages
  * transformed at bundle time by the Vite/Rollup/esbuild plugin share identical
@@ -49,8 +49,9 @@ describe('formatjs_cli vs @formatjs/unplugin conformance', () => {
   })
 
   /**
-   * Assert that `formatjs_cli extract --flatten` and the unplugin transform
-   * (default options: flatten=true) produce identical IDs for the given code.
+   * Assert that `formatjs_cli extract` and the unplugin transform produce
+   * identical IDs for the given code under both default (`flatten=false`) and
+   * flattened (`flatten=true` / `--flatten`) modes.
    */
   async function assertConformance(
     code: string,
@@ -60,27 +61,34 @@ describe('formatjs_cli vs @formatjs/unplugin conformance', () => {
     const tempFile = join(ARTIFACT_PATH, filename)
     writeFileSync(tempFile, code)
 
-    // CLI: --flatten matches the plugin's default flatten=true
-    const {stdout} = await execFile(RUST_BIN_PATH!, [
-      'extract',
-      '--flatten',
-      ...additionalFunctionNames.flatMap(name => [
-        '--additional-function-names',
-        name,
-      ]),
-      tempFile,
-    ])
-    const cliOutput: Record<string, {defaultMessage: string}> =
-      JSON.parse(stdout)
-    const cliIds = Object.keys(cliOutput).sort()
+    for (const flatten of [false, true]) {
+      const cliArgs = [
+        'extract',
+        ...(flatten ? ['--flatten'] : []),
+        ...additionalFunctionNames.flatMap(name => [
+          '--additional-function-names',
+          name,
+        ]),
+        tempFile,
+      ]
+      const {stdout} = await execFile(RUST_BIN_PATH!, cliArgs)
+      const cliOutput: Record<string, {defaultMessage: string}> =
+        JSON.parse(stdout)
+      const cliIds = Object.keys(cliOutput).sort()
 
-    // Plugin: default options (flatten=true, idInterpolationPattern=[sha512:contenthash:base64:6])
-    const result = transform(code, tempFile, {additionalFunctionNames})
-    expect(result, 'unplugin should transform the code').toBeDefined()
-    const pluginIds = extractPluginIds(result!.code)
+      const result = transform(
+        code,
+        tempFile,
+        flatten
+          ? {additionalFunctionNames, flatten: true}
+          : {additionalFunctionNames}
+      )
+      expect(result, 'unplugin should transform the code').toBeDefined()
+      const pluginIds = extractPluginIds(result!.code)
 
-    expect(cliIds.length).toBeGreaterThan(0)
-    expect(pluginIds).toEqual(cliIds)
+      expect(cliIds.length).toBeGreaterThan(0)
+      expect(pluginIds).toEqual(cliIds)
+    }
   }
 
   test('escape spellings produce the same IDs in TS and Rust', async () => {
@@ -195,6 +203,13 @@ describe('formatjs_cli vs @formatjs/unplugin conformance', () => {
     await assertConformance(
       `<FormattedMessage defaultMessage="Are you sure you want to delete {count,plural,one {this template} other {these # templates}}?" />`,
       'plural-sentence.tsx'
+    )
+  })
+
+  test('plural with number skeleton matches CLI with and without flatten (GH #8357)', async () => {
+    await assertConformance(
+      `<FormattedMessage description="profile.postsCount" defaultMessage="{val, number, ::compact-short group-on-aligned} {val, plural, one {post} other {posts}}" />`,
+      'plural-number-skeleton.tsx'
     )
   })
 
