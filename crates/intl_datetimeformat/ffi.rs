@@ -4,10 +4,12 @@ use crate::{
     DateTimeFormat, Error, Runtime,
     calendar::{CalendarFields, CalendarProvider},
     data::LocaleData,
-    fields::Components,
+    fields::{Components, FractionalDigits, NumericWidth, TextWidth, Width, ZoneWidth},
     instance::Construction,
+    pattern::Source,
     registry::{Resolution, ResolutionOptions},
-    selection::{Options, Snapshot},
+    render::{Part, PartKind},
+    selection::{DateLocaleMode, Options, Snapshot},
     timezone::TimeZone,
 };
 use serde::{Deserialize, Serialize};
@@ -55,6 +57,68 @@ enum Phase {
 pub struct DateTimeBytes {
     pub data: *mut u8,
     pub len: usize,
+}
+#[repr(C)]
+#[derive(Clone, Copy)]
+pub struct DateTimeSlice {
+    pub data: *const u8,
+    pub len: usize,
+}
+#[repr(C)]
+#[derive(Clone, Copy)]
+pub struct DateTimeResolveOptions {
+    /// 0 = best fit (default), 1 = lookup
+    pub locale_matcher: u8,
+    /// 0 = unset, 1 = false, 2 = true
+    pub hour12: u8,
+    /// 0 = unset, 1 = h11, 2 = h12, 3 = h23, 4 = h24
+    pub hour_cycle: u8,
+    /// Non-zero when locales were already canonicalized by JS.
+    pub already_canonical: u8,
+    /// Empty slice means unset.
+    pub calendar: DateTimeSlice,
+    /// Empty slice means unset.
+    pub numbering_system: DateTimeSlice,
+}
+#[repr(C)]
+#[derive(Clone, Copy)]
+pub struct DateTimeComponents {
+    /// 0 = unset, 1 = narrow, 2 = short, 3 = long
+    pub weekday: u8,
+    /// 0 = unset, 1 = narrow, 2 = short, 3 = long
+    pub era: u8,
+    /// 0 = unset, 1 = 2-digit, 2 = numeric
+    pub year: u8,
+    /// 0 = unset, 1 = 2-digit, 2 = numeric, 3 = narrow, 4 = short, 5 = long
+    pub month: u8,
+    /// 0 = unset, 1 = 2-digit, 2 = numeric
+    pub day: u8,
+    /// 0 = unset, 1 = narrow, 2 = short, 3 = long
+    pub day_period: u8,
+    /// 0 = unset, 1 = 2-digit, 2 = numeric
+    pub hour: u8,
+    /// 0 = unset, 1 = 2-digit, 2 = numeric
+    pub minute: u8,
+    /// 0 = unset, 1 = 2-digit, 2 = numeric
+    pub second: u8,
+    /// 0 = unset, 1..=3 = fractionalSecondDigits
+    pub fractional_second_digits: u8,
+    /// 0 = unset, 1 = long, 2 = short, 3 = longOffset, 4 = shortOffset, 5 = longGeneric, 6 = shortGeneric
+    pub time_zone_name: u8,
+}
+#[repr(C)]
+#[derive(Clone, Copy)]
+pub struct DateTimeCreateOptions {
+    /// 0 = best fit (default), 1 = basic
+    pub format_matcher: u8,
+    /// 0 = unset, 1 = full, 2 = long, 3 = medium, 4 = short
+    pub date_style: u8,
+    /// 0 = unset, 1 = full, 2 = long, 3 = medium, 4 = short
+    pub time_style: u8,
+    /// 0 = false, non-zero = true
+    pub zoned_locale: u8,
+    /// 0 = unset, 1 = all, 2 = date, 3 = time
+    pub date_locale: u8,
 }
 impl DateTimeBytes {
     const EMPTY: Self = Self {
@@ -690,6 +754,530 @@ pub unsafe extern "C" fn formatjs_datetime_format_number(
             .map_err(status)?;
         unsafe {
             output(formatted.into_bytes(), out);
+        }
+        Ok(())
+    })
+}
+
+unsafe fn optional_slice(value: DateTimeSlice) -> Result<Option<String>, i32> {
+    if value.len == 0 {
+        return Ok(None);
+    }
+    Ok(Some(unsafe { input(value.data, value.len)? }.to_owned()))
+}
+
+unsafe fn read_locales(
+    locales: *const DateTimeSlice,
+    locales_len: usize,
+) -> Result<Vec<String>, i32> {
+    if locales_len == 0 {
+        return Ok(Vec::new());
+    }
+    if locales.is_null() || locales_len > isize::MAX as usize / std::mem::size_of::<DateTimeSlice>()
+    {
+        return Err(2);
+    }
+    let items = unsafe { slice::from_raw_parts(locales, locales_len) };
+    let mut out = Vec::with_capacity(locales_len);
+    for item in items {
+        out.push(unsafe { input(item.data, item.len)? }.to_owned());
+    }
+    Ok(out)
+}
+
+fn decode_text_width(code: u8) -> Result<Option<TextWidth>, i32> {
+    match code {
+        0 => Ok(None),
+        1 => Ok(Some(TextWidth::Narrow)),
+        2 => Ok(Some(TextWidth::Short)),
+        3 => Ok(Some(TextWidth::Long)),
+        _ => Err(1),
+    }
+}
+
+fn decode_numeric_width(code: u8) -> Result<Option<NumericWidth>, i32> {
+    match code {
+        0 => Ok(None),
+        1 => Ok(Some(NumericWidth::TwoDigit)),
+        2 => Ok(Some(NumericWidth::Numeric)),
+        _ => Err(1),
+    }
+}
+
+fn decode_month_width(code: u8) -> Result<Option<Width>, i32> {
+    match code {
+        0 => Ok(None),
+        1 => Ok(Some(Width::TwoDigit)),
+        2 => Ok(Some(Width::Numeric)),
+        3 => Ok(Some(Width::Narrow)),
+        4 => Ok(Some(Width::Short)),
+        5 => Ok(Some(Width::Long)),
+        _ => Err(1),
+    }
+}
+
+fn decode_zone_width(code: u8) -> Result<Option<ZoneWidth>, i32> {
+    match code {
+        0 => Ok(None),
+        1 => Ok(Some(ZoneWidth::Long)),
+        2 => Ok(Some(ZoneWidth::Short)),
+        3 => Ok(Some(ZoneWidth::LongOffset)),
+        4 => Ok(Some(ZoneWidth::ShortOffset)),
+        5 => Ok(Some(ZoneWidth::LongGeneric)),
+        6 => Ok(Some(ZoneWidth::ShortGeneric)),
+        _ => Err(1),
+    }
+}
+
+fn decode_style(code: u8) -> Result<Option<String>, i32> {
+    match code {
+        0 => Ok(None),
+        1 => Ok(Some("full".to_owned())),
+        2 => Ok(Some("long".to_owned())),
+        3 => Ok(Some("medium".to_owned())),
+        4 => Ok(Some("short".to_owned())),
+        _ => Err(1),
+    }
+}
+
+fn decode_date_locale(code: u8) -> Result<Option<DateLocaleMode>, i32> {
+    match code {
+        0 => Ok(None),
+        1 => Ok(Some(DateLocaleMode::All)),
+        2 => Ok(Some(DateLocaleMode::Date)),
+        3 => Ok(Some(DateLocaleMode::Time)),
+        _ => Err(1),
+    }
+}
+
+fn part_kind_id(kind: PartKind) -> u8 {
+    match kind {
+        PartKind::Literal => 0,
+        PartKind::Weekday => 1,
+        PartKind::Era => 2,
+        PartKind::Year => 3,
+        PartKind::Month => 4,
+        PartKind::Day => 5,
+        PartKind::DayPeriod => 6,
+        PartKind::Hour => 7,
+        PartKind::Minute => 8,
+        PartKind::Second => 9,
+        PartKind::FractionalSecond => 10,
+        PartKind::TimeZoneName => 11,
+        PartKind::RelatedYear => 12,
+        PartKind::YearName => 13,
+        PartKind::Unknown => 14,
+    }
+}
+
+fn part_source_id(source: Option<Source>) -> u8 {
+    match source {
+        None => 0,
+        Some(Source::StartRange) => 1,
+        Some(Source::Shared) => 2,
+        Some(Source::EndRange) => 3,
+    }
+}
+
+fn pack_parts(parts: &[Part]) -> Result<Vec<u8>, i32> {
+    let count = u32::try_from(parts.len()).map_err(|_| 3)?;
+    let mut cap = 4usize;
+    for part in parts {
+        cap = cap.saturating_add(6 + part.value.len());
+    }
+    let mut buf = Vec::with_capacity(cap);
+    buf.extend_from_slice(&count.to_le_bytes());
+    for part in parts {
+        let len = u32::try_from(part.value.len()).map_err(|_| 3)?;
+        buf.push(part_kind_id(part.kind));
+        buf.push(part_source_id(part.source));
+        buf.extend_from_slice(&len.to_le_bytes());
+        buf.extend_from_slice(part.value.as_bytes());
+    }
+    Ok(buf)
+}
+
+/// Typed fast path for default construction when no options object or Temporal input is given.
+/// # Safety
+/// Registry live on entry; locales slice readable when `locales_len > 0`; out writable.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn formatjs_datetime_create_default_typed(
+    registry: *const DateTimeRegistry,
+    locales: *const DateTimeSlice,
+    locales_len: usize,
+    already_canonical: u8,
+    date_locale: u8,
+    out: *mut *mut DateTimeHandle,
+) -> i32 {
+    if out.is_null() {
+        return 2;
+    }
+    unsafe {
+        out.write(ptr::null_mut());
+    }
+    if registry.is_null() {
+        return 2;
+    }
+    guarded(|| {
+        let locales = unsafe { read_locales(locales, locales_len)? };
+        let date_locale = decode_date_locale(date_locale)?;
+        let construction = unsafe { (&*registry).0.begin() };
+        let (resolution, locale) = construction
+            .resolve_with_data_canonical(
+                &locales,
+                &ResolutionOptions::default(),
+                already_canonical != 0,
+            )
+            .map_err(status)?;
+        let zone = construction.time_zone(None).map_err(status)?;
+        let snapshot =
+            Snapshot::from_locale(locale, resolution, Components::default()).map_err(status)?;
+        let configuration = snapshot
+            .select_with_date_locale(&Options::default(), date_locale)
+            .map_err(status)?;
+        let value = construction.finish(configuration, zone);
+        unsafe {
+            out.write(Box::into_raw(Box::new(DateTimeHandle(Rc::new(value)))));
+        }
+        Ok(())
+    })
+}
+
+/// Typed `begin + resolve` in one FFI call without JSON.
+/// # Safety
+/// Registry live; locales readable when `locales_len > 0`; options readable; out writable.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn formatjs_datetime_begin_resolve_typed(
+    registry: *const DateTimeRegistry,
+    locales: *const DateTimeSlice,
+    locales_len: usize,
+    options: *const DateTimeResolveOptions,
+    out: *mut *mut DateTimeConstruction,
+) -> i32 {
+    if out.is_null() {
+        return 2;
+    }
+    unsafe {
+        out.write(ptr::null_mut());
+    }
+    if registry.is_null() || options.is_null() {
+        return 2;
+    }
+    guarded(|| {
+        let locales = unsafe { read_locales(locales, locales_len)? };
+        let opts = unsafe { *options };
+        let locale_matcher = match opts.locale_matcher {
+            0 => Some("best fit".to_owned()),
+            1 => Some("lookup".to_owned()),
+            _ => return Err(1),
+        };
+        let hour12 = match opts.hour12 {
+            0 => None,
+            1 => Some(false),
+            2 => Some(true),
+            _ => return Err(1),
+        };
+        let hour_cycle = match opts.hour_cycle {
+            0 => None,
+            1 => Some("h11".to_owned()),
+            2 => Some("h12".to_owned()),
+            3 => Some("h23".to_owned()),
+            4 => Some("h24".to_owned()),
+            _ => return Err(1),
+        };
+        let resolve_options = ResolutionOptions {
+            locale_matcher,
+            calendar: unsafe { optional_slice(opts.calendar)? },
+            numbering_system: unsafe { optional_slice(opts.numbering_system)? },
+            hour_cycle,
+            hour12,
+        };
+        let construction = unsafe { (&*registry).0.begin() };
+        let (resolution, locale) = construction
+            .resolve_with_data_canonical(&locales, &resolve_options, opts.already_canonical != 0)
+            .map_err(status)?;
+        unsafe {
+            out.write(Box::into_raw(Box::new(DateTimeConstruction {
+                construction: Some(construction),
+                phase: Phase::Resolved {
+                    resolution,
+                    locale,
+                    hour12,
+                },
+            })));
+        }
+        Ok(())
+    })
+}
+
+/// Typed `zone` phase without JSON.
+/// # Safety
+/// Construction live and exclusive, already resolved; zone readable when `has_zone != 0`.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn formatjs_datetime_zone_typed(
+    handle: *mut DateTimeConstruction,
+    zone: *const u8,
+    zone_len: usize,
+    has_zone: u8,
+) -> i32 {
+    if handle.is_null() {
+        return 2;
+    }
+    guarded(|| {
+        let value = if has_zone != 0 {
+            Some(unsafe { input(zone, zone_len)? })
+        } else {
+            None
+        };
+        let handle = unsafe { &mut *handle };
+        if !matches!(handle.phase, Phase::Resolved { .. }) {
+            return Err(2);
+        }
+        let resolved_zone = handle
+            .construction
+            .as_ref()
+            .ok_or(2)?
+            .time_zone(value)
+            .map_err(status)?;
+        let Phase::Resolved {
+            resolution,
+            locale,
+            hour12,
+        } = std::mem::replace(&mut handle.phase, Phase::Finished)
+        else {
+            return Err(2);
+        };
+        handle.phase = Phase::Zoned {
+            resolution,
+            locale,
+            hour12,
+            zone: resolved_zone,
+        };
+        Ok(())
+    })
+}
+
+/// Typed `capture` phase without JSON.
+/// # Safety
+/// Construction live and exclusive, already zoned; components readable.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn formatjs_datetime_capture_typed(
+    handle: *mut DateTimeConstruction,
+    components: *const DateTimeComponents,
+) -> i32 {
+    if handle.is_null() || components.is_null() {
+        return 2;
+    }
+    guarded(|| {
+        let raw = unsafe { *components };
+        let fractional_second_digits = match raw.fractional_second_digits {
+            0 => None,
+            value => Some(FractionalDigits::try_from(value).map_err(|_| 1)?),
+        };
+        let mut parsed = Components {
+            month_standalone: None,
+            weekday_standalone: None,
+            weekday: decode_text_width(raw.weekday)?,
+            era: decode_text_width(raw.era)?,
+            year: decode_numeric_width(raw.year)?,
+            month: decode_month_width(raw.month)?,
+            day: decode_numeric_width(raw.day)?,
+            day_period: decode_text_width(raw.day_period)?,
+            hour: decode_numeric_width(raw.hour)?,
+            minute: decode_numeric_width(raw.minute)?,
+            second: decode_numeric_width(raw.second)?,
+            fractional_second_digits,
+            time_zone_name: decode_zone_width(raw.time_zone_name)?,
+            hour12: None,
+        };
+        let handle = unsafe { &mut *handle };
+        if !matches!(handle.phase, Phase::Zoned { .. }) {
+            return Err(2);
+        }
+        let Phase::Zoned {
+            resolution,
+            locale,
+            hour12,
+            zone,
+        } = std::mem::replace(&mut handle.phase, Phase::Finished)
+        else {
+            return Err(2);
+        };
+        parsed.hour12 = hour12;
+        match Snapshot::from_locale(locale.clone(), resolution.clone(), parsed) {
+            Ok(snapshot) => {
+                handle.phase = Phase::Captured { snapshot, zone };
+                Ok(())
+            }
+            Err(error) => {
+                handle.phase = Phase::Zoned {
+                    resolution,
+                    locale,
+                    hour12,
+                    zone,
+                };
+                Err(status(error))
+            }
+        }
+    })
+}
+
+/// Typed `create` phase without JSON.
+/// # Safety
+/// Construction live and exclusive, already captured; options readable; out writable.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn formatjs_datetime_create_typed(
+    handle: *mut DateTimeConstruction,
+    options: *const DateTimeCreateOptions,
+    out: *mut *mut DateTimeHandle,
+) -> i32 {
+    if out.is_null() {
+        return 2;
+    }
+    unsafe {
+        out.write(ptr::null_mut());
+    }
+    if handle.is_null() || options.is_null() {
+        return 2;
+    }
+    guarded(|| {
+        let raw = unsafe { *options };
+        let format_matcher = match raw.format_matcher {
+            0 => Some("best fit".to_owned()),
+            1 => Some("basic".to_owned()),
+            _ => return Err(1),
+        };
+        let late = Options {
+            format_matcher,
+            date_style: decode_style(raw.date_style)?,
+            time_style: decode_style(raw.time_style)?,
+        };
+        let date_locale = decode_date_locale(raw.date_locale)?;
+        let handle = unsafe { &mut *handle };
+        if !matches!(handle.phase, Phase::Captured { .. }) {
+            return Err(2);
+        }
+        let Phase::Captured { snapshot, zone } =
+            std::mem::replace(&mut handle.phase, Phase::Finished)
+        else {
+            return Err(2);
+        };
+        let configuration = snapshot
+            .select_with_date_locale(&late, date_locale)
+            .map_err(status)?
+            .with_zoned_locale(raw.zoned_locale != 0);
+        let value = handle
+            .construction
+            .take()
+            .ok_or(2)?
+            .finish(configuration, zone);
+        unsafe {
+            out.write(Box::into_raw(Box::new(DateTimeHandle(Rc::new(value)))));
+        }
+        Ok(())
+    })
+}
+
+/// Fast path for `formatToParts` on a numeric timestamp returning packed binary parts.
+/// Wire format: `[u32 count][u8 kind_id, u8 source_id, u32 val_len, val_bytes]...`.
+/// # Safety
+/// Handle live on entry; out writable. Reentrant destruction is allowed.
+/// Free successful bytes once. Foreign callback failures return status 5.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn formatjs_datetime_format_to_parts_number(
+    handle: *const DateTimeHandle,
+    value: f64,
+    out: *mut DateTimeBytes,
+) -> i32 {
+    if out.is_null() {
+        return 2;
+    }
+    unsafe {
+        out.write(DateTimeBytes::EMPTY);
+    }
+    if handle.is_null() {
+        return 2;
+    }
+    guarded(|| {
+        let formatter = unsafe { (&*handle).0.clone() };
+        let parts = formatter
+            .format_to_parts(&crate::DateTimeValue::Number(value))
+            .map_err(status)?;
+        let bytes = pack_parts(&parts)?;
+        unsafe {
+            output(bytes, out);
+        }
+        Ok(())
+    })
+}
+
+/// Fast path for `formatRange` on numeric timestamps returning raw UTF-8 bytes without JSON.
+/// # Safety
+/// Handle live on entry; out writable. Reentrant destruction is allowed.
+/// Free successful bytes once. Foreign callback failures return status 5.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn formatjs_datetime_format_range_numbers(
+    handle: *const DateTimeHandle,
+    first: f64,
+    second: f64,
+    out: *mut DateTimeBytes,
+) -> i32 {
+    if out.is_null() {
+        return 2;
+    }
+    unsafe {
+        out.write(DateTimeBytes::EMPTY);
+    }
+    if handle.is_null() {
+        return 2;
+    }
+    guarded(|| {
+        let formatter = unsafe { (&*handle).0.clone() };
+        let formatted = formatter
+            .format_range(
+                &crate::DateTimeValue::Number(first),
+                &crate::DateTimeValue::Number(second),
+            )
+            .map_err(status)?;
+        unsafe {
+            output(formatted.into_bytes(), out);
+        }
+        Ok(())
+    })
+}
+
+/// Fast path for `formatRangeToParts` on numeric timestamps returning packed binary parts.
+/// Wire format: `[u32 count][u8 kind_id, u8 source_id, u32 val_len, val_bytes]...`.
+/// # Safety
+/// Handle live on entry; out writable. Reentrant destruction is allowed.
+/// Free successful bytes once. Foreign callback failures return status 5.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn formatjs_datetime_format_range_to_parts_numbers(
+    handle: *const DateTimeHandle,
+    first: f64,
+    second: f64,
+    out: *mut DateTimeBytes,
+) -> i32 {
+    if out.is_null() {
+        return 2;
+    }
+    unsafe {
+        out.write(DateTimeBytes::EMPTY);
+    }
+    if handle.is_null() {
+        return 2;
+    }
+    guarded(|| {
+        let formatter = unsafe { (&*handle).0.clone() };
+        let parts = formatter
+            .format_range_to_parts(
+                &crate::DateTimeValue::Number(first),
+                &crate::DateTimeValue::Number(second),
+            )
+            .map_err(status)?;
+        let bytes = pack_parts(&parts)?;
+        unsafe {
+            output(bytes, out);
         }
         Ok(())
     })

@@ -3,6 +3,8 @@
 #include <formatjs/intl/datetimeformat.h>
 #include <formatjs/intl/datetimeformat_calendars.h>
 
+#include <array>
+#include <cstdint>
 #include <cstring>
 #include <exception>
 #include <stdexcept>
@@ -33,6 +35,67 @@ std::string stringArgument(jsi::Runtime &rt, const jsi::Value *args, size_t coun
   if (index >= count || !args[index].isString()) throw jsi::JSError(rt, "Expected DateTimeFormat string argument");
   return args[index].asString(rt).utf8(rt);
 }
+uint8_t byteArgument(jsi::Runtime &rt, const jsi::Value *args, size_t count, size_t index) {
+  if (index >= count || !args[index].isNumber()) throw jsi::JSError(rt, "Expected DateTimeFormat numeric argument");
+  double raw = args[index].asNumber();
+  if (raw < 0 || raw > 255) throw jsi::JSError(rt, "DateTimeFormat numeric argument out of range");
+  return static_cast<uint8_t>(raw);
+}
+struct LocalesBuffer {
+  std::array<std::string, 4> inlineStrings;
+  std::array<FormatjsDateTimeSlice, 4> inlineSlices;
+  std::vector<std::string> heapStrings;
+  std::vector<FormatjsDateTimeSlice> heapSlices;
+  const FormatjsDateTimeSlice *data = nullptr;
+  size_t len = 0;
+
+  void extract(jsi::Runtime &rt, const jsi::Value &arg) {
+    if (arg.isUndefined()) {
+      data = nullptr;
+      len = 0;
+      return;
+    }
+    if (arg.isString()) {
+      inlineStrings[0] = arg.asString(rt).utf8(rt);
+      inlineSlices[0] = {bytesOf(inlineStrings[0]), inlineStrings[0].size()};
+      data = inlineSlices.data();
+      len = 1;
+      return;
+    }
+    auto arr = arg.asObject(rt).asArray(rt);
+    size_t n = arr.size(rt);
+    len = n;
+    if (n == 0) {
+      data = nullptr;
+      return;
+    }
+    if (n <= 4) {
+      for (size_t i = 0; i < n; ++i) {
+        inlineStrings[i] = arr.getValueAtIndex(rt, i).asString(rt).utf8(rt);
+        inlineSlices[i] = {bytesOf(inlineStrings[i]), inlineStrings[i].size()};
+      }
+      data = inlineSlices.data();
+    } else {
+      heapStrings.resize(n);
+      heapSlices.resize(n);
+      for (size_t i = 0; i < n; ++i) {
+        heapStrings[i] = arr.getValueAtIndex(rt, i).asString(rt).utf8(rt);
+        heapSlices[i] = {bytesOf(heapStrings[i]), heapStrings[i].size()};
+      }
+      data = heapSlices.data();
+    }
+  }
+};
+constexpr const char *kPartTypes[] = {
+    "literal",          "weekday",          "era",
+    "year",             "month",            "day",
+    "dayPeriod",        "hour",             "minute",
+    "second",           "fractionalSecond", "timeZoneName",
+    "relatedYear",      "yearName",         "unknown",
+};
+constexpr const char *kPartSources[] = {
+    nullptr, "startRange", "shared", "endRange",
+};
 } // namespace
 
 struct DateTimeFormatInstallation::State {
@@ -98,6 +161,39 @@ struct DateTimeFormatInstallation::State {
   jsi::Value result(int32_t code, const Bytes &bytes) {
     if (code != 0) return status(code);
     return jsi::String::createFromUtf8(runtime, bytes.value.data, bytes.value.len);
+  }
+  jsi::Value decodeParts(int32_t code, const Bytes &bytes) {
+    if (code != 0) return status(code);
+    const uint8_t *buf = bytes.value.data;
+    size_t len = bytes.value.len;
+    if (len < 4 || buf == nullptr) throw jsi::JSError(runtime, "Invalid packed DateTimeFormat parts payload");
+    uint32_t count = 0;
+    std::memcpy(&count, buf, 4);
+    size_t pos = 4;
+    jsi::Array out(runtime, count);
+    auto typeProp = jsi::PropNameID::forAscii(runtime, "type", 4);
+    auto valueProp = jsi::PropNameID::forAscii(runtime, "value", 5);
+    jsi::PropNameID sourceProp = jsi::PropNameID::forAscii(runtime, "source", 6);
+    for (uint32_t i = 0; i < count; ++i) {
+      if (pos + 6 > len) throw jsi::JSError(runtime, "Truncated packed DateTimeFormat parts payload");
+      uint8_t kindId = buf[pos];
+      uint8_t sourceId = buf[pos + 1];
+      uint32_t valLen = 0;
+      std::memcpy(&valLen, buf + pos + 2, 4);
+      pos += 6;
+      if (valLen > len - pos) throw jsi::JSError(runtime, "Truncated packed DateTimeFormat part value");
+      const char *kindStr = kindId < std::size(kPartTypes) ? kPartTypes[kindId] : "unknown";
+      jsi::Object part(runtime);
+      part.setProperty(runtime, typeProp, jsi::String::createFromAscii(runtime, kindStr, std::strlen(kindStr)));
+      part.setProperty(runtime, valueProp, jsi::String::createFromUtf8(runtime, buf + pos, valLen));
+      if (sourceId != 0 && sourceId < std::size(kPartSources)) {
+        const char *sourceStr = kPartSources[sourceId];
+        part.setProperty(runtime, sourceProp, jsi::String::createFromAscii(runtime, sourceStr, std::strlen(sourceStr)));
+      }
+      pos += valLen;
+      out.setValueAtIndex(runtime, i, std::move(part));
+    }
+    return out;
   }
   struct Callback {
     Callback(State &state, const jsi::Object &function) : state(state), function(state.runtime, function) {}
@@ -248,6 +344,105 @@ std::unique_ptr<DateTimeFormatInstallation> installDateTimeFormat(jsi::Runtime &
     Bytes bytes;
     auto status = formatjs_datetime_format_number(handle, args[1].asNumber(), &bytes.value);
     return state.result(status, bytes);
+  });
+  add("nativeCreateDefault", 2, [](State &state, jsi::Runtime &rt, const jsi::Value *args, size_t count) -> jsi::Value {
+    if (count != 2) throw jsi::JSError(rt, "Expected locales and dateLocale");
+    LocalesBuffer locales;
+    locales.extract(rt, args[0]);
+    uint8_t dateLocale = byteArgument(rt, args, count, 1);
+    FormatjsDateTimeHandle *raw = nullptr;
+    auto status = formatjs_datetime_create_default_typed(
+        state.registry.get(), locales.data, locales.len, 1, dateLocale, &raw);
+    Formatter handle(raw, formatjs_datetime_destroy);
+    if (status) return state.status(status);
+    return state.retain(std::move(handle));
+  });
+  add("nativeBeginResolve", 6, [](State &state, jsi::Runtime &rt, const jsi::Value *args, size_t count) -> jsi::Value {
+    if (count != 6) throw jsi::JSError(rt, "Expected resolve arguments");
+    LocalesBuffer locales;
+    locales.extract(rt, args[0]);
+    std::string calendarStr;
+    if (args[2].isString()) calendarStr = args[2].asString(rt).utf8(rt);
+    std::string numberingStr;
+    if (args[3].isString()) numberingStr = args[3].asString(rt).utf8(rt);
+    FormatjsDateTimeResolveOptions opts{};
+    opts.locale_matcher = byteArgument(rt, args, count, 1);
+    opts.hour12 = byteArgument(rt, args, count, 4);
+    opts.hour_cycle = byteArgument(rt, args, count, 5);
+    opts.already_canonical = 1;
+    opts.calendar = {bytesOf(calendarStr), calendarStr.size()};
+    opts.numbering_system = {bytesOf(numberingStr), numberingStr.size()};
+    FormatjsDateTimeConstruction *raw = nullptr;
+    auto status = formatjs_datetime_begin_resolve_typed(
+        state.registry.get(), locales.data, locales.len, &opts, &raw);
+    Construction handle(raw, formatjs_datetime_construction_destroy);
+    if (status) return state.status(status);
+    return state.retain(std::move(handle));
+  });
+  add("nativeZoneTyped", 2, [](State &state, jsi::Runtime &rt, const jsi::Value *args, size_t count) -> jsi::Value {
+    if (count != 2) throw jsi::JSError(rt, "Expected construction record and optional timeZone");
+    auto *handle = state.get<Construction>(args[0]);
+    if (args[1].isUndefined()) {
+      return state.status(formatjs_datetime_zone_typed(handle, nullptr, 0, 0));
+    }
+    auto zone = stringArgument(rt, args, count, 1);
+    return state.status(formatjs_datetime_zone_typed(handle, bytesOf(zone), zone.size(), 1));
+  });
+  add("nativeCaptureTyped", 12, [](State &state, jsi::Runtime &rt, const jsi::Value *args, size_t count) -> jsi::Value {
+    if (count != 12) throw jsi::JSError(rt, "Expected construction record and 11 component codes");
+    auto *handle = state.get<Construction>(args[0]);
+    FormatjsDateTimeComponents components{};
+    components.weekday = byteArgument(rt, args, count, 1);
+    components.era = byteArgument(rt, args, count, 2);
+    components.year = byteArgument(rt, args, count, 3);
+    components.month = byteArgument(rt, args, count, 4);
+    components.day = byteArgument(rt, args, count, 5);
+    components.day_period = byteArgument(rt, args, count, 6);
+    components.hour = byteArgument(rt, args, count, 7);
+    components.minute = byteArgument(rt, args, count, 8);
+    components.second = byteArgument(rt, args, count, 9);
+    components.fractional_second_digits = byteArgument(rt, args, count, 10);
+    components.time_zone_name = byteArgument(rt, args, count, 11);
+    return state.status(formatjs_datetime_capture_typed(handle, &components));
+  });
+  add("nativeCreateTyped", 6, [](State &state, jsi::Runtime &rt, const jsi::Value *args, size_t count) -> jsi::Value {
+    if (count != 6) throw jsi::JSError(rt, "Expected construction record and create options");
+    auto *handle = state.get<Construction>(args[0]);
+    FormatjsDateTimeCreateOptions opts{};
+    opts.format_matcher = byteArgument(rt, args, count, 1);
+    opts.date_style = byteArgument(rt, args, count, 2);
+    opts.time_style = byteArgument(rt, args, count, 3);
+    opts.zoned_locale = byteArgument(rt, args, count, 4);
+    opts.date_locale = byteArgument(rt, args, count, 5);
+    FormatjsDateTimeHandle *raw = nullptr;
+    auto status = formatjs_datetime_create_typed(handle, &opts, &raw);
+    state.releaseConstruction(args[0]);
+    Formatter formatter(raw, formatjs_datetime_destroy);
+    if (status) return state.status(status);
+    return state.retain(std::move(formatter));
+  });
+  add("nativeFormatToPartsNumber", 2, [](State &state, jsi::Runtime &rt, const jsi::Value *args, size_t count) -> jsi::Value {
+    if (count != 2 || !args[1].isNumber()) throw jsi::JSError(rt, "Expected DateTimeFormat record and number");
+    auto *handle = state.get<Formatter>(args[0]);
+    Bytes bytes;
+    auto status = formatjs_datetime_format_to_parts_number(handle, args[1].asNumber(), &bytes.value);
+    return state.decodeParts(status, bytes);
+  });
+  add("nativeFormatRangeNumbers", 3, [](State &state, jsi::Runtime &rt, const jsi::Value *args, size_t count) -> jsi::Value {
+    if (count != 3 || !args[1].isNumber() || !args[2].isNumber())
+      throw jsi::JSError(rt, "Expected DateTimeFormat record and two numbers");
+    auto *handle = state.get<Formatter>(args[0]);
+    Bytes bytes;
+    auto status = formatjs_datetime_format_range_numbers(handle, args[1].asNumber(), args[2].asNumber(), &bytes.value);
+    return state.result(status, bytes);
+  });
+  add("nativeFormatRangeToPartsNumbers", 3, [](State &state, jsi::Runtime &rt, const jsi::Value *args, size_t count) -> jsi::Value {
+    if (count != 3 || !args[1].isNumber() || !args[2].isNumber())
+      throw jsi::JSError(rt, "Expected DateTimeFormat record and two numbers");
+    auto *handle = state.get<Formatter>(args[0]);
+    Bytes bytes;
+    auto status = formatjs_datetime_format_range_to_parts_numbers(handle, args[1].asNumber(), args[2].asNumber(), &bytes.value);
+    return state.decodeParts(status, bytes);
   });
   extensions.getPropertyAsFunction(runtime, "IntlDateTimeFormat").call(runtime, bridge);
   return std::unique_ptr<DateTimeFormatInstallation>(new DateTimeFormatInstallation(std::move(state)));

@@ -472,7 +472,22 @@ impl Registry {
         requested: &[String],
         options: &ResolutionOptions,
     ) -> Result<(Resolution, Arc<LocaleData>), Error> {
-        let requested = get_canonical_locales(requested).map_err(|_| Error::InvalidLocale)?;
+        self.resolve_with_data_canonical(requested, options, false)
+    }
+
+    pub(crate) fn resolve_with_data_canonical(
+        &self,
+        requested: &[String],
+        options: &ResolutionOptions,
+        already_canonical: bool,
+    ) -> Result<(Resolution, Arc<LocaleData>), Error> {
+        let canonical;
+        let requested: &[String] = if already_canonical {
+            requested
+        } else {
+            canonical = get_canonical_locales(requested).map_err(|_| Error::InvalidLocale)?;
+            &canonical
+        };
         let lookup = lookup_matcher(options.locale_matcher.as_deref())?;
         let calendar = normalized(options.calendar.as_deref(), true)?;
         let numbering = normalized(options.numbering_system.as_deref(), false)?;
