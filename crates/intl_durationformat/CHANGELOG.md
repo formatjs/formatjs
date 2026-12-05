@@ -1,5 +1,20 @@
 # Changelog
 
+## [1.1.1](https://github.com/formatjs/formatjs/compare/formatjs_intl_durationformat_v1.1.0...formatjs_intl_durationformat_v1.1.1) (2026-12-05)
+
+
+### Performance Improvements
+
+* **intl_datetimeformat:** eliminate RawLocale double retention and lazy-load calendar providers ([#8340](https://github.com/formatjs/formatjs/issues/8340)) ([d396fe4](https://github.com/formatjs/formatjs/commit/d396fe489644d61f9fc6fe3c2f9d2c4aed8d932e))
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * formatjs_intl_numberformat bumped from 0.3.2 to 0.3.3
+    * formatjs_intl_listformat bumped from 1.0.2 to 1.0.3
+
 ## [1.1.0](https://github.com/formatjs/formatjs/compare/formatjs_intl_durationformat_v1.0.3...formatjs_intl_durationformat_v1.1.0) (2026-12-03)
 
 

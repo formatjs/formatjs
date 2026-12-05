@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.3.1](https://github.com/formatjs/formatjs/compare/@formatjs/react-native-hermes-temporal@0.3.0...@formatjs/react-native-hermes-temporal@0.3.1) (2026-12-05)
+
+
+### Bug Fixes
+
+* **intl_hermes:** default SDK cache to user cache directory ([#8339](https://github.com/formatjs/formatjs/issues/8339)) ([6a27b43](https://github.com/formatjs/formatjs/commit/6a27b433f23091150cab5c63916d8233680ca177))
+
 ## [0.3.0](https://github.com/formatjs/formatjs/compare/@formatjs/react-native-hermes-temporal@0.2.1...@formatjs/react-native-hermes-temporal@0.3.0) (2026-12-03)
 
 

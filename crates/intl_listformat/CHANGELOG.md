@@ -1,5 +1,14 @@
 # Changelog
 
+## [1.0.3](https://github.com/formatjs/formatjs/compare/formatjs_intl_listformat_v1.0.2...formatjs_intl_listformat_v1.0.3) (2026-12-05)
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * formatjs_intl_data bumped from 0.2.2 to 0.2.3
+
 ## [1.0.2](https://github.com/formatjs/formatjs/compare/formatjs_intl_listformat_v1.0.1...formatjs_intl_listformat_v1.0.2) (2026-12-03)
 
 

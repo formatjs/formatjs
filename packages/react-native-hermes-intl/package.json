@@ -1,6 +1,6 @@
 {
   "name": "@formatjs/react-native-hermes-intl",
-  "version": "0.4.0",
+  "version": "0.4.1",
   "description": "Drop-in native Rust-backed Intl for React Native Hermes",
   "keywords": [
     "ecma402",
@@ -37,7 +37,7 @@
     "src"
   ],
   "formatjs": {
-    "sdkVersion": "2.3.0"
+    "sdkVersion": "2.3.1"
   },
   "codegenConfig": {
     "name": "FormatjsHermesIntlSpec",

@@ -1,6 +1,6 @@
 [package]
 name = "formatjs_intl_data"
-version = "0.2.2"
+version = "0.2.3"
 edition = "2024"
 publish = true
 license = "BSD-3-Clause"

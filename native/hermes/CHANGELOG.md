@@ -1,5 +1,14 @@
 # Changelog
 
+## [2.3.1](https://github.com/formatjs/formatjs/compare/formatjs-hermes-intl_v2.3.0...formatjs-hermes-intl_v2.3.1) (2026-12-05)
+
+
+### Performance Improvements
+
+* **intl_hermes:** bundle precompiled extensions and document linked binary sizes ([#8342](https://github.com/formatjs/formatjs/issues/8342)) ([5782832](https://github.com/formatjs/formatjs/commit/57828325e389849028b9d93b2a6775e7483fe7a4))
+* **intl_hermes:** direct numeric FFI fast paths and prototype formatter caches ([#8341](https://github.com/formatjs/formatjs/issues/8341)) ([5d0b2d4](https://github.com/formatjs/formatjs/commit/5d0b2d48351414ebd4cc84ccb7ac4e1e0b007e90))
+* **intl_hermes:** expose native Temporal time zone query on DateTimeFormat ([#8350](https://github.com/formatjs/formatjs/issues/8350)) ([c33bbb9](https://github.com/formatjs/formatjs/commit/c33bbb9a7b80ca5370ed34947e3cc32c803133ed))
+
 ## [2.3.0](https://github.com/formatjs/formatjs/compare/formatjs-hermes-intl_v2.2.1...formatjs-hermes-intl_v2.3.0) (2026-12-03)
 
 
