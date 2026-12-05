@@ -166,6 +166,20 @@ fn number(
     Ok(value.floor() as u16)
 }
 impl Digits {
+    /// Build plural-selection digit limits from already-resolved digit bounds
+    /// without round-tripping through JSON.
+    pub fn for_plural_selection(&self) -> Result<Self, Error> {
+        let options = Options {
+            minimum_integer_digits: Some(f64::from(self.minimum_integer_digits)),
+            minimum_fraction_digits: self.minimum_fraction_digits.map(f64::from),
+            maximum_fraction_digits: self.maximum_fraction_digits.map(f64::from),
+            minimum_significant_digits: self.minimum_significant_digits.map(f64::from),
+            maximum_significant_digits: self.maximum_significant_digits.map(f64::from),
+            ..Default::default()
+        };
+        Self::new(&options, false)
+    }
+
     /// Rounded unsigned text, including BigInt integers beyond ICU's i16
     /// magnitude range.
     // ECMA-402 §16.5.2 rounds the magnitude before formatting digits.

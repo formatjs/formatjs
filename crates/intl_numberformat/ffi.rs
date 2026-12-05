@@ -1,5 +1,7 @@
 //! Coerced primitive text only. Handles and results never borrow host runtime state.
-use crate::{Error, NumberFormat, Options, metadata, registry::Registry};
+use crate::{
+    Error, GroupingInput, NumberFormat, Options, ResolvedLocale, metadata, registry::Registry,
+};
 use formatjs_intl_pluralrules::mathematical::MathematicalValue;
 use serde::Deserialize;
 use serde_json::{Value, json};
@@ -10,10 +12,38 @@ use std::{
 
 pub struct NumberRegistry(Registry);
 pub struct NumberHandle(NumberFormat);
+pub struct NumberResolution(ResolvedLocale);
 #[repr(C)]
 pub struct NumberBytes {
     pub data: *mut u8,
     pub len: usize,
+}
+#[repr(C)]
+pub struct NumberSlice {
+    pub data: *const u8,
+    pub len: usize,
+}
+#[repr(C)]
+pub struct NumberOptions {
+    pub style: u8,
+    pub currency: NumberSlice,
+    pub currency_display: u8,
+    pub currency_sign: u8,
+    pub unit: NumberSlice,
+    pub unit_display: u8,
+    pub notation: u8,
+    pub compact_display: u8,
+    pub use_grouping: u8,
+    pub sign_display: u8,
+    pub rounding_mode: u8,
+    pub rounding_priority: u8,
+    pub trailing_zero_display: u8,
+    pub minimum_integer_digits: i16,
+    pub minimum_fraction_digits: i16,
+    pub maximum_fraction_digits: i16,
+    pub minimum_significant_digits: i16,
+    pub maximum_significant_digits: i16,
+    pub rounding_increment: i16,
 }
 impl NumberBytes {
     const EMPTY: Self = Self {
@@ -386,6 +416,292 @@ pub unsafe extern "C" fn formatjs_number_query(
         Ok(())
     })
 }
+unsafe fn locales_from_slices(locales: *const NumberSlice, len: usize) -> Result<Vec<String>, i32> {
+    if len == 0 {
+        return Ok(Vec::new());
+    }
+    if locales.is_null() {
+        return Err(2);
+    }
+    let items = unsafe { slice::from_raw_parts(locales, len) };
+    let mut out = Vec::with_capacity(len);
+    for item in items {
+        out.push(unsafe { input(item.data, item.len)? }.to_owned());
+    }
+    Ok(out)
+}
+
+unsafe fn typed_options(opts: &NumberOptions) -> Result<Options, i32> {
+    let style = match opts.style {
+        0 => None,
+        1 => Some("percent".to_owned()),
+        2 => Some("currency".to_owned()),
+        3 => Some("unit".to_owned()),
+        _ => return Err(2),
+    };
+    let currency = if opts.currency.len == 0 {
+        None
+    } else {
+        Some(unsafe { input(opts.currency.data, opts.currency.len)? }.to_owned())
+    };
+    let currency_display = match opts.currency_display {
+        0 => None,
+        1 => Some("code".to_owned()),
+        2 => Some("narrowSymbol".to_owned()),
+        3 => Some("name".to_owned()),
+        _ => return Err(2),
+    };
+    let currency_sign = match opts.currency_sign {
+        0 => None,
+        1 => Some("accounting".to_owned()),
+        _ => return Err(2),
+    };
+    let unit = if opts.unit.len == 0 {
+        None
+    } else {
+        Some(unsafe { input(opts.unit.data, opts.unit.len)? }.to_owned())
+    };
+    let unit_display = match opts.unit_display {
+        0 => None,
+        1 => Some("narrow".to_owned()),
+        2 => Some("long".to_owned()),
+        _ => return Err(2),
+    };
+    let notation = match opts.notation {
+        0 => None,
+        1 => Some("scientific".to_owned()),
+        2 => Some("engineering".to_owned()),
+        3 => Some("compact".to_owned()),
+        _ => return Err(2),
+    };
+    let compact_display = match opts.compact_display {
+        0 => None,
+        1 => Some("long".to_owned()),
+        _ => return Err(2),
+    };
+    let use_grouping = match opts.use_grouping {
+        0 => Some(GroupingInput::Name("auto".to_owned())),
+        1 => Some(GroupingInput::Name("always".to_owned())),
+        2 => Some(GroupingInput::Name("min2".to_owned())),
+        3 => Some(GroupingInput::Boolean(false)),
+        4 => Some(GroupingInput::Boolean(true)),
+        _ => return Err(2),
+    };
+    let sign_display = match opts.sign_display {
+        0 => None,
+        1 => Some("never".to_owned()),
+        2 => Some("always".to_owned()),
+        3 => Some("exceptZero".to_owned()),
+        4 => Some("negative".to_owned()),
+        _ => return Err(2),
+    };
+    let rounding_mode = match opts.rounding_mode {
+        0 => None,
+        1 => Some("ceil".to_owned()),
+        2 => Some("floor".to_owned()),
+        3 => Some("expand".to_owned()),
+        4 => Some("trunc".to_owned()),
+        5 => Some("halfCeil".to_owned()),
+        6 => Some("halfFloor".to_owned()),
+        7 => Some("halfTrunc".to_owned()),
+        8 => Some("halfEven".to_owned()),
+        _ => return Err(2),
+    };
+    let rounding_priority = match opts.rounding_priority {
+        0 => None,
+        1 => Some("morePrecision".to_owned()),
+        2 => Some("lessPrecision".to_owned()),
+        _ => return Err(2),
+    };
+    let trailing_zero_display = match opts.trailing_zero_display {
+        0 => None,
+        1 => Some("stripIfInteger".to_owned()),
+        2 => Some("stripToMinimum".to_owned()),
+        _ => return Err(2),
+    };
+    let opt_digit = |value: i16| -> Option<f64> { (value >= 0).then(|| f64::from(value)) };
+    Ok(Options {
+        locale_matcher: None,
+        numbering_system: None,
+        style,
+        currency,
+        currency_display,
+        currency_sign,
+        unit,
+        unit_display,
+        notation,
+        compact_display,
+        use_grouping,
+        sign_display,
+        digits: formatjs_intl_pluralrules::digits::Options {
+            minimum_integer_digits: opt_digit(opts.minimum_integer_digits),
+            minimum_fraction_digits: opt_digit(opts.minimum_fraction_digits),
+            maximum_fraction_digits: opt_digit(opts.maximum_fraction_digits),
+            minimum_significant_digits: opt_digit(opts.minimum_significant_digits),
+            maximum_significant_digits: opt_digit(opts.maximum_significant_digits),
+            rounding_increment: opt_digit(opts.rounding_increment),
+            rounding_mode,
+            rounding_priority,
+            trailing_zero_display,
+        },
+    })
+}
+
+fn format_f64_with<T>(
+    model: &NumberFormat,
+    value: f64,
+    f: impl FnOnce(&NumberFormat, &str) -> Result<T, Error>,
+) -> Result<T, Error> {
+    if value.is_nan() {
+        f(model, "NaN")
+    } else if value.is_infinite() {
+        f(
+            model,
+            if value.is_sign_negative() {
+                "-Infinity"
+            } else {
+                "Infinity"
+            },
+        )
+    } else if value == 0.0 {
+        f(model, if value.is_sign_negative() { "-0" } else { "0" })
+    } else {
+        let abs = value.abs();
+        let text = if !(1e-6..1e21).contains(&abs) {
+            format!("{value:e}")
+        } else {
+            value.to_string()
+        };
+        f(model, &text)
+    }
+}
+
+fn encode_parts(parts: &[crate::Part]) -> Vec<u8> {
+    let mut cap = 4;
+    for part in parts {
+        cap += 6 + part.kind.len() + part.value.len();
+    }
+    let mut buf = Vec::with_capacity(cap);
+    buf.extend_from_slice(&(parts.len() as u32).to_le_bytes());
+    for part in parts {
+        debug_assert!(part.kind.len() <= u8::MAX as usize);
+        buf.push(part.kind.len() as u8);
+        let source_id = match part.source {
+            None => 0u8,
+            Some("shared") => 1,
+            Some("startRange") => 2,
+            Some("endRange") => 3,
+            Some(_) => 0,
+        };
+        buf.push(source_id);
+        buf.extend_from_slice(&(part.value.len() as u32).to_le_bytes());
+        buf.extend_from_slice(part.kind.as_bytes());
+        buf.extend_from_slice(part.value.as_bytes());
+    }
+    buf
+}
+
+/// Typed locale resolution without JSON or constructing a throwaway NumberFormat.
+/// # Safety
+/// Registry live; locales readable for locales_len slices; numbering_system readable
+/// for numbering_system_len bytes; out writable. Destroy result once.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn formatjs_number_resolve_typed(
+    registry: *const NumberRegistry,
+    locales: *const NumberSlice,
+    locales_len: usize,
+    lookup: bool,
+    numbering_system: *const u8,
+    numbering_system_len: usize,
+    out: *mut *mut NumberResolution,
+) -> i32 {
+    if out.is_null() {
+        return 2;
+    }
+    unsafe {
+        out.write(ptr::null_mut());
+    }
+    if registry.is_null() {
+        return 2;
+    }
+    guarded(|| {
+        let requested = unsafe { locales_from_slices(locales, locales_len)? };
+        let nu = if numbering_system_len == 0 {
+            None
+        } else {
+            Some(unsafe { input(numbering_system, numbering_system_len)? })
+        };
+        let resolved = unsafe { &(*registry).0 }
+            .resolve_locale(&requested, lookup, nu, true)
+            .map_err(status)?;
+        unsafe {
+            out.write(Box::into_raw(Box::new(NumberResolution(resolved))));
+        }
+        Ok(())
+    })
+}
+
+/// Single-call typed constructor for default options (no options object).
+/// # Safety
+/// Registry live; locales readable for locales_len slices; out writable. Destroy result once.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn formatjs_number_create_default_typed(
+    registry: *const NumberRegistry,
+    locales: *const NumberSlice,
+    locales_len: usize,
+    out: *mut *mut NumberHandle,
+) -> i32 {
+    if out.is_null() {
+        return 2;
+    }
+    unsafe {
+        out.write(ptr::null_mut());
+    }
+    if registry.is_null() {
+        return 2;
+    }
+    guarded(|| {
+        let requested = unsafe { locales_from_slices(locales, locales_len)? };
+        let resolved = unsafe { &(*registry).0 }
+            .resolve_locale(&requested, false, None, true)
+            .map_err(status)?;
+        let model = NumberFormat::into_formatter(resolved, &Options::default()).map_err(status)?;
+        unsafe {
+            out.write(Box::into_raw(Box::new(NumberHandle(model))));
+        }
+        Ok(())
+    })
+}
+
+/// Configure formatting from a captured typed locale snapshot without JSON.
+/// # Safety
+/// Resolved and opts live; out writable. Destroy result once.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn formatjs_number_create_typed(
+    resolved: *const NumberResolution,
+    opts: *const NumberOptions,
+    out: *mut *mut NumberHandle,
+) -> i32 {
+    if out.is_null() {
+        return 2;
+    }
+    unsafe {
+        out.write(ptr::null_mut());
+    }
+    if resolved.is_null() || opts.is_null() {
+        return 2;
+    }
+    guarded(|| {
+        let options = unsafe { typed_options(&*opts)? };
+        let model =
+            NumberFormat::from_resolved(unsafe { &(*resolved).0 }, &options).map_err(status)?;
+        unsafe {
+            out.write(Box::into_raw(Box::new(NumberHandle(model))));
+        }
+        Ok(())
+    })
+}
+
 /// Fast path for formatting a JS number directly to raw UTF-8 bytes without JSON.
 /// # Safety
 /// Handle live; out writable. Free result once.
@@ -406,31 +722,82 @@ pub unsafe extern "C" fn formatjs_number_format_f64(
     }
     guarded(|| {
         let model = unsafe { &(*handle).0 };
-        let formatted = if value.is_nan() {
-            model.format("NaN")
-        } else if value.is_infinite() {
-            model.format(if value.is_sign_negative() {
-                "-Infinity"
-            } else {
-                "Infinity"
-            })
-        } else if value == 0.0 {
-            model.format(if value.is_sign_negative() { "-0" } else { "0" })
-        } else {
-            let abs = value.abs();
-            let text = if !(1e-6..1e21).contains(&abs) {
-                format!("{value:e}")
-            } else {
-                value.to_string()
-            };
-            model.format(&text)
-        }
-        .map_err(status)?;
+        let formatted = format_f64_with(model, value, NumberFormat::format).map_err(status)?;
         unsafe {
             output_bytes(formatted.into_bytes(), out);
         }
         Ok(())
     })
+}
+
+/// Fast path for formatToParts on a JS number returning packed binary parts without JSON.
+/// # Safety
+/// Handle live; out writable. Free result once.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn formatjs_number_format_to_parts_f64(
+    handle: *const NumberHandle,
+    value: f64,
+    out: *mut NumberBytes,
+) -> i32 {
+    if out.is_null() {
+        return 2;
+    }
+    unsafe {
+        out.write(NumberBytes::EMPTY);
+    }
+    if handle.is_null() {
+        return 2;
+    }
+    guarded(|| {
+        let model = unsafe { &(*handle).0 };
+        let parts = format_f64_with(model, value, NumberFormat::format_to_parts).map_err(status)?;
+        unsafe {
+            output_bytes(encode_parts(&parts), out);
+        }
+        Ok(())
+    })
+}
+
+/// Fast path for formatToParts on coerced string/bigint input returning packed binary parts without JSON.
+/// # Safety
+/// Handle live; text readable for text_len bytes; out writable. Free result once.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn formatjs_number_format_to_parts_input(
+    handle: *const NumberHandle,
+    text: *const u8,
+    text_len: usize,
+    bigint: bool,
+    string: bool,
+    out: *mut NumberBytes,
+) -> i32 {
+    if out.is_null() {
+        return 2;
+    }
+    unsafe {
+        out.write(NumberBytes::EMPTY);
+    }
+    if handle.is_null() {
+        return 2;
+    }
+    guarded(|| {
+        let text = unsafe { input(text, text_len)? };
+        let model = unsafe { &(*handle).0 };
+        let value = MathematicalValue::from_input(text, bigint, string);
+        let parts = model.format_value_to_parts(&value).map_err(status)?;
+        unsafe {
+            output_bytes(encode_parts(&parts), out);
+        }
+        Ok(())
+    })
+}
+
+/// # Safety
+/// Resolution null or owned live instance; no outstanding borrows.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn formatjs_number_resolution_destroy(handle: *mut NumberResolution) {
+    if !handle.is_null() {
+        drop(unsafe { Box::from_raw(handle) });
+    }
 }
 /// # Safety
 /// Registry null or owned live handle; no outstanding borrows.

@@ -9,7 +9,10 @@ style = "both"
 [export.rename]
 "NumberRegistry" = "FormatjsNumberRegistry"
 "NumberHandle" = "FormatjsNumberHandle"
+"NumberResolution" = "FormatjsNumberResolution"
 "NumberBytes" = "FormatjsNumberBytes"
+"NumberSlice" = "FormatjsNumberSlice"
+"NumberOptions" = "FormatjsNumberOptions"
 
 [export]
 item_types = ["enums", "structs", "unions", "typedefs", "opaque", "functions"]

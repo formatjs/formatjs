@@ -27,20 +27,22 @@ impl Registry {
         }
     }
 
-    pub fn create(
+    pub fn resolve_locale(
         &self,
         requested: &[String],
-        options: &crate::Options,
-    ) -> Result<crate::NumberFormat, Error> {
+        lookup: bool,
+        numbering_system: Option<&str>,
+        already_canonical: bool,
+    ) -> Result<crate::ResolvedLocale, Error> {
         use formatjs_intl_locale::matcher;
-        let requested = formatjs_intl_getcanonicallocales::get_canonical_locales(requested)
-            .map_err(|_| Error::InvalidLocale)?;
-        let lookup = crate::options::choice(
-            options.locale_matcher.as_deref(),
-            "best fit",
-            &["lookup", "best fit"],
-            "localeMatcher",
-        )? == "lookup";
+        let canonical;
+        let requested = if already_canonical {
+            requested
+        } else {
+            canonical = formatjs_intl_getcanonicallocales::get_canonical_locales(requested)
+                .map_err(|_| Error::InvalidLocale)?;
+            canonical.as_slice()
+        };
         let matched = if lookup {
             requested.iter().enumerate().find_map(|(index, tag)| {
                 matcher::lookup(self.available.as_slice(), std::slice::from_ref(tag))
@@ -48,7 +50,7 @@ impl Registry {
             })
         } else {
             self.available
-                .best_fit_requested(&requested)
+                .best_fit_requested(requested)
                 .map_err(|_| Error::InvalidLocale)?
         };
         let (index, locale) = matched
@@ -59,7 +61,7 @@ impl Registry {
             .or_else(|| self.default.clone().map(|locale| (None, locale)))
             .ok_or(Error::MissingLocale)?;
         let request = index.map(|index| {
-            let index = if lookup {
+            let index = if lookup || requested.len() == 1 {
                 index
             } else {
                 let base = matcher::without_unicode_extension(&requested[index]);
@@ -70,7 +72,27 @@ impl Registry {
             };
             requested[index].as_str()
         });
-        crate::NumberFormat::new(self.get(&locale)?, locale, request, options)
+        crate::NumberFormat::resolve_locale(self.get(&locale)?, locale, request, numbering_system)
+    }
+
+    pub fn create(
+        &self,
+        requested: &[String],
+        options: &crate::Options,
+    ) -> Result<crate::NumberFormat, Error> {
+        let lookup = crate::options::choice(
+            options.locale_matcher.as_deref(),
+            "best fit",
+            &["lookup", "best fit"],
+            "localeMatcher",
+        )? == "lookup";
+        let resolved = self.resolve_locale(
+            requested,
+            lookup,
+            options.numbering_system.as_deref(),
+            false,
+        )?;
+        crate::NumberFormat::into_formatter(resolved, options)
     }
     fn insert(&mut self, tag: String, data: Data<LocaleData>, replace: bool) {
         if !self.data.contains_key(&tag) {
