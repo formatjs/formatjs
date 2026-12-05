@@ -5,4 +5,4 @@ export {
 } from '#packages/utils/defaultCurrency.js'
 export {defaultLocale} from '#packages/utils/defaultLocale.js'
 export {defaultTimezone} from '#packages/utils/defaultTimezone.js'
-export {currencyMinorScale} from '#packages/utils/iso4217.js'
+export {currencyMinorScale} from '#packages/utils/currencyMinorScale.js'
