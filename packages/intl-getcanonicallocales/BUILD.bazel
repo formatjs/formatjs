@@ -146,15 +146,11 @@ generate_package_file(
 generate_package_file(
     name = "cldr_core_currency_minor_units",
     src = "currencyMinorUnits.ts",
-    args = [
-        "--input",
-        "$(rootpath //packages/utils:iso4217.xml)",
-    ],
     data = [
-        "//:node_modules/fast-xml-parser",
-        "//packages/utils:iso4217.xml",
+        "//:node_modules/cldr-core",
     ],
     entry_point = "//packages/utils/tools:extract-minor-currency-units_ts",
+    tags = ["cldr"],
 )
 
 generate_package_file(
