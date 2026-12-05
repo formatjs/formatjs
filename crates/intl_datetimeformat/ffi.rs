@@ -440,14 +440,9 @@ pub unsafe extern "C" fn formatjs_datetime_zone(
     guarded(|| {
         let value: Option<String> = unsafe { request(data, len)? };
         let handle = unsafe { &mut *handle };
-        let Phase::Resolved {
-            resolution,
-            locale,
-            hour12,
-        } = &handle.phase
-        else {
+        if !matches!(handle.phase, Phase::Resolved { .. }) {
             return Err(2);
-        };
+        }
         // ECMA-402 §11.1.2 steps 19–21 validate and retain the resolved zone.
         // https://tc39.es/ecma402/#sec-createdatetimeformat
         let zone = handle
@@ -456,10 +451,18 @@ pub unsafe extern "C" fn formatjs_datetime_zone(
             .ok_or(2)?
             .time_zone(value.as_deref())
             .map_err(status)?;
+        let Phase::Resolved {
+            resolution,
+            locale,
+            hour12,
+        } = std::mem::replace(&mut handle.phase, Phase::Finished)
+        else {
+            return Err(2);
+        };
         handle.phase = Phase::Zoned {
-            resolution: resolution.clone(),
-            locale: locale.clone(),
-            hour12: *hour12,
+            resolution,
+            locale,
+            hour12,
             zone,
         };
         Ok(())
@@ -480,23 +483,34 @@ pub unsafe extern "C" fn formatjs_datetime_capture(
     guarded(|| {
         let mut components: Components = unsafe { request(data, len)? };
         let handle = unsafe { &mut *handle };
+        if !matches!(handle.phase, Phase::Zoned { .. }) {
+            return Err(2);
+        }
         let Phase::Zoned {
             resolution,
             locale,
             hour12,
             zone,
-        } = &handle.phase
+        } = std::mem::replace(&mut handle.phase, Phase::Finished)
         else {
             return Err(2);
         };
-        components.hour12 = *hour12;
-        let snapshot = Snapshot::from_locale(locale.clone(), resolution.clone(), components)
-            .map_err(status)?;
-        handle.phase = Phase::Captured {
-            snapshot,
-            zone: zone.clone(),
-        };
-        Ok(())
+        components.hour12 = hour12;
+        match Snapshot::from_locale(locale.clone(), resolution.clone(), components) {
+            Ok(snapshot) => {
+                handle.phase = Phase::Captured { snapshot, zone };
+                Ok(())
+            }
+            Err(error) => {
+                handle.phase = Phase::Zoned {
+                    resolution,
+                    locale,
+                    hour12,
+                    zone,
+                };
+                Err(status(error))
+            }
+        }
     })
 }
 #[derive(Deserialize)]

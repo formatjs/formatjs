@@ -133,7 +133,7 @@ impl Construction {
         Snapshot::capture(&self.runtime.registry.borrow(), resolution, components)
     }
     pub fn finish(self, configuration: Configuration, zone: TimeZone) -> DateTimeFormat {
-        let main = Arc::new(configuration.profile().clone());
+        let main = configuration.profile_arc();
         DateTimeFormat {
             runtime: self.runtime,
             configuration,

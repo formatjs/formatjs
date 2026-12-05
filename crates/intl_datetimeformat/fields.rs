@@ -1,20 +1,20 @@
 use serde::{Deserialize, Serialize};
 
-#[derive(Debug, Clone, Copy, Deserialize, Serialize, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, Deserialize, Serialize, PartialEq, Eq, Hash)]
 #[serde(rename_all = "lowercase")]
 pub enum NumericWidth {
     Numeric,
     #[serde(rename = "2-digit")]
     TwoDigit,
 }
-#[derive(Debug, Clone, Copy, Deserialize, Serialize, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, Deserialize, Serialize, PartialEq, Eq, Hash)]
 #[serde(rename_all = "lowercase")]
 pub enum TextWidth {
     Narrow,
     Short,
     Long,
 }
-#[derive(Debug, Clone, Copy, Deserialize, Serialize, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, Deserialize, Serialize, PartialEq, Eq, Hash)]
 #[serde(rename_all = "lowercase")]
 pub enum Width {
     Numeric,
@@ -46,7 +46,7 @@ impl From<TextWidth> for Width {
         }
     }
 }
-#[derive(Debug, Clone, Copy, Deserialize, Serialize, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, Deserialize, Serialize, PartialEq, Eq, Hash)]
 #[serde(rename_all = "camelCase")]
 pub enum ZoneWidth {
     Short,
@@ -56,7 +56,7 @@ pub enum ZoneWidth {
     ShortGeneric,
     LongGeneric,
 }
-#[derive(Debug, Clone, Copy, Deserialize, Serialize, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, Deserialize, Serialize, PartialEq, Eq, Hash)]
 #[serde(try_from = "u8", into = "u8")]
 pub struct FractionalDigits(u8);
 impl TryFrom<u8> for FractionalDigits {
@@ -74,7 +74,7 @@ impl From<FractionalDigits> for u8 {
         value.0
     }
 }
-#[derive(Debug, Clone, Copy, Default, Deserialize, Serialize, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, Default, Deserialize, Serialize, PartialEq, Eq, Hash)]
 #[serde(default, rename_all = "camelCase")]
 pub struct Components {
     #[serde(skip_serializing_if = "Option::is_none")]

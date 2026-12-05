@@ -130,31 +130,53 @@ fn normalized(value: Option<&str>, calendar: bool) -> Result<Option<String>, Err
         .transpose()
 }
 
+fn keyword_iter<'a, I>(
+    supported: I,
+    requested: Option<&str>,
+    option: Option<&str>,
+) -> Result<(String, bool), Error>
+where
+    I: Iterator<Item = &'a str>,
+{
+    let requested = requested.map(|value| if value.is_empty() { "true" } else { value });
+    let mut first = None;
+    let mut matched_requested = false;
+    let mut matched_option = false;
+    for candidate in supported {
+        if first.is_none() {
+            first = Some(candidate);
+            if requested.is_none() && option.is_none() {
+                break;
+            }
+        }
+        if requested == Some(candidate) {
+            matched_requested = true;
+        }
+        if option == Some(candidate) {
+            matched_option = true;
+        }
+    }
+    let mut value = first.ok_or(Error::InvalidLocaleData)?;
+    let mut retained = false;
+    if matched_requested {
+        value = requested.unwrap();
+        retained = true;
+    }
+    if let Some(option) = option {
+        if option != value && matched_option {
+            value = option;
+            retained = false;
+        }
+    }
+    Ok((value.to_owned(), retained))
+}
+
 fn keyword(
     supported: &[String],
     requested: Option<&str>,
     option: Option<&str>,
 ) -> Result<(String, bool), Error> {
-    let mut value = supported.first().cloned().ok_or(Error::InvalidLocaleData)?;
-    let mut retained = false;
-    if let Some(requested) = requested {
-        let requested = if requested.is_empty() {
-            "true"
-        } else {
-            requested
-        };
-        if supported.iter().any(|value| value == requested) {
-            value = requested.into();
-            retained = true;
-        }
-    }
-    if let Some(option) = option {
-        if option != value && supported.iter().any(|value| value == option) {
-            value = option.into();
-            retained = false;
-        }
-    }
-    Ok((value, retained))
+    keyword_iter(supported.iter().map(String::as_str), requested, option)
 }
 
 impl Registry {
@@ -474,7 +496,7 @@ impl Registry {
             .ok_or(Error::MissingLocale)?;
         let request = index
             .map(|index| {
-                let index = if lookup {
+                let index = if lookup || requested.len() == 1 {
                     index
                 } else {
                     let base = matcher::without_unicode_extension(&requested[index]);
@@ -483,14 +505,20 @@ impl Registry {
                         .position(|tag| matcher::without_unicode_extension(tag) == base)
                         .unwrap_or(index)
                 };
-                Locale::new(&requested[index], &Default::default())
+                let tag = &requested[index];
+                if !tag.contains("-u-") {
+                    return Ok(None);
+                }
+                Locale::new(tag, &Default::default())
+                    .map(Some)
                     .map_err(|_| Error::InvalidLocale)
             })
-            .transpose()?;
+            .transpose()?
+            .flatten();
         let data = self.get(&data_locale)?;
-        let ca = data.available_calendars(&self.providers);
-        let (calendar, keep_ca) = keyword(
-            &ca,
+        let (calendar, keep_ca) = keyword_iter(
+            data.calendar_candidates()
+                .filter(|calendar| self.providers.contains(calendar)),
             request.as_ref().and_then(|value| value.keyword("ca")),
             calendar.as_deref(),
         )?;

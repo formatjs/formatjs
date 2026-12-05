@@ -297,7 +297,14 @@ impl Snapshot {
             // https://tc39.es/ecma402/#sec-createdatetimeformat
             choose(matcher, requested, &self.calendar)?
         };
-        let profile = make_profile(&self, format, range_source, requested, cycle, false)?;
+        let profile = Arc::new(make_profile(
+            &self,
+            format,
+            range_source,
+            requested,
+            cycle,
+            false,
+        )?);
         Ok(Configuration {
             snapshot: self,
             matcher,
@@ -473,7 +480,7 @@ pub struct Configuration {
     pub date_style: Option<Style>,
     pub time_style: Option<Style>,
     cycle: HourCycle,
-    main: Profile,
+    main: Arc<Profile>,
     zoned_locale: bool,
     temporal: [OnceLock<Arc<Profile>>; 6],
 }
@@ -485,6 +492,10 @@ impl Configuration {
 
     pub fn profile(&self) -> &Profile {
         &self.main
+    }
+
+    pub(crate) fn profile_arc(&self) -> Arc<Profile> {
+        self.main.clone()
     }
 
     pub fn temporal(&self, kind: Kind) -> Result<Arc<Profile>, Error> {
