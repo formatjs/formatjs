@@ -594,21 +594,18 @@ pub(crate) fn style_calendar(
         (Some(date), Some((time, time_exact))) => {
             let mut result = data.date.get(date).clone();
             for field in Field::ALL {
-                if time.components.get(field).is_some() {
+                if time.fields_mask & field.bit() != 0 {
                     result.components.set_from(field, time.components);
-                    result.fields_mask |= field.bit();
-                }
-                if time.pattern_fields.get(field).is_some() {
-                    result.pattern_fields.set_from(field, time.pattern_fields);
-                    result.pattern_fields_mask |= field.bit();
                 }
             }
             if time.components.hour12.is_some() {
                 result.components.hour12 = time.components.hour12;
             }
-            if time.pattern_fields.hour12.is_some() {
-                result.pattern_fields.hour12 = time.pattern_fields.hour12;
-            }
+            result.fields_mask |= time.fields_mask;
+            result.raw_pattern = time.raw_pattern.clone();
+            result.skeleton = time.skeleton.clone();
+            result.pattern_fields = time.pattern_fields;
+            result.pattern_fields_mask = time.pattern_fields_mask;
             result.pattern = data
                 .connector
                 .get(date)
