@@ -693,3 +693,300 @@ fn abi_temporal_timezone_query_returns_offsets_and_transitions() {
         "null"
     );
 }
+
+fn slice_of(value: &str) -> DateTimeSlice {
+    DateTimeSlice {
+        data: value.as_ptr(),
+        len: value.len(),
+    }
+}
+
+fn empty_slice() -> DateTimeSlice {
+    DateTimeSlice {
+        data: ptr::null(),
+        len: 0,
+    }
+}
+
+fn decode_packed_parts(bytes: &[u8]) -> Vec<(u8, u8, String)> {
+    let count = u32::from_le_bytes(bytes[0..4].try_into().unwrap()) as usize;
+    let mut offset = 4usize;
+    let mut out = Vec::with_capacity(count);
+    for _ in 0..count {
+        let kind = bytes[offset];
+        let source = bytes[offset + 1];
+        let len = u32::from_le_bytes(bytes[offset + 2..offset + 6].try_into().unwrap()) as usize;
+        offset += 6;
+        let value = std::str::from_utf8(&bytes[offset..offset + len])
+            .unwrap()
+            .to_owned();
+        offset += len;
+        out.push((kind, source, value));
+    }
+    assert_eq!(offset, bytes.len());
+    out
+}
+
+fn empty_components() -> DateTimeComponents {
+    DateTimeComponents {
+        weekday: 0,
+        era: 0,
+        year: 0,
+        month: 0,
+        day: 0,
+        day_period: 0,
+        hour: 0,
+        minute: 0,
+        second: 0,
+        fractional_second_digits: 0,
+        time_zone_name: 0,
+    }
+}
+
+#[test]
+fn typed_default_create_and_packed_parts_match_json_abi() {
+    let registry = Registry::new();
+    let en = slice_of("en");
+    let handle = unsafe {
+        let mut raw = ptr::null_mut();
+        assert_eq!(
+            formatjs_datetime_create_default_typed(registry.0, &en, 1, 1, 0, &mut raw),
+            0
+        );
+        Handle(Rc::new(Cell::new(raw)))
+    };
+
+    let epoch = 1700000000000.0_f64;
+    let epoch_end = 1700500000000.0_f64;
+
+    // formatToParts packed vs JSON
+    let json_parts: Value = serde_json::from_str(
+        &handle
+            .query(json!({"op":"parts","value":{"type":"number","value":"1700000000000"}}))
+            .unwrap(),
+    )
+    .unwrap();
+    let packed_parts = unsafe {
+        let mut out = DateTimeBytes {
+            data: ptr::null_mut(),
+            len: 0,
+        };
+        assert_eq!(
+            formatjs_datetime_format_to_parts_number(handle.0.get(), epoch, &mut out),
+            0
+        );
+        let decoded = decode_packed_parts(std::slice::from_raw_parts(out.data, out.len));
+        formatjs_datetime_bytes_free(out);
+        decoded
+    };
+    assert_eq!(packed_parts.len(), json_parts.as_array().unwrap().len());
+    for ((_, source, value), expected) in packed_parts.iter().zip(json_parts.as_array().unwrap()) {
+        assert_eq!(*source, 0);
+        assert_eq!(value, expected["value"].as_str().unwrap());
+    }
+
+    // formatRange numeric vs JSON
+    let json_range: String = serde_json::from_str(
+        &handle
+            .query(json!({
+                "op":"range",
+                "first":{"type":"number","value":"1700000000000"},
+                "second":{"type":"number","value":"1700500000000"}
+            }))
+            .unwrap(),
+    )
+    .unwrap();
+    let typed_range = unsafe {
+        let mut out = DateTimeBytes {
+            data: ptr::null_mut(),
+            len: 0,
+        };
+        assert_eq!(
+            formatjs_datetime_format_range_numbers(handle.0.get(), epoch, epoch_end, &mut out),
+            0
+        );
+        let text = std::str::from_utf8(std::slice::from_raw_parts(out.data, out.len))
+            .unwrap()
+            .to_owned();
+        formatjs_datetime_bytes_free(out);
+        text
+    };
+    assert_eq!(typed_range, json_range);
+
+    // formatRangeToParts packed vs JSON
+    let json_range_parts: Value = serde_json::from_str(
+        &handle
+            .query(json!({
+                "op":"rangeParts",
+                "first":{"type":"number","value":"1700000000000"},
+                "second":{"type":"number","value":"1700500000000"}
+            }))
+            .unwrap(),
+    )
+    .unwrap();
+    let packed_range_parts = unsafe {
+        let mut out = DateTimeBytes {
+            data: ptr::null_mut(),
+            len: 0,
+        };
+        assert_eq!(
+            formatjs_datetime_format_range_to_parts_numbers(
+                handle.0.get(),
+                epoch,
+                epoch_end,
+                &mut out
+            ),
+            0
+        );
+        let decoded = decode_packed_parts(std::slice::from_raw_parts(out.data, out.len));
+        formatjs_datetime_bytes_free(out);
+        decoded
+    };
+    assert_eq!(
+        packed_range_parts.len(),
+        json_range_parts.as_array().unwrap().len()
+    );
+    for ((_, source, value), expected) in packed_range_parts
+        .iter()
+        .zip(json_range_parts.as_array().unwrap())
+    {
+        let expected_source = match expected["source"].as_str().unwrap() {
+            "startRange" => 1,
+            "shared" => 2,
+            "endRange" => 3,
+            other => panic!("unexpected source {other}"),
+        };
+        assert_eq!(*source, expected_source);
+        assert_eq!(value, expected["value"].as_str().unwrap());
+    }
+
+    // NaN yields RangeError (status 1)
+    unsafe {
+        let mut out = DateTimeBytes {
+            data: ptr::null_mut(),
+            len: 0,
+        };
+        assert_eq!(
+            formatjs_datetime_format_to_parts_number(handle.0.get(), f64::NAN, &mut out),
+            1
+        );
+        assert_eq!(
+            formatjs_datetime_format_range_numbers(handle.0.get(), f64::NAN, epoch_end, &mut out),
+            1
+        );
+        assert_eq!(
+            formatjs_datetime_format_range_to_parts_numbers(
+                handle.0.get(),
+                epoch,
+                f64::NAN,
+                &mut out
+            ),
+            1
+        );
+    }
+}
+
+#[test]
+fn typed_staged_create_handles_components_styles_and_errors() {
+    let registry = Registry::new();
+    let en = slice_of("en");
+    let resolve = DateTimeResolveOptions {
+        locale_matcher: 0,
+        hour12: 0,
+        hour_cycle: 3, // h23
+        already_canonical: 1,
+        calendar: empty_slice(),
+        numbering_system: empty_slice(),
+    };
+    let components = DateTimeComponents {
+        year: 2,   // numeric
+        month: 5,  // long
+        day: 2,    // numeric
+        hour: 1,   // 2-digit
+        minute: 1, // 2-digit
+        ..empty_components()
+    };
+    let create = DateTimeCreateOptions {
+        format_matcher: 0,
+        date_style: 0,
+        time_style: 0,
+        zoned_locale: 0,
+        date_locale: 0,
+    };
+
+    // Components path
+    let handle = unsafe {
+        let mut construction = ptr::null_mut();
+        assert_eq!(
+            formatjs_datetime_begin_resolve_typed(registry.0, &en, 1, &resolve, &mut construction),
+            0
+        );
+        let tz = "UTC";
+        assert_eq!(
+            formatjs_datetime_zone_typed(construction, tz.as_ptr(), tz.len(), 1),
+            0
+        );
+        assert_eq!(
+            formatjs_datetime_capture_typed(construction, &components),
+            0
+        );
+        let mut raw = ptr::null_mut();
+        assert_eq!(
+            formatjs_datetime_create_typed(construction, &create, &mut raw),
+            0
+        );
+        formatjs_datetime_construction_destroy(construction);
+        Handle(Rc::new(Cell::new(raw)))
+    };
+    let resolved: Value =
+        serde_json::from_str(&handle.query(json!({"op":"resolved"})).unwrap()).unwrap();
+    assert_eq!(resolved["hourCycle"], "h23");
+    assert_eq!(resolved["year"], "numeric");
+    assert_eq!(resolved["month"], "long");
+
+    // Styles + components mutual exclusion -> TypeError (status 4)
+    unsafe {
+        let mut construction = ptr::null_mut();
+        assert_eq!(
+            formatjs_datetime_begin_resolve_typed(registry.0, &en, 1, &resolve, &mut construction),
+            0
+        );
+        assert_eq!(
+            formatjs_datetime_zone_typed(construction, ptr::null(), 0, 0),
+            0
+        );
+        assert_eq!(
+            formatjs_datetime_capture_typed(construction, &components),
+            0
+        );
+        let bad_create = DateTimeCreateOptions {
+            format_matcher: 0,
+            date_style: 1, // full
+            time_style: 0,
+            zoned_locale: 0,
+            date_locale: 0,
+        };
+        let mut raw = ptr::null_mut();
+        assert_eq!(
+            formatjs_datetime_create_typed(construction, &bad_create, &mut raw),
+            4
+        );
+        assert!(raw.is_null());
+        formatjs_datetime_construction_destroy(construction);
+    }
+
+    // Invalid timeZone -> RangeError (status 1)
+    unsafe {
+        let mut construction = ptr::null_mut();
+        assert_eq!(
+            formatjs_datetime_begin_resolve_typed(registry.0, &en, 1, &resolve, &mut construction),
+            0
+        );
+        let bad_tz = "Mars/Olympus_Mons";
+        assert_eq!(
+            formatjs_datetime_zone_typed(construction, bad_tz.as_ptr(), bad_tz.len(), 1),
+            1
+        );
+        formatjs_datetime_construction_destroy(construction);
+    }
+}

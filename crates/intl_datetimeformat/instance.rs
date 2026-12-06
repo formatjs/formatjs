@@ -120,6 +120,18 @@ impl Construction {
             .borrow()
             .resolve_with_data(locales, options)
     }
+    pub(crate) fn resolve_with_data_canonical(
+        &self,
+        locales: &[String],
+        options: &ResolutionOptions,
+        already_canonical: bool,
+    ) -> Result<(Resolution, Arc<LocaleData>), Error> {
+        self.runtime.registry.borrow().resolve_with_data_canonical(
+            locales,
+            options,
+            already_canonical,
+        )
+    }
     pub fn time_zone(&self, explicit: Option<&str>) -> Result<TimeZone, Error> {
         explicit
             .map(|value| self.zones.resolve(value))
