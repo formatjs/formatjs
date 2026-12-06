@@ -297,6 +297,9 @@ impl Collator {
     pub fn resolved_options(&self) -> ResolvedOptions {
         self.resolved.clone()
     }
+    pub(crate) fn resolved_options_ref(&self) -> &ResolvedOptions {
+        &self.resolved
+    }
     pub fn compare(&self, left: &[u16], right: &[u16]) -> i8 {
         compare::compare(self, left, right)
     }

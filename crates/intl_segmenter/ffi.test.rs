@@ -208,3 +208,58 @@ fn matching_preserves_supported_extensions_and_default_fallback() {
         }
     }
 }
+
+#[test]
+fn typed_create_resolved_and_supported() {
+    let locale = b"en-US";
+    let slices = [SegmenterSlice {
+        data: locale.as_ptr(),
+        len: locale.len(),
+    }];
+    let mut handle: *mut SegmenterHandle = ptr::null_mut();
+    unsafe {
+        assert_eq!(
+            formatjs_segmenter_create_typed(slices.as_ptr(), slices.len(), 0, 1, &mut handle),
+            0
+        );
+        assert!(!handle.is_null());
+
+        let mut resolved = SegmenterResolved {
+            locale: ptr::null(),
+            locale_len: 0,
+            granularity: 0,
+        };
+        assert_eq!(formatjs_segmenter_resolved_typed(handle, &mut resolved), 0);
+        let loc_str = std::str::from_utf8(std::slice::from_raw_parts(
+            resolved.locale,
+            resolved.locale_len,
+        ))
+        .unwrap();
+        assert_eq!(loc_str, "en-US");
+        assert_eq!(resolved.granularity, 1);
+
+        let mut bad: *mut SegmenterHandle = ptr::null_mut();
+        assert_eq!(
+            formatjs_segmenter_create_typed(slices.as_ptr(), slices.len(), 0, 9, &mut bad),
+            2
+        );
+        assert_eq!(
+            formatjs_segmenter_resolved_typed(ptr::null(), &mut resolved),
+            2
+        );
+        formatjs_segmenter_destroy(handle);
+
+        let mut bytes = SegmenterBytes {
+            data: ptr::null_mut(),
+            len: 0,
+        };
+        assert_eq!(
+            formatjs_segmenter_supported_typed(slices.as_ptr(), slices.len(), 0, &mut bytes),
+            0
+        );
+        let slice = std::slice::from_raw_parts(bytes.data, bytes.len);
+        let count = u32::from_le_bytes(slice[0..4].try_into().unwrap());
+        assert_eq!(count, 1);
+        formatjs_segmenter_bytes_free(bytes);
+    }
+}

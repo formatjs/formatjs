@@ -1,5 +1,5 @@
 //! Owned UTF-16 segment tables and independent cursors. No runtime pointers cross Rust.
-use crate::{Cursor, Options, SegmentData, Segmenter, Segments};
+use crate::{Cursor, Granularity, LocaleMatcher, Options, SegmentData, Segmenter, Segments};
 use serde::Deserialize;
 use serde_json::{Value, json};
 use std::{
@@ -408,4 +408,170 @@ pub unsafe extern "C" fn formatjs_segmenter_bytes_free(value: SegmenterBytes) {
     if !value.data.is_null() {
         drop(unsafe { Box::from_raw(ptr::slice_from_raw_parts_mut(value.data, value.len)) });
     }
+}
+
+#[repr(C)]
+pub struct SegmenterSlice {
+    pub data: *const u8,
+    pub len: usize,
+}
+
+#[repr(C)]
+pub struct SegmenterResolved {
+    pub locale: *const u8,
+    pub locale_len: usize,
+    /// 0 = grapheme, 1 = word, 2 = sentence.
+    pub granularity: u8,
+}
+
+unsafe fn read_locales(
+    locales: *const SegmenterSlice,
+    locales_len: usize,
+) -> Result<Vec<String>, i32> {
+    if locales_len == 0 {
+        return Ok(Vec::new());
+    }
+    if locales.is_null() || locales_len > isize::MAX as usize / size_of::<SegmenterSlice>() {
+        return Err(2);
+    }
+    let items = unsafe { slice::from_raw_parts(locales, locales_len) };
+    let mut out = Vec::with_capacity(locales_len);
+    for item in items {
+        out.push(unsafe { input(item.data, item.len)? }.to_owned());
+    }
+    Ok(out)
+}
+
+fn pack_strings(values: &[String]) -> Vec<u8> {
+    let mut total = 4usize;
+    for value in values {
+        total += 4 + value.len();
+    }
+    let mut buf = Vec::with_capacity(total);
+    buf.extend_from_slice(&(values.len() as u32).to_le_bytes());
+    for value in values {
+        buf.extend_from_slice(&(value.len() as u32).to_le_bytes());
+        buf.extend_from_slice(value.as_bytes());
+    }
+    buf
+}
+
+unsafe fn write_bytes(bytes: Vec<u8>, out: *mut SegmenterBytes) {
+    let data = bytes.into_boxed_slice();
+    let len = data.len();
+    unsafe {
+        out.write(SegmenterBytes {
+            data: Box::into_raw(data).cast::<u8>(),
+            len,
+        });
+    }
+}
+
+/// Construct a Segmenter directly from typed locale slices, matcher, and granularity.
+/// Status: 0 success, 1 invalid locale/options/data, 2 invalid ABI input, 3 panic.
+/// # Safety
+/// Locales readable; out writable. Destroy successful handle once.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn formatjs_segmenter_create_typed(
+    locales: *const SegmenterSlice,
+    locales_len: usize,
+    lookup: u8,
+    granularity: u8,
+    out: *mut *mut SegmenterHandle,
+) -> i32 {
+    if out.is_null() {
+        return 2;
+    }
+    unsafe {
+        out.write(ptr::null_mut());
+    }
+    let locale_matcher = match lookup {
+        0 => LocaleMatcher::BestFit,
+        1 => LocaleMatcher::Lookup,
+        _ => return 2,
+    };
+    let granularity = match granularity {
+        0 => Granularity::Grapheme,
+        1 => Granularity::Word,
+        2 => Granularity::Sentence,
+        _ => return 2,
+    };
+    guarded(|| {
+        let requested = unsafe { read_locales(locales, locales_len)? };
+        let options = Options {
+            locale_matcher,
+            granularity,
+        };
+        let model = Segmenter::new(&requested, &options).map_err(|_| 1)?;
+        unsafe {
+            out.write(Box::into_raw(Box::new(SegmenterHandle(model))));
+        }
+        Ok(())
+    })
+}
+
+/// Borrow resolved options directly from a live Segmenter handle without JSON allocation.
+/// Status: 0 success, 2 invalid ABI input, 3 panic.
+/// # Safety
+/// Handle live; out writable. Returned locale pointer borrows from handle.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn formatjs_segmenter_resolved_typed(
+    handle: *const SegmenterHandle,
+    out: *mut SegmenterResolved,
+) -> i32 {
+    if handle.is_null() || out.is_null() {
+        return 2;
+    }
+    guarded(|| {
+        let model = unsafe { &(*handle).0 };
+        unsafe {
+            out.write(SegmenterResolved {
+                locale: model.locale.as_ptr(),
+                locale_len: model.locale.len(),
+                granularity: match model.granularity {
+                    Granularity::Grapheme => 0,
+                    Granularity::Word => 1,
+                    Granularity::Sentence => 2,
+                },
+            });
+        }
+        Ok(())
+    })
+}
+
+/// Filter canonical requested tags without JSON serialization; returns packed LE u32 count + len-prefixed UTF-8 strings.
+/// Status: 0 success, 1 invalid locale, 2 invalid ABI input, 3 panic.
+/// # Safety
+/// Locales readable; out writable. Free successful output once.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn formatjs_segmenter_supported_typed(
+    locales: *const SegmenterSlice,
+    locales_len: usize,
+    lookup: u8,
+    out: *mut SegmenterBytes,
+) -> i32 {
+    if out.is_null() {
+        return 2;
+    }
+    unsafe {
+        out.write(SegmenterBytes::EMPTY);
+    }
+    if lookup > 1 {
+        return 2;
+    }
+    guarded(|| {
+        let requested = unsafe { read_locales(locales, locales_len)? };
+        let requested =
+            formatjs_intl_getcanonicallocales::get_canonical_locales(&requested).map_err(|_| 1)?;
+        let supported = formatjs_intl_locale::matcher::filter(
+            crate::available_locales(),
+            &requested,
+            lookup == 1,
+        )
+        .map_err(|_| 1)?;
+        unsafe {
+            write_bytes(pack_strings(&supported), out);
+        }
+        Ok(())
+    })
 }

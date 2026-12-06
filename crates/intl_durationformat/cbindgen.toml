@@ -12,6 +12,9 @@ style = "both"
 "DurationConstruction" = "FormatjsDurationConstruction"
 "DurationBytes" = "FormatjsDurationBytes"
 "DurationValue" = "FormatjsDurationValue"
+"DurationSlice" = "FormatjsDurationSlice"
+"DurationOptions" = "FormatjsDurationOptions"
+"DurationResolved" = "FormatjsDurationResolved"
 
 [export]
 item_types = ["enums", "structs", "unions", "typedefs", "opaque", "functions"]

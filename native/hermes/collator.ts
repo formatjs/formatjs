@@ -1,26 +1,44 @@
 // eslint-disable-next-line no-unused-expressions -- Hermes evaluates this factory.
 ;(function (native: {
-  nativeResolve: (request: string) => string | number
-  nativeCreate: (request: string) => object | number
-  nativeSupported: (request: string) => string | number
-  nativeQuery: (handle: object, query: string) => string | number
+  nativeCreateTyped: (
+    locales: string[] | string | undefined,
+    usage: number,
+    localeMatcher: number,
+    collation: string | undefined,
+    numeric: number,
+    caseFirst: number,
+    sensitivity: number,
+    ignorePunctuation: number
+  ) => object | number
+  nativeResolvedTyped: (
+    handle: object,
+    make: (
+      locale: string,
+      usage: string,
+      sensitivity: string,
+      ignorePunctuation: boolean,
+      collation: string,
+      numeric: boolean,
+      caseFirst: string
+    ) => object
+  ) => object
+  nativeSupportedTyped: (
+    locales: string[] | string | undefined,
+    lookup: number
+  ) => string[] | number
   nativeCompare: (handle: object, left: string, right: string) => number
 }) {
   'use strict'
   const {
-    nativeResolve,
-    nativeCreate,
-    nativeSupported,
-    nativeQuery,
+    nativeCreateTyped,
+    nativeResolvedTyped,
+    nativeSupportedTyped,
     nativeCompare,
   } = native
   const apply = Reflect.apply
   const create = Object.create
   const define = Object.defineProperty
   const object = Object
-  const objectPrototype = Object.prototype
-  const parse = JSON.parse
-  const stringify = JSON.stringify
   const charCodeAt = String.prototype.charCodeAt
   const ProxyConstructor = Proxy
   const BadReceiver = TypeError
@@ -39,10 +57,24 @@
   const canonicalize = intl.getCanonicalLocales
   if (typeof canonicalize !== 'function')
     throw new BadReceiver('Install Intl.getCanonicalLocales before Collator')
-  function decoded(value: string | number): any {
-    if (typeof value === 'number')
-      throw new BadOption('Invalid Intl.Collator locale or options')
-    return parse(value)
+  function makeResolved(
+    locale: string,
+    usage: string,
+    sensitivity: string,
+    ignorePunctuation: boolean,
+    collation: string,
+    numeric: boolean,
+    caseFirst: string
+  ): object {
+    return {
+      locale,
+      usage,
+      sensitivity,
+      ignorePunctuation,
+      collation,
+      numeric,
+      caseFirst,
+    }
   }
   function property(
     target: object,
@@ -82,22 +114,10 @@
       if (text === choices[index]) return text
     throw new BadOption('Invalid Intl.Collator option: ' + key)
   }
-  function booleanOption(
-    opts: any,
-    key: string,
-    fallback: boolean | undefined
-  ): boolean | undefined {
+  function booleanCode(opts: any, key: string): number {
     const value = opts[key]
-    return value === undefined ? fallback : !!value
-  }
-  function tags(requested: string[]): string {
-    let result = '['
-    for (let index = 0; index < requested.length; index++)
-      result += (index ? ',' : '') + stringify(requested[index])
-    return result + ']'
-  }
-  function request(locales: string, options: object): string {
-    return '{"locales":' + locales + ',"options":' + stringify(options) + '}'
+    if (value === undefined) return 0
+    return value ? 2 : 1
   }
   function unicodeType(text: string): boolean {
     // ResolveOptions rejects malformed co immediately, before kn/kf getters.
@@ -139,11 +159,10 @@
         ? requestedPrototype
         : prototype
     )
-    const requested = tags(apply(canonicalize, intl, [locales]) as string[])
+    const requested = apply(canonicalize, intl, [locales]) as string[]
     const opts = options(optionsInput)
-    const record = create(null)
-    record.usage = option(opts, 'usage', ['sort', 'search'], 'sort')
-    record.localeMatcher = option(
+    const usage = option(opts, 'usage', ['sort', 'search'], 'sort')
+    const localeMatcher = option(
       opts,
       'localeMatcher',
       ['lookup', 'best fit'],
@@ -153,39 +172,54 @@
     // invokes user coercion hooks; string conversion uses hint string.
     // https://tc39.es/ecma402/#sec-intl-collator-internal-slots
     const collation = option(opts, 'collation', undefined, undefined)
-    if (collation !== undefined) {
-      if (!unicodeType(collation))
-        throw new BadOption('Invalid Intl.Collator collation')
-      record.collation = collation
-    }
-    const numeric = booleanOption(opts, 'numeric', undefined)
-    if (numeric !== undefined) record.numeric = numeric
+    if (collation !== undefined && !unicodeType(collation))
+      throw new BadOption('Invalid Intl.Collator collation')
+    const numeric = booleanCode(opts, 'numeric')
     const caseFirst = option(
       opts,
       'caseFirst',
       ['upper', 'lower', 'false'],
       undefined
     )
-    if (caseFirst !== undefined) record.caseFirst = caseFirst
-    const defaults = decoded(nativeResolve(request(requested, record)))
-    // ResolveLocale precedes locale-dependent sensitivity/punctuation defaults.
-    // Rust resolves co/kn/kf and performs the actual UCA/LDML comparisons.
-    // https://tc39.es/ecma402/#sec-intl.collator
-    record.sensitivity = option(
+    const sensitivity = option(
       opts,
       'sensitivity',
       ['base', 'accent', 'case', 'variant'],
-      defaults.sensitivity
+      undefined
     )
-    record.ignorePunctuation = booleanOption(
-      opts,
-      'ignorePunctuation',
-      defaults.ignorePunctuation
+    const ignorePunctuation = booleanCode(opts, 'ignorePunctuation')
+    const caseFirstCode =
+      caseFirst === undefined
+        ? 0
+        : caseFirst === 'upper'
+          ? 1
+          : caseFirst === 'lower'
+            ? 2
+            : 3
+    const sensitivityCode =
+      sensitivity === undefined
+        ? 0
+        : sensitivity === 'base'
+          ? 1
+          : sensitivity === 'accent'
+            ? 2
+            : sensitivity === 'case'
+              ? 3
+              : 4
+    const handle = nativeCreateTyped(
+      requested,
+      usage === 'search' ? 1 : 0,
+      localeMatcher === 'lookup' ? 1 : 0,
+      collation,
+      numeric,
+      caseFirstCode,
+      sensitivityCode,
+      ignorePunctuation
     )
-    const handle = nativeCreate(request(requested, record))
-    if (typeof handle === 'number') decoded(handle)
+    if (typeof handle === 'number')
+      throw new BadOption('Invalid Intl.Collator locale or options')
     const value = create(null) as State
-    value.handle = handle as object
+    value.handle = handle
     value.bound = undefined
     apply(setSlot, slots, [receiver, value])
     return receiver
@@ -221,42 +255,25 @@
     ): string[] {
       // Canonicalization precedes FilterLocales option accesses.
       // https://tc39.es/ecma402/#sec-intl.collator.supportedlocalesof
-      const requested = tags(apply(canonicalize, intl, [locales]) as string[])
+      const requested = apply(canonicalize, intl, [locales]) as string[]
       const matcher = option(
         options(optionsInput),
         'localeMatcher',
         ['lookup', 'best fit'],
         'best fit'
       )
-      return decoded(
-        nativeSupported(
-          '{"locales":' +
-            requested +
-            ',"lookup":' +
-            (matcher === 'lookup') +
-            '}'
-        )
+      const result = nativeSupportedTyped(
+        requested,
+        matcher === 'lookup' ? 1 : 0
       )
+      if (typeof result === 'number')
+        throw new BadOption('Invalid Intl.Collator locale or options')
+      return result
     },
     resolvedOptions(this: unknown): object {
       // Fresh ordinary object, table order, own data properties.
       // https://tc39.es/ecma402/#sec-intl.collator.prototype.resolvedoptions
-      const values = decoded(
-        nativeQuery(state(this).handle, '{"method":"resolvedOptions"}')
-      )
-      const result = create(objectPrototype)
-      const names = [
-        'locale',
-        'usage',
-        'sensitivity',
-        'ignorePunctuation',
-        'collation',
-        'numeric',
-        'caseFirst',
-      ]
-      for (let index = 0; index < names.length; index++)
-        property(result, names[index], values[names[index]], true)
-      return result
+      return nativeResolvedTyped(state(this).handle, makeResolved)
     },
     getCompare(this: unknown): (x: unknown, y: unknown) => number {
       // Brand first. Cache a non-constructor function tied to this instance;
@@ -264,13 +281,14 @@
       // https://tc39.es/ecma402/#sec-intl.collator.prototype.compare
       const value = state(this)
       if (value.bound === undefined) {
+        const handle = value.handle
         const compare = (x: unknown, y: unknown): number => {
           // ToString(x) precedes ToString(y); Symbols throw. Units preserve
           // lone surrogates through the borrowed UTF-16 boundary.
           // https://tc39.es/ecma402/#sec-collator-compare-functions
           const left = `${x}`
           const right = `${y}`
-          return nativeCompare(state(this).handle, left, right)
+          return nativeCompare(handle, left, right)
         }
         property(compare, 'name', '', false, false)
         value.bound = compare

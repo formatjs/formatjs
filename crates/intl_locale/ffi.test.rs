@@ -313,3 +313,67 @@ fn empty_option_encodings_preserve_locale_state_and_invalid_tag_status() {
         }
     }
 }
+
+#[test]
+fn typed_create_properties_text_and_week_info() {
+    let tag = b"en-US";
+    let cal = b"gregory";
+    let empty = LocaleSlice {
+        data: ptr::null(),
+        len: 0,
+    };
+    let opts = LocaleOptionsC {
+        language: empty,
+        script: empty,
+        region: empty,
+        variants: empty,
+        calendar: LocaleSlice {
+            data: cal.as_ptr(),
+            len: cal.len(),
+        },
+        collation: empty,
+        first_day_of_week: empty,
+        hour_cycle: empty,
+        case_first: empty,
+        numbering_system: empty,
+        numeric: 2,
+    };
+    let mut handle: *mut LocaleHandle = ptr::null_mut();
+    unsafe {
+        assert_eq!(
+            formatjs_locale_create_typed(tag.as_ptr(), tag.len(), &opts, &mut handle),
+            0
+        );
+        assert!(!handle.is_null());
+
+        let mut props = LocaleBytes {
+            data: ptr::null_mut(),
+            len: 0,
+        };
+        assert_eq!(formatjs_locale_properties_packed(handle, &mut props), 0);
+        let bytes = std::slice::from_raw_parts(props.data, props.len);
+        assert_eq!(bytes[0], 1);
+        formatjs_locale_bytes_free(props);
+
+        let mut dir = 99u8;
+        assert_eq!(formatjs_locale_text_info_typed(handle, &mut dir), 0);
+        assert_eq!(dir, 1);
+
+        let mut week = LocaleWeekInfo {
+            first_day: 0,
+            weekend_len: 0,
+            weekend: [0u8; 7],
+        };
+        assert_eq!(formatjs_locale_week_info_typed(handle, &mut week), 0);
+        assert_eq!(week.first_day, 7);
+        assert!(week.weekend_len >= 1);
+
+        let mut bad: *mut LocaleHandle = ptr::null_mut();
+        assert_eq!(
+            formatjs_locale_create_typed(ptr::null(), 5, ptr::null(), &mut bad),
+            2
+        );
+        assert_eq!(formatjs_locale_text_info_typed(ptr::null(), &mut dir), 2);
+        formatjs_locale_destroy(handle);
+    }
+}
