@@ -9,20 +9,194 @@ use icu_properties::{
     CodePointMapData,
     props::{GeneralCategory, GeneralCategoryGroup},
 };
-use regex::Regex;
-use std::{
-    borrow::Cow,
-    sync::{Arc, LazyLock},
-};
+use std::{borrow::Cow, sync::Arc};
 
-static NUMBER: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"[#0](?:[.,][#0]+)*").unwrap());
-static QUOTED: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"'(.)'").unwrap());
-static TOKENS: LazyLock<Regex> =
-    LazyLock::new(|| Regex::new(r"\{c:[^}]+\}|\{approximatelySign\}|\{0\}|[¤%+\-]").unwrap());
-static COMPACT_LITERAL: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"[^\s;+\-0-9¤]+").unwrap());
-static ZEROS: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"0+").unwrap());
-static UNIT_SLOT: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"\s*\{0\}\s*").unwrap());
-static CURRENCY_SLOT: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"\{[01]\}").unwrap());
+fn is_number_digit(b: u8) -> bool {
+    b == b'#' || b == b'0'
+}
+
+// Equivalent to `[#0](?:[.,][#0]+)*`.
+fn find_number(s: &str, from: usize) -> Option<(usize, usize)> {
+    let bytes = s.as_bytes();
+    let mut i = from;
+    while i < bytes.len() {
+        if is_number_digit(bytes[i]) {
+            let start = i;
+            let mut end = i + 1;
+            while end + 1 < bytes.len()
+                && (bytes[end] == b'.' || bytes[end] == b',')
+                && is_number_digit(bytes[end + 1])
+            {
+                end += 2;
+                while end < bytes.len() && is_number_digit(bytes[end]) {
+                    end += 1;
+                }
+            }
+            return Some((start, end));
+        }
+        i += 1;
+    }
+    None
+}
+
+fn replace_all_numbers(s: &str) -> String {
+    let mut out = String::with_capacity(s.len());
+    let mut pos = 0;
+    while let Some((start, end)) = find_number(s, pos) {
+        out.push_str(&s[pos..start]);
+        out.push_str("{0}");
+        pos = end;
+    }
+    out.push_str(&s[pos..]);
+    out
+}
+
+// Equivalent to `'(.)'` -> `$1`.
+fn unquote_single_chars(s: &str) -> String {
+    let mut out = String::with_capacity(s.len());
+    let mut chars = s.char_indices().peekable();
+    while let Some((i, ch)) = chars.next() {
+        if ch == '\'' {
+            let rest = &s[i + 1..];
+            let mut inner = rest.char_indices();
+            if let Some((_, c)) = inner.next()
+                && c != '\n'
+                && let Some((close_rel, '\'')) = inner.next()
+            {
+                out.push(c);
+                let after = i + 1 + close_rel + 1;
+                while let Some(&(next_i, _)) = chars.peek() {
+                    if next_i < after {
+                        chars.next();
+                    } else {
+                        break;
+                    }
+                }
+                continue;
+            }
+        }
+        out.push(ch);
+    }
+    out
+}
+
+// Equivalent to `\{c:[^}]+\}|\{approximatelySign\}|\{0\}|[¤%+\-]`.
+fn next_token(s: &str, from: usize) -> Option<(usize, usize)> {
+    let mut iter = s[from..].char_indices();
+    while let Some((rel, ch)) = iter.next() {
+        let i = from + rel;
+        let rest = &s[i..];
+        match ch {
+            '{' => {
+                if let Some(after_prefix) = rest.strip_prefix("{c:") {
+                    if let Some(close) = after_prefix.find('}')
+                        && close > 0
+                    {
+                        return Some((i, i + 3 + close + 1));
+                    }
+                } else if rest.starts_with("{approximatelySign}") {
+                    return Some((i, i + "{approximatelySign}".len()));
+                } else if rest.starts_with("{0}") {
+                    return Some((i, i + 3));
+                }
+            }
+            '¤' | '%' | '+' | '-' => return Some((i, i + ch.len_utf8())),
+            _ => {}
+        }
+    }
+    None
+}
+
+// Equivalent to `[^\s;+\-0-9¤]+` -> `{c:$0}`.
+fn wrap_compact_literals(s: &str) -> String {
+    let is_compact_literal =
+        |c: char| !c.is_whitespace() && !matches!(c, ';' | '+' | '-' | '0'..='9' | '¤');
+    let mut out = String::with_capacity(s.len() + 8);
+    let mut run_start: Option<usize> = None;
+    for (i, ch) in s.char_indices() {
+        if is_compact_literal(ch) {
+            if run_start.is_none() {
+                run_start = Some(i);
+            }
+        } else {
+            if let Some(start) = run_start.take() {
+                out.push_str("{c:");
+                out.push_str(&s[start..i]);
+                out.push('}');
+            }
+            out.push(ch);
+        }
+    }
+    if let Some(start) = run_start {
+        out.push_str("{c:");
+        out.push_str(&s[start..]);
+        out.push('}');
+    }
+    out
+}
+
+// Equivalent to first match of `0+`.
+fn find_zeros(s: &str) -> Option<(usize, usize)> {
+    let bytes = s.as_bytes();
+    let start = bytes.iter().position(|&b| b == b'0')?;
+    let mut end = start + 1;
+    while end < bytes.len() && bytes[end] == b'0' {
+        end += 1;
+    }
+    Some((start, end))
+}
+
+fn replace_first_zeros(s: &str) -> String {
+    match find_zeros(s) {
+        Some((start, end)) => {
+            let mut out = String::with_capacity(s.len() - (end - start) + 1);
+            out.push_str(&s[..start]);
+            out.push('0');
+            out.push_str(&s[end..]);
+            out
+        }
+        None => s.to_owned(),
+    }
+}
+
+// Equivalent to `\{[01]\}`.
+fn next_currency_slot(s: &str, from: usize) -> Option<(usize, usize)> {
+    let bytes = s.as_bytes();
+    let mut i = from;
+    while i + 2 < bytes.len() {
+        if bytes[i] == b'{'
+            && (bytes[i + 1] == b'0' || bytes[i + 1] == b'1')
+            && bytes[i + 2] == b'}'
+        {
+            return Some((i, i + 3));
+        }
+        i += 1;
+    }
+    None
+}
+
+// Equivalent to `\s*\{0\}\s*`.
+fn next_unit_slot(s: &str, from: usize) -> Option<(usize, usize)> {
+    let rel = s[from..].find("{0}")?;
+    let slot_start = from + rel;
+    let mut start = slot_start;
+    for (idx, ch) in s[from..slot_start].char_indices().rev() {
+        if ch.is_whitespace() {
+            start = from + idx;
+        } else {
+            break;
+        }
+    }
+    let mut end = slot_start + 3;
+    for (idx, ch) in s[slot_start + 3..].char_indices() {
+        if ch.is_whitespace() {
+            end = slot_start + 3 + idx + ch.len_utf8();
+        } else {
+            break;
+        }
+    }
+    Some((start, end))
+}
 
 enum Pattern<'a> {
     Generated(&'a [usize], &'a [(String, String)]),
@@ -122,8 +296,8 @@ fn legacy_plan(
 ) -> Result<PreparedPattern, Error> {
     let mut pattern = if compact {
         let pattern = signed(pattern, sign, false);
-        let pattern = COMPACT_LITERAL.replace_all(&pattern, "{c:$0}");
-        let pattern = ZEROS.replacen(&pattern, 1, "0").into_owned();
+        let pattern = wrap_compact_literals(&pattern);
+        let pattern = replace_first_zeros(&pattern);
         if approximately {
             approximate(&pattern, sign)
         } else {
@@ -132,8 +306,8 @@ fn legacy_plan(
     } else {
         signed(pattern, sign, approximately)
     };
-    let number = match NUMBER.find(&pattern) {
-        Some(number) => number.as_str(),
+    let number = match find_number(&pattern, 0) {
+        Some((start, end)) => &pattern[start..end],
         None if compact => "0",
         None => return Err(missing("number pattern")),
     };
@@ -150,15 +324,16 @@ fn legacy_plan(
             },
         ],
     };
-    pattern = NUMBER.replace_all(&pattern, "{0}").into_owned();
-    pattern = QUOTED.replace_all(&pattern, "$1").into_owned();
+    pattern = replace_all_numbers(&pattern);
+    pattern = unquote_single_chars(&pattern);
     let mut parts = Vec::new();
     let mut end = 0;
-    for token in TOKENS.find_iter(&pattern) {
-        if token.start() > end {
-            parts.push(("literal".into(), pattern[end..token.start()].into()));
+    while let Some((token_start, token_end)) = next_token(&pattern, end) {
+        if token_start > end {
+            parts.push(("literal".into(), pattern[end..token_start].into()));
         }
-        let (kind, value) = match token.as_str() {
+        let token = &pattern[token_start..token_end];
+        let (kind, value) = match token {
             "{0}" => ("number", ""),
             "{approximatelySign}" => ("approximatelySign", ""),
             "-" => ("minusSign", ""),
@@ -168,7 +343,7 @@ fn legacy_plan(
             token => ("compact", &token[3..token.len() - 1]),
         };
         parts.push((kind.into(), value.into()));
-        end = token.end();
+        end = token_end;
     }
     if end < pattern.len() {
         parts.push(("literal".into(), pattern[end..].into()));
@@ -234,7 +409,9 @@ impl NumberFormat {
                 if pattern == "0" {
                     return Ok(0);
                 }
-                let zeros = ZEROS.find(pattern).map(|zeros| zeros.len()).unwrap_or(1);
+                let zeros = find_zeros(pattern)
+                    .map(|(start, end)| end - start)
+                    .unwrap_or(1);
                 let maximum = map
                     .last_key_value()
                     .map(|(key, _)| key.len() as i64 - 1)
@@ -873,16 +1050,16 @@ impl NumberFormat {
             let pattern = &self.data.numbers.currency[&self.system].unit_pattern;
             let mut output = Vec::new();
             let mut end = 0;
-            for token in CURRENCY_SLOT.find_iter(pattern) {
-                if token.start() > end {
-                    output.push(Part::new("literal", &pattern[end..token.start()]));
+            while let Some((token_start, token_end)) = next_currency_slot(pattern, end) {
+                if token_start > end {
+                    output.push(Part::new("literal", &pattern[end..token_start]));
                 }
-                if token.as_str() == "{0}" {
+                if &pattern[token_start..token_end] == "{0}" {
                     output.extend(parts.iter().cloned());
                 } else {
                     output.push(Part::new("currency", label));
                 }
-                end = token.end();
+                end = token_end;
             }
             if end < pattern.len() {
                 output.push(Part::new("literal", &pattern[end..]));
@@ -926,11 +1103,11 @@ impl NumberFormat {
                 .unwrap_or_else(|| format!("{{0}} {unit}"));
             let mut output = Vec::new();
             let mut end = 0;
-            for token in UNIT_SLOT.find_iter(&pattern) {
-                if token.start() > end {
-                    output.push(Part::new("unit", &pattern[end..token.start()]));
+            while let Some((token_start, token_end)) = next_unit_slot(&pattern, end) {
+                if token_start > end {
+                    output.push(Part::new("unit", &pattern[end..token_start]));
                 }
-                let slot = token.as_str();
+                let slot = &pattern[token_start..token_end];
                 let index = slot.find("{0}").unwrap();
                 if index > 0 {
                     output.push(Part::new("literal", &slot[..index]));
@@ -939,7 +1116,7 @@ impl NumberFormat {
                 if index + 3 < slot.len() {
                     output.push(Part::new("literal", &slot[index + 3..]));
                 }
-                end = token.end();
+                end = token_end;
             }
             if end < pattern.len() {
                 output.push(Part::new("unit", &pattern[end..]));

@@ -76,7 +76,6 @@ rust_library(
         "//crates/intl_locale",
         "//crates/intl_pluralrules",
         "@crates//:icu_properties-2.3.0",
-        "@crates//:regex",
         "@crates//:serde",
         "@crates//:serde_json",
     ],
@@ -88,7 +87,6 @@ COMPILED_DEPS = [
     "//crates/intl_locale",
     "//crates/intl_pluralrules:with_compiled_data",
     "@crates//:icu_properties-2.3.0",
-    "@crates//:regex",
     "@crates//:serde",
     "@crates//:serde_json",
 ]
