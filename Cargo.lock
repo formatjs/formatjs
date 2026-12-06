@@ -882,7 +882,6 @@ dependencies = [
  "formatjs_intl_locale",
  "formatjs_intl_pluralrules",
  "icu_properties",
- "regex",
  "serde",
  "serde_json",
 ]
