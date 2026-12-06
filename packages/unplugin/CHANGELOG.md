@@ -3,6 +3,22 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [2.0.0](https://github.com/formatjs/formatjs/compare/@formatjs/unplugin@1.3.3...@formatjs/unplugin@2.0.0) (2026-12-06)
+
+
+### ⚠ BREAKING CHANGES
+
+* **@formatjs/unplugin:** `@formatjs/unplugin` now defaults `flatten` to `false`. Pass `flatten: true` if you extract messages with `formatjs extract --flatten`.
+
+### Bug Fixes
+
+* **@formatjs/unplugin:** default flatten to false to match CLI and Babel ([#8358](https://github.com/formatjs/formatjs/issues/8358)) ([af4758c](https://github.com/formatjs/formatjs/commit/af4758cb8800f58bbbe392e1cfb291f45425fc20))
+
+
+### Documentation
+
+* **@formatjs/unplugin:** add v1 to v2 migration note for flatten default ([#8361](https://github.com/formatjs/formatjs/issues/8361)) ([0a11b99](https://github.com/formatjs/formatjs/commit/0a11b99b47c064a86eb0d8a18061be6b412f482b))
+
 ## [1.3.3](https://github.com/formatjs/formatjs/compare/@formatjs/unplugin@1.3.2...@formatjs/unplugin@1.3.3) (2026-12-01)
 
 

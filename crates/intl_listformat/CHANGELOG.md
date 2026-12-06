@@ -1,5 +1,19 @@
 # Changelog
 
+## [1.0.4](https://github.com/formatjs/formatjs/compare/formatjs_intl_listformat_v1.0.3...formatjs_intl_listformat_v1.0.4) (2026-12-06)
+
+
+### Performance Improvements
+
+* **intl_hermes:** typed C ABI constructors and packed JSI parts for remaining Intl bridges ([#8366](https://github.com/formatjs/formatjs/issues/8366)) ([00d6dcf](https://github.com/formatjs/formatjs/commit/00d6dcf324febcf8011d97d7b228ba965af785d4))
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * formatjs_intl_locale bumped from 1.0.1 to 1.0.2
+
 ## [1.0.3](https://github.com/formatjs/formatjs/compare/formatjs_intl_listformat_v1.0.2...formatjs_intl_listformat_v1.0.3) (2026-12-05)
 
 

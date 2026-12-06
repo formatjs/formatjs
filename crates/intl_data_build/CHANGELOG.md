@@ -1,5 +1,14 @@
 # Changelog
 
+## [0.2.6](https://github.com/formatjs/formatjs/compare/formatjs_intl_data_build_v0.2.5...formatjs_intl_data_build_v0.2.6) (2026-12-06)
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * formatjs_intl_locale bumped from 1.0.1 to 1.0.2
+
 ## [0.2.5](https://github.com/formatjs/formatjs/compare/formatjs_intl_data_build_v0.2.4...formatjs_intl_data_build_v0.2.5) (2026-12-05)
 
 
