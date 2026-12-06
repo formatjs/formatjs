@@ -153,6 +153,15 @@ jsi::Function load(jsi::Runtime &runtime, const char *name, const char *expected
       });
 }
 
+template <typename Model>
+jsi::Value created(jsi::Runtime &rt, int32_t code,
+                   typename Model::Pointer::element_type *raw,
+                   unsigned accepted, const char *failure) {
+  typename Model::Pointer guard(raw, Model::destroy);
+  if (code) return status(rt, code, accepted, failure);
+  return jsi::Object::createFromHostObject(rt, std::make_shared<Model>(std::move(guard)));
+}
+
 template <size_t Arity, typename Model, typename Function, typename... Owners>
 jsi::Function create(jsi::Runtime &runtime, const char *name, const char *expected,
                      Policy policy, Function call, Owners... owners) {

@@ -1,7 +1,7 @@
 //! Owned ListFormat handles for JSI. Only coerced primitives cross this ABI;
 //! no runtime pointers, JS values or C++ exceptions enter Rust.
 
-use crate::{Error, ListFormat, Options, registry::Registry};
+use crate::{Error, ListFormat, Options, Style, Type, registry::Registry};
 use serde::Deserialize;
 use serde_json::{Value, json};
 use std::{
@@ -22,6 +22,11 @@ pub struct ListBytes {
 #[repr(C)]
 pub struct ListSlice {
     pub data: *const u16,
+    pub len: usize,
+}
+#[repr(C)]
+pub struct ListLocaleSlice {
+    pub data: *const u8,
     pub len: usize,
 }
 #[repr(C)]
@@ -279,6 +284,125 @@ pub unsafe extern "C" fn formatjs_list_create_from_snapshot(
     }
     guarded(|| {
         let options = options(unsafe { input(data, len)? })?;
+        let model = unsafe { (*snapshot).0.clone() }
+            .create(&options)
+            .map_err(status)?;
+        unsafe { out.write(Box::into_raw(Box::new(ListHandle(model)))) };
+        Ok(())
+    })
+}
+
+unsafe fn read_locales(
+    locales: *const ListLocaleSlice,
+    locales_len: usize,
+) -> Result<Vec<String>, i32> {
+    if locales_len > isize::MAX as usize / std::mem::size_of::<ListLocaleSlice>()
+        || (locales_len != 0 && locales.is_null())
+    {
+        return Err(2);
+    }
+    if locales_len == 0 {
+        return Ok(Vec::new());
+    }
+    let items = unsafe { slice::from_raw_parts(locales, locales_len) };
+    let mut requested = Vec::with_capacity(locales_len);
+    for item in items {
+        requested.push(unsafe { input(item.data, item.len)? }.to_owned());
+    }
+    Ok(requested)
+}
+
+/// Typed zero-JSON default constructor: negotiates requested locales (best-fit)
+/// and constructs a ListFormat with default type (`conjunction`) and style (`long`).
+/// # Safety
+/// Registry is live; `locales` is readable for `locales_len` entries; `out` is writable.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn formatjs_list_create_default_typed(
+    registry: *const ListRegistry,
+    locales: *const ListLocaleSlice,
+    locales_len: usize,
+    out: *mut *mut ListHandle,
+) -> i32 {
+    if out.is_null() {
+        return 2;
+    }
+    unsafe { out.write(ptr::null_mut()) };
+    if registry.is_null() {
+        return 2;
+    }
+    guarded(|| {
+        let requested = unsafe { read_locales(locales, locales_len)? };
+        let registry = unsafe { &(*registry).0 };
+        let locale = registry.negotiate(&requested, false).map_err(status)?;
+        let rules = registry
+            .create(&locale, &Options::default())
+            .map_err(status)?;
+        unsafe { out.write(Box::into_raw(Box::new(ListHandle(rules)))) };
+        Ok(())
+    })
+}
+
+/// Typed zero-JSON locale snapshot capture.
+/// # Safety
+/// Registry is live; `locales` is readable for `locales_len` entries; `out` is writable.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn formatjs_list_capture_typed(
+    registry: *const ListRegistry,
+    locales: *const ListLocaleSlice,
+    locales_len: usize,
+    lookup: bool,
+    out: *mut *mut ListSnapshot,
+) -> i32 {
+    if out.is_null() {
+        return 2;
+    }
+    unsafe { out.write(ptr::null_mut()) };
+    if registry.is_null() {
+        return 2;
+    }
+    guarded(|| {
+        let requested = unsafe { read_locales(locales, locales_len)? };
+        let registry = unsafe { &(*registry).0 };
+        let locale = registry.negotiate(&requested, lookup).map_err(status)?;
+        let snapshot = registry.capture(&locale).map_err(status)?;
+        unsafe { out.write(Box::into_raw(Box::new(ListSnapshot(snapshot)))) };
+        Ok(())
+    })
+}
+
+/// Typed zero-JSON constructor from a captured locale snapshot.
+/// `list_type`: 0 = Conjunction, 1 = Disjunction, 2 = Unit.
+/// `style`: 0 = Long, 1 = Short, 2 = Narrow.
+/// # Safety
+/// Snapshot is live; `out` is writable. Destroy the new handle once.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn formatjs_list_create_from_snapshot_typed(
+    snapshot: *const ListSnapshot,
+    list_type: u8,
+    style: u8,
+    out: *mut *mut ListHandle,
+) -> i32 {
+    if out.is_null() {
+        return 2;
+    }
+    unsafe { out.write(ptr::null_mut()) };
+    if snapshot.is_null() {
+        return 2;
+    }
+    guarded(|| {
+        let kind = match list_type {
+            0 => Type::Conjunction,
+            1 => Type::Disjunction,
+            2 => Type::Unit,
+            _ => return Err(1),
+        };
+        let style = match style {
+            0 => Style::Long,
+            1 => Style::Short,
+            2 => Style::Narrow,
+            _ => return Err(1),
+        };
+        let options = Options { kind, style };
         let model = unsafe { (*snapshot).0.clone() }
             .create(&options)
             .map_err(status)?;

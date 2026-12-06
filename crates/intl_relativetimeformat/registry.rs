@@ -37,9 +37,16 @@ impl Registry {
             &["lookup", "best fit"],
             "localeMatcher",
         )? == "lookup";
-        let option = options
-            .numbering_system
-            .as_deref()
+        self.resolve_canonical(&requested, lookup, options.numbering_system.as_deref())
+    }
+
+    pub(crate) fn resolve_canonical(
+        &self,
+        requested: &[String],
+        lookup: bool,
+        numbering_system: Option<&str>,
+    ) -> Result<Resolution, Error> {
+        let option = numbering_system
             .map(|value| {
                 Locale::new(
                     "und",

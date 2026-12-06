@@ -2,10 +2,12 @@
 #include <formatjs/hermes/intl_relativetimeformat.h>
 #include <formatjs/intl/relativetimeformat.h>
 
+#include <cstdint>
 #include <cstring>
 #include <memory>
 #include <string>
 #include <utility>
+#include <vector>
 
 namespace formatjs {
 namespace jsi = facebook::jsi;
@@ -25,6 +27,129 @@ jsi::Value result(jsi::Runtime &rt, int32_t status, const Bytes &bytes) {
 std::shared_ptr<RelativeRecord> record(jsi::Runtime &rt, const jsi::Value &value) {
   return hermes_bridge::record<RelativeRecord>(rt, value, "Expected RelativeTimeFormat record", "Invalid RelativeTimeFormat record");
 }
+
+uint32_t readU32Le(const uint8_t *p) {
+  return static_cast<uint32_t>(p[0])
+      | (static_cast<uint32_t>(p[1]) << 8)
+      | (static_cast<uint32_t>(p[2]) << 16)
+      | (static_cast<uint32_t>(p[3]) << 24);
+}
+
+constexpr char buildRelativePartsSource[] = R"js((function () {
+  var def = Object.defineProperty;
+  var desc = Object.create(null);
+  desc.writable = true;
+  desc.enumerable = true;
+  desc.configurable = true;
+  function make(t, v, u) {
+    return u === undefined ? {type: t, value: v} : {type: t, value: v, unit: u};
+  }
+  return function (out, offset) {
+    var count = (arguments.length - 2) / 3;
+    if (out === undefined) {
+      if (count === 0) return [];
+      if (count === 1) return [make(arguments[2], arguments[3], arguments[4])];
+      if (count === 2) {
+        return [
+          make(arguments[2], arguments[3], arguments[4]),
+          make(arguments[5], arguments[6], arguments[7]),
+        ];
+      }
+      if (count === 3) {
+        return [
+          make(arguments[2], arguments[3], arguments[4]),
+          make(arguments[5], arguments[6], arguments[7]),
+          make(arguments[8], arguments[9], arguments[10]),
+        ];
+      }
+      if (count === 4) {
+        return [
+          make(arguments[2], arguments[3], arguments[4]),
+          make(arguments[5], arguments[6], arguments[7]),
+          make(arguments[8], arguments[9], arguments[10]),
+          make(arguments[11], arguments[12], arguments[13]),
+        ];
+      }
+      out = [];
+    }
+    for (var i = 0; i < count; i++) {
+      var j = 2 + i * 3;
+      desc.value = make(arguments[j], arguments[j + 1], arguments[j + 2]);
+      def(out, offset + i, desc);
+    }
+    return out;
+  };
+})())js";
+
+jsi::Value decodePackedParts(jsi::Runtime &rt, const jsi::Function &buildParts, const uint8_t *data, size_t len) {
+  if (len < 4) throw jsi::JSError(rt, "Malformed RelativeTimeFormat packed parts");
+  const uint32_t count = readU32Le(data);
+  size_t pos = 4;
+  if (count == 0) {
+    return buildParts.call(rt, jsi::Value::undefined(), 0);
+  }
+  constexpr uint32_t kChunk = 32;
+  jsi::Value out = jsi::Value::undefined();
+  uint32_t produced = 0;
+  std::vector<jsi::Value> callArgs;
+  while (produced < count) {
+    const uint32_t batch = (count - produced > kChunk) ? kChunk : (count - produced);
+    callArgs.clear();
+    callArgs.reserve(2 + static_cast<size_t>(batch) * 3);
+    callArgs.emplace_back(rt, out);
+    callArgs.emplace_back(static_cast<double>(produced));
+    for (uint32_t i = 0; i < batch; ++i) {
+      if (pos + 6 > len) throw jsi::JSError(rt, "Malformed RelativeTimeFormat packed part header");
+      const uint8_t typeLen = data[pos];
+      const uint8_t unitLen = data[pos + 1];
+      const uint32_t valLen = readU32Le(data + pos + 2);
+      pos += 6;
+      const size_t payload = static_cast<size_t>(typeLen) + static_cast<size_t>(unitLen) + static_cast<size_t>(valLen);
+      if (pos + payload > len) throw jsi::JSError(rt, "Malformed RelativeTimeFormat packed part payload");
+      const uint8_t *typePtr = data + pos;
+      const uint8_t *unitPtr = typePtr + typeLen;
+      const uint8_t *valPtr = unitPtr + unitLen;
+      pos += payload;
+      callArgs.emplace_back(jsi::String::createFromUtf8(rt, typePtr, typeLen));
+      callArgs.emplace_back(jsi::String::createFromUtf8(rt, valPtr, valLen));
+      if (unitLen > 0) {
+        callArgs.emplace_back(jsi::String::createFromUtf8(rt, unitPtr, unitLen));
+      } else {
+        callArgs.emplace_back(jsi::Value::undefined());
+      }
+    }
+    out = buildParts.call(rt, const_cast<const jsi::Value *>(callArgs.data()), callArgs.size());
+    produced += batch;
+  }
+  return out;
+}
+
+template <typename Fn>
+int32_t withLocaleSlices(jsi::Runtime &rt, const jsi::Value &arg, Fn &&fn) {
+  auto list = arg.asObject(rt).asArray(rt);
+  const size_t length = list.size(rt);
+  if (length == 0) {
+    return fn(nullptr, 0);
+  }
+  if (length == 1) {
+    auto item = list.getValueAtIndex(rt, 0);
+    if (!item.isString()) throw jsi::JSError(rt, "Expected RelativeTimeFormat locale string");
+    auto tag = item.asString(rt).utf8(rt);
+    FormatjsRelativeLocaleSlice slice{bytesOf(tag), tag.size()};
+    return fn(&slice, 1);
+  }
+  std::vector<std::string> owned;
+  std::vector<FormatjsRelativeLocaleSlice> slices;
+  owned.reserve(length);
+  slices.reserve(length);
+  for (size_t i = 0; i < length; ++i) {
+    auto item = list.getValueAtIndex(rt, i);
+    if (!item.isString()) throw jsi::JSError(rt, "Expected RelativeTimeFormat locale string");
+    owned.push_back(item.asString(rt).utf8(rt));
+  }
+  for (const auto &tag : owned) slices.push_back(FormatjsRelativeLocaleSlice{bytesOf(tag), tag.size()});
+  return fn(slices.data(), slices.size());
+}
 } // namespace
 
 void installRelativeTimeFormat(jsi::Runtime &runtime, jsi::Object &extensions) {
@@ -35,17 +160,45 @@ void installRelativeTimeFormat(jsi::Runtime &runtime, jsi::Object &extensions) {
   bridge.setProperty(runtime, "nativeLoad", hermes_bridge::load(runtime, "relativeLoad", "Expected relative-time locale JSON", "Rust relative-time locale load failed", formatjs_relative_registry_load, registry));
   bridge.setProperty(runtime, "nativeInfo", hermes_bridge::json<0, Bytes>(runtime, "relativeInfo", nullptr, {2, "Rust RelativeTimeFormat bridge failed"}, formatjs_relative_registry_info, registry));
   bridge.setProperty(runtime, "nativeSupported", hermes_bridge::json<1, Bytes>(runtime, "relativeSupported", "Expected RelativeTimeFormat JSON request", {2, "Rust RelativeTimeFormat bridge failed"}, formatjs_relative_supported, registry));
-  bridge.setProperty(runtime, "nativeResolve", hermes_bridge::create<1, RelativeSnapshot>(runtime, "relativeResolve", "Expected RelativeTimeFormat JSON request", {2, "Rust RelativeTimeFormat resolution failed"}, formatjs_relative_resolve_snapshot, registry));
-  hermes_bridge::bind(runtime, bridge, "nativeCreate", "relativeCreate", 2, [](jsi::Runtime &rt, const jsi::Value &, const jsi::Value *args, size_t count) -> jsi::Value {
-    if (count != 2 || !args[1].isString()) throw jsi::JSError(rt, "Expected relative-time resolution and options JSON");
-    auto snapshot = hermes_bridge::record<RelativeSnapshot>(rt, args[0], "Expected RelativeTimeFormat resolution", "Invalid RelativeTimeFormat resolution");
-    auto options = args[1].asString(rt).utf8(rt);
-    FormatjsRelativeHandle *raw = nullptr;
-    auto code = formatjs_relative_create_from_snapshot(snapshot->handle.get(), bytesOf(options), options.size(), &raw);
-    RelativeRecord::Pointer handle(raw, formatjs_relative_destroy);
-    if (code != 0) return hermes_bridge::status(rt, code, 2, "Rust RelativeTimeFormat construction failed");
-    return jsi::Object::createFromHostObject(rt, std::make_shared<RelativeRecord>(std::move(handle)));
-  });
+  hermes_bridge::bind(runtime, bridge, "nativeCreateDefault", "relativeCreateDefault", 1,
+      [registry](jsi::Runtime &rt, const jsi::Value &, const jsi::Value *args, size_t count) -> jsi::Value {
+        if (count != 1 || !args[0].isObject())
+          throw jsi::JSError(rt, "Expected RelativeTimeFormat requested locales");
+        FormatjsRelativeHandle *handle = nullptr;
+        auto code = withLocaleSlices(rt, args[0], [&](const FormatjsRelativeLocaleSlice *slices, size_t len) {
+          return formatjs_relative_create_default_typed(registry->get(), slices, len, &handle);
+        });
+        return hermes_bridge::created<RelativeRecord>(rt, code, handle, 2, "Rust RelativeTimeFormat construction failed");
+      });
+  hermes_bridge::bind(runtime, bridge, "nativeResolve", "relativeResolve", 3,
+      [registry](jsi::Runtime &rt, const jsi::Value &, const jsi::Value *args, size_t count) -> jsi::Value {
+        if (count != 3 || !args[0].isObject() || !args[1].isBool() || (!args[2].isUndefined() && !args[2].isString()))
+          throw jsi::JSError(rt, "Expected RelativeTimeFormat locales, lookup flag and optional numberingSystem");
+        const bool lookup = args[1].getBool();
+        std::string nu;
+        const uint8_t *nuPtr = nullptr;
+        size_t nuLen = 0;
+        if (args[2].isString()) {
+          nu = args[2].asString(rt).utf8(rt);
+          nuPtr = bytesOf(nu);
+          nuLen = nu.size();
+        }
+        FormatjsRelativeResolution *handle = nullptr;
+        auto code = withLocaleSlices(rt, args[0], [&](const FormatjsRelativeLocaleSlice *slices, size_t len) {
+          return formatjs_relative_resolve_snapshot_typed(registry->get(), slices, len, lookup, nuPtr, nuLen, &handle);
+        });
+        return hermes_bridge::created<RelativeSnapshot>(rt, code, handle, 2, "Rust RelativeTimeFormat resolution failed");
+      });
+  hermes_bridge::bind(runtime, bridge, "nativeCreate", "relativeCreate", 3,
+      [](jsi::Runtime &rt, const jsi::Value &, const jsi::Value *args, size_t count) -> jsi::Value {
+        if (count != 3 || !args[0].isObject() || !args[1].isNumber() || !args[2].isNumber())
+          throw jsi::JSError(rt, "Expected relative-time resolution, style and numeric");
+        auto snapshot = hermes_bridge::record<RelativeSnapshot>(rt, args[0], "Expected RelativeTimeFormat resolution", "Invalid RelativeTimeFormat resolution");
+        FormatjsRelativeHandle *handle = nullptr;
+        auto code = formatjs_relative_create_from_snapshot_typed(
+            snapshot->handle.get(), static_cast<uint8_t>(args[1].asNumber()), static_cast<uint8_t>(args[2].asNumber()), &handle);
+        return hermes_bridge::created<RelativeRecord>(rt, code, handle, 2, "Rust RelativeTimeFormat construction failed");
+      });
   hermes_bridge::bind(runtime, bridge, "nativeQuery", "relativeQuery", 2, [](jsi::Runtime &rt, const jsi::Value &, const jsi::Value *args, size_t count) -> jsi::Value {
     if (count != 2 || !args[1].isString()) throw jsi::JSError(rt, "Expected relative-time record and query JSON");
     auto model = record(rt, args[0]);
@@ -53,22 +206,38 @@ void installRelativeTimeFormat(jsi::Runtime &runtime, jsi::Object &extensions) {
     Bytes bytes;
     return result(rt, formatjs_relative_query(model->handle.get(), bytesOf(data), data.size(), &bytes.value), bytes);
   });
-  for (bool parts : {false, true}) {
-    const auto format = parts ? formatjs_relative_format_to_parts_number : formatjs_relative_format_number;
-    hermes_bridge::bind(runtime, bridge, parts ? "nativeParts" : "nativeFormat",
-        parts ? "relativeParts" : "relativeFormat", 3,
-      [format](jsi::Runtime &rt, const jsi::Value &, const jsi::Value *args, size_t count) -> jsi::Value {
+  hermes_bridge::bind(runtime, bridge, "nativeFormat", "relativeFormat", 3,
+      [](jsi::Runtime &rt, const jsi::Value &, const jsi::Value *args, size_t count) -> jsi::Value {
         if (count != 3 || !args[0].isObject() || !args[1].isNumber() || !args[2].isString())
           throw jsi::JSError(rt, "Expected RelativeTimeFormat record, value and unit");
         auto model = record(rt, args[0]);
         auto value = args[1].asNumber();
         auto unit = args[2].asString(rt).utf16(rt);
         Bytes bytes;
-        auto code = format(model->handle.get(), value,
+        auto code = formatjs_relative_format_number(model->handle.get(), value,
             reinterpret_cast<const uint16_t *>(unit.data()), unit.size(), &bytes.value);
         return result(rt, code, bytes);
       });
-  }
+  auto buildParts = std::make_shared<jsi::Function>(
+      runtime
+          .evaluateJavaScript(
+              std::make_shared<jsi::StringBuffer>(buildRelativePartsSource),
+              "formatjs:RelativeTimeFormat:buildParts")
+          .asObject(runtime)
+          .asFunction(runtime));
+  hermes_bridge::bind(runtime, bridge, "nativeParts", "relativeParts", 3,
+      [buildParts](jsi::Runtime &rt, const jsi::Value &, const jsi::Value *args, size_t count) -> jsi::Value {
+        if (count != 3 || !args[0].isObject() || !args[1].isNumber() || !args[2].isString())
+          throw jsi::JSError(rt, "Expected RelativeTimeFormat record, value and unit");
+        auto model = record(rt, args[0]);
+        auto value = args[1].asNumber();
+        auto unit = args[2].asString(rt).utf16(rt);
+        Bytes bytes;
+        auto code = formatjs_relative_format_to_parts_number_packed(model->handle.get(), value,
+            reinterpret_cast<const uint16_t *>(unit.data()), unit.size(), &bytes.value);
+        if (code != 0) return hermes_bridge::status(rt, code, 2, "Rust RelativeTimeFormat bridge failed");
+        return decodePackedParts(rt, *buildParts, bytes.value.data, bytes.value.len);
+      });
   extensions.getPropertyAsFunction(runtime, "IntlRelativeTimeFormat").call(runtime, bridge);
 }
 void installRelativeTimeFormat(jsi::Runtime &runtime) {

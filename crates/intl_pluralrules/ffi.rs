@@ -9,6 +9,7 @@ use crate::{
 use serde::Deserialize;
 use serde_json::{Map, Value, json};
 use std::{
+    borrow::Cow,
     panic::{AssertUnwindSafe, catch_unwind},
     ptr, slice, str,
 };
@@ -20,6 +21,27 @@ pub struct PluralHandle(PluralRules);
 pub struct PluralBytes {
     pub data: *mut u8,
     pub len: usize,
+}
+#[repr(C)]
+pub struct PluralLocaleSlice {
+    pub data: *const u8,
+    pub len: usize,
+}
+#[repr(C)]
+pub struct PluralOptions {
+    pub kind: u8,
+    pub notation: u8,
+    pub compact_display: u8,
+    pub rounding_mode: u8,
+    pub rounding_priority: u8,
+    pub trailing_zero_display: u8,
+    pub minimum_integer_digits: u8,
+    pub digit_flags: u8,
+    pub minimum_fraction_digits: u8,
+    pub maximum_fraction_digits: u8,
+    pub minimum_significant_digits: u8,
+    pub maximum_significant_digits: u8,
+    pub rounding_increment: u16,
 }
 impl PluralBytes {
     const EMPTY: Self = Self {
@@ -49,12 +71,134 @@ unsafe fn input<'a>(data: *const u8, len: usize) -> Result<&'a str, i32> {
     str::from_utf8(unsafe { slice::from_raw_parts(data, len) }).map_err(|_| 2)
 }
 unsafe fn output(value: Value, out: *mut PluralBytes) {
-    let bytes = value.to_string().into_bytes().into_boxed_slice();
+    unsafe { output_raw_bytes(value.to_string().into_bytes().into_boxed_slice(), out) };
+}
+unsafe fn output_raw_bytes(bytes: Box<[u8]>, out: *mut PluralBytes) {
     let len = bytes.len();
     let data = Box::into_raw(bytes).cast::<u8>();
     unsafe {
         out.write(PluralBytes { data, len });
     }
+}
+
+unsafe fn read_locales(
+    locales: *const PluralLocaleSlice,
+    locales_len: usize,
+) -> Result<Vec<String>, i32> {
+    if locales_len > isize::MAX as usize / std::mem::size_of::<PluralLocaleSlice>()
+        || (locales_len != 0 && locales.is_null())
+    {
+        return Err(2);
+    }
+    if locales_len == 0 {
+        return Ok(Vec::new());
+    }
+    let items = unsafe { slice::from_raw_parts(locales, locales_len) };
+    let mut requested = Vec::with_capacity(locales_len);
+    for item in items {
+        requested.push(unsafe { input(item.data, item.len)? }.to_owned());
+    }
+    Ok(requested)
+}
+
+fn typed_options(raw: &PluralOptions) -> Result<Options, i32> {
+    let kind = match raw.kind {
+        0 => "cardinal",
+        1 => "ordinal",
+        _ => return Err(1),
+    };
+    let notation = match raw.notation {
+        0 => "standard",
+        1 => "scientific",
+        2 => "engineering",
+        3 => "compact",
+        _ => return Err(1),
+    };
+    let compact_display = match raw.compact_display {
+        0 => "short",
+        1 => "long",
+        _ => return Err(1),
+    };
+    let rounding_mode = match raw.rounding_mode {
+        0 => "ceil",
+        1 => "floor",
+        2 => "expand",
+        3 => "trunc",
+        4 => "halfCeil",
+        5 => "halfFloor",
+        6 => "halfExpand",
+        7 => "halfTrunc",
+        8 => "halfEven",
+        _ => return Err(1),
+    };
+    let rounding_priority = match raw.rounding_priority {
+        0 => "auto",
+        1 => "morePrecision",
+        2 => "lessPrecision",
+        _ => return Err(1),
+    };
+    let trailing_zero_display = match raw.trailing_zero_display {
+        0 => "auto",
+        1 => "stripIfInteger",
+        2 => "stripToMinimum",
+        _ => return Err(1),
+    };
+    Ok(Options {
+        kind: Some(kind.to_owned()),
+        notation: Some(notation.to_owned()),
+        compact_display: Some(compact_display.to_owned()),
+        digits: digits::Options {
+            minimum_integer_digits: Some(f64::from(raw.minimum_integer_digits)),
+            minimum_fraction_digits: (raw.digit_flags & 1 != 0)
+                .then(|| f64::from(raw.minimum_fraction_digits)),
+            maximum_fraction_digits: (raw.digit_flags & 2 != 0)
+                .then(|| f64::from(raw.maximum_fraction_digits)),
+            minimum_significant_digits: (raw.digit_flags & 4 != 0)
+                .then(|| f64::from(raw.minimum_significant_digits)),
+            maximum_significant_digits: (raw.digit_flags & 8 != 0)
+                .then(|| f64::from(raw.maximum_significant_digits)),
+            rounding_increment: Some(f64::from(raw.rounding_increment)),
+            rounding_mode: Some(rounding_mode.to_owned()),
+            rounding_priority: Some(rounding_priority.to_owned()),
+            trailing_zero_display: Some(trailing_zero_display.to_owned()),
+        },
+    })
+}
+
+fn format_f64<'a>(value: f64, buf: &'a mut [u8; 24]) -> Cow<'a, str> {
+    if value.is_nan() {
+        return Cow::Borrowed("NaN");
+    }
+    if value == f64::INFINITY {
+        return Cow::Borrowed("Infinity");
+    }
+    if value == f64::NEG_INFINITY {
+        return Cow::Borrowed("-Infinity");
+    }
+    if value == 0.0 {
+        return if value.is_sign_negative() {
+            Cow::Borrowed("-0")
+        } else {
+            Cow::Borrowed("0")
+        };
+    }
+    if value.fract() == 0.0 && value.abs() < 9_007_199_254_740_992.0 {
+        let n = value as i64;
+        let negative = n < 0;
+        let mut u = if negative { n.unsigned_abs() } else { n as u64 };
+        let mut pos = buf.len();
+        while u > 0 {
+            pos -= 1;
+            buf[pos] = b'0' + (u % 10) as u8;
+            u /= 10;
+        }
+        if negative {
+            pos -= 1;
+            buf[pos] = b'-';
+        }
+        return Cow::Borrowed(unsafe { str::from_utf8_unchecked(&buf[pos..]) });
+    }
+    Cow::Owned(value.to_string())
 }
 
 fn number(object: &Map<String, Value>, name: &str) -> Result<Option<f64>, i32> {
@@ -478,6 +622,123 @@ pub unsafe extern "C" fn formatjs_plural_select_range_input(
                 start_string,
                 end_string,
             )
+            .map_err(status)?;
+        unsafe { out.write(category_index(category)?) };
+        Ok(())
+    })
+}
+
+/// Typed zero-JSON locale negotiation. Returns raw UTF-8 locale tag bytes (not JSON).
+/// # Safety
+/// Registry is live; `locales` readable for `locales_len` entries; `out` writable.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn formatjs_plural_registry_negotiate_typed(
+    registry: *const PluralRegistry,
+    locales: *const PluralLocaleSlice,
+    locales_len: usize,
+    lookup: bool,
+    out: *mut PluralBytes,
+) -> i32 {
+    if out.is_null() {
+        return 2;
+    }
+    unsafe { out.write(PluralBytes::EMPTY) };
+    if registry.is_null() {
+        return 2;
+    }
+    guarded(|| {
+        let requested = unsafe { read_locales(locales, locales_len)? };
+        let registry = unsafe { &(*registry).0 };
+        let matched = registry.negotiate(&requested, lookup).map_err(status)?;
+        unsafe { output_raw_bytes(matched.into_bytes().into_boxed_slice(), out) };
+        Ok(())
+    })
+}
+
+/// Typed zero-JSON constructor from an already negotiated locale and optional typed options.
+/// When `options` is null, uses `Options::default()`.
+/// # Safety
+/// Registry is live; locale readable; `options` null or readable; `out` writable.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn formatjs_plural_create_typed(
+    registry: *const PluralRegistry,
+    locale: *const u8,
+    locale_len: usize,
+    options: *const PluralOptions,
+    out: *mut *mut PluralHandle,
+) -> i32 {
+    if out.is_null() {
+        return 2;
+    }
+    unsafe { out.write(ptr::null_mut()) };
+    if registry.is_null() {
+        return 2;
+    }
+    guarded(|| {
+        let locale = unsafe { input(locale, locale_len)? };
+        let options = if options.is_null() {
+            Options::default()
+        } else {
+            typed_options(unsafe { &*options })?
+        };
+        let rules = unsafe { (*registry).0.create(locale, &options) }.map_err(status)?;
+        unsafe { out.write(Box::into_raw(Box::new(PluralHandle(rules)))) };
+        Ok(())
+    })
+}
+
+/// Select a plural category directly from an IEEE-754 `f64` without string conversion in JS.
+/// # Safety
+/// Handle is live; `out` is writable.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn formatjs_plural_select_number(
+    handle: *const PluralHandle,
+    value: f64,
+    out: *mut u8,
+) -> i32 {
+    if out.is_null() {
+        return 2;
+    }
+    unsafe { out.write(255) };
+    if handle.is_null() {
+        return 2;
+    }
+    guarded(|| {
+        let mut buf = [0u8; 24];
+        let text = format_f64(value, &mut buf);
+        let category = unsafe { &(*handle).0 }.select(&text).map_err(status)?;
+        unsafe { out.write(category_index(category)?) };
+        Ok(())
+    })
+}
+
+/// Select a plural range category directly from two IEEE-754 `f64` endpoints.
+/// # Safety
+/// Handle is live; `out` is writable.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn formatjs_plural_select_range_numbers(
+    handle: *const PluralHandle,
+    start: f64,
+    end: f64,
+    out: *mut u8,
+) -> i32 {
+    if out.is_null() {
+        return 2;
+    }
+    unsafe { out.write(255) };
+    if handle.is_null() {
+        return 2;
+    }
+    guarded(|| {
+        if start.is_nan() || end.is_nan() {
+            return Err(1);
+        }
+        let mut start_buf = [0u8; 24];
+        let mut end_buf = [0u8; 24];
+        let start_text = format_f64(start, &mut start_buf);
+        let end_text = format_f64(end, &mut end_buf);
+        let category = unsafe { &(*handle).0 }
+            .select_range(&start_text, &end_text)
             .map_err(status)?;
         unsafe { out.write(category_index(category)?) };
         Ok(())

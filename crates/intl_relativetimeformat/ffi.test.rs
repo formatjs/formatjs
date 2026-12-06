@@ -512,3 +512,113 @@ fn numeric_entry_points_match_js_number_text_and_error_statuses() {
         }
     }
 }
+
+#[test]
+fn typed_create_and_packed_parts_match_json_bridge() {
+    let (registry, _) = loaded();
+    let locale = RelativeLocaleSlice {
+        data: b"en".as_ptr(),
+        len: 2,
+    };
+    let mut default_handle = ptr::null_mut();
+    assert_eq!(
+        unsafe {
+            formatjs_relative_create_default_typed(registry.0, &locale, 1, &mut default_handle)
+        },
+        0
+    );
+    let default_model = Handle(default_handle);
+
+    let mut snapshot = ptr::null_mut();
+    assert_eq!(
+        unsafe {
+            formatjs_relative_resolve_snapshot_typed(
+                registry.0,
+                &locale,
+                1,
+                false,
+                ptr::null(),
+                0,
+                &mut snapshot,
+            )
+        },
+        0
+    );
+    let mut custom_handle = ptr::null_mut();
+    // style=1 (short), numeric=1 (auto)
+    assert_eq!(
+        unsafe { formatjs_relative_create_from_snapshot_typed(snapshot, 1, 1, &mut custom_handle) },
+        0
+    );
+    unsafe { formatjs_relative_snapshot_destroy(snapshot) };
+    let custom_model = Handle(custom_handle);
+
+    let unit: Vec<u16> = "day".encode_utf16().collect();
+    for (model, val) in [(&default_model, 2.0_f64), (&custom_model, -1.0_f64)] {
+        let mut raw_fmt = RelativeBytes {
+            data: ptr::null_mut(),
+            len: 0,
+        };
+        assert_eq!(
+            unsafe {
+                formatjs_relative_format_number(
+                    model.0,
+                    val,
+                    unit.as_ptr(),
+                    unit.len(),
+                    &mut raw_fmt,
+                )
+            },
+            0
+        );
+        let fmt = unsafe { owned(raw_fmt) };
+        let expected_fmt = model
+            .query(json!({"method":"format","value":val.to_string(),"unit":"day"}))
+            .unwrap();
+        assert_eq!(json!(fmt), expected_fmt);
+
+        let mut packed = RelativeBytes {
+            data: ptr::null_mut(),
+            len: 0,
+        };
+        assert_eq!(
+            unsafe {
+                formatjs_relative_format_to_parts_number_packed(
+                    model.0,
+                    val,
+                    unit.as_ptr(),
+                    unit.len(),
+                    &mut packed,
+                )
+            },
+            0
+        );
+        let bytes = unsafe { slice::from_raw_parts(packed.data, packed.len) };
+        let count = u32::from_le_bytes(bytes[0..4].try_into().unwrap()) as usize;
+        let mut pos = 4usize;
+        let mut decoded = Vec::with_capacity(count);
+        for _ in 0..count {
+            let type_len = bytes[pos] as usize;
+            let unit_len = bytes[pos + 1] as usize;
+            let val_len = u32::from_le_bytes(bytes[pos + 2..pos + 6].try_into().unwrap()) as usize;
+            pos += 6;
+            let kind = std::str::from_utf8(&bytes[pos..pos + type_len]).unwrap();
+            pos += type_len;
+            let u = std::str::from_utf8(&bytes[pos..pos + unit_len]).unwrap();
+            pos += unit_len;
+            let v = std::str::from_utf8(&bytes[pos..pos + val_len]).unwrap();
+            pos += val_len;
+            if unit_len > 0 {
+                decoded.push(json!({"type": kind, "value": v, "unit": u}));
+            } else {
+                decoded.push(json!({"type": kind, "value": v}));
+            }
+        }
+        assert_eq!(pos, bytes.len());
+        unsafe { formatjs_relative_bytes_free(packed) };
+        let expected_parts = model
+            .query(json!({"method":"formatToParts","value":val.to_string(),"unit":"day"}))
+            .unwrap();
+        assert_eq!(Value::Array(decoded), expected_parts);
+    }
+}

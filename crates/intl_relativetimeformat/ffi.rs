@@ -20,6 +20,52 @@ impl RelativeBytes {
         len: 0,
     };
 }
+#[repr(C)]
+pub struct RelativeLocaleSlice {
+    pub data: *const u8,
+    pub len: usize,
+}
+unsafe fn read_locale_slices(
+    locales: *const RelativeLocaleSlice,
+    locale_count: usize,
+) -> Result<Vec<String>, i32> {
+    if locale_count > 0 && locales.is_null() {
+        return Err(2);
+    }
+    if locale_count > (isize::MAX as usize) / std::mem::size_of::<RelativeLocaleSlice>() {
+        return Err(2);
+    }
+    let mut requested = Vec::with_capacity(locale_count);
+    if locale_count > 0 {
+        let slices = unsafe { slice::from_raw_parts(locales, locale_count) };
+        for item in slices {
+            requested.push(unsafe { input(item.data, item.len)? }.to_owned());
+        }
+    }
+    Ok(requested)
+}
+fn pack_parts(parts: &[crate::Part]) -> Result<Vec<u8>, i32> {
+    let count = u32::try_from(parts.len()).map_err(|_| 2)?;
+    let mut total = 4usize;
+    for part in parts {
+        total += 6 + part.kind.len() + part.unit.map_or(0, str::len) + part.value.len();
+    }
+    let mut buf = Vec::with_capacity(total);
+    buf.extend_from_slice(&count.to_le_bytes());
+    for part in parts {
+        let kind_len = u8::try_from(part.kind.len()).map_err(|_| 2)?;
+        let unit = part.unit.unwrap_or("");
+        let unit_len = u8::try_from(unit.len()).map_err(|_| 2)?;
+        let val_len = u32::try_from(part.value.len()).map_err(|_| 2)?;
+        buf.push(kind_len);
+        buf.push(unit_len);
+        buf.extend_from_slice(&val_len.to_le_bytes());
+        buf.extend_from_slice(part.kind.as_bytes());
+        buf.extend_from_slice(unit.as_bytes());
+        buf.extend_from_slice(part.value.as_bytes());
+    }
+    Ok(buf)
+}
 fn guarded(call: impl FnOnce() -> Result<(), i32>) -> i32 {
     catch_unwind(AssertUnwindSafe(call))
         .map(|result| result.err().unwrap_or(0))
@@ -507,6 +553,157 @@ unsafe fn formatted_value<'a>(
                 encode(&model.format_to_parts_number(value, unit).map_err(|_| 1)?)?
             }
         };
+        unsafe { output(bytes, out) };
+        Ok(())
+    })
+}
+
+/// Typed single-call constructor for default options (`options === undefined`).
+/// `locales` must already be canonicalized by `Intl.getCanonicalLocales`.
+/// # Safety
+/// Registry live; `locales` readable for `locale_count` entries when non-zero; `out` writable.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn formatjs_relative_create_default_typed(
+    registry: *const RelativeRegistry,
+    locales: *const RelativeLocaleSlice,
+    locale_count: usize,
+    out: *mut *mut RelativeHandle,
+) -> i32 {
+    if out.is_null() {
+        return 2;
+    }
+    unsafe { out.write(ptr::null_mut()) };
+    if registry.is_null() {
+        return 2;
+    }
+    guarded(|| {
+        let requested = unsafe { read_locale_slices(locales, locale_count)? };
+        let resolution = unsafe { &(*registry).0 }
+            .resolve_canonical(&requested, false, None)
+            .map_err(|_| 1)?;
+        let data = resolution.data.clone().ok_or(2)?;
+        let model = RelativeTimeFormat::new_validated(data, &resolution, "long", "always")
+            .map_err(|_| 1)?;
+        unsafe { out.write(Box::into_raw(Box::new(RelativeHandle(model)))) };
+        Ok(())
+    })
+}
+
+/// Typed variant of `formatjs_relative_resolve_snapshot` avoiding JSON serialization.
+/// `locales` must already be canonicalized by `Intl.getCanonicalLocales`.
+/// # Safety
+/// Registry live; `locales` and optional `numbering_system` readable for their lengths; `out` writable.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn formatjs_relative_resolve_snapshot_typed(
+    registry: *const RelativeRegistry,
+    locales: *const RelativeLocaleSlice,
+    locale_count: usize,
+    lookup: bool,
+    numbering_system: *const u8,
+    numbering_system_len: usize,
+    out: *mut *mut RelativeResolution,
+) -> i32 {
+    if out.is_null() {
+        return 2;
+    }
+    unsafe { out.write(ptr::null_mut()) };
+    if registry.is_null() {
+        return 2;
+    }
+    guarded(|| {
+        let requested = unsafe { read_locale_slices(locales, locale_count)? };
+        let nu = if numbering_system.is_null() && numbering_system_len == 0 {
+            None
+        } else {
+            Some(unsafe { input(numbering_system, numbering_system_len)? })
+        };
+        let resolution = unsafe { &(*registry).0 }
+            .resolve_canonical(&requested, lookup, nu)
+            .map_err(|_| 1)?;
+        unsafe { out.write(Box::into_raw(Box::new(RelativeResolution(resolution)))) };
+        Ok(())
+    })
+}
+
+/// Typed variant of `formatjs_relative_create_from_snapshot` avoiding JSON serialization.
+/// `style`: 0 = long, 1 = short, 2 = narrow. `numeric`: 0 = always, 1 = auto.
+/// # Safety
+/// Snapshot live; `out` writable. Destroy result once.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn formatjs_relative_create_from_snapshot_typed(
+    snapshot: *const RelativeResolution,
+    style: u8,
+    numeric: u8,
+    out: *mut *mut RelativeHandle,
+) -> i32 {
+    if out.is_null() {
+        return 2;
+    }
+    unsafe { out.write(ptr::null_mut()) };
+    if snapshot.is_null() {
+        return 2;
+    }
+    guarded(|| {
+        let style = match style {
+            0 => "long",
+            1 => "short",
+            2 => "narrow",
+            _ => return Err(2),
+        };
+        let numeric = match numeric {
+            0 => "always",
+            1 => "auto",
+            _ => return Err(2),
+        };
+        let resolution = unsafe { &(*snapshot).0 };
+        let data = resolution.data.clone().ok_or(2)?;
+        let model =
+            RelativeTimeFormat::new_validated(data, resolution, style, numeric).map_err(|_| 1)?;
+        unsafe { out.write(Box::into_raw(Box::new(RelativeHandle(model)))) };
+        Ok(())
+    })
+}
+
+/// Format number parts into packed binary format:
+/// `[u32 count]` followed by `count` records of
+/// `[u8 type_len][u8 unit_len][u32 value_len][type_bytes][unit_bytes][value_bytes]`.
+/// # Safety
+/// Handle live; `unit` readable for `unit_len` UTF-16 units; `out` writable. Free output once.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn formatjs_relative_format_to_parts_number_packed(
+    handle: *const RelativeHandle,
+    value: f64,
+    unit: *const u16,
+    unit_len: usize,
+    out: *mut RelativeBytes,
+) -> i32 {
+    if out.is_null() {
+        return 2;
+    }
+    unsafe { out.write(RelativeBytes::EMPTY) };
+    if handle.is_null()
+        || unit_len > isize::MAX as usize / std::mem::size_of::<u16>()
+        || (unit_len != 0 && unit.is_null())
+    {
+        return 2;
+    }
+    guarded(|| {
+        let unit = if unit_len == 0 {
+            &[][..]
+        } else {
+            unsafe { slice::from_raw_parts(unit, unit_len) }
+        };
+        let mut ascii = [0u8; 8];
+        if unit.len() > ascii.len() {
+            return Err(1);
+        }
+        for (dst, ch) in ascii.iter_mut().zip(unit) {
+            *dst = u8::try_from(*ch).map_err(|_| 1)?;
+        }
+        let unit = str::from_utf8(&ascii[..unit.len()]).map_err(|_| 1)?;
+        let model = unsafe { &(*handle).0 };
+        let parts = model.format_to_parts_number(value, unit).map_err(|_| 1)?;
+        let bytes = pack_parts(&parts)?;
         unsafe { output(bytes, out) };
         Ok(())
     })
