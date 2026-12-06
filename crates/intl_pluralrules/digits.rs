@@ -166,6 +166,51 @@ fn number(
     Ok(value.floor() as u16)
 }
 impl Digits {
+    pub(crate) fn minimum_integer_digits(&self) -> u8 {
+        self.minimum_integer_digits
+    }
+    pub(crate) fn minimum_fraction_digits(&self) -> Option<u8> {
+        self.minimum_fraction_digits
+    }
+    pub(crate) fn maximum_fraction_digits(&self) -> Option<u8> {
+        self.maximum_fraction_digits
+    }
+    pub(crate) fn minimum_significant_digits(&self) -> Option<u8> {
+        self.minimum_significant_digits
+    }
+    pub(crate) fn maximum_significant_digits(&self) -> Option<u8> {
+        self.maximum_significant_digits
+    }
+    pub(crate) fn rounding_increment(&self) -> u16 {
+        self.rounding_increment
+    }
+    pub(crate) fn rounding_mode_code(&self) -> u8 {
+        match self.rounding_mode {
+            Mode::Ceil => 0,
+            Mode::Floor => 1,
+            Mode::Expand => 2,
+            Mode::Trunc => 3,
+            Mode::HalfCeil => 4,
+            Mode::HalfFloor => 5,
+            Mode::HalfExpand => 6,
+            Mode::HalfTrunc => 7,
+            Mode::HalfEven => 8,
+        }
+    }
+    pub(crate) fn rounding_priority_code(&self) -> u8 {
+        match self.rounding_priority {
+            Priority::Auto => 0,
+            Priority::MorePrecision => 1,
+            Priority::LessPrecision => 2,
+        }
+    }
+    pub(crate) fn trailing_zero_display_code(&self) -> u8 {
+        match self.trailing_zero_display {
+            TrailingZeros::Auto => 0,
+            TrailingZeros::StripIfInteger => 1,
+            TrailingZeros::StripToMinimum => 2,
+        }
+    }
     /// Build plural-selection digit limits from already-resolved digit bounds
     /// without round-tripping through JSON.
     pub fn for_plural_selection(&self) -> Result<Self, Error> {
