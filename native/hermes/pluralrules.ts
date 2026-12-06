@@ -3,13 +3,35 @@
   nativeLoad: (pack: string) => number
   nativeInfo: () => string | number
   nativeMatch: (request: string) => string | number
-  nativeCreate: (locale: string, options: string) => object | number
+  nativeNegotiate: (requested: string[], lookup: boolean) => string | number
+  nativeCreateTyped: (
+    locale: string,
+    kind?: number,
+    notation?: number,
+    compactDisplay?: number,
+    roundingMode?: number,
+    roundingPriority?: number,
+    trailingZeroDisplay?: number,
+    minimumIntegerDigits?: number,
+    digitFlags?: number,
+    minimumFractionDigits?: number,
+    maximumFractionDigits?: number,
+    minimumSignificantDigits?: number,
+    maximumSignificantDigits?: number,
+    roundingIncrement?: number
+  ) => object | number
   nativeQuery: (handle: object, request: string) => string | number
+  nativeSelectNumber: (handle: object, value: number) => number
   nativeSelect: (
     handle: object,
     value: string,
     bigint: boolean,
     string: boolean
+  ) => number
+  nativeSelectRangeNumbers: (
+    handle: object,
+    start: number,
+    end: number
   ) => number
   nativeSelectRange: (
     handle: object,
@@ -26,9 +48,12 @@
     nativeLoad,
     nativeInfo,
     nativeMatch,
-    nativeCreate,
+    nativeNegotiate,
+    nativeCreateTyped,
     nativeQuery,
+    nativeSelectNumber,
     nativeSelect,
+    nativeSelectRangeNumbers,
     nativeSelectRange,
   } = native
   const apply = Reflect.apply
@@ -124,6 +149,19 @@
       if (text === values[index]) return text
     throw new BadOption('Invalid Intl.PluralRules option: ' + name)
   }
+  function optionIndex(
+    options: any,
+    name: string,
+    values: readonly string[],
+    fallback: number
+  ): number {
+    const value = options[name]
+    if (value === undefined) return fallback
+    const text = `${value}`
+    for (let index = 0; index < values.length; index++)
+      if (text === values[index]) return index
+    throw new BadOption('Invalid Intl.PluralRules option: ' + name)
+  }
   function number(
     value: unknown,
     minimum: number,
@@ -136,27 +174,96 @@
       throw new BadOption('Invalid digit option')
     return floor(numeric)
   }
-  function initialize(
+  function storeConstructor(key: string | undefined, handle: object): void {
+    if (key === undefined) return
+    if (constructorCount === 64) {
+      clearConstructors()
+      constructorCount = 0
+    }
+    setConstructor(key, handle)
+    constructorCount++
+  }
+  function initializeDefault(receiver: object, locale: string): object {
+    const key = locale.length > 510 ? undefined : locale + ':'
+    let handle = key === undefined ? undefined : getConstructor(key)
+    if (handle === undefined) {
+      const created = nativeCreateTyped(locale)
+      if (typeof created === 'number') return decoded(created)
+      handle = created
+      storeConstructor(key, handle)
+    }
+    setSlot(receiver, handle)
+    return receiver
+  }
+  function initializeTyped(
     receiver: object,
     locale: string,
-    options: string
+    kind: number,
+    notation: number,
+    compactDisplay: number,
+    roundingMode: number,
+    roundingPriority: number,
+    trailingZeroDisplay: number,
+    minimumIntegerDigits: number,
+    digitFlags: number,
+    minimumFractionDigits: number,
+    maximumFractionDigits: number,
+    minimumSignificantDigits: number,
+    maximumSignificantDigits: number,
+    roundingIncrement: number
   ): object {
     // All option getters/coercions have completed; immutable records can be shared.
     const key =
-      locale.length + options.length > 512 ? undefined : locale + ':' + options
+      locale.length > 440
+        ? undefined
+        : locale +
+          ':' +
+          kind +
+          ',' +
+          notation +
+          ',' +
+          compactDisplay +
+          ',' +
+          roundingMode +
+          ',' +
+          roundingPriority +
+          ',' +
+          trailingZeroDisplay +
+          ',' +
+          minimumIntegerDigits +
+          ',' +
+          digitFlags +
+          ',' +
+          minimumFractionDigits +
+          ',' +
+          maximumFractionDigits +
+          ',' +
+          minimumSignificantDigits +
+          ',' +
+          maximumSignificantDigits +
+          ',' +
+          roundingIncrement
     let handle = key === undefined ? undefined : getConstructor(key)
     if (handle === undefined) {
-      const created = nativeCreate(locale, options)
+      const created = nativeCreateTyped(
+        locale,
+        kind,
+        notation,
+        compactDisplay,
+        roundingMode,
+        roundingPriority,
+        trailingZeroDisplay,
+        minimumIntegerDigits,
+        digitFlags,
+        minimumFractionDigits,
+        maximumFractionDigits,
+        minimumSignificantDigits,
+        maximumSignificantDigits,
+        roundingIncrement
+      )
       if (typeof created === 'number') return decoded(created)
       handle = created
-      if (key !== undefined) {
-        if (constructorCount === 64) {
-          clearConstructors()
-          constructorCount = 0
-        }
-        setConstructor(key, handle)
-        constructorCount++
-      }
+      storeConstructor(key, handle)
     }
     setSlot(receiver, handle)
     return receiver
@@ -267,20 +374,24 @@
       // ECMA-402 §9.2.8 steps 1–4 canonicalize locales before reading localeMatcher.
       // https://tc39.es/ecma402/#sec-resolveoptions
       const requested = canonicalize(locales) as string[]
+      if (optionsInput === undefined) {
+        const matched = nativeNegotiate(requested, false)
+        if (typeof matched === 'number') return decoded(matched)
+        return initializeDefault(receiver, matched)
+      }
       const opts = options(optionsInput)
-      const matcher = option(opts, 'localeMatcher', matchers, 'best fit')
-      const locale = match(requested, matcher === 'lookup', false) as string
-      // Undefined options expose no getters; Rust resolves all defaults.
-      if (optionsInput === undefined) return initialize(receiver, locale, '{}')
+      const matcher = optionIndex(opts, 'localeMatcher', matchers, 1)
+      const matched = nativeNegotiate(requested, matcher === 0)
+      if (typeof matched === 'number') return decoded(matched)
       // ECMA-402 §17.1.1 steps 7–12 validate each enum before reading the next.
       // https://tc39.es/ecma402/#sec-intl.pluralrules
-      const kind = option(opts, 'type', types, 'cardinal')
-      const notation = option(opts, 'notation', notations, 'standard')
-      const compactDisplay = option(
+      const kind = optionIndex(opts, 'type', types, 0)
+      const notation = optionIndex(opts, 'notation', notations, 0)
+      const compactDisplay = optionIndex(
         opts,
         'compactDisplay',
         compactDisplays,
-        'short'
+        0
       )
       // SetNumberFormatDigitOptions 1–11: validate minimumInteger/increment as
       // read, but retain the four precision values without coercing them yet.
@@ -298,18 +409,13 @@
           break
         }
       if (!valid) throw new BadOption('Invalid roundingIncrement')
-      const roundingMode = option(
-        opts,
-        'roundingMode',
-        roundingModes,
-        'halfExpand'
-      )
-      const priority = option(opts, 'roundingPriority', priorities, 'auto')
-      const trailingZeroDisplay = option(
+      const roundingMode = optionIndex(opts, 'roundingMode', roundingModes, 6)
+      const priority = optionIndex(opts, 'roundingPriority', priorities, 0)
+      const trailingZeroDisplay = optionIndex(
         opts,
         'trailingZeroDisplay',
         trailingZeros,
-        'auto'
+        0
       )
       // Active precision: inactive values never undergo ToNumber. Validate
       // significant minimum before coercing its maximum; fraction values both
@@ -318,52 +424,47 @@
       const hasSignificant =
         minSignificant !== undefined || maxSignificant !== undefined
       const hasFraction = minFraction !== undefined || maxFraction !== undefined
-      const needSignificant = priority !== 'auto' || hasSignificant
+      const needSignificant = priority !== 0 || hasSignificant
       const needFraction =
-        priority !== 'auto' ||
-        !(hasSignificant || (!hasFraction && notation === 'compact'))
-      let digits = ''
+        priority !== 0 || !(hasSignificant || (!hasFraction && notation === 3))
+      let digitFlags = 0
+      let minFracValue = 0
+      let maxFracValue = 0
+      let minSigValue = 0
+      let maxSigValue = 0
       if (needSignificant) {
-        const minimum = number(minSignificant, 1, 21, 1)!
-        const maximum = number(maxSignificant, minimum, 21, 21)!
-        digits +=
-          ',"minimumSignificantDigits":' +
-          minimum +
-          ',"maximumSignificantDigits":' +
-          maximum
+        minSigValue = number(minSignificant, 1, 21, 1)!
+        maxSigValue = number(maxSignificant, minSigValue, 21, 21)!
+        digitFlags |= 4 | 8
       }
       if (needFraction) {
         const minimum = number(minFraction, 0, 100, undefined)
         const maximum = number(maxFraction, 0, 100, undefined)
-        if (minimum !== undefined)
-          digits += ',"minimumFractionDigits":' + minimum
-        if (maximum !== undefined)
-          digits += ',"maximumFractionDigits":' + maximum
+        if (minimum !== undefined) {
+          minFracValue = minimum
+          digitFlags |= 1
+        }
+        if (maximum !== undefined) {
+          maxFracValue = maximum
+          digitFlags |= 2
+        }
       }
-      // Enums are validated ASCII and digit values are bounded integers.
-      // Omit undefined digits so Rust retains its default/priority resolution.
-      return initialize(
+      return initializeTyped(
         receiver,
-        locale,
-        '{"type":"' +
-          kind +
-          '","notation":"' +
-          notation +
-          '","compactDisplay":"' +
-          compactDisplay +
-          '","minimumIntegerDigits":' +
-          minimumInteger +
-          ',"roundingIncrement":' +
-          increment +
-          ',"roundingMode":"' +
-          roundingMode +
-          '","roundingPriority":"' +
-          priority +
-          '","trailingZeroDisplay":"' +
-          trailingZeroDisplay +
-          '"' +
-          digits +
-          '}'
+        matched,
+        kind,
+        notation,
+        compactDisplay,
+        roundingMode,
+        priority,
+        trailingZeroDisplay,
+        minimumInteger,
+        digitFlags,
+        minFracValue,
+        maxFracValue,
+        minSigValue,
+        maxSigValue,
+        increment
       )
     }
     // ECMA-402 §17.2.2 canonicalizes locales before reading the matcher.
@@ -413,12 +514,7 @@
       const handle = slot(this)
       let result: number
       if (typeof value === 'number') {
-        result = nativeSelect(
-          handle,
-          value === 0 && 1 / value === -Infinity ? '-0' : `${value}`,
-          false,
-          false
-        )
+        result = nativeSelectNumber(handle, value)
       } else {
         const number = mathematical(value)
         result = nativeSelect(handle, number.text, number.bigint, number.string)
@@ -433,17 +529,22 @@
       const handle = slot(this)
       if (start === undefined || end === undefined)
         throw new BadReceiver('Range endpoints must be defined')
-      const first = mathematical(start),
-        last = mathematical(end)
-      const result = nativeSelectRange(
-        handle,
-        first.text,
-        last.text,
-        first.bigint,
-        last.bigint,
-        first.string,
-        last.string
-      )
+      let result: number
+      if (typeof start === 'number' && typeof end === 'number') {
+        result = nativeSelectRangeNumbers(handle, start, end)
+      } else {
+        const first = mathematical(start),
+          last = mathematical(end)
+        result = nativeSelectRange(
+          handle,
+          first.text,
+          last.text,
+          first.bigint,
+          last.bigint,
+          first.string,
+          last.string
+        )
+      }
       if (result < 0) decoded(-result)
       return categories[result]
     },

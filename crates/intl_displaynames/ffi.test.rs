@@ -131,3 +131,85 @@ fn malformed_utf16_is_a_range_error_and_invalid_abi_clears_output() {
         formatjs_display_bytes_free(empty());
     }
 }
+
+#[test]
+fn typed_capture_create_and_of_utf16_match_json_bridge() {
+    unsafe {
+        let mut registry = ptr::null_mut();
+        assert_eq!(formatjs_display_registry_create(&mut registry), 0);
+        let source = pack("English");
+        assert_eq!(
+            formatjs_display_registry_load(registry, source.as_ptr(), source.len()),
+            0
+        );
+        let locale = DisplayLocaleSlice {
+            data: b"en".as_ptr(),
+            len: 2,
+        };
+        let mut snapshot = ptr::null_mut();
+        assert_eq!(
+            formatjs_display_capture_typed(registry, &locale, 1, false, &mut snapshot),
+            0
+        );
+        assert!(!snapshot.is_null());
+
+        // Invalid kind (99) returns ABI error status 2.
+        let bad_opts = DisplayOptions {
+            style: 0,
+            kind: 99,
+            fallback: 0,
+            language_display: 0,
+        };
+        let mut bad_handle = ptr::null_mut();
+        assert_eq!(
+            formatjs_display_create_from_snapshot_typed(snapshot, &bad_opts, &mut bad_handle),
+            2
+        );
+        assert!(bad_handle.is_null());
+
+        // kind=0 (language), style=0 (long), fallback=1 (none), language_display=0 (dialect)
+        let opts = DisplayOptions {
+            style: 0,
+            kind: 0,
+            fallback: 1,
+            language_display: 0,
+        };
+        let mut handle = ptr::null_mut();
+        assert_eq!(
+            formatjs_display_create_from_snapshot_typed(snapshot, &opts, &mut handle),
+            0
+        );
+        formatjs_display_snapshot_destroy(snapshot);
+        formatjs_display_registry_destroy(registry);
+
+        let en: [u16; 2] = [101, 110];
+        let mut out = empty();
+        assert_eq!(
+            formatjs_display_of_utf16(handle, en.as_ptr(), en.len(), &mut out),
+            0
+        );
+        let text = String::from_utf8(slice::from_raw_parts(out.data, out.len).to_vec()).unwrap();
+        formatjs_display_bytes_free(out);
+        assert_eq!(text, "English");
+
+        // Unknown code with fallback=none returns status 5 (undefined).
+        let zz: [u16; 2] = [122, 122];
+        let mut out = empty();
+        assert_eq!(
+            formatjs_display_of_utf16(handle, zz.as_ptr(), zz.len(), &mut out),
+            5
+        );
+        assert!(out.data.is_null() && out.len == 0);
+
+        // Lone surrogate returns status 1 (RangeError).
+        let lone: [u16; 1] = [0xD800];
+        let mut out = empty();
+        assert_eq!(
+            formatjs_display_of_utf16(handle, lone.as_ptr(), lone.len(), &mut out),
+            1
+        );
+        assert!(out.data.is_null() && out.len == 0);
+
+        formatjs_display_destroy(handle);
+    }
+}

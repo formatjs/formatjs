@@ -375,3 +375,37 @@ fn registry_matching_observes_current_availability() {
         assert_eq!(registry.load(EN), 0);
     }
 }
+
+#[test]
+fn typed_create_and_number_select_match_json_bridge() {
+    let registry = Registry::new();
+    assert_eq!(registry.load(EN), 0);
+    let mut handle = ptr::null_mut();
+    // default cardinal options (null options pointer uses Options::default())
+    assert_eq!(
+        unsafe {
+            formatjs_plural_create_typed(registry.0, b"en".as_ptr(), 2, ptr::null(), &mut handle)
+        },
+        0
+    );
+    let model = Handle(handle);
+    for (num, expected) in [(1.0_f64, 1u8), (2.0, 5u8), (0.0, 5u8), (f64::NAN, 5u8)] {
+        let mut cat = 255u8;
+        assert_eq!(
+            unsafe { formatjs_plural_select_number(model.0, num, &mut cat) },
+            0
+        );
+        assert_eq!(cat, expected);
+    }
+    let mut range_cat = 255u8;
+    assert_eq!(
+        unsafe { formatjs_plural_select_range_numbers(model.0, 1.0, 2.0, &mut range_cat) },
+        0
+    );
+    assert_eq!(range_cat, 5);
+    let mut nan_cat = 255u8;
+    assert_eq!(
+        unsafe { formatjs_plural_select_range_numbers(model.0, f64::NAN, 2.0, &mut nan_cat) },
+        1
+    );
+}

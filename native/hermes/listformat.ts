@@ -3,14 +3,18 @@
   nativeLoad: (pack: string) => number
   nativeInfo: () => string | number
   nativeMatch: (request: string) => string | number
-  nativeCapture: (request: string) => object | number
-  nativeCreate: (snapshot: object, options: string) => object | number
-  nativeCreateDefault: (requested: string) => object | number
+  nativeCapture: (requested: string[], lookup: boolean) => object | number
+  nativeCreate: (
+    snapshot: object,
+    type: number,
+    style: number
+  ) => object | number
+  nativeCreateDefault: (requested: string[]) => object | number
   nativeQuery: (handle: object, request: string) => string | number
   nativeFormat: (handle: object, values: string[]) => string
-  nativeParts: (handle: object, values: string[]) => string
+  nativeParts: (handle: object, values: string[]) => object[]
   nativeFormatSmall: (handle: object, ...values: string[]) => string
-  nativePartsSmall: (handle: object, ...values: string[]) => string
+  nativePartsSmall: (handle: object, ...values: string[]) => object[]
 }) {
   'use strict'
   const {
@@ -35,8 +39,6 @@
   const objectPrototype = Object.prototype
   const parse = JSON.parse
   const stringify = JSON.stringify
-  const charCodeAt = Function.prototype.call.bind(String.prototype.charCodeAt)
-  const slice = Function.prototype.call.bind(String.prototype.slice)
   const BadReceiver = TypeError
   const BadOption = RangeError
   // ECMA-402 §14.4: the native handle owns the instance's locale and patterns.
@@ -141,12 +143,12 @@
     descriptor.configurable = true
     define(target, name, descriptor)
   }
-  function callList(
+  function callList<T>(
     input: unknown,
     handle: object,
-    small: (handle: object, ...values: string[]) => string,
-    large: (handle: object, values: string[]) => string
-  ): string {
+    small: (handle: object, ...values: string[]) => T,
+    large: (handle: object, values: string[]) => T
+  ): T {
     // ECMA-402 §14.5.5 steps 1–4: close the iterator on a non-string value.
     // https://tc39.es/ecma402/#sec-createstringlistfromiterable
     if (input === undefined) return small(handle)
@@ -197,7 +199,7 @@
         return small(handle, first, second, third, fourth)
       default:
         // Rust authorizes only context-free separators; keep all other shapes native.
-        if (large === nativeFormat) {
+        if ((large as unknown) === nativeFormat) {
           const record = handle as Handle
           let plan = record[planKey]
           // Long lists repay setup immediately; shorter lists wait for reuse.
@@ -222,9 +224,9 @@
           if (plan !== null) {
             const last = values![length - 1]
             values!.length = length - 1
-            return (
-              apply(join, values!, [plan.separator]) + plan.lastSeparator + last
-            )
+            return (apply(join, values!, [plan.separator]) +
+              plan.lastSeparator +
+              last) as unknown as T
           }
         }
         return large(handle, values!)
@@ -248,21 +250,19 @@
       const requested = canonicalize(locales) as string[]
       // Missing options have no getters; Rust can negotiate and create together.
       if (optionsInput === undefined)
-        return initialize(receiver, nativeCreateDefault(strings(requested)))
+        return initialize(receiver, nativeCreateDefault(requested))
       const opts = constructorOptions(optionsInput)
       const matcher = option(opts, 'localeMatcher', matchers, 'best fit')
-      const snapshot = nativeCapture(
-        matchRequest(requested, matcher === 'lookup', false)
-      )
+      const snapshot = nativeCapture(requested, matcher === 'lookup')
       if (typeof snapshot === 'number') return decoded(snapshot)
       // Steps 7–14: get/validate type before reading style; Rust selects templates.
       // https://tc39.es/ecma402/#sec-Intl.ListFormat
       const type = option(opts, 'type', types, 'conjunction')
       const style = option(opts, 'style', styles, 'long')
-      const handle = nativeCreate(
-        snapshot,
-        '{"type":"' + type + '","style":"' + style + '"}'
-      )
+      const typeCode =
+        type === 'conjunction' ? 0 : type === 'disjunction' ? 1 : 2
+      const styleCode = style === 'long' ? 0 : style === 'short' ? 1 : 2
+      const handle = nativeCreate(snapshot, typeCode, styleCode)
       return initialize(receiver, handle)
     }
     static supportedLocalesOf(
@@ -313,26 +313,7 @@
       // https://tc39.es/ecma402/#sec-Intl.ListFormat.prototype.formatToParts
       // https://tc39.es/ecma402/#sec-formatlisttoparts
       const handle = slot(this)
-      const packed = callList(list, handle, nativePartsSmall, nativeParts)
-      const parts: object[] = []
-      const descriptor = {
-        __proto__: null,
-        value: undefined as unknown,
-        writable: true,
-        enumerable: true,
-        configurable: true,
-      }
-      for (let offset = 0; offset < packed.length;) {
-        const kind = charCodeAt(packed, offset++)
-        const length =
-          charCodeAt(packed, offset++) * 65536 + charCodeAt(packed, offset++)
-        const value = slice(packed, offset, offset + length)
-        offset += length
-        const part = {type: kind === 0 ? 'element' : 'literal', value}
-        descriptor.value = part
-        define(parts, parts.length, descriptor)
-      }
-      return parts
+      return callList(list, handle, nativePartsSmall, nativeParts)
     },
     resolvedOptions(this: unknown): object {
       // ECMA-402 §14.3.2 steps 2–5: require the slot and define own properties.

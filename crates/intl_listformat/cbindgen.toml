@@ -12,6 +12,7 @@ style = "both"
 "ListSnapshot" = "FormatjsListSnapshot"
 "ListBytes" = "FormatjsListBytes"
 "ListSlice" = "FormatjsListSlice"
+"ListLocaleSlice" = "FormatjsListLocaleSlice"
 "ListUnits" = "FormatjsListUnits"
 
 [export]

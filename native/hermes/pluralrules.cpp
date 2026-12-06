@@ -2,6 +2,10 @@
 #include <formatjs/hermes/intl_pluralrules.h>
 #include <formatjs/intl/pluralrules.h>
 
+#include <cstdint>
+#include <string>
+#include <vector>
+
 namespace formatjs {
 namespace jsi = facebook::jsi;
 namespace {
@@ -12,6 +16,33 @@ using Model = hermes_bridge::Record<FormatjsPluralHandle, formatjs_plural_destro
 using Bytes = hermes_bridge::Buffer<FormatjsPluralBytes, formatjs_plural_bytes_free>;
 using Registry = std::unique_ptr<FormatjsPluralRegistry, decltype(&formatjs_plural_registry_destroy)>;
 constexpr hermes_bridge::Policy results{18, "Rust PluralRules bridge failed"};
+
+template <typename Fn>
+int32_t withLocaleSlices(jsi::Runtime &rt, const jsi::Value &arg, Fn &&fn) {
+  auto list = arg.asObject(rt).asArray(rt);
+  const size_t length = list.size(rt);
+  if (length == 0) {
+    return fn(nullptr, 0);
+  }
+  if (length == 1) {
+    auto item = list.getValueAtIndex(rt, 0);
+    if (!item.isString()) throw jsi::JSError(rt, "Expected PluralRules locale string");
+    auto tag = item.asString(rt).utf8(rt);
+    FormatjsPluralLocaleSlice slice{hermes_bridge::bytesOf(tag), tag.size()};
+    return fn(&slice, 1);
+  }
+  std::vector<std::string> owned;
+  std::vector<FormatjsPluralLocaleSlice> slices;
+  owned.reserve(length);
+  slices.reserve(length);
+  for (size_t i = 0; i < length; ++i) {
+    auto item = list.getValueAtIndex(rt, i);
+    if (!item.isString()) throw jsi::JSError(rt, "Expected PluralRules locale string");
+    owned.push_back(item.asString(rt).utf8(rt));
+  }
+  for (const auto &tag : owned) slices.push_back(FormatjsPluralLocaleSlice{hermes_bridge::bytesOf(tag), tag.size()});
+  return fn(slices.data(), slices.size());
+}
 } // namespace
 
 void installPluralRules(jsi::Runtime &runtime, jsi::Object &extensions) {
@@ -27,6 +58,48 @@ void installPluralRules(jsi::Runtime &runtime, jsi::Object &extensions) {
       "Expected plural locale match JSON", results, formatjs_plural_registry_match, registry));
   bridge.setProperty(runtime, "nativeCreate", hermes_bridge::create<2, Model>(runtime, "pluralCreate",
       "Expected plural locale and options JSON", {18, "Rust plural construction failed"}, formatjs_plural_create, registry));
+  hermes_bridge::bind(runtime, bridge, "nativeNegotiate", "pluralNegotiate", 2,
+      [registry](jsi::Runtime &rt, const jsi::Value &, const jsi::Value *args, size_t count) -> jsi::Value {
+        if (count != 2 || !args[0].isObject() || !args[1].isBool())
+          throw jsi::JSError(rt, "Expected plural locales and lookup flag");
+        Bytes bytes;
+        auto code = withLocaleSlices(rt, args[0], [&](const FormatjsPluralLocaleSlice *slices, size_t len) {
+          return formatjs_plural_registry_negotiate_typed(registry->get(), slices, len, args[1].getBool(), &bytes.value);
+        });
+        return hermes_bridge::result(rt, code, bytes, results.accepted, results.failure);
+      });
+  hermes_bridge::bind(runtime, bridge, "nativeCreateTyped", "pluralCreateTyped", 14,
+      [registry](jsi::Runtime &rt, const jsi::Value &, const jsi::Value *args, size_t count) -> jsi::Value {
+        if ((count != 1 && count != 14) || !args[0].isString())
+          throw jsi::JSError(rt, "Expected plural locale and optional typed options");
+        auto locale = args[0].asString(rt).utf8(rt);
+        FormatjsPluralHandle *handle = nullptr;
+        int32_t code = 0;
+        if (count == 1) {
+          code = formatjs_plural_create_typed(registry->get(), hermes_bridge::bytesOf(locale), locale.size(), nullptr, &handle);
+        } else {
+          for (size_t i = 1; i < 14; ++i) {
+            if (!args[i].isNumber()) throw jsi::JSError(rt, "Expected numeric plural option");
+          }
+          FormatjsPluralOptions opts{
+              static_cast<uint8_t>(args[1].asNumber()),
+              static_cast<uint8_t>(args[2].asNumber()),
+              static_cast<uint8_t>(args[3].asNumber()),
+              static_cast<uint8_t>(args[4].asNumber()),
+              static_cast<uint8_t>(args[5].asNumber()),
+              static_cast<uint8_t>(args[6].asNumber()),
+              static_cast<uint8_t>(args[7].asNumber()),
+              static_cast<uint8_t>(args[8].asNumber()),
+              static_cast<uint8_t>(args[9].asNumber()),
+              static_cast<uint8_t>(args[10].asNumber()),
+              static_cast<uint8_t>(args[11].asNumber()),
+              static_cast<uint8_t>(args[12].asNumber()),
+              static_cast<uint16_t>(args[13].asNumber()),
+          };
+          code = formatjs_plural_create_typed(registry->get(), hermes_bridge::bytesOf(locale), locale.size(), &opts, &handle);
+        }
+        return hermes_bridge::created<Model>(rt, code, handle, 18, "Rust plural construction failed");
+      });
   hermes_bridge::bind(runtime, bridge, "nativeQuery", "pluralQuery", 2,
       [](jsi::Runtime &rt, const jsi::Value &, const jsi::Value *args, size_t count) -> jsi::Value {
         if (count != 2 || !args[0].isObject() || !args[1].isString()) throw jsi::JSError(rt, "Expected plural record and query JSON");
@@ -36,6 +109,16 @@ void installPluralRules(jsi::Runtime &runtime, jsi::Object &extensions) {
         auto code = formatjs_plural_query(model->handle.get(), hermes_bridge::bytesOf(data), data.size(), &bytes.value);
         return hermes_bridge::result(rt, code, bytes, results.accepted, results.failure);
       });
+  hermes_bridge::bind(runtime, bridge, "nativeSelectNumber", "pluralSelectNumber", 2,
+      [](jsi::Runtime &rt, const jsi::Value &, const jsi::Value *args, size_t count) -> jsi::Value {
+        if (count != 2 || !args[0].isObject() || !args[1].isNumber())
+          throw jsi::JSError(rt, "Expected plural record and number");
+        auto model = hermes_bridge::record<Model>(rt, args[0], "Expected plural record", "Invalid plural record");
+        uint8_t category = 255;
+        auto code = formatjs_plural_select_number(model->handle.get(), args[1].asNumber(), &category);
+        if (code != 0) return jsi::Value(-hermes_bridge::status(rt, code, results.accepted, results.failure).asNumber());
+        return jsi::Value(static_cast<double>(category));
+      });
   hermes_bridge::bind(runtime, bridge, "nativeSelect", "pluralSelect", 4,
       [](jsi::Runtime &rt, const jsi::Value &, const jsi::Value *args, size_t count) -> jsi::Value {
         if ((count != 3 && count != 4) || !args[0].isObject() || !args[1].isString() || !args[2].isBool() || (count == 4 && !args[3].isBool()))
@@ -44,6 +127,16 @@ void installPluralRules(jsi::Runtime &runtime, jsi::Object &extensions) {
         auto value = args[1].asString(rt).utf8(rt);
         uint8_t category = 255;
         auto code = formatjs_plural_select_input(model->handle.get(), hermes_bridge::bytesOf(value), value.size(), args[2].getBool(), count == 4 && args[3].getBool(), &category);
+        if (code != 0) return jsi::Value(-hermes_bridge::status(rt, code, results.accepted, results.failure).asNumber());
+        return jsi::Value(static_cast<double>(category));
+      });
+  hermes_bridge::bind(runtime, bridge, "nativeSelectRangeNumbers", "pluralSelectRangeNumbers", 3,
+      [](jsi::Runtime &rt, const jsi::Value &, const jsi::Value *args, size_t count) -> jsi::Value {
+        if (count != 3 || !args[0].isObject() || !args[1].isNumber() || !args[2].isNumber())
+          throw jsi::JSError(rt, "Expected plural record and numeric endpoints");
+        auto model = hermes_bridge::record<Model>(rt, args[0], "Expected plural record", "Invalid plural record");
+        uint8_t category = 255;
+        auto code = formatjs_plural_select_range_numbers(model->handle.get(), args[1].asNumber(), args[2].asNumber(), &category);
         if (code != 0) return jsi::Value(-hermes_bridge::status(rt, code, results.accepted, results.failure).asNumber());
         return jsi::Value(static_cast<double>(category));
       });

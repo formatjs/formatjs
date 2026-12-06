@@ -80,6 +80,14 @@ impl RelativeTimeFormat {
             &["always", "auto"],
             "numeric",
         )?;
+        Self::new_validated(data, resolution, style, numeric)
+    }
+    pub(crate) fn new_validated(
+        data: Arc<LocaleData>,
+        resolution: &Resolution,
+        style: &str,
+        numeric: &str,
+    ) -> Result<Self, Error> {
         let number = data.number_format(resolution)?;
         let resolved = ResolvedOptions {
             locale: resolution.locale.clone(),

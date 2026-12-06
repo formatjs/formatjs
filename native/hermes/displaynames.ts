@@ -3,8 +3,15 @@
   nativeLoad: (pack: string) => number
   nativeInfo: () => string | number
   nativeMatch: (request: string) => string | number
-  nativeCapture: (request: string) => object | number
-  nativeCreate: (snapshot: object, options: string) => object | number
+  nativeCapture: (requested: string[], lookup: boolean) => object | number
+  nativeCreate: (
+    snapshot: object,
+    style: number,
+    type: number,
+    fallback: number,
+    languageDisplay: number
+  ) => object | number
+  nativeOf: (handle: object, code: string) => string | undefined | number
   nativeQuery: (handle: object, request: string) => string | number
 }) {
   'use strict'
@@ -14,6 +21,7 @@
     nativeMatch,
     nativeCapture,
     nativeCreate,
+    nativeOf,
     nativeQuery,
   } = native
   const apply = Reflect.apply
@@ -24,7 +32,6 @@
   const objectPrototype = Object.prototype
   const parse = JSON.parse
   const stringify = JSON.stringify
-  const charCodeAt = String.prototype.charCodeAt
   const BadReceiver = TypeError
   const BadOption = RangeError
   // ECMA-402 §12.4: the native handle owns the instance's locale and options.
@@ -68,19 +75,31 @@
     if (value === null) throw new BadReceiver('options must not be null')
     return object(value)
   }
-  function option(
+  function optionIndex(
     options: any,
     name: string,
     choices: string[],
-    fallback: string | undefined
-  ): string | undefined {
+    fallback: number
+  ): number {
     const value = options[name]
     if (value === undefined) return fallback
     const text = `${value}`
     for (let index = 0; index < choices.length; index++)
-      if (text === choices[index]) return text
+      if (text === choices[index]) return index
     throw new BadOption('Invalid Intl.DisplayNames option: ' + name)
   }
+  const styleChoices = ['long', 'short', 'narrow']
+  const typeChoices = [
+    'language',
+    'region',
+    'script',
+    'currency',
+    'calendar',
+    'dateTimeField',
+  ]
+  const fallbackChoices = ['code', 'none']
+  const languageDisplayChoices = ['dialect', 'standard']
+  const matcherChoices = ['lookup', 'best fit']
   function isObject(value: unknown): boolean {
     return (
       value !== null &&
@@ -125,14 +144,6 @@
     descriptor.configurable = true
     define(target, name, descriptor)
   }
-  function codeJSON(code: string): string {
-    // UTF-16 units let Rust reject lone surrogates as invalid codes rather
-    // than losing them during UTF-8 conversion or failing JSON decoding.
-    let result = '['
-    for (let index = 0; index < code.length; index++)
-      result += (index ? ',' : '') + apply(charCodeAt, code, [index])
-    return result + ']'
-  }
   // ECMA-402 §12.2 Constructor inherits Function.prototype.
   // https://tc39.es/ecma402/#sec-properties-of-intl-displaynames-constructor
   //
@@ -150,52 +161,27 @@
       // canonicalization and before reading localeMatcher.
       // https://tc39.es/ecma402/#sec-resolveoptions
       const opts = options(optionsInput, true)
-      const matcher = option(
-        opts,
-        'localeMatcher',
-        ['lookup', 'best fit'],
-        'best fit'
-      )
-      const snapshot = nativeCapture(
-        matchRequest(requested, matcher === 'lookup', false)
-      )
+      const matcher = optionIndex(opts, 'localeMatcher', matcherChoices, 1)
+      const snapshot = nativeCapture(requested, matcher === 0)
       if (typeof snapshot === 'number') return decoded(snapshot)
       // Steps 6–16: validate style, required type, fallback, then
       // languageDisplay even for non-language types. Rust selects the fields.
-      const style = option(opts, 'style', ['narrow', 'short', 'long'], 'long')!
-      const type = option(
-        opts,
-        'type',
-        [
-          'language',
-          'region',
-          'script',
-          'currency',
-          'calendar',
-          'dateTimeField',
-        ],
-        undefined
-      )
-      if (type === undefined)
-        throw new BadReceiver('Intl.DisplayNames requires type')
-      const fallback = option(opts, 'fallback', ['code', 'none'], 'code')!
-      const languageDisplay = option(
+      const style = optionIndex(opts, 'style', styleChoices, 0)
+      const type = optionIndex(opts, 'type', typeChoices, -1)
+      if (type === -1) throw new BadReceiver('Intl.DisplayNames requires type')
+      const fallback = optionIndex(opts, 'fallback', fallbackChoices, 0)
+      const languageDisplay = optionIndex(
         opts,
         'languageDisplay',
-        ['dialect', 'standard'],
-        'dialect'
-      )!
+        languageDisplayChoices,
+        0
+      )
       const handle = nativeCreate(
         snapshot,
-        '{"style":' +
-          quote(style) +
-          ',"type":' +
-          quote(type) +
-          ',"fallback":' +
-          quote(fallback) +
-          ',"languageDisplay":' +
-          quote(languageDisplay) +
-          '}'
+        style,
+        type,
+        fallback,
+        languageDisplay
       )
       if (typeof handle === 'number') decoded(handle)
       apply(setSlot, slots, [receiver, handle])
@@ -208,15 +194,13 @@
       // ECMA-402 §12.2.2: canonicalize before FilterLocales reads options.
       // https://tc39.es/ecma402/#sec-Intl.DisplayNames.supportedLocalesOf
       const requested = apply(canonicalize, intl, [locales]) as string[]
-      const matcher = option(
+      const matcher = optionIndex(
         options(optionsInput),
         'localeMatcher',
-        ['lookup', 'best fit'],
-        'best fit'
+        matcherChoices,
+        1
       )
-      return decoded(
-        nativeMatch(matchRequest(requested, matcher === 'lookup', true))
-      )
+      return decoded(nativeMatch(matchRequest(requested, matcher === 0, true)))
     }
     static __addLocaleData(...packs: unknown[]): void {
       for (let index = 0; index < packs.length; index++) {
@@ -244,10 +228,9 @@
       // https://tc39.es/ecma402/#sec-Intl.DisplayNames.prototype.of
       const handle = slot(this)
       const text = `${code}`
-      const value = decoded(
-        nativeQuery(handle, '{"method":"of","code":' + codeJSON(text) + '}')
-      )
-      return value === null ? undefined : value
+      const value = nativeOf(handle, text)
+      if (typeof value === 'number') return decoded(value)
+      return value
     },
     resolvedOptions(this: unknown): object {
       // ECMA-402 §12.3.2 steps 2–5: fresh result, own properties in table order.

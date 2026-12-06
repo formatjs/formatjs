@@ -408,3 +408,53 @@ fn direct_buffers_preserve_empty_and_surrogate_elements_across_capacity_boundary
         formatjs_list_destroy(handle);
     }
 }
+
+#[test]
+fn typed_create_default_and_snapshot_match_json_bridge() {
+    unsafe {
+        let mut registry = ptr::null_mut();
+        assert_eq!(formatjs_list_registry_create(&mut registry), 0);
+        let source = pack("{0} and {1}");
+        assert_eq!(
+            formatjs_list_registry_load(registry, source.as_ptr(), source.len()),
+            0
+        );
+        let locale = ListLocaleSlice {
+            data: b"en".as_ptr(),
+            len: 2,
+        };
+        let mut default_handle = ptr::null_mut();
+        assert_eq!(
+            formatjs_list_create_default_typed(registry, &locale, 1, &mut default_handle),
+            0
+        );
+        assert!(!default_handle.is_null());
+
+        let mut snapshot = ptr::null_mut();
+        assert_eq!(
+            formatjs_list_capture_typed(registry, &locale, 1, false, &mut snapshot),
+            0
+        );
+        // type=1 (disjunction), style=1 (short)
+        let mut handle = ptr::null_mut();
+        assert_eq!(
+            formatjs_list_create_from_snapshot_typed(snapshot, 1, 1, &mut handle),
+            0
+        );
+        formatjs_list_snapshot_destroy(snapshot);
+        formatjs_list_registry_destroy(registry);
+
+        let query = br#"{"method":"resolvedOptions"}"#;
+        let mut out = empty();
+        assert_eq!(
+            formatjs_list_query(handle, query.as_ptr(), query.len(), &mut out),
+            0
+        );
+        assert_eq!(
+            decoded(out),
+            json!({"locale":"en","type":"disjunction","style":"short"})
+        );
+        formatjs_list_destroy(default_handle);
+        formatjs_list_destroy(handle);
+    }
+}

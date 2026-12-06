@@ -1,7 +1,9 @@
 //! Owned DisplayNames handles for JSI. Only coerced primitives cross this ABI;
 //! no runtime pointers, JS values or C++ exceptions enter Rust.
 
-use crate::{DisplayNames, Error, Options, registry::Registry};
+use crate::{
+    DisplayNames, Error, Fallback, LanguageDisplay, Options, Style, Type, registry::Registry,
+};
 use serde::Deserialize;
 use serde_json::{Value, json};
 use std::{
@@ -23,6 +25,67 @@ impl DisplayBytes {
         data: ptr::null_mut(),
         len: 0,
     };
+}
+
+#[repr(C)]
+pub struct DisplayLocaleSlice {
+    pub data: *const u8,
+    pub len: usize,
+}
+
+#[repr(C)]
+pub struct DisplayOptions {
+    /// 0 = long, 1 = short, 2 = narrow
+    pub style: u8,
+    /// 0 = language, 1 = region, 2 = script, 3 = currency, 4 = calendar, 5 = dateTimeField
+    pub kind: u8,
+    /// 0 = code, 1 = none
+    pub fallback: u8,
+    /// 0 = dialect, 1 = standard
+    pub language_display: u8,
+}
+
+fn decode_display_options(raw: &DisplayOptions) -> Result<Options, i32> {
+    let style = match raw.style {
+        0 => Style::Long,
+        1 => Style::Short,
+        2 => Style::Narrow,
+        _ => return Err(2),
+    };
+    let kind = match raw.kind {
+        0 => Type::Language,
+        1 => Type::Region,
+        2 => Type::Script,
+        3 => Type::Currency,
+        4 => Type::Calendar,
+        5 => Type::DateTimeField,
+        _ => return Err(2),
+    };
+    let fallback = match raw.fallback {
+        0 => Fallback::Code,
+        1 => Fallback::None,
+        _ => return Err(2),
+    };
+    let language_display = match raw.language_display {
+        0 => LanguageDisplay::Dialect,
+        1 => LanguageDisplay::Standard,
+        _ => return Err(2),
+    };
+    Ok(Options {
+        kind,
+        style,
+        fallback,
+        language_display,
+    })
+}
+
+unsafe fn output_utf8(text: String, out: *mut DisplayBytes) {
+    let bytes = text.into_bytes().into_boxed_slice();
+    let len = bytes.len();
+    let data = Box::into_raw(bytes).cast::<u8>();
+    unsafe {
+        out.write(DisplayBytes { data, len });
+    }
 }
 
 fn guarded(call: impl FnOnce() -> Result<(), i32>) -> i32 {
@@ -330,6 +393,108 @@ pub unsafe extern "C" fn formatjs_display_query(
             output(result, out);
         }
         Ok(())
+    })
+}
+
+/// Typed variant of `formatjs_display_capture` avoiding JSON serialization.
+/// # Safety
+/// Registry live; `locales` readable for `locale_count` elements when non-zero; `out` writable.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn formatjs_display_capture_typed(
+    registry: *const DisplayRegistry,
+    locales: *const DisplayLocaleSlice,
+    locale_count: usize,
+    lookup: bool,
+    out: *mut *mut DisplaySnapshot,
+) -> i32 {
+    if out.is_null() {
+        return 2;
+    }
+    unsafe { out.write(ptr::null_mut()) };
+    if registry.is_null() || (locale_count > 0 && locales.is_null()) {
+        return 2;
+    }
+    if locale_count > (isize::MAX as usize) / std::mem::size_of::<DisplayLocaleSlice>() {
+        return 2;
+    }
+    guarded(|| {
+        let mut requested = Vec::with_capacity(locale_count);
+        if locale_count > 0 {
+            let slices = unsafe { slice::from_raw_parts(locales, locale_count) };
+            for item in slices {
+                requested.push(unsafe { input(item.data, item.len)? }.to_owned());
+            }
+        }
+        let registry = unsafe { &(*registry).0 };
+        let locale = registry.negotiate(&requested, lookup).map_err(status)?;
+        let snapshot = registry.capture(&locale).map_err(status)?;
+        unsafe { out.write(Box::into_raw(Box::new(DisplaySnapshot(snapshot)))) };
+        Ok(())
+    })
+}
+
+/// Typed variant of `formatjs_display_create_from_snapshot` avoiding JSON serialization.
+/// # Safety
+/// Snapshot and `options` live; `out` writable. Destroy the new handle once.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn formatjs_display_create_from_snapshot_typed(
+    snapshot: *const DisplaySnapshot,
+    options: *const DisplayOptions,
+    out: *mut *mut DisplayHandle,
+) -> i32 {
+    if out.is_null() {
+        return 2;
+    }
+    unsafe { out.write(ptr::null_mut()) };
+    if snapshot.is_null() || options.is_null() {
+        return 2;
+    }
+    guarded(|| {
+        let opts = decode_display_options(unsafe { &*options })?;
+        let model = unsafe { (*snapshot).0.clone() }
+            .create(&opts)
+            .map_err(status)?;
+        unsafe { out.write(Box::into_raw(Box::new(DisplayHandle(model)))) };
+        Ok(())
+    })
+}
+
+/// Direct UTF-16 `of(code)` avoiding JSON serialization/deserialization.
+/// Status: 0 found (raw UTF-8 in `out`), 5 missing (`undefined`), 1 RangeError (invalid code or lone surrogate), 2 ABI error, 3 panic.
+/// # Safety
+/// Handle live; `code` readable for `code_len` UTF-16 units when non-zero; `out` writable. Free `out` when status == 0.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn formatjs_display_of_utf16(
+    handle: *const DisplayHandle,
+    code: *const u16,
+    code_len: usize,
+    out: *mut DisplayBytes,
+) -> i32 {
+    if out.is_null() {
+        return 2;
+    }
+    unsafe { out.write(DisplayBytes::EMPTY) };
+    if handle.is_null() || (code_len > 0 && code.is_null()) {
+        return 2;
+    }
+    if code_len > (isize::MAX as usize) / std::mem::size_of::<u16>() {
+        return 2;
+    }
+    guarded(|| {
+        let units = if code_len == 0 {
+            &[]
+        } else {
+            unsafe { slice::from_raw_parts(code, code_len) }
+        };
+        let text = String::from_utf16(units).map_err(|_| 1)?;
+        let rules = unsafe { &(*handle).0 };
+        match rules.of(&text).map_err(status)? {
+            Some(name) => {
+                unsafe { output_utf8(name, out) };
+                Ok(())
+            }
+            None => Err(5),
+        }
     })
 }
 

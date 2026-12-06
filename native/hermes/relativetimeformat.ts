@@ -2,17 +2,31 @@
 ;(function (native: {
   nativeLoad: (pack: string) => number
   nativeInfo: () => string | number
-  nativeResolve: (request: string) => object | number
-  nativeCreate: (resolution: object, options: string) => object | number
+  nativeCreateDefault: (locales: string[]) => object | number
+  nativeResolve: (
+    locales: string[],
+    lookup: boolean,
+    numberingSystem: string | undefined
+  ) => object | number
+  nativeCreate: (
+    resolution: object,
+    style: number,
+    numeric: number
+  ) => object | number
   nativeSupported: (request: string) => string | number
   nativeQuery: (handle: object, request: string) => string | number
   nativeFormat: (handle: object, value: number, unit: string) => string | number
-  nativeParts: (handle: object, value: number, unit: string) => string | number
+  nativeParts: (
+    handle: object,
+    value: number,
+    unit: string
+  ) => object[] | number
 }) {
   'use strict'
   const {
     nativeLoad,
     nativeInfo,
+    nativeCreateDefault,
     nativeResolve,
     nativeCreate,
     nativeSupported,
@@ -140,7 +154,10 @@
         throw new BadOption('Invalid Intl.RelativeTimeFormat value or unit')
       return formatted
     }
-    return decoded(nativeParts(handle, numeric, text))
+    const parts = nativeParts(handle, numeric, text)
+    if (typeof parts === 'number')
+      throw new BadOption('Invalid Intl.RelativeTimeFormat value or unit')
+    return parts
   }
 
   // ECMA-402 §18.2 Constructor inherits Function.prototype.
@@ -161,7 +178,16 @@
           ? requestedPrototype
           : prototype
       )
-      const requested = tags(canonicalize(locales) as string[])
+      const requested = canonicalize(locales) as string[]
+      if (optionsInput === undefined) {
+        const handle = nativeCreateDefault(requested)
+        if (typeof handle === 'number')
+          throw new BadOption(
+            'Invalid Intl.RelativeTimeFormat value, unit or locale data'
+          )
+        setSlot(receiver, handle)
+        return receiver
+      }
       const opts = options(optionsInput)
       const localeMatcher = option(
         opts,
@@ -179,15 +205,9 @@
         throw new BadOption('Invalid numberingSystem')
       // ECMA-402 §18.1.1 step 8: retain the locale data through option getters.
       const resolution = nativeResolve(
-        '{"locales":' +
-          requested +
-          ',"options":{"localeMatcher":"' +
-          localeMatcher +
-          '"' +
-          (numberingSystem === undefined
-            ? ''
-            : ',"numberingSystem":"' + numberingSystem + '"') +
-          '}}'
+        requested,
+        localeMatcher === 'lookup',
+        numberingSystem
       )
       if (typeof resolution === 'number')
         throw new BadOption(
@@ -196,11 +216,9 @@
       // ECMA-402 §18.1.1 steps 10–17: read style, then numeric, before setup.
       const style = option(opts, 'style', ['long', 'short', 'narrow'], 'long')
       const numeric = option(opts, 'numeric', ['always', 'auto'], 'always')
-      // Enum choices and Unicode type validation exclude JSON escapes.
-      const handle = nativeCreate(
-        resolution,
-        '{"style":"' + style + '","numeric":"' + numeric + '"}'
-      )
+      const styleCode = style === 'long' ? 0 : style === 'short' ? 1 : 2
+      const numericCode = numeric === 'always' ? 0 : 1
+      const handle = nativeCreate(resolution, styleCode, numericCode)
       if (typeof handle === 'number') decoded(handle)
       setSlot(receiver, handle)
       return receiver
