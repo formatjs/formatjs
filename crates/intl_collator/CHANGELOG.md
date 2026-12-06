@@ -1,5 +1,20 @@
 # Changelog
 
+## [0.2.5](https://github.com/formatjs/formatjs/compare/formatjs_intl_collator_v0.2.4...formatjs_intl_collator_v0.2.5) (2026-12-06)
+
+
+### Performance Improvements
+
+* **intl_collator:** compact binary collation data and lazy tailoring loading ([#8362](https://github.com/formatjs/formatjs/issues/8362)) ([2d416ed](https://github.com/formatjs/formatjs/commit/2d416ed7643df12a819c95277e7592ccce683df4))
+* **intl_hermes:** typed C ABI and packed JSI boundary for Collator, Segmenter, DurationFormat, Locale ([#8367](https://github.com/formatjs/formatjs/issues/8367)) ([6bc0a07](https://github.com/formatjs/formatjs/commit/6bc0a07236f9be266e52fbe9c5d0abe55f8c0d66))
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * formatjs_intl_locale bumped from 1.0.1 to 1.0.2
+
 ## [0.2.4](https://github.com/formatjs/formatjs/compare/formatjs_intl_collator_v0.2.3...formatjs_intl_collator_v0.2.4) (2026-12-05)
 
 

@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.0.2](https://github.com/formatjs/formatjs/compare/formatjs_intl_locale_v1.0.1...formatjs_intl_locale_v1.0.2) (2026-12-06)
+
+
+### Performance Improvements
+
+* **intl_hermes:** typed C ABI and packed JSI boundary for Collator, Segmenter, DurationFormat, Locale ([#8367](https://github.com/formatjs/formatjs/issues/8367)) ([6bc0a07](https://github.com/formatjs/formatjs/commit/6bc0a07236f9be266e52fbe9c5d0abe55f8c0d66))
+
 ## [1.0.1](https://github.com/formatjs/formatjs/compare/formatjs_intl_locale_v1.0.0...formatjs_intl_locale_v1.0.1) (2026-11-26)
 
 

@@ -1,5 +1,22 @@
 # Changelog
 
+## [1.2.3](https://github.com/formatjs/formatjs/compare/formatjs_intl_datetimeformat_v1.2.2...formatjs_intl_datetimeformat_v1.2.3) (2026-12-06)
+
+
+### Performance Improvements
+
+* **intl_datetimeformat:** cache skeleton matching and trim constructor clones ([#8363](https://github.com/formatjs/formatjs/issues/8363)) ([5c7e290](https://github.com/formatjs/formatjs/commit/5c7e29041ae78c6772fa4f6cdde4a0795f067bd8))
+* **intl_datetimeformat:** lazy skeleton matching and range hydration ([#8351](https://github.com/formatjs/formatjs/issues/8351)) ([c8427ab](https://github.com/formatjs/formatjs/commit/c8427ab8a0644a3edba52ba65dd2a593cc5ef078))
+* **intl_datetimeformat:** typed C ABI constructor and packed JSI parts ([#8365](https://github.com/formatjs/formatjs/issues/8365)) ([95d61dd](https://github.com/formatjs/formatjs/commit/95d61dd292cad52167a0ef8aacccf3cc70f667c8))
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * formatjs_intl_numberformat bumped from 0.3.3 to 0.3.4
+    * formatjs_intl_locale bumped from 1.0.1 to 1.0.2
+
 ## [1.2.2](https://github.com/formatjs/formatjs/compare/formatjs_intl_datetimeformat_v1.2.1...formatjs_intl_datetimeformat_v1.2.2) (2026-12-05)
 
 
