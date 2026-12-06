@@ -458,3 +458,133 @@ fn typed_create_default_and_snapshot_match_json_bridge() {
         formatjs_list_destroy(handle);
     }
 }
+
+#[test]
+fn typed_resolved_options_and_supported_typed_match_json_bridge() {
+    unsafe {
+        let mut registry = ptr::null_mut();
+        assert_eq!(formatjs_list_registry_create(&mut registry), 0);
+        let data = pack("{0} and {1}");
+        assert_eq!(
+            formatjs_list_registry_load(registry, data.as_ptr(), data.len()),
+            0
+        );
+        let locale = ListLocaleSlice {
+            data: b"en".as_ptr(),
+            len: 2,
+        };
+        let mut snapshot = ptr::null_mut();
+        assert_eq!(
+            formatjs_list_capture_typed(registry, &locale, 1, false, &mut snapshot),
+            0
+        );
+        let mut handle = ptr::null_mut();
+        assert_eq!(
+            formatjs_list_create_from_snapshot_typed(snapshot, 1, 1, &mut handle),
+            0
+        );
+        formatjs_list_snapshot_destroy(snapshot);
+
+        // Null pointer ABI guards.
+        let mut resolved: ListResolvedOptions = std::mem::zeroed();
+        assert_eq!(
+            formatjs_list_resolved_options(ptr::null(), &mut resolved),
+            2
+        );
+        assert_eq!(formatjs_list_resolved_options(handle, ptr::null_mut()), 2);
+
+        // Typed resolved options match legacy JSON output.
+        assert_eq!(formatjs_list_resolved_options(handle, &mut resolved), 0);
+        let loc = std::str::from_utf8(slice::from_raw_parts(
+            resolved.locale_ptr,
+            resolved.locale_len,
+        ))
+        .unwrap();
+        assert_eq!(loc, "en");
+        assert_eq!(resolved.kind, 1);
+        assert_eq!(resolved.style, 1);
+
+        // Typed supportedLocalesOf matches lookup and best fit.
+        let req = [
+            ListLocaleSlice {
+                data: b"en-US".as_ptr(),
+                len: 5,
+            },
+            ListLocaleSlice {
+                data: b"zz".as_ptr(),
+                len: 2,
+            },
+            ListLocaleSlice {
+                data: b"en".as_ptr(),
+                len: 2,
+            },
+        ];
+        let mut flags = [9u8; 3];
+        assert_eq!(
+            formatjs_list_registry_supported_typed(
+                registry,
+                req.as_ptr(),
+                req.len(),
+                true,
+                flags.as_mut_ptr()
+            ),
+            0
+        );
+        assert_eq!(flags, [1, 0, 1]);
+        assert_eq!(
+            formatjs_list_registry_supported_typed(
+                registry,
+                req.as_ptr(),
+                req.len(),
+                false,
+                flags.as_mut_ptr()
+            ),
+            0
+        );
+        assert_eq!(flags, [1, 0, 1]);
+        // Empty list and null guards.
+        assert_eq!(
+            formatjs_list_registry_supported_typed(
+                registry,
+                ptr::null(),
+                0,
+                false,
+                ptr::null_mut()
+            ),
+            0
+        );
+        assert_eq!(
+            formatjs_list_registry_supported_typed(
+                ptr::null(),
+                req.as_ptr(),
+                req.len(),
+                false,
+                flags.as_mut_ptr()
+            ),
+            2
+        );
+        assert_eq!(
+            formatjs_list_registry_supported_typed(
+                registry,
+                ptr::null(),
+                1,
+                false,
+                flags.as_mut_ptr()
+            ),
+            2
+        );
+        assert_eq!(
+            formatjs_list_registry_supported_typed(
+                registry,
+                req.as_ptr(),
+                1,
+                false,
+                ptr::null_mut()
+            ),
+            2
+        );
+
+        formatjs_list_destroy(handle);
+        formatjs_list_registry_destroy(registry);
+    }
+}

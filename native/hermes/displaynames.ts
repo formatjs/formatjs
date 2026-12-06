@@ -2,7 +2,7 @@
 ;(function (native: {
   nativeLoad: (pack: string) => number
   nativeInfo: () => string | number
-  nativeMatch: (request: string) => string | number
+  nativeSupported: (requested: string[], lookup: boolean) => number | string
   nativeCapture: (requested: string[], lookup: boolean) => object | number
   nativeCreate: (
     snapshot: object,
@@ -12,17 +12,17 @@
     languageDisplay: number
   ) => object | number
   nativeOf: (handle: object, code: string) => string | undefined | number
-  nativeQuery: (handle: object, request: string) => string | number
+  nativeResolvedOptions: (handle: object) => object
 }) {
   'use strict'
   const {
     nativeLoad,
     nativeInfo,
-    nativeMatch,
+    nativeSupported,
     nativeCapture,
     nativeCreate,
     nativeOf,
-    nativeQuery,
+    nativeResolvedOptions,
   } = native
   const apply = Reflect.apply
   const create = Object.create
@@ -31,7 +31,6 @@
   const object = Object
   const objectPrototype = Object.prototype
   const parse = JSON.parse
-  const stringify = JSON.stringify
   const BadReceiver = TypeError
   const BadOption = RangeError
   // ECMA-402 §12.4: the native handle owns the instance's locale and options.
@@ -55,9 +54,6 @@
       )
     }
     return parse(value)
-  }
-  function quote(value: string): string {
-    return stringify(value)!
   }
   function options(value: unknown, required = false): any {
     // ECMA-402 §9.2.8 steps 2–3 require constructor options to be an object.
@@ -111,24 +107,6 @@
     if (!handle)
       throw new BadReceiver('Incompatible Intl.DisplayNames receiver')
     return handle
-  }
-  function matchRequest(
-    requested: string[],
-    lookup: boolean,
-    supported: boolean
-  ): string {
-    let tags = '['
-    for (let index = 0; index < requested.length; index++)
-      tags += (index ? ',' : '') + quote(requested[index])
-    return (
-      '{"requested":' +
-      tags +
-      '],"lookup":' +
-      lookup +
-      ',"supported":' +
-      supported +
-      '}'
-    )
   }
   function property(
     target: object,
@@ -200,7 +178,32 @@
         matcherChoices,
         1
       )
-      return decoded(nativeMatch(matchRequest(requested, matcher === 0, true)))
+      const len = requested.length
+      if (len === 0) return []
+      const flags = nativeSupported(requested, matcher === 0)
+      if (typeof flags === 'number') {
+        if (flags < 0) decoded(-flags)
+        if (flags === 0) return []
+        if (flags === 1) return [requested[0]]
+        if (flags === 2) return [requested[1]]
+        if (flags === 3) return [requested[0], requested[1]]
+        const result: string[] = []
+        let outLen = 0
+        for (let i = 0; i < len; i++) {
+          if (flags & (1 << i)) {
+            property(result, outLen++, requested[i], true)
+          }
+        }
+        return result
+      }
+      const result: string[] = []
+      let outLen = 0
+      for (let i = 0; i < len; i++) {
+        if (flags.charCodeAt(i) === 49) {
+          property(result, outLen++, requested[i], true)
+        }
+      }
+      return result
     }
     static __addLocaleData(...packs: unknown[]): void {
       for (let index = 0; index < packs.length; index++) {
@@ -235,17 +238,7 @@
     resolvedOptions(this: unknown): object {
       // ECMA-402 §12.3.2 steps 2–5: fresh result, own properties in table order.
       // https://tc39.es/ecma402/#sec-Intl.DisplayNames.prototype.resolvedOptions
-      const values = decoded(
-        nativeQuery(slot(this), '{"method":"resolvedOptions"}')
-      )
-      const result = create(objectPrototype)
-      property(result, 'locale', values.locale, true)
-      property(result, 'style', values.style, true)
-      property(result, 'type', values.type, true)
-      property(result, 'fallback', values.fallback, true)
-      if (values.type === 'language')
-        property(result, 'languageDisplay', values.languageDisplay, true)
-      return result
+      return nativeResolvedOptions(slot(this))
     },
   }
   const names: (keyof typeof members)[] = ['of', 'resolvedOptions']

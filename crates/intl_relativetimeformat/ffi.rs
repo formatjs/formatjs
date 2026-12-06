@@ -25,6 +25,27 @@ pub struct RelativeLocaleSlice {
     pub data: *const u8,
     pub len: usize,
 }
+#[repr(C)]
+pub struct RelativeResolvedOptions {
+    pub locale_ptr: *const u8,
+    pub locale_len: usize,
+    pub numbering_system_ptr: *const u8,
+    pub numbering_system_len: usize,
+    /// 0 = long, 1 = short, 2 = narrow
+    pub style: u8,
+    /// 0 = always, 1 = auto
+    pub numeric: u8,
+}
+impl RelativeResolvedOptions {
+    const EMPTY: Self = Self {
+        locale_ptr: ptr::null(),
+        locale_len: 0,
+        numbering_system_ptr: ptr::null(),
+        numbering_system_len: 0,
+        style: 0,
+        numeric: 0,
+    };
+}
 unsafe fn read_locale_slices(
     locales: *const RelativeLocaleSlice,
     locale_count: usize,
@@ -705,6 +726,89 @@ pub unsafe extern "C" fn formatjs_relative_format_to_parts_number_packed(
         let parts = model.format_to_parts_number(value, unit).map_err(|_| 1)?;
         let bytes = pack_parts(&parts)?;
         unsafe { output(bytes, out) };
+        Ok(())
+    })
+}
+
+/// Return resolved options without JSON or allocation.
+/// `locale_ptr` and `numbering_system_ptr` borrow from `handle` and stay valid while live.
+/// `style`: 0 = long, 1 = short, 2 = narrow.
+/// `numeric`: 0 = always, 1 = auto.
+/// # Safety
+/// `handle` is live; `out` is writable.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn formatjs_relative_resolved_options(
+    handle: *const RelativeHandle,
+    out: *mut RelativeResolvedOptions,
+) -> i32 {
+    if out.is_null() {
+        return 2;
+    }
+    unsafe { out.write(RelativeResolvedOptions::EMPTY) };
+    if handle.is_null() {
+        return 2;
+    }
+    guarded(|| {
+        let resolved = unsafe { &(*handle).0 }.resolved_options();
+        let style = match resolved.style.as_str() {
+            "long" => 0,
+            "short" => 1,
+            "narrow" => 2,
+            _ => return Err(2),
+        };
+        let numeric = match resolved.numeric.as_str() {
+            "always" => 0,
+            "auto" => 1,
+            _ => return Err(2),
+        };
+        unsafe {
+            out.write(RelativeResolvedOptions {
+                locale_ptr: resolved.locale.as_ptr(),
+                locale_len: resolved.locale.len(),
+                numbering_system_ptr: resolved.numbering_system.as_ptr(),
+                numbering_system_len: resolved.numbering_system.len(),
+                style,
+                numeric,
+            });
+        }
+        Ok(())
+    })
+}
+
+/// Filter already-canonicalized requested locales without JSON.
+/// Writes 1 for supported and 0 for unsupported into `out_flags[0..locale_count]`.
+/// # Safety
+/// `registry` is live; `locales` is readable for `locale_count` elements when non-zero;
+/// `out_flags` is writable for `locale_count` bytes when non-zero.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn formatjs_relative_supported_typed(
+    registry: *const RelativeRegistry,
+    locales: *const RelativeLocaleSlice,
+    locale_count: usize,
+    lookup: bool,
+    out_flags: *mut u8,
+) -> i32 {
+    if registry.is_null() || (locale_count > 0 && out_flags.is_null()) {
+        return 2;
+    }
+    guarded(|| {
+        let requested = unsafe { read_locale_slices(locales, locale_count)? };
+        if requested.is_empty() {
+            return Ok(());
+        }
+        let flags = unsafe { slice::from_raw_parts_mut(out_flags, locale_count) };
+        let available = unsafe { &(*registry).0 }.available_locales();
+        let supported =
+            formatjs_intl_locale::matcher::filter(available, &requested, lookup).map_err(|_| 1)?;
+        let mut matched = 0usize;
+        for (slot, tag) in flags.iter_mut().zip(&requested) {
+            if matched < supported.len() && supported[matched] == *tag {
+                *slot = 1;
+                matched += 1;
+            } else {
+                *slot = 0;
+            }
+        }
         Ok(())
     })
 }

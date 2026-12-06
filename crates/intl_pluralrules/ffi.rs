@@ -43,6 +43,45 @@ pub struct PluralOptions {
     pub maximum_significant_digits: u8,
     pub rounding_increment: u16,
 }
+#[repr(C)]
+pub struct PluralResolvedOptions {
+    pub locale_ptr: *const u8,
+    pub locale_len: usize,
+    pub kind: u8,
+    pub notation: u8,
+    pub compact_display: u8,
+    pub minimum_integer_digits: u8,
+    pub digit_flags: u8,
+    pub minimum_fraction_digits: u8,
+    pub maximum_fraction_digits: u8,
+    pub minimum_significant_digits: u8,
+    pub maximum_significant_digits: u8,
+    pub categories_mask: u8,
+    pub rounding_mode: u8,
+    pub rounding_priority: u8,
+    pub trailing_zero_display: u8,
+    pub rounding_increment: u16,
+}
+impl PluralResolvedOptions {
+    const EMPTY: Self = Self {
+        locale_ptr: ptr::null(),
+        locale_len: 0,
+        kind: 0,
+        notation: 0,
+        compact_display: 0,
+        minimum_integer_digits: 0,
+        digit_flags: 0,
+        minimum_fraction_digits: 0,
+        maximum_fraction_digits: 0,
+        minimum_significant_digits: 0,
+        maximum_significant_digits: 0,
+        categories_mask: 0,
+        rounding_mode: 0,
+        rounding_priority: 0,
+        trailing_zero_display: 0,
+        rounding_increment: 0,
+    };
+}
 impl PluralBytes {
     const EMPTY: Self = Self {
         data: ptr::null_mut(),
@@ -741,6 +780,138 @@ pub unsafe extern "C" fn formatjs_plural_select_range_numbers(
             .select_range(&start_text, &end_text)
             .map_err(status)?;
         unsafe { out.write(category_index(category)?) };
+        Ok(())
+    })
+}
+
+/// Return resolved options without JSON or allocation.
+/// `locale_ptr` borrows from `handle` and stays valid while `handle` is live.
+/// `digit_flags`: bit 0 = minFrac, bit 1 = maxFrac, bit 2 = minSig, bit 3 = maxSig.
+/// `categories_mask`: bit 0 = zero, 1 = one, 2 = two, 3 = few, 4 = many, 5 = other.
+/// # Safety
+/// `handle` is live; `out` is writable.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn formatjs_plural_resolved_options(
+    handle: *const PluralHandle,
+    out: *mut PluralResolvedOptions,
+) -> i32 {
+    if out.is_null() {
+        return 2;
+    }
+    unsafe { out.write(PluralResolvedOptions::EMPTY) };
+    if handle.is_null() {
+        return 2;
+    }
+    guarded(|| {
+        let (locale, ordinal, notation, compact_display, digits, categories_mask) =
+            unsafe { &(*handle).0 }.resolved_parts();
+        let notation_code = match notation {
+            "standard" => 0,
+            "scientific" => 1,
+            "engineering" => 2,
+            "compact" => 3,
+            _ => return Err(3),
+        };
+        let compact_display_code = if notation_code == 3 {
+            match compact_display {
+                "short" => 0,
+                "long" => 1,
+                _ => return Err(3),
+            }
+        } else {
+            255
+        };
+        let mut digit_flags = 0u8;
+        let minimum_fraction_digits = match digits.minimum_fraction_digits() {
+            Some(v) => {
+                digit_flags |= 1;
+                v
+            }
+            None => 0,
+        };
+        let maximum_fraction_digits = match digits.maximum_fraction_digits() {
+            Some(v) => {
+                digit_flags |= 2;
+                v
+            }
+            None => 0,
+        };
+        let minimum_significant_digits = match digits.minimum_significant_digits() {
+            Some(v) => {
+                digit_flags |= 4;
+                v
+            }
+            None => 0,
+        };
+        let maximum_significant_digits = match digits.maximum_significant_digits() {
+            Some(v) => {
+                digit_flags |= 8;
+                v
+            }
+            None => 0,
+        };
+        unsafe {
+            out.write(PluralResolvedOptions {
+                locale_ptr: locale.as_ptr(),
+                locale_len: locale.len(),
+                kind: u8::from(ordinal),
+                notation: notation_code,
+                compact_display: compact_display_code,
+                minimum_integer_digits: digits.minimum_integer_digits(),
+                digit_flags,
+                minimum_fraction_digits,
+                maximum_fraction_digits,
+                minimum_significant_digits,
+                maximum_significant_digits,
+                categories_mask,
+                rounding_mode: digits.rounding_mode_code(),
+                rounding_priority: digits.rounding_priority_code(),
+                trailing_zero_display: digits.trailing_zero_display_code(),
+                rounding_increment: digits.rounding_increment(),
+            });
+        }
+        Ok(())
+    })
+}
+
+/// Filter canonical requested locales against currently loaded data without JSON.
+/// Writes 1 for supported and 0 for unsupported into `out_flags[0..locales_len]`.
+/// # Safety
+/// `registry` is live; `locales` is readable for `locales_len` entries;
+/// `out_flags` is writable for `locales_len` bytes when `locales_len > 0`.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn formatjs_plural_registry_supported_typed(
+    registry: *const PluralRegistry,
+    locales: *const PluralLocaleSlice,
+    locales_len: usize,
+    lookup: bool,
+    out_flags: *mut u8,
+) -> i32 {
+    if registry.is_null() || (locales_len != 0 && out_flags.is_null()) {
+        return 2;
+    }
+    guarded(|| {
+        let requested = unsafe { read_locales(locales, locales_len)? };
+        let flags = if locales_len == 0 {
+            &mut [][..]
+        } else {
+            unsafe { slice::from_raw_parts_mut(out_flags, locales_len) }
+        };
+        if requested.is_empty() {
+            return Ok(());
+        }
+        let available = unsafe { &(*registry).0 }.available_locales();
+        let supported =
+            formatjs_intl_locale::matcher::filter(available, &requested, lookup).map_err(|_| 1)?;
+        let mut matched = 0usize;
+        for (slot, tag) in flags.iter_mut().zip(&requested) {
+            if matched < supported.len() && supported[matched] == *tag {
+                *slot = 1;
+                matched += 1;
+            } else {
+                *slot = 0;
+            }
+        }
         Ok(())
     })
 }

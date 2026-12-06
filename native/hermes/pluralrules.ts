@@ -2,7 +2,7 @@
 ;(function (native: {
   nativeLoad: (pack: string) => number
   nativeInfo: () => string | number
-  nativeMatch: (request: string) => string | number
+  nativeSupported: (requested: string[], lookup: boolean) => number | string
   nativeNegotiate: (requested: string[], lookup: boolean) => string | number
   nativeCreateTyped: (
     locale: string,
@@ -20,7 +20,7 @@
     maximumSignificantDigits?: number,
     roundingIncrement?: number
   ) => object | number
-  nativeQuery: (handle: object, request: string) => string | number
+  nativeResolvedOptions: (handle: object) => object
   nativeSelectNumber: (handle: object, value: number) => number
   nativeSelect: (
     handle: object,
@@ -47,10 +47,10 @@
   const {
     nativeLoad,
     nativeInfo,
-    nativeMatch,
+    nativeSupported,
     nativeNegotiate,
     nativeCreateTyped,
-    nativeQuery,
+    nativeResolvedOptions,
     nativeSelectNumber,
     nativeSelect,
     nativeSelectRangeNumbers,
@@ -61,10 +61,8 @@
   const define = Object.defineProperty
   const object = Object
   const objectPrototype = Object.prototype
-  const own = Object.prototype.hasOwnProperty
   const floor = Math.floor
   const parse = JSON.parse
-  const stringify = JSON.stringify
   const BadReceiver = TypeError
   const BadOption = RangeError
   const primitiveKey = Symbol.toPrimitive
@@ -121,15 +119,6 @@
       throw new BadOption('Invalid Intl.PluralRules value or locale data')
     }
     return parse(result)
-  }
-  function quote(value: string): string {
-    return stringify(value)!
-  }
-  function strings(values: string[]): string {
-    let result = '['
-    for (let index = 0; index < values.length; index++)
-      result += (index ? ',' : '') + quote(values[index])
-    return result + ']'
   }
   function options(value: unknown): any {
     if (value === undefined) return create(null)
@@ -326,33 +315,17 @@
       string: false,
     }
   }
-  function match(
-    requested: string[],
-    lookup: boolean,
-    supported: boolean
-  ): any {
-    return decoded(
-      nativeMatch(
-        '{"requested":' +
-          strings(requested) +
-          ',"lookup":' +
-          lookup +
-          ',"supported":' +
-          supported +
-          '}'
-      )
-    )
-  }
   function data(
     target: object,
     name: PropertyKey,
     value: unknown,
-    writable = true
+    writable = true,
+    enumerable = false
   ) {
     const descriptor = create(null)
     descriptor.value = value
     descriptor.writable = writable
-    descriptor.enumerable = false
+    descriptor.enumerable = enumerable
     descriptor.configurable = true
     define(target, name, descriptor)
   }
@@ -483,7 +456,32 @@
         matchers,
         'best fit'
       )
-      return match(requested, matcher === 'lookup', true)
+      const len = requested.length
+      if (len === 0) return []
+      const flags = nativeSupported(requested, matcher === 'lookup')
+      if (typeof flags === 'number') {
+        if (flags < 0) decoded(-flags)
+        if (flags === 0) return []
+        if (flags === 1) return [requested[0]]
+        if (flags === 2) return [requested[1]]
+        if (flags === 3) return [requested[0], requested[1]]
+        const result: string[] = []
+        let outLen = 0
+        for (let i = 0; i < len; i++) {
+          if (flags & (1 << i)) {
+            data(result, outLen++, requested[i], true, true)
+          }
+        }
+        return result
+      }
+      const result: string[] = []
+      let outLen = 0
+      for (let i = 0; i < len; i++) {
+        if (flags.charCodeAt(i) === 49) {
+          data(result, outLen++, requested[i], true, true)
+        }
+      }
+      return result
     }
     static __addLocaleData(...packs: unknown[]): void {
       for (let index = 0; index < packs.length; index++) {
@@ -551,38 +549,7 @@
     resolvedOptions(this: unknown): object {
       // ECMA-402 §17.3.2 steps 1–6: fresh result and categories in table order.
       // https://tc39.es/ecma402/#sec-intl.pluralrules.prototype.resolvedoptions
-      const values = decoded(
-        nativeQuery(slot(this), '{"method":"resolvedOptions"}')
-      )
-      const result = create(objectPrototype)
-      const names = [
-        'locale',
-        'type',
-        'notation',
-        'compactDisplay',
-        'minimumIntegerDigits',
-        'minimumFractionDigits',
-        'maximumFractionDigits',
-        'minimumSignificantDigits',
-        'maximumSignificantDigits',
-        'pluralCategories',
-        'roundingIncrement',
-        'roundingMode',
-        'roundingPriority',
-        'trailingZeroDisplay',
-      ]
-      for (let index = 0; index < names.length; index++) {
-        const name = names[index]
-        if (apply(own, values, [name])) {
-          const descriptor = create(null)
-          descriptor.value = values[name]
-          descriptor.writable = true
-          descriptor.enumerable = true
-          descriptor.configurable = true
-          define(result, name, descriptor)
-        }
-      }
-      return result
+      return nativeResolvedOptions(slot(this))
     },
   }
   const names: (keyof typeof members)[] = [

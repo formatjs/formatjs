@@ -43,6 +43,143 @@ int32_t withLocaleSlices(jsi::Runtime &rt, const jsi::Value &arg, Fn &&fn) {
   for (const auto &tag : owned) slices.push_back(FormatjsPluralLocaleSlice{hermes_bridge::bytesOf(tag), tag.size()});
   return fn(slices.data(), slices.size());
 }
+
+constexpr char buildPluralResolvedSource[] = R"js((function () {
+  'use strict';
+  var def = Object.defineProperty;
+  var create = Object.create;
+  var types = ['cardinal', 'ordinal'];
+  var notations = ['standard', 'scientific', 'engineering', 'compact'];
+  var roundingModes = [
+    'ceil', 'floor', 'expand', 'trunc',
+    'halfCeil', 'halfFloor', 'halfExpand', 'halfTrunc', 'halfEven',
+  ];
+  var priorities = ['auto', 'morePrecision', 'lessPrecision'];
+  var trailingZeros = ['auto', 'stripIfInteger', 'stripToMinimum'];
+  var cats = ['zero', 'one', 'two', 'few', 'many', 'other'];
+  function makeCategories(mask) {
+    if (mask === 34) return ['one', 'other'];
+    if (mask === 32) return ['other'];
+    if (mask === 46) return ['one', 'two', 'few', 'other'];
+    if (mask === 58) return ['one', 'few', 'many', 'other'];
+    if (mask === 63) return ['zero', 'one', 'two', 'few', 'many', 'other'];
+    if (mask === 35) return ['zero', 'one', 'other'];
+    var out = [];
+    var n = 0;
+    var desc = create(null);
+    desc.writable = true;
+    desc.enumerable = true;
+    desc.configurable = true;
+    for (var i = 0; i < 6; i++) {
+      if (mask & (1 << i)) {
+        desc.value = cats[i];
+        def(out, n++, desc);
+      }
+    }
+    return out;
+  }
+  return function buildPluralResolved(locale, p0, p1, ri) {
+    var type = types[p0 & 1];
+    var notation = notations[(p0 >> 1) & 3];
+    var cd = (p0 >> 3) & 3;
+    var df = (p0 >> 5) & 15;
+    var pluralCategories = makeCategories((p0 >> 9) & 63);
+    var roundingMode = roundingModes[(p0 >> 15) & 15];
+    var roundingPriority = priorities[(p0 >> 19) & 3];
+    var trailingZeroDisplay = trailingZeros[(p0 >> 21) & 3];
+    var minInt = p1 & 31;
+    if (df === 3) {
+      var minFrac = (p1 >> 5) & 127;
+      var maxFrac = (p1 >> 12) & 127;
+      if (cd === 0) {
+        return {
+          locale: locale,
+          type: type,
+          notation: notation,
+          minimumIntegerDigits: minInt,
+          minimumFractionDigits: minFrac,
+          maximumFractionDigits: maxFrac,
+          pluralCategories: pluralCategories,
+          roundingIncrement: ri,
+          roundingMode: roundingMode,
+          roundingPriority: roundingPriority,
+          trailingZeroDisplay: trailingZeroDisplay,
+        };
+      }
+      return {
+        locale: locale,
+        type: type,
+        notation: notation,
+        compactDisplay: cd === 1 ? 'short' : 'long',
+        minimumIntegerDigits: minInt,
+        minimumFractionDigits: minFrac,
+        maximumFractionDigits: maxFrac,
+        pluralCategories: pluralCategories,
+        roundingIncrement: ri,
+        roundingMode: roundingMode,
+        roundingPriority: roundingPriority,
+        trailingZeroDisplay: trailingZeroDisplay,
+      };
+    }
+    if (df === 12) {
+      var minSig = (p1 >> 19) & 31;
+      var maxSig = (p1 >> 24) & 31;
+      if (cd === 0) {
+        return {
+          locale: locale,
+          type: type,
+          notation: notation,
+          minimumIntegerDigits: minInt,
+          minimumSignificantDigits: minSig,
+          maximumSignificantDigits: maxSig,
+          pluralCategories: pluralCategories,
+          roundingIncrement: ri,
+          roundingMode: roundingMode,
+          roundingPriority: roundingPriority,
+          trailingZeroDisplay: trailingZeroDisplay,
+        };
+      }
+      return {
+        locale: locale,
+        type: type,
+        notation: notation,
+        compactDisplay: cd === 1 ? 'short' : 'long',
+        minimumIntegerDigits: minInt,
+        minimumSignificantDigits: minSig,
+        maximumSignificantDigits: maxSig,
+        pluralCategories: pluralCategories,
+        roundingIncrement: ri,
+        roundingMode: roundingMode,
+        roundingPriority: roundingPriority,
+        trailingZeroDisplay: trailingZeroDisplay,
+      };
+    }
+    var out = {};
+    var desc = create(null);
+    desc.writable = true;
+    desc.enumerable = true;
+    desc.configurable = true;
+    function set(k, v) {
+      desc.value = v;
+      def(out, k, desc);
+    }
+    set('locale', locale);
+    set('type', type);
+    set('notation', notation);
+    if (cd !== 0) set('compactDisplay', cd === 1 ? 'short' : 'long');
+    set('minimumIntegerDigits', minInt);
+    if (df & 1) set('minimumFractionDigits', (p1 >> 5) & 127);
+    if (df & 2) set('maximumFractionDigits', (p1 >> 12) & 127);
+    if (df & 4) set('minimumSignificantDigits', (p1 >> 19) & 31);
+    if (df & 8) set('maximumSignificantDigits', (p1 >> 24) & 31);
+    set('pluralCategories', pluralCategories);
+    set('roundingIncrement', ri);
+    set('roundingMode', roundingMode);
+    set('roundingPriority', roundingPriority);
+    set('trailingZeroDisplay', trailingZeroDisplay);
+    return out;
+  };
+})())js";
 } // namespace
 
 void installPluralRules(jsi::Runtime &runtime, jsi::Object &extensions) {
@@ -56,6 +193,38 @@ void installPluralRules(jsi::Runtime &runtime, jsi::Object &extensions) {
       nullptr, results, formatjs_plural_registry_info, registry));
   bridge.setProperty(runtime, "nativeMatch", hermes_bridge::json<1, Bytes>(runtime, "pluralMatch",
       "Expected plural locale match JSON", results, formatjs_plural_registry_match, registry));
+  hermes_bridge::bind(runtime, bridge, "nativeSupported", "pluralSupported", 2,
+      [registry](jsi::Runtime &rt, const jsi::Value &, const jsi::Value *args, size_t count) -> jsi::Value {
+        if (count != 2 || !args[0].isObject() || !args[1].isBool())
+          throw jsi::JSError(rt, "Expected plural requested locales and lookup flag");
+        uint8_t stackFlags[8];
+        std::vector<uint8_t> heapFlags;
+        size_t length = 0;
+        const bool lookup = args[1].getBool();
+        auto code = withLocaleSlices(rt, args[0], [&](const FormatjsPluralLocaleSlice *slices, size_t len) {
+          length = len;
+          uint8_t *flags = stackFlags;
+          if (len > sizeof(stackFlags)) {
+            heapFlags.resize(len);
+            flags = heapFlags.data();
+          }
+          return formatjs_plural_registry_supported_typed(registry->get(), slices, len, lookup, flags);
+        });
+        if (code != 0) return jsi::Value(-hermes_bridge::status(rt, code, results.accepted, results.failure).asNumber());
+        const uint8_t *flags = length <= sizeof(stackFlags) ? stackFlags : heapFlags.data();
+        if (length <= 30) {
+          uint32_t mask = 0;
+          for (size_t i = 0; i < length; ++i) {
+            if (flags[i]) mask |= (1u << i);
+          }
+          return jsi::Value(static_cast<double>(mask));
+        }
+        std::string bits(length, '0');
+        for (size_t i = 0; i < length; ++i) {
+          if (flags[i]) bits[i] = '1';
+        }
+        return jsi::String::createFromAscii(rt, bits);
+      });
   bridge.setProperty(runtime, "nativeCreate", hermes_bridge::create<2, Model>(runtime, "pluralCreate",
       "Expected plural locale and options JSON", {18, "Rust plural construction failed"}, formatjs_plural_create, registry));
   hermes_bridge::bind(runtime, bridge, "nativeNegotiate", "pluralNegotiate", 2,
@@ -153,6 +322,44 @@ void installPluralRules(jsi::Runtime &runtime, jsi::Object &extensions) {
             hermes_bridge::bytesOf(end), end.size(), args[4].getBool(), count == 7 && args[6].getBool(), &category);
         if (code != 0) return jsi::Value(-hermes_bridge::status(rt, code, results.accepted, results.failure).asNumber());
         return jsi::Value(static_cast<double>(category));
+      });
+  auto buildResolved = std::make_shared<jsi::Function>(
+      runtime
+          .evaluateJavaScript(
+              std::make_shared<jsi::StringBuffer>(buildPluralResolvedSource),
+              "formatjs:PluralRulesResolved")
+          .asObject(runtime)
+          .asFunction(runtime));
+  hermes_bridge::bind(runtime, bridge, "nativeResolvedOptions", "pluralResolvedOptions", 1,
+      [buildResolved](jsi::Runtime &rt, const jsi::Value &, const jsi::Value *args, size_t count) -> jsi::Value {
+        if (count != 1 || !args[0].isObject())
+          throw jsi::JSError(rt, "Expected plural record");
+        auto model = hermes_bridge::record<Model>(rt, args[0], "Expected plural record", "Invalid plural record");
+        FormatjsPluralResolvedOptions r{};
+        auto code = formatjs_plural_resolved_options(model->handle.get(), &r);
+        if (code != 0) throw jsi::JSError(rt, results.failure);
+        const uint32_t cd = (r.compact_display == 255) ? 0u : (static_cast<uint32_t>(r.compact_display) + 1u);
+        const uint32_t p0 =
+            (static_cast<uint32_t>(r.kind) & 1u)
+            | ((static_cast<uint32_t>(r.notation) & 3u) << 1)
+            | ((cd & 3u) << 3)
+            | ((static_cast<uint32_t>(r.digit_flags) & 15u) << 5)
+            | ((static_cast<uint32_t>(r.categories_mask) & 63u) << 9)
+            | ((static_cast<uint32_t>(r.rounding_mode) & 15u) << 15)
+            | ((static_cast<uint32_t>(r.rounding_priority) & 3u) << 19)
+            | ((static_cast<uint32_t>(r.trailing_zero_display) & 3u) << 21);
+        const uint32_t p1 =
+            (static_cast<uint32_t>(r.minimum_integer_digits) & 31u)
+            | ((static_cast<uint32_t>(r.minimum_fraction_digits) & 127u) << 5)
+            | ((static_cast<uint32_t>(r.maximum_fraction_digits) & 127u) << 12)
+            | ((static_cast<uint32_t>(r.minimum_significant_digits) & 31u) << 19)
+            | ((static_cast<uint32_t>(r.maximum_significant_digits) & 31u) << 24);
+        return buildResolved->call(
+            rt,
+            jsi::String::createFromUtf8(rt, r.locale_ptr, r.locale_len),
+            jsi::Value(static_cast<double>(p0)),
+            jsi::Value(static_cast<double>(p1)),
+            jsi::Value(static_cast<double>(r.rounding_increment)));
       });
   extensions.getPropertyAsFunction(runtime, "IntlPluralRules").call(runtime, bridge);
 }

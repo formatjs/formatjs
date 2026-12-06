@@ -12,6 +12,7 @@ style = "both"
 "PluralBytes" = "FormatjsPluralBytes"
 "PluralLocaleSlice" = "FormatjsPluralLocaleSlice"
 "PluralOptions" = "FormatjsPluralOptions"
+"PluralResolvedOptions" = "FormatjsPluralResolvedOptions"
 
 [export]
 item_types = ["enums", "structs", "unions", "typedefs", "opaque", "functions"]

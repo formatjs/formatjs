@@ -622,3 +622,98 @@ fn typed_create_and_packed_parts_match_json_bridge() {
         assert_eq!(Value::Array(decoded), expected_parts);
     }
 }
+
+#[test]
+fn typed_resolved_options_and_supported_typed_match_json_bridge() {
+    let (registry, resolution) = loaded();
+    let model = registry
+        .create(&resolution, json!({"style":"short","numeric":"auto"}))
+        .unwrap();
+    let mut resolved: RelativeResolvedOptions = unsafe { std::mem::zeroed() };
+    assert_eq!(
+        unsafe { formatjs_relative_resolved_options(ptr::null(), &mut resolved) },
+        2
+    );
+    assert_eq!(
+        unsafe { formatjs_relative_resolved_options(model.0, ptr::null_mut()) },
+        2
+    );
+    assert_eq!(
+        unsafe { formatjs_relative_resolved_options(model.0, &mut resolved) },
+        0
+    );
+    let loc = unsafe {
+        std::str::from_utf8(slice::from_raw_parts(
+            resolved.locale_ptr,
+            resolved.locale_len,
+        ))
+        .unwrap()
+    };
+    let ns = unsafe {
+        std::str::from_utf8(slice::from_raw_parts(
+            resolved.numbering_system_ptr,
+            resolved.numbering_system_len,
+        ))
+        .unwrap()
+    };
+    assert_eq!(loc, "en");
+    assert_eq!(ns, "latn");
+    assert_eq!(resolved.style, 1); // short
+    assert_eq!(resolved.numeric, 1); // auto
+
+    let req = [
+        RelativeLocaleSlice {
+            data: b"en-US".as_ptr(),
+            len: 5,
+        },
+        RelativeLocaleSlice {
+            data: b"zz".as_ptr(),
+            len: 2,
+        },
+    ];
+    let mut flags = [9u8; 2];
+    assert_eq!(
+        unsafe {
+            formatjs_relative_supported_typed(
+                registry.0,
+                req.as_ptr(),
+                req.len(),
+                true,
+                flags.as_mut_ptr(),
+            )
+        },
+        0
+    );
+    assert_eq!(flags, [1, 0]);
+    assert_eq!(
+        unsafe {
+            formatjs_relative_supported_typed(
+                registry.0,
+                req.as_ptr(),
+                req.len(),
+                false,
+                flags.as_mut_ptr(),
+            )
+        },
+        0
+    );
+    assert_eq!(flags, [1, 0]);
+    assert_eq!(
+        unsafe {
+            formatjs_relative_supported_typed(registry.0, ptr::null(), 0, false, ptr::null_mut())
+        },
+        0
+    );
+    assert_eq!(
+        unsafe {
+            formatjs_relative_supported_typed(
+                ptr::null(),
+                req.as_ptr(),
+                1,
+                false,
+                flags.as_mut_ptr(),
+            )
+        },
+        2
+    );
+}

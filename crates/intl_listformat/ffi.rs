@@ -34,6 +34,21 @@ pub struct ListUnits {
     pub data: *mut u16,
     pub len: usize,
 }
+#[repr(C)]
+pub struct ListResolvedOptions {
+    pub locale_ptr: *const u8,
+    pub locale_len: usize,
+    pub kind: u8,
+    pub style: u8,
+}
+impl ListResolvedOptions {
+    const EMPTY: Self = Self {
+        locale_ptr: ptr::null(),
+        locale_len: 0,
+        kind: 0,
+        style: 0,
+    };
+}
 impl ListUnits {
     const EMPTY: Self = Self {
         data: ptr::null_mut(),
@@ -615,6 +630,92 @@ pub unsafe extern "C" fn formatjs_list_parts(
             result.extend(part.value);
         }
         unsafe { output_units(result, out) };
+        Ok(())
+    })
+}
+
+/// Return resolved options without JSON or allocation.
+/// `locale_ptr` borrows from `handle` and stays valid while `handle` is live.
+/// `kind`: 0 = Conjunction, 1 = Disjunction, 2 = Unit.
+/// `style`: 0 = Long, 1 = Short, 2 = Narrow.
+/// # Safety
+/// `handle` is live; `out` is writable.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn formatjs_list_resolved_options(
+    handle: *const ListHandle,
+    out: *mut ListResolvedOptions,
+) -> i32 {
+    if out.is_null() {
+        return 2;
+    }
+    unsafe { out.write(ListResolvedOptions::EMPTY) };
+    if handle.is_null() {
+        return 2;
+    }
+    guarded(|| {
+        let rules = unsafe { &(*handle).0 };
+        let locale = rules.locale();
+        let options = rules.options();
+        let kind = match options.kind {
+            Type::Conjunction => 0,
+            Type::Disjunction => 1,
+            Type::Unit => 2,
+        };
+        let style = match options.style {
+            Style::Long => 0,
+            Style::Short => 1,
+            Style::Narrow => 2,
+        };
+        unsafe {
+            out.write(ListResolvedOptions {
+                locale_ptr: locale.as_ptr(),
+                locale_len: locale.len(),
+                kind,
+                style,
+            });
+        }
+        Ok(())
+    })
+}
+
+/// Filter canonical requested locales against currently loaded data without JSON.
+/// Writes 1 for supported and 0 for unsupported into `out_flags[0..locales_len]`.
+/// # Safety
+/// `registry` is live; `locales` is readable for `locales_len` entries;
+/// `out_flags` is writable for `locales_len` bytes when `locales_len > 0`.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn formatjs_list_registry_supported_typed(
+    registry: *const ListRegistry,
+    locales: *const ListLocaleSlice,
+    locales_len: usize,
+    lookup: bool,
+    out_flags: *mut u8,
+) -> i32 {
+    if registry.is_null() || (locales_len != 0 && out_flags.is_null()) {
+        return 2;
+    }
+    guarded(|| {
+        let requested = unsafe { read_locales(locales, locales_len)? };
+        let flags = if locales_len == 0 {
+            &mut [][..]
+        } else {
+            unsafe { slice::from_raw_parts_mut(out_flags, locales_len) }
+        };
+        if requested.is_empty() {
+            return Ok(());
+        }
+        let available = unsafe { &(*registry).0 }.available_locales();
+        let supported =
+            formatjs_intl_locale::matcher::filter(available, &requested, lookup).map_err(|_| 1)?;
+        let mut matched = 0usize;
+        for (slot, tag) in flags.iter_mut().zip(&requested) {
+            if matched < supported.len() && supported[matched] == *tag {
+                *slot = 1;
+                matched += 1;
+            } else {
+                *slot = 0;
+            }
+        }
         Ok(())
     })
 }
