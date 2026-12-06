@@ -645,7 +645,7 @@ importers:
         version: 1.5.0
       regexpu-core:
         specifier: ^6.4.0
-        version: 6.5.4
+        version: 6.5.5
       rehype-autolink-headings:
         specifier: ^7.1.0
         version: 7.1.0
@@ -7205,15 +7205,15 @@ packages:
   regenerator-runtime@0.13.11:
     resolution: {integrity: sha512-kY1AZVr2Ra+t+piVaJ4gxaFaReZVH40AKNo7UCX6W+dEwBo/2oZJzqfuN1qLq1oL45o56cPaTXELwrTh8Fpggg==}
 
-  regexpu-core@6.5.4:
-    resolution: {integrity: sha512-VpdamrZ9bw4YmvMZfTA3Yg8IHU9Guvg21bonvgjC4l3KfBkOqCPJesHakz7cQeE4Vh4zz4r4Gy6igAcnJxZv9g==}
+  regexpu-core@6.5.5:
+    resolution: {integrity: sha512-NfnTxZioujrDAhcN0V+sBehScLHgt43JdRJzgoWbo+cJ4SxTvbFd4juBAUNfbVJqi+e1HCJhDiUOsSvXpbqy4Q==}
     engines: {node: '>=4'}
 
   regjsgen@0.8.0:
     resolution: {integrity: sha512-RvwtGe3d7LvWiDQXeQw8p5asZUmfU1G/l6WbUXeHta7Y2PEIvBTwH6E2EfmYUK8pxcxEdEmaomqyp0vZZ7C+3Q==}
 
-  regjsparser@0.14.1:
-    resolution: {integrity: sha512-IeYboCLG1KBNRksrZQIZ1SV5KVWZiR0ikFokOcA0n63vLvlaFvCsfxN+fd4aXwL0KW3YD+ByRzIgo9ZAHdbldw==}
+  regjsparser@1.0.1:
+    resolution: {integrity: sha512-ZBYo+KTM71P9fdt2tN1WQKGxx0r0VJ/UrVzBAN/x+gLxU8h+jA5D4Alhc66PkrNk/Ii3wP4rcZ1F3M98qxWnDQ==}
     hasBin: true
 
   rehype-autolink-headings@7.1.0:
@@ -8438,7 +8438,7 @@ snapshots:
     dependencies:
       '@babel/core': 8.1.4
       '@babel/helper-annotate-as-pure': 8.0.0
-      regexpu-core: 6.5.4
+      regexpu-core: 6.5.5
       semver: 7.8.6
 
   '@babel/helper-globals@7.29.7': {}
@@ -14641,18 +14641,18 @@ snapshots:
 
   regenerator-runtime@0.13.11: {}
 
-  regexpu-core@6.5.4:
+  regexpu-core@6.5.5:
     dependencies:
       regenerate: 1.5.0
       regenerate-unicode-properties: 10.3.0
       regjsgen: 0.8.0
-      regjsparser: 0.14.1
+      regjsparser: 1.0.1
       unicode-match-property-ecmascript: 2.0.0(patch_hash=eeab7906cd33963f15843106ed5415de9a8fef9ac46cc589ec84c257e9f0385e)
       unicode-match-property-value-ecmascript: 2.2.1(patch_hash=3f2e10f2afffb197cc2f9c5fc8f72f9e4c03d60cec0cbcf366f0365f1d2e5734)
 
   regjsgen@0.8.0: {}
 
-  regjsparser@0.14.1:
+  regjsparser@1.0.1:
     dependencies:
       jsesc: 3.1.0
 
