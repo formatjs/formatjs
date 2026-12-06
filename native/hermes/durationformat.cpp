@@ -18,8 +18,10 @@ constexpr char wrapperSource[] =
 #include "durationformat.inc"
     ;
 using Handle = std::unique_ptr<FormatjsDurationHandle, decltype(&formatjs_duration_destroy)>;
+using Construction = std::unique_ptr<FormatjsDurationConstruction, decltype(&formatjs_duration_construction_destroy)>;
 using Registry = std::unique_ptr<FormatjsDurationRegistry, decltype(&formatjs_duration_registry_destroy)>;
 using DurationRecord = hermes_bridge::Record<FormatjsDurationHandle, formatjs_duration_destroy>;
+using ConstructionRecord = hermes_bridge::Record<FormatjsDurationConstruction, formatjs_duration_construction_destroy>;
 using Bytes = hermes_bridge::Buffer<FormatjsDurationBytes, formatjs_duration_bytes_free>;
 using hermes_bridge::bytesOf;
 
@@ -254,6 +256,51 @@ void installDurationFormat(jsi::Runtime &runtime, jsi::Object &extensions) {
         auto code = formatjs_duration_supported_typed(locales.data, locales.len, lookup, &bytes.value);
         if (code != 0) return status(rt, code);
         return unpackStrings(rt, bytes.value.data, bytes.value.len);
+      });
+  hermes_bridge::bind(runtime, bridge, "nativeBeginTyped", "durationBeginTyped", 3,
+      [registry](jsi::Runtime &rt, const jsi::Value &, const jsi::Value *args, size_t count) -> jsi::Value {
+        if (count != 3) throw jsi::JSError(rt, "Expected 3 DurationFormat begin arguments");
+        LocalesBuffer locales;
+        locales.extract(rt, args[0]);
+        uint8_t localeMatcher = byteArg(rt, args[1]);
+        std::string numberingSystem;
+        const uint8_t *nsPtr = nullptr;
+        size_t nsLen = 0;
+        if (args[2].isString()) {
+          numberingSystem = args[2].asString(rt).utf8(rt);
+          nsPtr = bytesOf(numberingSystem);
+          nsLen = numberingSystem.size();
+        }
+        FormatjsDurationConstruction *rawConstruction = nullptr;
+        auto code = formatjs_duration_begin_typed(
+            registry->get(), locales.data, locales.len, localeMatcher, nsPtr, nsLen, &rawConstruction);
+        Construction construction(rawConstruction, formatjs_duration_construction_destroy);
+        if (code != 0) return status(rt, code);
+        return jsi::Object::createFromHostObject(rt, std::make_shared<ConstructionRecord>(std::move(construction)));
+      });
+  hermes_bridge::bind(runtime, bridge, "nativeFinishTyped", "durationFinishTyped", 5,
+      [](jsi::Runtime &rt, const jsi::Value &, const jsi::Value *args, size_t count) -> jsi::Value {
+        if (count != 5) throw jsi::JSError(rt, "Expected 5 DurationFormat finish arguments");
+        auto construction = record<ConstructionRecord>(rt, args[0]);
+        FormatjsDurationOptions opts{};
+        opts.style = byteArg(rt, args[1]);
+        uint32_t stylesBits = u32Arg(rt, args[2]);
+        uint32_t displaysBits = u32Arg(rt, args[3]);
+        for (size_t i = 0; i < 10; ++i) {
+          opts.unit_styles[i] = static_cast<uint8_t>((stylesBits >> (i * 3)) & 7);
+          opts.unit_displays[i] = static_cast<uint8_t>((displaysBits >> (i * 2)) & 3);
+        }
+        if (args[4].isNumber()) {
+          opts.has_fractional_digits = 1;
+          opts.fractional_digits = args[4].asNumber();
+        } else if (!args[4].isUndefined()) {
+          throw jsi::JSError(rt, "Expected numeric or undefined fractionalDigits");
+        }
+        FormatjsDurationHandle *rawHandle = nullptr;
+        auto code = formatjs_duration_finish_typed(construction->handle.get(), &opts, &rawHandle);
+        Handle handle(rawHandle, formatjs_duration_destroy);
+        if (code != 0) return status(rt, code);
+        return jsi::Object::createFromHostObject(rt, std::make_shared<DurationRecord>(std::move(handle)));
       });
   hermes_bridge::bind(runtime, bridge, "nativeCreateTyped", "durationCreateTyped", 7,
       [registry](jsi::Runtime &rt, const jsi::Value &, const jsi::Value *args, size_t count) -> jsi::Value {

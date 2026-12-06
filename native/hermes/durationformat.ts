@@ -7,6 +7,18 @@
     locales: string[] | string | undefined,
     lookup: number
   ) => string[] | number
+  nativeBeginTyped: (
+    locales: string[] | string | undefined,
+    localeMatcher: number,
+    numberingSystem: string | undefined
+  ) => object | number
+  nativeFinishTyped: (
+    construction: object,
+    style: number,
+    unitStylesBits: number,
+    unitDisplaysBits: number,
+    fractionalDigits: number | undefined
+  ) => object | number
   nativeCreateTyped: (
     locales: string[] | string | undefined,
     localeMatcher: number,
@@ -62,6 +74,8 @@
     nativeUnits,
     nativeInfo,
     nativeSupportedTyped,
+    nativeBeginTyped,
+    nativeFinishTyped,
     nativeCreateTyped,
     nativeResolvedTyped,
     nativeFormatUtf8,
@@ -483,11 +497,21 @@
       // ECMA-402 §9.2.8 steps 2–7 canonicalize locales before reading options.
       // https://tc39.es/ecma402/#sec-resolveoptions
       const requested = apply(canonicalize, intl, [locales]) as string[]
+      if (optionsInput === undefined) {
+        const model = handle(
+          nativeCreateTyped(requested, 0, undefined, 1, 0, 0, undefined)
+        )
+        apply(setSlot, slots, [receiver, model])
+        return receiver
+      }
       const opts = options(optionsInput, true)
       const matcher = option(opts, 'localeMatcher', ['lookup', 'best fit'])
       const system = option(opts, 'numberingSystem', undefined)
       if (system !== undefined && !unicodeType(system))
         throw new BadOption('Invalid numberingSystem')
+      const construction = handle(
+        nativeBeginTyped(requested, matcher === 'lookup' ? 1 : 0, system)
+      )
       // ECMA-402 §13.1.1 steps 12–15 read style, then unit options in table order.
       // https://tc39.es/ecma402/#sec-Intl.DurationFormat
       const styleText = option(opts, 'style', styleNames)
@@ -580,10 +604,8 @@
       const rawDigits = opts.fractionalDigits
       const digits = rawDigits === undefined ? undefined : +rawDigits
       const model = handle(
-        nativeCreateTyped(
-          requested,
-          matcher === 'lookup' ? 1 : 0,
-          system,
+        nativeFinishTyped(
+          construction,
           baseStyle,
           unitStylesBits >>> 0,
           unitDisplaysBits >>> 0,

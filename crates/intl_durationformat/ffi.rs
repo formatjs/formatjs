@@ -673,6 +673,148 @@ fn decode_display(code: u8) -> Result<Option<Display>, i32> {
     }
 }
 
+fn decode_options(raw: &DurationOptions) -> Result<Options, i32> {
+    let style = match raw.style {
+        0 => Style::Long,
+        1 => Style::Short,
+        2 => Style::Narrow,
+        3 => Style::Digital,
+        _ => return Err(2),
+    };
+    if raw.has_fractional_digits > 1 {
+        return Err(2);
+    }
+    Ok(Options {
+        style,
+        years: decode_unit_style(raw.unit_styles[0])?,
+        years_display: decode_display(raw.unit_displays[0])?,
+        months: decode_unit_style(raw.unit_styles[1])?,
+        months_display: decode_display(raw.unit_displays[1])?,
+        weeks: decode_unit_style(raw.unit_styles[2])?,
+        weeks_display: decode_display(raw.unit_displays[2])?,
+        days: decode_unit_style(raw.unit_styles[3])?,
+        days_display: decode_display(raw.unit_displays[3])?,
+        hours: decode_unit_style(raw.unit_styles[4])?,
+        hours_display: decode_display(raw.unit_displays[4])?,
+        minutes: decode_unit_style(raw.unit_styles[5])?,
+        minutes_display: decode_display(raw.unit_displays[5])?,
+        seconds: decode_unit_style(raw.unit_styles[6])?,
+        seconds_display: decode_display(raw.unit_displays[6])?,
+        milliseconds: decode_unit_style(raw.unit_styles[7])?,
+        milliseconds_display: decode_display(raw.unit_displays[7])?,
+        microseconds: decode_unit_style(raw.unit_styles[8])?,
+        microseconds_display: decode_display(raw.unit_displays[8])?,
+        nanoseconds: decode_unit_style(raw.unit_styles[9])?,
+        nanoseconds_display: decode_display(raw.unit_displays[9])?,
+        fractional_digits: (raw.has_fractional_digits == 1).then_some(raw.fractional_digits),
+    })
+}
+
+unsafe fn decode_resolution_options(
+    locale_matcher: u8,
+    numbering_system: *const u8,
+    numbering_system_len: usize,
+) -> Result<ResolutionOptions, i32> {
+    let locale_matcher = match locale_matcher {
+        0 => Some("best fit".to_owned()),
+        1 => Some("lookup".to_owned()),
+        _ => return Err(2),
+    };
+    let numbering_system = if numbering_system.is_null() {
+        if numbering_system_len != 0 {
+            return Err(2);
+        }
+        None
+    } else {
+        Some(unsafe { input(numbering_system, numbering_system_len)? }.to_owned())
+    };
+    Ok(ResolutionOptions {
+        locale_matcher,
+        numbering_system,
+    })
+}
+
+/// Resolve locale and numberingSystem before reading style/unit option getters.
+/// Status: 0 success, 1 invalid locale/options/data, 2 invalid ABI input, 3 panic.
+/// # Safety
+/// Registry live; locales and numbering_system readable; out writable.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn formatjs_duration_begin_typed(
+    registry: *const DurationRegistry,
+    locales: *const DurationSlice,
+    locales_len: usize,
+    locale_matcher: u8,
+    numbering_system: *const u8,
+    numbering_system_len: usize,
+    out: *mut *mut DurationConstruction,
+) -> i32 {
+    if out.is_null() {
+        return 2;
+    }
+    unsafe {
+        out.write(ptr::null_mut());
+    }
+    if registry.is_null() {
+        return 2;
+    }
+    guarded(|| unsafe {
+        let requested = read_locales(locales, locales_len)?;
+        let resolution_options =
+            decode_resolution_options(locale_matcher, numbering_system, numbering_system_len)?;
+        let context = (*registry).0.clone();
+        let resolution = context
+            .lock()
+            .map_err(|_| 3)?
+            .resolve_locale(&requested, &resolution_options)
+            .map_err(error)?;
+        out.write(Box::into_raw(Box::new(DurationConstruction {
+            context,
+            resolution,
+            phase: Phase::Style,
+        })));
+        Ok(())
+    })
+}
+
+/// Finish a DurationFormat construction from pre-resolved locale and typed options.
+/// Status: 0 success, 1 invalid options, 2 invalid ABI input, 3 panic.
+/// # Safety
+/// Construction exclusively borrowed; options readable; out writable. Destroy handle once.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn formatjs_duration_finish_typed(
+    construction: *mut DurationConstruction,
+    options: *const DurationOptions,
+    out: *mut *mut DurationHandle,
+) -> i32 {
+    if out.is_null() {
+        return 2;
+    }
+    unsafe {
+        out.write(ptr::null_mut());
+    }
+    if construction.is_null() || options.is_null() {
+        return 2;
+    }
+    guarded(|| unsafe {
+        let construction = &mut *construction;
+        if !matches!(construction.phase, Phase::Style) {
+            return Err(2);
+        }
+        let opts = decode_options(&*options)?;
+        let configuration = Configuration::new(&opts).map_err(error)?;
+        let formatter =
+            DurationFormat::from_resolution(construction.resolution.clone(), configuration)
+                .map_err(error)?;
+        let handle = DurationHandle {
+            context: construction.context.clone(),
+            formatter,
+        };
+        construction.phase = Phase::Finished;
+        out.write(Box::into_raw(Box::new(handle)));
+        Ok(())
+    })
+}
+
 /// Construct a DurationFormat directly from typed C ABI options in a single FFI call.
 /// Status: 0 success, 1 invalid locale/options/data, 2 invalid ABI input, 3 panic.
 /// # Safety
@@ -697,57 +839,12 @@ pub unsafe extern "C" fn formatjs_duration_create_typed(
     guarded(|| unsafe {
         let requested = read_locales(locales, locales_len)?;
         let raw = &*options;
-        let locale_matcher = match raw.locale_matcher {
-            0 => Some("best fit".to_owned()),
-            1 => Some("lookup".to_owned()),
-            _ => return Err(2),
-        };
-        let numbering_system = if raw.numbering_system.is_null() {
-            if raw.numbering_system_len != 0 {
-                return Err(2);
-            }
-            None
-        } else {
-            Some(input(raw.numbering_system, raw.numbering_system_len)?.to_owned())
-        };
-        let style = match raw.style {
-            0 => Style::Long,
-            1 => Style::Short,
-            2 => Style::Narrow,
-            3 => Style::Digital,
-            _ => return Err(2),
-        };
-        if raw.has_fractional_digits > 1 {
-            return Err(2);
-        }
-        let resolution_options = ResolutionOptions {
-            locale_matcher,
-            numbering_system,
-        };
-        let opts = Options {
-            style,
-            years: decode_unit_style(raw.unit_styles[0])?,
-            years_display: decode_display(raw.unit_displays[0])?,
-            months: decode_unit_style(raw.unit_styles[1])?,
-            months_display: decode_display(raw.unit_displays[1])?,
-            weeks: decode_unit_style(raw.unit_styles[2])?,
-            weeks_display: decode_display(raw.unit_displays[2])?,
-            days: decode_unit_style(raw.unit_styles[3])?,
-            days_display: decode_display(raw.unit_displays[3])?,
-            hours: decode_unit_style(raw.unit_styles[4])?,
-            hours_display: decode_display(raw.unit_displays[4])?,
-            minutes: decode_unit_style(raw.unit_styles[5])?,
-            minutes_display: decode_display(raw.unit_displays[5])?,
-            seconds: decode_unit_style(raw.unit_styles[6])?,
-            seconds_display: decode_display(raw.unit_displays[6])?,
-            milliseconds: decode_unit_style(raw.unit_styles[7])?,
-            milliseconds_display: decode_display(raw.unit_displays[7])?,
-            microseconds: decode_unit_style(raw.unit_styles[8])?,
-            microseconds_display: decode_display(raw.unit_displays[8])?,
-            nanoseconds: decode_unit_style(raw.unit_styles[9])?,
-            nanoseconds_display: decode_display(raw.unit_displays[9])?,
-            fractional_digits: (raw.has_fractional_digits == 1).then_some(raw.fractional_digits),
-        };
+        let resolution_options = decode_resolution_options(
+            raw.locale_matcher,
+            raw.numbering_system,
+            raw.numbering_system_len,
+        )?;
+        let opts = decode_options(raw)?;
         let context = (*registry).0.clone();
         let formatter = {
             let mut renderer = context.lock().map_err(|_| 3)?;
