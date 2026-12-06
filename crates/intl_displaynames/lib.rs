@@ -286,6 +286,12 @@ impl DisplayNames {
             options,
         }
     }
+    pub(crate) fn locale(&self) -> &str {
+        &self.locale
+    }
+    pub(crate) fn options(&self) -> &Options {
+        &self.options
+    }
     pub fn resolved_options(&self) -> ResolvedOptions {
         // ECMA-402 §12.3.2 step 4: table order, with only defined slots.
         // https://tc39.es/ecma402/#sec-Intl.DisplayNames.prototype.resolvedOptions

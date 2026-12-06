@@ -318,6 +318,12 @@ impl ListFormat {
             options,
         }
     }
+    pub(crate) fn locale(&self) -> &str {
+        &self.locale
+    }
+    pub(crate) fn options(&self) -> &Options {
+        &self.options
+    }
     pub fn resolved_options(&self) -> ResolvedOptions {
         // ECMA-402 §14.3.2 steps 3–5 return locale, type, and style in order.
         // https://tc39.es/ecma402/#sec-Intl.ListFormat.prototype.resolvedoptions

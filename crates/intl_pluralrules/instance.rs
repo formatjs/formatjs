@@ -92,6 +92,19 @@ impl PluralRules {
         })
     }
 
+    pub(crate) fn resolved_parts(
+        &self,
+    ) -> (&str, bool, &'static str, &'static str, &digits::Digits, u8) {
+        (
+            &self.locale,
+            self.ordinal,
+            self.notation,
+            self.compact_display,
+            &self.digits,
+            self.rules.categories_mask(self.ordinal),
+        )
+    }
+
     pub fn resolved_options(&self) -> ResolvedOptions<'_> {
         // ECMA-402 §17.3.2 steps 3–6: include only active slots, ordered categories.
         // The host creates a fresh ordinary object in the spec table's order.

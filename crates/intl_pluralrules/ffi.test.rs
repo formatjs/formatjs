@@ -409,3 +409,122 @@ fn typed_create_and_number_select_match_json_bridge() {
         1
     );
 }
+
+#[test]
+fn typed_resolved_options_and_supported_typed_match_json_bridge() {
+    let registry = Registry::new();
+    assert_eq!(registry.load(EN), 0);
+
+    // Default cardinal (notation=standard -> compact_display=255)
+    let default_model = registry.create("{}").unwrap();
+    let mut resolved: PluralResolvedOptions = unsafe { std::mem::zeroed() };
+    assert_eq!(
+        unsafe { formatjs_plural_resolved_options(ptr::null(), &mut resolved) },
+        2
+    );
+    assert_eq!(
+        unsafe { formatjs_plural_resolved_options(default_model.0, ptr::null_mut()) },
+        2
+    );
+    assert_eq!(
+        unsafe { formatjs_plural_resolved_options(default_model.0, &mut resolved) },
+        0
+    );
+    let loc = unsafe {
+        std::str::from_utf8(slice::from_raw_parts(
+            resolved.locale_ptr,
+            resolved.locale_len,
+        ))
+        .unwrap()
+    };
+    assert_eq!(loc, "en");
+    assert_eq!(resolved.kind, 0);
+    assert_eq!(resolved.notation, 0);
+    assert_eq!(resolved.compact_display, 255);
+    assert_eq!(resolved.digit_flags, 3); // minFrac + maxFrac
+    assert_eq!(resolved.minimum_integer_digits, 1);
+    assert_eq!(resolved.minimum_fraction_digits, 0);
+    assert_eq!(resolved.maximum_fraction_digits, 3);
+    assert_eq!(resolved.categories_mask, (1 << 1) | (1 << 5)); // one, other
+    assert_eq!(resolved.rounding_increment, 1);
+    assert_eq!(resolved.rounding_mode, 0); // halfExpand
+    assert_eq!(resolved.rounding_priority, 0); // auto
+    assert_eq!(resolved.trailing_zero_display, 0); // auto
+
+    // Compact notation with significant digits
+    let compact_model = registry
+        .create(r#"{"notation":"compact","compactDisplay":"long","minimumSignificantDigits":2,"maximumSignificantDigits":4}"#)
+        .unwrap();
+    assert_eq!(
+        unsafe { formatjs_plural_resolved_options(compact_model.0, &mut resolved) },
+        0
+    );
+    assert_eq!(resolved.notation, 3); // compact
+    assert_eq!(resolved.compact_display, 1); // long
+    assert_eq!(resolved.digit_flags, 12); // minSig + maxSig
+    assert_eq!(resolved.minimum_significant_digits, 2);
+    assert_eq!(resolved.maximum_significant_digits, 4);
+
+    // supportedLocalesOf typed
+    let req = [
+        PluralLocaleSlice {
+            data: b"en-US".as_ptr(),
+            len: 5,
+        },
+        PluralLocaleSlice {
+            data: b"zz".as_ptr(),
+            len: 2,
+        },
+    ];
+    let mut flags = [9u8; 2];
+    assert_eq!(
+        unsafe {
+            formatjs_plural_registry_supported_typed(
+                registry.0,
+                req.as_ptr(),
+                req.len(),
+                true,
+                flags.as_mut_ptr(),
+            )
+        },
+        0
+    );
+    assert_eq!(flags, [1, 0]);
+    assert_eq!(
+        unsafe {
+            formatjs_plural_registry_supported_typed(
+                registry.0,
+                req.as_ptr(),
+                req.len(),
+                false,
+                flags.as_mut_ptr(),
+            )
+        },
+        0
+    );
+    assert_eq!(flags, [1, 0]);
+    assert_eq!(
+        unsafe {
+            formatjs_plural_registry_supported_typed(
+                registry.0,
+                ptr::null(),
+                0,
+                false,
+                ptr::null_mut(),
+            )
+        },
+        0
+    );
+    assert_eq!(
+        unsafe {
+            formatjs_plural_registry_supported_typed(
+                ptr::null(),
+                req.as_ptr(),
+                1,
+                false,
+                flags.as_mut_ptr(),
+            )
+        },
+        2
+    );
+}

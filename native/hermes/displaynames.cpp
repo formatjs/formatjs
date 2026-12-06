@@ -16,6 +16,59 @@ using Snapshot = hermes_bridge::Record<FormatjsDisplaySnapshot, formatjs_display
 using Bytes = hermes_bridge::Buffer<FormatjsDisplayBytes, formatjs_display_bytes_free>;
 using Registry = std::unique_ptr<FormatjsDisplayRegistry, decltype(&formatjs_display_registry_destroy)>;
 constexpr hermes_bridge::Policy results{18, "Rust DisplayNames bridge failed"};
+
+template <typename Fn>
+int32_t withLocaleSlices(jsi::Runtime &rt, const jsi::Value &arg, Fn &&fn) {
+  auto list = arg.asObject(rt).asArray(rt);
+  const size_t length = list.size(rt);
+  if (length == 0) {
+    return fn(nullptr, 0);
+  }
+  if (length == 1) {
+    auto item = list.getValueAtIndex(rt, 0);
+    if (!item.isString()) throw jsi::JSError(rt, "Expected display locale string");
+    auto tag = item.asString(rt).utf8(rt);
+    FormatjsDisplayLocaleSlice slice{hermes_bridge::bytesOf(tag), tag.size()};
+    return fn(&slice, 1);
+  }
+  std::vector<std::string> owned;
+  std::vector<FormatjsDisplayLocaleSlice> slices;
+  owned.reserve(length);
+  slices.reserve(length);
+  for (size_t i = 0; i < length; ++i) {
+    auto item = list.getValueAtIndex(rt, i);
+    if (!item.isString()) throw jsi::JSError(rt, "Expected display locale string");
+    owned.push_back(item.asString(rt).utf8(rt));
+  }
+  for (const auto &tag : owned)
+    slices.push_back(FormatjsDisplayLocaleSlice{hermes_bridge::bytesOf(tag), tag.size()});
+  return fn(slices.data(), slices.size());
+}
+
+constexpr char buildDisplayResolvedSource[] = R"js((function () {
+  'use strict';
+  const styles = ['long', 'short', 'narrow'];
+  const types = ['language', 'region', 'script', 'currency', 'calendar', 'dateTimeField'];
+  const fallbacks = ['code', 'none'];
+  const langDisplays = ['dialect', 'standard'];
+  return function buildDisplayResolved(locale, style, kind, fallback, langDisplay) {
+    if (kind === 0) {
+      return {
+        locale: locale,
+        style: styles[style],
+        type: 'language',
+        fallback: fallbacks[fallback],
+        languageDisplay: langDisplays[langDisplay],
+      };
+    }
+    return {
+      locale: locale,
+      style: styles[style],
+      type: types[kind],
+      fallback: fallbacks[fallback],
+    };
+  };
+})())js";
 } // namespace
 
 void installDisplayNames(jsi::Runtime &runtime, jsi::Object &extensions) {
@@ -29,37 +82,46 @@ void installDisplayNames(jsi::Runtime &runtime, jsi::Object &extensions) {
       nullptr, results, formatjs_display_registry_info, registry));
   bridge.setProperty(runtime, "nativeMatch", hermes_bridge::json<1, Bytes>(runtime, "displayMatch",
       "Expected display locale match JSON", results, formatjs_display_registry_match, registry));
+  hermes_bridge::bind(runtime, bridge, "nativeSupported", "displaySupported", 2,
+      [registry](jsi::Runtime &rt, const jsi::Value &, const jsi::Value *args, size_t count) -> jsi::Value {
+        if (count != 2 || !args[0].isObject() || !args[1].isBool())
+          throw jsi::JSError(rt, "Expected display requested locales and lookup flag");
+        uint8_t stackFlags[8];
+        std::vector<uint8_t> heapFlags;
+        size_t length = 0;
+        const bool lookup = args[1].getBool();
+        auto code = withLocaleSlices(rt, args[0], [&](const FormatjsDisplayLocaleSlice *slices, size_t len) {
+          length = len;
+          uint8_t *flags = stackFlags;
+          if (len > sizeof(stackFlags)) {
+            heapFlags.resize(len);
+            flags = heapFlags.data();
+          }
+          return formatjs_display_registry_supported_typed(registry->get(), slices, len, lookup, flags);
+        });
+        if (code != 0) return jsi::Value(-hermes_bridge::status(rt, code, results.accepted, results.failure).asNumber());
+        const uint8_t *flags = length <= sizeof(stackFlags) ? stackFlags : heapFlags.data();
+        if (length <= 30) {
+          uint32_t mask = 0;
+          for (size_t i = 0; i < length; ++i) {
+            if (flags[i]) mask |= (1u << i);
+          }
+          return jsi::Value(static_cast<double>(mask));
+        }
+        std::string bits(length, '0');
+        for (size_t i = 0; i < length; ++i) {
+          if (flags[i]) bits[i] = '1';
+        }
+        return jsi::String::createFromAscii(rt, bits);
+      });
   hermes_bridge::bind(runtime, bridge, "nativeCapture", "displayCapture", 2,
       [registry](jsi::Runtime &rt, const jsi::Value &, const jsi::Value *args, size_t count) -> jsi::Value {
         if (count != 2 || !args[0].isObject() || !args[1].isBool())
           throw jsi::JSError(rt, "Expected display requested locales and lookup flag");
-        auto list = args[0].asObject(rt).asArray(rt);
-        const size_t length = list.size(rt);
-        const bool lookup = args[1].getBool();
         FormatjsDisplaySnapshot *handle = nullptr;
-        int32_t code = 0;
-        if (length == 0) {
-          code = formatjs_display_capture_typed(registry->get(), nullptr, 0, lookup, &handle);
-        } else if (length == 1) {
-          auto item = list.getValueAtIndex(rt, 0);
-          if (!item.isString()) throw jsi::JSError(rt, "Expected display locale string");
-          auto tag = item.asString(rt).utf8(rt);
-          FormatjsDisplayLocaleSlice slice{hermes_bridge::bytesOf(tag), tag.size()};
-          code = formatjs_display_capture_typed(registry->get(), &slice, 1, lookup, &handle);
-        } else {
-          std::vector<std::string> owned;
-          std::vector<FormatjsDisplayLocaleSlice> slices;
-          owned.reserve(length);
-          slices.reserve(length);
-          for (size_t i = 0; i < length; ++i) {
-            auto item = list.getValueAtIndex(rt, i);
-            if (!item.isString()) throw jsi::JSError(rt, "Expected display locale string");
-            owned.push_back(item.asString(rt).utf8(rt));
-          }
-          for (const auto &tag : owned)
-            slices.push_back(FormatjsDisplayLocaleSlice{hermes_bridge::bytesOf(tag), tag.size()});
-          code = formatjs_display_capture_typed(registry->get(), slices.data(), slices.size(), lookup, &handle);
-        }
+        auto code = withLocaleSlices(rt, args[0], [&](const FormatjsDisplayLocaleSlice *slices, size_t len) {
+          return formatjs_display_capture_typed(registry->get(), slices, len, args[1].getBool(), &handle);
+        });
         return hermes_bridge::created<Snapshot>(rt, code, handle, results.accepted, results.failure);
       });
   hermes_bridge::bind(runtime, bridge, "nativeCreate", "displayCreate", 5,
@@ -102,6 +164,28 @@ void installDisplayNames(jsi::Runtime &runtime, jsi::Object &extensions) {
         Bytes bytes;
         auto code = formatjs_display_query(model->handle.get(), hermes_bridge::bytesOf(data), data.size(), &bytes.value);
         return hermes_bridge::result(rt, code, bytes, results.accepted, results.failure);
+      });
+  auto buildResolved = std::make_shared<jsi::Function>(
+      runtime.evaluateJavaScript(
+          std::make_shared<jsi::StringBuffer>(buildDisplayResolvedSource),
+          "formatjs:DisplayNamesResolved")
+          .asObject(runtime)
+          .asFunction(runtime));
+  hermes_bridge::bind(runtime, bridge, "nativeResolvedOptions", "displayResolvedOptions", 1,
+      [buildResolved](jsi::Runtime &rt, const jsi::Value &, const jsi::Value *args, size_t count) -> jsi::Value {
+        if (count != 1 || !args[0].isObject())
+          throw jsi::JSError(rt, "Expected display record");
+        auto model = hermes_bridge::record<Model>(rt, args[0], "Expected display record", "Invalid display record");
+        FormatjsDisplayResolvedOptions resolved{};
+        auto code = formatjs_display_resolved_options(model->handle.get(), &resolved);
+        if (code != 0) throw jsi::JSError(rt, results.failure);
+        return buildResolved->call(
+            rt,
+            jsi::String::createFromUtf8(rt, resolved.locale_ptr, resolved.locale_len),
+            jsi::Value(static_cast<double>(resolved.style)),
+            jsi::Value(static_cast<double>(resolved.kind)),
+            jsi::Value(static_cast<double>(resolved.fallback)),
+            jsi::Value(static_cast<double>(resolved.language_display)));
       });
   extensions.getPropertyAsFunction(runtime, "IntlDisplayNames").call(runtime, bridge);
 }

@@ -14,6 +14,7 @@ style = "both"
 "ListSlice" = "FormatjsListSlice"
 "ListLocaleSlice" = "FormatjsListLocaleSlice"
 "ListUnits" = "FormatjsListUnits"
+"ListResolvedOptions" = "FormatjsListResolvedOptions"
 
 [export]
 item_types = ["enums", "structs", "unions", "typedefs", "opaque", "functions"]

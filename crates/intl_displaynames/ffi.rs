@@ -45,6 +45,30 @@ pub struct DisplayOptions {
     pub language_display: u8,
 }
 
+#[repr(C)]
+pub struct DisplayResolvedOptions {
+    pub locale_ptr: *const u8,
+    pub locale_len: usize,
+    /// 0 = long, 1 = short, 2 = narrow
+    pub style: u8,
+    /// 0 = language, 1 = region, 2 = script, 3 = currency, 4 = calendar, 5 = dateTimeField
+    pub kind: u8,
+    /// 0 = code, 1 = none
+    pub fallback: u8,
+    /// 0 = dialect, 1 = standard (only emitted in JS when kind == 0)
+    pub language_display: u8,
+}
+impl DisplayResolvedOptions {
+    const EMPTY: Self = Self {
+        locale_ptr: ptr::null(),
+        locale_len: 0,
+        style: 0,
+        kind: 0,
+        fallback: 0,
+        language_display: 0,
+    };
+}
+
 fn decode_display_options(raw: &DisplayOptions) -> Result<Options, i32> {
     let style = match raw.style {
         0 => Style::Long,
@@ -495,6 +519,110 @@ pub unsafe extern "C" fn formatjs_display_of_utf16(
             }
             None => Err(5),
         }
+    })
+}
+
+/// Return resolved options without JSON or allocation.
+/// `locale_ptr` borrows from `handle` and stays valid while `handle` is live.
+/// # Safety
+/// `handle` is live; `out` is writable.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn formatjs_display_resolved_options(
+    handle: *const DisplayHandle,
+    out: *mut DisplayResolvedOptions,
+) -> i32 {
+    if out.is_null() {
+        return 2;
+    }
+    unsafe { out.write(DisplayResolvedOptions::EMPTY) };
+    if handle.is_null() {
+        return 2;
+    }
+    guarded(|| {
+        let rules = unsafe { &(*handle).0 };
+        let locale = rules.locale();
+        let options = rules.options();
+        let style = match options.style {
+            Style::Long => 0,
+            Style::Short => 1,
+            Style::Narrow => 2,
+        };
+        let kind = match options.kind {
+            Type::Language => 0,
+            Type::Region => 1,
+            Type::Script => 2,
+            Type::Currency => 3,
+            Type::Calendar => 4,
+            Type::DateTimeField => 5,
+        };
+        let fallback = match options.fallback {
+            Fallback::Code => 0,
+            Fallback::None => 1,
+        };
+        let language_display = if kind == 0 {
+            match options.language_display {
+                LanguageDisplay::Dialect => 0,
+                LanguageDisplay::Standard => 1,
+            }
+        } else {
+            255
+        };
+        unsafe {
+            out.write(DisplayResolvedOptions {
+                locale_ptr: locale.as_ptr(),
+                locale_len: locale.len(),
+                style,
+                kind,
+                fallback,
+                language_display,
+            });
+        }
+        Ok(())
+    })
+}
+
+/// Filter canonical requested locales against currently loaded data without JSON.
+/// Writes 1 for supported and 0 for unsupported into `out_flags[0..locale_count]`.
+/// # Safety
+/// `registry` is live; `locales` is readable for `locale_count` elements when non-zero;
+/// `out_flags` is writable for `locale_count` bytes when non-zero.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn formatjs_display_registry_supported_typed(
+    registry: *const DisplayRegistry,
+    locales: *const DisplayLocaleSlice,
+    locale_count: usize,
+    lookup: bool,
+    out_flags: *mut u8,
+) -> i32 {
+    if registry.is_null() || (locale_count > 0 && (locales.is_null() || out_flags.is_null())) {
+        return 2;
+    }
+    if locale_count > (isize::MAX as usize) / std::mem::size_of::<DisplayLocaleSlice>() {
+        return 2;
+    }
+    guarded(|| {
+        if locale_count == 0 {
+            return Ok(());
+        }
+        let slices = unsafe { slice::from_raw_parts(locales, locale_count) };
+        let mut requested = Vec::with_capacity(locale_count);
+        for item in slices {
+            requested.push(unsafe { input(item.data, item.len)? }.to_owned());
+        }
+        let flags = unsafe { slice::from_raw_parts_mut(out_flags, locale_count) };
+        let available = unsafe { &(*registry).0 }.available_locales();
+        let supported =
+            formatjs_intl_locale::matcher::filter(available, &requested, lookup).map_err(|_| 1)?;
+        let mut matched = 0usize;
+        for (slot, tag) in flags.iter_mut().zip(&requested) {
+            if matched < supported.len() && supported[matched] == *tag {
+                *slot = 1;
+                matched += 1;
+            } else {
+                *slot = 0;
+            }
+        }
+        Ok(())
     })
 }
 

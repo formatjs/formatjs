@@ -13,6 +13,7 @@ style = "both"
 "DisplayBytes" = "FormatjsDisplayBytes"
 "DisplayLocaleSlice" = "FormatjsDisplayLocaleSlice"
 "DisplayOptions" = "FormatjsDisplayOptions"
+"DisplayResolvedOptions" = "FormatjsDisplayResolvedOptions"
 
 [export]
 item_types = ["enums", "structs", "unions", "typedefs", "opaque", "functions"]

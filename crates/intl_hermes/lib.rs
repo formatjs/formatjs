@@ -12,6 +12,7 @@ pub use formatjs_intl_pluralrules::ffi::{
     formatjs_plural_bytes_free, formatjs_plural_create, formatjs_plural_destroy,
     formatjs_plural_query, formatjs_plural_registry_create, formatjs_plural_registry_destroy,
     formatjs_plural_registry_info, formatjs_plural_registry_load, formatjs_plural_registry_match,
+    formatjs_plural_registry_supported_typed, formatjs_plural_resolved_options,
     formatjs_plural_select, formatjs_plural_select_input, formatjs_plural_select_range,
     formatjs_plural_select_range_input,
 };
@@ -23,7 +24,9 @@ pub use formatjs_intl_listformat::ffi::{
     formatjs_list_bytes_free, formatjs_list_capture, formatjs_list_create,
     formatjs_list_create_from_snapshot, formatjs_list_destroy, formatjs_list_query,
     formatjs_list_registry_create, formatjs_list_registry_destroy, formatjs_list_registry_info,
-    formatjs_list_registry_load, formatjs_list_registry_match, formatjs_list_snapshot_destroy,
+    formatjs_list_registry_load, formatjs_list_registry_match,
+    formatjs_list_registry_supported_typed, formatjs_list_resolved_options,
+    formatjs_list_snapshot_destroy,
 };
 
 pub use formatjs_intl_displaynames::ffi::{
@@ -31,7 +34,8 @@ pub use formatjs_intl_displaynames::ffi::{
     formatjs_display_create_from_snapshot, formatjs_display_destroy, formatjs_display_query,
     formatjs_display_registry_create, formatjs_display_registry_destroy,
     formatjs_display_registry_info, formatjs_display_registry_load,
-    formatjs_display_registry_match, formatjs_display_snapshot_destroy,
+    formatjs_display_registry_match, formatjs_display_registry_supported_typed,
+    formatjs_display_resolved_options, formatjs_display_snapshot_destroy,
 };
 
 pub use formatjs_intl_segmenter::ffi::{
@@ -58,7 +62,8 @@ pub use formatjs_intl_relativetimeformat::ffi::{
     formatjs_relative_destroy, formatjs_relative_query, formatjs_relative_registry_create,
     formatjs_relative_registry_destroy, formatjs_relative_registry_info,
     formatjs_relative_registry_load, formatjs_relative_resolve, formatjs_relative_resolve_snapshot,
-    formatjs_relative_snapshot_destroy, formatjs_relative_supported,
+    formatjs_relative_resolved_options, formatjs_relative_snapshot_destroy,
+    formatjs_relative_supported, formatjs_relative_supported_typed,
 };
 
 pub use formatjs_intl_datetimeformat::ffi::{

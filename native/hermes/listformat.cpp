@@ -231,6 +231,15 @@ jsi::Value callSmallList(jsi::Runtime &rt, const jsi::Value *args, size_t count,
   return callListValues<Parts>(rt, model, count - 1,
       [&](size_t index) -> const jsi::Value & { return args[index + 1]; }, call, buildParts);
 }
+
+constexpr char buildListResolvedSource[] = R"js((function () {
+  'use strict';
+  const types = ['conjunction', 'disjunction', 'unit'];
+  const styles = ['long', 'short', 'narrow'];
+  return function buildListResolved(locale, kind, style) {
+    return {locale: locale, type: types[kind], style: styles[style]};
+  };
+})())js";
 } // namespace
 
 void installListFormat(jsi::Runtime &runtime, jsi::Object &extensions) {
@@ -244,6 +253,38 @@ void installListFormat(jsi::Runtime &runtime, jsi::Object &extensions) {
       nullptr, results, formatjs_list_registry_info, registry));
   bridge.setProperty(runtime, "nativeMatch", hermes_bridge::json<1, Bytes>(runtime, "listMatch",
       "Expected list locale match JSON", results, formatjs_list_registry_match, registry));
+  hermes_bridge::bind(runtime, bridge, "nativeSupported", "listSupported", 2,
+      [registry](jsi::Runtime &rt, const jsi::Value &, const jsi::Value *args, size_t count) -> jsi::Value {
+        if (count != 2 || !args[0].isObject() || !args[1].isBool())
+          throw jsi::JSError(rt, "Expected list locales and lookup flag");
+        uint8_t stackFlags[8];
+        std::vector<uint8_t> heapFlags;
+        size_t length = 0;
+        const bool lookup = args[1].getBool();
+        auto code = withLocaleSlices(rt, args[0], [&](const FormatjsListLocaleSlice *slices, size_t len) {
+          length = len;
+          uint8_t *flags = stackFlags;
+          if (len > sizeof(stackFlags)) {
+            heapFlags.resize(len);
+            flags = heapFlags.data();
+          }
+          return formatjs_list_registry_supported_typed(registry->get(), slices, len, lookup, flags);
+        });
+        if (code != 0) return jsi::Value(-hermes_bridge::status(rt, code, results.accepted, results.failure).asNumber());
+        const uint8_t *flags = length <= sizeof(stackFlags) ? stackFlags : heapFlags.data();
+        if (length <= 30) {
+          uint32_t mask = 0;
+          for (size_t i = 0; i < length; ++i) {
+            if (flags[i]) mask |= (1u << i);
+          }
+          return jsi::Value(static_cast<double>(mask));
+        }
+        std::string bits(length, '0');
+        for (size_t i = 0; i < length; ++i) {
+          if (flags[i]) bits[i] = '1';
+        }
+        return jsi::String::createFromAscii(rt, bits);
+      });
   hermes_bridge::bind(runtime, bridge, "nativeCapture", "listCapture", 2,
       [registry](jsi::Runtime &rt, const jsi::Value &, const jsi::Value *args, size_t count) -> jsi::Value {
         if (count != 2 || !args[0].isObject() || !args[1].isBool())
@@ -304,6 +345,26 @@ void installListFormat(jsi::Runtime &runtime, jsi::Object &extensions) {
   hermes_bridge::bind(runtime, bridge, "nativePartsSmall", "listPartsSmall", 5,
       [buildParts](jsi::Runtime &rt, const jsi::Value &, const jsi::Value *args, size_t count) -> jsi::Value {
         return callSmallList<true>(rt, args, count, formatjs_list_parts, buildParts.get());
+      });
+  auto buildResolved = std::make_shared<jsi::Function>(
+      runtime.evaluateJavaScript(
+          std::make_shared<jsi::StringBuffer>(buildListResolvedSource),
+          "formatjs:ListFormatResolved")
+          .asObject(runtime)
+          .asFunction(runtime));
+  hermes_bridge::bind(runtime, bridge, "nativeResolvedOptions", "listResolvedOptions", 1,
+      [buildResolved](jsi::Runtime &rt, const jsi::Value &, const jsi::Value *args, size_t count) -> jsi::Value {
+        if (count != 1 || !args[0].isObject())
+          throw jsi::JSError(rt, "Expected list record");
+        auto model = hermes_bridge::record<Model>(rt, args[0], "Expected list record", "Invalid list record");
+        FormatjsListResolvedOptions resolved{};
+        auto code = formatjs_list_resolved_options(model->handle.get(), &resolved);
+        if (code != 0) throw jsi::JSError(rt, results.failure);
+        return buildResolved->call(
+            rt,
+            jsi::String::createFromUtf8(rt, resolved.locale_ptr, resolved.locale_len),
+            jsi::Value(static_cast<double>(resolved.kind)),
+            jsi::Value(static_cast<double>(resolved.style)));
       });
   extensions.getPropertyAsFunction(runtime, "IntlListFormat").call(runtime, bridge);
 }
