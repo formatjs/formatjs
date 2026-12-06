@@ -162,3 +162,77 @@ fn borrowed_compare_validates_slices_and_preserves_zero_on_errors() {
         formatjs_collator_destroy(handle);
     }
 }
+
+#[test]
+fn typed_create_resolved_and_supported() {
+    let locale = b"en-US";
+    let slices = [CollatorSlice {
+        data: locale.as_ptr(),
+        len: locale.len(),
+    }];
+    let opts = CollatorOptions {
+        usage: 0,
+        locale_matcher: 0,
+        collation: ptr::null(),
+        collation_len: 0,
+        numeric: 2,
+        case_first: 1,
+        sensitivity: 3,
+        ignore_punctuation: 2,
+    };
+    let mut handle: *mut CollatorHandle = ptr::null_mut();
+    unsafe {
+        assert_eq!(
+            formatjs_collator_create_typed(slices.as_ptr(), slices.len(), &opts, &mut handle),
+            0
+        );
+        assert!(!handle.is_null());
+
+        let mut resolved = CollatorResolved {
+            locale: ptr::null(),
+            locale_len: 0,
+            collation: ptr::null(),
+            collation_len: 0,
+            usage: 0,
+            sensitivity: 0,
+            case_first: 0,
+            ignore_punctuation: 0,
+            numeric: 0,
+        };
+        assert_eq!(formatjs_collator_resolved_typed(handle, &mut resolved), 0);
+        let loc_str = std::str::from_utf8(std::slice::from_raw_parts(
+            resolved.locale,
+            resolved.locale_len,
+        ))
+        .unwrap();
+        assert_eq!(loc_str, "en-US");
+        assert_eq!(resolved.numeric, 1);
+        assert_eq!(resolved.ignore_punctuation, 1);
+        assert_eq!(resolved.case_first, 0);
+        assert_eq!(resolved.sensitivity, 2);
+
+        let mut bad: *mut CollatorHandle = ptr::null_mut();
+        assert_eq!(
+            formatjs_collator_create_typed(slices.as_ptr(), slices.len(), ptr::null(), &mut bad),
+            2
+        );
+        assert_eq!(
+            formatjs_collator_resolved_typed(ptr::null(), &mut resolved),
+            2
+        );
+        formatjs_collator_destroy(handle);
+
+        let mut bytes = CollatorBytes {
+            data: ptr::null_mut(),
+            len: 0,
+        };
+        assert_eq!(
+            formatjs_collator_supported_typed(slices.as_ptr(), slices.len(), 0, &mut bytes),
+            0
+        );
+        let slice = std::slice::from_raw_parts(bytes.data, bytes.len);
+        let count = u32::from_le_bytes(slice[0..4].try_into().unwrap());
+        assert_eq!(count, 1);
+        formatjs_collator_bytes_free(bytes);
+    }
+}

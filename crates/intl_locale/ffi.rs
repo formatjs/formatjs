@@ -290,3 +290,242 @@ pub unsafe extern "C" fn formatjs_locale_bytes_free(bytes: LocaleBytes) {
         }
     }
 }
+
+#[repr(C)]
+#[derive(Clone, Copy)]
+pub struct LocaleSlice {
+    pub data: *const u8,
+    pub len: usize,
+}
+
+#[repr(C)]
+pub struct LocaleOptionsC {
+    pub language: LocaleSlice,
+    pub script: LocaleSlice,
+    pub region: LocaleSlice,
+    pub variants: LocaleSlice,
+    pub calendar: LocaleSlice,
+    pub collation: LocaleSlice,
+    pub first_day_of_week: LocaleSlice,
+    pub hour_cycle: LocaleSlice,
+    pub case_first: LocaleSlice,
+    pub numbering_system: LocaleSlice,
+    /// 0 = unspecified, 1 = false, 2 = true.
+    pub numeric: u8,
+}
+
+#[repr(C)]
+pub struct LocaleWeekInfo {
+    pub first_day: u8,
+    pub weekend_len: u8,
+    pub weekend: [u8; 7],
+}
+
+unsafe fn opt_slice(slice_in: LocaleSlice) -> Result<Option<String>, ()> {
+    if slice_in.data.is_null() {
+        return if slice_in.len == 0 { Ok(None) } else { Err(()) };
+    }
+    Ok(Some(
+        unsafe { input(slice_in.data, slice_in.len)? }.to_owned(),
+    ))
+}
+
+fn push_opt_str(buf: &mut Vec<u8>, value: Option<&str>) {
+    match value {
+        None => buf.extend_from_slice(&u32::MAX.to_le_bytes()),
+        Some(text) => {
+            buf.extend_from_slice(&(text.len() as u32).to_le_bytes());
+            buf.extend_from_slice(text.as_bytes());
+        }
+    }
+}
+
+/// Construct a Locale directly from typed C ABI options (null options means tag-only).
+/// Status: 0 success, 1 invalid tag/options, 2 invalid ABI input, 3 panic.
+/// # Safety
+/// `tag` readable for `tag_len`; `options` null or readable; `out` writable.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn formatjs_locale_create_typed(
+    tag: *const u8,
+    tag_len: usize,
+    options: *const LocaleOptionsC,
+    out: *mut *mut LocaleHandle,
+) -> i32 {
+    if out.is_null() {
+        return 2;
+    }
+    unsafe {
+        out.write(ptr::null_mut());
+    }
+    catch_unwind(AssertUnwindSafe(|| {
+        let Ok(tag) = (unsafe { input(tag, tag_len) }) else {
+            return 2;
+        };
+        let locale = if options.is_null() {
+            Locale::from_tag(tag)
+        } else {
+            let raw = unsafe { &*options };
+            let numeric = match raw.numeric {
+                0 => None,
+                1 => Some(false),
+                2 => Some(true),
+                _ => return 2,
+            };
+            let (
+                Ok(language),
+                Ok(script),
+                Ok(region),
+                Ok(variants),
+                Ok(calendar),
+                Ok(collation),
+                Ok(first_day_of_week),
+                Ok(hour_cycle),
+                Ok(case_first),
+                Ok(numbering_system),
+            ) = (
+                unsafe { opt_slice(raw.language) },
+                unsafe { opt_slice(raw.script) },
+                unsafe { opt_slice(raw.region) },
+                unsafe { opt_slice(raw.variants) },
+                unsafe { opt_slice(raw.calendar) },
+                unsafe { opt_slice(raw.collation) },
+                unsafe { opt_slice(raw.first_day_of_week) },
+                unsafe { opt_slice(raw.hour_cycle) },
+                unsafe { opt_slice(raw.case_first) },
+                unsafe { opt_slice(raw.numbering_system) },
+            )
+            else {
+                return 2;
+            };
+            let opts = LocaleOptions {
+                language,
+                script,
+                region,
+                variants,
+                calendar,
+                collation,
+                first_day_of_week,
+                hour_cycle,
+                case_first,
+                numeric,
+                numbering_system,
+            };
+            Locale::new(tag, &opts)
+        };
+        let Ok(locale) = locale else {
+            return 1;
+        };
+        unsafe {
+            out.write(Box::into_raw(Box::new(LocaleHandle(locale))));
+        }
+        0
+    }))
+    .unwrap_or(3)
+}
+
+/// Pack the 13 scalar Locale properties into a compact binary buffer without JSON.
+/// Format: 1 byte numeric (0/1), followed by 12 length-prefixed UTF-8 strings (u32::MAX = null):
+/// locale, baseName, language, script, region, variants, calendar, collation,
+/// hourCycle, caseFirst, numberingSystem, firstDayOfWeek.
+/// # Safety
+/// `handle` live; `out` writable. Free successful output once.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn formatjs_locale_properties_packed(
+    handle: *const LocaleHandle,
+    out: *mut LocaleBytes,
+) -> i32 {
+    if out.is_null() {
+        return 2;
+    }
+    unsafe {
+        out.write(LocaleBytes::EMPTY);
+    }
+    if handle.is_null() {
+        return 2;
+    }
+    catch_unwind(AssertUnwindSafe(|| {
+        let locale = &unsafe { &*handle }.0;
+        let base_name = locale.base_name();
+        let variants = locale.variants();
+        let mut buf = Vec::with_capacity(128);
+        buf.push(u8::from(locale.numeric()));
+        push_opt_str(&mut buf, Some(locale.as_str()));
+        push_opt_str(&mut buf, Some(&base_name));
+        push_opt_str(&mut buf, Some(locale.language()));
+        push_opt_str(&mut buf, locale.script());
+        push_opt_str(&mut buf, locale.region());
+        push_opt_str(&mut buf, variants.as_deref());
+        push_opt_str(&mut buf, locale.keyword("ca"));
+        push_opt_str(&mut buf, locale.keyword("co"));
+        push_opt_str(&mut buf, locale.keyword("hc"));
+        push_opt_str(&mut buf, locale.keyword("kf"));
+        push_opt_str(&mut buf, locale.keyword("nu"));
+        push_opt_str(&mut buf, locale.keyword("fw"));
+        let mut bytes = buf.into_boxed_slice();
+        unsafe {
+            out.write(LocaleBytes {
+                data: bytes.as_mut_ptr(),
+                len: bytes.len(),
+            });
+        }
+        std::mem::forget(bytes);
+        0
+    }))
+    .unwrap_or(3)
+}
+
+/// Return Locale text direction without JSON allocation.
+/// Output: 0 = undefined, 1 = "ltr", 2 = "rtl".
+/// # Safety
+/// `handle` live; `out` writable.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn formatjs_locale_text_info_typed(
+    handle: *const LocaleHandle,
+    out: *mut u8,
+) -> i32 {
+    if handle.is_null() || out.is_null() {
+        return 2;
+    }
+    catch_unwind(AssertUnwindSafe(|| {
+        let locale = &unsafe { &*handle }.0;
+        let code = match locale.text_info().direction.as_deref() {
+            Some("ltr") => 1,
+            Some("rtl") => 2,
+            _ => 0,
+        };
+        unsafe {
+            out.write(code);
+        }
+        0
+    }))
+    .unwrap_or(3)
+}
+
+/// Return Locale week info directly into a stack struct without JSON allocation.
+/// # Safety
+/// `handle` live; `out` writable.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn formatjs_locale_week_info_typed(
+    handle: *const LocaleHandle,
+    out: *mut LocaleWeekInfo,
+) -> i32 {
+    if handle.is_null() || out.is_null() {
+        return 2;
+    }
+    catch_unwind(AssertUnwindSafe(|| {
+        let locale = &unsafe { &*handle }.0;
+        let info = locale.week_info();
+        let mut weekend = [0u8; 7];
+        let len = info.weekend.len().min(7);
+        weekend[..len].copy_from_slice(&info.weekend[..len]);
+        unsafe {
+            out.write(LocaleWeekInfo {
+                first_day: info.first_day,
+                weekend_len: len as u8,
+                weekend,
+            });
+        }
+        0
+    }))
+    .unwrap_or(3)
+}

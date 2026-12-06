@@ -9,6 +9,9 @@ style = "both"
 [export.rename]
 "LocaleHandle" = "FormatjsLocaleHandle"
 "LocaleBytes" = "FormatjsLocaleBytes"
+"LocaleSlice" = "FormatjsLocaleSlice"
+"LocaleOptionsC" = "FormatjsLocaleOptions"
+"LocaleWeekInfo" = "FormatjsLocaleWeekInfo"
 
 [export]
 item_types = ["enums", "structs", "unions", "typedefs", "opaque", "functions"]

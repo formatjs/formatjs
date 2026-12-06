@@ -280,3 +280,115 @@ fn malformed_inputs_reset_outputs_and_static_info_needs_no_dependency_context() 
         });
     }
 }
+
+#[test]
+fn typed_create_format_parts_resolved_and_supported() {
+    let reg = Registry::new();
+    assert_eq!(reg.load(0, NUMBER), 0);
+    assert_eq!(reg.load(1, LIST), 0);
+    unsafe {
+        let locale = b"en-US";
+        let slices = [DurationSlice {
+            data: locale.as_ptr(),
+            len: locale.len(),
+        }];
+        let opts = DurationOptions {
+            locale_matcher: 0,
+            numbering_system: ptr::null(),
+            numbering_system_len: 0,
+            style: 1,
+            unit_styles: [0u8; 10],
+            unit_displays: [0u8; 10],
+            has_fractional_digits: 0,
+            fractional_digits: 0.0,
+        };
+        let mut handle: *mut DurationHandle = ptr::null_mut();
+        assert_eq!(
+            formatjs_duration_create_typed(
+                reg.0,
+                slices.as_ptr(),
+                slices.len(),
+                &opts,
+                &mut handle
+            ),
+            0
+        );
+        assert!(!handle.is_null());
+
+        let mut resolved = DurationResolved {
+            locale: ptr::null(),
+            locale_len: 0,
+            numbering_system: ptr::null(),
+            numbering_system_len: 0,
+            style: 0,
+            unit_styles: [0u8; 10],
+            unit_displays: [0u8; 10],
+            fractional_digits: -1,
+        };
+        assert_eq!(formatjs_duration_resolved_typed(handle, &mut resolved), 0);
+        let loc_str = std::str::from_utf8(std::slice::from_raw_parts(
+            resolved.locale,
+            resolved.locale_len,
+        ))
+        .unwrap();
+        assert_eq!(loc_str, "en");
+        assert_eq!(resolved.style, 1);
+
+        let record = DurationValue {
+            values: [0.0, 0.0, 0.0, 0.0, 1.0, 30.0, 0.0, 0.0, 0.0, 0.0],
+            defined: (1u16 << 4) | (1u16 << 5),
+        };
+        let mut out_utf8 = DurationBytes {
+            data: ptr::null_mut(),
+            len: 0,
+        };
+        assert_eq!(
+            formatjs_duration_format_utf8(handle, &record, &mut out_utf8),
+            0
+        );
+        let formatted =
+            std::str::from_utf8(std::slice::from_raw_parts(out_utf8.data, out_utf8.len)).unwrap();
+        assert!(!formatted.is_empty());
+        formatjs_duration_bytes_free(out_utf8);
+
+        let mut out_parts = DurationBytes {
+            data: ptr::null_mut(),
+            len: 0,
+        };
+        assert_eq!(
+            formatjs_duration_format_to_parts_packed(handle, &record, &mut out_parts),
+            0
+        );
+        let parts_bytes = std::slice::from_raw_parts(out_parts.data, out_parts.len);
+        let count = u32::from_le_bytes(parts_bytes[0..4].try_into().unwrap());
+        assert!(count > 0);
+        formatjs_duration_bytes_free(out_parts);
+
+        let mut bad: *mut DurationHandle = ptr::null_mut();
+        assert_eq!(
+            formatjs_duration_create_typed(
+                reg.0,
+                slices.as_ptr(),
+                slices.len(),
+                ptr::null(),
+                &mut bad
+            ),
+            2
+        );
+
+        formatjs_duration_destroy(handle);
+
+        let mut supp = DurationBytes {
+            data: ptr::null_mut(),
+            len: 0,
+        };
+        assert_eq!(
+            formatjs_duration_supported_typed(slices.as_ptr(), slices.len(), 0, &mut supp),
+            0
+        );
+        let slice = std::slice::from_raw_parts(supp.data, supp.len);
+        let count = u32::from_le_bytes(slice[0..4].try_into().unwrap());
+        assert_eq!(count, 1);
+        formatjs_duration_bytes_free(supp);
+    }
+}

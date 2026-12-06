@@ -11,6 +11,8 @@ style = "both"
 "SegmentsHandle" = "FormatjsSegmentsHandle"
 "CursorHandle" = "FormatjsSegmentCursorHandle"
 "SegmenterBytes" = "FormatjsSegmenterBytes"
+"SegmenterSlice" = "FormatjsSegmenterSlice"
+"SegmenterResolved" = "FormatjsSegmenterResolved"
 
 [export]
 item_types = ["enums", "structs", "unions", "typedefs", "opaque", "functions"]

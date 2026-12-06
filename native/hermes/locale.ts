@@ -1,16 +1,53 @@
 // eslint-disable-next-line no-unused-expressions -- Hermes evaluates this factory.
 ;(function (native: {
   canonicalTag: (tag: string) => string | null
-  nativeCreate: (tag: string, options: string) => object | null
-  nativeValidate: (name: string, value: string) => boolean
+  nativeCreateTyped: (
+    tag: string,
+    language?: string,
+    script?: string,
+    region?: string,
+    variants?: string,
+    calendar?: string,
+    collation?: string,
+    firstDayOfWeek?: string,
+    hourCycle?: string,
+    caseFirst?: string,
+    numberingSystem?: string,
+    numeric?: number
+  ) => object | null
+  nativePropertiesPacked: (
+    handle: object,
+    make: (
+      locale: string,
+      baseName: string,
+      language: string,
+      script: string | null,
+      region: string | null,
+      variants: string | null,
+      calendar: string | null,
+      collation: string | null,
+      hourCycle: string | null,
+      caseFirst: string | null,
+      numberingSystem: string | null,
+      firstDayOfWeek: string | null,
+      numeric: boolean
+    ) => Readonly<Record<string, any>>
+  ) => Readonly<Record<string, any>>
+  nativeTextInfoTyped: (handle: object) => number
+  nativeWeekInfoTyped: (
+    handle: object,
+    make: (firstDay: number, weekend: number[]) => object
+  ) => object
   nativeQuery: (handle: object, request: string) => string
   nativeTransform: (handle: object, kind: number) => object
 }) {
   'use strict'
   const {
     canonicalTag,
-    nativeCreate,
-    nativeValidate,
+    nativeCreateTyped,
+    nativePropertiesPacked,
+    nativeTextInfoTyped,
+    nativeWeekInfoTyped,
     nativeQuery,
     nativeTransform,
   } = native
@@ -20,9 +57,11 @@
   const defineProperty = Object.defineProperty
   const descriptor = Object.getOwnPropertyDescriptor
   const names = Object.getOwnPropertyNames
-  const own = Object.prototype.hasOwnProperty
   const parse = JSON.parse
   const stringify = JSON.stringify
+  const charCodeAt = String.prototype.charCodeAt
+  const toLowerCase = String.prototype.toLowerCase
+  const split = String.prototype.split
   const BadReceiver = TypeError
   const BadOption = RangeError
   // ECMA-402 §15.4: retain the canonical locale record in a private slot.
@@ -146,6 +185,97 @@
 
   const lookupOptions = {__proto__: null, localeMatcher: 'lookup'}
 
+  function makeProperties(
+    locale: string,
+    baseName: string,
+    language: string,
+    script: string | null,
+    region: string | null,
+    variants: string | null,
+    calendar: string | null,
+    collation: string | null,
+    hourCycle: string | null,
+    caseFirst: string | null,
+    numberingSystem: string | null,
+    firstDayOfWeek: string | null,
+    numeric: boolean
+  ): Readonly<Record<string, any>> {
+    return {
+      locale,
+      baseName,
+      language,
+      script,
+      region,
+      variants,
+      calendar,
+      collation,
+      hourCycle,
+      caseFirst,
+      numeric,
+      numberingSystem,
+      firstDayOfWeek,
+    }
+  }
+  function makeWeekInfo(firstDay: number, weekend: number[]): object {
+    return {firstDay, weekend}
+  }
+
+  function isAsciiAlpha(code: number): boolean {
+    return (code >= 65 && code <= 90) || (code >= 97 && code <= 122)
+  }
+  function isAsciiDigit(code: number): boolean {
+    return code >= 48 && code <= 57
+  }
+  function isAsciiAlnum(code: number): boolean {
+    return isAsciiAlpha(code) || isAsciiDigit(code)
+  }
+  function allAlpha(value: string): boolean {
+    for (let i = 0; i < value.length; i++)
+      if (!isAsciiAlpha(apply(charCodeAt, value, [i]) as number)) return false
+    return true
+  }
+  function allDigit(value: string): boolean {
+    for (let i = 0; i < value.length; i++)
+      if (!isAsciiDigit(apply(charCodeAt, value, [i]) as number)) return false
+    return true
+  }
+  function isUnicodeType(value: string): boolean {
+    let length = 0
+    for (let i = 0; i < value.length; i++) {
+      const code = apply(charCodeAt, value, [i]) as number
+      if (code === 45) {
+        if (length < 3 || length > 8) return false
+        length = 0
+      } else {
+        if (!isAsciiAlnum(code)) return false
+        length++
+      }
+    }
+    return length >= 3 && length <= 8
+  }
+  function isValidVariants(value: string): boolean {
+    const lower = apply(toLowerCase, value, []) as string
+    const parts = apply(split, lower, ['-']) as string[]
+    for (let i = 0; i < parts.length; i++) {
+      const part = parts[i]
+      const len = part.length
+      if (len < 4 || len > 8) return false
+      const first = apply(charCodeAt, part, [0]) as number
+      if (len === 4 && !isAsciiDigit(first)) return false
+      for (let j = 0; j < len; j++)
+        if (!isAsciiAlnum(apply(charCodeAt, part, [j]) as number)) return false
+      for (let k = 0; k < i; k++) if (parts[k] === part) return false
+    }
+    return true
+  }
+  function isValidFirstDayOfWeek(value: string): boolean {
+    if (value.length === 1) {
+      const code = apply(charCodeAt, value, [0]) as number
+      if (code >= 48 && code <= 55) return true
+    }
+    return isUnicodeType(value)
+  }
+
   function slot(receiver: unknown) {
     const value = getSlot(receiver)
     if (!value) throw new BadReceiver('Incompatible Intl.Locale receiver')
@@ -156,7 +286,10 @@
   }
   function properties(record: Slot): Readonly<Record<string, any>> {
     // Only immutable scalars are shared; capability queries still run per call.
-    return (record.properties ??= query(record, '{"method":"properties"}'))
+    return (record.properties ??= nativePropertiesPacked(
+      record.handle,
+      makeProperties
+    ))
   }
   function readLocaleTag(value: unknown): string | undefined {
     const record = getSlot(value)
@@ -177,16 +310,76 @@
     }
     return undefined
   }
-  function initialize(receiver: object, tag: string, options: string): Locale {
-    const key =
-      tag.length + options.length > 128
-        ? undefined
-        : options === '{}'
-          ? '0:' + tag
-          : '1:' + tag + ':' + options
+  function initializeTagOnly(receiver: object, tag: string): Locale {
+    const key = tag.length > 128 ? undefined : '0:' + tag
     let record = key === undefined ? undefined : constructors.get(key)
     if (record === undefined) {
-      const handle = nativeCreate(tag, options)
+      const handle = nativeCreateTyped(tag)
+      if (handle === null)
+        throw new BadOption('Invalid language tag or options')
+      record = {handle, properties: null}
+      if (key !== undefined) constructors.set(key, record)
+    }
+    setSlot(receiver, record)
+    return receiver
+  }
+  function initializeWithOptions(
+    receiver: object,
+    tag: string,
+    language: string | undefined,
+    script: string | undefined,
+    region: string | undefined,
+    variants: string | undefined,
+    calendar: string | undefined,
+    collation: string | undefined,
+    firstDayOfWeek: string | undefined,
+    hourCycle: string | undefined,
+    caseFirst: string | undefined,
+    numberingSystem: string | undefined,
+    numericCode: number
+  ): Locale {
+    const cacheSuffix =
+      (language ?? '') +
+      '\0' +
+      (script ?? '') +
+      '\0' +
+      (region ?? '') +
+      '\0' +
+      (variants ?? '') +
+      '\0' +
+      (calendar ?? '') +
+      '\0' +
+      (collation ?? '') +
+      '\0' +
+      (firstDayOfWeek ?? '') +
+      '\0' +
+      (hourCycle ?? '') +
+      '\0' +
+      (caseFirst ?? '') +
+      '\0' +
+      (numberingSystem ?? '') +
+      '\0' +
+      numericCode
+    const key =
+      tag.length + cacheSuffix.length > 128
+        ? undefined
+        : '1:' + tag + ':' + cacheSuffix
+    let record = key === undefined ? undefined : constructors.get(key)
+    if (record === undefined) {
+      const handle = nativeCreateTyped(
+        tag,
+        language,
+        script,
+        region,
+        variants,
+        calendar,
+        collation,
+        firstDayOfWeek,
+        hourCycle,
+        caseFirst,
+        numberingSystem,
+        numericCode
+      )
       if (handle === null)
         throw new BadOption('Invalid language tag or options')
       record = {handle, properties: null}
@@ -259,48 +452,142 @@
       // https://tc39.es/ecma402/#sec-Intl.Locale
       // Without option getters, Rust can validate/canonicalize in one call.
       if (optionsInput === undefined)
-        return initialize(receiver, tag as string, '{}')
+        return initializeTagOnly(receiver, tag as string)
       // CoerceOptionsToObject boxes non-null primitives.
       // https://tc39.es/ecma402/#sec-coerceoptionstoobject
       if (optionsInput === null) throw new BadReceiver('Options cannot be null')
       const options: any = object(optionsInput)
       const canonical = canonicalTag(tag as string)
       if (canonical === null) throw new BadOption('Invalid language tag')
-      let encoded = '{'
-      let separator = ''
-      function option(name: string) {
-        const value = options[name]
-        if (value === undefined) return
-        const coerced = `${value}`
-        if (!nativeValidate(name, coerced))
-          throw new BadOption('Invalid Intl.Locale option: ' + name)
-        encoded += separator + quote(name) + ':' + quote(coerced)
-        separator = ','
-      }
       // UpdateLanguageId 1–9: GetOption and validation interleave. A bad earlier
       // value must throw before a later getter runs.
       // https://tc39.es/ecma402/#sec-updatelanguageid
-      option('language')
-      option('script')
-      option('region')
-      option('variants')
+      let language: string | undefined
+      const rawLanguage = options.language
+      if (rawLanguage !== undefined) {
+        language = `${rawLanguage}`
+        const len = language.length
+        if (
+          !(
+            ((len >= 2 && len <= 3) || (len >= 5 && len <= 8)) &&
+            allAlpha(language)
+          )
+        )
+          throw new BadOption('Invalid Intl.Locale option: language')
+      }
+      let script: string | undefined
+      const rawScript = options.script
+      if (rawScript !== undefined) {
+        script = `${rawScript}`
+        if (!(script.length === 4 && allAlpha(script)))
+          throw new BadOption('Invalid Intl.Locale option: script')
+      }
+      let region: string | undefined
+      const rawRegion = options.region
+      if (rawRegion !== undefined) {
+        region = `${rawRegion}`
+        if (
+          !(
+            (region.length === 2 && allAlpha(region)) ||
+            (region.length === 3 && allDigit(region))
+          )
+        )
+          throw new BadOption('Invalid Intl.Locale option: region')
+      }
+      let variants: string | undefined
+      const rawVariants = options.variants
+      if (rawVariants !== undefined) {
+        variants = `${rawVariants}`
+        if (!isValidVariants(variants))
+          throw new BadOption('Invalid Intl.Locale option: variants')
+      }
       // Constructor steps 16–34. String options in spec order. Numeric uses ToBoolean.
       // https://tc39.es/ecma402/#sec-Intl.Locale
-      option('calendar')
-      option('collation')
-      option('firstDayOfWeek')
-      option('hourCycle')
-      option('caseFirst')
-      const numeric = options.numeric
-      if (numeric !== undefined) {
-        encoded += separator + '"numeric":' + (numeric ? 'true' : 'false')
-        separator = ','
+      let calendar: string | undefined
+      const rawCalendar = options.calendar
+      if (rawCalendar !== undefined) {
+        calendar = `${rawCalendar}`
+        if (!isUnicodeType(calendar))
+          throw new BadOption('Invalid Intl.Locale option: calendar')
       }
-      option('numberingSystem')
+      let collation: string | undefined
+      const rawCollation = options.collation
+      if (rawCollation !== undefined) {
+        collation = `${rawCollation}`
+        if (!isUnicodeType(collation))
+          throw new BadOption('Invalid Intl.Locale option: collation')
+      }
+      let firstDayOfWeek: string | undefined
+      const rawFirstDay = options.firstDayOfWeek
+      if (rawFirstDay !== undefined) {
+        firstDayOfWeek = `${rawFirstDay}`
+        if (!isValidFirstDayOfWeek(firstDayOfWeek))
+          throw new BadOption('Invalid Intl.Locale option: firstDayOfWeek')
+      }
+      let hourCycle: string | undefined
+      const rawHourCycle = options.hourCycle
+      if (rawHourCycle !== undefined) {
+        hourCycle = `${rawHourCycle}`
+        if (
+          hourCycle !== 'h11' &&
+          hourCycle !== 'h12' &&
+          hourCycle !== 'h23' &&
+          hourCycle !== 'h24'
+        )
+          throw new BadOption('Invalid Intl.Locale option: hourCycle')
+      }
+      let caseFirst: string | undefined
+      const rawCaseFirst = options.caseFirst
+      if (rawCaseFirst !== undefined) {
+        caseFirst = `${rawCaseFirst}`
+        if (
+          caseFirst !== 'upper' &&
+          caseFirst !== 'lower' &&
+          caseFirst !== 'false'
+        )
+          throw new BadOption('Invalid Intl.Locale option: caseFirst')
+      }
+      const rawNumeric = options.numeric
+      const numericCode = rawNumeric === undefined ? 0 : rawNumeric ? 2 : 1
+      let numberingSystem: string | undefined
+      const rawNumbering = options.numberingSystem
+      if (rawNumbering !== undefined) {
+        numberingSystem = `${rawNumbering}`
+        if (!isUnicodeType(numberingSystem))
+          throw new BadOption('Invalid Intl.Locale option: numberingSystem')
+      }
       // MakeLocaleRecord at step 35. Steps 36–44 install the private JS brand
       // after Rust canonicalizes the overrides.
       // https://tc39.es/ecma402/#sec-Intl.Locale
-      return initialize(receiver, canonical, encoded + '}')
+      if (
+        language === undefined &&
+        script === undefined &&
+        region === undefined &&
+        variants === undefined &&
+        calendar === undefined &&
+        collation === undefined &&
+        firstDayOfWeek === undefined &&
+        hourCycle === undefined &&
+        caseFirst === undefined &&
+        numberingSystem === undefined &&
+        numericCode === 0
+      )
+        return initializeTagOnly(receiver, canonical)
+      return initializeWithOptions(
+        receiver,
+        canonical,
+        language,
+        script,
+        region,
+        variants,
+        calendar,
+        collation,
+        firstDayOfWeek,
+        hourCycle,
+        caseFirst,
+        numberingSystem,
+        numericCode
+      )
     }
   }
   const target = Locale
@@ -386,18 +673,16 @@
       return value === null ? undefined : value
     },
     getTextInfo() {
-      const value = query(slot(this), '{"method":"textInfo"}')
+      const code = nativeTextInfoTyped(slot(this).handle)
       // The spec requires an own direction property even when unknown.
       // https://tc39.es/ecma402/#sec-Intl.Locale.prototype.getTextInfo
       return {
-        direction: apply(own, value, ['direction'])
-          ? value.direction
-          : undefined,
+        direction: code === 1 ? 'ltr' : code === 2 ? 'rtl' : undefined,
       }
     },
     // ECMA-402 §15.3.22 https://tc39.es/ecma402/#sec-Intl.Locale.prototype.getWeekInfo
     getWeekInfo() {
-      return query(slot(this), '{"method":"weekInfo"}')
+      return nativeWeekInfoTyped(slot(this).handle, makeWeekInfo)
     },
     // ECMA-402 §15.3.19 https://tc39.es/ecma402/#sec-Intl.Locale.prototype.getNumberingSystems
     getNumberingSystems() {

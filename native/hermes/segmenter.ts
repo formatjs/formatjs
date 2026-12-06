@@ -1,18 +1,31 @@
 // eslint-disable-next-line no-unused-expressions -- Hermes evaluates this factory.
 ;(function (native: {
-  nativeMatch: (request: string) => string | number
-  nativeCreate: (locale: string, options: string) => object | number
-  nativeResolved: (handle: object) => string | number
+  nativeCreateTyped: (
+    locales: string[] | string | undefined,
+    lookup: number,
+    granularity: number
+  ) => object | number
+  nativeSupportedTyped: (
+    locales: string[] | string | undefined,
+    lookup: number
+  ) => string[] | number
+  nativeResolvedTyped: (
+    handle: object,
+    make: (locale: string, granularity: string) => object
+  ) => object
   nativeSegment: (handle: object, input: string) => object | number
-  nativeContaining: (handle: object, index: number) => number[] | undefined
+  nativeContaining: (
+    handle: object,
+    index: number
+  ) => number | number[] | undefined
   nativeCursor: (handle: object) => object | number
-  nativeNext: (handle: object) => number[] | undefined
+  nativeNext: (handle: object) => number | number[] | undefined
 }) {
   'use strict'
   const {
-    nativeMatch,
-    nativeCreate,
-    nativeResolved,
+    nativeCreateTyped,
+    nativeSupportedTyped,
+    nativeResolvedTyped,
     nativeSegment,
     nativeContaining,
     nativeCursor,
@@ -25,8 +38,6 @@
   const getPrototypeOf = Object.getPrototypeOf
   const object = Object
   const objectPrototype = Object.prototype
-  const parse = JSON.parse
-  const stringify = JSON.stringify
   const slice = String.prototype.slice
   const trunc = Math.trunc
   const BadReceiver = TypeError
@@ -59,14 +70,13 @@
   if (typeof canonicalize !== 'function')
     throw new BadReceiver('Install Intl.getCanonicalLocales before Segmenter')
 
-  function decoded(value: string | number): any {
-    if (typeof value === 'number')
-      throw new BadOption('Invalid Intl.Segmenter options or locale')
-    return parse(value)
+  function makeResolved(locale: string, granularity: string): object {
+    return {locale, granularity}
   }
   function handle(value: object | number): object {
-    if (typeof value === 'number') decoded(value)
-    return value as object
+    if (typeof value === 'number')
+      throw new BadOption('Invalid Intl.Segmenter options or locale')
+    return value
   }
   function property(
     target: object,
@@ -112,33 +122,23 @@
       if (text === choices[index]) return text
     throw new BadOption('Invalid Intl.Segmenter option: ' + name)
   }
-  function match(
-    requested: string[],
-    lookup: boolean,
-    supported: boolean
-  ): any {
-    let tags = '['
-    for (let index = 0; index < requested.length; index++)
-      tags += (index ? ',' : '') + stringify(requested[index])
-    return decoded(
-      nativeMatch(
-        '{"requested":' +
-          tags +
-          '],"lookup":' +
-          lookup +
-          ',"supported":' +
-          supported +
-          '}'
-      )
-    )
-  }
   function record(
-    value: number[] | undefined,
+    value: number | number[] | undefined,
     input: string
   ): object | undefined {
     if (value === undefined) return undefined
     // CreateSegmentDataObject: ordinary record, specified property order, original input.
     // https://tc39.es/ecma402/#sec-createsegmentdataobject
+    if (typeof value === 'number') {
+      const low = value % 0x8000000
+      const start = (value - low) / 0x8000000
+      const len = low >>> 2
+      const tag = low & 3
+      const segment = apply(slice, input, [start, start + len])
+      return tag === 0
+        ? {segment, index: start, input}
+        : {segment, index: start, input, isWordLike: tag === 2}
+    }
     const segment = apply(slice, input, [value[0], value[1]])
     const index = value[0]
     return value[2] === -1
@@ -171,15 +171,20 @@
         ['lookup', 'best fit'],
         'best fit'
       )
-      const locale = match(requested, matcher === 'lookup', false) as string
       const granularity = option(
         opts,
         'granularity',
         ['grapheme', 'word', 'sentence'],
         'grapheme'
       )
+      const granularityCode =
+        granularity === 'grapheme' ? 0 : granularity === 'word' ? 1 : 2
       const model = handle(
-        nativeCreate(locale, '{"granularity":' + stringify(granularity) + '}')
+        nativeCreateTyped(
+          requested,
+          matcher === 'lookup' ? 1 : 0,
+          granularityCode
+        )
       )
       apply(setSlot, models, [receiver, model])
       return receiver
@@ -197,7 +202,13 @@
         ['lookup', 'best fit'],
         'best fit'
       )
-      return match(requested, matcher === 'lookup', true)
+      const result = nativeSupportedTyped(
+        requested,
+        matcher === 'lookup' ? 1 : 0
+      )
+      if (typeof result === 'number')
+        throw new BadOption('Invalid Intl.Segmenter options or locale')
+      return result
     }
   }
   // ECMA-402 §19.3.1: class syntax supplies the prototype's constructor.
@@ -232,11 +243,7 @@
     resolvedOptions(this: unknown): object {
       // Fresh ordinary result with locale/granularity in table order.
       // https://tc39.es/ecma402/#sec-intl.segmenter.prototype.resolvedoptions
-      const values = decoded(nativeResolved(slot(models, this)))
-      const result = create(objectPrototype)
-      property(result, 'locale', values.locale, true)
-      property(result, 'granularity', values.granularity, true)
-      return result
+      return nativeResolvedTyped(slot(models, this), makeResolved)
     },
   }
   const segmentMembers = {

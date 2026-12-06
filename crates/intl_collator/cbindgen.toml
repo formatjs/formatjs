@@ -9,6 +9,9 @@ style = "both"
 [export.rename]
 "CollatorHandle" = "FormatjsCollatorHandle"
 "CollatorBytes" = "FormatjsCollatorBytes"
+"CollatorSlice" = "FormatjsCollatorSlice"
+"CollatorOptions" = "FormatjsCollatorOptions"
+"CollatorResolved" = "FormatjsCollatorResolved"
 
 [export]
 item_types = ["enums", "structs", "unions", "typedefs", "opaque", "functions"]
