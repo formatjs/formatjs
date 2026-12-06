@@ -162,6 +162,26 @@ struct DateTimeFormatInstallation::State {
     if (code != 0) return status(code);
     return jsi::String::createFromUtf8(runtime, bytes.value.data, bytes.value.len);
   }
+  jsi::Value decodeStrings(int32_t code, const Bytes &bytes) {
+    if (code != 0) return status(code);
+    const uint8_t *buf = bytes.value.data;
+    size_t len = bytes.value.len;
+    if (len < 4 || buf == nullptr) throw jsi::JSError(runtime, "Invalid packed DateTimeFormat strings payload");
+    uint32_t count = 0;
+    std::memcpy(&count, buf, 4);
+    size_t pos = 4;
+    jsi::Array out(runtime, count);
+    for (uint32_t i = 0; i < count; ++i) {
+      if (pos + 4 > len) throw jsi::JSError(runtime, "Truncated packed DateTimeFormat strings payload");
+      uint32_t strLen = 0;
+      std::memcpy(&strLen, buf + pos, 4);
+      pos += 4;
+      if (strLen > len - pos) throw jsi::JSError(runtime, "Truncated packed DateTimeFormat string entry");
+      out.setValueAtIndex(runtime, i, jsi::String::createFromUtf8(runtime, buf + pos, strLen));
+      pos += strLen;
+    }
+    return out;
+  }
   jsi::Value decodeParts(int32_t code, const Bytes &bytes) {
     if (code != 0) return status(code);
     const uint8_t *buf = bytes.value.data;
@@ -443,6 +463,44 @@ std::unique_ptr<DateTimeFormatInstallation> installDateTimeFormat(jsi::Runtime &
     Bytes bytes;
     auto status = formatjs_datetime_format_range_to_parts_numbers(handle, args[1].asNumber(), args[2].asNumber(), &bytes.value);
     return state.decodeParts(status, bytes);
+  });
+  add("nativeResolvedOptions", 2, [](State &state, jsi::Runtime &rt, const jsi::Value *args, size_t count) -> jsi::Value {
+    if (count != 2) throw jsi::JSError(rt, "Expected DateTimeFormat record and builder");
+    auto *handle = state.get<Formatter>(args[0]);
+    FormatjsDateTimeResolved resolved{};
+    auto status = formatjs_datetime_resolved_typed(handle, &resolved);
+    if (status != 0) return state.status(status);
+    auto builder = args[1].asObject(rt).asFunction(rt);
+    jsi::Value argv[19] = {
+      jsi::String::createFromUtf8(rt, resolved.locale.data, resolved.locale.len),
+      jsi::String::createFromUtf8(rt, resolved.calendar.data, resolved.calendar.len),
+      jsi::String::createFromUtf8(rt, resolved.numbering_system.data, resolved.numbering_system.len),
+      jsi::String::createFromUtf8(rt, resolved.time_zone.data, resolved.time_zone.len),
+      jsi::Value(static_cast<int>(resolved.hour_cycle)),
+      jsi::Value(static_cast<int>(resolved.hour12)),
+      jsi::Value(static_cast<int>(resolved.components.weekday)),
+      jsi::Value(static_cast<int>(resolved.components.era)),
+      jsi::Value(static_cast<int>(resolved.components.year)),
+      jsi::Value(static_cast<int>(resolved.components.month)),
+      jsi::Value(static_cast<int>(resolved.components.day)),
+      jsi::Value(static_cast<int>(resolved.components.day_period)),
+      jsi::Value(static_cast<int>(resolved.components.hour)),
+      jsi::Value(static_cast<int>(resolved.components.minute)),
+      jsi::Value(static_cast<int>(resolved.components.second)),
+      jsi::Value(static_cast<int>(resolved.components.fractional_second_digits)),
+      jsi::Value(static_cast<int>(resolved.components.time_zone_name)),
+      jsi::Value(static_cast<int>(resolved.date_style)),
+      jsi::Value(static_cast<int>(resolved.time_style)),
+    };
+    return builder.call(rt, static_cast<const jsi::Value *>(argv), static_cast<size_t>(19));
+  });
+  add("nativeSupportedTyped", 2, [](State &state, jsi::Runtime &rt, const jsi::Value *args, size_t count) -> jsi::Value {
+    if (count != 2 || !args[1].isBool()) throw jsi::JSError(rt, "Expected locales and lookup");
+    LocalesBuffer locales;
+    locales.extract(rt, args[0]);
+    Bytes bytes;
+    auto status = formatjs_datetime_supported_typed(state.registry.get(), locales.data, locales.len, args[1].getBool(), &bytes.value);
+    return state.decodeStrings(status, bytes);
   });
   extensions.getPropertyAsFunction(runtime, "IntlDateTimeFormat").call(runtime, bridge);
   return std::unique_ptr<DateTimeFormatInstallation>(new DateTimeFormatInstallation(std::move(state)));

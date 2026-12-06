@@ -423,3 +423,246 @@ fn abi_typed_create_and_packed_format_to_parts_match_json_abi() {
     assert!(err_handle.is_null());
     unsafe { formatjs_number_resolution_destroy(resolution) };
 }
+
+fn decode_packed_strings(buffer: NumberBytes) -> Vec<String> {
+    let bytes = unsafe {
+        if buffer.len == 0 {
+            &[]
+        } else {
+            slice::from_raw_parts(buffer.data, buffer.len)
+        }
+    };
+    let mut cursor = 0usize;
+    let count = u32::from_le_bytes(bytes[cursor..cursor + 4].try_into().unwrap()) as usize;
+    cursor += 4;
+    let mut out = Vec::with_capacity(count);
+    for _ in 0..count {
+        let len = u32::from_le_bytes(bytes[cursor..cursor + 4].try_into().unwrap()) as usize;
+        cursor += 4;
+        out.push(
+            std::str::from_utf8(&bytes[cursor..cursor + len])
+                .unwrap()
+                .to_owned(),
+        );
+        cursor += len;
+    }
+    unsafe { formatjs_number_bytes_free(buffer) };
+    out
+}
+
+fn decode_utf8(buffer: NumberBytes) -> String {
+    let text = unsafe {
+        if buffer.len == 0 {
+            String::new()
+        } else {
+            std::str::from_utf8(slice::from_raw_parts(buffer.data, buffer.len))
+                .unwrap()
+                .to_owned()
+        }
+    };
+    unsafe { formatjs_number_bytes_free(buffer) };
+    text
+}
+
+fn slice_str(s: NumberSlice) -> &'static str {
+    if s.len == 0 {
+        ""
+    } else {
+        unsafe { std::str::from_utf8(slice::from_raw_parts(s.data, s.len)).unwrap() }
+    }
+}
+
+#[test]
+fn typed_resolved_supported_and_range() {
+    let registry = Registry::new();
+    assert_eq!(registry.load(EN), 0);
+    let en = NumberSlice {
+        data: b"en-US".as_ptr(),
+        len: 5,
+    };
+    let requested = [
+        NumberSlice {
+            data: b"fr-FR".as_ptr(),
+            len: 5,
+        },
+        NumberSlice {
+            data: b"en-US".as_ptr(),
+            len: 5,
+        },
+    ];
+    let mut supported_buf = NumberBytes {
+        data: ptr::null_mut(),
+        len: 0,
+    };
+    assert_eq!(
+        unsafe {
+            formatjs_number_supported_typed(
+                registry.0,
+                requested.as_ptr(),
+                requested.len(),
+                false,
+                &mut supported_buf,
+            )
+        },
+        0
+    );
+    assert_eq!(
+        decode_packed_strings(supported_buf),
+        vec!["en-US".to_owned()]
+    );
+
+    let mut resolution = ptr::null_mut();
+    assert_eq!(
+        unsafe {
+            formatjs_number_resolve_typed(
+                registry.0,
+                &en,
+                1,
+                false,
+                ptr::null(),
+                0,
+                &mut resolution,
+            )
+        },
+        0
+    );
+    let mut opts = default_number_options();
+    opts.style = 2; // currency
+    opts.currency = NumberSlice {
+        data: b"USD".as_ptr(),
+        len: 3,
+    };
+    let mut raw = ptr::null_mut();
+    assert_eq!(
+        unsafe { formatjs_number_create_typed(resolution, &opts, &mut raw) },
+        0
+    );
+    unsafe { formatjs_number_resolution_destroy(resolution) };
+    let handle = Handle(raw);
+
+    let empty = || NumberSlice {
+        data: ptr::null(),
+        len: 0,
+    };
+    let mut resolved = NumberResolved {
+        locale: empty(),
+        numbering_system: empty(),
+        currency: empty(),
+        unit: empty(),
+        style: 0,
+        currency_display: 0,
+        currency_sign: 0,
+        unit_display: 0,
+        use_grouping: 0,
+        notation: 0,
+        compact_display: 0,
+        sign_display: 0,
+        rounding_mode: 0,
+        rounding_priority: 0,
+        trailing_zero_display: 0,
+        minimum_integer_digits: 0,
+        minimum_fraction_digits: -1,
+        maximum_fraction_digits: -1,
+        minimum_significant_digits: -1,
+        maximum_significant_digits: -1,
+        rounding_increment: 0,
+    };
+    assert_eq!(
+        unsafe { formatjs_number_resolved_typed(handle.0, &mut resolved) },
+        0
+    );
+    assert_eq!(slice_str(resolved.locale), "en-US");
+    assert_eq!(slice_str(resolved.numbering_system), "latn");
+    assert_eq!(slice_str(resolved.currency), "USD");
+    assert_eq!(slice_str(resolved.unit), "");
+    assert_eq!(resolved.style, 2); // currency
+    assert_eq!(resolved.minimum_integer_digits, 1);
+    assert_eq!(resolved.minimum_fraction_digits, 2);
+    assert_eq!(resolved.maximum_fraction_digits, 2);
+    assert_eq!(resolved.rounding_increment, 1);
+
+    let mut range_buf = NumberBytes {
+        data: ptr::null_mut(),
+        len: 0,
+    };
+    assert_eq!(
+        unsafe { formatjs_number_format_range_f64(handle.0, 3.0, 5.0, &mut range_buf) },
+        0
+    );
+    assert_eq!(decode_utf8(range_buf), "$3.00 – $5.00");
+
+    let mut nan_buf = NumberBytes {
+        data: ptr::null_mut(),
+        len: 0,
+    };
+    assert_eq!(
+        unsafe { formatjs_number_format_range_f64(handle.0, f64::NAN, 5.0, &mut nan_buf) },
+        1
+    );
+
+    let start = "100";
+    let end = "250";
+    let mut input_range_buf = NumberBytes {
+        data: ptr::null_mut(),
+        len: 0,
+    };
+    assert_eq!(
+        unsafe {
+            formatjs_number_format_range_input(
+                handle.0,
+                start.as_ptr(),
+                start.len(),
+                true,
+                false,
+                end.as_ptr(),
+                end.len(),
+                true,
+                false,
+                &mut input_range_buf,
+            )
+        },
+        0
+    );
+    assert_eq!(decode_utf8(input_range_buf), "$100.00 – $250.00");
+
+    let mut parts_buf = NumberBytes {
+        data: ptr::null_mut(),
+        len: 0,
+    };
+    assert_eq!(
+        unsafe { formatjs_number_format_range_to_parts_f64(handle.0, 3.0, 5.0, &mut parts_buf) },
+        0
+    );
+    let parts = decode_packed_parts(parts_buf);
+    let joined: String = parts.iter().map(|(_, value, _)| value.as_str()).collect();
+    assert_eq!(joined, "$3.00 – $5.00");
+    assert!(parts.iter().any(|(_, _, source)| *source == 1));
+    assert!(parts.iter().any(|(_, _, source)| *source == 2));
+
+    let mut input_parts_buf = NumberBytes {
+        data: ptr::null_mut(),
+        len: 0,
+    };
+    assert_eq!(
+        unsafe {
+            formatjs_number_format_range_to_parts_input(
+                handle.0,
+                start.as_ptr(),
+                start.len(),
+                true,
+                false,
+                end.as_ptr(),
+                end.len(),
+                true,
+                false,
+                &mut input_parts_buf,
+            )
+        },
+        0
+    );
+    let input_joined: String = decode_packed_parts(input_parts_buf)
+        .into_iter()
+        .map(|(_, value, _)| value)
+        .collect();
+    assert_eq!(input_joined, "$100.00 – $250.00");
+}

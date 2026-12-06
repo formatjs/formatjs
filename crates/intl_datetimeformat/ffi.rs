@@ -3,9 +3,10 @@ use crate::ffi_input::Value;
 use crate::{
     DateTimeFormat, Error, Runtime,
     calendar::{CalendarFields, CalendarProvider},
-    data::LocaleData,
+    data::{HourCycle, LocaleData},
     fields::{Components, FractionalDigits, NumericWidth, TextWidth, Width, ZoneWidth},
     instance::Construction,
+    matching::Style,
     pattern::Source,
     registry::{Resolution, ResolutionOptions},
     render::{Part, PartKind},
@@ -64,6 +65,14 @@ pub struct DateTimeSlice {
     pub data: *const u8,
     pub len: usize,
 }
+impl DateTimeSlice {
+    fn from_str(text: &str) -> Self {
+        Self {
+            data: text.as_ptr(),
+            len: text.len(),
+        }
+    }
+}
 #[repr(C)]
 #[derive(Clone, Copy)]
 pub struct DateTimeResolveOptions {
@@ -105,6 +114,23 @@ pub struct DateTimeComponents {
     pub fractional_second_digits: u8,
     /// 0 = unset, 1 = long, 2 = short, 3 = longOffset, 4 = shortOffset, 5 = longGeneric, 6 = shortGeneric
     pub time_zone_name: u8,
+}
+#[repr(C)]
+#[derive(Clone, Copy)]
+pub struct DateTimeResolved {
+    pub locale: DateTimeSlice,
+    pub calendar: DateTimeSlice,
+    pub numbering_system: DateTimeSlice,
+    pub time_zone: DateTimeSlice,
+    /// 0 = unset, 1 = h11, 2 = h12, 3 = h23, 4 = h24
+    pub hour_cycle: u8,
+    /// 0 = unset, 1 = false, 2 = true
+    pub hour12: u8,
+    pub components: DateTimeComponents,
+    /// 0 = unset, 1 = full, 2 = long, 3 = medium, 4 = short
+    pub date_style: u8,
+    /// 0 = unset, 1 = full, 2 = long, 3 = medium, 4 = short
+    pub time_style: u8,
 }
 #[repr(C)]
 #[derive(Clone, Copy)]
@@ -1511,6 +1537,163 @@ pub unsafe extern "C" fn formatjs_datetime_records_drain(records: *mut DateTimeR
     }
     guarded(|| {
         unsafe { (&mut *records).0.drain() };
+        Ok(())
+    })
+}
+
+fn encode_text_width(value: Option<TextWidth>) -> u8 {
+    match value {
+        None => 0,
+        Some(TextWidth::Narrow) => 1,
+        Some(TextWidth::Short) => 2,
+        Some(TextWidth::Long) => 3,
+    }
+}
+
+fn encode_numeric_width(value: Option<NumericWidth>) -> u8 {
+    match value {
+        None => 0,
+        Some(NumericWidth::TwoDigit) => 1,
+        Some(NumericWidth::Numeric) => 2,
+    }
+}
+
+fn encode_month_width(value: Option<Width>) -> u8 {
+    match value {
+        None => 0,
+        Some(Width::TwoDigit) => 1,
+        Some(Width::Numeric) => 2,
+        Some(Width::Narrow) => 3,
+        Some(Width::Short) => 4,
+        Some(Width::Long) => 5,
+    }
+}
+
+fn encode_zone_width(value: Option<ZoneWidth>) -> u8 {
+    match value {
+        None => 0,
+        Some(ZoneWidth::Long) => 1,
+        Some(ZoneWidth::Short) => 2,
+        Some(ZoneWidth::LongOffset) => 3,
+        Some(ZoneWidth::ShortOffset) => 4,
+        Some(ZoneWidth::LongGeneric) => 5,
+        Some(ZoneWidth::ShortGeneric) => 6,
+    }
+}
+
+fn encode_style(value: Option<Style>) -> u8 {
+    match value {
+        None => 0,
+        Some(Style::Full) => 1,
+        Some(Style::Long) => 2,
+        Some(Style::Medium) => 3,
+        Some(Style::Short) => 4,
+    }
+}
+
+fn encode_strings(values: &[String]) -> Vec<u8> {
+    let mut cap = 4;
+    for value in values {
+        cap += 4 + value.len();
+    }
+    let mut buf = Vec::with_capacity(cap);
+    buf.extend_from_slice(&(values.len() as u32).to_le_bytes());
+    for value in values {
+        buf.extend_from_slice(&(value.len() as u32).to_le_bytes());
+        buf.extend_from_slice(value.as_bytes());
+    }
+    buf
+}
+
+/// Zero-allocation typed `resolvedOptions()` borrowing strings from the live formatter.
+/// # Safety
+/// Handle live on its creating thread; out writable. Borrowed slices live while handle lives.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn formatjs_datetime_resolved_typed(
+    handle: *const DateTimeHandle,
+    out: *mut DateTimeResolved,
+) -> i32 {
+    if handle.is_null() || out.is_null() {
+        return 2;
+    }
+    guarded(|| {
+        let resolved = unsafe { (&*handle).0.resolved_options_ref() };
+        let hour_cycle = match resolved.hour_cycle {
+            None => 0,
+            Some(HourCycle::H11) => 1,
+            Some(HourCycle::H12) => 2,
+            Some(HourCycle::H23) => 3,
+            Some(HourCycle::H24) => 4,
+        };
+        let hour12 = match resolved.hour12 {
+            None => 0,
+            Some(false) => 1,
+            Some(true) => 2,
+        };
+        let c = resolved.components;
+        unsafe {
+            out.write(DateTimeResolved {
+                locale: DateTimeSlice::from_str(resolved.locale),
+                calendar: DateTimeSlice::from_str(resolved.calendar),
+                numbering_system: DateTimeSlice::from_str(resolved.numbering_system),
+                time_zone: DateTimeSlice::from_str(resolved.time_zone),
+                hour_cycle,
+                hour12,
+                components: DateTimeComponents {
+                    weekday: encode_text_width(c.weekday),
+                    era: encode_text_width(c.era),
+                    year: encode_numeric_width(c.year),
+                    month: encode_month_width(c.month),
+                    day: encode_numeric_width(c.day),
+                    day_period: encode_text_width(c.day_period),
+                    hour: encode_numeric_width(c.hour),
+                    minute: encode_numeric_width(c.minute),
+                    second: encode_numeric_width(c.second),
+                    fractional_second_digits: c.fractional_second_digits.map_or(0, u8::from),
+                    time_zone_name: encode_zone_width(c.time_zone_name),
+                },
+                date_style: encode_style(resolved.date_style),
+                time_style: encode_style(resolved.time_style),
+            });
+        }
+        Ok(())
+    })
+}
+
+/// Typed `supportedLocalesOf` returning packed UTF-8 strings without JSON.
+/// # Safety
+/// Registry live on its creating thread; locales readable for locales_len slices; out writable.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn formatjs_datetime_supported_typed(
+    registry: *const DateTimeRegistry,
+    locales: *const DateTimeSlice,
+    locales_len: usize,
+    lookup: bool,
+    out: *mut DateTimeBytes,
+) -> i32 {
+    if out.is_null() {
+        return 2;
+    }
+    unsafe {
+        out.write(DateTimeBytes::EMPTY);
+    }
+    if registry.is_null() {
+        return 2;
+    }
+    guarded(|| {
+        let requested = unsafe { read_locales(locales, locales_len)? };
+        let runtime = unsafe { &(*registry).0 };
+        let matcher = if lookup {
+            Some("lookup")
+        } else {
+            Some("best fit")
+        };
+        let supported = runtime
+            .supported_locales(&requested, matcher)
+            .map_err(status)?;
+        unsafe {
+            output(encode_strings(&supported), out);
+        }
         Ok(())
     })
 }

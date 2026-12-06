@@ -64,6 +64,34 @@
     first: number,
     second: number
   ) => object[] | number
+  nativeResolvedOptions: (
+    handle: object,
+    builder: (
+      locale: string,
+      calendar: string,
+      numberingSystem: string,
+      timeZone: string,
+      hourCycle: number,
+      hour12: number,
+      weekday: number,
+      era: number,
+      year: number,
+      month: number,
+      day: number,
+      dayPeriod: number,
+      hour: number,
+      minute: number,
+      second: number,
+      fractionalSecondDigits: number,
+      timeZoneName: number,
+      dateStyle: number,
+      timeStyle: number
+    ) => object
+  ) => object | number
+  nativeSupportedTyped: (
+    locales: string[] | undefined,
+    lookup: boolean
+  ) => string[] | number
 }) {
   'use strict'
   const {
@@ -75,7 +103,6 @@
     nativeHasZone,
     nativeLoadCalendar,
     nativeCalendar,
-    nativeSupported,
     nativeReleaseConstruction,
     nativeQuery,
     nativeFormatNumber,
@@ -87,13 +114,17 @@
     nativeFormatToPartsNumber,
     nativeFormatRangeNumbers,
     nativeFormatRangeToPartsNumbers,
+    nativeResolvedOptions,
+    nativeSupportedTyped,
   } = native
   const apply = Reflect.apply,
     create = Object.create,
     define = Object.defineProperty,
+    setPrototypeOf = Object.setPrototypeOf,
     descriptor = Object.getOwnPropertyDescriptor,
     assign = Object.assign,
     object = Object,
+    objectPrototype = Object.prototype,
     string = String,
     bigInt = BigInt,
     symbolFor = Symbol.for,
@@ -227,12 +258,6 @@
   }
   function quote(value: string): string {
     return stringify(value)!
-  }
-  function tags(values: string[]): string {
-    let result = '['
-    for (let index = 0; index < values.length; index++)
-      result += (index ? ',' : '') + quote(values[index])
-    return result + ']'
   }
   function record(value: any, keys: readonly string[]): string {
     let result = '{',
@@ -1026,11 +1051,129 @@
   // ECMA-402 §11.3 Ordinary prototype inherits Object.prototype and has no instance slots.
   // https://tc39.es/ecma402/#sec-properties-of-intl-datetimeformat-prototype-object
   const prototype = DateTimeFormat.prototype
+  const RESOLVED_HOUR_CYCLE = [undefined, 'h11', 'h12', 'h23', 'h24'] as const
+  const RESOLVED_TEXT_WIDTH = [undefined, 'narrow', 'short', 'long'] as const
+  const RESOLVED_NUMERIC_WIDTH = [undefined, '2-digit', 'numeric'] as const
+  const RESOLVED_MONTH_WIDTH = [
+    undefined,
+    '2-digit',
+    'numeric',
+    'narrow',
+    'short',
+    'long',
+  ] as const
+  const RESOLVED_ZONE_WIDTH = [
+    undefined,
+    'long',
+    'short',
+    'longOffset',
+    'shortOffset',
+    'longGeneric',
+    'shortGeneric',
+  ] as const
+  const RESOLVED_STYLE = [undefined, 'full', 'long', 'medium', 'short'] as const
+  function buildResolved(
+    locale: string,
+    calendar: string,
+    numberingSystem: string,
+    timeZone: string,
+    hourCycle: number,
+    hour12: number,
+    weekday: number,
+    era: number,
+    year: number,
+    month: number,
+    day: number,
+    dayPeriod: number,
+    hour: number,
+    minute: number,
+    second: number,
+    fractionalSecondDigits: number,
+    timeZoneName: number,
+    dateStyle: number,
+    timeStyle: number
+  ): object {
+    if (
+      dateStyle === 0 &&
+      timeStyle === 0 &&
+      hourCycle === 0 &&
+      hour12 === 0 &&
+      weekday === 0 &&
+      era === 0 &&
+      year > 0 &&
+      month > 0 &&
+      day > 0 &&
+      dayPeriod === 0 &&
+      hour === 0 &&
+      minute === 0 &&
+      second === 0 &&
+      fractionalSecondDigits === 0 &&
+      timeZoneName === 0
+    ) {
+      return {
+        locale,
+        calendar,
+        numberingSystem,
+        timeZone,
+        year: RESOLVED_NUMERIC_WIDTH[year],
+        month: RESOLVED_MONTH_WIDTH[month],
+        day: RESOLVED_NUMERIC_WIDTH[day],
+      }
+    }
+    if (dateStyle > 0 && timeStyle === 0 && hourCycle === 0 && hour12 === 0) {
+      return {
+        locale,
+        calendar,
+        numberingSystem,
+        timeZone,
+        dateStyle: RESOLVED_STYLE[dateStyle],
+      }
+    }
+    if (dateStyle > 0 && timeStyle > 0 && hourCycle > 0 && hour12 > 0) {
+      return {
+        locale,
+        calendar,
+        numberingSystem,
+        timeZone,
+        hourCycle: RESOLVED_HOUR_CYCLE[hourCycle],
+        hour12: hour12 === 2,
+        dateStyle: RESOLVED_STYLE[dateStyle],
+        timeStyle: RESOLVED_STYLE[timeStyle],
+      }
+    }
+    // Use a null-prototype object while assigning so Object.prototype setters
+    // cannot fire, then attach Object.prototype once at the end.
+    const result: Record<string, unknown> = create(null)
+    result.locale = locale
+    result.calendar = calendar
+    result.numberingSystem = numberingSystem
+    result.timeZone = timeZone
+    if (hourCycle > 0) result.hourCycle = RESOLVED_HOUR_CYCLE[hourCycle]
+    if (hour12 > 0) result.hour12 = hour12 === 2
+    if (weekday > 0) result.weekday = RESOLVED_TEXT_WIDTH[weekday]
+    if (era > 0) result.era = RESOLVED_TEXT_WIDTH[era]
+    if (year > 0) result.year = RESOLVED_NUMERIC_WIDTH[year]
+    if (month > 0) result.month = RESOLVED_MONTH_WIDTH[month]
+    if (day > 0) result.day = RESOLVED_NUMERIC_WIDTH[day]
+    if (dayPeriod > 0) result.dayPeriod = RESOLVED_TEXT_WIDTH[dayPeriod]
+    if (hour > 0) result.hour = RESOLVED_NUMERIC_WIDTH[hour]
+    if (minute > 0) result.minute = RESOLVED_NUMERIC_WIDTH[minute]
+    if (second > 0) result.second = RESOLVED_NUMERIC_WIDTH[second]
+    if (fractionalSecondDigits > 0)
+      result.fractionalSecondDigits = fractionalSecondDigits
+    if (timeZoneName > 0)
+      result.timeZoneName = RESOLVED_ZONE_WIDTH[timeZoneName]
+    if (dateStyle > 0) result.dateStyle = RESOLVED_STYLE[dateStyle]
+    if (timeStyle > 0) result.timeStyle = RESOLVED_STYLE[timeStyle]
+    return setPrototypeOf(result, objectPrototype)
+  }
   const methods = {
     // ECMA-402 §11.3.2.
     // https://tc39.es/ecma402/#sec-intl.datetimeformat.prototype.resolvedoptions
     resolvedOptions(this: unknown): object {
-      return decoded(nativeQuery(unwrap(this).handle, '{"op":"resolved"}'))
+      const result = nativeResolvedOptions(unwrap(this).handle, buildResolved)
+      if (typeof result === 'number') checked(result)
+      return result as object
     },
     // ECMA-402 §11.3.6.
     // https://tc39.es/ecma402/#sec-Intl.DateTimeFormat.prototype.formatToParts
@@ -1054,23 +1197,19 @@
     // ECMA-402 §11.2.2: canonicalize before reading FilterLocales options.
     // https://tc39.es/ecma402/#sec-intl.datetimeformat.supportedlocalesof
     supportedLocalesOf(locales: unknown, optionsInput?: unknown): string[] {
-      const requested = tags(apply(canonicalize, intl, [locales]) as string[])
-      const values = create(null)
-      values.localeMatcher = option(
-        options(optionsInput),
-        'localeMatcher',
-        ['lookup', 'best fit'],
-        'best fit'
-      )
-      return decoded(
-        nativeSupported(
-          '{"locales":' +
-            requested +
-            ',"options":' +
-            record(values, ['localeMatcher']) +
-            '}'
-        )
-      )
+      const requested = apply(canonicalize, intl, [locales]) as string[]
+      const matcher =
+        optionsInput === undefined
+          ? 'best fit'
+          : option(
+              options(optionsInput),
+              'localeMatcher',
+              ['lookup', 'best fit'],
+              'best fit'
+            )
+      const result = nativeSupportedTyped(requested, matcher === 'lookup')
+      if (typeof result === 'number') checked(result)
+      return result as string[]
     },
     __addLocaleData(...packs: unknown[]): void {
       load(0, packs)

@@ -47,6 +47,64 @@
     bigint: boolean,
     string: boolean
   ) => object[] | number
+  nativeResolvedOptions: (
+    handle: object,
+    builder: (
+      locale: string,
+      numberingSystem: string,
+      style: number,
+      currency: string | undefined,
+      currencyDisplay: number,
+      currencySign: number,
+      unit: string | undefined,
+      unitDisplay: number,
+      minInt: number,
+      minFrac: number,
+      maxFrac: number,
+      minSig: number,
+      maxSig: number,
+      useGrouping: number,
+      notation: number,
+      compactDisplay: number,
+      signDisplay: number,
+      roundingIncrement: number,
+      roundingMode: number,
+      roundingPriority: number,
+      trailingZeroDisplay: number
+    ) => object
+  ) => object | number
+  nativeSupportedTyped: (
+    locales: string | string[],
+    lookup: boolean
+  ) => string[] | number
+  nativeFormatRangeNumber: (
+    handle: object,
+    start: number,
+    end: number
+  ) => string | number
+  nativeFormatRangeInput: (
+    handle: object,
+    startText: string,
+    startBigint: boolean,
+    startString: boolean,
+    endText: string,
+    endBigint: boolean,
+    endString: boolean
+  ) => string | number
+  nativeFormatRangeToPartsNumber: (
+    handle: object,
+    start: number,
+    end: number
+  ) => object[] | number
+  nativeFormatRangeToPartsInput: (
+    handle: object,
+    startText: string,
+    startBigint: boolean,
+    startString: boolean,
+    endText: string,
+    endBigint: boolean,
+    endString: boolean
+  ) => object[] | number
 }) {
   'use strict'
   const {
@@ -54,7 +112,6 @@
     nativeLoad,
     nativeUnits,
     nativeInfo,
-    nativeSupported,
     nativeQuery,
     nativeFormatNumber,
     nativeCreateDefault,
@@ -62,10 +119,17 @@
     nativeCreateTyped,
     nativeFormatToPartsNumber,
     nativeFormatToPartsInput,
+    nativeResolvedOptions,
+    nativeSupportedTyped,
+    nativeFormatRangeNumber,
+    nativeFormatRangeInput,
+    nativeFormatRangeToPartsNumber,
+    nativeFormatRangeToPartsInput,
   } = native
   const apply = Reflect.apply
   const create = Object.create
   const define = Object.defineProperty
+  const setPrototypeOf = Object.setPrototypeOf
   const object = Object
   const objectPrototype = Object.prototype
   const own = Object.prototype.hasOwnProperty
@@ -732,31 +796,229 @@
       )
     )
   }
+  const RESOLVED_STYLE = ['decimal', 'percent', 'currency', 'unit'] as const
+  const RESOLVED_CURRENCY_DISPLAY = [
+    undefined,
+    'symbol',
+    'code',
+    'narrowSymbol',
+    'name',
+  ] as const
+  const RESOLVED_CURRENCY_SIGN = [undefined, 'standard', 'accounting'] as const
+  const RESOLVED_UNIT_DISPLAY = [undefined, 'short', 'narrow', 'long'] as const
+  const RESOLVED_USE_GROUPING = ['auto', 'always', 'min2', false] as const
+  const RESOLVED_NOTATION = [
+    'standard',
+    'scientific',
+    'engineering',
+    'compact',
+  ] as const
+  const RESOLVED_COMPACT_DISPLAY = [undefined, 'short', 'long'] as const
+  const RESOLVED_SIGN_DISPLAY = [
+    'auto',
+    'never',
+    'always',
+    'exceptZero',
+    'negative',
+  ] as const
+  const RESOLVED_ROUNDING_MODE = [
+    'halfExpand',
+    'ceil',
+    'floor',
+    'expand',
+    'trunc',
+    'halfCeil',
+    'halfFloor',
+    'halfTrunc',
+    'halfEven',
+  ] as const
+  const RESOLVED_ROUNDING_PRIORITY = [
+    'auto',
+    'morePrecision',
+    'lessPrecision',
+  ] as const
+  const RESOLVED_TRAILING_ZERO = [
+    'auto',
+    'stripIfInteger',
+    'stripToMinimum',
+  ] as const
+  function buildResolved(
+    locale: string,
+    numberingSystem: string,
+    style: number,
+    currency: string | undefined,
+    currencyDisplay: number,
+    currencySign: number,
+    unit: string | undefined,
+    unitDisplay: number,
+    minInt: number,
+    minFrac: number,
+    maxFrac: number,
+    minSig: number,
+    maxSig: number,
+    useGrouping: number,
+    notation: number,
+    compactDisplay: number,
+    signDisplay: number,
+    roundingIncrement: number,
+    roundingMode: number,
+    roundingPriority: number,
+    trailingZeroDisplay: number
+  ): object {
+    if (
+      minFrac >= 0 &&
+      maxFrac >= 0 &&
+      minSig < 0 &&
+      maxSig < 0 &&
+      compactDisplay === 0
+    ) {
+      if (style === 0 || style === 1) {
+        return {
+          locale,
+          numberingSystem,
+          style: RESOLVED_STYLE[style],
+          minimumIntegerDigits: minInt,
+          minimumFractionDigits: minFrac,
+          maximumFractionDigits: maxFrac,
+          useGrouping: RESOLVED_USE_GROUPING[useGrouping],
+          notation: RESOLVED_NOTATION[notation],
+          signDisplay: RESOLVED_SIGN_DISPLAY[signDisplay],
+          roundingIncrement,
+          roundingMode: RESOLVED_ROUNDING_MODE[roundingMode],
+          roundingPriority: RESOLVED_ROUNDING_PRIORITY[roundingPriority],
+          trailingZeroDisplay: RESOLVED_TRAILING_ZERO[trailingZeroDisplay],
+        }
+      }
+      if (style === 3 && unit !== undefined && unitDisplay > 0) {
+        return {
+          locale,
+          numberingSystem,
+          style: 'unit',
+          unit,
+          unitDisplay: RESOLVED_UNIT_DISPLAY[unitDisplay],
+          minimumIntegerDigits: minInt,
+          minimumFractionDigits: minFrac,
+          maximumFractionDigits: maxFrac,
+          useGrouping: RESOLVED_USE_GROUPING[useGrouping],
+          notation: RESOLVED_NOTATION[notation],
+          signDisplay: RESOLVED_SIGN_DISPLAY[signDisplay],
+          roundingIncrement,
+          roundingMode: RESOLVED_ROUNDING_MODE[roundingMode],
+          roundingPriority: RESOLVED_ROUNDING_PRIORITY[roundingPriority],
+          trailingZeroDisplay: RESOLVED_TRAILING_ZERO[trailingZeroDisplay],
+        }
+      }
+      if (
+        style === 2 &&
+        currency !== undefined &&
+        currencyDisplay > 0 &&
+        currencySign > 0
+      ) {
+        return {
+          locale,
+          numberingSystem,
+          style: 'currency',
+          currency,
+          currencyDisplay: RESOLVED_CURRENCY_DISPLAY[currencyDisplay],
+          currencySign: RESOLVED_CURRENCY_SIGN[currencySign],
+          minimumIntegerDigits: minInt,
+          minimumFractionDigits: minFrac,
+          maximumFractionDigits: maxFrac,
+          useGrouping: RESOLVED_USE_GROUPING[useGrouping],
+          notation: RESOLVED_NOTATION[notation],
+          signDisplay: RESOLVED_SIGN_DISPLAY[signDisplay],
+          roundingIncrement,
+          roundingMode: RESOLVED_ROUNDING_MODE[roundingMode],
+          roundingPriority: RESOLVED_ROUNDING_PRIORITY[roundingPriority],
+          trailingZeroDisplay: RESOLVED_TRAILING_ZERO[trailingZeroDisplay],
+        }
+      }
+    }
+    // Use a null-prototype object while assigning so Object.prototype setters
+    // cannot fire, then attach Object.prototype once at the end.
+    const result: Record<string, unknown> = create(null)
+    result.locale = locale
+    result.numberingSystem = numberingSystem
+    result.style = RESOLVED_STYLE[style]
+    if (currency !== undefined) result.currency = currency
+    if (currencyDisplay > 0)
+      result.currencyDisplay = RESOLVED_CURRENCY_DISPLAY[currencyDisplay]
+    if (currencySign > 0)
+      result.currencySign = RESOLVED_CURRENCY_SIGN[currencySign]
+    if (unit !== undefined) result.unit = unit
+    if (unitDisplay > 0) result.unitDisplay = RESOLVED_UNIT_DISPLAY[unitDisplay]
+    result.minimumIntegerDigits = minInt
+    if (minFrac >= 0) result.minimumFractionDigits = minFrac
+    if (maxFrac >= 0) result.maximumFractionDigits = maxFrac
+    if (minSig >= 0) result.minimumSignificantDigits = minSig
+    if (maxSig >= 0) result.maximumSignificantDigits = maxSig
+    result.useGrouping = RESOLVED_USE_GROUPING[useGrouping]
+    result.notation = RESOLVED_NOTATION[notation]
+    if (compactDisplay > 0)
+      result.compactDisplay = RESOLVED_COMPACT_DISPLAY[compactDisplay]
+    result.signDisplay = RESOLVED_SIGN_DISPLAY[signDisplay]
+    result.roundingIncrement = roundingIncrement
+    result.roundingMode = RESOLVED_ROUNDING_MODE[roundingMode]
+    result.roundingPriority = RESOLVED_ROUNDING_PRIORITY[roundingPriority]
+    result.trailingZeroDisplay = RESOLVED_TRAILING_ZERO[trailingZeroDisplay]
+    return setPrototypeOf(result, objectPrototype)
+  }
+  const RANGE_SOURCES = [undefined, 'shared', 'startRange', 'endRange'] as const
+  function buildRangeParts(flat: unknown[]): object[] {
+    const count = (flat.length / 3) | 0
+    const out = new Array(count)
+    for (let i = 0, j = 0; i < count; i++, j += 3) {
+      const type = flat[j] as string
+      const value = flat[j + 1] as string
+      const sourceId = flat[j + 2] as number
+      out[i] =
+        sourceId === 0
+          ? {type, value}
+          : {type, value, source: RANGE_SOURCES[sourceId]}
+    }
+    return out
+  }
   function range(
     receiver: unknown,
     start: unknown,
     end: unknown,
-    method: string
+    parts: boolean
   ): any {
     // ECMA-402 §§16.3.4–5 steps 3–5 coerce both endpoints before checking NaN.
     // https://tc39.es/ecma402/#sec-intl.numberformat.prototype.formatrange
     const handle = state(receiver).handle
     if (start === undefined || end === undefined)
       throw new BadReceiver('Range endpoints must be defined')
+    if (typeof start === 'number' && typeof end === 'number') {
+      const result = parts
+        ? nativeFormatRangeToPartsNumber(handle, start, end)
+        : nativeFormatRangeNumber(handle, start, end)
+      if (typeof result === 'number') decoded(result)
+      return parts ? buildRangeParts(result as unknown[]) : result
+    }
     const first = mathematical(start),
       last = mathematical(end)
-    return decoded(
-      nativeQuery(
-        handle,
-        '{"method":' +
-          quote(method) +
-          ',"start":' +
-          numeric(first) +
-          ',"end":' +
-          numeric(last) +
-          '}'
-      )
-    )
+    const result = parts
+      ? nativeFormatRangeToPartsInput(
+          handle,
+          first.text,
+          first.bigint,
+          first.string,
+          last.text,
+          last.bigint,
+          last.string
+        )
+      : nativeFormatRangeInput(
+          handle,
+          first.text,
+          first.bigint,
+          first.string,
+          last.text,
+          last.bigint,
+          last.string
+        )
+    if (typeof result === 'number') decoded(result)
+    return parts ? buildRangeParts(result as unknown[]) : result
   }
   const methods = {
     // ECMA-402 §16.2.2 canonicalizes locales before reading the matcher.
@@ -765,22 +1027,19 @@
       locales: unknown,
       optionsInput: unknown = undefined
     ): string[] {
-      const requested = tags(apply(canonicalize, intl, [locales]) as string[])
-      const matcher = option(
-        options(optionsInput),
-        'localeMatcher',
-        ['lookup', 'best fit'],
-        'best fit'
-      )
-      return decoded(
-        nativeSupported(
-          '{"locales":' +
-            requested +
-            ',"lookup":' +
-            (matcher === 'lookup') +
-            '}'
-        )
-      )
+      const requested = apply(canonicalize, intl, [locales]) as string[]
+      const matcher =
+        optionsInput === undefined
+          ? 'best fit'
+          : option(
+              options(optionsInput),
+              'localeMatcher',
+              ['lookup', 'best fit'],
+              'best fit'
+            )
+      const result = nativeSupportedTyped(requested, matcher === 'lookup')
+      if (typeof result === 'number') decoded(result)
+      return result as string[]
     },
     // ECMA-402 §16.3.6 checks the receiver before coercion.
     // https://tc39.es/ecma402/#sec-intl.numberformat.prototype.formattoparts
@@ -804,49 +1063,19 @@
     // ECMA-402 §16.3.4 delegates receiver validation and endpoint coercion.
     // https://tc39.es/ecma402/#sec-intl.numberformat.prototype.formatrange
     formatRange(this: unknown, start: unknown, end: unknown): string {
-      return range(this, start, end, 'formatRange')
+      return range(this, start, end, false)
     },
     // ECMA-402 §16.3.5 uses the same checks and returns source-tagged parts.
     // https://tc39.es/ecma402/#sec-intl.numberformat.prototype.formatrangetoparts
     formatRangeToParts(this: unknown, start: unknown, end: unknown): object[] {
-      return range(this, start, end, 'formatRangeToParts')
+      return range(this, start, end, true)
     },
     // ECMA-402 §16.3.2 defines active slots in table order on a fresh object.
     // https://tc39.es/ecma402/#sec-intl.numberformat.prototype.resolvedoptions
     resolvedOptions(this: unknown): object {
-      const values = decoded(
-        nativeQuery(unwrap(this).handle, '{"method":"resolvedOptions"}')
-      )
-      const result = create(objectPrototype)
-      const names = [
-        'locale',
-        'numberingSystem',
-        'style',
-        'currency',
-        'currencyDisplay',
-        'currencySign',
-        'unit',
-        'unitDisplay',
-        'minimumIntegerDigits',
-        'minimumFractionDigits',
-        'maximumFractionDigits',
-        'minimumSignificantDigits',
-        'maximumSignificantDigits',
-        'useGrouping',
-        'notation',
-        'compactDisplay',
-        'signDisplay',
-        'roundingIncrement',
-        'roundingMode',
-        'roundingPriority',
-        'trailingZeroDisplay',
-      ]
-      for (let index = 0; index < names.length; index++) {
-        const name = names[index]
-        if (apply(own, values, [name]))
-          property(result, name, values[name], true)
-      }
-      return result
+      const result = nativeResolvedOptions(unwrap(this).handle, buildResolved)
+      if (typeof result === 'number') decoded(result)
+      return result as object
     },
     // ECMA-402 §16.3.3 validates the receiver and caches the bound formatter.
     // https://tc39.es/ecma402/#sec-intl.numberformat.prototype.format
