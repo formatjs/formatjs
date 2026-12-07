@@ -22,11 +22,9 @@ cc_library(
 generate_src_file(
     name = "data",
     src = "data_generated.rs",
-    args = ["--matching=$(rootpath //packages/intl-localematcher:language_matching_source)"],
     data = [
         "//:node_modules/@formatjs_generated/cldr.core",
         "//:node_modules/@formatjs_generated/cldr.locale",
-        "//packages/intl-localematcher:language_matching_source",
     ],
     tool = "//crates/intl_locale/scripts:data",
 )

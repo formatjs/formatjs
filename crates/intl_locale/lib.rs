@@ -263,9 +263,55 @@ impl fmt::Display for Locale {
     }
 }
 
-fn lookup<'a, T>(table: &'a [(&str, T)], key: &str) -> Option<&'a T> {
-    let index = table.binary_search_by_key(&key, |entry| entry.0).ok()?;
-    Some(&table[index].1)
+fn lookup(table: &PackedStrMap, key: &str) -> Option<&'static str> {
+    let entries = table.entries;
+    let count = entries.len().checked_sub(1)?;
+    let bytes = table.bytes;
+    let mut lo = 0usize;
+    let mut hi = count;
+    while lo < hi {
+        let mid = lo + (hi - lo) / 2;
+        let entry = entries[mid];
+        let start = (entry & 0x03FF_FFFF) as usize;
+        let key_len = (entry >> 26) as usize;
+        let candidate = &bytes[start..start + key_len];
+        match candidate.cmp(key) {
+            std::cmp::Ordering::Less => lo = mid + 1,
+            std::cmp::Ordering::Greater => hi = mid,
+            std::cmp::Ordering::Equal => {
+                let end = (entries[mid + 1] & 0x03FF_FFFF) as usize;
+                return Some(&bytes[start + key_len..end]);
+            }
+        }
+    }
+    None
+}
+
+fn lookup_week(table: &PackedWeekData, key: &str) -> Option<(u8, &'static [u8])> {
+    let entries = table.entries;
+    let count = entries.len().checked_sub(1)?;
+    let bytes = table.bytes;
+    let key_bytes = key.as_bytes();
+    let mut lo = 0usize;
+    let mut hi = count;
+    while lo < hi {
+        let mid = lo + (hi - lo) / 2;
+        let entry = entries[mid];
+        let start = (entry & 0x03FF_FFFF) as usize;
+        let key_len = (entry >> 26) as usize;
+        let candidate = &bytes[start..start + key_len];
+        match candidate.cmp(key_bytes) {
+            std::cmp::Ordering::Less => lo = mid + 1,
+            std::cmp::Ordering::Greater => hi = mid,
+            std::cmp::Ordering::Equal => {
+                let end = (entries[mid + 1] & 0x03FF_FFFF) as usize;
+                let first_day = bytes[start + key_len];
+                let weekend = &bytes[start + key_len + 1..end];
+                return Some((first_day, weekend));
+            }
+        }
+    }
+    None
 }
 
 fn lookup_likely(
@@ -292,14 +338,14 @@ fn lookup_likely(
         len += rb.len();
     }
     let key = std::str::from_utf8(&buf[..len]).expect("ASCII subtags");
-    lookup(LIKELY_SUBTAGS, key).copied()
+    lookup(&LIKELY_SUBTAGS, key)
 }
 
-fn lookup_lang_region<'a, T>(
-    table: &'a [(&str, T)],
+fn lookup_lang_region(
+    table: &PackedStrMap,
     language: TinyAsciiStr<8>,
     region: TinyAsciiStr<3>,
-) -> Option<&'a T> {
+) -> Option<&'static str> {
     let mut buf = [0u8; 12];
     let lb = language.as_bytes();
     let rb = region.as_bytes();
@@ -895,12 +941,12 @@ impl Locale {
         // CalendarsOfLocale steps 2–6 select the preferred region's data.
         // https://tc39.es/ecma402/#sec-calendarsoflocale
         for candidate in region_override.iter().chain(std::iter::once(&region)) {
-            if let Some(values) = lookup_lang_region(CALENDARS, self.lsr.language, *candidate)
-                .or_else(|| lookup(CALENDARS, candidate.as_str()))
+            if let Some(values) = lookup_lang_region(&CALENDARS, self.lsr.language, *candidate)
+                .or_else(|| lookup(&CALENDARS, candidate.as_str()))
             {
                 // Steps 7–11 canonicalize, filter and deduplicate in preference order.
-                let mut result = Vec::with_capacity(values.len());
-                for &value in *values {
+                let mut result = Vec::new();
+                for value in values.split('\0').filter(|v| !v.is_empty()) {
                     let value = if value == "gregorian" {
                         "gregory"
                     } else {
@@ -934,7 +980,7 @@ impl Locale {
         vec!["gregory".to_owned()]
     }
 
-    pub(crate) fn hour_cycles_slice(&self) -> Result<&str, &'static [&'static str]> {
+    pub(crate) fn hour_cycles_packed(&self) -> Result<&str, &'static str> {
         if let Some(value) = self.keyword("hc") {
             return Ok(value);
         }
@@ -942,19 +988,23 @@ impl Locale {
         // HourCyclesOfLocale 2–7 uses the same region preference/data order.
         // https://tc39.es/ecma402/#sec-hourcyclesoflocale
         for candidate in region_override.iter().chain(std::iter::once(&region)) {
-            if let Some(values) = lookup_lang_region(HOUR_CYCLES, self.lsr.language, *candidate)
-                .or_else(|| lookup(HOUR_CYCLES, candidate.as_str()))
+            if let Some(values) = lookup_lang_region(&HOUR_CYCLES, self.lsr.language, *candidate)
+                .or_else(|| lookup(&HOUR_CYCLES, candidate.as_str()))
             {
                 return Err(values);
             }
         }
-        Err(&["h23"])
+        Err("h23")
     }
 
     pub fn hour_cycles(&self) -> Vec<String> {
-        match self.hour_cycles_slice() {
+        match self.hour_cycles_packed() {
             Ok(value) => vec![value.to_owned()],
-            Err(values) => values.iter().map(|value| (*value).to_owned()).collect(),
+            Err(values) => values
+                .split('\0')
+                .filter(|v| !v.is_empty())
+                .map(str::to_owned)
+                .collect(),
         }
     }
 
@@ -981,8 +1031,8 @@ impl Locale {
     pub fn cldr_default_numbering_system(&self) -> Option<&'static str> {
         let mut candidate = self.base_name_str();
         loop {
-            if let Some(values) = lookup(NUMBERING_SYSTEMS, candidate) {
-                return values.first().copied();
+            if let Some(values) = lookup(&NUMBERING_SYSTEMS, candidate) {
+                return values.split('\0').next().filter(|v| !v.is_empty());
             }
             let end = candidate.rfind('-')?;
             candidate = &candidate[..end];
@@ -1013,7 +1063,7 @@ impl Locale {
             .collect()
     }
 
-    pub(crate) fn time_zones_raw(&self) -> Option<&'static [&'static str]> {
+    pub(crate) fn time_zones_packed(&self) -> Option<&'static str> {
         // TimeZonesOfLocale 1–4: only an explicit region supplies time zones.
         // https://tc39.es/ecma402/#sec-timezonesoflocale
         let region = self.lsr.region?;
@@ -1023,15 +1073,17 @@ impl Locale {
             *dst = src.to_ascii_lowercase();
         }
         let lower = std::str::from_utf8(&buf[..rb.len()]).expect("ASCII region");
-        Some(lookup(TIME_ZONES, lower).copied().unwrap_or(&[]))
+        Some(lookup(&TIME_ZONES, lower).unwrap_or(""))
     }
 
     pub fn time_zones(&self) -> Option<Vec<String>> {
-        let raw = self.time_zones_raw()?;
-        let mut values: Vec<_> = raw.iter().map(|value| (*value).to_owned()).collect();
-        values.sort();
-        values.dedup();
-        Some(values)
+        let raw = self.time_zones_packed()?;
+        Some(
+            raw.split('\0')
+                .filter(|v| !v.is_empty())
+                .map(str::to_owned)
+                .collect(),
+        )
     }
 
     pub(crate) fn text_direction(&self) -> Option<&'static str> {
@@ -1044,8 +1096,7 @@ impl Locale {
             .or_else(|| Self::maximized_lsr(self.lsr).script);
         script
             .as_deref()
-            .and_then(|script| lookup(SCRIPT_DIRECTIONS, script))
-            .copied()
+            .and_then(|script| lookup(&SCRIPT_DIRECTIONS, script))
     }
 
     pub fn text_info(&self) -> TextInfo {
@@ -1059,12 +1110,12 @@ impl Locale {
         // WeekInfoOfLocale 1–9: available override, region, world, then fw.
         // https://tc39.es/ecma402/#sec-weekinfooflocale
         let fallback = (1u8, &[6u8, 7u8][..]);
-        let (first_day, weekend) = *region_override
+        let (first_day, weekend) = region_override
             .as_deref()
-            .and_then(|region| lookup(WEEK_DATA, region))
-            .or_else(|| lookup(WEEK_DATA, region.as_str()))
-            .or_else(|| lookup(WEEK_DATA, "001"))
-            .unwrap_or(&fallback);
+            .and_then(|region| lookup_week(&WEEK_DATA, region))
+            .or_else(|| lookup_week(&WEEK_DATA, region.as_str()))
+            .or_else(|| lookup_week(&WEEK_DATA, "001"))
+            .unwrap_or(fallback);
         // ECMA-402 §15.5.16 uses one-based weekdays, Monday first.
         // https://tc39.es/ecma402/#sec-weekdayuvaluetonumber
         let day = self.keyword("fw").and_then(|value| match value {

@@ -14,11 +14,12 @@ path = "lib.rs"
 
 [features]
 ffi = ["dep:serde_json"]
-compiled_calendars = []
+compiled_calendars = ["dep:miniz_oxide"]
 compiled_data = ["compiled_calendars", "compiled_time_zones"]
 compiled_time_zones = []
 
 [dependencies]
+miniz_oxide = { workspace = true, optional = true }
 serde_json = { workspace = true, optional = true }
 formatjs_intl_datetimeformat_calendars = { path = "../intl_datetimeformat_calendars", version = "1.0.5", default-features = false }
 

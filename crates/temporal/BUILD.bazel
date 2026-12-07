@@ -244,7 +244,10 @@ rust_library(
     edition = "2024",
     rustc_env = {"FORMATJS_TEMPORAL_CALENDARS": "$(execpath :calendar_data)"},
     visibility = ["//visibility:public"],
-    deps = ["//crates/intl_datetimeformat_calendars:calendar_core"],  # keep
+    deps = [
+        "//crates/intl_datetimeformat_calendars:calendar_core",
+        "@crates//:miniz_oxide",
+    ],  # keep
 )
 
 rust_library(
@@ -291,7 +294,10 @@ rust_library(
         "FORMATJS_TEMPORAL_TIME_ZONES": "$(execpath :time_zones_data)",
     },
     visibility = ["//visibility:public"],
-    deps = ["//crates/intl_datetimeformat_calendars:calendar_core"],  # keep
+    deps = [
+        "//crates/intl_datetimeformat_calendars:calendar_core",
+        "@crates//:miniz_oxide",
+    ],  # keep
 )
 
 formatjs_rust_test(
@@ -349,6 +355,7 @@ rust_library(
     visibility = ["//visibility:public"],
     deps = [
         "//crates/intl_datetimeformat_calendars:calendar_core",
+        "@crates//:miniz_oxide",
         "@crates//:serde_json",
     ],  # keep
 )

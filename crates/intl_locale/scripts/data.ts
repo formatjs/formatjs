@@ -1,6 +1,5 @@
 import {mkdirSync, writeFileSync} from 'node:fs'
-import {dirname, resolve} from 'node:path'
-import {pathToFileURL} from 'node:url'
+import {dirname} from 'node:path'
 import minimist from 'minimist'
 import {calendars} from '@formatjs_generated/cldr.locale/calendars.js'
 import {hourCycles} from '@formatjs_generated/cldr.locale/hour-cycles.js'
@@ -9,84 +8,121 @@ import {timezones} from '@formatjs_generated/cldr.locale/timezones.js'
 import {weekData} from '@formatjs_generated/cldr.locale/week-data.js'
 import {scriptDirections} from '@formatjs_generated/cldr.locale/script-directions.js'
 import {likelySubtags} from '@formatjs_generated/cldr.core/likelySubtags.js'
-import {regions} from '@formatjs_generated/cldr.core/regions.js'
 
 interface Args extends minimist.ParsedArgs {
   out: string
-  matching: string
 }
 
-function listTable(name: string, data: Record<string, readonly string[]>) {
-  return `pub static ${name}: &[(&str, &[&str])] = &[\n${Object.keys(data)
-    .sort()
-    .map(
-      key =>
-        `(${JSON.stringify(key)}, &[${data[key].map(value => JSON.stringify(value)).join(',')}]),`
-    )
-    .join('\n')}\n];`
+function escapeRustStr(value: string): string {
+  let out = '"'
+  for (let i = 0; i < value.length; i++) {
+    const code = value.charCodeAt(i)
+    if (code === 0) out += '\\x00'
+    else if (code === 0x22) out += '\\"'
+    else if (code === 0x5c) out += '\\\\'
+    else out += value[i]
+  }
+  return out + '"'
 }
 
-function stringTable(name: string, data: Record<string, string>) {
-  return `pub static ${name}: &[(&str, &str)] = &[\n${Object.keys(data)
-    .sort()
-    .map(key => `(${JSON.stringify(key)}, ${JSON.stringify(data[key])}),`)
-    .join('\n')}\n];`
+function formatU32Slice(values: number[]): string {
+  const lines: string[] = []
+  for (let i = 0; i < values.length; i += 12) {
+    lines.push('    ' + values.slice(i, i + 12).join(', ') + ',')
+  }
+  return lines.join('\n')
+}
+
+function formatU8Slice(values: number[]): string {
+  const lines: string[] = []
+  for (let i = 0; i < values.length; i += 16) {
+    lines.push('    ' + values.slice(i, i + 16).join(', ') + ',')
+  }
+  return lines.join('\n')
+}
+
+function packedStrTable(name: string, data: Record<string, string>): string {
+  const keys = Object.keys(data).sort()
+  const chunks: string[] = []
+  const entries: number[] = []
+  let offset = 0
+  for (const key of keys) {
+    const val = data[key]
+    const keyLen = Buffer.byteLength(key, 'utf8')
+    const valLen = Buffer.byteLength(val, 'utf8')
+    if (keyLen > 63) throw new Error(`Key too long in ${name}: ${key}`)
+    if (offset >= 0x04000000) throw new Error(`Table ${name} exceeds 64 MiB`)
+    entries.push(((keyLen << 26) | offset) >>> 0)
+    chunks.push(key, val)
+    offset += keyLen + valLen
+  }
+  entries.push(offset >>> 0)
+  return `pub(crate) const ${name}: PackedStrMap = PackedStrMap {\n  bytes: ${escapeRustStr(chunks.join(''))},\n  entries: &[\n${formatU32Slice(entries)}\n  ],\n};`
+}
+
+function packedListTable(
+  name: string,
+  data: Record<string, readonly string[]>,
+  sortDedup = false
+): string {
+  const flat: Record<string, string> = {}
+  for (const [key, values] of Object.entries(data)) {
+    const items = sortDedup ? Array.from(new Set(values)).sort() : values
+    for (const item of items) {
+      if (item.includes('\0')) {
+        throw new Error(`NUL byte in ${name}[${key}]: ${item}`)
+      }
+    }
+    flat[key] = items.join('\0')
+  }
+  return packedStrTable(name, flat)
+}
+
+function packedWeekData(
+  name: string,
+  data: Record<string, {firstDay: number; weekend: readonly number[]}>
+): string {
+  const keys = Object.keys(data).sort()
+  const bytes: number[] = []
+  const entries: number[] = []
+  for (const key of keys) {
+    const value = data[key]
+    const keyBytes = Buffer.from(key, 'utf8')
+    if (keyBytes.length > 63) throw new Error(`Key too long in ${name}: ${key}`)
+    const offset = bytes.length
+    entries.push(((keyBytes.length << 26) | offset) >>> 0)
+    for (const b of keyBytes) bytes.push(b)
+    bytes.push(value.firstDay)
+    for (const d of value.weekend) bytes.push(d)
+  }
+  entries.push(bytes.length >>> 0)
+  return `pub(crate) const ${name}: PackedWeekData = PackedWeekData {\n  bytes: &[\n${formatU8Slice(bytes)}\n  ],\n  entries: &[\n${formatU32Slice(entries)}\n  ],\n};`
 }
 
 async function main(args: Args) {
-  const {data} = await import(pathToFileURL(resolve(args.matching)).href)
-  const matching = data.supplemental.languageMatching['written-new'] as Record<
-    string,
-    {
-      _locales?: string
-      _value?: string
-      _desired?: string
-      _distance?: string
-      oneway?: string
-    }
-  >[]
-  const paradigms = matching[0].paradigmLocales
-    ._locales!.split(' ')
-    .map(value => value.replaceAll('_', '-'))
-  const variables: Record<string, string[]> = {}
-  const matchRules: string[] = []
-  for (const entry of matching.slice(1)) {
-    const [key, value] = Object.entries(entry)[0]
-    if (value._value)
-      variables[key.slice(1)] = value._value
-        .split('+')
-        .flatMap(
-          region => (regions as Record<string, string[]>)[region] || [region]
-        )
-    else if (value._desired && value._distance)
-      matchRules.push(
-        `(${JSON.stringify(key)}, ${JSON.stringify(value._desired)}, ${Number(value._distance)}, ${value.oneway === 'true'}),`
-      )
-  }
   const source = [
     '// @generated by //crates/intl_locale:data. Do not edit.',
-    listTable('CALENDARS', calendars),
-    listTable('HOUR_CYCLES', hourCycles),
-    listTable('NUMBERING_SYSTEMS', numberingSystems),
-    listTable('TIME_ZONES', timezones),
-    stringTable(
+    'pub(crate) struct PackedStrMap {',
+    "  pub bytes: &'static str,",
+    "  pub entries: &'static [u32],",
+    '}',
+    'pub(crate) struct PackedWeekData {',
+    "  pub bytes: &'static [u8],",
+    "  pub entries: &'static [u32],",
+    '}',
+    packedListTable('CALENDARS', calendars),
+    packedListTable('HOUR_CYCLES', hourCycles),
+    packedListTable('NUMBERING_SYSTEMS', numberingSystems),
+    packedListTable('TIME_ZONES', timezones, true),
+    packedStrTable(
       'SCRIPT_DIRECTIONS',
       scriptDirections as Record<string, string>
     ),
-    stringTable('LIKELY_SUBTAGS', likelySubtags),
-    `pub static MATCH_PARADIGMS: &[&str] = &[${paradigms.map(value => JSON.stringify(value)).join(',')}];`,
-    listTable('MATCH_VARIABLES', variables),
-    'pub static MATCH_RULES: &[(&str, &str, i32, bool)] = &[',
-    ...matchRules,
-    '];',
-    'pub static WEEK_DATA: &[(&str, (u8, &[u8]))] = &[',
-    ...Object.keys(weekData)
-      .sort()
-      .map(key => {
-        const value = weekData[key as keyof typeof weekData]
-        return `(${JSON.stringify(key)}, (${value.firstDay}, &[${value.weekend.join(',')}])),`
-      }),
-    '];',
+    packedStrTable('LIKELY_SUBTAGS', likelySubtags),
+    packedWeekData(
+      'WEEK_DATA',
+      weekData as Record<string, {firstDay: number; weekend: readonly number[]}>
+    ),
     '',
   ].join('\n')
   mkdirSync(dirname(args.out), {recursive: true})
