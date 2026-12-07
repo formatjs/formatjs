@@ -510,6 +510,96 @@ std::unique_ptr<DateTimeFormatInstallation> installDateTimeFormat(jsi::Runtime &
     if (status) return state.status(status);
     return state.retain(std::move(formatter));
   });
+  add("nativeCreateTypedFull", 8, [](State &state, jsi::Runtime &rt, const jsi::Value *args, size_t count) -> jsi::Value {
+    if (count != 8 || !args[1].isNumber() || !args[5].isNumber() || !args[6].isNumber() || !args[7].isNumber())
+      throw jsi::JSError(rt, "Expected full DateTimeFormat create arguments");
+    LocalesBuffer locales;
+    locales.extract(rt, args[0]);
+    uint32_t resolvePacked = static_cast<uint32_t>(args[1].asNumber());
+    std::string calendarStr;
+    if (args[2].isString()) calendarStr = args[2].asString(rt).utf8(rt);
+    std::string numberingStr;
+    if (args[3].isString()) numberingStr = args[3].asString(rt).utf8(rt);
+    FormatjsDateTimeResolveOptions resolveOpts{};
+    resolveOpts.locale_matcher = static_cast<uint8_t>(resolvePacked & 0x3);
+    resolveOpts.hour12 = static_cast<uint8_t>((resolvePacked >> 2) & 0x3);
+    resolveOpts.hour_cycle = static_cast<uint8_t>((resolvePacked >> 4) & 0x7);
+    resolveOpts.already_canonical = 1;
+    resolveOpts.calendar = {bytesOf(calendarStr), calendarStr.size()};
+    resolveOpts.numbering_system = {bytesOf(numberingStr), numberingStr.size()};
+    FormatjsDateTimeConstruction *rawConstruction = nullptr;
+    auto resolveStatus = formatjs_datetime_begin_resolve_typed(
+        state.registry.get(), locales.data, locales.len, &resolveOpts, &rawConstruction);
+    Construction construction(rawConstruction, formatjs_datetime_construction_destroy);
+    if (resolveStatus) return state.status(resolveStatus);
+    int32_t zoneStatus;
+    if (args[4].isUndefined()) {
+      zoneStatus = formatjs_datetime_zone_typed(construction.get(), nullptr, 0, 0);
+    } else {
+      auto zone = stringArgument(rt, args, count, 4);
+      zoneStatus = formatjs_datetime_zone_typed(construction.get(), bytesOf(zone), zone.size(), 1);
+    }
+    if (zoneStatus) return state.status(zoneStatus);
+    uint32_t compLo = static_cast<uint32_t>(args[5].asNumber());
+    uint32_t compHi = static_cast<uint32_t>(args[6].asNumber());
+    FormatjsDateTimeComponents components{};
+    components.weekday = static_cast<uint8_t>(compLo & 0xF);
+    components.era = static_cast<uint8_t>((compLo >> 4) & 0xF);
+    components.year = static_cast<uint8_t>((compLo >> 8) & 0xF);
+    components.month = static_cast<uint8_t>((compLo >> 12) & 0xF);
+    components.day = static_cast<uint8_t>((compLo >> 16) & 0xF);
+    components.day_period = static_cast<uint8_t>((compLo >> 20) & 0xF);
+    components.hour = static_cast<uint8_t>(compHi & 0xF);
+    components.minute = static_cast<uint8_t>((compHi >> 4) & 0xF);
+    components.second = static_cast<uint8_t>((compHi >> 8) & 0xF);
+    components.fractional_second_digits = static_cast<uint8_t>((compHi >> 12) & 0xF);
+    components.time_zone_name = static_cast<uint8_t>((compHi >> 16) & 0xF);
+    auto captureStatus = formatjs_datetime_capture_typed(construction.get(), &components);
+    if (captureStatus) return state.status(captureStatus);
+    uint32_t createPacked = static_cast<uint32_t>(args[7].asNumber());
+    FormatjsDateTimeCreateOptions createOpts{};
+    createOpts.format_matcher = static_cast<uint8_t>(createPacked & 0xF);
+    createOpts.date_style = static_cast<uint8_t>((createPacked >> 4) & 0xF);
+    createOpts.time_style = static_cast<uint8_t>((createPacked >> 8) & 0xF);
+    createOpts.zoned_locale = static_cast<uint8_t>((createPacked >> 12) & 0xF);
+    createOpts.date_locale = static_cast<uint8_t>((createPacked >> 16) & 0xF);
+    FormatjsDateTimeHandle *rawFormatter = nullptr;
+    auto createStatus = formatjs_datetime_create_typed(construction.get(), &createOpts, &rawFormatter);
+    construction.reset();
+    Formatter formatter(rawFormatter, formatjs_datetime_destroy);
+    if (createStatus) return state.status(createStatus);
+    return state.retain(std::move(formatter));
+  });
+  bridge.setProperty(
+      runtime, "nativeBindFormat",
+      jsi::Function::createFromHostFunction(
+          runtime, jsi::PropNameID::forAscii(runtime, "nativeBindFormat", 16), 1,
+          [weak = std::weak_ptr<State>(state)](jsi::Runtime &rt, const jsi::Value &, const jsi::Value *args, size_t count) -> jsi::Value {
+            auto st = weak.lock();
+            if (!st) throw jsi::JSError(rt, "DateTimeFormat installation released");
+            st->requireOwner();
+            if (count != 1) throw jsi::JSError(rt, "Expected DateTimeFormat record");
+            auto model = st->recordRef(args[0]);
+            auto *handle = st->getFrom<Formatter>(*model.get());
+            return jsi::Function::createFromHostFunction(
+                rt, jsi::PropNameID::forAscii(rt, "", 0), 1,
+                [weak, owner = std::move(model.owner), handle](jsi::Runtime &callRt, const jsi::Value &, const jsi::Value *callArgs, size_t callCount) -> jsi::Value {
+                  auto live = weak.lock();
+                  if (!live) throw jsi::JSError(callRt, "DateTimeFormat installation released");
+                  live->requireOwner();
+                  if (callCount != 1 || !callArgs[0].isNumber())
+                    throw jsi::JSError(callRt, "Expected numeric timestamp");
+                  if (live->hasCustomCalendars) {
+                    State::Frame frame(*live);
+                    Bytes bytes;
+                    auto status = formatjs_datetime_format_number(handle, callArgs[0].asNumber(), &bytes.value);
+                    return live->result(status, bytes);
+                  }
+                  Bytes bytes;
+                  auto status = formatjs_datetime_format_number(handle, callArgs[0].asNumber(), &bytes.value);
+                  return live->result(status, bytes);
+                });
+          }));
   addHot("nativeFormatToPartsNumber", 2, [](State &state, jsi::Runtime &rt, const jsi::Value *args, size_t count) -> jsi::Value {
     if (count != 2 || !args[1].isNumber()) throw jsi::JSError(rt, "Expected DateTimeFormat record and number");
     auto *handle = state.get<Formatter>(args[0]);
