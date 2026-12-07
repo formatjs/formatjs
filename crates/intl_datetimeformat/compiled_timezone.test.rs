@@ -150,7 +150,7 @@ fn compiled_locale_lazy_timezone_names_and_non_gregory_calendar_format() {
 fn compiled_locale_lazy_range_hydration_formats_ranges() {
     use formatjs_intl_datetimeformat::{
         DateTimeValue, Runtime,
-        fields::{Components, NumericWidth, Width},
+        fields::{Components, NumericWidth, Width, ZoneWidth},
         registry::ResolutionOptions,
         selection::Options,
     };
@@ -213,6 +213,41 @@ fn compiled_locale_lazy_range_hydration_formats_ranges() {
     assert!(
         styled_range.contains("12:00") && styled_range.contains("1:00"),
         "expected time range in {styled_range:?}"
+    );
+
+    // Parent-chain locale (en-GB -> en) lazily hydrates interval formats,
+    // timezone names, and number data on demand.
+    let construction = runtime.begin();
+    let resolution = construction
+        .resolve(&["en-GB".into()], &ResolutionOptions::default())
+        .unwrap();
+    let zone = construction.time_zone(Some("Europe/London")).unwrap();
+    let config = construction
+        .capture(
+            resolution,
+            Components {
+                year: Some(NumericWidth::Numeric),
+                month: Some(Width::Long),
+                day: Some(NumericWidth::Numeric),
+                time_zone_name: Some(ZoneWidth::Long),
+                ..Components::default()
+            },
+        )
+        .unwrap()
+        .select(&Options::default())
+        .unwrap();
+    let dtf = construction.finish(config, zone);
+    let zoned_range = dtf
+        .format_range(
+            &DateTimeValue::Number(start_ms),
+            &DateTimeValue::Number(end_ms),
+        )
+        .unwrap();
+    assert!(
+        zoned_range.contains("15 January 2024")
+            && zoned_range.contains("17 January 2024")
+            && zoned_range.contains("Greenwich Mean Time"),
+        "expected zoned range and Greenwich Mean Time in {zoned_range:?}"
     );
 }
 
