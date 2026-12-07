@@ -85,6 +85,21 @@ pub struct Candidate {
     pub locale: &'static str,
 }
 
+fn split_lines(table: &'static str) -> impl Iterator<Item = &'static str> {
+    table.split('\n').filter(|s| !s.is_empty())
+}
+
+fn find_candidate_locales(table: &'static str, target: &str) -> Option<&'static str> {
+    for row in split_lines(table) {
+        if let Some((identifier, locales)) = row.split_once('\t')
+            && identifier == target
+        {
+            return Some(locales);
+        }
+    }
+    None
+}
+
 /// CLDR candidates and the locales where they may be supported.
 pub fn candidates(key: Key) -> Vec<Candidate> {
     let values = match key {
@@ -95,35 +110,41 @@ pub fn candidates(key: Key) -> Vec<Candidate> {
         Key::TimeZone => TIME_ZONES,
         Key::Unit => UNITS,
     };
-    values
-        .iter()
-        .flat_map(|value| {
-            let candidate_locales = match key {
-                // ECMA-402 §6.9.1 includes calendars supported in any locale.
-                // https://tc39.es/ecma402/#sec-availablecalendars
-                Key::Calendar => CALENDAR_LOCALES,
-                Key::Collation => COLLATION_LOCALES,
-                Key::Currency => CURRENCY_LOCALES,
-                Key::NumberingSystem => NUMBERING_SYSTEM_LOCALES,
-                _ => &[],
-            };
-            let locales = candidate_locales
-                .iter()
-                .find(|(identifier, _)| identifier == value)
-                .map_or(&["en"][..], |(_, locales)| *locales);
-            let values = if key == Key::Currency {
-                expand_currency(value)
-            } else {
-                vec![(*value).to_owned()]
-            };
-            values.into_iter().flat_map(move |value| {
-                locales.iter().map(move |locale| Candidate {
-                    value: value.clone(),
-                    locale,
-                })
-            })
-        })
-        .collect()
+    let candidate_locales = match key {
+        // ECMA-402 §6.9.1 includes calendars supported in any locale.
+        // https://tc39.es/ecma402/#sec-availablecalendars
+        Key::Calendar => CALENDAR_LOCALES,
+        Key::Collation => COLLATION_LOCALES,
+        Key::Currency => CURRENCY_LOCALES,
+        Key::NumberingSystem => NUMBERING_SYSTEM_LOCALES,
+        _ => "",
+    };
+    let mut result = Vec::new();
+    for value in split_lines(values) {
+        let locales = find_candidate_locales(candidate_locales, value);
+        let values = if key == Key::Currency {
+            expand_currency(value)
+        } else {
+            vec![value.to_owned()]
+        };
+        for expanded in values {
+            match locales {
+                Some(row) => {
+                    for locale in row.split('\t') {
+                        result.push(Candidate {
+                            value: expanded.clone(),
+                            locale,
+                        });
+                    }
+                }
+                None => result.push(Candidate {
+                    value: expanded,
+                    locale: "en",
+                }),
+            }
+        }
+    }
+    result
 }
 
 /// Enumerate values supported by the embedding's formatter implementation.
@@ -137,7 +158,7 @@ pub fn supported_values_of(
     // ECMA-402 §6.6.3 lists all Table 2 units independently of the formatter.
     // https://tc39.es/ecma402/#sec-availablecanonicalunits
     if key == Key::Unit {
-        let mut units: Vec<_> = UNITS.iter().map(|unit| (*unit).to_owned()).collect();
+        let mut units: Vec<_> = split_lines(UNITS).map(str::to_owned).collect();
         units.sort_unstable();
         return Ok(units);
     }
@@ -149,13 +170,13 @@ pub fn supported_values_of(
     // https://tc39.es/ecma402/#sec-availablecalendars
     // ECMA-402 §6.7.1 requires every Table 30 system.
     // https://tc39.es/ecma402/#sec-availablecanonicalnumberingsystems
-    let required: &[&str] = match key {
-        Key::TimeZone => &["UTC"],
-        Key::Calendar => &["iso8601"],
+    let required: &'static str = match key {
+        Key::TimeZone => "UTC",
+        Key::Calendar => "iso8601",
         Key::NumberingSystem => REQUIRED_NUMBERING_SYSTEMS,
-        _ => &[],
+        _ => "",
     };
-    let mut supported: BTreeSet<_> = required.iter().map(|value| (*value).to_owned()).collect();
+    let mut supported: BTreeSet<_> = split_lines(required).map(str::to_owned).collect();
     for candidate in candidates(key) {
         if supported.contains(&candidate.value) {
             continue;

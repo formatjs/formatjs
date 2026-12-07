@@ -161,6 +161,73 @@ impl Lunisolar {
             years,
         })
     }
+    #[cfg(feature = "compiled_data")]
+    pub fn from_binary(bytes: &[u8]) -> Result<Self, Error> {
+        if bytes.len() < 30 || &bytes[0..4] != b"FCL1" {
+            return Err(Error::InvalidLocaleData);
+        }
+        let first_year = i32::from_le_bytes(bytes[4..8].try_into().unwrap());
+        let start_day = i64::from_le_bytes(bytes[8..16].try_into().unwrap());
+        let end_day = i64::from_le_bytes(bytes[16..24].try_into().unwrap());
+        let dict_len = usize::from(u16::from_le_bytes(bytes[24..26].try_into().unwrap()));
+        let year_count = u32::from_le_bytes(bytes[26..30].try_into().unwrap()) as usize;
+        if year_count == 0
+            || dict_len == 0
+            || dict_len > 4096
+            || i64::from(first_year) + year_count as i64 - 1 > i64::from(i32::MAX)
+        {
+            return Err(Error::InvalidLocaleData);
+        }
+        let dict_end = 30usize
+            .checked_add(dict_len.checked_mul(4).ok_or(Error::InvalidLocaleData)?)
+            .ok_or(Error::InvalidLocaleData)?;
+        let lo_end = dict_end
+            .checked_add(year_count)
+            .ok_or(Error::InvalidLocaleData)?;
+        let hi_end = lo_end
+            .checked_add(year_count)
+            .ok_or(Error::InvalidLocaleData)?;
+        if bytes.len() != hi_end {
+            return Err(Error::InvalidLocaleData);
+        }
+        let mut dictionary = Vec::with_capacity(dict_len);
+        for chunk in bytes[30..dict_end].chunks_exact(4) {
+            let packed = u32::from_le_bytes(chunk.try_into().unwrap());
+            let leap = packed >> 13;
+            if leap > 12 || (leap == 0 && packed & 4096 != 0) {
+                return Err(Error::InvalidLocaleData);
+            }
+            dictionary.push(packed);
+        }
+        let lo = &bytes[dict_end..lo_end];
+        let hi = &bytes[lo_end..hi_end];
+        let mut years = Vec::with_capacity(year_count);
+        let mut checkpoints = Vec::with_capacity(year_count.div_ceil(64));
+        let mut cursor = start_day;
+        for year in 0..year_count {
+            let idx = u16::from(lo[year]) | (u16::from(hi[year]) << 8);
+            let Some(&packed) = dictionary.get(usize::from(idx)) else {
+                return Err(Error::InvalidLocaleData);
+            };
+            if year % 64 == 0 {
+                checkpoints.push(cursor);
+            }
+            years.push(idx);
+            cursor = cursor
+                .checked_add(year_length(packed))
+                .ok_or(Error::InvalidLocaleData)?;
+        }
+        if cursor != end_day {
+            return Err(Error::InvalidLocaleData);
+        }
+        Ok(Self {
+            first_year,
+            end_day,
+            checkpoints,
+            dictionary,
+            years,
+        })
+    }
     // Proposal comparison §15.6.23 step 5.a: Project an in-range lunisolar epoch day to calendar fields.
     pub fn date_from_time(&self, milliseconds: i64) -> Result<CalendarFields, Error> {
         let epoch_day = milliseconds.div_euclid(86_400_000);

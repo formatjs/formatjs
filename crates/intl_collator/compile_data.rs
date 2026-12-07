@@ -1,7 +1,7 @@
 use serde::Deserialize;
 use serde_json::Value;
 use std::{
-    collections::{BTreeMap, VecDeque},
+    collections::{BTreeMap, HashMap, VecDeque},
     env, fs,
 };
 
@@ -77,6 +77,17 @@ impl Writer {
     fn u8(&mut self, v: u8) {
         self.buf.push(v);
     }
+    fn uvar(&mut self, mut v: u64) {
+        while v >= 0x80 {
+            self.buf.push(((v as u8) & 0x7f) | 0x80);
+            v >>= 7;
+        }
+        self.buf.push(v as u8);
+    }
+    fn var_str(&mut self, s: &str) {
+        self.uvar(s.len() as u64);
+        self.buf.extend_from_slice(s.as_bytes());
+    }
     fn bool(&mut self, v: bool) {
         self.u8(u8::from(v));
     }
@@ -116,6 +127,106 @@ fn sensitivity_tag(s: &str) -> u8 {
     }
 }
 
+fn parse_level(s: &str) -> u8 {
+    match s {
+        "primary" => 0,
+        "secondary" => 1,
+        "tertiary" => 2,
+        "quaternary" => 3,
+        _ => 4,
+    }
+}
+
+fn encode_tailoring_rules(rules: &[Vec<Value>]) -> Vec<u8> {
+    let mut body = Writer::new();
+    let mut count = 0u64;
+    for rule in rules {
+        let text = |idx: usize| rule.get(idx).and_then(Value::as_str).unwrap_or("");
+        match text(0) {
+            "setting" => match text(1) {
+                "backwards" => {
+                    body.u8(if text(2) == "2" { 1 } else { 0 });
+                    count += 1;
+                }
+                "reorder" => {
+                    body.u8(2);
+                    let codes: Vec<&str> = rule
+                        .get(2)
+                        .and_then(Value::as_array)
+                        .map(|arr| arr.iter().filter_map(Value::as_str).collect())
+                        .unwrap_or_default();
+                    body.uvar(codes.len() as u64);
+                    for code in codes {
+                        body.var_str(code);
+                    }
+                    count += 1;
+                }
+                "strength" => {
+                    body.u8(if text(2) == "3" { 4 } else { 3 });
+                    count += 1;
+                }
+                "suppressContractions" => {
+                    body.u8(5);
+                    let points: Vec<u32> = rule
+                        .get(2)
+                        .and_then(Value::as_array)
+                        .map(|arr| {
+                            arr.iter()
+                                .filter_map(Value::as_u64)
+                                .map(|p| p as u32)
+                                .collect()
+                        })
+                        .unwrap_or_default();
+                    body.uvar(points.len() as u64);
+                    for point in points {
+                        body.uvar(u64::from(point));
+                    }
+                    count += 1;
+                }
+                "import" => {
+                    body.u8(6);
+                    body.var_str(text(2));
+                    count += 1;
+                }
+                _ => {}
+            },
+            "reset" => {
+                let value = text(1);
+                if let Some(before) = rule.get(2).and_then(Value::as_u64) {
+                    body.u8(8);
+                    body.u8(u8::try_from(before).expect("reset before overflow"));
+                    body.var_str(value);
+                } else {
+                    body.u8(7);
+                    body.var_str(value);
+                }
+                count += 1;
+            }
+            "relation" => {
+                let level = parse_level(text(1));
+                let target = text(2);
+                let extension = text(3);
+                let prefix = text(4);
+                if extension.is_empty() && prefix.is_empty() {
+                    body.u8(10 + level);
+                    body.var_str(target);
+                } else {
+                    body.u8(20 + level);
+                    body.var_str(target);
+                    body.var_str(extension);
+                    body.var_str(prefix);
+                }
+                count += 1;
+            }
+            _ => {}
+        }
+    }
+    let mut out = Writer::new();
+    out.uvar(count);
+    out.buf.extend_from_slice(&body.buf);
+    out.buf
+}
+
 fn main() {
     let mut args = env::args().skip(1);
     let input = args
@@ -129,19 +240,26 @@ fn main() {
     let data: RawData =
         serde_json::from_slice(&raw_bytes).expect("failed to parse collation_data.json");
 
-    // Compress each tailoring's rules individually into the tailoring blobs section.
+    // Binary-encode, deduplicate, and compress each tailoring's rules.
     let mut tailoring_blobs: Vec<u8> = Vec::new();
+    let mut dedup: HashMap<Vec<u8>, (u32, u32)> = HashMap::new();
     let mut tailoring_index: BTreeMap<String, BTreeMap<String, (u32, u32)>> = BTreeMap::new();
     for (locale, collations) in &data.tailorings {
         let mut inner = BTreeMap::new();
         for (collation, tailoring) in collations {
-            let json_bytes =
-                serde_json::to_vec(&tailoring.rules).expect("failed to serialize tailoring rules");
-            let compressed = miniz_oxide::deflate::compress_to_vec_zlib(&json_bytes, 9);
-            let offset = u32::try_from(tailoring_blobs.len()).expect("tailoring section overflow");
-            let len = u32::try_from(compressed.len()).expect("tailoring blob too large");
-            tailoring_blobs.extend_from_slice(&compressed);
-            inner.insert(collation.clone(), (offset, len));
+            let encoded = encode_tailoring_rules(&tailoring.rules);
+            let entry = if let Some(&existing) = dedup.get(&encoded) {
+                existing
+            } else {
+                let compressed = miniz_oxide::deflate::compress_to_vec_zlib(&encoded, 10);
+                let offset =
+                    u32::try_from(tailoring_blobs.len()).expect("tailoring section overflow");
+                let len = u32::try_from(compressed.len()).expect("tailoring blob too large");
+                tailoring_blobs.extend_from_slice(&compressed);
+                dedup.insert(encoded, (offset, len));
+                (offset, len)
+            };
+            inner.insert(collation.clone(), entry);
         }
         tailoring_index.insert(locale.clone(), inner);
     }
@@ -256,7 +374,7 @@ fn main() {
         w.u32(v);
     }
     for &len in &node_edge_lens {
-        w.u32(len);
+        w.uvar(u64::from(len));
     }
     w.u32(u32::try_from(edge_code_points.len()).expect("trie edges overflow"));
     // Delta-encode edge code points within each node for better zlib compression.
@@ -265,7 +383,7 @@ fn main() {
         let len = len as usize;
         let mut prev = 0u32;
         for &cp in &edge_code_points[edge_pos..edge_pos + len] {
-            w.u32(cp - prev);
+            w.uvar(u64::from(cp - prev));
             prev = cp;
         }
         edge_pos += len;
@@ -326,10 +444,10 @@ fn main() {
         }
     }
 
-    let base_compressed = miniz_oxide::deflate::compress_to_vec_zlib(&w.buf, 9);
+    let base_compressed = miniz_oxide::deflate::compress_to_vec_zlib(&w.buf, 10);
     let mut out = Vec::with_capacity(9 + base_compressed.len() + tailoring_blobs.len());
     out.extend_from_slice(b"FJCL");
-    out.push(1);
+    out.push(2);
     out.extend_from_slice(
         &u32::try_from(base_compressed.len())
             .expect("base section overflow")

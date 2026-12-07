@@ -12,7 +12,7 @@ use std::{
 type Result<T> = std::result::Result<T, Box<dyn Error>>;
 
 const POOL_MIN_BYTES: usize = 256;
-const DEFLATE_LEVEL: u8 = 6;
+const DEFLATE_LEVEL: u8 = 10;
 
 fn canonical(tag: &str) -> Result<String> {
     formatjs_intl_getcanonicallocales::canonicalize_locale(tag)
@@ -422,14 +422,31 @@ pub fn generate_with_keys<T: DeserializeOwned>(
     }
     drop(calendar_patches);
 
+    let en_index = order.iter().position(|tag| tag == "en");
     let mut index_by_locale: HashMap<String, usize> = HashMap::with_capacity(order.len());
     let mut parents: Vec<Option<usize>> = Vec::with_capacity(order.len());
     let mut diffs: Vec<Value> = Vec::with_capacity(order.len());
     for (index, locale) in order.iter().enumerate() {
-        let parent = find_parent(locale, &index_by_locale);
+        let mut parent = find_parent(locale, &index_by_locale);
         let diff = match parent {
             Some(parent_idx) => diff_value(&full_values[parent_idx], &full_values[index]),
-            None => full_values[index].clone(),
+            None => {
+                if let Some(en_idx) = en_index
+                    && en_idx < index
+                {
+                    let candidate = diff_value(&full_values[en_idx], &full_values[index]);
+                    let full_len = encode_cbor(&full_values[index])?.len();
+                    let diff_len = encode_cbor(&candidate)?.len();
+                    if diff_len * 100 < full_len * 90 {
+                        parent = Some(en_idx);
+                        candidate
+                    } else {
+                        full_values[index].clone()
+                    }
+                } else {
+                    full_values[index].clone()
+                }
+            }
         };
         index_by_locale.insert(locale.clone(), index);
         parents.push(parent);
@@ -501,6 +518,10 @@ pub fn generate_with_keys<T: DeserializeOwned>(
         ));
     }
 
+    let mut unique_keys: Vec<Vec<String>> = Vec::new();
+    let mut key_ids: HashMap<Vec<String>, usize> = HashMap::new();
+    let mut locale_key_ids: Vec<u16> = Vec::with_capacity(order.len());
+
     for (index, locale) in order.iter().enumerate() {
         let filename = format!("{locale}.cbor");
         fs::write(packs.join(&filename), &encoded_locales[index])?;
@@ -521,19 +542,81 @@ pub fn generate_with_keys<T: DeserializeOwned>(
             ));
         }
         if let Some(keys) = &keys_list[index] {
-            source.push_str(&format!("static KEYS_{index}: &[&str] = &{keys:?};\n"));
+            let key_id = match key_ids.get(keys) {
+                Some(&id) => id,
+                None => {
+                    let id = unique_keys.len();
+                    unique_keys.push(keys.clone());
+                    key_ids.insert(keys.clone(), id);
+                    source.push_str(&format!("static KEYS_{id}: &[&str] = &{keys:?};\n"));
+                    id
+                }
+            };
+            locale_key_ids.push(u16::try_from(key_id).map_err(|_| "Too many unique key sets")?);
         }
     }
-    source.push_str("pub fn initialize(registry: &mut crate::registry::Registry) {\n");
-    for (index, locale) in order.iter().enumerate() {
-        let aliases = &available[locale].1;
-        let keys = keys_for
-            .map(|_| format!(", KEYS_{index}"))
-            .unwrap_or_default();
+
+    source.push_str(&format!(
+        "static LOCALES: &[&'static formatjs_intl_data::Compiled<{data_type}>] = &["
+    ));
+    for index in 0..order.len() {
+        if index > 0 {
+            source.push(',');
+        }
+        source.push_str(&format!("&LOCALE_{index}"));
+    }
+    source.push_str("];\n");
+
+    let meta_lines: Vec<String> = order
+        .iter()
+        .map(|locale| {
+            let aliases = &available[locale].1;
+            if aliases.is_empty() {
+                locale.clone()
+            } else {
+                let mut line = String::from(locale.as_str());
+                for alias in aliases {
+                    line.push('\t');
+                    line.push_str(alias);
+                }
+                line
+            }
+        })
+        .collect();
+    let meta_blob = meta_lines.join("\n");
+    source.push_str(&format!("static LOCALE_META: &str = {meta_blob:?};\n"));
+
+    if keys_for.is_some() && unique_keys.len() > 1 {
+        source.push_str("static KEYS_TABLE: &[&'static [&'static str]] = &[");
+        for id in 0..unique_keys.len() {
+            if id > 0 {
+                source.push(',');
+            }
+            source.push_str(&format!("KEYS_{id}"));
+        }
+        source.push_str("];\n");
         source.push_str(&format!(
-            "registry.add_compiled({locale:?}, &{aliases:?}, &LOCALE_{index}{keys});\n"
+            "static KEY_INDICES: &[u16] = &{locale_key_ids:?};\n"
         ));
     }
+
+    let keys_arg = match (keys_for.is_some(), unique_keys.len()) {
+        (false, _) => String::new(),
+        (true, 1) => ", KEYS_0".to_owned(),
+        (true, _) => ", KEYS_TABLE[KEY_INDICES[index] as usize]".to_owned(),
+    };
+    source.push_str("pub fn initialize(registry: &mut crate::registry::Registry) {\n");
+    source.push_str("    if LOCALES.is_empty() {\n        return;\n    }\n");
+    source.push_str("    let mut aliases = Vec::new();\n");
+    source.push_str("    for (index, line) in LOCALE_META.split('\\n').enumerate() {\n");
+    source.push_str("        let mut parts = line.split('\\t');\n");
+    source.push_str("        let locale = parts.next().unwrap();\n");
+    source.push_str("        aliases.clear();\n");
+    source.push_str("        aliases.extend(parts);\n");
+    source.push_str(&format!(
+        "        registry.add_compiled(locale, &aliases, LOCALES[index]{keys_arg});\n"
+    ));
+    source.push_str("    }\n");
     source.push_str("}\n");
     fs::write(module, source)?;
     Ok(())

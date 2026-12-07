@@ -76,8 +76,8 @@ fn segmenter_locales() -> &'static formatjs_intl_locale::matcher::AvailableLocal
     static AVAILABLE: OnceLock<formatjs_intl_locale::matcher::AvailableLocales> = OnceLock::new();
     AVAILABLE.get_or_init(|| {
         let available = data_generated::AVAILABLE_LOCALES
-            .iter()
-            .map(|tag| (*tag).to_owned())
+            .lines()
+            .map(str::to_owned)
             .collect();
         formatjs_intl_locale::matcher::AvailableLocales::with_host_locale(available)
     })

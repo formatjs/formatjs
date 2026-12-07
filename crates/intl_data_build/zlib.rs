@@ -1,4 +1,4 @@
-//! Compresses a single file with zlib (level 9) for embedding in `.rodata`.
+//! Compresses a single file with zlib (level 10) for embedding in `.rodata`.
 use std::env;
 use std::fs;
 use std::process;
@@ -14,7 +14,7 @@ fn main() {
         eprintln!("failed to read {input_path}: {error}");
         process::exit(1);
     });
-    let compressed = miniz_oxide::deflate::compress_to_vec_zlib(&input, 9);
+    let compressed = miniz_oxide::deflate::compress_to_vec_zlib(&input, 10);
     if let Err(error) = fs::write(&output_path, compressed) {
         eprintln!("failed to write {output_path}: {error}");
         process::exit(1);
