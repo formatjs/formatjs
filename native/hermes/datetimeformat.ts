@@ -16,11 +16,11 @@
   nativeQuery: (handle: object, request: string) => string | number
   nativeFormatNumber: (handle: object, value: number) => string | number
   nativeCreateDefault: (
-    locales: string[] | undefined,
+    locales: string | string[] | undefined,
     dateLocale: number
   ) => object | number
   nativeBeginResolve: (
-    locales: string[] | undefined,
+    locales: string | string[] | undefined,
     localeMatcher: number,
     calendar: string | undefined,
     numberingSystem: string | undefined,
@@ -28,7 +28,7 @@
     hourCycle: number
   ) => object | number
   nativeZoneTyped: (handle: object, zone: string | undefined) => number
-  nativeCaptureTyped: (
+  nativeCaptureAndCreate: (
     handle: object,
     weekday: number,
     era: number,
@@ -40,10 +40,7 @@
     minute: number,
     second: number,
     fractionalSecondDigits: number,
-    timeZoneName: number
-  ) => number
-  nativeCreateTyped: (
-    handle: object,
+    timeZoneName: number,
     formatMatcher: number,
     dateStyle: number,
     timeStyle: number,
@@ -109,8 +106,7 @@
     nativeCreateDefault,
     nativeBeginResolve,
     nativeZoneTyped,
-    nativeCaptureTyped,
-    nativeCreateTyped,
+    nativeCaptureAndCreate,
     nativeFormatToPartsNumber,
     nativeFormatRangeNumbers,
     nativeFormatRangeToPartsNumbers,
@@ -183,6 +179,18 @@
     bound: ((value?: unknown) => string) | undefined
   }
   const slots = new WeakMap<object, Slot>()
+  const slotGetDesc = create(null)
+  slotGetDesc.value = getSlot
+  slotGetDesc.writable = false
+  slotGetDesc.enumerable = false
+  slotGetDesc.configurable = false
+  define(slots, 'get', slotGetDesc)
+  const slotSetDesc = create(null)
+  slotSetDesc.value = setSlot
+  slotSetDesc.writable = false
+  slotSetDesc.enumerable = false
+  slotSetDesc.configurable = false
+  define(slots, 'set', slotSetDesc)
   const callbacks = create(null)
   const readers: {kind: string; read: Function}[] = []
   const namespaces = new WeakSet<object>()
@@ -384,9 +392,7 @@
   }
   // ECMA-402 §11.5.13 unwraps only format and resolvedOptions.
   // https://tc39.es/ecma402/#sec-unwrapdatetimeformat
-  function unwrap(receiver: unknown): Slot {
-    const state = apply(getSlot, slots, [receiver]) as Slot | undefined
-    if (state) return state
+  function unwrapSlow(receiver: unknown): Slot {
     if (hasDateTimeFormatPrototype(receiver)) {
       return slot((receiver as Record<symbol, unknown>)[fallbackSymbol])
     }
@@ -418,7 +424,7 @@
     if (!hostZoneChecked) updateHostTimeZone()
   }
   function slot(receiver: unknown): Slot {
-    const value = apply(getSlot, slots, [receiver]) as Slot | undefined
+    const value = slots.get(receiver as object)
     if (!value)
       throw new BadReceiver('Incompatible Intl.DateTimeFormat receiver')
     return value
@@ -490,17 +496,12 @@
     if (typeof result === 'number') checked(result)
     return result as object[]
   }
-  function formatSingle(state: Slot, input: unknown): string {
-    if (typeof input === 'number') return formatNumberDirect(state, input)
-    if (input === undefined) return formatNumberDirect(state, dateNow())
-    if (isTemporalCandidate(input)) return single(state, input, 'format')
-    return formatNumberDirect(state, +(input as any))
-  }
   function formatToPartsSingle(state: Slot, input: unknown): object[] {
     if (typeof input === 'number')
       return formatToPartsNumberDirect(state, input)
     if (input === undefined) return formatToPartsNumberDirect(state, dateNow())
-    if (isTemporalCandidate(input)) return single(state, input, 'parts')
+    if (readers.length !== 0 && isTemporalCandidate(input))
+      return single(state, input, 'parts')
     return formatToPartsNumberDirect(state, +(input as any))
   }
   function single(state: Slot, input: unknown, operation: string): any {
@@ -797,16 +798,20 @@
     // ECMA-402 §9.2.8 steps 1–6 read locales before options and descriptors.
     // https://tc39.es/ecma402/#sec-resolveoptions
     const requested =
-      locales === undefined
+      locales === undefined ? undefined : (canonicalize(locales) as string[])
+    const localeArg: string | string[] | undefined =
+      requested === undefined
         ? undefined
-        : (apply(canonicalize, intl, [locales]) as string[])
+        : requested.length === 1
+          ? requested[0]
+          : requested
     if (optionsInput === undefined && temporal === undefined) {
       ensureHostTimeZone()
       const model = handle(
-        nativeCreateDefault(requested, dateLocaleCode(dateLocale))
+        nativeCreateDefault(localeArg, dateLocaleCode(dateLocale))
       )
       const state: Slot = {handle: model, callbacks, bound: undefined}
-      apply(setSlot, slots, [receiver, state])
+      slots.set(receiver, state)
       return receiver
     }
     const opts = options(optionsInput)
@@ -843,13 +848,13 @@
         if (cacheEpoch === startEpoch) {
           const cached = localeDateCache.get(key)
           if (cached !== undefined) {
-            apply(setSlot, slots, [receiver, cached])
+            slots.set(receiver, cached)
             return receiver
           }
         }
         const construction = handle(
           nativeBeginResolve(
-            requested,
+            localeArg,
             localeMatcher,
             calendar,
             numberingSystem,
@@ -860,8 +865,9 @@
         let released = false
         try {
           checked(nativeZoneTyped(construction, zoneStr))
-          checked(
-            nativeCaptureTyped(
+          released = true
+          const model = handle(
+            nativeCaptureAndCreate(
               construction,
               c[0],
               c[1],
@@ -873,16 +879,17 @@
               c[7],
               c[8],
               c[9],
-              c[10]
+              c[10],
+              l[0],
+              l[1],
+              l[2],
+              l[3],
+              l[4]
             )
-          )
-          released = true
-          const model = handle(
-            nativeCreateTyped(construction, l[0], l[1], l[2], l[3], l[4])
           )
           const state: Slot = {handle: model, callbacks, bound: undefined}
           if (cacheEpoch === startEpoch) cacheSet(key, state)
-          apply(setSlot, slots, [receiver, state])
+          slots.set(receiver, state)
           return receiver
         } finally {
           if (!released) nativeReleaseConstruction(construction)
@@ -890,7 +897,7 @@
       }
       const construction = handle(
         nativeBeginResolve(
-          requested,
+          localeArg,
           localeMatcher,
           calendar,
           numberingSystem,
@@ -902,8 +909,10 @@
       try {
         checked(nativeZoneTyped(construction, zoneStr))
         const c = readComponents(opts)
-        checked(
-          nativeCaptureTyped(
+        const l = readLate(opts, temporal, dateLocale)
+        released = true
+        const model = handle(
+          nativeCaptureAndCreate(
             construction,
             c[0],
             c[1],
@@ -915,13 +924,13 @@
             c[7],
             c[8],
             c[9],
-            c[10]
+            c[10],
+            l[0],
+            l[1],
+            l[2],
+            l[3],
+            l[4]
           )
-        )
-        const l = readLate(opts, temporal, dateLocale)
-        released = true
-        const model = handle(
-          nativeCreateTyped(construction, l[0], l[1], l[2], l[3], l[4])
         )
         const state: Slot = {handle: model, callbacks, bound: undefined}
         if (cacheEpoch === startEpoch) {
@@ -941,7 +950,7 @@
             state
           )
         }
-        apply(setSlot, slots, [receiver, state])
+        slots.set(receiver, state)
         return receiver
       } finally {
         if (!released) nativeReleaseConstruction(construction)
@@ -951,7 +960,7 @@
     // https://tc39.es/ecma402/#sec-createdatetimeformat
     const construction = handle(
       nativeBeginResolve(
-        requested,
+        localeArg,
         localeMatcher,
         calendar,
         numberingSystem,
@@ -976,8 +985,10 @@
       const zoneStr = zone === undefined ? undefined : `${zone}`
       checked(nativeZoneTyped(construction, zoneStr))
       const c = readComponents(opts)
-      checked(
-        nativeCaptureTyped(
+      const l = readLate(opts, temporal, dateLocale)
+      released = true
+      const model = handle(
+        nativeCaptureAndCreate(
           construction,
           c[0],
           c[1],
@@ -989,13 +1000,13 @@
           c[7],
           c[8],
           c[9],
-          c[10]
+          c[10],
+          l[0],
+          l[1],
+          l[2],
+          l[3],
+          l[4]
         )
-      )
-      const l = readLate(opts, temporal, dateLocale)
-      released = true
-      const model = handle(
-        nativeCreateTyped(construction, l[0], l[1], l[2], l[3], l[4])
       )
       // ECMA-402 §11.1.2 steps 33–35 finish the private state and return.
       // https://tc39.es/ecma402/#sec-createdatetimeformat
@@ -1017,7 +1028,7 @@
           state
         )
       }
-      apply(setSlot, slots, [receiver, state])
+      slots.set(receiver, state)
       return receiver
     } finally {
       if (!released) nativeReleaseConstruction(construction)
@@ -1171,9 +1182,37 @@
     // ECMA-402 §11.3.2.
     // https://tc39.es/ecma402/#sec-intl.datetimeformat.prototype.resolvedoptions
     resolvedOptions(this: unknown): object {
-      const result = nativeResolvedOptions(unwrap(this).handle, buildResolved)
+      const state = slots.get(this as object) ?? unwrapSlow(this)
+      const result = nativeResolvedOptions(state.handle, buildResolved)
       if (typeof result === 'number') checked(result)
       return result as object
+    },
+    // ECMA-402 §11.3.3 steps 2–5 unwrap, brand-check, and cache [[BoundFormat]].
+    // https://tc39.es/ecma402/#sec-intl.datetimeformat.prototype.format
+    getFormat(this: unknown): (value?: unknown) => string {
+      const state = slots.get(this as object) ?? unwrapSlow(this)
+      let bound = state.bound
+      if (bound === undefined) {
+        const model = state.handle
+        bound = (input?: unknown): string => {
+          let ms: number
+          if (typeof input === 'number') {
+            ms = input
+          } else if (input === undefined) {
+            ms = dateNow()
+          } else if (readers.length !== 0 && isTemporalCandidate(input)) {
+            return single(state, input, 'format')
+          } else {
+            ms = +(input as any)
+          }
+          const result = nativeFormatNumber(model, ms)
+          if (typeof result === 'number') checked(result)
+          return result as string
+        }
+        property(bound, 'name', '', false)
+        state.bound = bound
+      }
+      return bound
     },
     // ECMA-402 §11.3.6.
     // https://tc39.es/ecma402/#sec-Intl.DateTimeFormat.prototype.formatToParts
@@ -1305,7 +1344,7 @@
         instant: unknown,
         direction?: unknown
       ): bigint | null | undefined {
-        const state = apply(getSlot, slots, [this]) as Slot | undefined
+        const state = slots.get(this as object)
         if (
           !state ||
           typeof instant !== 'bigint' ||
@@ -1348,22 +1387,10 @@
     property(prototype, instanceNames[index], methods[instanceNames[index]])
   // ECMA-402 §11.3.3 steps 2–5 unwrap, brand-check, and cache [[BoundFormat]].
   // https://tc39.es/ecma402/#sec-intl.datetimeformat.prototype.format
+  property(methods.getFormat, 'name', 'get format', false)
   const format = create(null)
-  // Hermes makes object-literal getters constructible; the arrow target is not.
-  format.get = new Proxy(() => {}, {
-    __proto__: null,
-    apply(_target, receiver) {
-      const state = unwrap(receiver)
-      if (state.bound === undefined) {
-        const bound = (input?: unknown): string => formatSingle(state, input)
-        property(bound, 'name', '', false)
-        state.bound = bound
-      }
-      return state.bound
-    },
-  } as ProxyHandler<() => void>)
+  format.get = methods.getFormat
   format.configurable = true
-  property(format.get, 'name', 'get format', false)
   define(prototype, 'format', format)
   const staticNames = [
     'supportedLocalesOf',

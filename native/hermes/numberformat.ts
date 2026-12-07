@@ -129,10 +129,10 @@
   const apply = Reflect.apply
   const create = Object.create
   const define = Object.defineProperty
+  const objectKeys = Object.keys
   const setPrototypeOf = Object.setPrototypeOf
   const object = Object
   const objectPrototype = Object.prototype
-  const own = Object.prototype.hasOwnProperty
   const isPrototypeOf = Object.prototype.isPrototypeOf
   const floor = Math.floor
   const parse = JSON.parse
@@ -158,6 +158,18 @@
     bound: ((value: unknown) => string) | undefined
   }
   const slots = new WeakMap<object, State>()
+  const slotGetDesc = create(null)
+  slotGetDesc.value = getSlot
+  slotGetDesc.writable = false
+  slotGetDesc.enumerable = false
+  slotGetDesc.configurable = false
+  define(slots, 'get', slotGetDesc)
+  const slotSetDesc = create(null)
+  slotSetDesc.value = setSlot
+  slotSetDesc.writable = false
+  slotSetDesc.enumerable = false
+  slotSetDesc.configurable = false
+  define(slots, 'set', slotSetDesc)
   const root = globalThis as any
   const intl = root.Intl || (root.Intl = {})
   const canonicalize = intl.getCanonicalLocales
@@ -246,7 +258,7 @@
     throw new BadOption(`Invalid ${name}`)
   }
   function state(receiver: unknown): State {
-    const value = apply(getSlot, slots, [receiver])
+    const value = slots.get(receiver as object)
     if (!value) throw new BadReceiver('Incompatible Intl.NumberFormat receiver')
     return value
   }
@@ -327,22 +339,41 @@
       string: false,
     }
   }
-  const metadata = decoded(nativeInfo())
-  // ECMA-402 §6.6.2 tests single IDs against the sanctioned set.
-  // https://tc39.es/ecma402/#sec-issanctionedsingleunitidentifier
-  const units = create(null)
-  for (let index = 0; index < metadata.units.length; index++)
-    units[metadata.units[index]] = true
+  // Lazy-load static unit identifiers and currency minor-unit digits on first
+  // use so installIntl() does not eagerly initialize the compiled number registry.
+  let units: Record<string, boolean> | undefined
+  let currencyDigits: Record<string, number> | undefined
+  function loadStaticMetadata(): void {
+    const metadata = decoded(nativeInfo())
+    // ECMA-402 §6.6.2 tests single IDs against the sanctioned set.
+    // https://tc39.es/ecma402/#sec-issanctionedsingleunitidentifier
+    const nextUnits = create(null) as Record<string, boolean>
+    for (let index = 0; index < metadata.units.length; index++)
+      nextUnits[metadata.units[index]] = true
+    units = nextUnits
+    const nextDigits = create(null) as Record<string, number>
+    const sourceDigits = metadata.currencyDigits
+    if (sourceDigits) {
+      const keys = objectKeys(sourceDigits)
+      for (let index = 0; index < keys.length; index++) {
+        const key = keys[index]
+        nextDigits[key] = sourceDigits[key]
+      }
+    }
+    currencyDigits = nextDigits
+  }
   // ECMA-402 §6.6.1 allows a single ID or exactly two IDs split at "-per-".
   // https://tc39.es/ecma402/#sec-iswellformedunitidentifier
   // https://tc39.es/ecma402/#sec-string-split-to-list
   function validUnit(unit: string): boolean {
-    if (units[unit] === true) return true
+    if (units === undefined) loadStaticMetadata()
+    const table = units!
+    if (table[unit] === true) return true
     const position = apply(indexOf, unit, ['-per-']) as number
     return (
       position >= 0 &&
-      units[apply(slice, unit, [0, position])] === true &&
-      units[apply(slice, unit, [position + 5])] === true
+      table[apply(slice, unit, [0, position])] === true &&
+      table[apply(slice, unit, [position + 5])] === true
     )
   }
   const STYLE_VALUES = ['decimal', 'percent', 'currency', 'unit'] as const
@@ -430,16 +461,14 @@
     const receiver = create(
       isObject(requestedPrototype) ? requestedPrototype : prototype
     )
-    const canonicalLocales = apply(canonicalize, intl, [locales]) as string[]
+    const canonicalLocales = canonicalize(locales) as string[]
     const localeArg: string | string[] =
       canonicalLocales.length === 1 ? canonicalLocales[0] : canonicalLocales
     if (optionsInput === undefined) {
       const result = nativeCreateDefault(localeArg)
       if (typeof result === 'number') decoded(result)
-      const value = create(null) as State
-      value.handle = result as object
-      value.bound = undefined
-      apply(setSlot, slots, [receiver, value])
+      const value: State = {handle: result as object, bound: undefined}
+      slots.set(receiver, value)
       return receiver
     }
     const opts = options(optionsInput)
@@ -501,10 +530,15 @@
     const minSignificant = opts.minimumSignificantDigits,
       maxSignificant = opts.maximumSignificantDigits
     const increment = number(opts.roundingIncrement, 1, 5000, 1)!
-    let valid = false
-    for (let index = 0; index < INCREMENTS.length; index++)
-      if (increment === INCREMENTS[index]) valid = true
-    if (!valid) throw new BadOption('Invalid roundingIncrement')
+    if (increment !== 1) {
+      let valid = false
+      for (let index = 0; index < INCREMENTS.length; index++)
+        if (increment === INCREMENTS[index]) {
+          valid = true
+          break
+        }
+      if (!valid) throw new BadOption('Invalid roundingIncrement')
+    }
     const roundingMode = optionIndex(
       opts,
       'roundingMode',
@@ -548,10 +582,9 @@
       let minDefault = 0
       let maxDefault = style === 1 ? 0 : 3
       if (style === 2 && notation === 0) {
-        const key = apply(upper, currency!, [])
-        const digits = apply(own, metadata.currencyDigits, [key])
-          ? metadata.currencyDigits[key]
-          : 2
+        if (currencyDigits === undefined) loadStaticMetadata()
+        const d = currencyDigits![currency!]
+        const digits = d !== undefined ? d : 2
         minDefault = digits
         maxDefault = digits
       }
@@ -713,10 +746,8 @@
       if (typeof created === 'number') decoded(created)
       handle = created as object
     }
-    const value = create(null) as State
-    value.handle = handle
-    value.bound = undefined
-    apply(setSlot, slots, [receiver, value])
+    const value: State = {handle, bound: undefined}
+    slots.set(receiver, value)
     return receiver
   }
   // ECMA-402 §16.2 Constructor inherits Function.prototype.
@@ -754,11 +785,9 @@
       )
     },
   } as ProxyHandler<Function>)
-  function unwrap(receiver: any): State {
+  function unwrapSlow(receiver: any): State {
     // https://tc39.es/ecma402/#sec-unwrapnumberformat
     if (!isObject(receiver)) throw new BadReceiver('Expected an object')
-    const value = apply(getSlot, slots, [receiver]) as State | undefined
-    if (value) return value
     if (apply(isPrototypeOf, prototype, [receiver])) {
       return state(receiver[fallbackSymbol])
     }
@@ -783,18 +812,21 @@
       '}'
     )
   }
-  function formatNumber(handle: object, input: unknown): string {
-    if (typeof input === 'number') {
-      const result = nativeFormatNumber(handle, input)
-      if (typeof result === 'number') decoded(result)
-      return result as string
-    }
+  function formatNumberSlow(handle: object, input: unknown): string {
     return decoded(
       nativeQuery(
         handle,
         '{"method":"format","value":' + numeric(mathematical(input)) + '}'
       )
     )
+  }
+  function formatNumber(handle: object, input: unknown): string {
+    if (typeof input === 'number') {
+      const result = nativeFormatNumber(handle, input)
+      if (typeof result === 'number') decoded(result)
+      return result as string
+    }
+    return formatNumberSlow(handle, input)
   }
   const RESOLVED_STYLE = ['decimal', 'percent', 'currency', 'unit'] as const
   const RESOLVED_CURRENCY_DISPLAY = [
@@ -1073,21 +1105,30 @@
     // ECMA-402 §16.3.2 defines active slots in table order on a fresh object.
     // https://tc39.es/ecma402/#sec-intl.numberformat.prototype.resolvedoptions
     resolvedOptions(this: unknown): object {
-      const result = nativeResolvedOptions(unwrap(this).handle, buildResolved)
+      const value = slots.get(this as object) ?? unwrapSlow(this)
+      const result = nativeResolvedOptions(value.handle, buildResolved)
       if (typeof result === 'number') decoded(result)
       return result as object
     },
     // ECMA-402 §16.3.3 validates the receiver and caches the bound formatter.
     // https://tc39.es/ecma402/#sec-intl.numberformat.prototype.format
     getFormat(this: unknown): (value: unknown) => string {
-      const value = unwrap(this)
-      if (value.bound === undefined) {
-        const format = (input: unknown): string =>
-          formatNumber(value.handle, input)
-        property(format, 'name', '', false, false)
-        value.bound = format
+      const value = slots.get(this as object) ?? unwrapSlow(this)
+      let bound = value.bound
+      if (bound === undefined) {
+        const handle = value.handle
+        bound = (input: unknown): string => {
+          if (typeof input === 'number') {
+            const result = nativeFormatNumber(handle, input)
+            if (typeof result === 'number') decoded(result)
+            return result as string
+          }
+          return formatNumberSlow(handle, input)
+        }
+        property(bound, 'name', '', false, false)
+        value.bound = bound
       }
-      return value.bound
+      return bound
     },
     __addLocaleData(...packs: unknown[]): void {
       for (let index = 0; index < packs.length; index++) {
