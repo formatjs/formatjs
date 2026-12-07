@@ -13,6 +13,22 @@ const TAG_LAZY_MERGE: u64 = 40003;
 
 const DEFLATE_TAG_PREFIX: [u8; 3] = [0xd9, (TAG_DEFLATE >> 8) as u8, (TAG_DEFLATE & 0xff) as u8];
 const MAX_POOL_DEPTH: usize = 32;
+const MAX_CBOR_DEPTH: usize = 128;
+
+/// Controls how `resolve_filtered` handles each UTF-8 map key encountered while
+/// reading compiled CBOR payloads.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum KeyAction {
+    /// Decode this entire value subtree without further key filtering.
+    DecodeAll,
+    /// Decode this value and continue applying the filter to its map entries.
+    Descend,
+    /// Skip this value's raw CBOR bytes and omit the key from the map.
+    Skip,
+    /// Skip this value's raw CBOR bytes (preserving `TAG_DELETE` markers for
+    /// parent-chain merges) and store `Value::Null` so callers can detect key presence.
+    KeyOnly,
+}
 
 /// ECMA-402 §§9–9.1 require well-formed fallback tags. Strip extensions as a unit.
 /// https://tc39.es/ecma402/#sec-internal-slots
@@ -58,6 +74,34 @@ impl Pool {
             Value::Tag(TAG_LAZY_MERGE, _) => {
                 resolve_one_shallow(value.clone(), Some(&source), 0).map(Some)
             }
+            _ => Ok(None),
+        }
+    }
+    /// Like `resolve_one`, but applies `filter` (rooted at `path`) when decoding
+    /// any referenced pool entry.
+    pub fn resolve_one_filtered(
+        &self,
+        value: &Value,
+        path: &[&str],
+        filter: &mut dyn FnMut(&[&str]) -> KeyAction,
+    ) -> Result<Option<Value>, String> {
+        let source = PoolSource::Static(self);
+        let mut owned_path: Vec<String> = path.iter().map(|s| (*s).to_owned()).collect();
+        match value {
+            Value::Tag(TAG_POOL_REF, inner) => {
+                let decoded =
+                    resolve_pool_entry_filtered(inner, Some(&source), &mut owned_path, filter)?;
+                resolve_one_shallow_filtered(decoded, Some(&source), 1, &mut owned_path, filter)
+                    .map(Some)
+            }
+            Value::Tag(TAG_LAZY_MERGE, _) => resolve_one_shallow_filtered(
+                value.clone(),
+                Some(&source),
+                0,
+                &mut owned_path,
+                filter,
+            )
+            .map(Some),
             _ => Ok(None),
         }
     }
@@ -126,6 +170,30 @@ impl<T: DeserializeOwned + 'static> Compiled<T> {
     pub fn resolve_unexpanded(&self) -> Result<Value, String> {
         self.resolve_raw()
     }
+    /// Resolve the parent chain into a CBOR `Value`, skipping or recording key-only
+    /// entries at the raw CBOR byte level according to `filter`.
+    pub fn resolve_filtered(
+        &self,
+        filter: &mut dyn FnMut(&[&str]) -> KeyAction,
+    ) -> Result<Value, String> {
+        let mut path = Vec::new();
+        self.resolve_raw_filtered(&mut path, filter)
+    }
+    fn resolve_raw_filtered(
+        &self,
+        path: &mut Vec<String>,
+        filter: &mut dyn FnMut(&[&str]) -> KeyAction,
+    ) -> Result<Value, String> {
+        let patch = decode_filtered_value(self.bytes, path, filter)?;
+        match self.parent {
+            Some(parent) => {
+                let mut base = parent.resolve_raw_filtered(path, filter)?;
+                merge_value(&mut base, patch);
+                Ok(base)
+            }
+            None => Ok(patch),
+        }
+    }
     pub fn decode_owned(&self) -> Result<T, String> {
         if self.parent.is_none() && self.pool.is_none() {
             return decode(self.bytes);
@@ -147,6 +215,28 @@ pub fn expand_and_deserialize<T: DeserializeOwned>(
         expand_pool(&mut value, Some(&source), 0)?;
     }
     value.deserialized().map_err(|error| error.to_string())
+}
+
+pub fn expand_pool_value(value: &mut Value, pool: Option<&'static Pool>) -> Result<(), String> {
+    if let Some(pool) = pool {
+        let source = PoolSource::Static(pool);
+        expand_pool(value, Some(&source), 0)?;
+    }
+    Ok(())
+}
+
+pub fn expand_pool_value_filtered(
+    value: &mut Value,
+    pool: Option<&'static Pool>,
+    path: &[&str],
+    filter: &mut dyn FnMut(&[&str]) -> KeyAction,
+) -> Result<(), String> {
+    if let Some(pool) = pool {
+        let source = PoolSource::Static(pool);
+        let mut owned_path: Vec<String> = path.iter().map(|s| (*s).to_owned()).collect();
+        expand_pool_filtered(value, Some(&source), 0, &mut owned_path, filter)?;
+    }
+    Ok(())
 }
 
 pub struct Lazy<T: 'static> {
@@ -456,4 +546,355 @@ pub fn decode<T: DeserializeOwned>(bytes: &[u8]) -> Result<T, String> {
     } else {
         read_exact_cbor(bytes)
     }
+}
+
+fn read_cbor_head(bytes: &[u8], pos: &mut usize) -> Result<(u8, Option<u64>), String> {
+    let &first = bytes
+        .get(*pos)
+        .ok_or_else(|| "Unexpected EOF in CBOR header".to_owned())?;
+    *pos += 1;
+    let major = first >> 5;
+    let ai = first & 0x1f;
+    let val = match ai {
+        0..=23 => Some(u64::from(ai)),
+        24 => {
+            let &b = bytes
+                .get(*pos)
+                .ok_or_else(|| "Unexpected EOF in CBOR u8".to_owned())?;
+            *pos += 1;
+            Some(u64::from(b))
+        }
+        25 => {
+            let slice = bytes
+                .get(*pos..*pos + 2)
+                .ok_or_else(|| "Unexpected EOF in CBOR u16".to_owned())?;
+            *pos += 2;
+            Some(u64::from(u16::from_be_bytes([slice[0], slice[1]])))
+        }
+        26 => {
+            let slice = bytes
+                .get(*pos..*pos + 4)
+                .ok_or_else(|| "Unexpected EOF in CBOR u32".to_owned())?;
+            *pos += 4;
+            Some(u64::from(u32::from_be_bytes([
+                slice[0], slice[1], slice[2], slice[3],
+            ])))
+        }
+        27 => {
+            let slice = bytes
+                .get(*pos..*pos + 8)
+                .ok_or_else(|| "Unexpected EOF in CBOR u64".to_owned())?;
+            *pos += 8;
+            Some(u64::from_be_bytes([
+                slice[0], slice[1], slice[2], slice[3], slice[4], slice[5], slice[6], slice[7],
+            ]))
+        }
+        31 => None,
+        _ => return Err("Invalid CBOR additional info".into()),
+    };
+    Ok((major, val))
+}
+
+fn skip_cbor_item(bytes: &[u8], pos: &mut usize, depth: usize) -> Result<(), String> {
+    if depth > MAX_CBOR_DEPTH {
+        return Err("CBOR nesting limit exceeded".into());
+    }
+    let (major, arg) = read_cbor_head(bytes, pos)?;
+    match major {
+        0 | 1 | 7 => Ok(()),
+        2 | 3 => match arg {
+            Some(len) => {
+                let len = usize::try_from(len).map_err(|_| "CBOR length overflow".to_owned())?;
+                let end = pos
+                    .checked_add(len)
+                    .ok_or_else(|| "CBOR length overflow".to_owned())?;
+                if end > bytes.len() {
+                    return Err("Unexpected EOF in CBOR string".into());
+                }
+                *pos = end;
+                Ok(())
+            }
+            None => {
+                while bytes.get(*pos) != Some(&0xff) {
+                    skip_cbor_item(bytes, pos, depth + 1)?;
+                }
+                *pos += 1;
+                Ok(())
+            }
+        },
+        4 => match arg {
+            Some(len) => {
+                for _ in 0..len {
+                    skip_cbor_item(bytes, pos, depth + 1)?;
+                }
+                Ok(())
+            }
+            None => {
+                while bytes.get(*pos) != Some(&0xff) {
+                    skip_cbor_item(bytes, pos, depth + 1)?;
+                }
+                *pos += 1;
+                Ok(())
+            }
+        },
+        5 => match arg {
+            Some(len) => {
+                for _ in 0..len {
+                    skip_cbor_item(bytes, pos, depth + 1)?;
+                    skip_cbor_item(bytes, pos, depth + 1)?;
+                }
+                Ok(())
+            }
+            None => {
+                while bytes.get(*pos) != Some(&0xff) {
+                    skip_cbor_item(bytes, pos, depth + 1)?;
+                    skip_cbor_item(bytes, pos, depth + 1)?;
+                }
+                *pos += 1;
+                Ok(())
+            }
+        },
+        6 => skip_cbor_item(bytes, pos, depth + 1),
+        _ => Err("Invalid CBOR major type".into()),
+    }
+}
+
+fn is_delete_tag_at(bytes: &[u8], pos: usize) -> bool {
+    let mut probe = pos;
+    matches!(read_cbor_head(bytes, &mut probe), Ok((6, Some(TAG_DELETE))))
+}
+
+fn decode_cbor_item(bytes: &[u8], pos: &mut usize) -> Result<Value, String> {
+    let mut slice = bytes
+        .get(*pos..)
+        .ok_or_else(|| "Unexpected EOF in CBOR item".to_owned())?;
+    let start_len = slice.len();
+    let value: Value = ciborium::de::from_reader(&mut slice).map_err(|error| error.to_string())?;
+    *pos += start_len - slice.len();
+    Ok(value)
+}
+
+fn try_read_cbor_text<'a>(bytes: &'a [u8], pos: &mut usize) -> Result<Option<&'a str>, String> {
+    let saved = *pos;
+    let (major, arg) = read_cbor_head(bytes, pos)?;
+    if major != 3 {
+        *pos = saved;
+        return Ok(None);
+    }
+    let Some(len) = arg else {
+        *pos = saved;
+        return Ok(None);
+    };
+    let len = usize::try_from(len).map_err(|_| "CBOR text length overflow".to_owned())?;
+    let end = pos
+        .checked_add(len)
+        .ok_or_else(|| "CBOR text length overflow".to_owned())?;
+    let slice = bytes
+        .get(*pos..end)
+        .ok_or_else(|| "Unexpected EOF in CBOR text".to_owned())?;
+    let text = std::str::from_utf8(slice).map_err(|error| error.to_string())?;
+    *pos = end;
+    Ok(Some(text))
+}
+
+fn decode_filtered_at<'a>(
+    bytes: &'a [u8],
+    pos: &mut usize,
+    path: &mut Vec<&'a str>,
+    filter: &mut dyn FnMut(&[&str]) -> KeyAction,
+    depth: usize,
+) -> Result<Value, String> {
+    if depth > MAX_CBOR_DEPTH {
+        return Err("CBOR nesting limit exceeded".into());
+    }
+    let &first = bytes
+        .get(*pos)
+        .ok_or_else(|| "Unexpected EOF in CBOR value".to_owned())?;
+    if first >> 5 != 5 {
+        return decode_cbor_item(bytes, pos);
+    }
+    let (_, len) = read_cbor_head(bytes, pos)?;
+    let mut entries = Vec::new();
+    let decode_entry = |bytes: &'a [u8],
+                        pos: &mut usize,
+                        path: &mut Vec<&'a str>,
+                        filter: &mut dyn FnMut(&[&str]) -> KeyAction,
+                        entries: &mut Vec<(Value, Value)>|
+     -> Result<(), String> {
+        if let Some(key) = try_read_cbor_text(bytes, pos)? {
+            path.push(key);
+            let action = filter(path);
+            let result = match action {
+                KeyAction::Skip => {
+                    skip_cbor_item(bytes, pos, depth + 1)?;
+                    Ok(())
+                }
+                KeyAction::KeyOnly => {
+                    let val = if is_delete_tag_at(bytes, *pos) {
+                        decode_cbor_item(bytes, pos)?
+                    } else {
+                        skip_cbor_item(bytes, pos, depth + 1)?;
+                        Value::Null
+                    };
+                    entries.push((Value::Text(key.to_owned()), val));
+                    Ok(())
+                }
+                KeyAction::DecodeAll => {
+                    let val = decode_cbor_item(bytes, pos)?;
+                    entries.push((Value::Text(key.to_owned()), val));
+                    Ok(())
+                }
+                KeyAction::Descend => {
+                    let val = decode_filtered_at(bytes, pos, path, filter, depth + 1)?;
+                    entries.push((Value::Text(key.to_owned()), val));
+                    Ok(())
+                }
+            };
+            path.pop();
+            result
+        } else {
+            let key = decode_cbor_item(bytes, pos)?;
+            let val = decode_cbor_item(bytes, pos)?;
+            entries.push((key, val));
+            Ok(())
+        }
+    };
+    match len {
+        Some(count) => {
+            for _ in 0..count {
+                decode_entry(bytes, pos, path, filter, &mut entries)?;
+            }
+        }
+        None => {
+            while bytes.get(*pos) != Some(&0xff) {
+                decode_entry(bytes, pos, path, filter, &mut entries)?;
+            }
+            *pos += 1;
+        }
+    }
+    Ok(Value::Map(entries))
+}
+
+fn decode_filtered_bytes(
+    bytes: &[u8],
+    prefix: &[String],
+    filter: &mut dyn FnMut(&[&str]) -> KeyAction,
+) -> Result<Value, String> {
+    let mut pos = 0;
+    let mut path: Vec<&str> = prefix.iter().map(String::as_str).collect();
+    let value = decode_filtered_at(bytes, &mut pos, &mut path, filter, 0)?;
+    if pos != bytes.len() {
+        return Err("Trailing compiled locale data".into());
+    }
+    Ok(value)
+}
+
+fn decode_filtered_value(
+    bytes: &[u8],
+    prefix: &[String],
+    filter: &mut dyn FnMut(&[&str]) -> KeyAction,
+) -> Result<Value, String> {
+    if bytes.starts_with(&DEFLATE_TAG_PREFIX) {
+        let inflated = inflate_tagged(bytes)?;
+        decode_filtered_bytes(&inflated, prefix, filter)
+    } else {
+        decode_filtered_bytes(bytes, prefix, filter)
+    }
+}
+
+fn resolve_pool_entry_filtered(
+    inner: &Value,
+    pool: Option<&PoolSource<'_>>,
+    prefix: &[String],
+    filter: &mut dyn FnMut(&[&str]) -> KeyAction,
+) -> Result<Value, String> {
+    let Value::Integer(raw) = inner else {
+        return Err("Invalid compiled pool reference".into());
+    };
+    let index = usize::try_from(i128::from(*raw))
+        .map_err(|_| "Compiled pool reference out of range".to_owned())?;
+    let pool = pool.ok_or_else(|| "Missing compiled locale pool".to_owned())?;
+    decode_filtered_value(pool.get(index)?, prefix, filter)
+}
+
+fn resolve_one_shallow_filtered(
+    value: Value,
+    pool: Option<&PoolSource<'_>>,
+    depth: usize,
+    prefix: &mut Vec<String>,
+    filter: &mut dyn FnMut(&[&str]) -> KeyAction,
+) -> Result<Value, String> {
+    if depth > MAX_POOL_DEPTH {
+        return Err("Compiled locale pool nesting limit exceeded".into());
+    }
+    match value {
+        Value::Tag(TAG_POOL_REF, inner) => {
+            let decoded = resolve_pool_entry_filtered(&inner, pool, prefix, filter)?;
+            resolve_one_shallow_filtered(decoded, pool, depth + 1, prefix, filter)
+        }
+        Value::Tag(TAG_LAZY_MERGE, inner) => {
+            let Value::Array(layers) = *inner else {
+                return Err("Invalid lazy merge payload".into());
+            };
+            let mut iter = layers.into_iter();
+            let Some(first) = iter.next() else {
+                return Err("Empty lazy merge payload".into());
+            };
+            let mut acc = resolve_one_shallow_filtered(first, pool, depth + 1, prefix, filter)?;
+            for layer in iter {
+                let resolved_layer =
+                    resolve_one_shallow_filtered(layer, pool, depth + 1, prefix, filter)?;
+                merge_value(&mut acc, resolved_layer);
+            }
+            Ok(acc)
+        }
+        other => Ok(other),
+    }
+}
+
+fn expand_pool_filtered(
+    value: &mut Value,
+    pool: Option<&PoolSource<'_>>,
+    depth: usize,
+    path: &mut Vec<String>,
+    filter: &mut dyn FnMut(&[&str]) -> KeyAction,
+) -> Result<(), String> {
+    if depth > MAX_POOL_DEPTH {
+        return Err("Compiled locale pool nesting limit exceeded".into());
+    }
+    match value {
+        Value::Tag(TAG_POOL_REF | TAG_LAZY_MERGE, _) => {
+            let taken = std::mem::replace(value, Value::Null);
+            let mut expanded = resolve_one_shallow_filtered(taken, pool, depth, path, filter)?;
+            expand_pool_filtered(&mut expanded, pool, depth + 1, path, filter)?;
+            *value = expanded;
+        }
+        Value::Map(entries) => {
+            for (k, v) in entries {
+                if let Value::Text(key) = k {
+                    path.push(key.clone());
+                    let refs: Vec<&str> = path.iter().map(String::as_str).collect();
+                    match filter(&refs) {
+                        KeyAction::Descend => {
+                            expand_pool_filtered(v, pool, depth, path, filter)?;
+                        }
+                        KeyAction::DecodeAll => {
+                            expand_pool(v, pool, depth)?;
+                        }
+                        KeyAction::Skip | KeyAction::KeyOnly => {}
+                    }
+                    path.pop();
+                } else {
+                    expand_pool(v, pool, depth)?;
+                }
+            }
+        }
+        Value::Array(items) => {
+            for item in items {
+                expand_pool(item, pool, depth)?;
+            }
+        }
+        _ => {}
+    }
+    Ok(())
 }

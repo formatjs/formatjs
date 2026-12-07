@@ -5,7 +5,12 @@ use crate::{
     pattern::{self, Format, RawPatterns},
 };
 use serde::Deserialize;
-use std::{borrow::Cow, collections::HashMap, sync::OnceLock};
+use std::{
+    borrow::Cow,
+    collections::HashMap,
+    fmt,
+    sync::{Arc, OnceLock},
+};
 
 #[derive(Debug, Clone, Default, Deserialize)]
 pub struct IntervalFormatTemplates {
@@ -41,7 +46,7 @@ pub(crate) struct TemplateIndex {
     date_groups: HashMap<u16, Vec<usize>>,
 }
 
-#[derive(Debug, Clone, Deserialize)]
+#[derive(Debug, Clone, Default, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct IntervalFormats {
     pub interval_format_fallback: String,
@@ -295,6 +300,50 @@ pub(crate) struct FormatSummary {
     pub pattern_fields: Components,
 }
 
+type IntervalLoader = fn(
+    &'static formatjs_intl_data::Compiled<crate::data::RawLocale>,
+    Option<&str>,
+) -> Result<(IntervalFormats, IntervalFormatTemplates), Error>;
+
+#[derive(Clone)]
+pub(crate) struct LazyIntervals {
+    compiled: &'static formatjs_intl_data::Compiled<crate::data::RawLocale>,
+    calendar_override: Option<String>,
+    loader: IntervalLoader,
+    loaded: Arc<OnceLock<Result<(IntervalFormats, IntervalFormatTemplates), Error>>>,
+}
+
+impl LazyIntervals {
+    pub(crate) fn new(
+        compiled: &'static formatjs_intl_data::Compiled<crate::data::RawLocale>,
+        calendar_override: Option<String>,
+        loader: IntervalLoader,
+    ) -> Self {
+        Self {
+            compiled,
+            calendar_override,
+            loader,
+            loaded: Arc::new(OnceLock::new()),
+        }
+    }
+
+    fn get(&self) -> Result<(&IntervalFormats, &IntervalFormatTemplates), Error> {
+        self.loaded
+            .get_or_init(|| (self.loader)(self.compiled, self.calendar_override.as_deref()))
+            .as_ref()
+            .map(|(formats, templates)| (formats, templates))
+            .map_err(|error| *error)
+    }
+}
+
+impl fmt::Debug for LazyIntervals {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("LazyIntervals")
+            .field("loaded", &self.loaded.get().is_some())
+            .finish()
+    }
+}
+
 #[derive(Debug, Clone, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct CalendarPatterns {
@@ -307,17 +356,32 @@ pub struct CalendarPatterns {
     #[serde(default)]
     pub interval_format_templates: IntervalFormatTemplates,
     #[serde(skip)]
+    pub(crate) lazy_intervals: Option<LazyIntervals>,
+    #[serde(skip)]
     pub(crate) template_index: OnceLock<Result<TemplateIndex, Error>>,
 }
 
 impl CalendarPatterns {
+    fn resolved_intervals(&self) -> Result<(&IntervalFormats, &IntervalFormatTemplates), Error> {
+        if let Some(lazy) = &self.lazy_intervals {
+            lazy.get()
+        } else {
+            Ok((&self.interval_formats, &self.interval_format_templates))
+        }
+    }
+
+    pub(crate) fn interval_fallback(&self) -> &str {
+        self.resolved_intervals()
+            .map(|(formats, _)| formats.interval_format_fallback.as_str())
+            .unwrap_or("{0} \u{2013} {1}")
+    }
+
     fn template_index(&self) -> Result<&TemplateIndex, Error> {
+        let (_, templates) = self.resolved_intervals()?;
         self.template_index
             .get_or_init(|| {
-                let mut times = Vec::with_capacity(self.interval_format_templates.times.len());
-                for (index, (time_key, _, _)) in
-                    self.interval_format_templates.times.iter().enumerate()
-                {
+                let mut times = Vec::with_capacity(templates.times.len());
+                for (index, (time_key, _, _)) in templates.times.iter().enumerate() {
                     let fields = pattern::process(time_key)?.fields;
                     times.push(TimeTemplateEntry {
                         index,
@@ -325,11 +389,9 @@ impl CalendarPatterns {
                         fields,
                     });
                 }
-                let mut dates = Vec::with_capacity(self.interval_format_templates.dates.len());
+                let mut dates = Vec::with_capacity(templates.dates.len());
                 let mut date_groups: HashMap<u16, Vec<usize>> = HashMap::new();
-                for (index, (date_key, date, _, _)) in
-                    self.interval_format_templates.dates.iter().enumerate()
-                {
+                for (index, (date_key, date, _, _)) in templates.dates.iter().enumerate() {
                     let fields = pattern::process(date_key)?.fields;
                     let sig = interval_signature(fields);
                     let context_weekday_standalone =
@@ -352,8 +414,11 @@ impl CalendarPatterns {
             .map_err(|error| *error)
     }
 
-    fn find_exact_template(&self, query: &str) -> Option<RawPatterns> {
-        let templates = &self.interval_format_templates;
+    fn find_exact_template(
+        interval_formats: &IntervalFormats,
+        templates: &IntervalFormatTemplates,
+        query: &str,
+    ) -> Option<RawPatterns> {
         if templates.dates.is_empty() || templates.times.is_empty() {
             return None;
         }
@@ -382,7 +447,7 @@ impl CalendarPatterns {
         }
         let (time_idx, date_idx) = best?;
         Some(build_template_ranges(
-            &self.interval_formats.interval_format_fallback,
+            &interval_formats.interval_format_fallback,
             &templates.times[time_idx],
             &templates.dates[date_idx],
         ))
@@ -393,20 +458,20 @@ impl CalendarPatterns {
         skeleton: &str,
         raw: &str,
     ) -> Result<Option<Cow<'_, RawPatterns>>, Error> {
+        let (interval_formats, templates) = self.resolved_intervals()?;
         if let Some(query) = exact_canonical_query(skeleton) {
-            if let Some(value) = self.interval_formats.exact(&query) {
+            if let Some(value) = interval_formats.exact(&query) {
                 return Ok(Some(Cow::Borrowed(value)));
             }
-            if let Some(value) = self.find_exact_template(&query) {
+            if let Some(value) = Self::find_exact_template(interval_formats, templates, &query) {
                 return Ok(Some(Cow::Owned(value)));
             }
         }
         let target = pattern::process(raw)?.fields;
-        let base_best = self.interval_formats.find_best_base(target)?;
+        let base_best = interval_formats.find_best_base(target)?;
         let mut best_score = base_best.map_or(usize::MAX, |(_, score)| score);
         let mut best_template: Option<(usize, usize)> = None;
 
-        let templates = &self.interval_format_templates;
         if best_score > 0 && !templates.dates.is_empty() && !templates.times.is_empty() {
             let target_sig = interval_signature(target);
             let index = self.template_index()?;
@@ -450,7 +515,7 @@ impl CalendarPatterns {
                         let key = connector
                             .replacen("{0}", time_key, 1)
                             .replacen("{1}", date_key, 1);
-                        if self.interval_formats.lookup().contains_key(&key) {
+                        if interval_formats.lookup().contains_key(&key) {
                             continue;
                         }
                         best_score = score;
@@ -462,18 +527,18 @@ impl CalendarPatterns {
 
         if let Some((time_idx, date_idx)) = best_template {
             return Ok(Some(Cow::Owned(build_template_ranges(
-                &self.interval_formats.interval_format_fallback,
+                &interval_formats.interval_format_fallback,
                 &templates.times[time_idx],
                 &templates.dates[date_idx],
             ))));
         }
-        Ok(base_best.map(|(index, _)| Cow::Borrowed(&self.interval_formats.patterns.0[index].1)))
+        Ok(base_best.map(|(index, _)| Cow::Borrowed(&interval_formats.patterns.0[index].1)))
     }
 
     fn parse_interval(&self, skeleton: &str, raw: &str, exact: bool) -> Result<Format, Error> {
         let ranges = self.find_interval(skeleton, raw)?;
-        self.interval_formats
-            .parse_with_ranges(skeleton, raw, ranges.as_deref(), exact)
+        let (interval_formats, _) = self.resolved_intervals()?;
+        interval_formats.parse_with_ranges(skeleton, raw, ranges.as_deref(), exact)
     }
 
     pub(crate) fn format_summaries(&self) -> Result<Vec<FormatSummary>, Error> {

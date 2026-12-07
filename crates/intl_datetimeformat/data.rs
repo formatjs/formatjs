@@ -2,11 +2,14 @@ use crate::{
     Error,
     calendar::CalendarRegistry,
     fields::{Components, TextWidth},
-    locale_patterns::{CalendarPatterns, FormatSummary, IntervalFormatTemplates, IntervalFormats},
+    locale_patterns::{
+        CalendarPatterns, FormatSummary, IntervalFormatTemplates, IntervalFormats, LazyIntervals,
+    },
     matching::{RangeSource, StyleData, Styles},
     numbers::NumberData,
     pattern::{Format, RawPatterns},
 };
+use formatjs_intl_data::KeyAction;
 use serde::{Deserialize, Serialize};
 use std::{
     collections::{BTreeMap, HashMap, VecDeque},
@@ -169,6 +172,14 @@ struct RawCalendar {
 
 impl RawCalendar {
     fn with_formats(self, formats: RawPatterns) -> CalendarLocale {
+        self.with_formats_and_intervals(formats, None)
+    }
+
+    fn with_formats_and_intervals(
+        self,
+        formats: RawPatterns,
+        lazy_intervals: Option<LazyIntervals>,
+    ) -> CalendarLocale {
         // ECMA-402 §11.2.3 keeps names in the selected calendar's record.
         // https://tc39.es/ecma402/#sec-intl.datetimeformat-internal-slots
         CalendarLocale {
@@ -181,6 +192,7 @@ impl RawCalendar {
                 date_time_format_at_time: self.date_time_format_at_time,
                 interval_formats: self.interval_formats,
                 interval_format_templates: self.interval_format_templates,
+                lazy_intervals,
                 template_index: OnceLock::new(),
             },
             formats: OnceLock::new(),
@@ -299,7 +311,7 @@ impl CalendarLocale {
     }
 
     pub fn interval_fallback(&self) -> &str {
-        &self.raw.interval_formats.interval_format_fallback
+        self.raw.interval_fallback()
     }
 
     pub fn formats(&self) -> Result<&[Format], Error> {
@@ -372,6 +384,261 @@ impl CalendarLocale {
     }
 }
 
+fn resolve_one_level_filtered(
+    value: formatjs_intl_data::Value,
+    pool: Option<&'static formatjs_intl_data::Pool>,
+    path: &[&str],
+    filter: &mut dyn FnMut(&[&str]) -> KeyAction,
+) -> Result<formatjs_intl_data::Value, Error> {
+    if let Some(pool) = pool
+        && let Some(resolved) = pool
+            .resolve_one_filtered(&value, path, filter)
+            .map_err(|_| Error::InvalidLocaleData)?
+    {
+        return Ok(resolved);
+    }
+    Ok(value)
+}
+
+fn empty_interval_formats_value() -> formatjs_intl_data::Value {
+    formatjs_intl_data::Value::Map(vec![(
+        formatjs_intl_data::Value::Text("intervalFormatFallback".into()),
+        formatjs_intl_data::Value::Text(String::new()),
+    )])
+}
+
+fn ensure_map_entry(
+    entries: &mut Vec<(formatjs_intl_data::Value, formatjs_intl_data::Value)>,
+    key: &str,
+    value: formatjs_intl_data::Value,
+) {
+    if !entries
+        .iter()
+        .any(|(k, _)| matches!(k, formatjs_intl_data::Value::Text(s) if s == key))
+    {
+        entries.push((formatjs_intl_data::Value::Text(key.into()), value));
+    }
+}
+
+fn extract_raw_patterns(
+    mut value: formatjs_intl_data::Value,
+    pool: Option<&'static formatjs_intl_data::Pool>,
+) -> Result<RawPatterns, Error> {
+    formatjs_intl_data::expand_pool_value(&mut value, pool)
+        .map_err(|_| Error::InvalidLocaleData)?;
+    let formatjs_intl_data::Value::Map(entries) = value else {
+        return Err(Error::InvalidLocaleData);
+    };
+    let mut out = Vec::with_capacity(entries.len());
+    for (k, v) in entries {
+        let (formatjs_intl_data::Value::Text(key), formatjs_intl_data::Value::Text(val)) = (k, v)
+        else {
+            return Err(Error::InvalidLocaleData);
+        };
+        out.push((key, val));
+    }
+    Ok(RawPatterns(out))
+}
+
+fn load_compiled_intervals(
+    compiled: &'static formatjs_intl_data::Compiled<RawLocale>,
+    calendar_override: Option<&str>,
+) -> Result<(IntervalFormats, IntervalFormatTemplates), Error> {
+    let pool = compiled.pool();
+    let mut filter = |path: &[&str]| -> KeyAction {
+        match (calendar_override, path) {
+            (_, ["data"]) => KeyAction::Descend,
+            (Some(_), ["data", "calendarData"]) => KeyAction::Descend,
+            (Some(cal), ["data", "calendarData", name]) if *name == cal => KeyAction::Descend,
+            (
+                Some(cal),
+                [
+                    "data",
+                    "calendarData",
+                    name,
+                    "intervalFormats" | "intervalFormatTemplates",
+                ],
+            ) if *name == cal => KeyAction::DecodeAll,
+            (None, ["data", "intervalFormats" | "intervalFormatTemplates"]) => KeyAction::DecodeAll,
+            _ => KeyAction::Skip,
+        }
+    };
+    let root = resolve_one_level_filtered(
+        compiled
+            .resolve_filtered(&mut filter)
+            .map_err(|_| Error::InvalidLocaleData)?,
+        pool,
+        &[],
+        &mut filter,
+    )?;
+    let formatjs_intl_data::Value::Map(mut root_entries) = root else {
+        return Err(Error::InvalidLocaleData);
+    };
+    let data_val = take_map_entry(&mut root_entries, "data").ok_or(Error::InvalidLocaleData)?;
+    let formatjs_intl_data::Value::Map(mut data_entries) =
+        resolve_one_level_filtered(data_val, pool, &["data"], &mut filter)?
+    else {
+        return Err(Error::InvalidLocaleData);
+    };
+    let mut target_entries = if let Some(cal) = calendar_override {
+        let cal_data_val =
+            take_map_entry(&mut data_entries, "calendarData").ok_or(Error::InvalidLocaleData)?;
+        let formatjs_intl_data::Value::Map(mut cal_entries) =
+            resolve_one_level_filtered(cal_data_val, pool, &["data", "calendarData"], &mut filter)?
+        else {
+            return Err(Error::InvalidLocaleData);
+        };
+        let cal_val = take_map_entry(&mut cal_entries, cal).ok_or(Error::InvalidLocaleData)?;
+        let formatjs_intl_data::Value::Map(entries) =
+            resolve_one_level_filtered(cal_val, pool, &["data", "calendarData", cal], &mut filter)?
+        else {
+            return Err(Error::InvalidLocaleData);
+        };
+        entries
+    } else {
+        data_entries
+    };
+    let formats_val =
+        take_map_entry(&mut target_entries, "intervalFormats").ok_or(Error::InvalidLocaleData)?;
+    let interval_formats: IntervalFormats =
+        formatjs_intl_data::expand_and_deserialize(formats_val, pool)
+            .map_err(|_| Error::InvalidLocaleData)?;
+    let templates: IntervalFormatTemplates =
+        if let Some(tpl_val) = take_map_entry(&mut target_entries, "intervalFormatTemplates") {
+            formatjs_intl_data::expand_and_deserialize(tpl_val, pool)
+                .map_err(|_| Error::InvalidLocaleData)?
+        } else {
+            IntervalFormatTemplates::default()
+        };
+    Ok((interval_formats, templates))
+}
+
+fn number_key_action(path: &[&str]) -> KeyAction {
+    match path {
+        ["number"] => KeyAction::Descend,
+        ["number", "data"] => KeyAction::Descend,
+        ["number", "data", "currencies" | "units"] => KeyAction::Skip,
+        ["number", "data", "numbers"] => KeyAction::Descend,
+        ["number", "data", "numbers", "patternPlans"] => KeyAction::Skip,
+        ["number", "data", "numbers", "decimal"] => KeyAction::Descend,
+        ["number", "data", "numbers", "decimal", _] => KeyAction::Descend,
+        ["number", "data", "numbers", "decimal", _, "long" | "short"] => KeyAction::Skip,
+        ["number", ..] => KeyAction::DecodeAll,
+        _ => KeyAction::Skip,
+    }
+}
+
+struct LazyNumberData {
+    raw: Mutex<Option<formatjs_intl_data::Value>>,
+    pool: Option<&'static formatjs_intl_data::Pool>,
+    loaded: OnceLock<Result<Arc<NumberData>, Error>>,
+}
+impl LazyNumberData {
+    fn new(
+        raw: formatjs_intl_data::Value,
+        pool: Option<&'static formatjs_intl_data::Pool>,
+    ) -> Self {
+        Self {
+            raw: Mutex::new(Some(raw)),
+            pool,
+            loaded: OnceLock::new(),
+        }
+    }
+    fn get(&self) -> Result<&Arc<NumberData>, Error> {
+        self.loaded
+            .get_or_init(|| {
+                let mut number_val = self
+                    .raw
+                    .lock()
+                    .map_err(|_| Error::InvalidLocaleData)?
+                    .take()
+                    .ok_or(Error::MissingNumberData)?;
+                let mut filter = number_key_action;
+                formatjs_intl_data::expand_pool_value_filtered(
+                    &mut number_val,
+                    self.pool,
+                    &["number"],
+                    &mut filter,
+                )
+                .map_err(|_| Error::InvalidLocaleData)?;
+                if matches!(number_val, formatjs_intl_data::Value::Null) {
+                    return Err(Error::MissingNumberData);
+                }
+                // Populate empty maps for required NumberData fields pruned above
+                // (DateTimeFormat only formats plain decimal integers/fractions).
+                if let formatjs_intl_data::Value::Map(ref mut num_entries) = number_val
+                    && let Some((_, formatjs_intl_data::Value::Map(data_entries))) = num_entries
+                        .iter_mut()
+                        .find(|(k, _)| matches!(k, formatjs_intl_data::Value::Text(s) if s == "data"))
+                {
+                    ensure_map_entry(
+                        data_entries,
+                        "currencies",
+                        formatjs_intl_data::Value::Map(Vec::new()),
+                    );
+                    ensure_map_entry(
+                        data_entries,
+                        "units",
+                        formatjs_intl_data::Value::Map(vec![
+                            (
+                                formatjs_intl_data::Value::Text("simple".into()),
+                                formatjs_intl_data::Value::Map(Vec::new()),
+                            ),
+                            (
+                                formatjs_intl_data::Value::Text("compound".into()),
+                                formatjs_intl_data::Value::Map(Vec::new()),
+                            ),
+                        ]),
+                    );
+                    if let Some((_, formatjs_intl_data::Value::Map(numbers_entries))) = data_entries
+                        .iter_mut()
+                        .find(|(k, _)| matches!(k, formatjs_intl_data::Value::Text(s) if s == "numbers"))
+                    {
+                        if let Some((_, formatjs_intl_data::Value::Map(decimal_entries))) =
+                            numbers_entries.iter_mut().find(
+                                |(k, _)| matches!(k, formatjs_intl_data::Value::Text(s) if s == "decimal"),
+                            )
+                        {
+                            for (_, dec_val) in decimal_entries {
+                                if let formatjs_intl_data::Value::Map(dec_fields) = dec_val {
+                                    ensure_map_entry(
+                                        dec_fields,
+                                        "long",
+                                        formatjs_intl_data::Value::Map(Vec::new()),
+                                    );
+                                    ensure_map_entry(
+                                        dec_fields,
+                                        "short",
+                                        formatjs_intl_data::Value::Map(Vec::new()),
+                                    );
+                                }
+                            }
+                        }
+                    }
+                }
+                let data: NumberData = number_val
+                    .deserialized()
+                    .map_err(|_| Error::InvalidLocaleData)?;
+                Ok(Arc::new(data))
+            })
+            .as_ref()
+            .map_err(|error| *error)
+    }
+}
+impl fmt::Debug for LazyNumberData {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("LazyNumberData")
+            .field("loaded", &self.loaded.get().is_some())
+            .finish()
+    }
+}
+
+#[derive(Debug)]
+enum NumberEntry {
+    Ready(Option<Arc<NumberData>>),
+    Lazy(LazyNumberData),
+}
+
 struct LazyTimeZoneNames {
     compiled: &'static formatjs_intl_data::Compiled<RawLocale>,
     loaded: OnceLock<BTreeMap<String, TimeZoneNames>>,
@@ -387,11 +654,18 @@ impl LazyTimeZoneNames {
         self.loaded
             .get_or_init(|| {
                 let pool = self.compiled.pool();
-                let Ok(root) = self.compiled.resolve_unexpanded() else {
+                let mut filter = |path: &[&str]| -> KeyAction {
+                    match path {
+                        ["data"] => KeyAction::Descend,
+                        ["data", "timeZoneName"] => KeyAction::DecodeAll,
+                        _ => KeyAction::Skip,
+                    }
+                };
+                let Ok(root) = self.compiled.resolve_filtered(&mut filter) else {
                     return BTreeMap::new();
                 };
                 let Ok(formatjs_intl_data::Value::Map(mut root_entries)) =
-                    resolve_one_level(root, pool)
+                    resolve_one_level_filtered(root, pool, &[], &mut filter)
                 else {
                     return BTreeMap::new();
                 };
@@ -399,7 +673,7 @@ impl LazyTimeZoneNames {
                     return BTreeMap::new();
                 };
                 let Ok(formatjs_intl_data::Value::Map(mut data_entries)) =
-                    resolve_one_level(data_val, pool)
+                    resolve_one_level_filtered(data_val, pool, &["data"], &mut filter)
                 else {
                     return BTreeMap::new();
                 };
@@ -445,11 +719,43 @@ impl LazyCalendar {
         self.loaded
             .get_or_init(|| {
                 let pool = self.compiled.pool();
-                let root = resolve_one_level(
+                let cal_name = self.name.as_str();
+                let want_formats = self.has_own_formats;
+                let mut filter = |path: &[&str]| -> KeyAction {
+                    match path {
+                        ["data"] => KeyAction::Descend,
+                        ["data", "formats"] if want_formats => KeyAction::Descend,
+                        ["data", "formats", name] if want_formats && *name == cal_name => {
+                            KeyAction::DecodeAll
+                        }
+                        ["data", "formats", ..] => KeyAction::Skip,
+                        ["data", "calendarData"] => KeyAction::Descend,
+                        ["data", "calendarData", name] if *name == cal_name => KeyAction::Descend,
+                        [
+                            "data",
+                            "calendarData",
+                            name,
+                            "intervalFormats" | "intervalFormatTemplates",
+                        ] if *name == cal_name => KeyAction::Skip,
+                        ["data", "calendarData", name, _] if *name == cal_name => {
+                            KeyAction::DecodeAll
+                        }
+                        ["data", "calendarData", ..] => KeyAction::Skip,
+                        [
+                            "data",
+                            "timeZoneName" | "intervalFormats" | "intervalFormatTemplates",
+                        ] => KeyAction::Skip,
+                        ["data", _] => KeyAction::DecodeAll,
+                        _ => KeyAction::Skip,
+                    }
+                };
+                let root = resolve_one_level_filtered(
                     self.compiled
-                        .resolve_unexpanded()
+                        .resolve_filtered(&mut filter)
                         .map_err(|_| Error::InvalidLocaleData)?,
                     pool,
+                    &[],
+                    &mut filter,
                 )?;
                 let formatjs_intl_data::Value::Map(mut root_entries) = root else {
                     return Err(Error::InvalidLocaleData);
@@ -457,7 +763,7 @@ impl LazyCalendar {
                 let data_val =
                     take_map_entry(&mut root_entries, "data").ok_or(Error::InvalidLocaleData)?;
                 let formatjs_intl_data::Value::Map(mut data_entries) =
-                    resolve_one_level(data_val, pool)?
+                    resolve_one_level_filtered(data_val, pool, &["data"], &mut filter)?
                 else {
                     return Err(Error::InvalidLocaleData);
                 };
@@ -466,13 +772,17 @@ impl LazyCalendar {
                     let formats_val = take_map_entry(&mut data_entries, "formats")
                         .ok_or(Error::InvalidLocaleData)?;
                     let formatjs_intl_data::Value::Map(mut fmt_entries) =
-                        resolve_one_level(formats_val, pool)?
+                        resolve_one_level_filtered(
+                            formats_val,
+                            pool,
+                            &["data", "formats"],
+                            &mut filter,
+                        )?
                     else {
                         return Err(Error::InvalidLocaleData);
                     };
                     if let Some(val) = take_map_entry(&mut fmt_entries, &self.name) {
-                        formatjs_intl_data::expand_and_deserialize(val, pool)
-                            .map_err(|_| Error::InvalidLocaleData)?
+                        extract_raw_patterns(val, pool)?
                     } else {
                         RawPatterns::default()
                     }
@@ -483,7 +793,12 @@ impl LazyCalendar {
                 let cal_val =
                     if let Some(cal_data_val) = take_map_entry(&mut data_entries, "calendarData") {
                         let formatjs_intl_data::Value::Map(mut cal_entries) =
-                            resolve_one_level(cal_data_val, pool)?
+                            resolve_one_level_filtered(
+                                cal_data_val,
+                                pool,
+                                &["data", "calendarData"],
+                                &mut filter,
+                            )?
                         else {
                             return Err(Error::InvalidLocaleData);
                         };
@@ -492,22 +807,48 @@ impl LazyCalendar {
                         None
                     };
 
-                let raw_cal: RawCalendar = if let Some(val) = cal_val {
-                    formatjs_intl_data::expand_and_deserialize(val, pool)
-                        .map_err(|_| Error::InvalidLocaleData)?
-                } else {
-                    // Remove unused heavy fields before deserializing top-level gregory fallback.
-                    let _ = take_map_entry(&mut data_entries, "timeZoneName");
-                    let _ = take_map_entry(&mut data_entries, "formats");
-                    let _ = take_map_entry(&mut data_entries, "calendarData");
-                    formatjs_intl_data::expand_and_deserialize(
-                        formatjs_intl_data::Value::Map(data_entries),
+                let (raw_cal, has_own_cal_data): (RawCalendar, bool) = if let Some(val) = cal_val {
+                    let mut resolved = resolve_one_level_filtered(
+                        val,
                         pool,
+                        &["data", "calendarData", cal_name],
+                        &mut filter,
+                    )?;
+                    if let formatjs_intl_data::Value::Map(ref mut entries) = resolved {
+                        ensure_map_entry(
+                            entries,
+                            "intervalFormats",
+                            empty_interval_formats_value(),
+                        );
+                    }
+                    (
+                        formatjs_intl_data::expand_and_deserialize(resolved, pool)
+                            .map_err(|_| Error::InvalidLocaleData)?,
+                        true,
                     )
-                    .map_err(|_| Error::InvalidLocaleData)?
+                } else {
+                    ensure_map_entry(
+                        &mut data_entries,
+                        "intervalFormats",
+                        empty_interval_formats_value(),
+                    );
+                    (
+                        formatjs_intl_data::expand_and_deserialize(
+                            formatjs_intl_data::Value::Map(data_entries),
+                            pool,
+                        )
+                        .map_err(|_| Error::InvalidLocaleData)?,
+                        false,
+                    )
                 };
 
-                let mut calendar = raw_cal.with_formats(formats);
+                let lazy_intervals = LazyIntervals::new(
+                    self.compiled,
+                    has_own_cal_data.then(|| self.name.clone()),
+                    load_compiled_intervals,
+                );
+                let mut calendar =
+                    raw_cal.with_formats_and_intervals(formats, Some(lazy_intervals));
                 calendar.formats_from = self.formats_from.clone();
                 calendar.styles_single()?;
                 Ok(Arc::new(calendar))
@@ -529,20 +870,6 @@ enum CalendarEntry {
     Lazy(LazyCalendar),
 }
 
-fn resolve_one_level(
-    value: formatjs_intl_data::Value,
-    pool: Option<&'static formatjs_intl_data::Pool>,
-) -> Result<formatjs_intl_data::Value, Error> {
-    if let Some(pool) = pool
-        && let Some(resolved) = pool
-            .resolve_one(&value)
-            .map_err(|_| Error::InvalidLocaleData)?
-    {
-        return Ok(resolved);
-    }
-    Ok(value)
-}
-
 fn take_map_entry(
     entries: &mut Vec<(formatjs_intl_data::Value, formatjs_intl_data::Value)>,
     key: &str,
@@ -553,29 +880,29 @@ fn take_map_entry(
     Some(entries.swap_remove(pos).1)
 }
 
-fn split_calendar_names(
+fn split_calendar_names_filtered(
     map_value: formatjs_intl_data::Value,
     pool: Option<&'static formatjs_intl_data::Pool>,
+    path: &[&str],
+    filter: &mut dyn FnMut(&[&str]) -> KeyAction,
 ) -> Result<(Option<formatjs_intl_data::Value>, Vec<String>), Error> {
-    let resolved = resolve_one_level(map_value, pool)?;
+    let resolved = resolve_one_level_filtered(map_value, pool, path, filter)?;
     let formatjs_intl_data::Value::Map(entries) = resolved else {
         return Err(Error::InvalidLocaleData);
     };
-    let mut gregory_only = Vec::new();
+    let mut gregory_val = None;
     let mut lazy = Vec::new();
     for (k, v) in entries {
         let formatjs_intl_data::Value::Text(name) = k else {
             return Err(Error::InvalidLocaleData);
         };
         if name == "gregory" {
-            gregory_only.push((formatjs_intl_data::Value::Text(name), v));
+            gregory_val = Some(v);
         } else {
             lazy.push(name);
         }
     }
-    let retained =
-        (!gregory_only.is_empty()).then_some(formatjs_intl_data::Value::Map(gregory_only));
-    Ok((retained, lazy))
+    Ok((gregory_val, lazy))
 }
 
 #[derive(Debug)]
@@ -583,7 +910,7 @@ pub struct LocaleData {
     pub locale: String,
     pub metadata: Metadata,
     lazy_time_zone_names: Option<LazyTimeZoneNames>,
-    pub(crate) number: Option<Arc<NumberData>>,
+    number: NumberEntry,
     calendars: BTreeMap<String, CalendarEntry>,
 }
 
@@ -596,15 +923,43 @@ impl LocaleData {
         compiled: &'static formatjs_intl_data::Compiled<RawLocale>,
     ) -> Result<Self, Error> {
         let pool = compiled.pool();
-        let mut root = resolve_one_level(
+        let mut filter = |path: &[&str]| -> KeyAction {
+            match path {
+                ["locale"] => KeyAction::DecodeAll,
+                ["number", ..] => number_key_action(path),
+                ["data"] => KeyAction::Descend,
+                ["data", "timeZoneName"] => KeyAction::KeyOnly,
+                ["data", "intervalFormats" | "intervalFormatTemplates"] => KeyAction::Skip,
+                ["data", "formats"] => KeyAction::Descend,
+                ["data", "formats", "gregory"] => KeyAction::DecodeAll,
+                ["data", "formats", _] => KeyAction::KeyOnly,
+                ["data", "calendarData"] => KeyAction::Descend,
+                ["data", "calendarData", "gregory"] => KeyAction::Descend,
+                [
+                    "data",
+                    "calendarData",
+                    "gregory",
+                    "intervalFormats" | "intervalFormatTemplates",
+                ] => KeyAction::Skip,
+                ["data", "calendarData", "gregory", _] => KeyAction::DecodeAll,
+                ["data", "calendarData", _] => KeyAction::KeyOnly,
+                ["data", _] => KeyAction::DecodeAll,
+                _ => KeyAction::Skip,
+            }
+        };
+        let mut root = resolve_one_level_filtered(
             compiled
-                .resolve_unexpanded()
+                .resolve_filtered(&mut filter)
                 .map_err(|_| Error::InvalidLocaleData)?,
             pool,
+            &[],
+            &mut filter,
         )?;
         let formatjs_intl_data::Value::Map(root_entries) = &mut root else {
             return Err(Error::InvalidLocaleData);
         };
+        let number_val = take_map_entry(root_entries, "number");
+
         let data_pos = root_entries
             .iter()
             .position(|(k, _)| matches!(k, formatjs_intl_data::Value::Text(s) if s == "data"))
@@ -613,7 +968,7 @@ impl LocaleData {
             &mut root_entries[data_pos].1,
             formatjs_intl_data::Value::Null,
         );
-        let mut data_val = resolve_one_level(data_val, pool)?;
+        let mut data_val = resolve_one_level_filtered(data_val, pool, &["data"], &mut filter)?;
         let formatjs_intl_data::Value::Map(data_entries) = &mut data_val else {
             return Err(Error::InvalidLocaleData);
         };
@@ -622,25 +977,51 @@ impl LocaleData {
 
         let formats_val =
             take_map_entry(data_entries, "formats").ok_or(Error::InvalidLocaleData)?;
-        let (gregory_formats_val, lazy_format_names) = split_calendar_names(formats_val, pool)?;
+        let (gregory_formats_val, lazy_format_names) =
+            split_calendar_names_filtered(formats_val, pool, &["data", "formats"], &mut filter)?;
+        let gregory_formats =
+            extract_raw_patterns(gregory_formats_val.ok_or(Error::InvalidLocaleData)?, pool)?;
         data_entries.push((
             formatjs_intl_data::Value::Text("formats".into()),
-            gregory_formats_val.unwrap_or_else(|| formatjs_intl_data::Value::Map(Vec::new())),
+            formatjs_intl_data::Value::Map(Vec::new()),
         ));
+        ensure_map_entry(
+            data_entries,
+            "intervalFormats",
+            empty_interval_formats_value(),
+        );
 
-        let has_iso8601_cal_data =
-            if let Some(cal_data_val) = take_map_entry(data_entries, "calendarData") {
-                let (gregory_cal_data, lazy_cal_names) = split_calendar_names(cal_data_val, pool)?;
-                if let Some(retained) = gregory_cal_data {
-                    data_entries.push((
-                        formatjs_intl_data::Value::Text("calendarData".into()),
-                        retained,
-                    ));
+        let has_iso8601_cal_data = if let Some(cal_data_val) =
+            take_map_entry(data_entries, "calendarData")
+        {
+            let (gregory_cal_data, lazy_cal_names) = split_calendar_names_filtered(
+                cal_data_val,
+                pool,
+                &["data", "calendarData"],
+                &mut filter,
+            )?;
+            if let Some(cal_val) = gregory_cal_data {
+                let mut resolved = resolve_one_level_filtered(
+                    cal_val,
+                    pool,
+                    &["data", "calendarData", "gregory"],
+                    &mut filter,
+                )?;
+                if let formatjs_intl_data::Value::Map(ref mut entries) = resolved {
+                    ensure_map_entry(entries, "intervalFormats", empty_interval_formats_value());
                 }
-                lazy_cal_names.iter().any(|name| name == "iso8601")
-            } else {
-                false
-            };
+                data_entries.push((
+                    formatjs_intl_data::Value::Text("calendarData".into()),
+                    formatjs_intl_data::Value::Map(vec![(
+                        formatjs_intl_data::Value::Text("gregory".into()),
+                        resolved,
+                    )]),
+                ));
+            }
+            lazy_cal_names.iter().any(|name| name == "iso8601")
+        } else {
+            false
+        };
 
         root_entries[data_pos].1 = data_val;
 
@@ -648,8 +1029,10 @@ impl LocaleData {
             .map_err(|_| Error::InvalidLocaleData)?;
         Self::from_raw_with_lazy(
             raw,
+            gregory_formats,
             compiled,
             has_time_zone_name,
+            number_val,
             lazy_format_names,
             has_iso8601_cal_data,
         )
@@ -657,15 +1040,17 @@ impl LocaleData {
 
     fn from_raw_with_lazy(
         raw: RawLocale,
+        gregory_formats: RawPatterns,
         compiled: &'static formatjs_intl_data::Compiled<RawLocale>,
         has_time_zone_name: bool,
+        number_val: Option<formatjs_intl_data::Value>,
         lazy_format_names: Vec<String>,
         has_iso8601_cal_data: bool,
     ) -> Result<Self, Error> {
         let RawLocale {
             locale,
             mut data,
-            number,
+            number: _,
         } = raw;
         let gregory_override = data.calendar_data.contains_key("gregory");
         if gregory_override {
@@ -675,14 +1060,15 @@ impl LocaleData {
                 .styles_single()?;
         }
 
-        let gregory_formats = data
-            .formats
-            .0
-            .into_iter()
-            .find_map(|(cal, formats)| (cal == "gregory").then_some(formats))
-            .ok_or(Error::InvalidLocaleData)?;
         let gregory_raw = data.calendar_data.remove("gregory").unwrap_or(data.gregory);
-        let gregory = Arc::new(gregory_raw.with_formats(gregory_formats));
+        let gregory_intervals = LazyIntervals::new(
+            compiled,
+            gregory_override.then(|| "gregory".to_owned()),
+            load_compiled_intervals,
+        );
+        let gregory = Arc::new(
+            gregory_raw.with_formats_and_intervals(gregory_formats, Some(gregory_intervals)),
+        );
         if !gregory_override {
             gregory.styles_single()?;
         }
@@ -727,7 +1113,12 @@ impl LocaleData {
             locale,
             metadata,
             lazy_time_zone_names: has_time_zone_name.then(|| LazyTimeZoneNames::new(compiled)),
-            number: number.map(|number| number.0),
+            number: match number_val {
+                Some(val) if !matches!(val, formatjs_intl_data::Value::Null) => {
+                    NumberEntry::Lazy(LazyNumberData::new(val, compiled.pool()))
+                }
+                _ => NumberEntry::Ready(None),
+            },
             calendars,
         })
     }
@@ -793,7 +1184,7 @@ impl LocaleData {
             locale,
             metadata,
             lazy_time_zone_names: None,
-            number: number.map(|number| number.0),
+            number: NumberEntry::Ready(number.map(|number| number.0)),
             calendars,
         })
     }
@@ -807,7 +1198,10 @@ impl LocaleData {
     }
 
     pub fn numbers(&self) -> Result<&Arc<NumberData>, Error> {
-        self.number.as_ref().ok_or(Error::MissingNumberData)
+        match &self.number {
+            NumberEntry::Ready(number) => number.as_ref().ok_or(Error::MissingNumberData),
+            NumberEntry::Lazy(lazy) => lazy.get(),
+        }
     }
 
     pub fn calendar_names(&self) -> impl Iterator<Item = &str> {
