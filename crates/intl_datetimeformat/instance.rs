@@ -191,6 +191,19 @@ pub struct ResolvedOptions {
     pub time_style: Option<Style>,
 }
 
+#[derive(Debug, Clone, Copy)]
+pub(crate) struct ResolvedOptionsRef<'a> {
+    pub locale: &'a str,
+    pub calendar: &'a str,
+    pub numbering_system: &'a str,
+    pub time_zone: &'a str,
+    pub hour_cycle: Option<HourCycle>,
+    pub hour12: Option<bool>,
+    pub components: Components,
+    pub date_style: Option<Style>,
+    pub time_style: Option<Style>,
+}
+
 pub struct DateTimeFormat {
     runtime: Runtime,
     configuration: Configuration,
@@ -212,6 +225,34 @@ impl DateTimeFormat {
             profile,
             &self.numbers[usize::from(index)],
         )
+    }
+    // Zero-allocation borrowed view for the typed C ABI.
+    pub(crate) fn resolved_options_ref(&self) -> ResolvedOptionsRef<'_> {
+        let resolution = &self.configuration.snapshot.resolution;
+        ResolvedOptionsRef {
+            locale: &resolution.locale,
+            calendar: &resolution.calendar,
+            numbering_system: &resolution.numbering_system,
+            time_zone: self.zone.identifier(),
+            hour_cycle: self.main.hour_cycle,
+            hour12: self
+                .main
+                .hour_cycle
+                .map(|cycle| matches!(cycle, HourCycle::H11 | HourCycle::H12)),
+            components: if self.configuration.date_style.is_some()
+                || self.configuration.time_style.is_some()
+            {
+                Components::default()
+            } else {
+                Components {
+                    month_standalone: None,
+                    weekday_standalone: None,
+                    ..self.main.components
+                }
+            },
+            date_style: self.configuration.date_style,
+            time_style: self.configuration.time_style,
+        }
     }
     // ECMA-402 §11.3.2. https://tc39.es/ecma402/#sec-intl.datetimeformat.prototype.resolvedoptions
     pub fn resolved_options(&self) -> ResolvedOptions {

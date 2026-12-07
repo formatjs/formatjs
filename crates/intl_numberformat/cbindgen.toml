@@ -13,6 +13,7 @@ style = "both"
 "NumberBytes" = "FormatjsNumberBytes"
 "NumberSlice" = "FormatjsNumberSlice"
 "NumberOptions" = "FormatjsNumberOptions"
+"NumberResolved" = "FormatjsNumberResolved"
 
 [export]
 item_types = ["enums", "structs", "unions", "typedefs", "opaque", "functions"]

@@ -116,6 +116,53 @@ jsi::Value decodeParts(jsi::Runtime &rt, int32_t status, const Bytes &bytes) {
   }
   return out;
 }
+jsi::Value decodeRangeParts(jsi::Runtime &rt, int32_t status, const Bytes &bytes) {
+  if (status == 1 || status == 4) return jsi::Value(status);
+  if (status != 0) throw jsi::JSError(rt, "Rust NumberFormat bridge failed");
+  const uint8_t *buf = bytes.value.data;
+  size_t len = bytes.value.len;
+  if (len < 4 || buf == nullptr) throw jsi::JSError(rt, "Invalid packed parts payload");
+  uint32_t count = 0;
+  std::memcpy(&count, buf, 4);
+  size_t pos = 4;
+  jsi::Array out(rt, static_cast<size_t>(count) * 3);
+  for (uint32_t i = 0; i < count; ++i) {
+    if (pos + 6 > len) throw jsi::JSError(rt, "Truncated packed parts payload");
+    uint8_t kindLen = buf[pos];
+    uint8_t sourceId = buf[pos + 1];
+    uint32_t valLen = 0;
+    std::memcpy(&valLen, buf + pos + 2, 4);
+    pos += 6;
+    if (pos + kindLen + valLen > len) throw jsi::JSError(rt, "Truncated packed parts entry");
+    size_t base = static_cast<size_t>(i) * 3;
+    out.setValueAtIndex(rt, base, jsi::String::createFromUtf8(rt, buf + pos, kindLen));
+    out.setValueAtIndex(rt, base + 1, jsi::String::createFromUtf8(rt, buf + pos + kindLen, valLen));
+    out.setValueAtIndex(rt, base + 2, jsi::Value(static_cast<int>(sourceId)));
+    pos += kindLen + valLen;
+  }
+  return out;
+}
+jsi::Value decodeStrings(jsi::Runtime &rt, int32_t status, const Bytes &bytes) {
+  if (status == 1 || status == 4) return jsi::Value(status);
+  if (status != 0) throw jsi::JSError(rt, "Rust NumberFormat bridge failed");
+  const uint8_t *buf = bytes.value.data;
+  size_t len = bytes.value.len;
+  if (len < 4 || buf == nullptr) throw jsi::JSError(rt, "Invalid packed strings payload");
+  uint32_t count = 0;
+  std::memcpy(&count, buf, 4);
+  size_t pos = 4;
+  jsi::Array out(rt, count);
+  for (uint32_t i = 0; i < count; ++i) {
+    if (pos + 4 > len) throw jsi::JSError(rt, "Truncated packed strings payload");
+    uint32_t strLen = 0;
+    std::memcpy(&strLen, buf + pos, 4);
+    pos += 4;
+    if (pos + strLen > len) throw jsi::JSError(rt, "Truncated packed strings entry");
+    out.setValueAtIndex(rt, i, jsi::String::createFromUtf8(rt, buf + pos, strLen));
+    pos += strLen;
+  }
+  return out;
+}
 } // namespace
 
 void installNumberFormat(jsi::Runtime &runtime, jsi::Object &extensions) {
@@ -214,6 +261,74 @@ void installNumberFormat(jsi::Runtime &runtime, jsi::Object &extensions) {
     auto text = args[1].asString(rt).utf8(rt);
     Bytes bytes;
     return decodeParts(rt, formatjs_number_format_to_parts_input(model->handle.get(), bytesOf(text), text.size(), args[2].getBool(), args[3].getBool(), &bytes.value), bytes);
+  });
+  hermes_bridge::bind(runtime, bridge, "nativeResolvedOptions", "numberResolvedOptions", 2, [](jsi::Runtime &rt, const jsi::Value &, const jsi::Value *args, size_t count) -> jsi::Value {
+    if (count != 2) throw jsi::JSError(rt, "Expected number record and builder");
+    auto model = record(rt, args[0]);
+    FormatjsNumberResolved resolved{};
+    auto status = formatjs_number_resolved_typed(model->handle.get(), &resolved);
+    if (status == 1 || status == 4) return jsi::Value(status);
+    if (status != 0) throw jsi::JSError(rt, "Rust NumberFormat bridge failed");
+    auto builder = args[1].asObject(rt).asFunction(rt);
+    jsi::Value argv[21] = {
+      jsi::String::createFromUtf8(rt, resolved.locale.data, resolved.locale.len),
+      jsi::String::createFromUtf8(rt, resolved.numbering_system.data, resolved.numbering_system.len),
+      jsi::Value(static_cast<int>(resolved.style)),
+      resolved.currency.len > 0 ? jsi::Value(jsi::String::createFromUtf8(rt, resolved.currency.data, resolved.currency.len)) : jsi::Value::undefined(),
+      jsi::Value(static_cast<int>(resolved.currency_display)),
+      jsi::Value(static_cast<int>(resolved.currency_sign)),
+      resolved.unit.len > 0 ? jsi::Value(jsi::String::createFromUtf8(rt, resolved.unit.data, resolved.unit.len)) : jsi::Value::undefined(),
+      jsi::Value(static_cast<int>(resolved.unit_display)),
+      jsi::Value(static_cast<int>(resolved.minimum_integer_digits)),
+      jsi::Value(static_cast<int>(resolved.minimum_fraction_digits)),
+      jsi::Value(static_cast<int>(resolved.maximum_fraction_digits)),
+      jsi::Value(static_cast<int>(resolved.minimum_significant_digits)),
+      jsi::Value(static_cast<int>(resolved.maximum_significant_digits)),
+      jsi::Value(static_cast<int>(resolved.use_grouping)),
+      jsi::Value(static_cast<int>(resolved.notation)),
+      jsi::Value(static_cast<int>(resolved.compact_display)),
+      jsi::Value(static_cast<int>(resolved.sign_display)),
+      jsi::Value(static_cast<int>(resolved.rounding_increment)),
+      jsi::Value(static_cast<int>(resolved.rounding_mode)),
+      jsi::Value(static_cast<int>(resolved.rounding_priority)),
+      jsi::Value(static_cast<int>(resolved.trailing_zero_display)),
+    };
+    return builder.call(rt, static_cast<const jsi::Value *>(argv), static_cast<size_t>(21));
+  });
+  hermes_bridge::bind(runtime, bridge, "nativeSupportedTyped", "numberSupportedTyped", 2, [registry](jsi::Runtime &rt, const jsi::Value &, const jsi::Value *args, size_t count) -> jsi::Value {
+    if (count != 2 || !args[1].isBool()) throw jsi::JSError(rt, "Expected locales and lookup");
+    LocalesBuffer locales;
+    locales.extract(rt, args[0]);
+    Bytes bytes;
+    return decodeStrings(rt, formatjs_number_supported_typed(registry->get(), locales.data, locales.len, args[1].getBool(), &bytes.value), bytes);
+  });
+  hermes_bridge::bind(runtime, bridge, "nativeFormatRangeNumber", "numberFormatRangeNumber", 3, [](jsi::Runtime &rt, const jsi::Value &, const jsi::Value *args, size_t count) -> jsi::Value {
+    if (count != 3 || !args[1].isNumber() || !args[2].isNumber()) throw jsi::JSError(rt, "Expected number record and two numbers");
+    auto model = record(rt, args[0]);
+    Bytes bytes;
+    return result(rt, formatjs_number_format_range_f64(model->handle.get(), args[1].asNumber(), args[2].asNumber(), &bytes.value), bytes);
+  });
+  hermes_bridge::bind(runtime, bridge, "nativeFormatRangeInput", "numberFormatRangeInput", 7, [](jsi::Runtime &rt, const jsi::Value &, const jsi::Value *args, size_t count) -> jsi::Value {
+    if (count != 7 || !args[1].isString() || !args[2].isBool() || !args[3].isBool() || !args[4].isString() || !args[5].isBool() || !args[6].isBool()) throw jsi::JSError(rt, "Expected number record and two inputs");
+    auto model = record(rt, args[0]);
+    auto start = args[1].asString(rt).utf8(rt);
+    auto end = args[4].asString(rt).utf8(rt);
+    Bytes bytes;
+    return result(rt, formatjs_number_format_range_input(model->handle.get(), bytesOf(start), start.size(), args[2].getBool(), args[3].getBool(), bytesOf(end), end.size(), args[5].getBool(), args[6].getBool(), &bytes.value), bytes);
+  });
+  hermes_bridge::bind(runtime, bridge, "nativeFormatRangeToPartsNumber", "numberFormatRangeToPartsNumber", 3, [](jsi::Runtime &rt, const jsi::Value &, const jsi::Value *args, size_t count) -> jsi::Value {
+    if (count != 3 || !args[1].isNumber() || !args[2].isNumber()) throw jsi::JSError(rt, "Expected number record and two numbers");
+    auto model = record(rt, args[0]);
+    Bytes bytes;
+    return decodeRangeParts(rt, formatjs_number_format_range_to_parts_f64(model->handle.get(), args[1].asNumber(), args[2].asNumber(), &bytes.value), bytes);
+  });
+  hermes_bridge::bind(runtime, bridge, "nativeFormatRangeToPartsInput", "numberFormatRangeToPartsInput", 7, [](jsi::Runtime &rt, const jsi::Value &, const jsi::Value *args, size_t count) -> jsi::Value {
+    if (count != 7 || !args[1].isString() || !args[2].isBool() || !args[3].isBool() || !args[4].isString() || !args[5].isBool() || !args[6].isBool()) throw jsi::JSError(rt, "Expected number record and two inputs");
+    auto model = record(rt, args[0]);
+    auto start = args[1].asString(rt).utf8(rt);
+    auto end = args[4].asString(rt).utf8(rt);
+    Bytes bytes;
+    return decodeRangeParts(rt, formatjs_number_format_range_to_parts_input(model->handle.get(), bytesOf(start), start.size(), args[2].getBool(), args[3].getBool(), bytesOf(end), end.size(), args[5].getBool(), args[6].getBool(), &bytes.value), bytes);
   });
   extensions.getPropertyAsFunction(runtime, "IntlNumberFormat").call(runtime, bridge);
 }

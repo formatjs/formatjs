@@ -990,3 +990,173 @@ fn typed_staged_create_handles_components_styles_and_errors() {
         formatjs_datetime_construction_destroy(construction);
     }
 }
+
+fn slice_str(s: DateTimeSlice) -> &'static str {
+    if s.len == 0 {
+        ""
+    } else {
+        unsafe { std::str::from_utf8(std::slice::from_raw_parts(s.data, s.len)).unwrap() }
+    }
+}
+
+fn decode_packed_strings(buffer: DateTimeBytes) -> Vec<String> {
+    let bytes = unsafe {
+        if buffer.len == 0 {
+            &[]
+        } else {
+            std::slice::from_raw_parts(buffer.data, buffer.len)
+        }
+    };
+    let mut cursor = 0usize;
+    let count = u32::from_le_bytes(bytes[cursor..cursor + 4].try_into().unwrap()) as usize;
+    cursor += 4;
+    let mut out = Vec::with_capacity(count);
+    for _ in 0..count {
+        let len = u32::from_le_bytes(bytes[cursor..cursor + 4].try_into().unwrap()) as usize;
+        cursor += 4;
+        out.push(
+            std::str::from_utf8(&bytes[cursor..cursor + len])
+                .unwrap()
+                .to_owned(),
+        );
+        cursor += len;
+    }
+    unsafe { formatjs_datetime_bytes_free(buffer) };
+    out
+}
+
+#[test]
+fn typed_resolved_and_supported() {
+    let registry = Registry::new();
+    let en = DateTimeSlice {
+        data: b"en-US".as_ptr(),
+        len: 5,
+    };
+    let fr = DateTimeSlice {
+        data: b"fr-FR".as_ptr(),
+        len: 5,
+    };
+    let requested = [fr, en];
+    let mut supported_buf = DateTimeBytes {
+        data: ptr::null_mut(),
+        len: 0,
+    };
+    assert_eq!(
+        unsafe {
+            formatjs_datetime_supported_typed(
+                registry.0,
+                requested.as_ptr(),
+                requested.len(),
+                false,
+                &mut supported_buf,
+            )
+        },
+        0
+    );
+    assert_eq!(
+        decode_packed_strings(supported_buf),
+        vec!["en-US".to_owned()]
+    );
+
+    let resolve = DateTimeResolveOptions {
+        locale_matcher: 0,
+        calendar: DateTimeSlice {
+            data: ptr::null(),
+            len: 0,
+        },
+        numbering_system: DateTimeSlice {
+            data: ptr::null(),
+            len: 0,
+        },
+        hour12: 1, // false -> h23
+        hour_cycle: 0,
+        already_canonical: 0,
+    };
+    let components = DateTimeComponents {
+        weekday: 0,
+        era: 0,
+        year: 2,  // numeric
+        month: 5, // long
+        day: 2,   // numeric
+        day_period: 0,
+        hour: 2,
+        minute: 2,
+        second: 0,
+        fractional_second_digits: 0,
+        time_zone_name: 0,
+    };
+    let create = DateTimeCreateOptions {
+        format_matcher: 0,
+        date_style: 0,
+        time_style: 0,
+        zoned_locale: 0,
+        date_locale: 0,
+    };
+    let handle = unsafe {
+        let mut construction = ptr::null_mut();
+        assert_eq!(
+            formatjs_datetime_begin_resolve_typed(registry.0, &en, 1, &resolve, &mut construction),
+            0
+        );
+        assert_eq!(
+            formatjs_datetime_zone_typed(construction, ptr::null(), 0, 0),
+            0
+        );
+        assert_eq!(
+            formatjs_datetime_capture_typed(construction, &components),
+            0
+        );
+        let mut raw = ptr::null_mut();
+        assert_eq!(
+            formatjs_datetime_create_typed(construction, &create, &mut raw),
+            0
+        );
+        formatjs_datetime_construction_destroy(construction);
+        Handle(Rc::new(Cell::new(raw)))
+    };
+
+    let empty = DateTimeSlice {
+        data: ptr::null(),
+        len: 0,
+    };
+    let mut resolved = DateTimeResolved {
+        locale: empty,
+        calendar: empty,
+        numbering_system: empty,
+        time_zone: empty,
+        hour_cycle: 0,
+        hour12: 0,
+        components: DateTimeComponents {
+            weekday: 0,
+            era: 0,
+            year: 0,
+            month: 0,
+            day: 0,
+            day_period: 0,
+            hour: 0,
+            minute: 0,
+            second: 0,
+            fractional_second_digits: 0,
+            time_zone_name: 0,
+        },
+        date_style: 0,
+        time_style: 0,
+    };
+    assert_eq!(
+        unsafe { formatjs_datetime_resolved_typed(handle.0.get(), &mut resolved) },
+        0
+    );
+    assert_eq!(slice_str(resolved.locale), "en-US");
+    assert_eq!(slice_str(resolved.calendar), "gregory");
+    assert_eq!(slice_str(resolved.numbering_system), "latn");
+    assert_eq!(slice_str(resolved.time_zone), "UTC");
+    assert_eq!(resolved.hour_cycle, 3); // h23
+    assert_eq!(resolved.hour12, 1); // false
+    assert_eq!(resolved.components.year, 2); // numeric
+    assert_eq!(resolved.components.month, 5); // long
+    assert_eq!(resolved.components.day, 2); // numeric
+    assert_eq!(resolved.components.hour, 1); // 2-digit in en h23 pattern
+    assert_eq!(resolved.components.minute, 1); // 2-digit
+    assert_eq!(resolved.date_style, 0);
+    assert_eq!(resolved.time_style, 0);
+}

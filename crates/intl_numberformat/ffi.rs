@@ -1,6 +1,7 @@
 //! Coerced primitive text only. Handles and results never borrow host runtime state.
 use crate::{
-    Error, GroupingInput, NumberFormat, Options, ResolvedLocale, metadata, registry::Registry,
+    Error, Grouping, GroupingInput, NumberFormat, Options, ResolvedLocale, metadata,
+    registry::Registry,
 };
 use formatjs_intl_pluralrules::mathematical::MathematicalValue;
 use serde::Deserialize;
@@ -44,6 +45,42 @@ pub struct NumberOptions {
     pub minimum_significant_digits: i16,
     pub maximum_significant_digits: i16,
     pub rounding_increment: i16,
+}
+#[repr(C)]
+pub struct NumberResolved {
+    pub locale: NumberSlice,
+    pub numbering_system: NumberSlice,
+    pub currency: NumberSlice,
+    pub unit: NumberSlice,
+    pub style: u8,
+    pub currency_display: u8,
+    pub currency_sign: u8,
+    pub unit_display: u8,
+    pub use_grouping: u8,
+    pub notation: u8,
+    pub compact_display: u8,
+    pub sign_display: u8,
+    pub rounding_mode: u8,
+    pub rounding_priority: u8,
+    pub trailing_zero_display: u8,
+    pub minimum_integer_digits: u8,
+    pub minimum_fraction_digits: i16,
+    pub maximum_fraction_digits: i16,
+    pub minimum_significant_digits: i16,
+    pub maximum_significant_digits: i16,
+    pub rounding_increment: u16,
+}
+impl NumberSlice {
+    const EMPTY: Self = Self {
+        data: ptr::null(),
+        len: 0,
+    };
+    fn from_str(text: &str) -> Self {
+        Self {
+            data: text.as_ptr(),
+            len: text.len(),
+        }
+    }
 }
 impl NumberBytes {
     const EMPTY: Self = Self {
@@ -784,6 +821,330 @@ pub unsafe extern "C" fn formatjs_number_format_to_parts_input(
         let model = unsafe { &(*handle).0 };
         let value = MathematicalValue::from_input(text, bigint, string);
         let parts = model.format_value_to_parts(&value).map_err(status)?;
+        unsafe {
+            output_bytes(encode_parts(&parts), out);
+        }
+        Ok(())
+    })
+}
+
+fn encode_strings(values: &[String]) -> Vec<u8> {
+    let mut cap = 4;
+    for value in values {
+        cap += 4 + value.len();
+    }
+    let mut buf = Vec::with_capacity(cap);
+    buf.extend_from_slice(&(values.len() as u32).to_le_bytes());
+    for value in values {
+        buf.extend_from_slice(&(value.len() as u32).to_le_bytes());
+        buf.extend_from_slice(value.as_bytes());
+    }
+    buf
+}
+
+fn f64_as_text<'a>(value: f64, scratch: &'a mut String) -> &'a str {
+    if value.is_nan() {
+        "NaN"
+    } else if value.is_infinite() {
+        if value.is_sign_negative() {
+            "-Infinity"
+        } else {
+            "Infinity"
+        }
+    } else if value == 0.0 {
+        if value.is_sign_negative() { "-0" } else { "0" }
+    } else {
+        let abs = value.abs();
+        *scratch = if !(1e-6..1e21).contains(&abs) {
+            format!("{value:e}")
+        } else {
+            value.to_string()
+        };
+        scratch.as_str()
+    }
+}
+
+/// Zero-allocation typed `resolvedOptions()` borrowing strings from the live formatter.
+/// # Safety
+/// Handle live; out writable. Returned slices borrow from `handle` until it is destroyed.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn formatjs_number_resolved_typed(
+    handle: *const NumberHandle,
+    out: *mut NumberResolved,
+) -> i32 {
+    if handle.is_null() || out.is_null() {
+        return 2;
+    }
+    guarded(|| {
+        let resolved = unsafe { &(*handle).0 }.resolved_options();
+        let style = match resolved.style.as_str() {
+            "decimal" => 0,
+            "percent" => 1,
+            "currency" => 2,
+            "unit" => 3,
+            _ => 0,
+        };
+        let currency_display = match resolved.currency_display.as_deref() {
+            None => 0,
+            Some("symbol") => 1,
+            Some("code") => 2,
+            Some("narrowSymbol") => 3,
+            Some("name") => 4,
+            Some(_) => 0,
+        };
+        let currency_sign = match resolved.currency_sign.as_deref() {
+            None => 0,
+            Some("standard") => 1,
+            Some("accounting") => 2,
+            Some(_) => 0,
+        };
+        let unit_display = match resolved.unit_display.as_deref() {
+            None => 0,
+            Some("short") => 1,
+            Some("narrow") => 2,
+            Some("long") => 3,
+            Some(_) => 0,
+        };
+        let use_grouping = match resolved.use_grouping {
+            Grouping::Auto => 0,
+            Grouping::Always => 1,
+            Grouping::Min2 => 2,
+            Grouping::Disabled => 3,
+        };
+        let notation = match resolved.notation.as_str() {
+            "standard" => 0,
+            "scientific" => 1,
+            "engineering" => 2,
+            "compact" => 3,
+            _ => 0,
+        };
+        let compact_display = match resolved.compact_display.as_deref() {
+            None => 0,
+            Some("short") => 1,
+            Some("long") => 2,
+            Some(_) => 0,
+        };
+        let sign_display = match resolved.sign_display.as_str() {
+            "auto" => 0,
+            "never" => 1,
+            "always" => 2,
+            "exceptZero" => 3,
+            "negative" => 4,
+            _ => 0,
+        };
+        let opt_i16 = |value: Option<u8>| value.map_or(-1, i16::from);
+        unsafe {
+            out.write(NumberResolved {
+                locale: NumberSlice::from_str(&resolved.locale),
+                numbering_system: NumberSlice::from_str(&resolved.numbering_system),
+                currency: resolved
+                    .currency
+                    .as_deref()
+                    .map_or(NumberSlice::EMPTY, NumberSlice::from_str),
+                unit: resolved
+                    .unit
+                    .as_deref()
+                    .map_or(NumberSlice::EMPTY, NumberSlice::from_str),
+                style,
+                currency_display,
+                currency_sign,
+                unit_display,
+                use_grouping,
+                notation,
+                compact_display,
+                sign_display,
+                rounding_mode: resolved.digits.rounding_mode_code(),
+                rounding_priority: resolved.digits.rounding_priority_code(),
+                trailing_zero_display: resolved.digits.trailing_zero_display_code(),
+                minimum_integer_digits: resolved.digits.minimum_integer_digits(),
+                minimum_fraction_digits: opt_i16(resolved.digits.minimum_fraction_digits()),
+                maximum_fraction_digits: opt_i16(resolved.digits.maximum_fraction_digits()),
+                minimum_significant_digits: opt_i16(resolved.digits.minimum_significant_digits()),
+                maximum_significant_digits: opt_i16(resolved.digits.maximum_significant_digits()),
+                rounding_increment: resolved.digits.rounding_increment(),
+            });
+        }
+        Ok(())
+    })
+}
+
+/// Typed `supportedLocalesOf` returning packed UTF-8 strings without JSON.
+/// # Safety
+/// Registry live; locales readable for locales_len slices; out writable. Free output once.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn formatjs_number_supported_typed(
+    registry: *const NumberRegistry,
+    locales: *const NumberSlice,
+    locales_len: usize,
+    lookup: bool,
+    out: *mut NumberBytes,
+) -> i32 {
+    if out.is_null() {
+        return 2;
+    }
+    unsafe {
+        out.write(NumberBytes::EMPTY);
+    }
+    if registry.is_null() {
+        return 2;
+    }
+    guarded(|| {
+        let requested = unsafe { locales_from_slices(locales, locales_len)? };
+        let available = unsafe { &(*registry).0 }.available_locales();
+        let supported =
+            formatjs_intl_locale::matcher::filter(available, &requested, lookup).map_err(|_| 1)?;
+        unsafe {
+            output_bytes(encode_strings(&supported), out);
+        }
+        Ok(())
+    })
+}
+
+/// Typed `formatRange` for JS numbers returning raw UTF-8 without JSON.
+/// # Safety
+/// Handle live; out writable. Free successful output once.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn formatjs_number_format_range_f64(
+    handle: *const NumberHandle,
+    start: f64,
+    end: f64,
+    out: *mut NumberBytes,
+) -> i32 {
+    if out.is_null() {
+        return 2;
+    }
+    unsafe {
+        out.write(NumberBytes::EMPTY);
+    }
+    if handle.is_null() {
+        return 2;
+    }
+    guarded(|| {
+        let model = unsafe { &(*handle).0 };
+        let mut start_buf = String::new();
+        let mut end_buf = String::new();
+        let formatted = model
+            .format_range(
+                f64_as_text(start, &mut start_buf),
+                f64_as_text(end, &mut end_buf),
+            )
+            .map_err(status)?;
+        unsafe {
+            output_bytes(formatted.into_bytes(), out);
+        }
+        Ok(())
+    })
+}
+
+/// Typed `formatRange` for BigInt / decimal-string inputs returning raw UTF-8 without JSON.
+/// # Safety
+/// Handle live; start_text and end_text readable for their lengths; out writable. Free output once.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn formatjs_number_format_range_input(
+    handle: *const NumberHandle,
+    start_text: *const u8,
+    start_len: usize,
+    start_bigint: bool,
+    start_string: bool,
+    end_text: *const u8,
+    end_len: usize,
+    end_bigint: bool,
+    end_string: bool,
+    out: *mut NumberBytes,
+) -> i32 {
+    if out.is_null() {
+        return 2;
+    }
+    unsafe {
+        out.write(NumberBytes::EMPTY);
+    }
+    if handle.is_null() {
+        return 2;
+    }
+    guarded(|| {
+        let start_text = unsafe { input(start_text, start_len)? };
+        let end_text = unsafe { input(end_text, end_len)? };
+        let model = unsafe { &(*handle).0 };
+        let start = MathematicalValue::from_input(start_text, start_bigint, start_string);
+        let end = MathematicalValue::from_input(end_text, end_bigint, end_string);
+        let formatted = model.format_range_values(&start, &end).map_err(status)?;
+        unsafe {
+            output_bytes(formatted.into_bytes(), out);
+        }
+        Ok(())
+    })
+}
+
+/// Typed `formatRangeToParts` for JS numbers returning packed binary parts without JSON.
+/// # Safety
+/// Handle live; out writable. Free successful output once.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn formatjs_number_format_range_to_parts_f64(
+    handle: *const NumberHandle,
+    start: f64,
+    end: f64,
+    out: *mut NumberBytes,
+) -> i32 {
+    if out.is_null() {
+        return 2;
+    }
+    unsafe {
+        out.write(NumberBytes::EMPTY);
+    }
+    if handle.is_null() {
+        return 2;
+    }
+    guarded(|| {
+        let model = unsafe { &(*handle).0 };
+        let mut start_buf = String::new();
+        let mut end_buf = String::new();
+        let parts = model
+            .format_range_to_parts(
+                f64_as_text(start, &mut start_buf),
+                f64_as_text(end, &mut end_buf),
+            )
+            .map_err(status)?;
+        unsafe {
+            output_bytes(encode_parts(&parts), out);
+        }
+        Ok(())
+    })
+}
+
+/// Typed `formatRangeToParts` for BigInt / decimal-string inputs returning packed binary parts.
+/// # Safety
+/// Handle live; start_text and end_text readable for their lengths; out writable. Free output once.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn formatjs_number_format_range_to_parts_input(
+    handle: *const NumberHandle,
+    start_text: *const u8,
+    start_len: usize,
+    start_bigint: bool,
+    start_string: bool,
+    end_text: *const u8,
+    end_len: usize,
+    end_bigint: bool,
+    end_string: bool,
+    out: *mut NumberBytes,
+) -> i32 {
+    if out.is_null() {
+        return 2;
+    }
+    unsafe {
+        out.write(NumberBytes::EMPTY);
+    }
+    if handle.is_null() {
+        return 2;
+    }
+    guarded(|| {
+        let start_text = unsafe { input(start_text, start_len)? };
+        let end_text = unsafe { input(end_text, end_len)? };
+        let model = unsafe { &(*handle).0 };
+        let start = MathematicalValue::from_input(start_text, start_bigint, start_string);
+        let end = MathematicalValue::from_input(end_text, end_bigint, end_string);
+        let parts = model
+            .format_range_values_to_parts(&start, &end)
+            .map_err(status)?;
         unsafe {
             output_bytes(encode_parts(&parts), out);
         }
