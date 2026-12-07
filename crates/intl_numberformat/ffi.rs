@@ -759,7 +759,7 @@ pub unsafe extern "C" fn formatjs_number_format_f64(
     }
     guarded(|| {
         let model = unsafe { &(*handle).0 };
-        let formatted = format_f64_with(model, value, NumberFormat::format).map_err(status)?;
+        let formatted = model.format_f64(value).map_err(status)?;
         unsafe {
             output_bytes(formatted.into_bytes(), out);
         }

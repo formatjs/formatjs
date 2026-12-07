@@ -50,6 +50,9 @@ pub struct NumberFormat {
     system: String,
     plural_digits: Digits,
     style_plans: Option<[usize; 6]>,
+    standard_simple_decimal: bool,
+    currency_space_before: bool,
+    currency_space_after: bool,
 }
 impl NumberFormat {
     pub(crate) fn resolve_locale(
@@ -153,12 +156,20 @@ impl NumberFormat {
             .for_plural_selection()
             .map_err(options::digit_error)?;
         let system = data.numbers.system(&system)?.to_owned();
+        let standard_simple_decimal = resolved.style == "decimal"
+            && resolved.notation == "standard"
+            && data.numbers.decimal[&system].standard == "#,##0.###";
+        let (currency_space_before, currency_space_after) =
+            format::compute_currency_spacing(&data, &resolved, &system);
         let mut formatter = Self {
             data,
             resolved,
             system,
             plural_digits,
             style_plans: None,
+            standard_simple_decimal,
+            currency_space_before,
+            currency_space_after,
         };
         formatter.style_plans = formatter
             .data
@@ -188,11 +199,38 @@ impl NumberFormat {
         &self.resolved
     }
     pub fn format(&self, value: &str) -> Result<String, Error> {
+        if let Some(formatted) = self.try_format_str_fast(value)? {
+            return Ok(formatted);
+        }
         Ok(self
             .format_to_parts(value)?
             .iter()
             .map(|part| part.value.as_str())
             .collect())
+    }
+    pub fn format_f64(&self, value: f64) -> Result<String, Error> {
+        if let Some(formatted) = self.try_format_f64_fast(value)? {
+            return Ok(formatted);
+        }
+        if value.is_nan() {
+            self.format("NaN")
+        } else if value.is_infinite() {
+            self.format(if value.is_sign_negative() {
+                "-Infinity"
+            } else {
+                "Infinity"
+            })
+        } else if value == 0.0 {
+            self.format(if value.is_sign_negative() { "-0" } else { "0" })
+        } else {
+            let abs = value.abs();
+            let text = if !(1e-6..1e21).contains(&abs) {
+                format!("{value:e}")
+            } else {
+                value.to_string()
+            };
+            self.format(&text)
+        }
     }
     // ECMA-402 §16.5.5 concatenates the partitioned number's values.
     // https://tc39.es/ecma402/#sec-formatnumber

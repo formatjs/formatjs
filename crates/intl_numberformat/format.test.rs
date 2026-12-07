@@ -571,3 +571,105 @@ fn exponent_preview_keeps_directed_signs_and_rollover() {
         );
     }
 }
+
+#[test]
+fn fast_path_matches_format_to_parts_across_styles_and_rounding_modes() {
+    let registry = registry();
+    let check_formatter = |opts: serde_json::Value| {
+        let nf = registry
+            .create(&["en".into()], &options(opts.clone()))
+            .unwrap();
+        let f64_inputs = [
+            0.0,
+            -0.0,
+            1.0,
+            -1.0,
+            0.005,
+            -0.005,
+            0.753,
+            -0.753,
+            1.005,
+            -1.005,
+            1.25,
+            2.25,
+            9.995,
+            -9.995,
+            99.999,
+            -0.0001,
+            123456.78,
+            -123456.78,
+            1_000_000.0,
+            f64::NAN,
+            f64::INFINITY,
+            f64::NEG_INFINITY,
+        ];
+        for v in f64_inputs {
+            let expected_str_input = if v.is_nan() {
+                "NaN".to_string()
+            } else if v.is_infinite() {
+                if v.is_sign_negative() {
+                    "-Infinity".to_string()
+                } else {
+                    "Infinity".to_string()
+                }
+            } else if v == 0.0 {
+                if v.is_sign_negative() {
+                    "-0".to_string()
+                } else {
+                    "0".to_string()
+                }
+            } else {
+                v.to_string()
+            };
+            let from_parts: String = nf
+                .format_to_parts(&expected_str_input)
+                .unwrap()
+                .into_iter()
+                .map(|p| p.value)
+                .collect();
+            assert_eq!(
+                nf.format_f64(v).unwrap(),
+                from_parts,
+                "format_f64 mismatch for v={v} opts={opts}"
+            );
+            assert_eq!(
+                nf.format(&expected_str_input).unwrap(),
+                from_parts,
+                "format mismatch for s={expected_str_input} opts={opts}"
+            );
+        }
+    };
+
+    check_formatter(json!({}));
+    check_formatter(json!({"style": "currency", "currency": "USD"}));
+    check_formatter(json!({"style": "currency", "currency": "USD", "currencyDisplay": "code"}));
+    check_formatter(json!({"style": "currency", "currency": "USD", "currencySign": "accounting"}));
+    check_formatter(json!({"style": "percent"}));
+    check_formatter(
+        json!({"style": "percent", "minimumFractionDigits": 2, "maximumFractionDigits": 2}),
+    );
+    check_formatter(
+        json!({"minimumIntegerDigits": 5, "minimumFractionDigits": 2, "maximumFractionDigits": 2, "trailingZeroDisplay": "stripIfInteger"}),
+    );
+
+    for sign_display in ["auto", "never", "always", "exceptZero", "negative"] {
+        check_formatter(json!({"signDisplay": sign_display, "maximumFractionDigits": 2}));
+    }
+    for rounding_mode in [
+        "halfExpand",
+        "ceil",
+        "floor",
+        "expand",
+        "trunc",
+        "halfCeil",
+        "halfFloor",
+        "halfTrunc",
+        "halfEven",
+    ] {
+        check_formatter(json!({
+            "roundingMode": rounding_mode,
+            "minimumFractionDigits": 0,
+            "maximumFractionDigits": 2
+        }));
+    }
+}

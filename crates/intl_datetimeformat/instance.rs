@@ -328,11 +328,28 @@ impl DateTimeFormat {
     }
     // ECMA-402 §11.5.6. https://tc39.es/ecma402/#sec-formatdatetime
     pub fn format(&self, value: &DateTimeValue) -> Result<String, Error> {
-        Ok(self
-            .format_to_parts(value)?
-            .into_iter()
-            .map(|part| part.value)
-            .collect())
+        if let DateTimeValue::Number(number) = value {
+            let epoch_nanoseconds = i128::from(time_clip(*number)?) * 1_000_000;
+            let render = self.render_data(&self.main)?;
+            return render.format_to_string(
+                &self.configuration,
+                &self.main,
+                &self.runtime.zones.snapshot(),
+                &self.zone,
+                epoch_nanoseconds,
+                false,
+            );
+        }
+        let value = self.prepare(value)?;
+        let render = self.render_data(&value.profile)?;
+        render.format_to_string(
+            &self.configuration,
+            &value.profile,
+            &self.runtime.zones.snapshot(),
+            &self.zone,
+            value.epoch_nanoseconds,
+            value.plain,
+        )
     }
     // ECMA-402 §11.5.8 and §11.5.10. https://tc39.es/ecma402/#sec-formatdatetimerangetoparts
     pub fn format_range_to_parts(
