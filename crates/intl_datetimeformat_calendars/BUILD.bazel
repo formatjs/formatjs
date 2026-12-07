@@ -54,6 +54,17 @@ COMPILED_DEPS = [
     "@crates//:serde_json",
 ]
 
+rust_binary(
+    name = "pack_calendar",
+    srcs = ["pack_calendar.rs"],
+    edition = "2024",
+    deps = [
+        "@crates//:miniz_oxide",
+        "@crates//:serde",
+        "@crates//:serde_json",
+    ],
+)
+
 COMPILED_TABLE_CALENDARS = [
     "chinese",
     "dangi",
@@ -65,8 +76,16 @@ COMPILED_TABLE_CALENDARS = [
         name = "calendar_data_zlib_%s" % calendar.replace("-", "_"),
         srcs = [":calendar-data/%s.json" % calendar],
         outs = ["calendar-data-zlib/%s.zlib" % calendar],
-        cmd = "$(execpath //crates/intl_data_build:zlib) $(execpath :calendar-data/%s.json) $@" % calendar,
-        tools = ["//crates/intl_data_build:zlib"],
+        cmd = (
+            "$(execpath :pack_calendar) $(execpath :calendar-data/%s.json) $@" % calendar if calendar in [
+                "chinese",
+                "dangi",
+            ] else "$(execpath //crates/intl_data_build:zlib) $(execpath :calendar-data/%s.json) $@" % calendar
+        ),
+        tools = [":pack_calendar" if calendar in [
+            "chinese",
+            "dangi",
+        ] else "//crates/intl_data_build:zlib"],
     )
     for calendar in COMPILED_TABLE_CALENDARS
 ]

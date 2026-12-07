@@ -146,16 +146,33 @@ impl CalendarProvider for Provider {
             #[cfg(feature = "compiled_data")]
             Implementation::LazyLunisolar { data, table } => {
                 let data = table
-                    .get_or_init(|| match decode_raw_provider(data)? {
-                        RawProvider::Chinese { data } | RawProvider::Dangi { data } => {
-                            Lunisolar::new(data)
-                        }
-                        _ => Err(Error::InvalidLocaleData),
-                    })
+                    .get_or_init(|| decode_lunisolar(data))
                     .as_ref()
                     .map_err(|&error| error)?;
                 data.date_from_time(milliseconds)
             }
+        }
+    }
+}
+
+#[cfg(feature = "compiled_data")]
+fn decode_lunisolar(raw: &[u8]) -> Result<Lunisolar, Error> {
+    if raw.first() == Some(&0x78) {
+        let decompressed = miniz_oxide::inflate::decompress_to_vec_zlib(raw)
+            .map_err(|_| Error::InvalidLocaleData)?;
+        if decompressed.starts_with(b"FCL1") {
+            return Lunisolar::from_binary(&decompressed);
+        }
+        match serde_json::from_slice(&decompressed).map_err(|_| Error::InvalidLocaleData)? {
+            RawProvider::Chinese { data } | RawProvider::Dangi { data } => Lunisolar::new(data),
+            _ => Err(Error::InvalidLocaleData),
+        }
+    } else if raw.starts_with(b"FCL1") {
+        Lunisolar::from_binary(raw)
+    } else {
+        match serde_json::from_slice(raw).map_err(|_| Error::InvalidLocaleData)? {
+            RawProvider::Chinese { data } | RawProvider::Dangi { data } => Lunisolar::new(data),
+            _ => Err(Error::InvalidLocaleData),
         }
     }
 }

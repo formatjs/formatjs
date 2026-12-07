@@ -1,14 +1,10 @@
 //! Static CLDR data from the existing Bazel collation pipeline. No locale registry:
 //! this polyfill loads one compiled dataset, matching the TS package.
 use crate::{Error, Sensitivity, compare::CompiledTailoring};
-use serde::{
-    Deserialize, Deserializer,
-    de::{self, IgnoredAny, SeqAccess, Visitor},
-};
+use serde::Deserialize;
 use serde_json::Value;
 use std::{
     collections::{BTreeMap, HashMap, VecDeque},
-    fmt,
     sync::{Arc, Mutex, OnceLock},
 };
 
@@ -202,110 +198,61 @@ fn parse_level(s: &str) -> u8 {
     }
 }
 
-fn drain_seq<'de, A: SeqAccess<'de>>(seq: &mut A) -> Result<(), A::Error> {
-    while seq.next_element::<IgnoredAny>()?.is_some() {}
-    Ok(())
-}
-
-impl<'de> Deserialize<'de> for TailoringRule {
-    fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
-        struct RuleVisitor;
-        impl<'de> Visitor<'de> for RuleVisitor {
-            type Value = TailoringRule;
-            fn expecting(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-                f.write_str("a tailoring rule array")
+fn decode_tailoring_stream(bytes: &[u8], mut f: impl FnMut(TailoringRule)) -> Result<(), String> {
+    let mut r = Reader::new(bytes);
+    let count = r.uvar()? as usize;
+    for _ in 0..count {
+        let tag = r.u8()?;
+        let rule = match tag {
+            0 => TailoringRule::SettingBackwards(false),
+            1 => TailoringRule::SettingBackwards(true),
+            2 => {
+                let len = r.uvar()? as usize;
+                let mut codes = Vec::with_capacity(len);
+                for _ in 0..len {
+                    codes.push(r.var_str()?);
+                }
+                TailoringRule::SettingReorder(codes)
             }
-            fn visit_seq<A: SeqAccess<'de>>(self, mut seq: A) -> Result<Self::Value, A::Error> {
-                let Some(kind) = seq.next_element::<String>()? else {
-                    return Ok(TailoringRule::Other);
-                };
-                let rule = match kind.as_str() {
-                    "setting" => {
-                        let key = seq.next_element::<Option<String>>()?.flatten();
-                        match key.as_deref() {
-                            Some("backwards") => {
-                                let val = seq.next_element::<Option<String>>()?.flatten();
-                                TailoringRule::SettingBackwards(val.as_deref() == Some("2"))
-                            }
-                            Some("reorder") => {
-                                let val = seq.next_element::<Option<Vec<Value>>>()?.flatten();
-                                let codes = val
-                                    .unwrap_or_default()
-                                    .into_iter()
-                                    .filter_map(|v| match v {
-                                        Value::String(s) => Some(s),
-                                        _ => None,
-                                    })
-                                    .collect();
-                                TailoringRule::SettingReorder(codes)
-                            }
-                            Some("strength") => {
-                                let val = seq.next_element::<Option<String>>()?.flatten();
-                                TailoringRule::SettingStrength(val.as_deref() == Some("3"))
-                            }
-                            Some("suppressContractions") => {
-                                let val = seq.next_element::<Option<Vec<Value>>>()?.flatten();
-                                let points = val
-                                    .unwrap_or_default()
-                                    .into_iter()
-                                    .filter_map(|v| v.as_u64().map(|p| p as u32))
-                                    .collect();
-                                TailoringRule::SettingSuppressContractions(points)
-                            }
-                            Some("import") => {
-                                let val = seq
-                                    .next_element::<Option<String>>()?
-                                    .flatten()
-                                    .unwrap_or_default();
-                                TailoringRule::SettingImport(val)
-                            }
-                            _ => TailoringRule::Other,
-                        }
-                    }
-                    "reset" => {
-                        let value = seq
-                            .next_element::<Option<String>>()?
-                            .flatten()
-                            .unwrap_or_default();
-                        let before = seq
-                            .next_element::<Option<Value>>()?
-                            .flatten()
-                            .and_then(|v| v.as_u64())
-                            .map(|v| v as usize);
-                        TailoringRule::Reset { value, before }
-                    }
-                    "relation" => {
-                        let level_str = seq
-                            .next_element::<Option<String>>()?
-                            .flatten()
-                            .unwrap_or_default();
-                        let text = seq
-                            .next_element::<Option<String>>()?
-                            .flatten()
-                            .unwrap_or_default();
-                        let extension = seq
-                            .next_element::<Option<String>>()?
-                            .flatten()
-                            .unwrap_or_default();
-                        let prefix = seq
-                            .next_element::<Option<String>>()?
-                            .flatten()
-                            .unwrap_or_default();
-                        TailoringRule::Relation {
-                            level: parse_level(&level_str),
-                            text,
-                            extension,
-                            prefix,
-                        }
-                    }
-                    _ => TailoringRule::Other,
-                };
-                drain_seq(&mut seq)?;
-                Ok(rule)
+            3 => TailoringRule::SettingStrength(false),
+            4 => TailoringRule::SettingStrength(true),
+            5 => {
+                let len = r.uvar()? as usize;
+                let mut points = Vec::with_capacity(len);
+                for _ in 0..len {
+                    points.push(r.uvar()? as u32);
+                }
+                TailoringRule::SettingSuppressContractions(points)
             }
-        }
-        deserializer.deserialize_seq(RuleVisitor)
+            6 => TailoringRule::SettingImport(r.var_str()?),
+            7 => TailoringRule::Reset {
+                value: r.var_str()?,
+                before: None,
+            },
+            8 => {
+                let before = usize::from(r.u8()?);
+                TailoringRule::Reset {
+                    value: r.var_str()?,
+                    before: Some(before),
+                }
+            }
+            10..=14 => TailoringRule::Relation {
+                level: tag - 10,
+                text: r.var_str()?,
+                extension: String::new(),
+                prefix: String::new(),
+            },
+            20..=24 => TailoringRule::Relation {
+                level: tag - 20,
+                text: r.var_str()?,
+                extension: r.var_str()?,
+                prefix: r.var_str()?,
+            },
+            other => return Err(format!("unknown tailoring rule tag: {other}")),
+        };
+        f(rule);
     }
+    Ok(())
 }
 
 fn rule_from_values(rule: &[Value]) -> TailoringRule {
@@ -381,26 +328,7 @@ impl Data {
                 let Ok(decompressed) = miniz_oxide::inflate::decompress_to_vec_zlib(slice) else {
                     return false;
                 };
-                struct StreamVisitor<'a, F: FnMut(TailoringRule)> {
-                    f: &'a mut F,
-                }
-                impl<'de, 'a, F: FnMut(TailoringRule)> Visitor<'de> for StreamVisitor<'a, F> {
-                    type Value = ();
-                    fn expecting(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-                        formatter.write_str("a sequence of tailoring rules")
-                    }
-                    fn visit_seq<A: SeqAccess<'de>>(
-                        self,
-                        mut seq: A,
-                    ) -> Result<Self::Value, A::Error> {
-                        while let Some(rule) = seq.next_element::<TailoringRule>()? {
-                            (self.f)(rule);
-                        }
-                        Ok(())
-                    }
-                }
-                let mut de = serde_json::Deserializer::from_slice(&decompressed);
-                de::Deserializer::deserialize_seq(&mut de, StreamVisitor { f: &mut f }).is_ok()
+                decode_tailoring_stream(&decompressed, f).is_ok()
             }
             TailoringSource::Inline(rules) => {
                 for rule in rules {
@@ -435,6 +363,28 @@ impl<'a> Reader<'a> {
     }
     fn u8(&mut self) -> Result<u8, String> {
         Ok(self.take(1)?[0])
+    }
+    fn uvar(&mut self) -> Result<u64, String> {
+        let mut val = 0u64;
+        let mut shift = 0u32;
+        loop {
+            let b = self.u8()?;
+            val |= u64::from(b & 0x7f) << shift;
+            if b & 0x80 == 0 {
+                return Ok(val);
+            }
+            shift += 7;
+            if shift >= 64 {
+                return Err("varint overflow in collation binary".to_owned());
+            }
+        }
+    }
+    fn var_str(&mut self) -> Result<String, String> {
+        let len = self.uvar()? as usize;
+        let bytes = self.take(len)?;
+        std::str::from_utf8(bytes)
+            .map(str::to_owned)
+            .map_err(|e| format!("invalid utf8 in collation binary: {e}"))
     }
     fn bool(&mut self) -> Result<bool, String> {
         Ok(self.u8()? != 0)
@@ -474,7 +424,7 @@ impl<'a> Reader<'a> {
 }
 
 fn decode_binary(raw: &'static [u8]) -> Result<Data, String> {
-    if raw.len() < 9 || &raw[0..5] != b"FJCL\x01" {
+    if raw.len() < 9 || &raw[0..5] != b"FJCL\x02" {
         return Err("invalid collation binary header".to_owned());
     }
     let base_len = u32::from_le_bytes(raw[5..9].try_into().unwrap()) as usize;
@@ -597,24 +547,21 @@ fn decode_binary(raw: &'static [u8]) -> Result<Data, String> {
     for chunk in node_vals_bytes.chunks_exact(4) {
         node_values.push(u32::from_le_bytes(chunk.try_into().unwrap()));
     }
-    let node_lens_bytes = r.take(node_count * 4)?;
     let mut node_edge_starts = Vec::with_capacity(node_count + 1);
     let mut edge_acc = 0u32;
     node_edge_starts.push(0);
-    for chunk in node_lens_bytes.chunks_exact(4) {
-        edge_acc += u32::from_le_bytes(chunk.try_into().unwrap());
+    for _ in 0..node_count {
+        edge_acc += r.uvar()? as u32;
         node_edge_starts.push(edge_acc);
     }
     let edge_count = r.u32()? as usize;
-    let edge_bytes = r.take(edge_count * 4)?;
     let mut edge_code_points = Vec::with_capacity(edge_count);
     for n in 0..node_count {
         let start = node_edge_starts[n] as usize;
         let end = node_edge_starts[n + 1] as usize;
         let mut prev = 0u32;
-        for i in start..end {
-            let delta = u32::from_le_bytes(edge_bytes[i * 4..i * 4 + 4].try_into().unwrap());
-            prev += delta;
+        for _ in start..end {
+            prev += r.uvar()? as u32;
             edge_code_points.push(prev);
         }
     }
@@ -818,7 +765,7 @@ pub fn load() -> Result<&'static Data, Error> {
     static DATA: OnceLock<Result<Data, String>> = OnceLock::new();
     DATA.get_or_init(|| {
         let raw: &'static [u8] = include_bytes!(env!("FORMATJS_COLLATION_DATA"));
-        let mut data = if raw.starts_with(b"FJCL\x01") {
+        let mut data = if raw.starts_with(b"FJCL\x02") {
             decode_binary(raw)?
         } else {
             decode_json(raw)?
