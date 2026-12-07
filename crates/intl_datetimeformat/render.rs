@@ -11,6 +11,7 @@ use crate::{
     timezone::{TimeZone, TimeZoneOffset, TimeZoneSnapshot},
 };
 use serde::Serialize;
+use std::fmt::Write as _;
 use std::sync::{Arc, OnceLock};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
@@ -47,8 +48,10 @@ enum Token<'a> {
 // ECMA-402 §§6.10 and 9.2.15 split pattern strings into literal and field parts.
 // https://tc39.es/ecma402/#sec-pattern-string-types
 // https://tc39.es/ecma402/#sec-partitionpattern
-fn partition(pattern: &str) -> Result<Vec<Token<'_>>, Error> {
-    let mut result = Vec::new();
+fn for_each_token<'a>(
+    pattern: &'a str,
+    mut f: impl FnMut(Token<'a>) -> Result<(), Error>,
+) -> Result<(), Error> {
     let mut next = 0;
     while let Some(open) = pattern[next..].find('{').map(|offset| next + offset) {
         let close = pattern[open..]
@@ -56,15 +59,61 @@ fn partition(pattern: &str) -> Result<Vec<Token<'_>>, Error> {
             .map(|offset| open + offset)
             .ok_or(Error::InvalidPattern)?;
         if open > next {
-            result.push(Token::Literal(&pattern[next..open]));
+            f(Token::Literal(&pattern[next..open]))?;
         }
-        result.push(Token::Field(&pattern[open + 1..close]));
+        f(Token::Field(&pattern[open + 1..close]))?;
         next = close + 1;
     }
     if next < pattern.len() {
-        result.push(Token::Literal(&pattern[next..]));
+        f(Token::Literal(&pattern[next..]))?;
     }
+    Ok(())
+}
+
+fn partition(pattern: &str) -> Result<Vec<Token<'_>>, Error> {
+    let mut result = Vec::new();
+    for_each_token(pattern, |token| {
+        result.push(token);
+        Ok(())
+    })?;
     Ok(result)
+}
+
+fn standalone_flags(context: &str, format: Components) -> Result<(bool, bool), Error> {
+    if let (Some(month), Some(weekday)) = (format.month_standalone, format.weekday_standalone) {
+        return Ok((month, weekday));
+    }
+    let mut has_month = false;
+    let mut has_weekday = false;
+    let mut other_date = false;
+    let mut all_weekday_or_literal = true;
+    for_each_token(context, |token| {
+        if let Token::Field(field) = token {
+            match field {
+                "month" => {
+                    has_month = true;
+                    all_weekday_or_literal = false;
+                }
+                "weekday" => {
+                    has_weekday = true;
+                    other_date = true;
+                }
+                "day" | "year" | "relatedYear" | "yearName" | "era" => {
+                    other_date = true;
+                    all_weekday_or_literal = false;
+                }
+                _ => {
+                    all_weekday_or_literal = false;
+                }
+            }
+        }
+        Ok(())
+    })?;
+    let standalone_month = format.month_standalone.unwrap_or(has_month && !other_date);
+    let standalone_weekday = format
+        .weekday_standalone
+        .unwrap_or(has_weekday && all_weekday_or_literal);
+    Ok((standalone_month, standalone_weekday))
 }
 
 // ECMA-402 §11.5.4 step 15.f.iv applies to every calendar.
@@ -140,6 +189,292 @@ impl RenderData {
             zone,
             profile.components,
         )
+    }
+
+    pub fn format_to_string(
+        &self,
+        config: &Configuration,
+        profile: &Profile,
+        zones: &TimeZoneSnapshot,
+        zone: &TimeZone,
+        epoch_nanoseconds: i128,
+        plain: bool,
+    ) -> Result<String, Error> {
+        let local = self.local_time(zones, zone, epoch_nanoseconds, plain)?;
+        self.pattern_to_string(
+            config,
+            profile,
+            &profile.pattern,
+            &profile.pattern,
+            &local,
+            zone,
+            profile.components,
+        )
+    }
+
+    pub fn pattern_to_string(
+        &self,
+        _config: &Configuration,
+        profile: &Profile,
+        pattern: &str,
+        context: &str,
+        local: &LocalTime,
+        zone: &TimeZone,
+        format: Components,
+    ) -> Result<String, Error> {
+        let civil = local.civil;
+        let fields = &local.fields;
+        let TimeZoneOffset {
+            seconds: offset_seconds,
+            in_dst,
+        } = local.offset;
+        let (standalone_month, standalone_weekday) = standalone_flags(context, format)?;
+        let mut out = String::with_capacity(pattern.len().max(32));
+        for_each_token(pattern, |part| {
+            match part {
+                Token::Literal(value) => out.push_str(value),
+                Token::Field("fractionalSecondDigits") => {
+                    let digits = format
+                        .fractional_second_digits
+                        .ok_or(Error::InvalidPattern)?;
+                    let value =
+                        (civil.nanosecond / 1_000_000) / 10u32.pow(3 - u32::from(u8::from(digits)));
+                    self.numbers.write_fractional(value, &mut out)?;
+                }
+                Token::Field("dayPeriod") => {
+                    out.push_str(&day_period(
+                        &self.locale.metadata,
+                        civil,
+                        format.day_period.unwrap_or(TextWidth::Short),
+                        format,
+                    ));
+                }
+                Token::Field("ampm") => {
+                    out.push_str(if civil.hour < 12 {
+                        &self.locale.metadata.am
+                    } else {
+                        &self.locale.metadata.pm
+                    });
+                }
+                Token::Field("timeZoneName") => {
+                    let data_zone = zone.data_identifier();
+                    let width = format.time_zone_name.unwrap_or(ZoneWidth::Short);
+                    let zone_names = if local.epoch_nanoseconds >= 0 || data_zone == "UTC" {
+                        self.locale.time_zone_name(data_zone)
+                    } else {
+                        None
+                    };
+                    let generic = zone_names.and_then(|names| match width {
+                        ZoneWidth::ShortGeneric => names.short_generic.as_ref(),
+                        ZoneWidth::LongGeneric => names.long_generic.as_ref(),
+                        _ => None,
+                    });
+                    let names = zone_names.and_then(|names| match width {
+                        ZoneWidth::Short => names.short.as_ref(),
+                        ZoneWidth::Long => names.long.as_ref(),
+                        _ => None,
+                    });
+                    let specific = self.locale.time_zone_name(data_zone).and_then(|names| {
+                        match (width, in_dst) {
+                            (ZoneWidth::Long, false) => names.long_standard.as_ref(),
+                            (ZoneWidth::Long, true) => names.long_daylight.as_ref(),
+                            (ZoneWidth::Short, false) => names.short_standard.as_ref(),
+                            (ZoneWidth::Short, true) => names.short_daylight.as_ref(),
+                            _ => None,
+                        }
+                    });
+                    let name = specific
+                        .filter(|name| !name.is_empty())
+                        .or_else(|| generic.filter(|name| !name.is_empty()))
+                        .or_else(|| {
+                            let names = names?;
+                            let name = &names[usize::from(in_dst)];
+                            (!(name.is_empty() || in_dst && names[0] == names[1])).then_some(name)
+                        });
+                    if let Some(name) = name {
+                        out.push_str(name);
+                    } else if let Some(offset_name) = self.offset_name(
+                        offset_seconds,
+                        matches!(
+                            width,
+                            ZoneWidth::Long | ZoneWidth::LongGeneric | ZoneWidth::LongOffset
+                        ),
+                    )? {
+                        out.push_str(&offset_name);
+                    } else {
+                        out.push_str(zone.identifier());
+                    }
+                }
+                Token::Field("relatedYear") => match fields.related_year {
+                    Some(year) => self.numbers.write_numeric(year, &mut out)?,
+                    None => {
+                        let nan = self
+                            .numbers
+                            .numeric
+                            .format("NaN")
+                            .map_err(|_| Error::InvalidLocaleData)?;
+                        out.push_str(&nan);
+                    }
+                },
+                Token::Field("yearName") => {
+                    let name = self.calendar.names.year_names.as_ref().and_then(|names| {
+                        fields
+                            .year_name
+                            .and_then(|index| names.get(usize::from(index)))
+                    });
+                    match name {
+                        Some(name) => out.push_str(name),
+                        None => self
+                            .numbers
+                            .write_numeric(display_year(fields.year)?, &mut out)?,
+                    }
+                }
+                Token::Field(name) => {
+                    let (field, value) = match name {
+                        "weekday" => (Field::Weekday, i32::from(civil.weekday)),
+                        "era" => (Field::Era, 0),
+                        "year" => (Field::Year, display_year(fields.year)?),
+                        "month" => (
+                            Field::Month,
+                            i32::from(fields.month_number.unwrap_or(fields.month)) + 1,
+                        ),
+                        "day" => (Field::Day, i32::from(fields.day)),
+                        "hour" => {
+                            let mut hour = civil.hour;
+                            match profile.hour_cycle {
+                                Some(crate::data::HourCycle::H11) => hour %= 12,
+                                Some(crate::data::HourCycle::H12) => {
+                                    hour %= 12;
+                                    if hour == 0 {
+                                        hour = 12;
+                                    }
+                                }
+                                Some(crate::data::HourCycle::H24) if hour == 0 => hour = 24,
+                                _ => {}
+                            }
+                            (Field::Hour, i32::from(hour))
+                        }
+                        "minute" => (Field::Minute, i32::from(civil.minute)),
+                        "second" => (Field::Second, i32::from(civil.second)),
+                        _ => {
+                            let _ = write!(out, "{name}:{}", local.epoch_nanoseconds);
+                            return Ok(());
+                        }
+                    };
+                    let width = format.get(field);
+                    if field == Field::Month && fields.leap_month == Some(true) {
+                        if let Some(patterns) = &self.calendar.names.leap_month_patterns {
+                            let mut text = String::with_capacity(16);
+                            self.write_field_value(
+                                field,
+                                width,
+                                value,
+                                fields,
+                                standalone_month,
+                                standalone_weekday,
+                                &mut text,
+                            )?;
+                            let leap_pattern = match width {
+                                Some(Value::Width(Width::Numeric | Width::TwoDigit)) => {
+                                    &patterns.numeric
+                                }
+                                Some(Value::Width(width)) => {
+                                    let width = match width {
+                                        Width::Narrow => TextWidth::Narrow,
+                                        Width::Short => TextWidth::Short,
+                                        _ => TextWidth::Long,
+                                    };
+                                    if standalone_month {
+                                        patterns.standalone.get(width)
+                                    } else {
+                                        patterns.format.get(width)
+                                    }
+                                }
+                                _ => return Err(Error::InvalidPattern),
+                            };
+                            out.push_str(&leap_pattern.replacen("{0}", &text, 1));
+                            return Ok(());
+                        }
+                    }
+                    self.write_field_value(
+                        field,
+                        width,
+                        value,
+                        fields,
+                        standalone_month,
+                        standalone_weekday,
+                        &mut out,
+                    )?;
+                }
+            }
+            Ok(())
+        })?;
+        Ok(out)
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    fn write_field_value(
+        &self,
+        field: Field,
+        width: Option<Value>,
+        value: i32,
+        fields: &CalendarFields,
+        standalone_month: bool,
+        standalone_weekday: bool,
+        out: &mut String,
+    ) -> Result<(), Error> {
+        match width {
+            Some(Value::Width(Width::Numeric)) => self.numbers.write_numeric(value, out)?,
+            Some(Value::Width(Width::TwoDigit)) => self.numbers.write_two_digit(value, out)?,
+            Some(Value::Width(width)) => {
+                let width = match width {
+                    Width::Narrow => TextWidth::Narrow,
+                    Width::Short => TextWidth::Short,
+                    _ => TextWidth::Long,
+                };
+                let localized = match field {
+                    Field::Era => self.calendar.names.era.get(width).get(&fields.era),
+                    Field::Month => {
+                        let names = if standalone_month {
+                            self.calendar
+                                .names
+                                .month_standalone
+                                .as_ref()
+                                .unwrap_or(&self.calendar.names.month)
+                        } else {
+                            &self.calendar.names.month
+                        };
+                        names.get(width).get(
+                            fields
+                                .month_name_index
+                                .map(usize::from)
+                                .unwrap_or_else(|| (value - 1) as usize),
+                        )
+                    }
+                    _ => {
+                        let names = if standalone_weekday {
+                            self.locale
+                                .metadata
+                                .weekday_standalone
+                                .as_ref()
+                                .unwrap_or(&self.locale.metadata.weekday)
+                        } else {
+                            &self.locale.metadata.weekday
+                        };
+                        names.get(width).get(value as usize)
+                    }
+                };
+                if let Some(name) = localized {
+                    out.push_str(name);
+                } else if field == Field::Era {
+                    out.push_str(&fields.era);
+                } else {
+                    let _ = write!(out, "{value}");
+                }
+            }
+            _ => {}
+        }
+        Ok(())
     }
 
     // ECMA-402 §11.5.11. https://tc39.es/ecma402/#sec-tolocaltime

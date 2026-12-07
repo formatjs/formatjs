@@ -36,12 +36,30 @@ struct CompiledZone {
 mod compiled {
     use super::{CompiledZone, Transition};
     use crate::timezone_future::{FutureRule, Rule, TimeZoneOffset};
+    use std::cmp::Ordering;
 
     include!(env!("FORMATJS_COMPILED_TIMEZONES"));
 
+    #[inline]
+    fn cmp_upper_ascii(upper_key: &str, candidate: &str) -> Ordering {
+        upper_key
+            .bytes()
+            .cmp(candidate.bytes().map(|b| b.to_ascii_uppercase()))
+    }
+
+    pub(super) fn index_of(key: &str) -> Option<usize> {
+        ZONES
+            .binary_search_by(|zone| cmp_upper_ascii(zone.key, key))
+            .ok()
+    }
+
     pub(super) fn get(key: &str) -> Option<&'static CompiledZone> {
-        let index = ZONES.binary_search_by_key(&key, |zone| zone.key).ok()?;
-        Some(&ZONES[index])
+        Some(&ZONES[index_of(key)?])
+    }
+
+    #[inline]
+    pub(super) fn get_by_index(index: usize) -> Option<&'static CompiledZone> {
+        ZONES.get(index)
     }
 }
 #[derive(Clone)]
@@ -65,16 +83,32 @@ impl ZoneStore {
             Self::Dynamic(zones) => zones.get(key).map(|zone| zone.name.as_str()),
         }
     }
-    fn lookup(&self, key: &str) -> Option<(&[Transition], Option<&FutureRule>)> {
+    fn lookup_zone(&self, zone: &TimeZone) -> Option<(&[Transition], Option<&FutureRule>)> {
         match self {
             #[cfg(feature = "compiled_data")]
             Self::Compiled => {
-                let zone = compiled::get(key)?;
-                Some((zone.transitions, zone.future.as_ref()))
+                let compiled = zone
+                    .compiled_index
+                    .and_then(compiled::get_by_index)
+                    .or_else(|| compiled::get(zone.data_identifier()))?;
+                Some((compiled.transitions, compiled.future.as_ref()))
             }
             Self::Dynamic(zones) => {
-                let zone = zones.get(key)?;
-                Some((&zone.transitions, zone.future.as_ref()))
+                let lookup = zone.data_identifier();
+                if lookup.is_ascii() && lookup.len() <= 64 {
+                    let mut buf = [0u8; 64];
+                    for (dst, src) in buf[..lookup.len()].iter_mut().zip(lookup.bytes()) {
+                        *dst = src.to_ascii_uppercase();
+                    }
+                    // SAFETY: all bytes are ASCII.
+                    let key = unsafe { std::str::from_utf8_unchecked(&buf[..lookup.len()]) };
+                    let zone = zones.get(key)?;
+                    Some((&zone.transitions, zone.future.as_ref()))
+                } else {
+                    let key = lookup.to_ascii_uppercase();
+                    let zone = zones.get(&key)?;
+                    Some((&zone.transitions, zone.future.as_ref()))
+                }
             }
         }
     }
@@ -84,12 +118,20 @@ struct State {
     default: Option<String>,
     host_time_zone: Option<String>,
 }
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone)]
 pub struct TimeZone {
     name: String,
     fixed: Option<i32>,
     target: Option<String>,
+    #[cfg(feature = "compiled_data")]
+    compiled_index: Option<usize>,
 }
+impl PartialEq for TimeZone {
+    fn eq(&self, other: &Self) -> bool {
+        self.name == other.name && self.fixed == other.fixed && self.target == other.target
+    }
+}
+impl Eq for TimeZone {}
 impl TimeZone {
     // Proposal comparison §15.4.1 steps 32.c and 34: Expose the resolved zone spelling.
     pub fn identifier(&self) -> &str {
@@ -121,16 +163,26 @@ fn utc() -> TimeZone {
         name: "UTC".into(),
         fixed: None,
         target: None,
+        #[cfg(feature = "compiled_data")]
+        compiled_index: None,
     }
 }
 // Proposal comparison §15.4.1 step 32.c and §15.6.23 step 2.b: Keep the zone spelling and data target.
 fn named(name: String, target: String) -> TimeZone {
     let fixed = (target == "UTC" || target == "Etc/UTC" || target == "Etc/GMT").then_some(0);
+    #[cfg(feature = "compiled_data")]
+    let compiled_index = if fixed.is_none() {
+        compiled::index_of(&target)
+    } else {
+        None
+    };
     let target = (name != target).then_some(target);
     TimeZone {
         name,
         fixed,
         target,
+        #[cfg(feature = "compiled_data")]
+        compiled_index,
     }
 }
 struct ZoneIdentifiers {
@@ -222,6 +274,8 @@ fn offset_zone(value: &str) -> Result<TimeZone, Error> {
         name: format!("{sign}{hours:02}:{minutes:02}"),
         fixed: Some(seconds),
         target: None,
+        #[cfg(feature = "compiled_data")]
+        compiled_index: None,
     })
 }
 
@@ -246,6 +300,8 @@ fn etc_gmt_zone(value: &str) -> Option<TimeZone> {
         name: format!("Etc/GMT{sign}{hours}"),
         fixed: Some(seconds),
         target: None,
+        #[cfg(feature = "compiled_data")]
+        compiled_index: None,
     })
 }
 // Proposal comparison §15.6.23 step 2.b: Decode ordered transition data for offset lookup.
@@ -448,8 +504,7 @@ impl TimeZoneSnapshot {
                 in_dst: false,
             };
         }
-        let lookup = zone.target.as_deref().unwrap_or(&zone.name);
-        let Some((transitions, future)) = self.zones.lookup(&lookup.to_ascii_uppercase()) else {
+        let Some((transitions, future)) = self.zones.lookup_zone(zone) else {
             return TimeZoneOffset {
                 seconds: 0,
                 in_dst: false,
@@ -477,8 +532,7 @@ impl TimeZoneSnapshot {
         {
             return None;
         }
-        let lookup = zone.target.as_deref().unwrap_or(&zone.name);
-        let (transitions, future) = self.zones.lookup(&lookup.to_ascii_uppercase())?;
+        let (transitions, future) = self.zones.lookup_zone(zone)?;
         let offset_seconds = |seconds: i64| {
             self.offset_at(zone, i128::from(seconds) * 1_000_000_000)
                 .seconds

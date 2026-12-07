@@ -215,3 +215,66 @@ fn compiled_locale_lazy_range_hydration_formats_ranges() {
         "expected time range in {styled_range:?}"
     );
 }
+
+#[test]
+fn format_matches_format_to_parts_across_zones_and_numbering_systems() {
+    use formatjs_intl_datetimeformat::{
+        DateTimeValue, Runtime,
+        fields::{Components, FractionalDigits, NumericWidth, Width, ZoneWidth},
+        registry::ResolutionOptions,
+        selection::Options,
+    };
+
+    let runtime = Runtime::with_compiled_data();
+    let check = |locale: &str, tz: &str, components: Components, opts: Options, ms: f64| {
+        let c = runtime.begin();
+        let r = c
+            .resolve(&[locale.into()], &ResolutionOptions::default())
+            .unwrap();
+        let z = c.time_zone(Some(tz)).unwrap();
+        let cfg = c.capture(r, components).unwrap().select(&opts).unwrap();
+        let dtf = c.finish(cfg, z);
+        let direct = dtf.format(&DateTimeValue::Number(ms)).unwrap();
+        let from_parts: String = dtf
+            .format_to_parts(&DateTimeValue::Number(ms))
+            .unwrap()
+            .into_iter()
+            .map(|p| p.value)
+            .collect();
+        assert_eq!(direct, from_parts, "locale={locale} tz={tz} ms={ms}");
+    };
+
+    let full = Components {
+        year: Some(NumericWidth::Numeric),
+        month: Some(Width::Numeric),
+        day: Some(NumericWidth::TwoDigit),
+        hour: Some(NumericWidth::TwoDigit),
+        minute: Some(NumericWidth::TwoDigit),
+        second: Some(NumericWidth::TwoDigit),
+        fractional_second_digits: Some(FractionalDigits::try_from(3).unwrap()),
+        time_zone_name: Some(ZoneWidth::Short),
+        ..Components::default()
+    };
+
+    let winter_ms = 1_705_326_312_045.0;
+    let summer_ms = 1_721_005_542_678.0;
+    let bce_ms = -65_000_000_000_000.0; // negative year
+
+    for ms in [winter_ms, summer_ms, bce_ms] {
+        for tz in ["UTC", "America/New_York", "america/new_york", "+05:30"] {
+            check("en-US", tz, full, Options::default(), ms);
+            check("ar-EG-u-nu-arab", tz, full, Options::default(), ms);
+            check(
+                "en-US",
+                tz,
+                Components::default(),
+                Options {
+                    date_style: Some("full".into()),
+                    time_style: Some("long".into()),
+                    ..Options::default()
+                },
+                ms,
+            );
+        }
+    }
+}
