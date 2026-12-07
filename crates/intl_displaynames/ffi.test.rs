@@ -213,3 +213,142 @@ fn typed_capture_create_and_of_utf16_match_json_bridge() {
         formatjs_display_destroy(handle);
     }
 }
+
+#[test]
+fn typed_resolved_options_and_supported_typed_match_json_bridge() {
+    unsafe {
+        let mut registry = ptr::null_mut();
+        assert_eq!(formatjs_display_registry_create(&mut registry), 0);
+        let source = pack("English");
+        assert_eq!(
+            formatjs_display_registry_load(registry, source.as_ptr(), source.len()),
+            0
+        );
+        let locale = DisplayLocaleSlice {
+            data: b"en".as_ptr(),
+            len: 2,
+        };
+        let mut snapshot = ptr::null_mut();
+        assert_eq!(
+            formatjs_display_capture_typed(registry, &locale, 1, false, &mut snapshot),
+            0
+        );
+
+        // language type -> language_display present (standard = 1)
+        let lang_opts = DisplayOptions {
+            style: 1,            // short
+            kind: 0,             // language
+            fallback: 1,         // none
+            language_display: 1, // standard
+        };
+        let mut lang_handle = ptr::null_mut();
+        assert_eq!(
+            formatjs_display_create_from_snapshot_typed(snapshot, &lang_opts, &mut lang_handle),
+            0
+        );
+        let mut resolved: DisplayResolvedOptions = std::mem::zeroed();
+        assert_eq!(
+            formatjs_display_resolved_options(ptr::null(), &mut resolved),
+            2
+        );
+        assert_eq!(
+            formatjs_display_resolved_options(lang_handle, ptr::null_mut()),
+            2
+        );
+        assert_eq!(
+            formatjs_display_resolved_options(lang_handle, &mut resolved),
+            0
+        );
+        assert_eq!(
+            std::str::from_utf8(slice::from_raw_parts(
+                resolved.locale_ptr,
+                resolved.locale_len
+            ))
+            .unwrap(),
+            "en"
+        );
+        assert_eq!(resolved.style, 1);
+        assert_eq!(resolved.kind, 0);
+        assert_eq!(resolved.fallback, 1);
+        assert_eq!(resolved.language_display, 1);
+
+        // region type -> language_display omitted (255)
+        let region_opts = DisplayOptions {
+            style: 0,            // long
+            kind: 1,             // region
+            fallback: 0,         // code
+            language_display: 0, // ignored
+        };
+        let mut region_handle = ptr::null_mut();
+        assert_eq!(
+            formatjs_display_create_from_snapshot_typed(snapshot, &region_opts, &mut region_handle),
+            0
+        );
+        assert_eq!(
+            formatjs_display_resolved_options(region_handle, &mut resolved),
+            0
+        );
+        assert_eq!(resolved.kind, 1);
+        assert_eq!(resolved.language_display, 255);
+
+        // supportedLocalesOf typed
+        let req = [
+            DisplayLocaleSlice {
+                data: b"en-US".as_ptr(),
+                len: 5,
+            },
+            DisplayLocaleSlice {
+                data: b"zz".as_ptr(),
+                len: 2,
+            },
+        ];
+        let mut flags = [9u8; 2];
+        assert_eq!(
+            formatjs_display_registry_supported_typed(
+                registry,
+                req.as_ptr(),
+                req.len(),
+                true,
+                flags.as_mut_ptr()
+            ),
+            0
+        );
+        assert_eq!(flags, [1, 0]);
+        assert_eq!(
+            formatjs_display_registry_supported_typed(
+                registry,
+                req.as_ptr(),
+                req.len(),
+                false,
+                flags.as_mut_ptr()
+            ),
+            0
+        );
+        assert_eq!(flags, [1, 0]);
+        assert_eq!(
+            formatjs_display_registry_supported_typed(
+                registry,
+                ptr::null(),
+                0,
+                false,
+                ptr::null_mut()
+            ),
+            0
+        );
+        assert_eq!(
+            formatjs_display_registry_supported_typed(
+                ptr::null(),
+                req.as_ptr(),
+                1,
+                false,
+                flags.as_mut_ptr()
+            ),
+            2
+        );
+
+        formatjs_display_destroy(lang_handle);
+        formatjs_display_destroy(region_handle);
+        formatjs_display_snapshot_destroy(snapshot);
+        formatjs_display_registry_destroy(registry);
+    }
+}

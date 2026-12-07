@@ -12,6 +12,7 @@ style = "both"
 "RelativeResolution" = "FormatjsRelativeResolution"
 "RelativeBytes" = "FormatjsRelativeBytes"
 "RelativeLocaleSlice" = "FormatjsRelativeLocaleSlice"
+"RelativeResolvedOptions" = "FormatjsRelativeResolvedOptions"
 
 [export]
 item_types = ["enums", "structs", "unions", "typedefs", "opaque", "functions"]

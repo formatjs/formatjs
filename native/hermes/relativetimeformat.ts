@@ -13,8 +13,8 @@
     style: number,
     numeric: number
   ) => object | number
-  nativeSupported: (request: string) => string | number
-  nativeQuery: (handle: object, request: string) => string | number
+  nativeSupported: (requested: string[], lookup: boolean) => number | string
+  nativeResolvedOptions: (handle: object) => object
   nativeFormat: (handle: object, value: number, unit: string) => string | number
   nativeParts: (
     handle: object,
@@ -30,7 +30,7 @@
     nativeResolve,
     nativeCreate,
     nativeSupported,
-    nativeQuery,
+    nativeResolvedOptions,
     nativeFormat,
     nativeParts,
   } = native
@@ -41,7 +41,6 @@
     objectPrototype = Object.prototype,
     setPrototype = Object.setPrototypeOf
   const parse = JSON.parse,
-    stringify = JSON.stringify,
     charCodeAt = String.prototype.charCodeAt
   const SetConstructor = Set,
     setAdd = Set.prototype.add
@@ -81,15 +80,6 @@
     descriptor.enumerable = enumerable
     descriptor.configurable = true
     define(target, key, descriptor)
-  }
-  function quote(value: string): string {
-    return stringify(value)!
-  }
-  function tags(values: string[]): string {
-    let result = '['
-    for (let index = 0; index < values.length; index++)
-      result += (index ? ',' : '') + quote(values[index])
-    return result + ']'
   }
   function options(value: unknown): any {
     if (value === undefined) return create(null)
@@ -229,22 +219,39 @@
     ): string[] {
       // ECMA-402 §18.2.2: canonicalize before filtering.
       // https://tc39.es/ecma402/#sec-Intl.RelativeTimeFormat.supportedLocalesOf
-      const requested = tags(canonicalize(locales) as string[])
+      const requested = canonicalize(locales) as string[]
       const matcher = option(
         options(optionsInput),
         'localeMatcher',
         ['lookup', 'best fit'],
         'best fit'
       )
-      return decoded(
-        nativeSupported(
-          '{"locales":' +
-            requested +
-            ',"lookup":' +
-            (matcher === 'lookup') +
-            '}'
-        )
-      )
+      const len = requested.length
+      if (len === 0) return []
+      const flags = nativeSupported(requested, matcher === 'lookup')
+      if (typeof flags === 'number') {
+        if (flags < 0) decoded(-flags)
+        if (flags === 0) return []
+        if (flags === 1) return [requested[0]]
+        if (flags === 2) return [requested[1]]
+        if (flags === 3) return [requested[0], requested[1]]
+        const result: string[] = []
+        let outLen = 0
+        for (let i = 0; i < len; i++) {
+          if (flags & (1 << i)) {
+            property(result, outLen++, requested[i], true)
+          }
+        }
+        return result
+      }
+      const result: string[] = []
+      let outLen = 0
+      for (let i = 0; i < len; i++) {
+        if (flags.charCodeAt(i) === 49) {
+          property(result, outLen++, requested[i], true)
+        }
+      }
+      return result
     }
     static __addLocaleData(...packs: unknown[]): void {
       for (let index = 0; index < packs.length; index++) {
@@ -278,7 +285,7 @@
     resolvedOptions(this: unknown): object {
       // ECMA-402 §18.3.2: check the receiver and return a fresh options object.
       // https://tc39.es/ecma402/#sec-intl.relativetimeformat.prototype.resolvedoptions
-      return decoded(nativeQuery(slot(this), '{"method":"resolvedOptions"}'))
+      return nativeResolvedOptions(slot(this))
     },
     getAvailableLocales(): Set<string> {
       const values = decoded(nativeInfo()).available,

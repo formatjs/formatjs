@@ -277,6 +277,20 @@ impl LocaleRules {
             &self.cardinal
         }
     }
+    pub(crate) fn categories_mask(&self, ordinal: bool) -> u8 {
+        let mut mask = 0u8;
+        for category in self.rules(ordinal).categories() {
+            mask |= match category {
+                PluralCategory::Zero => 1 << 0,
+                PluralCategory::One => 1 << 1,
+                PluralCategory::Two => 1 << 2,
+                PluralCategory::Few => 1 << 3,
+                PluralCategory::Many => 1 << 4,
+                PluralCategory::Other => 1 << 5,
+            };
+        }
+        mask
+    }
     pub fn categories(&self, ordinal: bool) -> Vec<&'static str> {
         // ECMA-402 §17.3.2 step 4 specifies category order.
         // https://tc39.es/ecma402/#sec-intl.pluralrules.prototype.resolvedoptions
