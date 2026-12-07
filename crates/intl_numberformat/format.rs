@@ -1,6 +1,6 @@
 use crate::{
-    Error, Grouping, NumberFormat, Part,
-    data::{Compact, Plurals, PreparedPattern, Unit},
+    Error, Grouping, NumberFormat, Part, ResolvedOptions,
+    data::{Compact, LocaleData, Plurals, PreparedPattern, Unit},
     metadata,
     numeric::Numeric,
     options::digit_error,
@@ -9,7 +9,76 @@ use icu_properties::{
     CodePointMapData,
     props::{GeneralCategory, GeneralCategoryGroup},
 };
-use std::{borrow::Cow, sync::Arc};
+use std::{borrow::Cow, fmt::Write as _, sync::Arc};
+
+pub(crate) fn compute_currency_spacing(
+    data: &LocaleData,
+    resolved: &ResolvedOptions,
+    system: &str,
+) -> (bool, bool) {
+    if resolved.style != "currency" || resolved.currency_display.as_deref() == Some("name") {
+        return (false, false);
+    }
+    let Some(currency_data) = data.numbers.currency.get(system) else {
+        return (false, false);
+    };
+    let spacing = &currency_data.currency_spacing;
+    if spacing.before_insert_between.is_empty() && spacing.after_insert_between.is_empty() {
+        return (false, false);
+    }
+    let currency_code = resolved.currency.as_deref().unwrap_or("");
+    let currency = data.currencies.get(currency_code);
+    let currency_label = match resolved.currency_display.as_deref() {
+        Some("code") => currency_code,
+        Some("symbol") => currency
+            .map(|value| value.symbol.as_str())
+            .unwrap_or(currency_code),
+        _ => currency
+            .map(|value| value.narrow.as_str())
+            .unwrap_or(currency_code),
+    };
+    let is_symbol = |value: Option<char>| {
+        value.is_some_and(|value| {
+            GeneralCategoryGroup::Symbol
+                .contains(CodePointMapData::<GeneralCategory>::new().get(value))
+        })
+    };
+    let before =
+        !spacing.before_insert_between.is_empty() && !is_symbol(currency_label.chars().next());
+    let after =
+        !spacing.after_insert_between.is_empty() && !is_symbol(currency_label.chars().last());
+    (before, after)
+}
+
+struct StackBuf {
+    bytes: [u8; 64],
+    len: usize,
+}
+impl StackBuf {
+    #[inline]
+    fn new() -> Self {
+        Self {
+            bytes: [0u8; 64],
+            len: 0,
+        }
+    }
+    #[inline]
+    fn as_slice(&self) -> &[u8] {
+        &self.bytes[..self.len]
+    }
+}
+impl std::fmt::Write for StackBuf {
+    #[inline]
+    fn write_str(&mut self, s: &str) -> std::fmt::Result {
+        let src = s.as_bytes();
+        if self.len + src.len() > self.bytes.len() {
+            return Err(std::fmt::Error);
+        }
+        self.bytes[self.len..self.len + src.len()].copy_from_slice(src);
+        self.len += src.len();
+        Ok(())
+    }
+}
 
 fn is_number_digit(b: u8) -> bool {
     b == b'#' || b == b'0'
@@ -985,18 +1054,8 @@ impl NumberFormat {
             } else {
                 None
             };
-        let symbol = |value: Option<char>| {
-            value.is_some_and(|value| {
-                GeneralCategoryGroup::Symbol
-                    .contains(CodePointMapData::<GeneralCategory>::new().get(value))
-            })
-        };
-        let before = spacing.filter(|spacing| {
-            !spacing.before_insert_between.is_empty() && !symbol(currency_label.chars().next())
-        });
-        let after = spacing.filter(|spacing| {
-            !spacing.after_insert_between.is_empty() && !symbol(currency_label.chars().last())
-        });
+        let before = spacing.filter(|_| self.currency_space_before);
+        let after = spacing.filter(|_| self.currency_space_after);
         let mut inserted_before = false;
         let mut inserted_after = false;
         let mut parts = Vec::new();
@@ -1124,5 +1183,514 @@ impl NumberFormat {
             return Ok(output);
         }
         Ok(parts)
+    }
+
+    #[inline]
+    fn fast_style_eligible(&self) -> bool {
+        self.resolved.notation == "standard"
+            && (matches!(self.resolved.style.as_str(), "decimal" | "percent")
+                || (self.resolved.style == "currency"
+                    && self.resolved.currency_display.as_deref() != Some("name")))
+    }
+
+    #[inline]
+    fn fast_digit_config(&self) -> Option<(usize, usize, usize, u8, u8)> {
+        if !self.fast_style_eligible() {
+            return None;
+        }
+        let digits = &self.resolved.digits;
+        if digits.rounding_priority_code() != 0
+            || digits.minimum_significant_digits().is_some()
+            || digits.maximum_significant_digits().is_some()
+            || digits.rounding_increment() != 1
+        {
+            return None;
+        }
+        let min_frac = digits.minimum_fraction_digits()? as usize;
+        let max_frac = digits.maximum_fraction_digits()? as usize;
+        let min_int = digits.minimum_integer_digits() as usize;
+        let trailing_zero = digits.trailing_zero_display_code();
+        if min_int > 32 || max_frac > 32 || trailing_zero > 1 {
+            return None;
+        }
+        Some((
+            min_int,
+            min_frac,
+            max_frac,
+            digits.rounding_mode_code(),
+            trailing_zero,
+        ))
+    }
+
+    pub(crate) fn try_format_f64_fast(&self, value: f64) -> Result<Option<String>, Error> {
+        if value.is_nan() {
+            if !self.fast_style_eligible() {
+                return Ok(None);
+            }
+            return self.emit_fast_special("NaN", false).map(Some);
+        }
+        if value.is_infinite() {
+            if !self.fast_style_eligible() {
+                return Ok(None);
+            }
+            return self
+                .emit_fast_special("Infinity", value.is_sign_negative())
+                .map(Some);
+        }
+        let Some(cfg) = self.fast_digit_config() else {
+            return Ok(None);
+        };
+        let negative = value.is_sign_negative();
+        if value == 0.0 {
+            return self.format_decimal_fast(negative, b"0", b"", cfg).map(Some);
+        }
+        let abs = value.abs();
+        if abs.fract() == 0.0 && abs < 1e15 {
+            let mut n = abs as u64;
+            let mut buf = [0u8; 20];
+            let mut pos = buf.len();
+            loop {
+                pos -= 1;
+                buf[pos] = b'0' + (n % 10) as u8;
+                n /= 10;
+                if n == 0 {
+                    break;
+                }
+            }
+            return self
+                .format_decimal_fast(negative, &buf[pos..], b"", cfg)
+                .map(Some);
+        }
+        if !(1e-6..1e21).contains(&abs) {
+            return Ok(None);
+        }
+        let mut buf = StackBuf::new();
+        if write!(buf, "{abs}").is_err() {
+            return Ok(None);
+        }
+        let bytes = buf.as_slice();
+        let mut dot = None;
+        for (idx, &b) in bytes.iter().enumerate() {
+            match b {
+                b'0'..=b'9' => {}
+                b'.' if dot.is_none() => dot = Some(idx),
+                _ => return Ok(None),
+            }
+        }
+        let (int_slice, frac_slice) = match dot {
+            Some(pos) => (&bytes[..pos], &bytes[pos + 1..]),
+            None => (bytes, &[][..]),
+        };
+        if int_slice.len() > 32 || frac_slice.len() > 32 {
+            return Ok(None);
+        }
+        self.format_decimal_fast(negative, int_slice, frac_slice, cfg)
+            .map(Some)
+    }
+
+    pub(crate) fn try_format_str_fast(&self, value: &str) -> Result<Option<String>, Error> {
+        match value {
+            "NaN" => {
+                if !self.fast_style_eligible() {
+                    return Ok(None);
+                }
+                return self.emit_fast_special("NaN", false).map(Some);
+            }
+            "Infinity" | "+Infinity" => {
+                if !self.fast_style_eligible() {
+                    return Ok(None);
+                }
+                return self.emit_fast_special("Infinity", false).map(Some);
+            }
+            "-Infinity" => {
+                if !self.fast_style_eligible() {
+                    return Ok(None);
+                }
+                return self.emit_fast_special("Infinity", true).map(Some);
+            }
+            _ => {}
+        }
+        let Some(cfg) = self.fast_digit_config() else {
+            return Ok(None);
+        };
+        let bytes = value.as_bytes();
+        if bytes.is_empty() || bytes.len() > 48 {
+            return Ok(None);
+        }
+        let (negative, rest) = match bytes[0] {
+            b'-' => (true, &bytes[1..]),
+            b'+' => (false, &bytes[1..]),
+            _ => (false, bytes),
+        };
+        if rest.is_empty() {
+            return Ok(None);
+        }
+        let mut dot = None;
+        let mut has_digit = false;
+        for (idx, &b) in rest.iter().enumerate() {
+            match b {
+                b'0'..=b'9' => has_digit = true,
+                b'.' if dot.is_none() => dot = Some(idx),
+                _ => return Ok(None),
+            }
+        }
+        if !has_digit {
+            return Ok(None);
+        }
+        let (int_slice, frac_slice) = match dot {
+            Some(pos) => (&rest[..pos], &rest[pos + 1..]),
+            None => (rest, &[][..]),
+        };
+        if int_slice.len() > 32 || frac_slice.len() > 32 {
+            return Ok(None);
+        }
+        self.format_decimal_fast(negative, int_slice, frac_slice, cfg)
+            .map(Some)
+    }
+
+    #[inline]
+    fn compute_sign(&self, negative: bool, is_zero: bool, nan: bool) -> i8 {
+        match self.resolved.sign_display.as_str() {
+            "never" => 0,
+            "always" => {
+                if negative && !nan {
+                    -1
+                } else {
+                    1
+                }
+            }
+            "exceptZero" => {
+                if nan || is_zero {
+                    0
+                } else if negative {
+                    -1
+                } else {
+                    1
+                }
+            }
+            "negative" => {
+                if negative && !is_zero && !nan {
+                    -1
+                } else {
+                    0
+                }
+            }
+            _ => {
+                if negative && !nan {
+                    -1
+                } else {
+                    0
+                }
+            }
+        }
+    }
+
+    fn emit_fast_special(&self, special: &'static str, negative: bool) -> Result<String, Error> {
+        let sign = self.compute_sign(negative, false, special == "NaN");
+        self.emit_fast_output(sign, Some(special), b"", b"")
+    }
+
+    fn format_decimal_fast(
+        &self,
+        negative: bool,
+        raw_int: &[u8],
+        raw_frac: &[u8],
+        (min_int, min_frac, max_frac, rounding_mode, trailing_zero): (usize, usize, usize, u8, u8),
+    ) -> Result<String, Error> {
+        let mut int_buf = [b'0'; 64];
+        let mut frac_buf = [b'0'; 64];
+
+        let int_start_raw = raw_int
+            .iter()
+            .position(|&b| b != b'0')
+            .unwrap_or(raw_int.len());
+        let trimmed_int = &raw_int[int_start_raw..];
+
+        let mut int_end = 32;
+        if !trimmed_int.is_empty() {
+            int_buf[int_end..int_end + trimmed_int.len()].copy_from_slice(trimmed_int);
+            int_end += trimmed_int.len();
+        }
+        let mut frac_src = raw_frac;
+
+        if self.resolved.style == "percent" {
+            for _ in 0..2 {
+                let d = if let Some((&first, rest)) = frac_src.split_first() {
+                    frac_src = rest;
+                    first
+                } else {
+                    b'0'
+                };
+                if int_end > 32 || d != b'0' {
+                    int_buf[int_end] = d;
+                    int_end += 1;
+                }
+            }
+        }
+        if int_end == 32 {
+            int_buf[32] = b'0';
+            int_end = 33;
+        }
+        let mut int_start = 32;
+
+        let kept_frac = frac_src.len().min(max_frac);
+        if kept_frac > 0 {
+            frac_buf[..kept_frac].copy_from_slice(&frac_src[..kept_frac]);
+        }
+        let mut frac_len = kept_frac;
+
+        if frac_src.len() > max_frac {
+            let first_discarded = frac_src[max_frac];
+            let has_nonzero_after = frac_src[max_frac + 1..].iter().any(|&b| b != b'0');
+            let has_any_discarded = first_discarded != b'0' || has_nonzero_after;
+            let is_half = first_discarded == b'5' && !has_nonzero_after;
+            let gt_half = first_discarded > b'5' || (first_discarded == b'5' && has_nonzero_after);
+            let round_up = match rounding_mode {
+                0 => first_discarded >= b'5',           // HalfExpand
+                1 => !negative && has_any_discarded,    // Ceil
+                2 => negative && has_any_discarded,     // Floor
+                3 => has_any_discarded,                 // Expand
+                4 => false,                             // Trunc
+                5 => gt_half || (is_half && !negative), // HalfCeil
+                6 => gt_half || (is_half && negative),  // HalfFloor
+                7 => gt_half,                           // HalfTrunc
+                8 => {
+                    let last_digit = if max_frac > 0 {
+                        frac_buf[max_frac - 1]
+                    } else {
+                        int_buf[int_end - 1]
+                    };
+                    gt_half || (is_half && ((last_digit - b'0') & 1) == 1)
+                } // HalfEven
+                _ => false,
+            };
+            if round_up {
+                let mut carry = true;
+                for b in frac_buf[..frac_len].iter_mut().rev() {
+                    if *b < b'9' {
+                        *b += 1;
+                        carry = false;
+                        break;
+                    }
+                    *b = b'0';
+                }
+                if carry {
+                    for b in int_buf[int_start..int_end].iter_mut().rev() {
+                        if *b < b'9' {
+                            *b += 1;
+                            carry = false;
+                            break;
+                        }
+                        *b = b'0';
+                    }
+                    if carry {
+                        int_start -= 1;
+                        int_buf[int_start] = b'1';
+                    }
+                }
+            }
+        }
+
+        while frac_len > min_frac && frac_buf[frac_len - 1] == b'0' {
+            frac_len -= 1;
+        }
+        if frac_len < min_frac {
+            frac_buf[frac_len..min_frac].fill(b'0');
+            frac_len = min_frac;
+        }
+        if trailing_zero == 1 && frac_buf[..frac_len].iter().all(|&b| b == b'0') {
+            frac_len = 0;
+        }
+
+        let int_len = int_end - int_start;
+        if int_len < min_int {
+            let pad = min_int - int_len;
+            int_start -= pad;
+            int_buf[int_start..int_start + pad].fill(b'0');
+        }
+
+        let int_digits = &int_buf[int_start..int_end];
+        let frac_digits = &frac_buf[..frac_len];
+        let is_zero =
+            int_digits.iter().all(|&b| b == b'0') && frac_digits.iter().all(|&b| b == b'0');
+        let sign = self.compute_sign(negative, is_zero, false);
+        self.emit_fast_output(sign, None, int_digits, frac_digits)
+    }
+
+    #[inline]
+    fn write_mapped_digits(&self, ascii_digits: &[u8], out: &mut String) -> Result<(), Error> {
+        if self.resolved.numbering_system == "latn" {
+            // SAFETY: ascii_digits contains only ASCII '0'..='9'.
+            out.push_str(unsafe { std::str::from_utf8_unchecked(ascii_digits) });
+            return Ok(());
+        }
+        let metadata = metadata::load()?;
+        if let Some(digits) = metadata.digits.get(&self.resolved.numbering_system) {
+            for &b in ascii_digits {
+                if let Some(mapped) = digits.get((b - b'0') as usize) {
+                    out.push_str(mapped);
+                } else {
+                    out.push(b as char);
+                }
+            }
+        } else {
+            // SAFETY: ascii_digits contains only ASCII '0'..='9'.
+            out.push_str(unsafe { std::str::from_utf8_unchecked(ascii_digits) });
+        }
+        Ok(())
+    }
+
+    fn write_fast_number_body(
+        &self,
+        special: Option<&'static str>,
+        int_digits: &[u8],
+        frac_digits: &[u8],
+        grouping: [usize; 2],
+        out: &mut String,
+    ) -> Result<(), Error> {
+        let symbols = &self.data.numbers.symbols[&self.system];
+        if let Some(special) = special {
+            out.push_str(if special == "NaN" {
+                &symbols.nan
+            } else {
+                &symbols.infinity
+            });
+            return Ok(());
+        }
+        let [primary, secondary] = grouping;
+        if self.grouped(int_digits.len(), primary) {
+            if primary == 0 || secondary == 0 {
+                return Err(Error::InvalidData("Empty number grouping interval".into()));
+            }
+            let leading = int_digits.len().saturating_sub(primary);
+            let first = if leading == 0 {
+                int_digits.len()
+            } else {
+                1 + (leading - 1) % secondary
+            };
+            let separator = if self.resolved.style == "currency" {
+                symbols.currency_group.as_ref().unwrap_or(&symbols.group)
+            } else {
+                &symbols.group
+            };
+            let mut start = 0;
+            let mut end = first;
+            while start < int_digits.len() {
+                if start != 0 {
+                    out.push_str(separator);
+                }
+                self.write_mapped_digits(&int_digits[start..end], out)?;
+                start = end;
+                let remaining = int_digits.len() - start;
+                end += if remaining > primary {
+                    secondary
+                } else {
+                    remaining
+                };
+            }
+        } else {
+            self.write_mapped_digits(int_digits, out)?;
+        }
+        if !frac_digits.is_empty() {
+            let separator = if self.resolved.style == "currency" {
+                symbols
+                    .currency_decimal
+                    .as_ref()
+                    .unwrap_or(&symbols.decimal)
+            } else {
+                &symbols.decimal
+            };
+            out.push_str(separator);
+            self.write_mapped_digits(frac_digits, out)?;
+        }
+        Ok(())
+    }
+
+    fn emit_fast_output(
+        &self,
+        sign: i8,
+        special: Option<&'static str>,
+        int_digits: &[u8],
+        frac_digits: &[u8],
+    ) -> Result<String, Error> {
+        let symbols = &self.data.numbers.symbols[&self.system];
+        let mut out = String::with_capacity(32);
+        if self.standard_simple_decimal {
+            if sign < 0 {
+                out.push_str(&symbols.minus_sign);
+            } else if sign > 0 {
+                out.push_str(&symbols.plus_sign);
+            }
+            self.write_fast_number_body(special, int_digits, frac_digits, [3, 3], &mut out)?;
+            return Ok(out);
+        }
+        let style = self.style_plan(sign, false)?;
+        let (style_plan, style_tokens) = style.parts();
+        let token_ids = &style_plan[2..];
+        let is_currency = self.resolved.style == "currency";
+        let currency_code = self.resolved.currency.as_deref().unwrap_or("");
+        let currency_label = if is_currency {
+            let currency = self.data.currencies.get(currency_code);
+            match self.resolved.currency_display.as_deref() {
+                Some("code") => currency_code,
+                Some("symbol") => currency
+                    .map(|value| value.symbol.as_str())
+                    .unwrap_or(currency_code),
+                _ => currency
+                    .map(|value| value.narrow.as_str())
+                    .unwrap_or(currency_code),
+            }
+        } else {
+            ""
+        };
+        let spacing = if is_currency {
+            Some(&self.data.numbers.currency[&self.system].currency_spacing)
+        } else {
+            None
+        };
+        let mut inserted_before = false;
+        let mut inserted_after = false;
+        let mut previous = "";
+        for (idx, &id) in token_ids.iter().enumerate() {
+            let (kind, value) = &style_tokens[id];
+            let preceding = previous;
+            previous = kind.as_str();
+            match kind.as_str() {
+                "number" => {
+                    self.write_fast_number_body(
+                        special,
+                        int_digits,
+                        frac_digits,
+                        [style_plan[0], style_plan[1]],
+                        &mut out,
+                    )?;
+                }
+                "approximatelySign" => out.push_str(&symbols.approximately_sign),
+                "minusSign" => out.push_str(&symbols.minus_sign),
+                "plusSign" => out.push_str(&symbols.plus_sign),
+                "percentSign" => out.push_str(&symbols.percent_sign),
+                "currency" => {
+                    if self.currency_space_before && !inserted_before && preceding == "number" {
+                        if let Some(spacing) = spacing {
+                            out.push_str(&spacing.before_insert_between);
+                            inserted_before = true;
+                        }
+                    }
+                    out.push_str(currency_label);
+                    let next_is_number = token_ids
+                        .get(idx + 1)
+                        .is_some_and(|&next_id| style_tokens[next_id].0 == "number");
+                    if self.currency_space_after && !inserted_after && next_is_number {
+                        if let Some(spacing) = spacing {
+                            out.push_str(&spacing.after_insert_between);
+                            inserted_after = true;
+                        }
+                    }
+                }
+                "compact" | "literal" => out.push_str(value),
+                _ => return Err(missing("pattern token")),
+            }
+        }
+        Ok(out)
     }
 }
