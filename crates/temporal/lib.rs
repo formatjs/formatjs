@@ -1,5 +1,5 @@
 #![no_std]
-#[cfg(feature = "ffi")]
+#[cfg(any(feature = "ffi", feature = "compiled_calendars"))]
 extern crate std;
 #[cfg(feature = "ffi")]
 pub mod ffi;

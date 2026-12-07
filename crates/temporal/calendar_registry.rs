@@ -74,18 +74,117 @@ impl CalendarRegistry<'static> {
     #[cfg(feature = "compiled_calendars")]
     // Proposal comparison §12.3.26 step 2: Validate the compiled table providers before calendar projection.
     pub fn compiled() -> Result<Self, Error> {
-        Self::new(&[
-            TableCalendar::lunisolar(TableCalendarId::Chinese, data::CHINESE)
-                .map_err(|_| Error::InvalidCalendarData)?,
-            TableCalendar::lunisolar(TableCalendarId::Dangi, data::DANGI)
-                .map_err(|_| Error::InvalidCalendarData)?,
-            TableCalendar::umm_al_qura(data::UMM_AL_QURA)
-                .map_err(|_| Error::InvalidCalendarData)?,
-        ])
+        static COMPILED: std::sync::OnceLock<Result<CalendarRegistry<'static>, ()>> =
+            std::sync::OnceLock::new();
+        static CHINESE: std::sync::OnceLock<Result<OwnedLunisolar, ()>> =
+            std::sync::OnceLock::new();
+        static DANGI: std::sync::OnceLock<Result<OwnedLunisolar, ()>> = std::sync::OnceLock::new();
+
+        COMPILED
+            .get_or_init(|| {
+                let chinese = CHINESE
+                    .get_or_init(|| OwnedLunisolar::decompress(&data::CHINESE))
+                    .as_ref()
+                    .map_err(|&()| ())?;
+                let dangi = DANGI
+                    .get_or_init(|| OwnedLunisolar::decompress(&data::DANGI))
+                    .as_ref()
+                    .map_err(|&()| ())?;
+                Self::new(&[
+                    TableCalendar::lunisolar(TableCalendarId::Chinese, chinese.as_data())
+                        .map_err(|_| ())?,
+                    TableCalendar::lunisolar(TableCalendarId::Dangi, dangi.as_data())
+                        .map_err(|_| ())?,
+                    TableCalendar::umm_al_qura(data::UMM_AL_QURA).map_err(|_| ())?,
+                ])
+                .map_err(|_| ())
+            })
+            .as_ref()
+            .copied()
+            .map_err(|&()| Error::InvalidCalendarData)
+    }
+}
+#[cfg(feature = "compiled_calendars")]
+struct CompressedLunisolarData {
+    first_year: i32,
+    start_day: i64,
+    end_day: i64,
+    dictionary: &'static [u32],
+    years_zlib: &'static [u8],
+}
+#[cfg(feature = "compiled_calendars")]
+struct OwnedLunisolar {
+    first_year: i32,
+    end_day: i64,
+    checkpoints: std::vec::Vec<i64>,
+    month_checkpoints: std::vec::Vec<i64>,
+    dictionary: &'static [u32],
+    years: std::string::String,
+}
+#[cfg(feature = "compiled_calendars")]
+impl OwnedLunisolar {
+    fn decompress(raw: &CompressedLunisolarData) -> Result<Self, ()> {
+        const CHECKPOINT_STRIDE: usize = 64;
+        let inflated =
+            miniz_oxide::inflate::decompress_to_vec_zlib(raw.years_zlib).map_err(|_| ())?;
+        let years = std::string::String::from_utf8(inflated).map_err(|_| ())?;
+        let bytes = years.as_bytes();
+        if bytes.is_empty() || bytes.len() % 2 != 0 {
+            return Err(());
+        }
+        let year_count = bytes.len() / 2;
+        let checkpoint_count = year_count.div_ceil(CHECKPOINT_STRIDE);
+        let mut checkpoints = std::vec::Vec::with_capacity(checkpoint_count);
+        let mut month_checkpoints = std::vec::Vec::with_capacity(checkpoint_count);
+        let mut day = raw.start_day;
+        let mut months: i64 = 0;
+        for index in 0..year_count {
+            if index % CHECKPOINT_STRIDE == 0 {
+                checkpoints.push(day);
+                month_checkpoints.push(months);
+            }
+            let hi = b64_digit(bytes[index * 2])?;
+            let lo = b64_digit(bytes[index * 2 + 1])?;
+            let packed = *raw.dictionary.get((hi << 6) | lo).ok_or(())?;
+            let month_count = if (packed >> 13) == 0 { 12 } else { 13 };
+            day += month_count * 29 + i64::from((packed & 8191).count_ones());
+            months += month_count;
+        }
+        Ok(Self {
+            first_year: raw.first_year,
+            end_day: raw.end_day,
+            checkpoints,
+            month_checkpoints,
+            dictionary: raw.dictionary,
+            years,
+        })
+    }
+
+    fn as_data(&'static self) -> crate::table_calendar::LunisolarData<'static> {
+        crate::table_calendar::LunisolarData {
+            first_year: self.first_year,
+            end_day: self.end_day,
+            checkpoints: &self.checkpoints,
+            month_checkpoints: &self.month_checkpoints,
+            dictionary: self.dictionary,
+            years: &self.years,
+        }
+    }
+}
+#[cfg(feature = "compiled_calendars")]
+fn b64_digit(byte: u8) -> Result<usize, ()> {
+    match byte {
+        b'A'..=b'Z' => Ok(usize::from(byte - b'A')),
+        b'a'..=b'z' => Ok(usize::from(byte - b'a') + 26),
+        b'0'..=b'9' => Ok(usize::from(byte - b'0') + 52),
+        b'-' => Ok(62),
+        b'_' => Ok(63),
+        _ => Err(()),
     }
 }
 #[cfg(feature = "compiled_calendars")]
 mod data {
-    use crate::table_calendar::{LunisolarData, UmmAlQuraData};
+    use super::CompressedLunisolarData;
+    use crate::table_calendar::UmmAlQuraData;
     include!(env!("FORMATJS_TEMPORAL_CALENDARS"));
 }

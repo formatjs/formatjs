@@ -146,7 +146,7 @@ fn transform_json(locale: &Locale, minimize: bool) -> Vec<u8> {
 }
 
 fn hour_cycles_json(locale: &Locale) -> Vec<u8> {
-    match locale.hour_cycles_slice() {
+    match locale.hour_cycles_packed() {
         Ok(value) => {
             let mut out = Vec::with_capacity(value.len() + 4);
             out.push(b'[');
@@ -155,9 +155,9 @@ fn hour_cycles_json(locale: &Locale) -> Vec<u8> {
             out
         }
         Err(values) => {
-            let mut out = Vec::with_capacity(values.len() * 6 + 2);
+            let mut out = Vec::with_capacity(values.len() + 8);
             out.push(b'[');
-            for (i, &value) in values.iter().enumerate() {
+            for (i, value) in values.split('\0').filter(|v| !v.is_empty()).enumerate() {
                 if i > 0 {
                     out.push(b',');
                 }
@@ -170,33 +170,22 @@ fn hour_cycles_json(locale: &Locale) -> Vec<u8> {
 }
 
 fn time_zones_json(locale: &Locale) -> Vec<u8> {
-    let Some(raw) = locale.time_zones_raw() else {
+    let Some(raw) = locale.time_zones_packed() else {
         return b"null".to_vec();
     };
     if raw.is_empty() {
         return b"[]".to_vec();
     }
-    let write_slice = |slice: &[&str]| {
-        let cap: usize = slice.iter().map(|s| s.len() + 3).sum::<usize>() + 2;
-        let mut out = Vec::with_capacity(cap);
-        out.push(b'[');
-        for (i, &value) in slice.iter().enumerate() {
-            if i > 0 {
-                out.push(b',');
-            }
-            push_json_ascii_str(&mut out, value);
+    let mut out = Vec::with_capacity(raw.len() + 16);
+    out.push(b'[');
+    for (i, value) in raw.split('\0').filter(|v| !v.is_empty()).enumerate() {
+        if i > 0 {
+            out.push(b',');
         }
-        out.push(b']');
-        out
-    };
-    if raw.windows(2).all(|w| w[0] < w[1]) {
-        write_slice(raw)
-    } else {
-        let mut sorted: Vec<&str> = raw.to_vec();
-        sorted.sort_unstable();
-        sorted.dedup();
-        write_slice(&sorted)
+        push_json_ascii_str(&mut out, value);
     }
+    out.push(b']');
+    out
 }
 
 fn text_info_json(locale: &Locale) -> Vec<u8> {

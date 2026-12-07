@@ -1,4 +1,5 @@
 import {writeFileSync} from 'node:fs'
+import {deflateSync} from 'node:zlib'
 import minimist from 'minimist'
 import {chinese} from '@formatjs_generated/icu.calendar/chinese.js'
 import {dangi} from '@formatjs_generated/icu.calendar/dangi.js'
@@ -22,10 +23,24 @@ function integer(value: number): string {
 function numbers(values: readonly number[]): string {
   return `&[${values.map(integer).join(',')}]`
 }
+function byteString(bytes: Uint8Array): string {
+  let out = 'b"'
+  for (let i = 0; i < bytes.length; i++) {
+    const b = bytes[i]
+    if (b === 0x22) out += '\\"'
+    else if (b === 0x5c) out += '\\\\'
+    else if (b >= 0x20 && b <= 0x7e) out += String.fromCharCode(b)
+    else out += `\\x${b.toString(16).padStart(2, '0')}`
+  }
+  return `${out}"`
+}
 function lunar(name: string, data: LunarData): string {
-  if (!/^[A-Za-z0-9_-]+$/.test(data.years))
+  if (!/^[A-Za-z0-9_-]+$/.test(data.years) || data.years.length % 2 !== 0)
     throw new Error('Invalid calendar year encoding')
-  return `pub(super) static ${name}: LunisolarData<'static> = LunisolarData { first_year: ${integer(data.firstYear)}, end_day: ${integer(data.endDay)}, checkpoints: ${numbers(data.checkpoints)}, month_checkpoints: ${numbers(data.monthCheckpoints)}, dictionary: ${numbers(data.dictionary)}, years: ${JSON.stringify(data.years)} };`
+  if (data.checkpoints.length === 0)
+    throw new Error('Invalid calendar checkpoints')
+  const compressed = deflateSync(Buffer.from(data.years, 'ascii'), {level: 9})
+  return `pub(super) static ${name}: CompressedLunisolarData = CompressedLunisolarData { first_year: ${integer(data.firstYear)}, start_day: ${integer(data.checkpoints[0])}, end_day: ${integer(data.endDay)}, dictionary: ${numbers(data.dictionary)}, years_zlib: ${byteString(compressed)} };`
 }
 function main(args: Args): void {
   if (!args.out) throw new Error('--out required')

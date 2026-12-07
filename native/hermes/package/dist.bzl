@@ -13,19 +13,35 @@ _HOSTS = [
 
 _ALL_LOCALES = ["*"]
 
-def _with_locales(builder, locales):
-    if locales != None:
-        return builder.set(Label("//crates/intl_data:locales"), locales)
-    return builder
+# Keep opt-level=3 (-c opt) for zero runtime regression; -Copt-level=s slows
+# Locale hot paths ~2.2x. panic=abort + codegen-units=1 + thin LTO cut code,
+# unwind tables, and staticlib size without hurting runtime throughput.
+_SIZE_RUSTC_FLAGS = [
+    "-Cpanic=abort",
+]
 
-def _archive(platform, llvm_target, locales = None):
-    builder = with_cfg(native.filegroup).set(
+def _with_release_size(builder):
+    return builder.set(
         "compilation_mode",
         "opt",
     ).set(
         Label("@rules_rust//rust/settings:lto"),
         "thin",
     ).set(
+        Label("@rules_rust//rust/settings:codegen_units"),
+        1,
+    ).extend(
+        Label("@rules_rust//rust/settings:extra_rustc_flags"),
+        _SIZE_RUSTC_FLAGS,
+    )
+
+def _with_locales(builder, locales):
+    if locales != None:
+        return builder.set(Label("//crates/intl_data:locales"), locales)
+    return builder
+
+def _archive(platform, llvm_target, locales = None):
+    builder = _with_release_size(with_cfg(native.filegroup)).set(
         "platforms",
         [Label(platform)],
     ).extend(
@@ -41,26 +57,14 @@ def _archive(platform, llvm_target, locales = None):
     return _with_locales(builder, locales).build()
 
 def _android_archive(platform, locales = None):
-    builder = with_cfg(native.filegroup).set(
-        "compilation_mode",
-        "opt",
-    ).set(
-        Label("@rules_rust//rust/settings:lto"),
-        "thin",
-    ).set(
+    builder = _with_release_size(with_cfg(native.filegroup)).set(
         "platforms",
         [Label(platform)],
     )
     return _with_locales(builder, locales).build()
 
 def _ios_archive(platform, ios_target, locales = None):
-    builder = with_cfg(native.filegroup).set(
-        "compilation_mode",
-        "opt",
-    ).set(
-        Label("@rules_rust//rust/settings:lto"),
-        "thin",
-    ).set(
+    builder = _with_release_size(with_cfg(native.filegroup)).set(
         "platforms",
         [Label(platform)],
     ).extend(
