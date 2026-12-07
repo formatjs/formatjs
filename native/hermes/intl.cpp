@@ -29,8 +29,6 @@ void installIntl(jsi::Runtime &runtime, jsi::Object &extensions) {
   formatjs::installCanonicalLocales(runtime, extensions);
   auto watchFormatters = formatjs::prepareSupportedValuesOf(runtime, extensions);
   auto refreshLocaleFormatters = formatjs::prepareLocale(runtime, extensions);
-  // Canonicalization captures the Locale brand installed above.
-  formatjs::installCanonicalLocales(runtime, extensions);
   formatjs::installPluralRules(runtime, extensions);
   formatjs::installListFormat(runtime, extensions);
   formatjs::installDisplayNames(runtime, extensions);

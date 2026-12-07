@@ -20,7 +20,10 @@
     maximumSignificantDigits?: number,
     roundingIncrement?: number
   ) => object | number
-  nativeResolvedOptions: (handle: object) => object
+  nativeResolvedOptions: (
+    handle: object,
+    build: (locale: string, p0: number, p1: number, ri: number) => object
+  ) => object
   nativeSelectNumber: (handle: object, value: number) => number
   nativeSelect: (
     handle: object,
@@ -505,6 +508,144 @@
   // https://tc39.es/ecma402/#sec-properties-of-intl-pluralrules-prototype-object
   const prototype = PluralRules.prototype
   Object.setPrototypeOf(prototype, objectPrototype)
+  const resolvedRoundingModes = [
+    'halfExpand',
+    'ceil',
+    'floor',
+    'expand',
+    'trunc',
+    'halfCeil',
+    'halfFloor',
+    'halfTrunc',
+    'halfEven',
+  ] as const
+  function makeCategories(mask: number): string[] {
+    if (mask === 34) return ['one', 'other']
+    if (mask === 32) return ['other']
+    if (mask === 46) return ['one', 'two', 'few', 'other']
+    if (mask === 58) return ['one', 'few', 'many', 'other']
+    if (mask === 63) return ['zero', 'one', 'two', 'few', 'many', 'other']
+    if (mask === 35) return ['zero', 'one', 'other']
+    const out: string[] = []
+    let n = 0
+    const desc = create(null)
+    desc.writable = true
+    desc.enumerable = true
+    desc.configurable = true
+    for (let i = 0; i < 6; i++) {
+      if (mask & (1 << i)) {
+        desc.value = categories[i]
+        define(out, n++, desc)
+      }
+    }
+    return out
+  }
+  function buildPluralResolved(
+    locale: string,
+    p0: number,
+    p1: number,
+    ri: number
+  ): object {
+    const type = types[p0 & 1]
+    const notation = notations[(p0 >> 1) & 3]
+    const cd = (p0 >> 3) & 3
+    const df = (p0 >> 5) & 15
+    const pluralCategories = makeCategories((p0 >> 9) & 63)
+    const roundingMode = resolvedRoundingModes[(p0 >> 15) & 15]
+    const roundingPriority = priorities[(p0 >> 19) & 3]
+    const trailingZeroDisplay = trailingZeros[(p0 >> 21) & 3]
+    const minInt = p1 & 31
+    if (df === 3) {
+      const minFrac = (p1 >> 5) & 127
+      const maxFrac = (p1 >> 12) & 127
+      if (cd === 0) {
+        return {
+          locale,
+          type,
+          notation,
+          minimumIntegerDigits: minInt,
+          minimumFractionDigits: minFrac,
+          maximumFractionDigits: maxFrac,
+          pluralCategories,
+          roundingIncrement: ri,
+          roundingMode,
+          roundingPriority,
+          trailingZeroDisplay,
+        }
+      }
+      return {
+        locale,
+        type,
+        notation,
+        compactDisplay: cd === 1 ? 'short' : 'long',
+        minimumIntegerDigits: minInt,
+        minimumFractionDigits: minFrac,
+        maximumFractionDigits: maxFrac,
+        pluralCategories,
+        roundingIncrement: ri,
+        roundingMode,
+        roundingPriority,
+        trailingZeroDisplay,
+      }
+    }
+    if (df === 12) {
+      const minSig = (p1 >> 19) & 31
+      const maxSig = (p1 >> 24) & 31
+      if (cd === 0) {
+        return {
+          locale,
+          type,
+          notation,
+          minimumIntegerDigits: minInt,
+          minimumSignificantDigits: minSig,
+          maximumSignificantDigits: maxSig,
+          pluralCategories,
+          roundingIncrement: ri,
+          roundingMode,
+          roundingPriority,
+          trailingZeroDisplay,
+        }
+      }
+      return {
+        locale,
+        type,
+        notation,
+        compactDisplay: cd === 1 ? 'short' : 'long',
+        minimumIntegerDigits: minInt,
+        minimumSignificantDigits: minSig,
+        maximumSignificantDigits: maxSig,
+        pluralCategories,
+        roundingIncrement: ri,
+        roundingMode,
+        roundingPriority,
+        trailingZeroDisplay,
+      }
+    }
+    const out = {}
+    const desc = create(null)
+    desc.writable = true
+    desc.enumerable = true
+    desc.configurable = true
+    function set(k: string, v: unknown): void {
+      desc.value = v
+      define(out, k, desc)
+    }
+    set('locale', locale)
+    set('type', type)
+    set('notation', notation)
+    if (cd !== 0) set('compactDisplay', cd === 1 ? 'short' : 'long')
+    set('minimumIntegerDigits', minInt)
+    if (df & 1) set('minimumFractionDigits', (p1 >> 5) & 127)
+    if (df & 2) set('maximumFractionDigits', (p1 >> 12) & 127)
+    if (df & 4) set('minimumSignificantDigits', (p1 >> 19) & 31)
+    if (df & 8) set('maximumSignificantDigits', (p1 >> 24) & 31)
+    set('pluralCategories', pluralCategories)
+    set('roundingIncrement', ri)
+    set('roundingMode', roundingMode)
+    set('roundingPriority', roundingPriority)
+    set('trailingZeroDisplay', trailingZeroDisplay)
+    return out
+  }
   const members = {
     select(this: unknown, value: unknown): string {
       // ECMA-402 §17.3.3 steps 1–4: check the receiver before coercion.
@@ -549,7 +690,7 @@
     resolvedOptions(this: unknown): object {
       // ECMA-402 §17.3.2 steps 1–6: fresh result and categories in table order.
       // https://tc39.es/ecma402/#sec-intl.pluralrules.prototype.resolvedoptions
-      return nativeResolvedOptions(slot(this))
+      return nativeResolvedOptions(slot(this), buildPluralResolved)
     },
   }
   const names: (keyof typeof members)[] = [

@@ -19,19 +19,47 @@ inline jsi::Value intlFallbackSymbol(jsi::Runtime &runtime) {
   auto symbol = std::static_pointer_cast<jsi::Value>(runtime.getRuntimeData(key));
   if (!symbol) {
     // Reuse the value from a TypeScript bundle already loaded in this realm.
-    constexpr char source[] = R"JS(
-      (function () {
-        const storage = Symbol.for('@formatjs/intlFallbackSymbol');
-        const existing = Object.getOwnPropertyDescriptor(globalThis, storage);
-        if (existing && typeof existing.value === 'symbol') return existing.value;
-        const fallback = Symbol('IntlLegacyConstructedSymbol');
-        if (!existing && Object.isExtensible(globalThis))
-          Object.defineProperty(globalThis, storage, {__proto__: null, value: fallback});
-        return fallback;
-      })()
-    )JS";
-    symbol = std::make_shared<jsi::Value>(runtime.evaluateJavaScript(
-        std::make_shared<jsi::StringBuffer>(source), "formatjs:IntlFallbackSymbol"));
+    auto global = runtime.global();
+    auto symbolCtor = global.getPropertyAsFunction(runtime, "Symbol");
+    auto symbolFor = symbolCtor.getPropertyAsFunction(runtime, "for");
+    auto storage = symbolFor.callWithThis(
+        runtime, symbolCtor,
+        jsi::String::createFromAscii(runtime, "@formatjs/intlFallbackSymbol"));
+    auto objectCtor = global.getPropertyAsObject(runtime, "Object");
+    auto getOwnPropDesc =
+        objectCtor.getPropertyAsFunction(runtime, "getOwnPropertyDescriptor");
+    auto existing =
+        getOwnPropDesc.callWithThis(runtime, objectCtor, global, storage);
+    jsi::Value fallback;
+    if (existing.isObject()) {
+      auto val = existing.asObject(runtime).getProperty(runtime, "value");
+      if (val.isSymbol()) {
+        fallback = std::move(val);
+      }
+    }
+    if (!fallback.isSymbol()) {
+      fallback = symbolCtor.call(
+          runtime,
+          jsi::String::createFromAscii(runtime, "IntlLegacyConstructedSymbol"));
+      if (existing.isUndefined()) {
+        auto isExtensible =
+            objectCtor.getPropertyAsFunction(runtime, "isExtensible");
+        auto extensible =
+            isExtensible.callWithThis(runtime, objectCtor, global);
+        if (extensible.isBool() && extensible.getBool()) {
+          auto create = objectCtor.getPropertyAsFunction(runtime, "create");
+          auto descriptor =
+              create.callWithThis(runtime, objectCtor, jsi::Value::null())
+                  .asObject(runtime);
+          descriptor.setProperty(runtime, "value", fallback);
+          auto defineProperty =
+              objectCtor.getPropertyAsFunction(runtime, "defineProperty");
+          defineProperty.callWithThis(runtime, objectCtor, global, storage,
+                                      descriptor);
+        }
+      }
+    }
+    symbol = std::make_shared<jsi::Value>(std::move(fallback));
     runtime.setRuntimeData(key, symbol);
   }
   return jsi::Value(runtime, *symbol);

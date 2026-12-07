@@ -12,7 +12,16 @@
     languageDisplay: number
   ) => object | number
   nativeOf: (handle: object, code: string) => string | undefined | number
-  nativeResolvedOptions: (handle: object) => object
+  nativeResolvedOptions: (
+    handle: object,
+    build: (
+      locale: string,
+      style: number,
+      kind: number,
+      fallback: number,
+      langDisplay: number
+    ) => object
+  ) => object
 }) {
   'use strict'
   const {
@@ -224,6 +233,40 @@
   // https://tc39.es/ecma402/#sec-properties-of-intl-displaynames-prototype-object
   const prototype = DisplayNames.prototype
   setPrototypeOf(prototype, objectPrototype)
+  const resolvedStyles = ['long', 'short', 'narrow'] as const
+  const resolvedTypes = [
+    'language',
+    'region',
+    'script',
+    'currency',
+    'calendar',
+    'dateTimeField',
+  ] as const
+  const resolvedFallbacks = ['code', 'none'] as const
+  const resolvedLangDisplays = ['dialect', 'standard'] as const
+  function buildDisplayResolved(
+    locale: string,
+    style: number,
+    kind: number,
+    fallback: number,
+    langDisplay: number
+  ): object {
+    if (kind === 0) {
+      return {
+        locale,
+        style: resolvedStyles[style],
+        type: 'language',
+        fallback: resolvedFallbacks[fallback],
+        languageDisplay: resolvedLangDisplays[langDisplay],
+      }
+    }
+    return {
+      locale,
+      style: resolvedStyles[style],
+      type: resolvedTypes[kind],
+      fallback: resolvedFallbacks[fallback],
+    }
+  }
   const members = {
     of(this: unknown, code: unknown): string | undefined {
       // ECMA-402 §12.3.3 steps 1–4: check the slot before ToString. Template substitution uses string hint
@@ -238,7 +281,7 @@
     resolvedOptions(this: unknown): object {
       // ECMA-402 §12.3.2 steps 2–5: fresh result, own properties in table order.
       // https://tc39.es/ecma402/#sec-Intl.DisplayNames.prototype.resolvedOptions
-      return nativeResolvedOptions(slot(this))
+      return nativeResolvedOptions(slot(this), buildDisplayResolved)
     },
   }
   const names: (keyof typeof members)[] = ['of', 'resolvedOptions']

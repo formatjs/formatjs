@@ -14,12 +14,21 @@
     numeric: number
   ) => object | number
   nativeSupported: (requested: string[], lookup: boolean) => number | string
-  nativeResolvedOptions: (handle: object) => object
+  nativeResolvedOptions: (
+    handle: object,
+    build: (
+      locale: string,
+      style: number,
+      numeric: number,
+      numberingSystem: string
+    ) => object
+  ) => object
   nativeFormat: (handle: object, value: number, unit: string) => string | number
   nativeParts: (
     handle: object,
     value: number,
-    unit: string
+    unit: string,
+    build: (out: object[] | undefined, offset: number) => object[]
   ) => object[] | number
 }) {
   'use strict'
@@ -144,7 +153,7 @@
         throw new BadOption('Invalid Intl.RelativeTimeFormat value or unit')
       return formatted
     }
-    const parts = nativeParts(handle, numeric, text)
+    const parts = nativeParts(handle, numeric, text, buildRelativeParts)
     if (typeof parts === 'number')
       throw new BadOption('Invalid Intl.RelativeTimeFormat value or unit')
     return parts
@@ -273,6 +282,75 @@
   // https://tc39.es/ecma402/#sec-properties-of-intl-relativetimeformat-prototype-object
   const prototype = RelativeTimeFormat.prototype
   setPrototype(prototype, objectPrototype)
+  const partsDesc = create(null) as PropertyDescriptor
+  partsDesc.writable = true
+  partsDesc.enumerable = true
+  partsDesc.configurable = true
+  function makeRelativePart(
+    t: string,
+    v: string,
+    u: string | undefined
+  ): object {
+    return u === undefined ? {type: t, value: v} : {type: t, value: v, unit: u}
+  }
+  function buildRelativeParts(
+    out: object[] | undefined,
+    offset: number
+  ): object[] {
+    const count = (arguments.length - 2) / 3
+    if (out === undefined) {
+      if (count === 0) return []
+      if (count === 1)
+        return [makeRelativePart(arguments[2], arguments[3], arguments[4])]
+      if (count === 2) {
+        return [
+          makeRelativePart(arguments[2], arguments[3], arguments[4]),
+          makeRelativePart(arguments[5], arguments[6], arguments[7]),
+        ]
+      }
+      if (count === 3) {
+        return [
+          makeRelativePart(arguments[2], arguments[3], arguments[4]),
+          makeRelativePart(arguments[5], arguments[6], arguments[7]),
+          makeRelativePart(arguments[8], arguments[9], arguments[10]),
+        ]
+      }
+      if (count === 4) {
+        return [
+          makeRelativePart(arguments[2], arguments[3], arguments[4]),
+          makeRelativePart(arguments[5], arguments[6], arguments[7]),
+          makeRelativePart(arguments[8], arguments[9], arguments[10]),
+          makeRelativePart(arguments[11], arguments[12], arguments[13]),
+        ]
+      }
+      out = []
+    }
+    for (let i = 0; i < count; i++) {
+      const j = 2 + i * 3
+      partsDesc.value = makeRelativePart(
+        arguments[j],
+        arguments[j + 1],
+        arguments[j + 2]
+      )
+      define(out, offset + i, partsDesc)
+    }
+    return out
+  }
+  const resolvedStyles = ['long', 'short', 'narrow'] as const
+  const resolvedNumerics = ['always', 'auto'] as const
+  function buildRelativeResolved(
+    locale: string,
+    style: number,
+    numeric: number,
+    numberingSystem: string
+  ): object {
+    return {
+      locale,
+      style: resolvedStyles[style],
+      numeric: resolvedNumerics[numeric],
+      numberingSystem,
+    }
+  }
   const methods = {
     format(this: unknown, value: unknown, unit: unknown): string {
       return format(this, value, unit, 'format')
@@ -285,7 +363,7 @@
     resolvedOptions(this: unknown): object {
       // ECMA-402 §18.3.2: check the receiver and return a fresh options object.
       // https://tc39.es/ecma402/#sec-intl.relativetimeformat.prototype.resolvedoptions
-      return nativeResolvedOptions(slot(this))
+      return nativeResolvedOptions(slot(this), buildRelativeResolved)
     },
     getAvailableLocales(): Set<string> {
       const values = decoded(nativeInfo()).available,
