@@ -49,7 +49,7 @@ impl CompiledLocale {
 }
 
 #[derive(Default)]
-pub struct Registry {
+struct LocaleStore {
     compiled: BTreeMap<String, Arc<CompiledLocale>>,
     raw: BTreeMap<String, Arc<RawLocale>>,
     patches: BTreeMap<String, Vec<Arc<CalendarPatch>>>,
@@ -58,8 +58,101 @@ pub struct Registry {
     explicit: BTreeSet<String>,
     available: formatjs_intl_locale::matcher::AvailableLocales,
     default: Option<String>,
+}
+
+impl LocaleStore {
+    #[cfg(feature = "compiled_data")]
+    fn insert_compiled(&mut self, tag: String, data: Arc<CompiledLocale>, replace: bool) {
+        if !self.compiled.contains_key(&tag) {
+            self.available.push_service_locale(tag.clone());
+        }
+        if replace || !self.compiled.contains_key(&tag) {
+            self.compiled.insert(tag, data);
+        }
+    }
+
+    fn insert(&mut self, tag: String, data: Arc<LocaleData>, replace: bool) {
+        if !self.data.contains_key(&tag) && !self.compiled.contains_key(&tag) {
+            self.available.push_service_locale(tag.clone());
+        }
+        if replace || (!self.data.contains_key(&tag) && !self.compiled.contains_key(&tag)) {
+            self.data.insert(tag, data);
+        }
+    }
+
+    fn publish(&mut self, locale: &str, data: Arc<LocaleData>) {
+        for (tag, record) in &self.compiled {
+            if record.locale == locale && !self.data.contains_key(tag) {
+                self.data.insert(tag.clone(), data.clone());
+            }
+        }
+        // Reload inferred parents only while they still share the previous record.
+        if let Some(previous) = self.processed.get(locale) {
+            for value in self.data.values_mut() {
+                if Arc::ptr_eq(value, previous) {
+                    *value = data.clone();
+                }
+            }
+        }
+        self.processed.insert(locale.into(), data.clone());
+        self.explicit.insert(locale.into());
+        let tags: Vec<_> = std::iter::once(locale.to_owned())
+            .chain(aliases().get(locale).into_iter().flatten().cloned())
+            .collect();
+        for tag in &tags {
+            self.insert(
+                tag.clone(),
+                data.clone(),
+                tag == locale || !self.explicit.contains(tag),
+            );
+        }
+        for tag in tags {
+            let selected = self.data[&tag].clone();
+            let base = if let Some(base) = formatjs_intl_data::locale_fallback_base(&tag) {
+                self.insert(base.to_owned(), selected.clone(), false);
+                base
+            } else {
+                &tag
+            };
+            let mut parts: Vec<_> = base.split('-').collect();
+            while parts.len() > 1 {
+                if parts.len() > 2 && parts[1].len() == 4 {
+                    let scriptless = std::iter::once(parts[0])
+                        .chain(parts[2..].iter().copied())
+                        .collect::<Vec<_>>()
+                        .join("-");
+                    let replace = !self.explicit.contains(&scriptless)
+                        && formatjs_intl_locale::matcher::is_likely_script(&scriptless, parts[1]);
+                    self.insert(scriptless, selected.clone(), replace);
+                }
+                parts.pop();
+                self.insert(parts.join("-"), selected.clone(), false);
+            }
+        }
+        if self.default.is_none() {
+            self.default = Some(locale.into());
+        }
+    }
+}
+
+pub struct Registry {
+    locales: OnceCell<LocaleStore>,
+    #[cfg(feature = "compiled_data")]
+    compiled_data: bool,
     providers: CalendarRegistry,
     available_calendars: OnceCell<Vec<String>>,
+}
+
+impl Default for Registry {
+    fn default() -> Self {
+        Self {
+            locales: OnceCell::from(LocaleStore::default()),
+            #[cfg(feature = "compiled_data")]
+            compiled_data: false,
+            providers: CalendarRegistry::default(),
+            available_calendars: OnceCell::new(),
+        }
+    }
 }
 
 fn aliases() -> &'static BTreeMap<String, Vec<String>> {
@@ -193,9 +286,29 @@ impl Registry {
 
     #[cfg(feature = "compiled_data")]
     pub fn with_compiled_data() -> Self {
-        let mut registry = Self::default();
-        crate::compiled_data::initialize(&mut registry);
-        registry
+        Self {
+            locales: OnceCell::new(),
+            compiled_data: true,
+            providers: CalendarRegistry::default(),
+            available_calendars: OnceCell::new(),
+        }
+    }
+
+    fn locales(&self) -> &LocaleStore {
+        self.locales.get_or_init(|| {
+            #[cfg(feature = "compiled_data")]
+            if self.compiled_data {
+                let mut registry = Self::default();
+                crate::compiled_data::initialize(&mut registry);
+                return registry.locales.into_inner().expect("locale store");
+            }
+            LocaleStore::default()
+        })
+    }
+
+    fn locales_mut(&mut self) -> &mut LocaleStore {
+        let _ = self.locales();
+        self.locales.get_mut().expect("locale store")
     }
 
     #[cfg(feature = "compiled_data")]
@@ -206,25 +319,26 @@ impl Registry {
         data: &'static Compiled<RawLocale>,
         calendar_candidates: &'static [&'static str],
     ) {
+        let store = self.locales_mut();
         let record = Arc::new(CompiledLocale {
             locale: locale.into(),
             compiled: data,
             calendar_candidates,
             prepared: OnceLock::new(),
         });
-        self.explicit.insert(locale.into());
+        store.explicit.insert(locale.into());
         let tags: Vec<_> = std::iter::once(locale.to_owned())
             .chain(aliases().get(locale).into_iter().flatten().cloned())
             .collect();
         for tag in &tags {
-            if tag == locale || !self.explicit.contains(tag) {
-                self.insert_compiled(tag.clone(), record.clone(), true);
+            if tag == locale || !store.explicit.contains(tag) {
+                store.insert_compiled(tag.clone(), record.clone(), true);
             }
         }
         for tag in tags {
-            let selected = self.compiled[&tag].clone();
+            let selected = store.compiled[&tag].clone();
             let base = if let Some(base) = formatjs_intl_data::locale_fallback_base(&tag) {
-                self.insert_compiled(base.to_owned(), selected.clone(), false);
+                store.insert_compiled(base.to_owned(), selected.clone(), false);
                 base
             } else {
                 &tag
@@ -236,26 +350,16 @@ impl Registry {
                         .chain(parts[2..].iter().copied())
                         .collect::<Vec<_>>()
                         .join("-");
-                    let replace = !self.explicit.contains(&scriptless)
+                    let replace = !store.explicit.contains(&scriptless)
                         && formatjs_intl_locale::matcher::is_likely_script(&scriptless, parts[1]);
-                    self.insert_compiled(scriptless, selected.clone(), replace);
+                    store.insert_compiled(scriptless, selected.clone(), replace);
                 }
                 parts.pop();
-                self.insert_compiled(parts.join("-"), selected.clone(), false);
+                store.insert_compiled(parts.join("-"), selected.clone(), false);
             }
         }
-        if self.default.is_none() {
-            self.default = Some(locale.into());
-        }
-    }
-
-    #[cfg(feature = "compiled_data")]
-    fn insert_compiled(&mut self, tag: String, data: Arc<CompiledLocale>, replace: bool) {
-        if !self.compiled.contains_key(&tag) {
-            self.available.push_service_locale(tag.clone());
-        }
-        if replace || !self.compiled.contains_key(&tag) {
-            self.compiled.insert(tag, data);
+        if store.default.is_none() {
+            store.default = Some(locale.into());
         }
     }
 
@@ -267,70 +371,6 @@ impl Registry {
         Ok(Arc::new(LocaleData::from_raw(raw)?))
     }
 
-    fn insert(&mut self, tag: String, data: Arc<LocaleData>, replace: bool) {
-        if !self.data.contains_key(&tag) && !self.compiled.contains_key(&tag) {
-            self.available.push_service_locale(tag.clone());
-        }
-        if replace || (!self.data.contains_key(&tag) && !self.compiled.contains_key(&tag)) {
-            self.data.insert(tag, data);
-        }
-    }
-
-    fn publish(&mut self, locale: &str, data: Arc<LocaleData>) {
-        self.available_calendars.take();
-        for (tag, record) in &self.compiled {
-            if record.locale == locale && !self.data.contains_key(tag) {
-                self.data.insert(tag.clone(), data.clone());
-            }
-        }
-        // Reload inferred parents only while they still share the previous record.
-        if let Some(previous) = self.processed.get(locale) {
-            for value in self.data.values_mut() {
-                if Arc::ptr_eq(value, previous) {
-                    *value = data.clone();
-                }
-            }
-        }
-        self.processed.insert(locale.into(), data.clone());
-        self.explicit.insert(locale.into());
-        let tags: Vec<_> = std::iter::once(locale.to_owned())
-            .chain(aliases().get(locale).into_iter().flatten().cloned())
-            .collect();
-        for tag in &tags {
-            self.insert(
-                tag.clone(),
-                data.clone(),
-                tag == locale || !self.explicit.contains(tag),
-            );
-        }
-        for tag in tags {
-            let selected = self.data[&tag].clone();
-            let base = if let Some(base) = formatjs_intl_data::locale_fallback_base(&tag) {
-                self.insert(base.to_owned(), selected.clone(), false);
-                base
-            } else {
-                &tag
-            };
-            let mut parts: Vec<_> = base.split('-').collect();
-            while parts.len() > 1 {
-                if parts.len() > 2 && parts[1].len() == 4 {
-                    let scriptless = std::iter::once(parts[0])
-                        .chain(parts[2..].iter().copied())
-                        .collect::<Vec<_>>()
-                        .join("-");
-                    let replace = !self.explicit.contains(&scriptless)
-                        && formatjs_intl_locale::matcher::is_likely_script(&scriptless, parts[1]);
-                    self.insert(scriptless, selected.clone(), replace);
-                }
-                parts.pop();
-                self.insert(parts.join("-"), selected.clone(), false);
-            }
-        }
-        if self.default.is_none() {
-            self.default = Some(locale.into());
-        }
-    }
-
     pub fn add_locale_data(&mut self, json: &str) -> Result<(), Error> {
         let mut raw: RawLocale =
             serde_json::from_str(json).map_err(|_| Error::InvalidLocaleData)?;
@@ -338,16 +378,19 @@ impl Registry {
         // https://tc39.es/ecma402/#locale-and-parameter-negotiation
         raw.locale =
             matcher::canonicalize_data_locale(&raw.locale).map_err(|_| Error::InvalidLocale)?;
+        self.available_calendars.take();
+        let store = self.locales_mut();
         let data = Self::prepare(
             &raw,
-            self.patches
+            store
+                .patches
                 .get(&raw.locale)
                 .map(Vec::as_slice)
                 .unwrap_or(&[]),
         )?;
         let locale = raw.locale.clone();
-        self.raw.insert(locale.clone(), Arc::new(raw));
-        self.publish(&locale, data);
+        store.raw.insert(locale.clone(), Arc::new(raw));
+        store.publish(&locale, data);
         Ok(())
     }
 
@@ -357,16 +400,18 @@ impl Registry {
         patch.locale =
             matcher::canonicalize_data_locale(&patch.locale).map_err(|_| Error::InvalidLocale)?;
         let locale = patch.locale.clone();
-        if !self.raw.contains_key(&locale) {
-            if let Some(record) = self.compiled.get(&locale) {
+        self.available_calendars.take();
+        let store = self.locales_mut();
+        if !store.raw.contains_key(&locale) {
+            if let Some(record) = store.compiled.get(&locale) {
                 let raw = record
                     .compiled
                     .get()
                     .map_err(|_| Error::InvalidLocaleData)?;
-                self.raw.insert(locale.clone(), raw);
+                store.raw.insert(locale.clone(), raw);
             }
         }
-        let mut patches = self.patches.get(&locale).cloned().unwrap_or_default();
+        let mut patches = store.patches.get(&locale).cloned().unwrap_or_default();
         if let Some(previous) = patches
             .iter_mut()
             .find(|previous| previous.calendar == patch.calendar)
@@ -375,14 +420,14 @@ impl Registry {
         } else {
             patches.push(Arc::new(patch));
         }
-        let data = self
+        let data = store
             .raw
             .get(&locale)
             .map(|raw| Self::prepare(raw, &patches))
             .transpose()?;
-        self.patches.insert(locale.clone(), patches);
+        store.patches.insert(locale.clone(), patches);
         if let Some(data) = data {
-            self.publish(&locale, data);
+            store.publish(&locale, data);
         }
         Ok(())
     }
@@ -406,18 +451,23 @@ impl Registry {
     }
 
     pub fn get(&self, locale: &str) -> Result<Arc<LocaleData>, Error> {
-        let locale = self.available.data_locale(locale);
-        if let Some(data) = self.data.get(locale) {
+        let store = self.locales();
+        let locale = store.available.data_locale(locale);
+        if let Some(data) = store.data.get(locale) {
             return Ok(data.clone());
         }
-        self.compiled.get(locale).ok_or(Error::MissingLocale)?.get()
+        store
+            .compiled
+            .get(locale)
+            .ok_or(Error::MissingLocale)?
+            .get()
     }
 
     pub fn available_locales(&self) -> &[String] {
-        self.available.as_slice()
+        self.locales().available.as_slice()
     }
     pub fn default_locale(&self) -> Option<&str> {
-        self.default.as_deref()
+        self.locales().default.as_deref()
     }
     pub fn available_calendars(&self, locale: &str) -> Result<Vec<String>, Error> {
         Ok(self.get(locale)?.available_calendars(&self.providers))
@@ -428,14 +478,15 @@ impl Registry {
     // https://tc39.es/ecma402/#sec-availablecalendars
     pub(crate) fn all_available_calendars(&self) -> &[String] {
         self.available_calendars.get_or_init(|| {
-            let loaded = self
+            let store = self.locales();
+            let loaded = store
                 .data
                 .values()
                 .flat_map(|data| data.calendar_candidates());
-            let compiled = self
+            let compiled = store
                 .compiled
                 .iter()
-                .filter(|(locale, _)| !self.data.contains_key(*locale))
+                .filter(|(locale, _)| !store.data.contains_key(*locale))
                 .flat_map(|(_, data)| data.calendar_candidates.iter().copied());
             loaded
                 .chain(compiled)
@@ -454,7 +505,7 @@ impl Registry {
     ) -> Result<Vec<String>, Error> {
         let requested = get_canonical_locales(requested).map_err(|_| Error::InvalidLocale)?;
         let lookup = lookup_matcher(locale_matcher)?;
-        matcher::filter(self.available.as_slice(), &requested, lookup)
+        matcher::filter(self.locales().available.as_slice(), &requested, lookup)
             .map_err(|_| Error::InvalidLocale)
     }
 
@@ -492,22 +543,24 @@ impl Registry {
         let calendar = normalized(options.calendar.as_deref(), true)?;
         let numbering = normalized(options.numbering_system.as_deref(), false)?;
         let hour_cycle = options.hour_cycle.as_deref().map(cycle).transpose()?;
+        let store = self.locales();
         let matched = if lookup {
             requested.iter().enumerate().find_map(|(index, tag)| {
-                matcher::lookup(self.available.as_slice(), std::slice::from_ref(tag))
+                matcher::lookup(store.available.as_slice(), std::slice::from_ref(tag))
                     .map(|locale| (index, locale))
             })
         } else {
-            self.available
+            store
+                .available
                 .best_fit_requested(&requested)
                 .map_err(|_| Error::InvalidLocale)?
         };
         let (index, data_locale) = matched
             .map(|(index, locale)| (Some(index), locale))
             .or_else(|| {
-                matcher::host_default(self.available.as_slice()).map(|locale| (None, locale))
+                matcher::host_default(store.available.as_slice()).map(|locale| (None, locale))
             })
-            .or_else(|| self.default.clone().map(|locale| (None, locale)))
+            .or_else(|| store.default.clone().map(|locale| (None, locale)))
             .ok_or(Error::MissingLocale)?;
         let request = index
             .map(|index| {

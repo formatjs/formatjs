@@ -12,10 +12,21 @@
   nativeCreateDefault: (requested: string[]) => object | number
   nativeQuery: (handle: object, request: string) => string | number
   nativeFormat: (handle: object, values: string[]) => string
-  nativeParts: (handle: object, values: string[]) => object[]
+  nativeParts: (
+    handle: object,
+    values: string[],
+    build: (target: object[] | undefined, startIndex: number) => object[]
+  ) => object[]
   nativeFormatSmall: (handle: object, ...values: string[]) => string
-  nativePartsSmall: (handle: object, ...values: string[]) => object[]
-  nativeResolvedOptions: (handle: object) => object
+  nativePartsSmall: (
+    handle: object,
+    build: (target: object[] | undefined, startIndex: number) => object[],
+    ...values: string[]
+  ) => object[]
+  nativeResolvedOptions: (
+    handle: object,
+    build: (locale: string, kind: number, style: number) => object
+  ) => object
 }) {
   'use strict'
   const {
@@ -120,15 +131,81 @@
     descriptor.configurable = true
     define(target, name, descriptor)
   }
+  const partsDesc = create(null) as PropertyDescriptor
+  partsDesc.writable = true
+  partsDesc.enumerable = true
+  partsDesc.configurable = true
+  function buildListParts(
+    target: object[] | undefined,
+    startIndex: number
+  ): object[] {
+    const n = (arguments.length - 2) >>> 1
+    if (target === undefined) {
+      switch (n) {
+        case 0:
+          return []
+        case 1:
+          return [{type: arguments[2], value: arguments[3]}]
+        case 2:
+          return [
+            {type: arguments[2], value: arguments[3]},
+            {type: arguments[4], value: arguments[5]},
+          ]
+        case 3:
+          return [
+            {type: arguments[2], value: arguments[3]},
+            {type: arguments[4], value: arguments[5]},
+            {type: arguments[6], value: arguments[7]},
+          ]
+        case 5:
+          return [
+            {type: arguments[2], value: arguments[3]},
+            {type: arguments[4], value: arguments[5]},
+            {type: arguments[6], value: arguments[7]},
+            {type: arguments[8], value: arguments[9]},
+            {type: arguments[10], value: arguments[11]},
+          ]
+        case 7:
+          return [
+            {type: arguments[2], value: arguments[3]},
+            {type: arguments[4], value: arguments[5]},
+            {type: arguments[6], value: arguments[7]},
+            {type: arguments[8], value: arguments[9]},
+            {type: arguments[10], value: arguments[11]},
+            {type: arguments[12], value: arguments[13]},
+            {type: arguments[14], value: arguments[15]},
+          ]
+      }
+      target = []
+      startIndex = 0
+    }
+    for (let i = 0; i < n; i++) {
+      partsDesc.value = {
+        type: arguments[2 + (i << 1)],
+        value: arguments[3 + (i << 1)],
+      }
+      define(target, startIndex + i, partsDesc)
+    }
+    return target
+  }
+  function buildListResolved(
+    locale: string,
+    kind: number,
+    style: number
+  ): object {
+    return {locale, type: types[kind], style: styles[style]}
+  }
   function callList<T>(
     input: unknown,
     handle: object,
-    small: (handle: object, ...values: string[]) => T,
-    large: (handle: object, values: string[]) => T
+    small: (...args: any[]) => T,
+    large: (...args: any[]) => T,
+    builder?: (...args: any[]) => any
   ): T {
     // ECMA-402 §14.5.5 steps 1–4: close the iterator on a non-string value.
     // https://tc39.es/ecma402/#sec-createstringlistfromiterable
-    if (input === undefined) return small(handle)
+    if (input === undefined)
+      return builder !== undefined ? small(handle, builder) : small(handle)
     let first = '',
       second = '',
       third = '',
@@ -162,6 +239,22 @@
           values[length] = value
       }
       length++
+    }
+    if (builder !== undefined) {
+      switch (length) {
+        case 0:
+          return small(handle, builder)
+        case 1:
+          return small(handle, builder, first)
+        case 2:
+          return small(handle, builder, first, second)
+        case 3:
+          return small(handle, builder, first, second, third)
+        case 4:
+          return small(handle, builder, first, second, third, fourth)
+        default:
+          return large(handle, values!, builder)
+      }
     }
     switch (length) {
       case 0:
@@ -313,12 +406,18 @@
       // https://tc39.es/ecma402/#sec-Intl.ListFormat.prototype.formatToParts
       // https://tc39.es/ecma402/#sec-formatlisttoparts
       const handle = slot(this)
-      return callList(list, handle, nativePartsSmall, nativeParts)
+      return callList(
+        list,
+        handle,
+        nativePartsSmall,
+        nativeParts,
+        buildListParts
+      )
     },
     resolvedOptions(this: unknown): object {
       // ECMA-402 §14.3.2 steps 2–5: require the slot and define own properties.
       // https://tc39.es/ecma402/#sec-Intl.ListFormat.prototype.resolvedoptions
-      return nativeResolvedOptions(slot(this))
+      return nativeResolvedOptions(slot(this), buildListResolved)
     },
   }
   const names: (keyof typeof members)[] = [

@@ -21,70 +21,6 @@ using Units = hermes_bridge::Buffer<FormatjsListUnits, formatjs_list_units_free>
 using Registry = std::unique_ptr<FormatjsListRegistry, decltype(&formatjs_list_registry_destroy)>;
 constexpr hermes_bridge::Policy results{2, "Rust ListFormat bridge failed"};
 
-constexpr char buildListPartsSource[] = R"js(
-(function () {
-  'use strict'
-  const define = Object.defineProperty
-  const desc = {
-    __proto__: null,
-    value: undefined,
-    writable: true,
-    enumerable: true,
-    configurable: true,
-  }
-  return function buildListParts(target, startIndex) {
-    const n = (arguments.length - 2) >>> 1
-    if (target === undefined) {
-      switch (n) {
-        case 0:
-          return []
-        case 1:
-          return [{type: arguments[2], value: arguments[3]}]
-        case 2:
-          return [
-            {type: arguments[2], value: arguments[3]},
-            {type: arguments[4], value: arguments[5]},
-          ]
-        case 3:
-          return [
-            {type: arguments[2], value: arguments[3]},
-            {type: arguments[4], value: arguments[5]},
-            {type: arguments[6], value: arguments[7]},
-          ]
-        case 5:
-          return [
-            {type: arguments[2], value: arguments[3]},
-            {type: arguments[4], value: arguments[5]},
-            {type: arguments[6], value: arguments[7]},
-            {type: arguments[8], value: arguments[9]},
-            {type: arguments[10], value: arguments[11]},
-          ]
-        case 7:
-          return [
-            {type: arguments[2], value: arguments[3]},
-            {type: arguments[4], value: arguments[5]},
-            {type: arguments[6], value: arguments[7]},
-            {type: arguments[8], value: arguments[9]},
-            {type: arguments[10], value: arguments[11]},
-            {type: arguments[12], value: arguments[13]},
-            {type: arguments[14], value: arguments[15]},
-          ]
-      }
-      target = []
-      startIndex = 0
-    }
-    for (let i = 0; i < n; i++) {
-      desc.value = {
-        type: arguments[2 + (i << 1)],
-        value: arguments[3 + (i << 1)],
-      }
-      define(target, startIndex + i, desc)
-    }
-    return target
-  }
-})()
-)js";
-
 jsi::Value decodeListParts(jsi::Runtime &rt, const jsi::Function &buildParts,
                            const uint16_t *data, size_t len) {
   size_t count = 0;
@@ -213,33 +149,36 @@ jsi::Value callListValues(jsi::Runtime &rt, const std::shared_ptr<Model> &model,
   }
 }
 template <bool Parts, typename Call>
-jsi::Value callList(jsi::Runtime &rt, const jsi::Value *args, size_t count, Call call,
-                    const jsi::Function *buildParts = nullptr) {
-  if (count != 2 || !args[0].isObject() || !args[1].isObject() || !args[1].asObject(rt).isArray(rt))
+jsi::Value callList(jsi::Runtime &rt, const jsi::Value *args, size_t count, Call call) {
+  constexpr size_t expectedCount = Parts ? 3 : 2;
+  if (count != expectedCount || !args[0].isObject() || !args[1].isObject() || !args[1].asObject(rt).isArray(rt) || (Parts && !args[2].isObject()))
     throw jsi::JSError(rt, "Expected list record and string array");
   auto model = hermes_bridge::record<Model>(rt, args[0], "Expected list record", "Invalid list record");
   auto list = args[1].asObject(rt).getArray(rt);
-  return callListValues<Parts>(rt, model, list.size(rt),
-      [&](size_t index) { return list.getValueAtIndex(rt, index); }, call, buildParts);
+  if constexpr (Parts) {
+    auto buildParts = args[2].asObject(rt).asFunction(rt);
+    return callListValues<true>(rt, model, list.size(rt),
+        [&](size_t index) { return list.getValueAtIndex(rt, index); }, call, &buildParts);
+  } else {
+    return callListValues<false>(rt, model, list.size(rt),
+        [&](size_t index) { return list.getValueAtIndex(rt, index); }, call);
+  }
 }
 template <bool Parts, typename Call>
-jsi::Value callSmallList(jsi::Runtime &rt, const jsi::Value *args, size_t count, Call call,
-                         const jsi::Function *buildParts = nullptr) {
-  if (count < 1 || count > 5 || !args[0].isObject())
+jsi::Value callSmallList(jsi::Runtime &rt, const jsi::Value *args, size_t count, Call call) {
+  constexpr size_t prefix = Parts ? 2 : 1;
+  if (count < prefix || count > prefix + 4 || !args[0].isObject() || (Parts && !args[1].isObject()))
     throw jsi::JSError(rt, "Expected list record and up to four strings");
   auto model = hermes_bridge::record<Model>(rt, args[0], "Expected list record", "Invalid list record");
-  return callListValues<Parts>(rt, model, count - 1,
-      [&](size_t index) -> const jsi::Value & { return args[index + 1]; }, call, buildParts);
+  if constexpr (Parts) {
+    auto buildParts = args[1].asObject(rt).asFunction(rt);
+    return callListValues<true>(rt, model, count - prefix,
+        [&](size_t index) -> const jsi::Value & { return args[index + prefix]; }, call, &buildParts);
+  } else {
+    return callListValues<false>(rt, model, count - prefix,
+        [&](size_t index) -> const jsi::Value & { return args[index + prefix]; }, call);
+  }
 }
-
-constexpr char buildListResolvedSource[] = R"js((function () {
-  'use strict';
-  const types = ['conjunction', 'disjunction', 'unit'];
-  const styles = ['long', 'short', 'narrow'];
-  return function buildListResolved(locale, kind, style) {
-    return {locale: locale, type: types[kind], style: styles[style]};
-  };
-})())js";
 } // namespace
 
 void installListFormat(jsi::Runtime &runtime, jsi::Object &extensions) {
@@ -324,43 +263,32 @@ void installListFormat(jsi::Runtime &runtime, jsi::Object &extensions) {
         auto code = formatjs_list_query(model->handle.get(), hermes_bridge::bytesOf(data), data.size(), &bytes.value);
         return hermes_bridge::result(rt, code, bytes, results.accepted, results.failure);
       });
-  auto buildParts = std::make_shared<jsi::Function>(
-      runtime.evaluateJavaScript(
-          std::make_shared<jsi::StringBuffer>(buildListPartsSource),
-          "formatjs:ListFormatParts")
-          .asObject(runtime)
-          .asFunction(runtime));
   hermes_bridge::bind(runtime, bridge, "nativeFormat", "listFormat", 2,
       [](jsi::Runtime &rt, const jsi::Value &, const jsi::Value *args, size_t count) -> jsi::Value {
         return callList<false>(rt, args, count, formatjs_list_format);
       });
-  hermes_bridge::bind(runtime, bridge, "nativeParts", "listParts", 2,
-      [buildParts](jsi::Runtime &rt, const jsi::Value &, const jsi::Value *args, size_t count) -> jsi::Value {
-        return callList<true>(rt, args, count, formatjs_list_parts, buildParts.get());
+  hermes_bridge::bind(runtime, bridge, "nativeParts", "listParts", 3,
+      [](jsi::Runtime &rt, const jsi::Value &, const jsi::Value *args, size_t count) -> jsi::Value {
+        return callList<true>(rt, args, count, formatjs_list_parts);
       });
   hermes_bridge::bind(runtime, bridge, "nativeFormatSmall", "listFormatSmall", 5,
       [](jsi::Runtime &rt, const jsi::Value &, const jsi::Value *args, size_t count) -> jsi::Value {
         return callSmallList<false>(rt, args, count, formatjs_list_format);
       });
-  hermes_bridge::bind(runtime, bridge, "nativePartsSmall", "listPartsSmall", 5,
-      [buildParts](jsi::Runtime &rt, const jsi::Value &, const jsi::Value *args, size_t count) -> jsi::Value {
-        return callSmallList<true>(rt, args, count, formatjs_list_parts, buildParts.get());
+  hermes_bridge::bind(runtime, bridge, "nativePartsSmall", "listPartsSmall", 6,
+      [](jsi::Runtime &rt, const jsi::Value &, const jsi::Value *args, size_t count) -> jsi::Value {
+        return callSmallList<true>(rt, args, count, formatjs_list_parts);
       });
-  auto buildResolved = std::make_shared<jsi::Function>(
-      runtime.evaluateJavaScript(
-          std::make_shared<jsi::StringBuffer>(buildListResolvedSource),
-          "formatjs:ListFormatResolved")
-          .asObject(runtime)
-          .asFunction(runtime));
-  hermes_bridge::bind(runtime, bridge, "nativeResolvedOptions", "listResolvedOptions", 1,
-      [buildResolved](jsi::Runtime &rt, const jsi::Value &, const jsi::Value *args, size_t count) -> jsi::Value {
-        if (count != 1 || !args[0].isObject())
-          throw jsi::JSError(rt, "Expected list record");
+  hermes_bridge::bind(runtime, bridge, "nativeResolvedOptions", "listResolvedOptions", 2,
+      [](jsi::Runtime &rt, const jsi::Value &, const jsi::Value *args, size_t count) -> jsi::Value {
+        if (count != 2 || !args[0].isObject() || !args[1].isObject())
+          throw jsi::JSError(rt, "Expected list record and builder");
         auto model = hermes_bridge::record<Model>(rt, args[0], "Expected list record", "Invalid list record");
+        auto build = args[1].asObject(rt).asFunction(rt);
         FormatjsListResolvedOptions resolved{};
         auto code = formatjs_list_resolved_options(model->handle.get(), &resolved);
         if (code != 0) throw jsi::JSError(rt, results.failure);
-        return buildResolved->call(
+        return build.call(
             rt,
             jsi::String::createFromUtf8(rt, resolved.locale_ptr, resolved.locale_len),
             jsi::Value(static_cast<double>(resolved.kind)),

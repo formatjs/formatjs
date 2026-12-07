@@ -44,31 +44,6 @@ int32_t withLocaleSlices(jsi::Runtime &rt, const jsi::Value &arg, Fn &&fn) {
     slices.push_back(FormatjsDisplayLocaleSlice{hermes_bridge::bytesOf(tag), tag.size()});
   return fn(slices.data(), slices.size());
 }
-
-constexpr char buildDisplayResolvedSource[] = R"js((function () {
-  'use strict';
-  const styles = ['long', 'short', 'narrow'];
-  const types = ['language', 'region', 'script', 'currency', 'calendar', 'dateTimeField'];
-  const fallbacks = ['code', 'none'];
-  const langDisplays = ['dialect', 'standard'];
-  return function buildDisplayResolved(locale, style, kind, fallback, langDisplay) {
-    if (kind === 0) {
-      return {
-        locale: locale,
-        style: styles[style],
-        type: 'language',
-        fallback: fallbacks[fallback],
-        languageDisplay: langDisplays[langDisplay],
-      };
-    }
-    return {
-      locale: locale,
-      style: styles[style],
-      type: types[kind],
-      fallback: fallbacks[fallback],
-    };
-  };
-})())js";
 } // namespace
 
 void installDisplayNames(jsi::Runtime &runtime, jsi::Object &extensions) {
@@ -165,21 +140,16 @@ void installDisplayNames(jsi::Runtime &runtime, jsi::Object &extensions) {
         auto code = formatjs_display_query(model->handle.get(), hermes_bridge::bytesOf(data), data.size(), &bytes.value);
         return hermes_bridge::result(rt, code, bytes, results.accepted, results.failure);
       });
-  auto buildResolved = std::make_shared<jsi::Function>(
-      runtime.evaluateJavaScript(
-          std::make_shared<jsi::StringBuffer>(buildDisplayResolvedSource),
-          "formatjs:DisplayNamesResolved")
-          .asObject(runtime)
-          .asFunction(runtime));
-  hermes_bridge::bind(runtime, bridge, "nativeResolvedOptions", "displayResolvedOptions", 1,
-      [buildResolved](jsi::Runtime &rt, const jsi::Value &, const jsi::Value *args, size_t count) -> jsi::Value {
-        if (count != 1 || !args[0].isObject())
-          throw jsi::JSError(rt, "Expected display record");
+  hermes_bridge::bind(runtime, bridge, "nativeResolvedOptions", "displayResolvedOptions", 2,
+      [](jsi::Runtime &rt, const jsi::Value &, const jsi::Value *args, size_t count) -> jsi::Value {
+        if (count != 2 || !args[0].isObject() || !args[1].isObject())
+          throw jsi::JSError(rt, "Expected display record and builder");
         auto model = hermes_bridge::record<Model>(rt, args[0], "Expected display record", "Invalid display record");
+        auto build = args[1].asObject(rt).asFunction(rt);
         FormatjsDisplayResolvedOptions resolved{};
         auto code = formatjs_display_resolved_options(model->handle.get(), &resolved);
         if (code != 0) throw jsi::JSError(rt, results.failure);
-        return buildResolved->call(
+        return build.call(
             rt,
             jsi::String::createFromUtf8(rt, resolved.locale_ptr, resolved.locale_len),
             jsi::Value(static_cast<double>(resolved.style)),

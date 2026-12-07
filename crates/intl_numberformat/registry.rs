@@ -3,97 +3,17 @@ use crate::{Error, LocaleData};
 use formatjs_intl_data::Compiled;
 use formatjs_intl_data::Data;
 use std::collections::{BTreeMap, BTreeSet};
-use std::sync::Arc;
+use std::sync::{Arc, OnceLock};
 
 #[derive(Default)]
-// ECMA-402 §16.2.3: registered locales provide formatting data and the nu key.
-// https://tc39.es/ecma402/#sec-intl.numberformat-internal-slots
-pub struct Registry {
+struct RegistryInner {
     data: BTreeMap<String, Data<LocaleData>>,
     explicit: BTreeSet<String>,
     available: formatjs_intl_locale::matcher::AvailableLocales,
     default: Option<String>,
 }
 
-impl Registry {
-    pub(crate) fn initial() -> Self {
-        #[cfg(feature = "compiled_data")]
-        {
-            Self::with_compiled_data()
-        }
-        #[cfg(not(feature = "compiled_data"))]
-        {
-            Self::default()
-        }
-    }
-
-    pub fn resolve_locale(
-        &self,
-        requested: &[String],
-        lookup: bool,
-        numbering_system: Option<&str>,
-        already_canonical: bool,
-    ) -> Result<crate::ResolvedLocale, Error> {
-        use formatjs_intl_locale::matcher;
-        let canonical;
-        let requested = if already_canonical {
-            requested
-        } else {
-            canonical = formatjs_intl_getcanonicallocales::get_canonical_locales(requested)
-                .map_err(|_| Error::InvalidLocale)?;
-            canonical.as_slice()
-        };
-        let matched = if lookup {
-            requested.iter().enumerate().find_map(|(index, tag)| {
-                matcher::lookup(self.available.as_slice(), std::slice::from_ref(tag))
-                    .map(|locale| (index, locale))
-            })
-        } else {
-            self.available
-                .best_fit_requested(requested)
-                .map_err(|_| Error::InvalidLocale)?
-        };
-        let (index, locale) = matched
-            .map(|(index, locale)| (Some(index), locale))
-            .or_else(|| {
-                matcher::host_default(self.available.as_slice()).map(|locale| (None, locale))
-            })
-            .or_else(|| self.default.clone().map(|locale| (None, locale)))
-            .ok_or(Error::MissingLocale)?;
-        let request = index.map(|index| {
-            let index = if lookup || requested.len() == 1 {
-                index
-            } else {
-                let base = matcher::without_unicode_extension(&requested[index]);
-                requested
-                    .iter()
-                    .position(|tag| matcher::without_unicode_extension(tag) == base)
-                    .unwrap_or(index)
-            };
-            requested[index].as_str()
-        });
-        crate::NumberFormat::resolve_locale(self.get(&locale)?, locale, request, numbering_system)
-    }
-
-    pub fn create(
-        &self,
-        requested: &[String],
-        options: &crate::Options,
-    ) -> Result<crate::NumberFormat, Error> {
-        let lookup = crate::options::choice(
-            options.locale_matcher.as_deref(),
-            "best fit",
-            &["lookup", "best fit"],
-            "localeMatcher",
-        )? == "lookup";
-        let resolved = self.resolve_locale(
-            requested,
-            lookup,
-            options.numbering_system.as_deref(),
-            false,
-        )?;
-        crate::NumberFormat::into_formatter(resolved, options)
-    }
+impl RegistryInner {
     fn insert(&mut self, tag: String, data: Data<LocaleData>, replace: bool) {
         if !self.data.contains_key(&tag) {
             self.available.push_service_locale(tag.clone());
@@ -101,38 +21,6 @@ impl Registry {
         if replace || !self.data.contains_key(&tag) {
             self.data.insert(tag, data);
         }
-    }
-
-    pub fn add_locale_data(&mut self, json: &str) -> Result<(), Error> {
-        self.add_data(LocaleData::from_json(json)?)
-    }
-
-    pub fn add_data(&mut self, data: LocaleData) -> Result<(), Error> {
-        let locale = data.locale().to_owned();
-        let aliases = data.aliases.clone();
-        self.register(locale, aliases, Data::Owned(Arc::new(data)));
-        Ok(())
-    }
-
-    #[cfg(feature = "compiled_data")]
-    pub fn with_compiled_data() -> Self {
-        let mut registry = Self::default();
-        crate::compiled_data::initialize(&mut registry);
-        registry
-    }
-
-    #[cfg(feature = "compiled_data")]
-    pub(crate) fn add_compiled(
-        &mut self,
-        locale: &str,
-        aliases: &[&str],
-        data: &'static Compiled<LocaleData>,
-    ) {
-        self.register(
-            locale.into(),
-            aliases.iter().map(|tag| (*tag).into()).collect(),
-            Data::compiled(data),
-        );
     }
 
     fn register(&mut self, locale: String, aliases: Vec<String>, data: Data<LocaleData>) {
@@ -176,35 +64,191 @@ impl Registry {
             self.default = Some(locale);
         }
     }
+}
+
+// ECMA-402 §16.2.3: registered locales provide formatting data and the nu key.
+// https://tc39.es/ecma402/#sec-intl.numberformat-internal-slots
+pub struct Registry {
+    inner: OnceLock<RegistryInner>,
+    #[cfg(feature = "compiled_data")]
+    compiled: bool,
+}
+
+impl Default for Registry {
+    fn default() -> Self {
+        Self {
+            inner: OnceLock::from(RegistryInner::default()),
+            #[cfg(feature = "compiled_data")]
+            compiled: false,
+        }
+    }
+}
+
+impl Registry {
+    pub(crate) fn initial() -> Self {
+        #[cfg(feature = "compiled_data")]
+        {
+            Self::with_compiled_data()
+        }
+        #[cfg(not(feature = "compiled_data"))]
+        {
+            Self::default()
+        }
+    }
+
+    fn inner(&self) -> &RegistryInner {
+        self.inner.get_or_init(|| {
+            #[cfg(feature = "compiled_data")]
+            if self.compiled {
+                let mut registry = Self::default();
+                crate::compiled_data::initialize(&mut registry);
+                return registry.inner.into_inner().expect("registry inner");
+            }
+            RegistryInner::default()
+        })
+    }
+
+    fn inner_mut(&mut self) -> &mut RegistryInner {
+        let _ = self.inner();
+        self.inner.get_mut().expect("registry inner")
+    }
+
+    pub fn resolve_locale(
+        &self,
+        requested: &[String],
+        lookup: bool,
+        numbering_system: Option<&str>,
+        already_canonical: bool,
+    ) -> Result<crate::ResolvedLocale, Error> {
+        use formatjs_intl_locale::matcher;
+        let canonical;
+        let requested = if already_canonical {
+            requested
+        } else {
+            canonical = formatjs_intl_getcanonicallocales::get_canonical_locales(requested)
+                .map_err(|_| Error::InvalidLocale)?;
+            canonical.as_slice()
+        };
+        let inner = self.inner();
+        let matched = if lookup {
+            requested.iter().enumerate().find_map(|(index, tag)| {
+                matcher::lookup(inner.available.as_slice(), std::slice::from_ref(tag))
+                    .map(|locale| (index, locale))
+            })
+        } else {
+            inner
+                .available
+                .best_fit_requested(requested)
+                .map_err(|_| Error::InvalidLocale)?
+        };
+        let (index, locale) = matched
+            .map(|(index, locale)| (Some(index), locale))
+            .or_else(|| {
+                matcher::host_default(inner.available.as_slice()).map(|locale| (None, locale))
+            })
+            .or_else(|| inner.default.clone().map(|locale| (None, locale)))
+            .ok_or(Error::MissingLocale)?;
+        let request = index.map(|index| {
+            let index = if lookup || requested.len() == 1 {
+                index
+            } else {
+                let base = matcher::without_unicode_extension(&requested[index]);
+                requested
+                    .iter()
+                    .position(|tag| matcher::without_unicode_extension(tag) == base)
+                    .unwrap_or(index)
+            };
+            requested[index].as_str()
+        });
+        crate::NumberFormat::resolve_locale(self.get(&locale)?, locale, request, numbering_system)
+    }
+
+    pub fn create(
+        &self,
+        requested: &[String],
+        options: &crate::Options,
+    ) -> Result<crate::NumberFormat, Error> {
+        let lookup = crate::options::choice(
+            options.locale_matcher.as_deref(),
+            "best fit",
+            &["lookup", "best fit"],
+            "localeMatcher",
+        )? == "lookup";
+        let resolved = self.resolve_locale(
+            requested,
+            lookup,
+            options.numbering_system.as_deref(),
+            false,
+        )?;
+        crate::NumberFormat::into_formatter(resolved, options)
+    }
+
+    pub fn add_locale_data(&mut self, json: &str) -> Result<(), Error> {
+        self.add_data(LocaleData::from_json(json)?)
+    }
+
+    pub fn add_data(&mut self, data: LocaleData) -> Result<(), Error> {
+        let locale = data.locale().to_owned();
+        let aliases = data.aliases.clone();
+        self.inner_mut()
+            .register(locale, aliases, Data::Owned(Arc::new(data)));
+        Ok(())
+    }
+
+    #[cfg(feature = "compiled_data")]
+    pub fn with_compiled_data() -> Self {
+        Self {
+            inner: OnceLock::new(),
+            compiled: true,
+        }
+    }
+
+    #[cfg(feature = "compiled_data")]
+    pub(crate) fn add_compiled(
+        &mut self,
+        locale: &str,
+        aliases: &[&str],
+        data: &'static Compiled<LocaleData>,
+    ) {
+        self.inner_mut().register(
+            locale.into(),
+            aliases.iter().map(|tag| (*tag).into()).collect(),
+            Data::compiled(data),
+        );
+    }
 
     pub fn negotiate(&self, requested: &[String], lookup: bool) -> Result<String, Error> {
+        let inner = self.inner();
         let matched = if lookup {
-            formatjs_intl_locale::matcher::lookup(self.available.as_slice(), requested)
+            formatjs_intl_locale::matcher::lookup(inner.available.as_slice(), requested)
         } else {
-            self.available
+            inner
+                .available
                 .best_fit(requested)
                 .map_err(|_| Error::InvalidLocale)?
         };
         matched
-            .or_else(|| self.default.clone())
+            .or_else(|| inner.default.clone())
             .ok_or(Error::MissingLocale)
     }
 
     pub fn supported_locales(&self, requested: &[String]) -> Vec<String> {
-        formatjs_intl_locale::matcher::supported(self.available.as_slice(), requested)
+        formatjs_intl_locale::matcher::supported(self.inner().available.as_slice(), requested)
     }
     pub fn available_locales(&self) -> &[String] {
-        self.available.as_slice()
+        self.inner().available.as_slice()
     }
     // The first registered locale is the data fallback. ECMA-402 §6.2.3
     // defines the default from the host environment.
     // https://tc39.es/ecma402/#sec-defaultlocale
     pub fn default_locale(&self) -> Option<&str> {
-        self.default.as_deref()
+        self.inner().default.as_deref()
     }
     pub fn get(&self, locale: &str) -> Result<Arc<LocaleData>, Error> {
-        let locale = self.available.data_locale(locale);
-        self.data
+        let inner = self.inner();
+        let locale = inner.available.data_locale(locale);
+        inner
+            .data
             .get(locale)
             .ok_or(Error::MissingLocale)?
             .get()

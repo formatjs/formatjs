@@ -35,52 +35,6 @@ uint32_t readU32Le(const uint8_t *p) {
       | (static_cast<uint32_t>(p[3]) << 24);
 }
 
-constexpr char buildRelativePartsSource[] = R"js((function () {
-  var def = Object.defineProperty;
-  var desc = Object.create(null);
-  desc.writable = true;
-  desc.enumerable = true;
-  desc.configurable = true;
-  function make(t, v, u) {
-    return u === undefined ? {type: t, value: v} : {type: t, value: v, unit: u};
-  }
-  return function (out, offset) {
-    var count = (arguments.length - 2) / 3;
-    if (out === undefined) {
-      if (count === 0) return [];
-      if (count === 1) return [make(arguments[2], arguments[3], arguments[4])];
-      if (count === 2) {
-        return [
-          make(arguments[2], arguments[3], arguments[4]),
-          make(arguments[5], arguments[6], arguments[7]),
-        ];
-      }
-      if (count === 3) {
-        return [
-          make(arguments[2], arguments[3], arguments[4]),
-          make(arguments[5], arguments[6], arguments[7]),
-          make(arguments[8], arguments[9], arguments[10]),
-        ];
-      }
-      if (count === 4) {
-        return [
-          make(arguments[2], arguments[3], arguments[4]),
-          make(arguments[5], arguments[6], arguments[7]),
-          make(arguments[8], arguments[9], arguments[10]),
-          make(arguments[11], arguments[12], arguments[13]),
-        ];
-      }
-      out = [];
-    }
-    for (var i = 0; i < count; i++) {
-      var j = 2 + i * 3;
-      desc.value = make(arguments[j], arguments[j + 1], arguments[j + 2]);
-      def(out, offset + i, desc);
-    }
-    return out;
-  };
-})())js";
-
 jsi::Value decodePackedParts(jsi::Runtime &rt, const jsi::Function &buildParts, const uint8_t *data, size_t len) {
   if (len < 4) throw jsi::JSError(rt, "Malformed RelativeTimeFormat packed parts");
   const uint32_t count = readU32Le(data);
@@ -150,20 +104,6 @@ int32_t withLocaleSlices(jsi::Runtime &rt, const jsi::Value &arg, Fn &&fn) {
   for (const auto &tag : owned) slices.push_back(FormatjsRelativeLocaleSlice{bytesOf(tag), tag.size()});
   return fn(slices.data(), slices.size());
 }
-
-constexpr char buildRelativeResolvedSource[] = R"js((function () {
-  'use strict';
-  const styles = ['long', 'short', 'narrow'];
-  const numerics = ['always', 'auto'];
-  return function buildRelativeResolved(locale, style, numeric, numberingSystem) {
-    return {
-      locale: locale,
-      style: styles[style],
-      numeric: numerics[numeric],
-      numberingSystem: numberingSystem,
-    };
-  };
-})())js";
 } // namespace
 
 void installRelativeTimeFormat(jsi::Runtime &runtime, jsi::Object &extensions) {
@@ -263,42 +203,30 @@ void installRelativeTimeFormat(jsi::Runtime &runtime, jsi::Object &extensions) {
             reinterpret_cast<const uint16_t *>(unit.data()), unit.size(), &bytes.value);
         return result(rt, code, bytes);
       });
-  auto buildParts = std::make_shared<jsi::Function>(
-      runtime
-          .evaluateJavaScript(
-              std::make_shared<jsi::StringBuffer>(buildRelativePartsSource),
-              "formatjs:RelativeTimeFormat:buildParts")
-          .asObject(runtime)
-          .asFunction(runtime));
-  hermes_bridge::bind(runtime, bridge, "nativeParts", "relativeParts", 3,
-      [buildParts](jsi::Runtime &rt, const jsi::Value &, const jsi::Value *args, size_t count) -> jsi::Value {
-        if (count != 3 || !args[0].isObject() || !args[1].isNumber() || !args[2].isString())
-          throw jsi::JSError(rt, "Expected RelativeTimeFormat record, value and unit");
+  hermes_bridge::bind(runtime, bridge, "nativeParts", "relativeParts", 4,
+      [](jsi::Runtime &rt, const jsi::Value &, const jsi::Value *args, size_t count) -> jsi::Value {
+        if (count != 4 || !args[0].isObject() || !args[1].isNumber() || !args[2].isString() || !args[3].isObject())
+          throw jsi::JSError(rt, "Expected RelativeTimeFormat record, value, unit and builder");
         auto model = record(rt, args[0]);
         auto value = args[1].asNumber();
         auto unit = args[2].asString(rt).utf16(rt);
+        auto buildParts = args[3].asObject(rt).asFunction(rt);
         Bytes bytes;
         auto code = formatjs_relative_format_to_parts_number_packed(model->handle.get(), value,
             reinterpret_cast<const uint16_t *>(unit.data()), unit.size(), &bytes.value);
         if (code != 0) return hermes_bridge::status(rt, code, 2, "Rust RelativeTimeFormat bridge failed");
-        return decodePackedParts(rt, *buildParts, bytes.value.data, bytes.value.len);
+        return decodePackedParts(rt, buildParts, bytes.value.data, bytes.value.len);
       });
-  auto buildResolved = std::make_shared<jsi::Function>(
-      runtime
-          .evaluateJavaScript(
-              std::make_shared<jsi::StringBuffer>(buildRelativeResolvedSource),
-              "formatjs:RelativeTimeFormatResolved")
-          .asObject(runtime)
-          .asFunction(runtime));
-  hermes_bridge::bind(runtime, bridge, "nativeResolvedOptions", "relativeResolvedOptions", 1,
-      [buildResolved](jsi::Runtime &rt, const jsi::Value &, const jsi::Value *args, size_t count) -> jsi::Value {
-        if (count != 1 || !args[0].isObject())
-          throw jsi::JSError(rt, "Expected RelativeTimeFormat record");
+  hermes_bridge::bind(runtime, bridge, "nativeResolvedOptions", "relativeResolvedOptions", 2,
+      [](jsi::Runtime &rt, const jsi::Value &, const jsi::Value *args, size_t count) -> jsi::Value {
+        if (count != 2 || !args[0].isObject() || !args[1].isObject())
+          throw jsi::JSError(rt, "Expected RelativeTimeFormat record and builder");
         auto model = record(rt, args[0]);
+        auto build = args[1].asObject(rt).asFunction(rt);
         FormatjsRelativeResolvedOptions resolved{};
         auto code = formatjs_relative_resolved_options(model->handle.get(), &resolved);
         if (code != 0) throw jsi::JSError(rt, "Rust RelativeTimeFormat bridge failed");
-        return buildResolved->call(
+        return build.call(
             rt,
             jsi::String::createFromUtf8(rt, resolved.locale_ptr, resolved.locale_len),
             jsi::Value(static_cast<double>(resolved.style)),

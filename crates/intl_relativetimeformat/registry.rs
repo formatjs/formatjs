@@ -5,17 +5,88 @@ use formatjs_intl_data::Data;
 use formatjs_intl_locale::{Locale, LocaleOptions, matcher};
 use std::{
     collections::{BTreeMap, BTreeSet},
-    sync::Arc,
+    sync::{Arc, OnceLock},
 };
+
 #[derive(Default)]
-// ECMA-402 §18.2.3: available locales supply fields and the nu extension.
-// https://tc39.es/ecma402/#sec-Intl.RelativeTimeFormat-internal-slots
-pub struct Registry {
+struct RegistryInner {
     data: BTreeMap<String, Data<LocaleData>>,
     explicit: BTreeSet<String>,
     available: formatjs_intl_locale::matcher::AvailableLocales,
     default: Option<String>,
 }
+
+impl RegistryInner {
+    fn insert(&mut self, tag: String, data: Data<LocaleData>, replace: bool) {
+        if !self.data.contains_key(&tag) {
+            self.available.push_service_locale(tag.clone());
+        }
+        if replace || !self.data.contains_key(&tag) {
+            self.data.insert(tag, data);
+        }
+    }
+
+    fn register(&mut self, locale: String, aliases: Vec<String>, data: Data<LocaleData>) {
+        let tags: Vec<_> = std::iter::once(locale.clone()).chain(aliases).collect();
+        if !self.explicit.insert(locale.clone()) {
+            formatjs_intl_data::refresh_locale_data(&mut self.data, &locale, &data);
+        }
+        for tag in &tags {
+            self.insert(
+                tag.clone(),
+                data.clone(),
+                tag == &locale || !self.explicit.contains(tag),
+            );
+        }
+        // Match TS AvailableLocales without replacing explicitly loaded parents.
+        // https://tc39.es/ecma402/#sec-internal-slots
+        for tag in tags {
+            let selected = self.data[&tag].clone();
+            let base = if let Some(base) = formatjs_intl_data::locale_fallback_base(&tag) {
+                self.insert(base.to_owned(), selected.clone(), false);
+                base
+            } else {
+                &tag
+            };
+            let mut parts: Vec<_> = base.split('-').collect();
+            while parts.len() > 1 {
+                if parts.len() > 2 && parts[1].len() == 4 {
+                    let scriptless = std::iter::once(parts[0])
+                        .chain(parts[2..].iter().copied())
+                        .collect::<Vec<_>>()
+                        .join("-");
+                    let replace = !self.explicit.contains(&scriptless)
+                        && formatjs_intl_locale::matcher::is_likely_script(&scriptless, parts[1]);
+                    self.insert(scriptless, selected.clone(), replace);
+                }
+                parts.pop();
+                self.insert(parts.join("-"), selected.clone(), false);
+            }
+        }
+        if self.default.is_none() {
+            self.default = Some(locale);
+        }
+    }
+}
+
+// ECMA-402 §18.2.3: available locales supply fields and the nu extension.
+// https://tc39.es/ecma402/#sec-Intl.RelativeTimeFormat-internal-slots
+pub struct Registry {
+    inner: OnceLock<RegistryInner>,
+    #[cfg(feature = "compiled_data")]
+    compiled: bool,
+}
+
+impl Default for Registry {
+    fn default() -> Self {
+        Self {
+            inner: OnceLock::from(RegistryInner::default()),
+            #[cfg(feature = "compiled_data")]
+            compiled: false,
+        }
+    }
+}
+
 impl Registry {
     pub(crate) fn initial() -> Self {
         #[cfg(feature = "compiled_data")]
@@ -26,6 +97,23 @@ impl Registry {
         {
             Self::default()
         }
+    }
+
+    fn inner(&self) -> &RegistryInner {
+        self.inner.get_or_init(|| {
+            #[cfg(feature = "compiled_data")]
+            if self.compiled {
+                let mut registry = Self::default();
+                crate::compiled_data::initialize(&mut registry);
+                return registry.inner.into_inner().expect("registry inner");
+            }
+            RegistryInner::default()
+        })
+    }
+
+    fn inner_mut(&mut self) -> &mut RegistryInner {
+        let _ = self.inner();
+        self.inner.get_mut().expect("registry inner")
     }
 
     pub fn resolve(&self, requested: &[String], options: &Options) -> Result<Resolution, Error> {
@@ -59,22 +147,24 @@ impl Registry {
                 .map(|locale| locale.keyword("nu").unwrap_or("").to_owned())
             })
             .transpose()?;
+        let inner = self.inner();
         let matched = if lookup {
             requested.iter().enumerate().find_map(|(index, tag)| {
-                matcher::lookup(self.available.as_slice(), std::slice::from_ref(tag))
+                matcher::lookup(inner.available.as_slice(), std::slice::from_ref(tag))
                     .map(|locale| (index, locale))
             })
         } else {
-            self.available
+            inner
+                .available
                 .best_fit_requested(&requested)
                 .map_err(|_| Error::InvalidLocale)?
         };
         let (index, data_locale) = matched
             .map(|(index, locale)| (Some(index), locale))
             .or_else(|| {
-                matcher::host_default(self.available.as_slice()).map(|locale| (None, locale))
+                matcher::host_default(inner.available.as_slice()).map(|locale| (None, locale))
             })
-            .or_else(|| self.default.clone().map(|locale| (None, locale)))
+            .or_else(|| inner.default.clone().map(|locale| (None, locale)))
             .ok_or(Error::MissingLocale)?;
         let data = self.get(&data_locale)?;
         let mut numbering_system = data.nu[0].clone();
@@ -147,14 +237,6 @@ impl Registry {
         };
         RelativeTimeFormat::new(data, resolution, options)
     }
-    fn insert(&mut self, tag: String, data: Data<LocaleData>, replace: bool) {
-        if !self.data.contains_key(&tag) {
-            self.available.push_service_locale(tag.clone());
-        }
-        if replace || !self.data.contains_key(&tag) {
-            self.data.insert(tag, data);
-        }
-    }
 
     pub fn add_locale_data(&mut self, json: &str) -> Result<(), Error> {
         self.add_data(LocaleData::from_json(json)?)
@@ -163,15 +245,17 @@ impl Registry {
     pub fn add_data(&mut self, data: LocaleData) -> Result<(), Error> {
         let locale = data.locale().to_owned();
         let aliases = data.aliases.clone();
-        self.register(locale, aliases, Data::Owned(Arc::new(data)));
+        self.inner_mut()
+            .register(locale, aliases, Data::Owned(Arc::new(data)));
         Ok(())
     }
 
     #[cfg(feature = "compiled_data")]
     pub fn with_compiled_data() -> Self {
-        let mut registry = Self::default();
-        crate::compiled_data::initialize(&mut registry);
-        registry
+        Self {
+            inner: OnceLock::new(),
+            compiled: true,
+        }
     }
 
     #[cfg(feature = "compiled_data")]
@@ -181,67 +265,27 @@ impl Registry {
         aliases: &[&str],
         data: &'static Compiled<LocaleData>,
     ) {
-        self.register(
+        self.inner_mut().register(
             locale.into(),
             aliases.iter().map(|tag| (*tag).into()).collect(),
             Data::compiled(data),
         );
     }
 
-    fn register(&mut self, locale: String, aliases: Vec<String>, data: Data<LocaleData>) {
-        let tags: Vec<_> = std::iter::once(locale.clone()).chain(aliases).collect();
-        if !self.explicit.insert(locale.clone()) {
-            formatjs_intl_data::refresh_locale_data(&mut self.data, &locale, &data);
-        }
-        for tag in &tags {
-            self.insert(
-                tag.clone(),
-                data.clone(),
-                tag == &locale || !self.explicit.contains(tag),
-            );
-        }
-        // Match TS AvailableLocales without replacing explicitly loaded parents.
-        // https://tc39.es/ecma402/#sec-internal-slots
-        for tag in tags {
-            let selected = self.data[&tag].clone();
-            let base = if let Some(base) = formatjs_intl_data::locale_fallback_base(&tag) {
-                self.insert(base.to_owned(), selected.clone(), false);
-                base
-            } else {
-                &tag
-            };
-            let mut parts: Vec<_> = base.split('-').collect();
-            while parts.len() > 1 {
-                if parts.len() > 2 && parts[1].len() == 4 {
-                    let scriptless = std::iter::once(parts[0])
-                        .chain(parts[2..].iter().copied())
-                        .collect::<Vec<_>>()
-                        .join("-");
-                    let replace = !self.explicit.contains(&scriptless)
-                        && formatjs_intl_locale::matcher::is_likely_script(&scriptless, parts[1]);
-                    self.insert(scriptless, selected.clone(), replace);
-                }
-                parts.pop();
-                self.insert(parts.join("-"), selected.clone(), false);
-            }
-        }
-        if self.default.is_none() {
-            self.default = Some(locale);
-        }
-    }
-
     pub fn supported_locales(&self, requested: &[String]) -> Vec<String> {
-        matcher::supported(self.available.as_slice(), requested)
+        matcher::supported(self.inner().available.as_slice(), requested)
     }
     pub fn available_locales(&self) -> &[String] {
-        self.available.as_slice()
+        self.inner().available.as_slice()
     }
     pub fn default_locale(&self) -> Option<&str> {
-        self.default.as_deref()
+        self.inner().default.as_deref()
     }
     pub fn get(&self, locale: &str) -> Result<Arc<LocaleData>, Error> {
-        let locale = self.available.data_locale(locale);
-        self.data
+        let inner = self.inner();
+        let locale = inner.available.data_locale(locale);
+        inner
+            .data
             .get(locale)
             .ok_or(Error::MissingLocale)?
             .get()
