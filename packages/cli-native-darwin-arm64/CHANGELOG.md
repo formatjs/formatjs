@@ -1,5 +1,7 @@
 # Changelog
 
+## [1.1.42](https://github.com/formatjs/formatjs/compare/@formatjs/cli-native-darwin-arm64@1.1.41...@formatjs/cli-native-darwin-arm64@1.1.42) (2026-12-07)
+
 ## [1.1.41](https://github.com/formatjs/formatjs/compare/@formatjs/cli-native-darwin-arm64@1.1.40...@formatjs/cli-native-darwin-arm64@1.1.41) (2026-12-01)
 
 ## [1.1.40](https://github.com/formatjs/formatjs/compare/@formatjs/cli-native-darwin-arm64@1.1.39...@formatjs/cli-native-darwin-arm64@1.1.40) (2026-11-26)

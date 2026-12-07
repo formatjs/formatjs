@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.1.2](https://github.com/formatjs/formatjs/compare/formatjs_intl_supportedvaluesof_v1.1.1...formatjs_intl_supportedvaluesof_v1.1.2) (2026-12-07)
+
+
+### Performance Improvements
+
+* **intl_data_build:** shrink compiled packs, calendar/collator binaries, and PIC tables ([#8388](https://github.com/formatjs/formatjs/issues/8388)) ([4d1c5c6](https://github.com/formatjs/formatjs/commit/4d1c5c687d0f2e174d621ca524bd54d61945dc55))
+
 ## [1.1.1](https://github.com/formatjs/formatjs/compare/formatjs_intl_supportedvaluesof_v1.1.0...formatjs_intl_supportedvaluesof_v1.1.1) (2026-11-26)
 
 

@@ -1,5 +1,26 @@
 # Changelog
 
+## [0.3.4](https://github.com/formatjs/formatjs/compare/formatjs_intl_numberformat_v0.3.3...formatjs_intl_numberformat_v0.3.4) (2026-12-07)
+
+
+### Performance Improvements
+
+* **intl_datetimeformat,intl_numberformat:** eliminate warm-path allocations in format() ([#8380](https://github.com/formatjs/formatjs/issues/8380)) ([5ec14a0](https://github.com/formatjs/formatjs/commit/5ec14a0895af4a9da5850d8b9005f2031663f74f))
+* **intl_hermes:** eliminate runtime JS eval and lazily initialize compiled registries at startup ([#8379](https://github.com/formatjs/formatjs/issues/8379)) ([bdb0704](https://github.com/formatjs/formatjs/commit/bdb070490ab6f243b9a0ff28c8f01140ade92102))
+* **intl_hermes:** typed C ABI resolvedOptions, supportedLocalesOf, and NumberFormat formatRange ([#8368](https://github.com/formatjs/formatjs/issues/8368)) ([f3df17f](https://github.com/formatjs/formatjs/commit/f3df17fd3defe4829bcb668dc59fbaa610c35bcd))
+* **intl_numberformat:** remove regex dependency from NumberFormat ([#8369](https://github.com/formatjs/formatjs/issues/8369)) ([864e715](https://github.com/formatjs/formatjs/commit/864e715d2b775cbff51b1656235fa81e154fadde))
+* **intl_numberformat:** share compiled locale caches across Intl registries ([#8384](https://github.com/formatjs/formatjs/issues/8384)) ([1c76b74](https://github.com/formatjs/formatjs/commit/1c76b7443a3960fa486c05c46b6b7583c4c082a6))
+* **intl_numberformat:** typed C ABI constructor and packed JSI formatToParts ([#8364](https://github.com/formatjs/formatjs/issues/8364)) ([821e0e4](https://github.com/formatjs/formatjs/commit/821e0e452fbe2ec26ba2fc0a7514408ee65d600b))
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * formatjs_intl_data bumped from 0.2.3 to 0.2.4
+    * formatjs_intl_locale bumped from 1.0.1 to 1.0.2
+    * formatjs_intl_pluralrules bumped from 0.3.3 to 0.3.4
+
 ## [0.3.3](https://github.com/formatjs/formatjs/compare/formatjs_intl_numberformat_v0.3.2...formatjs_intl_numberformat_v0.3.3) (2026-12-05)
 
 

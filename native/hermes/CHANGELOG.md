@@ -1,5 +1,20 @@
 # Changelog
 
+## [2.3.2](https://github.com/formatjs/formatjs/compare/formatjs-hermes-intl_v2.3.1...formatjs-hermes-intl_v2.3.2) (2026-12-07)
+
+
+### Performance Improvements
+
+* **deps:** reduce Hermes Intl release binary size by 4.34 MiB ([#8378](https://github.com/formatjs/formatjs/issues/8378)) ([f9eae63](https://github.com/formatjs/formatjs/commit/f9eae63ee8363df2e03fa98498cfccf5a9ff10ed))
+* **intl_datetimeformat:** typed C ABI constructor and packed JSI parts ([#8365](https://github.com/formatjs/formatjs/issues/8365)) ([95d61dd](https://github.com/formatjs/formatjs/commit/95d61dd292cad52167a0ef8aacccf3cc70f667c8))
+* **intl_hermes:** defer NumberFormat metadata init and trim JS/JSI hot paths ([#8385](https://github.com/formatjs/formatjs/issues/8385)) ([73d1776](https://github.com/formatjs/formatjs/commit/73d17769eb56ec411c28580c9e8e16cc5f2977e2))
+* **intl_hermes:** eliminate runtime JS eval and lazily initialize compiled registries at startup ([#8379](https://github.com/formatjs/formatjs/issues/8379)) ([bdb0704](https://github.com/formatjs/formatjs/commit/bdb070490ab6f243b9a0ff28c8f01140ade92102))
+* **intl_hermes:** typed C ABI and packed JSI boundary for Collator, Segmenter, DurationFormat, Locale ([#8367](https://github.com/formatjs/formatjs/issues/8367)) ([6bc0a07](https://github.com/formatjs/formatjs/commit/6bc0a07236f9be266e52fbe9c5d0abe55f8c0d66))
+* **intl_hermes:** typed C ABI constructors and packed JSI parts for remaining Intl bridges ([#8366](https://github.com/formatjs/formatjs/issues/8366)) ([00d6dcf](https://github.com/formatjs/formatjs/commit/00d6dcf324febcf8011d97d7b228ba965af785d4))
+* **intl_hermes:** typed C ABI resolvedOptions and supportedLocalesOf for 4 Intl bridges ([#8371](https://github.com/formatjs/formatjs/issues/8371)) ([5e2916f](https://github.com/formatjs/formatjs/commit/5e2916f7063c9380a04f3462a3dd5b5f039fdf8d))
+* **intl_hermes:** typed C ABI resolvedOptions, supportedLocalesOf, and NumberFormat formatRange ([#8368](https://github.com/formatjs/formatjs/issues/8368)) ([f3df17f](https://github.com/formatjs/formatjs/commit/f3df17fd3defe4829bcb668dc59fbaa610c35bcd))
+* **intl_numberformat:** typed C ABI constructor and packed JSI formatToParts ([#8364](https://github.com/formatjs/formatjs/issues/8364)) ([821e0e4](https://github.com/formatjs/formatjs/commit/821e0e452fbe2ec26ba2fc0a7514408ee65d600b))
+
 ## [2.3.1](https://github.com/formatjs/formatjs/compare/formatjs-hermes-intl_v2.3.0...formatjs-hermes-intl_v2.3.1) (2026-12-05)
 
 

@@ -1,5 +1,20 @@
 # Changelog
 
+## [0.2.6](https://github.com/formatjs/formatjs/compare/formatjs_intl_data_build_v0.2.5...formatjs_intl_data_build_v0.2.6) (2026-12-07)
+
+
+### Performance Improvements
+
+* **intl_data_build:** shrink compiled packs, calendar/collator binaries, and PIC tables ([#8388](https://github.com/formatjs/formatjs/issues/8388)) ([4d1c5c6](https://github.com/formatjs/formatjs/commit/4d1c5c687d0f2e174d621ca524bd54d61945dc55))
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * formatjs_intl_locale bumped from 1.0.1 to 1.0.2
+    * formatjs_intl_data bumped from 0.2.3 to 0.2.4
+
 ## [0.2.5](https://github.com/formatjs/formatjs/compare/formatjs_intl_data_build_v0.2.4...formatjs_intl_data_build_v0.2.5) (2026-12-05)
 
 

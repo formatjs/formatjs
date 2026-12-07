@@ -1,5 +1,19 @@
 # Changelog
 
+## [1.0.6](https://github.com/formatjs/formatjs/compare/formatjs_intl_datetimeformat_calendars_v1.0.5...formatjs_intl_datetimeformat_calendars_v1.0.6) (2026-12-07)
+
+
+### Performance Improvements
+
+* **intl_data_build:** shrink compiled packs, calendar/collator binaries, and PIC tables ([#8388](https://github.com/formatjs/formatjs/issues/8388)) ([4d1c5c6](https://github.com/formatjs/formatjs/commit/4d1c5c687d0f2e174d621ca524bd54d61945dc55))
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * formatjs_intl_datetimeformat bumped from 1.2.2 to 1.2.3
+
 ## [1.0.5](https://github.com/formatjs/formatjs/compare/formatjs_intl_datetimeformat_calendars_v1.0.4...formatjs_intl_datetimeformat_calendars_v1.0.5) (2026-12-05)
 
 
