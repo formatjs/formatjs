@@ -88,7 +88,7 @@ fn host_locale() -> Option<&'static HostLocale> {
             let canonical =
                 formatjs_intl_getcanonicallocales::canonicalize_locale(&locale.replace('_', "-"))
                     .ok()?;
-            let id = crate::LanguageId::parse(&canonical);
+            let id = crate::Lsr::parse(&canonical);
             let region_tag = match (id.script, id.region) {
                 (Some(_), Some(region)) => Some(format!("{}-{region}", id.language)),
                 _ => None,
@@ -230,8 +230,8 @@ impl FilterRequest {
 
 /// Prefer the likely script when canonical packs share a scriptless alias.
 pub fn is_likely_script(locale: &str, script: &str) -> bool {
-    let id = crate::LanguageId::parse(locale);
-    crate::Locale::maximized_id(&id).script.as_deref() == Some(script)
+    let id = crate::Lsr::parse(locale);
+    crate::Locale::maximized_lsr(id).script.as_deref() == Some(script)
 }
 
 // Canonical ordinary LSR fields preserve zero-distance ties without expansion.
