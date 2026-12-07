@@ -38,11 +38,11 @@ jsi::Value resolutionInstance(jsi::Runtime &rt, int32_t status, FormatjsNumberRe
   if (status != 0) throw jsi::JSError(rt, "Rust NumberFormat construction failed");
   return jsi::Object::createFromHostObject(rt, std::make_shared<NumberResolutionRecord>(std::move(handle)));
 }
-std::shared_ptr<NumberRecord> record(jsi::Runtime &rt, const jsi::Value &value) {
-  return hermes_bridge::record<NumberRecord>(rt, value, "Expected NumberFormat record", "Invalid NumberFormat record");
+hermes_bridge::HostRef<NumberRecord> record(jsi::Runtime &rt, const jsi::Value &value) {
+  return hermes_bridge::recordRef<NumberRecord>(rt, value, "Expected NumberFormat record", "Invalid NumberFormat record");
 }
-std::shared_ptr<NumberResolutionRecord> resolutionRecord(jsi::Runtime &rt, const jsi::Value &value) {
-  return hermes_bridge::record<NumberResolutionRecord>(rt, value, "Expected NumberFormat resolution", "Invalid NumberFormat resolution");
+hermes_bridge::HostRef<NumberResolutionRecord> resolutionRecord(jsi::Runtime &rt, const jsi::Value &value) {
+  return hermes_bridge::recordRef<NumberResolutionRecord>(rt, value, "Expected NumberFormat resolution", "Invalid NumberFormat resolution");
 }
 struct LocalesBuffer {
   std::array<std::string, 4> inlineStrings;

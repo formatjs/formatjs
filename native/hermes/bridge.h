@@ -83,12 +83,34 @@ struct Record final : jsi::HostObject {
 };
 
 template <typename T>
+struct HostRef {
+  std::shared_ptr<jsi::HostObject> owner;
+  T *ptr;
+  T *operator->() const { return ptr; }
+  T *get() const { return ptr; }
+};
+
+template <typename T>
+HostRef<T> recordRef(jsi::Runtime &runtime, const jsi::Value &value,
+                     const char *expected, const char *invalid) {
+  if (!value.isObject()) throw jsi::JSError(runtime, expected);
+  auto object = value.asObject(runtime);
+  if (!object.isHostObject(runtime)) throw jsi::JSError(runtime, invalid);
+  auto host = object.getHostObject(runtime);
+  auto *typed = dynamic_cast<T *>(host.get());
+  if (!typed) throw jsi::JSError(runtime, invalid);
+  return {std::move(host), typed};
+}
+
+template <typename T>
 std::shared_ptr<T> record(jsi::Runtime &runtime, const jsi::Value &value,
                           const char *expected, const char *invalid) {
   if (!value.isObject()) throw jsi::JSError(runtime, expected);
   auto object = value.asObject(runtime);
-  if (!object.isHostObject<T>(runtime)) throw jsi::JSError(runtime, invalid);
-  return object.getHostObject<T>(runtime);
+  if (!object.isHostObject(runtime)) throw jsi::JSError(runtime, invalid);
+  auto typed = std::dynamic_pointer_cast<T>(object.getHostObject(runtime));
+  if (!typed) throw jsi::JSError(runtime, invalid);
+  return typed;
 }
 
 inline const uint8_t *bytesOf(const std::string &value) {
