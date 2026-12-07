@@ -57,6 +57,8 @@ COMPILED_DEPS = [
 rust_binary(
     name = "pack_calendar",
     srcs = ["pack_calendar.rs"],
+    crate_name = "pack_calendar",
+    crate_root = "pack_calendar.rs",
     edition = "2024",
     deps = [
         "@crates//:miniz_oxide",
