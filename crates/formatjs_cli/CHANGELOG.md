@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.13.3](https://github.com/formatjs/formatjs/compare/formatjs_cli_v1.13.2...formatjs_cli_v1.13.3) (2026-12-07)
+
+
+### Bug Fixes
+
+* **deps:** update oxc to 0.161 ([#8383](https://github.com/formatjs/formatjs/issues/8383)) ([db9fa6c](https://github.com/formatjs/formatjs/commit/db9fa6ce2ffdf80bf8910adac95f15c13e423fed))
+
 ## [1.13.2](https://github.com/formatjs/formatjs/compare/formatjs_cli_v1.13.1...formatjs_cli_v1.13.2) (2026-12-01)
 
 

@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.2.4](https://github.com/formatjs/formatjs/compare/formatjs_intl_data_v0.2.3...formatjs_intl_data_v0.2.4) (2026-12-07)
+
+
+### Performance Improvements
+
+* **intl_collator:** compact tailoring arenas and lazy DateTimeFormat/intl_data loading ([#8377](https://github.com/formatjs/formatjs/issues/8377)) ([aa35c28](https://github.com/formatjs/formatjs/commit/aa35c28da99080a9a1017a321a8edd18e2928016))
+* **intl_datetimeformat:** lazily decode calendars, tz names, intervals, and numbers ([#8387](https://github.com/formatjs/formatjs/issues/8387)) ([1de4daa](https://github.com/formatjs/formatjs/commit/1de4daa1ea2e8b9743f1a80c1cbff8cce42ba5d3))
+
 ## [0.2.3](https://github.com/formatjs/formatjs/compare/formatjs_intl_data_v0.2.2...formatjs_intl_data_v0.2.3) (2026-12-05)
 
 

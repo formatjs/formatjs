@@ -1,5 +1,14 @@
 # Changelog
 
+## [1.0.2](https://github.com/formatjs/formatjs/compare/formatjs_intl_locale_v1.0.1...formatjs_intl_locale_v1.0.2) (2026-12-07)
+
+
+### Performance Improvements
+
+* **deps:** reduce Hermes Intl release binary size by 4.34 MiB ([#8378](https://github.com/formatjs/formatjs/issues/8378)) ([f9eae63](https://github.com/formatjs/formatjs/commit/f9eae63ee8363df2e03fa98498cfccf5a9ff10ed))
+* **intl_hermes:** typed C ABI and packed JSI boundary for Collator, Segmenter, DurationFormat, Locale ([#8367](https://github.com/formatjs/formatjs/issues/8367)) ([6bc0a07](https://github.com/formatjs/formatjs/commit/6bc0a07236f9be266e52fbe9c5d0abe55f8c0d66))
+* **intl_locale:** compact Locale representation and fast-path FFI queries ([#8370](https://github.com/formatjs/formatjs/issues/8370)) ([7dc19be](https://github.com/formatjs/formatjs/commit/7dc19be5e811beb644f6e99f1e309764622443c2))
+
 ## [1.0.1](https://github.com/formatjs/formatjs/compare/formatjs_intl_locale_v1.0.0...formatjs_intl_locale_v1.0.1) (2026-11-26)
 
 

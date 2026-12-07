@@ -1,5 +1,28 @@
 # Changelog
 
+## [1.2.3](https://github.com/formatjs/formatjs/compare/formatjs_intl_datetimeformat_v1.2.2...formatjs_intl_datetimeformat_v1.2.3) (2026-12-07)
+
+
+### Performance Improvements
+
+* **intl_collator:** compact tailoring arenas and lazy DateTimeFormat/intl_data loading ([#8377](https://github.com/formatjs/formatjs/issues/8377)) ([aa35c28](https://github.com/formatjs/formatjs/commit/aa35c28da99080a9a1017a321a8edd18e2928016))
+* **intl_datetimeformat,intl_numberformat:** eliminate warm-path allocations in format() ([#8380](https://github.com/formatjs/formatjs/issues/8380)) ([5ec14a0](https://github.com/formatjs/formatjs/commit/5ec14a0895af4a9da5850d8b9005f2031663f74f))
+* **intl_datetimeformat:** cache skeleton matching and trim constructor clones ([#8363](https://github.com/formatjs/formatjs/issues/8363)) ([5c7e290](https://github.com/formatjs/formatjs/commit/5c7e29041ae78c6772fa4f6cdde4a0795f067bd8))
+* **intl_datetimeformat:** lazily decode calendars, tz names, intervals, and numbers ([#8387](https://github.com/formatjs/formatjs/issues/8387)) ([1de4daa](https://github.com/formatjs/formatjs/commit/1de4daa1ea2e8b9743f1a80c1cbff8cce42ba5d3))
+* **intl_datetimeformat:** lazy skeleton matching and range hydration ([#8351](https://github.com/formatjs/formatjs/issues/8351)) ([c8427ab](https://github.com/formatjs/formatjs/commit/c8427ab8a0644a3edba52ba65dd2a593cc5ef078))
+* **intl_datetimeformat:** typed C ABI constructor and packed JSI parts ([#8365](https://github.com/formatjs/formatjs/issues/8365)) ([95d61dd](https://github.com/formatjs/formatjs/commit/95d61dd292cad52167a0ef8aacccf3cc70f667c8))
+* **intl_hermes:** eliminate runtime JS eval and lazily initialize compiled registries at startup ([#8379](https://github.com/formatjs/formatjs/issues/8379)) ([bdb0704](https://github.com/formatjs/formatjs/commit/bdb070490ab6f243b9a0ff28c8f01140ade92102))
+* **intl_hermes:** typed C ABI resolvedOptions, supportedLocalesOf, and NumberFormat formatRange ([#8368](https://github.com/formatjs/formatjs/issues/8368)) ([f3df17f](https://github.com/formatjs/formatjs/commit/f3df17fd3defe4829bcb668dc59fbaa610c35bcd))
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * formatjs_intl_data bumped from 0.2.3 to 0.2.4
+    * formatjs_intl_numberformat bumped from 0.3.3 to 0.3.4
+    * formatjs_intl_locale bumped from 1.0.1 to 1.0.2
+
 ## [1.2.2](https://github.com/formatjs/formatjs/compare/formatjs_intl_datetimeformat_v1.2.1...formatjs_intl_datetimeformat_v1.2.2) (2026-12-05)
 
 
