@@ -943,6 +943,7 @@ name = "formatjs_temporal"
 version = "2.0.5"
 dependencies = [
  "formatjs_intl_datetimeformat_calendars",
+ "miniz_oxide",
  "serde_json",
 ]
 
