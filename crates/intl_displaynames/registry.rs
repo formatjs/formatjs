@@ -3,15 +3,53 @@
 
 #[cfg(feature = "compiled_data")]
 use formatjs_intl_data::Compiled;
-use formatjs_intl_data::Data;
 
 use crate::{DisplayNames, Error, LocaleNames, Options};
 use std::collections::{BTreeMap, BTreeSet};
 use std::sync::{Arc, OnceLock};
 
+#[cfg(feature = "compiled_data")]
+struct LazyCompiled {
+    locale: &'static str,
+    compiled: &'static Compiled<LocaleNames>,
+    value: OnceLock<Arc<LocaleNames>>,
+}
+
+#[derive(Clone)]
+enum Entry {
+    Owned(Arc<LocaleNames>),
+    #[cfg(feature = "compiled_data")]
+    Compiled(Arc<LazyCompiled>),
+}
+
+impl Entry {
+    fn get(&self) -> Result<Arc<LocaleNames>, Error> {
+        match self {
+            Self::Owned(data) => Ok(Arc::clone(data)),
+            #[cfg(feature = "compiled_data")]
+            Self::Compiled(lazy) => Ok(Arc::clone(lazy.value.get_or_init(|| {
+                Arc::new(LocaleNames::from_compiled(
+                    lazy.locale.to_owned(),
+                    lazy.compiled,
+                ))
+            }))),
+        }
+    }
+
+    fn same_source(&self, other: &Self) -> bool {
+        match (self, other) {
+            (Self::Owned(left), Self::Owned(right)) => Arc::ptr_eq(left, right),
+            #[cfg(feature = "compiled_data")]
+            (Self::Compiled(left), Self::Compiled(right)) => Arc::ptr_eq(left, right),
+            #[cfg(feature = "compiled_data")]
+            _ => false,
+        }
+    }
+}
+
 #[derive(Default)]
 struct RegistryInner {
-    data: BTreeMap<String, Data<LocaleNames>>,
+    data: BTreeMap<String, Entry>,
     explicit: BTreeSet<String>,
     available: formatjs_intl_locale::matcher::AvailableLocales,
     default: Option<String>,
@@ -32,7 +70,7 @@ impl RegistryInner {
         }
     }
 
-    fn insert(&mut self, tag: String, rules: Data<LocaleNames>, replace: bool) {
+    fn insert(&mut self, tag: String, rules: Entry, replace: bool) {
         let exists = self.data.contains_key(&tag);
         if !exists {
             self.available.push_service_locale(tag.clone());
@@ -42,9 +80,15 @@ impl RegistryInner {
         }
     }
 
-    fn register(&mut self, locale: String, aliases: Vec<String>, rules: Data<LocaleNames>) {
+    fn register(&mut self, locale: String, aliases: Vec<String>, rules: Entry) {
         if !self.explicit.insert(locale.clone()) {
-            formatjs_intl_data::refresh_locale_data(&mut self.data, &locale, &rules);
+            if let Some(previous) = self.data.get(&locale).cloned() {
+                for entry in self.data.values_mut() {
+                    if previous.same_source(entry) {
+                        *entry = rules.clone();
+                    }
+                }
+            }
         }
         let tags: Vec<_> = std::iter::once(locale.clone()).chain(aliases).collect();
         for tag in &tags {
@@ -179,7 +223,7 @@ impl Registry {
         let locale = data.locale().to_owned();
         let aliases = data.aliases.clone();
         self.inner_mut()
-            .register(locale, aliases, Data::Owned(Arc::new(data)));
+            .register(locale, aliases, Entry::Owned(Arc::new(data)));
         Ok(())
     }
 
@@ -194,14 +238,18 @@ impl Registry {
     #[cfg(feature = "compiled_data")]
     pub(crate) fn add_compiled(
         &mut self,
-        locale: &str,
+        locale: &'static str,
         aliases: &[&str],
         data: &'static Compiled<LocaleNames>,
     ) {
         self.inner_mut().register(
             locale.into(),
             aliases.iter().map(|tag| (*tag).into()).collect(),
-            Data::compiled(data),
+            Entry::Compiled(Arc::new(LazyCompiled {
+                locale,
+                compiled: data,
+                value: OnceLock::new(),
+            })),
         );
     }
 
@@ -237,12 +285,12 @@ impl Registry {
 #[derive(Clone)]
 pub(crate) struct LocaleSnapshot {
     locale: String,
-    data: Data<LocaleNames>,
+    data: Entry,
 }
 
 impl LocaleSnapshot {
     pub(crate) fn create(self, options: &Options) -> Result<DisplayNames, Error> {
-        let rules = self.data.get().map_err(Error::InvalidData)?;
+        let rules = self.data.get()?;
         Ok(DisplayNames {
             data: rules,
             locale: self.locale,
