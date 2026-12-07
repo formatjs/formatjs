@@ -3,6 +3,8 @@ use formatjs_intl_listformat as list;
 use formatjs_intl_numberformat as number;
 use serde::Serialize;
 use std::collections::HashMap;
+#[cfg(feature = "compiled_data")]
+use std::sync::OnceLock;
 
 #[derive(Debug)]
 pub enum RenderError {
@@ -120,6 +122,8 @@ impl NumberKey {
 pub struct Renderer {
     #[cfg(feature = "compiled_data")]
     use_compiled_data: bool,
+    #[cfg(feature = "compiled_data")]
+    custom_number_data: bool,
     numbers: Option<number::registry::Registry>,
     supported_systems: Vec<String>,
     lists: Option<list::registry::Registry>,
@@ -172,35 +176,57 @@ impl Renderer {
         })
     }
 
+    fn compute_supported_numbering_systems(
+        numbers: &number::registry::Registry,
+        candidates: &[String],
+    ) -> Vec<String> {
+        candidates
+            .iter()
+            .filter(|system| {
+                numbers
+                    .create(
+                        &["en".into()],
+                        &number::Options {
+                            numbering_system: Some((*system).clone()),
+                            ..Default::default()
+                        },
+                    )
+                    .is_ok_and(|formatter| {
+                        formatter.resolved_options().numbering_system == **system
+                    })
+            })
+            .cloned()
+            .collect()
+    }
+
     pub(crate) fn supported_numbering_systems(&mut self, candidates: &[String]) -> &[String] {
+        #[cfg(feature = "compiled_data")]
+        if self.use_compiled_data && !self.custom_number_data {
+            static COMPILED_SUPPORTED_SYSTEMS: OnceLock<Vec<String>> = OnceLock::new();
+            return COMPILED_SUPPORTED_SYSTEMS
+                .get_or_init(|| {
+                    let numbers = Self::init_numbers(&mut self.numbers, self.use_compiled_data);
+                    Self::compute_supported_numbering_systems(numbers, candidates)
+                })
+                .as_slice();
+        }
         if self.supported_systems.is_empty() {
             let numbers = Self::init_numbers(
                 &mut self.numbers,
                 #[cfg(feature = "compiled_data")]
                 self.use_compiled_data,
             );
-            self.supported_systems = candidates
-                .iter()
-                .filter(|system| {
-                    numbers
-                        .create(
-                            &["en".into()],
-                            &number::Options {
-                                numbering_system: Some((*system).clone()),
-                                ..Default::default()
-                            },
-                        )
-                        .is_ok_and(|formatter| {
-                            formatter.resolved_options().numbering_system == **system
-                        })
-                })
-                .cloned()
-                .collect();
+            self.supported_systems = Self::compute_supported_numbering_systems(numbers, candidates);
         }
         &self.supported_systems
     }
 
     pub fn add_number_data(&mut self, json: &str) -> Result<(), RenderError> {
+        #[cfg(feature = "compiled_data")]
+        {
+            self.custom_number_data = true;
+        }
+        self.supported_systems.clear();
         let numbers = Self::init_numbers(
             &mut self.numbers,
             #[cfg(feature = "compiled_data")]
