@@ -5,10 +5,7 @@ use crate::{
     pattern::{self, Format, RawPatterns},
 };
 use serde::Deserialize;
-use std::{
-    collections::{HashMap, HashSet},
-    sync::OnceLock,
-};
+use std::{borrow::Cow, collections::HashMap, sync::OnceLock};
 
 #[derive(Debug, Clone, Default, Deserialize)]
 pub struct IntervalFormatTemplates {
@@ -21,6 +18,27 @@ struct IntervalCandidate {
     index: usize,
     fields: Components,
     context: Components,
+}
+
+#[derive(Debug, Clone)]
+struct DateTemplateEntry {
+    index: usize,
+    fields: Components,
+    context_weekday_standalone: Option<bool>,
+}
+
+#[derive(Debug, Clone)]
+struct TimeTemplateEntry {
+    index: usize,
+    sig: u16,
+    fields: Components,
+}
+
+#[derive(Debug, Clone)]
+pub(crate) struct TemplateIndex {
+    times: Vec<TimeTemplateEntry>,
+    dates: Vec<DateTemplateEntry>,
+    date_groups: HashMap<u16, Vec<usize>>,
 }
 
 #[derive(Debug, Clone, Deserialize)]
@@ -56,79 +74,107 @@ fn interval_signature(fields: Components) -> u16 {
     }
 }
 
-impl IntervalFormats {
-    fn expand_templates(&self, templates: &IntervalFormatTemplates) -> Self {
-        let mut patterns = self.patterns.0.clone();
-        let mut keys: HashSet<_> = patterns.iter().map(|(key, _)| key.clone()).collect();
-        for (time_key, time, time_ranges) in &templates.times {
-            for (date_key, date, connector, fallback_connector) in &templates.dates {
-                let key = connector
-                    .replacen("{0}", time_key, 1)
-                    .replacen("{1}", date_key, 1);
-                if !keys.insert(key.clone()) {
-                    continue;
-                }
-                let mut ranges = Vec::new();
-                for (field, raw) in &time_ranges.0 {
-                    let (pattern, reversed) = pattern::range_pattern_info(raw);
-                    let combined = connector
-                        .replacen("{0}", pattern, 1)
-                        .replacen("{1}", date, 1);
-                    let value = match reversed {
-                        Some(true) => format!("latestFirst:{combined}"),
-                        Some(false) => format!("earliestFirst:{combined}"),
-                        None => combined,
-                    };
-                    ranges.push((field.clone(), value));
-                }
-                let endpoint = fallback_connector
-                    .replacen("{0}", time, 1)
-                    .replacen("{1}", date, 1);
-                ranges.push((
-                    "date".into(),
-                    self.interval_format_fallback
-                        .replacen("{0}", &endpoint, 1)
-                        .replacen("{1}", &endpoint, 1),
-                ));
-                patterns.push((key, RawPatterns(ranges)));
+fn score_candidate(target: Components, candidate: Components) -> usize {
+    Field::ALL
+        .into_iter()
+        .map(|field| {
+            if field == Field::TimeZoneName || target.get(field) == candidate.get(field) {
+                0
+            } else if field == Field::Month {
+                2
+            } else {
+                1
             }
-        }
-        Self {
-            interval_format_fallback: self.interval_format_fallback.clone(),
-            patterns: RawPatterns(patterns),
-            lookup: OnceLock::new(),
-            candidates: OnceLock::new(),
-            groups: OnceLock::new(),
+        })
+        .sum()
+}
+
+fn merge_template_components(date: Components, time: Components) -> Components {
+    Components {
+        month_standalone: time.month_standalone.or(date.month_standalone),
+        weekday_standalone: time.weekday_standalone.or(date.weekday_standalone),
+        weekday: time.weekday.or(date.weekday),
+        era: time.era.or(date.era),
+        year: time.year.or(date.year),
+        month: time.month.or(date.month),
+        day: time.day.or(date.day),
+        day_period: time.day_period.or(date.day_period),
+        hour: time.hour.or(date.hour),
+        minute: time.minute.or(date.minute),
+        second: time.second.or(date.second),
+        fractional_second_digits: time
+            .fractional_second_digits
+            .or(date.fractional_second_digits),
+        time_zone_name: time.time_zone_name.or(date.time_zone_name),
+        hour12: time.hour12.or(date.hour12),
+    }
+}
+
+fn build_template_ranges(
+    fallback: &str,
+    time_entry: &(String, String, RawPatterns),
+    date_entry: &(String, String, String, String),
+) -> RawPatterns {
+    let (_, time, time_ranges) = time_entry;
+    let (_, date, connector, fallback_connector) = date_entry;
+    let mut ranges = Vec::with_capacity(time_ranges.0.len() + 1);
+    for (field, raw) in &time_ranges.0 {
+        let (pattern, reversed) = pattern::range_pattern_info(raw);
+        let combined = connector
+            .replacen("{0}", pattern, 1)
+            .replacen("{1}", date, 1);
+        let value = match reversed {
+            Some(true) => format!("latestFirst:{combined}"),
+            Some(false) => format!("earliestFirst:{combined}"),
+            None => combined,
+        };
+        ranges.push((field.clone(), value));
+    }
+    let endpoint = fallback_connector
+        .replacen("{0}", time, 1)
+        .replacen("{1}", date, 1);
+    ranges.push((
+        "date".into(),
+        fallback
+            .replacen("{0}", &endpoint, 1)
+            .replacen("{1}", &endpoint, 1),
+    ));
+    RawPatterns(ranges)
+}
+
+fn exact_canonical_query(skeleton: &str) -> Option<String> {
+    let (date, time) = skeleton.split_once(", ")?;
+    let mut canonical = String::new();
+    for character in time.chars() {
+        if character.is_ascii_alphabetic()
+            && !matches!(character, 'a' | 'b')
+            && !canonical.ends_with(character)
+        {
+            canonical.push(character);
         }
     }
-    fn exact(&self, skeleton: &str) -> Option<&RawPatterns> {
-        let lookup = self.lookup.get_or_init(|| {
+    Some(format!("{date}, {canonical}"))
+}
+
+impl IntervalFormats {
+    fn lookup(&self) -> &HashMap<String, usize> {
+        self.lookup.get_or_init(|| {
             self.patterns
                 .0
                 .iter()
                 .enumerate()
                 .map(|(index, (key, _))| (key.clone(), index))
                 .collect()
-        });
-        lookup.get(skeleton).map(|index| &self.patterns.0[*index].1)
+        })
     }
 
-    pub fn find(&self, skeleton: &str, raw: &str) -> Result<Option<&RawPatterns>, Error> {
-        if let Some((date, time)) = skeleton.split_once(", ") {
-            let mut canonical = String::new();
-            for character in time.chars() {
-                if character.is_ascii_alphabetic()
-                    && !matches!(character, 'a' | 'b')
-                    && !canonical.ends_with(character)
-                {
-                    canonical.push(character);
-                }
-            }
-            if let Some(value) = self.exact(&format!("{date}, {canonical}")) {
-                return Ok(Some(value));
-            }
-        }
-        let target = pattern::process(raw)?.fields;
+    fn exact(&self, skeleton: &str) -> Option<&RawPatterns> {
+        self.lookup()
+            .get(skeleton)
+            .map(|index| &self.patterns.0[*index].1)
+    }
+
+    fn find_best_base(&self, target: Components) -> Result<Option<(usize, usize)>, Error> {
         let mut best = None;
         let mut best_score = usize::MAX;
         let candidates = self
@@ -170,7 +216,6 @@ impl IntervalFormats {
         {
             let entry = &candidates[*index];
             let candidate = entry.fields;
-            let value = &self.patterns.0[entry.index].1;
             if target.weekday_standalone == Some(true)
                 && entry.context.weekday_standalone == Some(false)
             {
@@ -191,21 +236,9 @@ impl IntervalFormats {
                 .into_iter()
                 .all(|field| target.get(field).is_some() == candidate.get(field).is_some())
             {
-                let score = Field::ALL
-                    .into_iter()
-                    .map(|field| {
-                        if field == Field::TimeZoneName || target.get(field) == candidate.get(field)
-                        {
-                            0
-                        } else if field == Field::Month {
-                            2
-                        } else {
-                            1
-                        }
-                    })
-                    .sum();
+                let score = score_candidate(target, candidate);
                 if score < best_score {
-                    best = Some(value);
+                    best = Some((entry.index, score));
                     best_score = score;
                 }
             }
@@ -213,8 +246,25 @@ impl IntervalFormats {
         Ok(best)
     }
 
-    fn parse(&self, skeleton: &str, raw: &str, exact: bool) -> Result<Format, Error> {
-        let ranges = self.find(skeleton, raw)?;
+    pub fn find(&self, skeleton: &str, raw: &str) -> Result<Option<&RawPatterns>, Error> {
+        if let Some(query) = exact_canonical_query(skeleton)
+            && let Some(value) = self.exact(&query)
+        {
+            return Ok(Some(value));
+        }
+        let target = pattern::process(raw)?.fields;
+        Ok(self
+            .find_best_base(target)?
+            .map(|(index, _)| &self.patterns.0[index].1))
+    }
+
+    fn parse_with_ranges(
+        &self,
+        skeleton: &str,
+        raw: &str,
+        ranges: Option<&RawPatterns>,
+        exact: bool,
+    ) -> Result<Format, Error> {
         let mut format = pattern::parse(
             skeleton,
             raw,
@@ -257,19 +307,175 @@ pub struct CalendarPatterns {
     #[serde(default)]
     pub interval_format_templates: IntervalFormatTemplates,
     #[serde(skip)]
-    pub(crate) expanded: OnceLock<IntervalFormats>,
+    pub(crate) template_index: OnceLock<Result<TemplateIndex, Error>>,
 }
 
 impl CalendarPatterns {
-    fn intervals(&self) -> &IntervalFormats {
-        if self.interval_format_templates.dates.is_empty() {
-            return &self.interval_formats;
-        }
-        self.expanded.get_or_init(|| {
-            self.interval_formats
-                .expand_templates(&self.interval_format_templates)
-        })
+    fn template_index(&self) -> Result<&TemplateIndex, Error> {
+        self.template_index
+            .get_or_init(|| {
+                let mut times = Vec::with_capacity(self.interval_format_templates.times.len());
+                for (index, (time_key, _, _)) in
+                    self.interval_format_templates.times.iter().enumerate()
+                {
+                    let fields = pattern::process(time_key)?.fields;
+                    times.push(TimeTemplateEntry {
+                        index,
+                        sig: interval_signature(fields),
+                        fields,
+                    });
+                }
+                let mut dates = Vec::with_capacity(self.interval_format_templates.dates.len());
+                let mut date_groups: HashMap<u16, Vec<usize>> = HashMap::new();
+                for (index, (date_key, date, _, _)) in
+                    self.interval_format_templates.dates.iter().enumerate()
+                {
+                    let fields = pattern::process(date_key)?.fields;
+                    let sig = interval_signature(fields);
+                    let context_weekday_standalone =
+                        pattern::process(date)?.fields.weekday_standalone;
+                    let pos = dates.len();
+                    dates.push(DateTemplateEntry {
+                        index,
+                        fields,
+                        context_weekday_standalone,
+                    });
+                    date_groups.entry(sig).or_default().push(pos);
+                }
+                Ok(TemplateIndex {
+                    times,
+                    dates,
+                    date_groups,
+                })
+            })
+            .as_ref()
+            .map_err(|error| *error)
     }
+
+    fn find_exact_template(&self, query: &str) -> Option<RawPatterns> {
+        let templates = &self.interval_format_templates;
+        if templates.dates.is_empty() || templates.times.is_empty() {
+            return None;
+        }
+        let mut best: Option<(usize, usize)> = None;
+        for (date_idx, (date_key, _, connector, _)) in templates.dates.iter().enumerate() {
+            let with_date = connector.replacen("{1}", date_key, 1);
+            let Some((prefix, suffix)) = with_date.split_once("{0}") else {
+                continue;
+            };
+            if query.len() < prefix.len() + suffix.len()
+                || !query.starts_with(prefix)
+                || !query.ends_with(suffix)
+            {
+                continue;
+            }
+            let needed_time = &query[prefix.len()..query.len() - suffix.len()];
+            if let Some(time_idx) = templates
+                .times
+                .iter()
+                .position(|(time_key, _, _)| time_key == needed_time)
+            {
+                if best.is_none_or(|(best_t, best_d)| (time_idx, date_idx) < (best_t, best_d)) {
+                    best = Some((time_idx, date_idx));
+                }
+            }
+        }
+        let (time_idx, date_idx) = best?;
+        Some(build_template_ranges(
+            &self.interval_formats.interval_format_fallback,
+            &templates.times[time_idx],
+            &templates.dates[date_idx],
+        ))
+    }
+
+    fn find_interval(
+        &self,
+        skeleton: &str,
+        raw: &str,
+    ) -> Result<Option<Cow<'_, RawPatterns>>, Error> {
+        if let Some(query) = exact_canonical_query(skeleton) {
+            if let Some(value) = self.interval_formats.exact(&query) {
+                return Ok(Some(Cow::Borrowed(value)));
+            }
+            if let Some(value) = self.find_exact_template(&query) {
+                return Ok(Some(Cow::Owned(value)));
+            }
+        }
+        let target = pattern::process(raw)?.fields;
+        let base_best = self.interval_formats.find_best_base(target)?;
+        let mut best_score = base_best.map_or(usize::MAX, |(_, score)| score);
+        let mut best_template: Option<(usize, usize)> = None;
+
+        let templates = &self.interval_format_templates;
+        if best_score > 0 && !templates.dates.is_empty() && !templates.times.is_empty() {
+            let target_sig = interval_signature(target);
+            let index = self.template_index()?;
+            for time_entry in &index.times {
+                if (time_entry.sig & !target_sig) != 0 {
+                    continue;
+                }
+                let needed_date_sig = target_sig & !time_entry.sig;
+                let Some(date_positions) = index.date_groups.get(&needed_date_sig) else {
+                    continue;
+                };
+                for &date_pos in date_positions {
+                    let date_entry = &index.dates[date_pos];
+                    if target.weekday_standalone == Some(true)
+                        && date_entry.context_weekday_standalone == Some(false)
+                    {
+                        continue;
+                    }
+                    let candidate = merge_template_components(date_entry.fields, time_entry.fields);
+                    if (target.hour12 == Some(true)) != (candidate.hour12 == Some(true)) {
+                        continue;
+                    }
+                    if target.month.map(Value::Width).is_some_and(Value::numeric)
+                        != candidate
+                            .month
+                            .map(Value::Width)
+                            .is_some_and(Value::numeric)
+                    {
+                        continue;
+                    }
+                    if !Field::ALL
+                        .into_iter()
+                        .all(|field| target.get(field).is_some() == candidate.get(field).is_some())
+                    {
+                        continue;
+                    }
+                    let score = score_candidate(target, candidate);
+                    if score < best_score {
+                        let time_key = &templates.times[time_entry.index].0;
+                        let (date_key, _, connector, _) = &templates.dates[date_entry.index];
+                        let key = connector
+                            .replacen("{0}", time_key, 1)
+                            .replacen("{1}", date_key, 1);
+                        if self.interval_formats.lookup().contains_key(&key) {
+                            continue;
+                        }
+                        best_score = score;
+                        best_template = Some((time_entry.index, date_entry.index));
+                    }
+                }
+            }
+        }
+
+        if let Some((time_idx, date_idx)) = best_template {
+            return Ok(Some(Cow::Owned(build_template_ranges(
+                &self.interval_formats.interval_format_fallback,
+                &templates.times[time_idx],
+                &templates.dates[date_idx],
+            ))));
+        }
+        Ok(base_best.map(|(index, _)| Cow::Borrowed(&self.interval_formats.patterns.0[index].1)))
+    }
+
+    fn parse_interval(&self, skeleton: &str, raw: &str, exact: bool) -> Result<Format, Error> {
+        let ranges = self.find_interval(skeleton, raw)?;
+        self.interval_formats
+            .parse_with_ranges(skeleton, raw, ranges.as_deref(), exact)
+    }
+
     pub(crate) fn format_summaries(&self) -> Result<Vec<FormatSummary>, Error> {
         let mut out = Vec::with_capacity(self.formats.0.len());
         for (skeleton, raw) in &self.formats.0 {
@@ -303,7 +509,7 @@ impl CalendarPatterns {
         raw: &str,
         exact: bool,
     ) -> Result<Format, Error> {
-        self.intervals().parse(skeleton, raw, exact)
+        self.parse_interval(skeleton, raw, exact)
     }
 
     pub(crate) fn styles_single(&self) -> Result<StyleData, Error> {
@@ -339,17 +545,17 @@ impl CalendarPatterns {
         self.formats
             .0
             .iter()
-            .map(|(skeleton, raw)| self.intervals().parse(skeleton, raw, true))
+            .map(|(skeleton, raw)| self.parse_interval(skeleton, raw, true))
             .collect()
     }
 
     pub fn styles(&self) -> Result<StyleData, Error> {
         let parse = |raw: &Styles<String>| -> Result<Styles<Format>, Error> {
             Ok(Styles {
-                full: self.intervals().parse(&raw.full, &raw.full, false)?,
-                long: self.intervals().parse(&raw.long, &raw.long, false)?,
-                medium: self.intervals().parse(&raw.medium, &raw.medium, false)?,
-                short: self.intervals().parse(&raw.short, &raw.short, false)?,
+                full: self.parse_interval(&raw.full, &raw.full, false)?,
+                long: self.parse_interval(&raw.long, &raw.long, false)?,
+                medium: self.parse_interval(&raw.medium, &raw.medium, false)?,
+                short: self.parse_interval(&raw.short, &raw.short, false)?,
             })
         };
         let connectors = |connector: &Styles<String>| -> Result<Styles<String>, Error> {

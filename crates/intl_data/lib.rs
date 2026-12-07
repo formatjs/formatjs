@@ -9,6 +9,7 @@ use std::{
 pub const TAG_DEFLATE: u64 = 40000;
 pub const TAG_POOL_REF: u64 = 40001;
 pub const TAG_DELETE: u64 = 40002;
+const TAG_LAZY_MERGE: u64 = 40003;
 
 const DEFLATE_TAG_PREFIX: [u8; 3] = [0xd9, (TAG_DEFLATE >> 8) as u8, (TAG_DEFLATE & 0xff) as u8];
 const MAX_POOL_DEPTH: usize = 32;
@@ -45,13 +46,20 @@ impl Pool {
             .get(start..end)
             .ok_or_else(|| format!("Invalid compiled pool slice {start}..{end}"))
     }
-    /// If `value` is a `TAG_POOL_REF`, decode its direct CBOR entry without
-    /// expanding nested pool references inside it.
+    /// If `value` is a `TAG_POOL_REF` or deferred merge layer, decode its direct
+    /// CBOR entry without expanding nested pool references inside it.
     pub fn resolve_one(&self, value: &Value) -> Result<Option<Value>, String> {
-        let Value::Tag(TAG_POOL_REF, inner) = value else {
-            return Ok(None);
-        };
-        resolve_pool_entry(inner, Some(&PoolSource::Static(self))).map(Some)
+        let source = PoolSource::Static(self);
+        match value {
+            Value::Tag(TAG_POOL_REF, inner) => {
+                let decoded = resolve_pool_entry(inner, Some(&source))?;
+                resolve_one_shallow(decoded, Some(&source), 1).map(Some)
+            }
+            Value::Tag(TAG_LAZY_MERGE, _) => {
+                resolve_one_shallow(value.clone(), Some(&source), 0).map(Some)
+            }
+            _ => Ok(None),
+        }
     }
 }
 
@@ -101,12 +109,12 @@ impl<T: DeserializeOwned + 'static> Compiled<T> {
     pub const fn pool(&self) -> Option<&'static Pool> {
         self.pool
     }
-    fn resolve_raw(&self, pool: Option<&PoolSource<'_>>) -> Result<Value, String> {
+    fn resolve_raw(&self) -> Result<Value, String> {
         let patch = decode_value(self.bytes)?;
         match self.parent {
             Some(parent) => {
-                let mut base = parent.resolve_raw(pool)?;
-                merge_value(&mut base, patch, pool)?;
+                let mut base = parent.resolve_raw()?;
+                merge_value(&mut base, patch);
                 Ok(base)
             }
             None => Ok(patch),
@@ -116,8 +124,7 @@ impl<T: DeserializeOwned + 'static> Compiled<T> {
     /// in untouched subtrees. Callers can split out large optional sections and expand
     /// them lazily with `expand_and_deserialize`.
     pub fn resolve_unexpanded(&self) -> Result<Value, String> {
-        let pool = self.pool.map(PoolSource::Static);
-        self.resolve_raw(pool.as_ref())
+        self.resolve_raw()
     }
     pub fn decode_owned(&self) -> Result<T, String> {
         if self.parent.is_none() && self.pool.is_none() {
@@ -278,26 +285,85 @@ fn resolve_pool_entry(inner: &Value, pool: Option<&PoolSource<'_>>) -> Result<Va
     decode_value(pool.get(index)?)
 }
 
-fn merge_value(
-    base: &mut Value,
-    patch: Value,
+fn is_deferred(value: &Value) -> bool {
+    matches!(value, Value::Tag(TAG_POOL_REF | TAG_LAZY_MERGE, _))
+}
+
+fn append_lazy_layer(layers: &mut Vec<Value>, patch: Value) {
+    match patch {
+        Value::Tag(TAG_LAZY_MERGE, patch_inner) => match *patch_inner {
+            Value::Array(patch_layers) => layers.extend(patch_layers),
+            other => layers.push(Value::Tag(TAG_LAZY_MERGE, Box::new(other))),
+        },
+        other => layers.push(other),
+    }
+}
+
+fn push_lazy_merge(base: &mut Value, patch: Value) {
+    if let Value::Tag(TAG_LAZY_MERGE, inner) = base
+        && let Value::Array(layers) = inner.as_mut()
+    {
+        append_lazy_layer(layers, patch);
+        return;
+    }
+    let prev = std::mem::replace(base, Value::Null);
+    let mut layers = vec![prev];
+    append_lazy_layer(&mut layers, patch);
+    *base = Value::Tag(TAG_LAZY_MERGE, Box::new(Value::Array(layers)));
+}
+
+fn resolve_one_shallow(
+    value: Value,
     pool: Option<&PoolSource<'_>>,
-) -> Result<(), String> {
-    let patch = if let Value::Tag(TAG_POOL_REF, inner) = patch {
-        resolve_pool_entry(&inner, pool)?
-    } else {
-        patch
-    };
+    depth: usize,
+) -> Result<Value, String> {
+    if depth > MAX_POOL_DEPTH {
+        return Err("Compiled locale pool nesting limit exceeded".into());
+    }
+    match value {
+        Value::Tag(TAG_POOL_REF, inner) => {
+            let decoded = resolve_pool_entry(&inner, pool)?;
+            resolve_one_shallow(decoded, pool, depth + 1)
+        }
+        Value::Tag(TAG_LAZY_MERGE, inner) => {
+            let Value::Array(layers) = *inner else {
+                return Err("Invalid lazy merge payload".into());
+            };
+            let mut iter = layers.into_iter();
+            let Some(first) = iter.next() else {
+                return Err("Empty lazy merge payload".into());
+            };
+            let mut acc = resolve_one_shallow(first, pool, depth + 1)?;
+            for layer in iter {
+                let resolved_layer = resolve_one_shallow(layer, pool, depth + 1)?;
+                merge_value(&mut acc, resolved_layer);
+            }
+            Ok(acc)
+        }
+        other => Ok(other),
+    }
+}
+
+fn merge_value(base: &mut Value, patch: Value) {
+    if is_deferred(&patch) {
+        if matches!(base, Value::Map(_)) || is_deferred(base) {
+            push_lazy_merge(base, patch);
+        } else {
+            *base = patch;
+        }
+        return;
+    }
     let Value::Map(patch_entries) = patch else {
         *base = patch;
-        return Ok(());
+        return;
     };
-    if let Value::Tag(TAG_POOL_REF, inner) = base {
-        *base = resolve_pool_entry(inner, pool)?;
+    if is_deferred(base) {
+        push_lazy_merge(base, Value::Map(patch_entries));
+        return;
     }
     let Value::Map(base_entries) = base else {
         *base = Value::Map(patch_entries);
-        return Ok(());
+        return;
     };
     let mut text_index: Option<HashMap<String, usize>> =
         if base_entries.len() > 16 && patch_entries.len() > 4 {
@@ -323,7 +389,7 @@ fn merge_value(
                 has_deletes = true;
             }
         } else if let Some(idx) = pos {
-            merge_value(&mut base_entries[idx].1, val, pool)?;
+            merge_value(&mut base_entries[idx].1, val);
         } else {
             let new_idx = base_entries.len();
             if let (Some(map), Value::Text(s)) = (&mut text_index, &key) {
@@ -335,7 +401,6 @@ fn merge_value(
     if has_deletes {
         base_entries.retain(|(_, v)| !matches!(v, Value::Tag(TAG_DELETE, _)));
     }
-    Ok(())
 }
 
 fn expand_pool(
@@ -347,8 +412,9 @@ fn expand_pool(
         return Err("Compiled locale pool nesting limit exceeded".into());
     }
     match value {
-        Value::Tag(TAG_POOL_REF, inner) => {
-            let mut expanded = resolve_pool_entry(inner, pool)?;
+        Value::Tag(TAG_POOL_REF | TAG_LAZY_MERGE, _) => {
+            let taken = std::mem::replace(value, Value::Null);
+            let mut expanded = resolve_one_shallow(taken, pool, depth)?;
             expand_pool(&mut expanded, pool, depth + 1)?;
             *value = expanded;
         }
@@ -377,7 +443,7 @@ pub fn resolve_chain(chain: &[&[u8]], pool_entries: &[&[u8]]) -> Result<Value, S
     let mut base = decode_value(first)?;
     for patch_bytes in rest {
         let patch = decode_value(patch_bytes)?;
-        merge_value(&mut base, patch, pool.as_ref())?;
+        merge_value(&mut base, patch);
     }
     expand_pool(&mut base, pool.as_ref(), 0)?;
     Ok(base)

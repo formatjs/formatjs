@@ -1,10 +1,14 @@
 //! Static CLDR data from the existing Bazel collation pipeline. No locale registry:
 //! this polyfill loads one compiled dataset, matching the TS package.
 use crate::{Error, Sensitivity, compare::CompiledTailoring};
-use serde::Deserialize;
+use serde::{
+    Deserialize, Deserializer,
+    de::{self, IgnoredAny, SeqAccess, Visitor},
+};
 use serde_json::Value;
 use std::{
     collections::{BTreeMap, HashMap, VecDeque},
+    fmt,
     sync::{Arc, Mutex, OnceLock},
 };
 
@@ -169,6 +173,190 @@ pub struct Data {
     pub cache: Mutex<HashMap<String, Arc<CompiledTailoring>>>,
 }
 
+pub enum TailoringRule {
+    SettingBackwards(bool),
+    SettingReorder(Vec<String>),
+    SettingStrength(bool),
+    SettingSuppressContractions(Vec<u32>),
+    SettingImport(String),
+    Reset {
+        value: String,
+        before: Option<usize>,
+    },
+    Relation {
+        level: u8,
+        text: String,
+        extension: String,
+        prefix: String,
+    },
+    Other,
+}
+
+fn parse_level(s: &str) -> u8 {
+    match s {
+        "primary" => 0,
+        "secondary" => 1,
+        "tertiary" => 2,
+        "quaternary" => 3,
+        _ => 4,
+    }
+}
+
+fn drain_seq<'de, A: SeqAccess<'de>>(seq: &mut A) -> Result<(), A::Error> {
+    while seq.next_element::<IgnoredAny>()?.is_some() {}
+    Ok(())
+}
+
+impl<'de> Deserialize<'de> for TailoringRule {
+    fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        struct RuleVisitor;
+        impl<'de> Visitor<'de> for RuleVisitor {
+            type Value = TailoringRule;
+            fn expecting(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+                f.write_str("a tailoring rule array")
+            }
+            fn visit_seq<A: SeqAccess<'de>>(self, mut seq: A) -> Result<Self::Value, A::Error> {
+                let Some(kind) = seq.next_element::<String>()? else {
+                    return Ok(TailoringRule::Other);
+                };
+                let rule = match kind.as_str() {
+                    "setting" => {
+                        let key = seq.next_element::<Option<String>>()?.flatten();
+                        match key.as_deref() {
+                            Some("backwards") => {
+                                let val = seq.next_element::<Option<String>>()?.flatten();
+                                TailoringRule::SettingBackwards(val.as_deref() == Some("2"))
+                            }
+                            Some("reorder") => {
+                                let val = seq.next_element::<Option<Vec<Value>>>()?.flatten();
+                                let codes = val
+                                    .unwrap_or_default()
+                                    .into_iter()
+                                    .filter_map(|v| match v {
+                                        Value::String(s) => Some(s),
+                                        _ => None,
+                                    })
+                                    .collect();
+                                TailoringRule::SettingReorder(codes)
+                            }
+                            Some("strength") => {
+                                let val = seq.next_element::<Option<String>>()?.flatten();
+                                TailoringRule::SettingStrength(val.as_deref() == Some("3"))
+                            }
+                            Some("suppressContractions") => {
+                                let val = seq.next_element::<Option<Vec<Value>>>()?.flatten();
+                                let points = val
+                                    .unwrap_or_default()
+                                    .into_iter()
+                                    .filter_map(|v| v.as_u64().map(|p| p as u32))
+                                    .collect();
+                                TailoringRule::SettingSuppressContractions(points)
+                            }
+                            Some("import") => {
+                                let val = seq
+                                    .next_element::<Option<String>>()?
+                                    .flatten()
+                                    .unwrap_or_default();
+                                TailoringRule::SettingImport(val)
+                            }
+                            _ => TailoringRule::Other,
+                        }
+                    }
+                    "reset" => {
+                        let value = seq
+                            .next_element::<Option<String>>()?
+                            .flatten()
+                            .unwrap_or_default();
+                        let before = seq
+                            .next_element::<Option<Value>>()?
+                            .flatten()
+                            .and_then(|v| v.as_u64())
+                            .map(|v| v as usize);
+                        TailoringRule::Reset { value, before }
+                    }
+                    "relation" => {
+                        let level_str = seq
+                            .next_element::<Option<String>>()?
+                            .flatten()
+                            .unwrap_or_default();
+                        let text = seq
+                            .next_element::<Option<String>>()?
+                            .flatten()
+                            .unwrap_or_default();
+                        let extension = seq
+                            .next_element::<Option<String>>()?
+                            .flatten()
+                            .unwrap_or_default();
+                        let prefix = seq
+                            .next_element::<Option<String>>()?
+                            .flatten()
+                            .unwrap_or_default();
+                        TailoringRule::Relation {
+                            level: parse_level(&level_str),
+                            text,
+                            extension,
+                            prefix,
+                        }
+                    }
+                    _ => TailoringRule::Other,
+                };
+                drain_seq(&mut seq)?;
+                Ok(rule)
+            }
+        }
+        deserializer.deserialize_seq(RuleVisitor)
+    }
+}
+
+fn rule_from_values(rule: &[Value]) -> TailoringRule {
+    let text = |idx: usize| rule.get(idx).and_then(Value::as_str).unwrap_or("");
+    match text(0) {
+        "setting" => match text(1) {
+            "backwards" => TailoringRule::SettingBackwards(text(2) == "2"),
+            "reorder" => {
+                let codes = rule
+                    .get(2)
+                    .and_then(Value::as_array)
+                    .map(|arr| {
+                        arr.iter()
+                            .filter_map(Value::as_str)
+                            .map(str::to_owned)
+                            .collect()
+                    })
+                    .unwrap_or_default();
+                TailoringRule::SettingReorder(codes)
+            }
+            "strength" => TailoringRule::SettingStrength(text(2) == "3"),
+            "suppressContractions" => {
+                let points = rule
+                    .get(2)
+                    .and_then(Value::as_array)
+                    .map(|arr| {
+                        arr.iter()
+                            .filter_map(Value::as_u64)
+                            .map(|p| p as u32)
+                            .collect()
+                    })
+                    .unwrap_or_default();
+                TailoringRule::SettingSuppressContractions(points)
+            }
+            "import" => TailoringRule::SettingImport(text(2).to_owned()),
+            _ => TailoringRule::Other,
+        },
+        "reset" => TailoringRule::Reset {
+            value: text(1).to_owned(),
+            before: rule.get(2).and_then(Value::as_u64).map(|v| v as usize),
+        },
+        "relation" => TailoringRule::Relation {
+            level: parse_level(text(1)),
+            text: text(2).to_owned(),
+            extension: text(3).to_owned(),
+            prefix: text(4).to_owned(),
+        },
+        _ => TailoringRule::Other,
+    }
+}
+
 impl Data {
     pub fn has_tailoring(&self, locale: &str, collation: &str) -> bool {
         self.tailorings
@@ -176,15 +364,50 @@ impl Data {
             .is_some_and(|values| values.contains_key(collation))
     }
 
-    pub fn load_tailoring_rules(&self, locale: &str, collation: &str) -> Option<Vec<Vec<Value>>> {
-        let source = self.tailorings.get(locale)?.get(collation)?;
+    pub fn for_each_tailoring_rule(
+        &self,
+        locale: &str,
+        collation: &str,
+        mut f: impl FnMut(TailoringRule),
+    ) -> bool {
+        let Some(source) = self.tailorings.get(locale).and_then(|m| m.get(collation)) else {
+            return false;
+        };
         match source {
             TailoringSource::Compressed { offset, len } => {
-                let slice = self.raw_tailorings.get(*offset..*offset + *len)?;
-                let decompressed = miniz_oxide::inflate::decompress_to_vec_zlib(slice).ok()?;
-                serde_json::from_slice(&decompressed).ok()
+                let Some(slice) = self.raw_tailorings.get(*offset..*offset + *len) else {
+                    return false;
+                };
+                let Ok(decompressed) = miniz_oxide::inflate::decompress_to_vec_zlib(slice) else {
+                    return false;
+                };
+                struct StreamVisitor<'a, F: FnMut(TailoringRule)> {
+                    f: &'a mut F,
+                }
+                impl<'de, 'a, F: FnMut(TailoringRule)> Visitor<'de> for StreamVisitor<'a, F> {
+                    type Value = ();
+                    fn expecting(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+                        formatter.write_str("a sequence of tailoring rules")
+                    }
+                    fn visit_seq<A: SeqAccess<'de>>(
+                        self,
+                        mut seq: A,
+                    ) -> Result<Self::Value, A::Error> {
+                        while let Some(rule) = seq.next_element::<TailoringRule>()? {
+                            (self.f)(rule);
+                        }
+                        Ok(())
+                    }
+                }
+                let mut de = serde_json::Deserializer::from_slice(&decompressed);
+                de::Deserializer::deserialize_seq(&mut de, StreamVisitor { f: &mut f }).is_ok()
             }
-            TailoringSource::Inline(rules) => Some(rules.clone()),
+            TailoringSource::Inline(rules) => {
+                for rule in rules {
+                    f(rule_from_values(rule));
+                }
+                true
+            }
         }
     }
 }

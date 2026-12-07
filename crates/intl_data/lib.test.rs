@@ -250,3 +250,82 @@ fn resolve_unexpanded_defers_pool_expansion_for_extracted_sections() {
         expand_and_deserialize(kept.unwrap(), parent.pool()).unwrap();
     assert_eq!(kept_map.get("eager").map(String::as_str), Some("fast_val"));
 }
+
+#[test]
+fn resolve_unexpanded_defers_patched_pool_refs() {
+    let map = |pairs: Vec<(&str, Value)>| {
+        Value::Map(
+            pairs
+                .into_iter()
+                .map(|(k, v)| (Value::Text(k.into()), v))
+                .collect(),
+        )
+    };
+    let pool_ref = |idx: u32| Value::Tag(TAG_POOL_REF, Box::new(Value::Integer(idx.into())));
+    let delete = || Value::Tag(TAG_DELETE, Box::new(Value::Null));
+
+    // Pool entry 0: base calendar map; entry 1: invalid bytes to prove untouched pool ref isn't decoded.
+    let e0 = deflate_cbor(&map(vec![
+        ("a", Value::Text("parent_a".into())),
+        ("b", Value::Text("parent_b".into())),
+        ("c", Value::Text("parent_c".into())),
+    ]));
+    let e1 = vec![0xffu8, 0xffu8]; // Invalid CBOR: must not be decoded when untouched!
+
+    let mut blob = Vec::new();
+    let mut offsets = vec![0u32];
+    for entry in [&e0, &e1] {
+        blob.extend_from_slice(entry);
+        offsets.push(blob.len() as u32);
+    }
+    let pool: &'static Pool = Box::leak(Box::new(Pool::new(
+        Box::leak(blob.into_boxed_slice()),
+        Box::leak(offsets.into_boxed_slice()),
+    )));
+
+    let parent_bytes: &'static [u8] = Box::leak(
+        deflate_cbor(&map(vec![
+            ("gregory", pool_ref(0)),
+            ("unused", pool_ref(1)),
+        ]))
+        .into_boxed_slice(),
+    );
+    let child_bytes: &'static [u8] = Box::leak(
+        deflate_cbor(&map(vec![
+            (
+                "gregory",
+                map(vec![("b", Value::Text("child_b".into())), ("c", delete())]),
+            ),
+            ("unused", map(vec![("x", Value::Text("override".into()))])),
+        ]))
+        .into_boxed_slice(),
+    );
+    let parent: &'static Compiled<BTreeMap<String, Value>> = Box::leak(Box::new(
+        Compiled::with_context(parent_bytes, None, Some(pool)),
+    ));
+    let child: &'static Compiled<BTreeMap<String, Value>> = Box::leak(Box::new(
+        Compiled::with_context(child_bytes, Some(parent), Some(pool)),
+    ));
+
+    // resolve_unexpanded must succeed even though `unused` points to invalid CBOR pool entry 1.
+    let unexpanded = child.resolve_unexpanded().unwrap();
+    let Value::Map(entries) = unexpanded else {
+        panic!("expected map");
+    };
+    let mut gregory = None;
+    let mut unused = None;
+    for (k, v) in entries {
+        match k.as_text() {
+            Some("gregory") => gregory = Some(v),
+            Some("unused") => unused = Some(v),
+            _ => {}
+        }
+    }
+    assert!(unused.is_some());
+    let gregory = gregory.unwrap();
+    assert!(pool.resolve_one(&gregory).unwrap().is_some());
+    let expanded: BTreeMap<String, String> = expand_and_deserialize(gregory, child.pool()).unwrap();
+    assert_eq!(expanded.get("a").map(String::as_str), Some("parent_a"));
+    assert_eq!(expanded.get("b").map(String::as_str), Some("child_b"));
+    assert!(!expanded.contains_key("c"));
+}

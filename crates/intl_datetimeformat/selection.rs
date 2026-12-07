@@ -205,7 +205,6 @@ impl Snapshot {
         mut components: Components,
     ) -> Result<Self, Error> {
         let calendar = locale.calendar(&resolution.calendar)?;
-        calendar.format_summaries()?;
         let hour12 = components.hour12.take();
         Ok(Self {
             locale,
