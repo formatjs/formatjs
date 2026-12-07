@@ -14,6 +14,20 @@ struct RegistryInner {
 }
 
 impl RegistryInner {
+    #[cfg(feature = "compiled_data")]
+    fn clone_from_shared(shared: &Self) -> Self {
+        let mut available = formatjs_intl_locale::matcher::AvailableLocales::default();
+        for tag in shared.available.as_slice() {
+            available.push_service_locale(tag.clone());
+        }
+        Self {
+            data: shared.data.clone(),
+            explicit: shared.explicit.clone(),
+            available,
+            default: shared.default.clone(),
+        }
+    }
+
     fn insert(&mut self, tag: String, data: Data<LocaleData>, replace: bool) {
         if !self.data.contains_key(&tag) {
             self.available.push_service_locale(tag.clone());
@@ -66,6 +80,16 @@ impl RegistryInner {
     }
 }
 
+#[cfg(feature = "compiled_data")]
+fn shared_compiled() -> &'static RegistryInner {
+    static COMPILED: OnceLock<RegistryInner> = OnceLock::new();
+    COMPILED.get_or_init(|| {
+        let mut registry = Registry::default();
+        crate::compiled_data::initialize(&mut registry);
+        registry.inner.into_inner().expect("registry inner")
+    })
+}
+
 // ECMA-402 §16.2.3: registered locales provide formatting data and the nu key.
 // https://tc39.es/ecma402/#sec-intl.numberformat-internal-slots
 pub struct Registry {
@@ -97,19 +121,28 @@ impl Registry {
     }
 
     fn inner(&self) -> &RegistryInner {
-        self.inner.get_or_init(|| {
-            #[cfg(feature = "compiled_data")]
-            if self.compiled {
-                let mut registry = Self::default();
-                crate::compiled_data::initialize(&mut registry);
-                return registry.inner.into_inner().expect("registry inner");
-            }
-            RegistryInner::default()
-        })
+        if let Some(inner) = self.inner.get() {
+            return inner;
+        }
+        #[cfg(feature = "compiled_data")]
+        if self.compiled {
+            return shared_compiled();
+        }
+        self.inner.get_or_init(RegistryInner::default)
     }
 
     fn inner_mut(&mut self) -> &mut RegistryInner {
-        let _ = self.inner();
+        if self.inner.get().is_none() {
+            #[cfg(feature = "compiled_data")]
+            let initial = if self.compiled {
+                RegistryInner::clone_from_shared(shared_compiled())
+            } else {
+                RegistryInner::default()
+            };
+            #[cfg(not(feature = "compiled_data"))]
+            let initial = RegistryInner::default();
+            let _ = self.inner.set(initial);
+        }
         self.inner.get_mut().expect("registry inner")
     }
 
