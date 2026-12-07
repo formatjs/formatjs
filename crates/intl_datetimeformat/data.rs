@@ -181,7 +181,7 @@ impl RawCalendar {
                 date_time_format_at_time: self.date_time_format_at_time,
                 interval_formats: self.interval_formats,
                 interval_format_templates: self.interval_format_templates,
-                expanded: OnceLock::new(),
+                template_index: OnceLock::new(),
             },
             formats: OnceLock::new(),
             format_summaries: OnceLock::new(),
@@ -373,29 +373,40 @@ impl CalendarLocale {
 }
 
 struct LazyTimeZoneNames {
-    raw: Mutex<Option<formatjs_intl_data::Value>>,
-    pool: Option<&'static formatjs_intl_data::Pool>,
+    compiled: &'static formatjs_intl_data::Compiled<RawLocale>,
     loaded: OnceLock<BTreeMap<String, TimeZoneNames>>,
 }
 impl LazyTimeZoneNames {
-    fn new(
-        raw: formatjs_intl_data::Value,
-        pool: Option<&'static formatjs_intl_data::Pool>,
-    ) -> Self {
+    fn new(compiled: &'static formatjs_intl_data::Compiled<RawLocale>) -> Self {
         Self {
-            raw: Mutex::new(Some(raw)),
-            pool,
+            compiled,
             loaded: OnceLock::new(),
         }
     }
     fn get(&self, id: &str) -> Option<&TimeZoneNames> {
         self.loaded
             .get_or_init(|| {
-                let raw = self.raw.lock().ok().and_then(|mut guard| guard.take());
-                raw.and_then(|value| {
-                    formatjs_intl_data::expand_and_deserialize(value, self.pool).ok()
-                })
-                .unwrap_or_default()
+                let pool = self.compiled.pool();
+                let Ok(root) = self.compiled.resolve_unexpanded() else {
+                    return BTreeMap::new();
+                };
+                let Ok(formatjs_intl_data::Value::Map(mut root_entries)) =
+                    resolve_one_level(root, pool)
+                else {
+                    return BTreeMap::new();
+                };
+                let Some(data_val) = take_map_entry(&mut root_entries, "data") else {
+                    return BTreeMap::new();
+                };
+                let Ok(formatjs_intl_data::Value::Map(mut data_entries)) =
+                    resolve_one_level(data_val, pool)
+                else {
+                    return BTreeMap::new();
+                };
+                let Some(tz_val) = take_map_entry(&mut data_entries, "timeZoneName") else {
+                    return BTreeMap::new();
+                };
+                formatjs_intl_data::expand_and_deserialize(tz_val, pool).unwrap_or_default()
             })
             .get(id)
     }
@@ -409,60 +420,96 @@ impl fmt::Debug for LazyTimeZoneNames {
 }
 
 struct LazyCalendar {
-    raw_calendar_data: Mutex<Option<formatjs_intl_data::Value>>,
-    raw_formats: Mutex<Option<formatjs_intl_data::Value>>,
-    fallback_gregory: Option<Arc<RawCalendar>>,
+    compiled: &'static formatjs_intl_data::Compiled<RawLocale>,
+    name: String,
+    has_own_formats: bool,
     formats_from: Option<Arc<CalendarLocale>>,
-    pool: Option<&'static formatjs_intl_data::Pool>,
     loaded: OnceLock<Result<Arc<CalendarLocale>, Error>>,
 }
 impl LazyCalendar {
     fn new(
-        raw_calendar_data: Option<formatjs_intl_data::Value>,
-        raw_formats: Option<formatjs_intl_data::Value>,
-        fallback_gregory: Option<Arc<RawCalendar>>,
+        compiled: &'static formatjs_intl_data::Compiled<RawLocale>,
+        name: String,
+        has_own_formats: bool,
         formats_from: Option<Arc<CalendarLocale>>,
-        pool: Option<&'static formatjs_intl_data::Pool>,
     ) -> Self {
         Self {
-            raw_calendar_data: Mutex::new(raw_calendar_data),
-            raw_formats: Mutex::new(raw_formats),
-            fallback_gregory,
+            compiled,
+            name,
+            has_own_formats,
             formats_from,
-            pool,
             loaded: OnceLock::new(),
         }
     }
     fn get(&self) -> Result<Arc<CalendarLocale>, Error> {
         self.loaded
             .get_or_init(|| {
-                let raw_cal: RawCalendar = if let Some(val) = self
-                    .raw_calendar_data
-                    .lock()
-                    .ok()
-                    .and_then(|mut guard| guard.take())
-                {
-                    formatjs_intl_data::expand_and_deserialize(val, self.pool)
-                        .map_err(|_| Error::InvalidLocaleData)?
-                } else if let Some(gregory) = &self.fallback_gregory {
-                    (**gregory).clone()
-                } else {
+                let pool = self.compiled.pool();
+                let root = resolve_one_level(
+                    self.compiled
+                        .resolve_unexpanded()
+                        .map_err(|_| Error::InvalidLocaleData)?,
+                    pool,
+                )?;
+                let formatjs_intl_data::Value::Map(mut root_entries) = root else {
                     return Err(Error::InvalidLocaleData);
                 };
-                let formats: RawPatterns = if let Some(val) = self
-                    .raw_formats
-                    .lock()
-                    .ok()
-                    .and_then(|mut guard| guard.take())
-                {
-                    formatjs_intl_data::expand_and_deserialize(val, self.pool)
-                        .map_err(|_| Error::InvalidLocaleData)?
+                let data_val =
+                    take_map_entry(&mut root_entries, "data").ok_or(Error::InvalidLocaleData)?;
+                let formatjs_intl_data::Value::Map(mut data_entries) =
+                    resolve_one_level(data_val, pool)?
+                else {
+                    return Err(Error::InvalidLocaleData);
+                };
+
+                let formats: RawPatterns = if self.has_own_formats {
+                    let formats_val = take_map_entry(&mut data_entries, "formats")
+                        .ok_or(Error::InvalidLocaleData)?;
+                    let formatjs_intl_data::Value::Map(mut fmt_entries) =
+                        resolve_one_level(formats_val, pool)?
+                    else {
+                        return Err(Error::InvalidLocaleData);
+                    };
+                    if let Some(val) = take_map_entry(&mut fmt_entries, &self.name) {
+                        formatjs_intl_data::expand_and_deserialize(val, pool)
+                            .map_err(|_| Error::InvalidLocaleData)?
+                    } else {
+                        RawPatterns::default()
+                    }
                 } else {
                     RawPatterns::default()
                 };
+
+                let cal_val =
+                    if let Some(cal_data_val) = take_map_entry(&mut data_entries, "calendarData") {
+                        let formatjs_intl_data::Value::Map(mut cal_entries) =
+                            resolve_one_level(cal_data_val, pool)?
+                        else {
+                            return Err(Error::InvalidLocaleData);
+                        };
+                        take_map_entry(&mut cal_entries, &self.name)
+                    } else {
+                        None
+                    };
+
+                let raw_cal: RawCalendar = if let Some(val) = cal_val {
+                    formatjs_intl_data::expand_and_deserialize(val, pool)
+                        .map_err(|_| Error::InvalidLocaleData)?
+                } else {
+                    // Remove unused heavy fields before deserializing top-level gregory fallback.
+                    let _ = take_map_entry(&mut data_entries, "timeZoneName");
+                    let _ = take_map_entry(&mut data_entries, "formats");
+                    let _ = take_map_entry(&mut data_entries, "calendarData");
+                    formatjs_intl_data::expand_and_deserialize(
+                        formatjs_intl_data::Value::Map(data_entries),
+                        pool,
+                    )
+                    .map_err(|_| Error::InvalidLocaleData)?
+                };
+
                 let mut calendar = raw_cal.with_formats(formats);
                 calendar.formats_from = self.formats_from.clone();
-                calendar.styles()?;
+                calendar.styles_single()?;
                 Ok(Arc::new(calendar))
             })
             .clone()
@@ -506,22 +553,16 @@ fn take_map_entry(
     Some(entries.swap_remove(pos).1)
 }
 
-fn split_calendar_map(
+fn split_calendar_names(
     map_value: formatjs_intl_data::Value,
     pool: Option<&'static formatjs_intl_data::Pool>,
-) -> Result<
-    (
-        Option<formatjs_intl_data::Value>,
-        BTreeMap<String, formatjs_intl_data::Value>,
-    ),
-    Error,
-> {
+) -> Result<(Option<formatjs_intl_data::Value>, Vec<String>), Error> {
     let resolved = resolve_one_level(map_value, pool)?;
     let formatjs_intl_data::Value::Map(entries) = resolved else {
         return Err(Error::InvalidLocaleData);
     };
     let mut gregory_only = Vec::new();
-    let mut lazy = BTreeMap::new();
+    let mut lazy = Vec::new();
     for (k, v) in entries {
         let formatjs_intl_data::Value::Text(name) = k else {
             return Err(Error::InvalidLocaleData);
@@ -529,7 +570,7 @@ fn split_calendar_map(
         if name == "gregory" {
             gregory_only.push((formatjs_intl_data::Value::Text(name), v));
         } else {
-            lazy.insert(name, v);
+            lazy.push(name);
         }
     }
     let retained =
@@ -577,28 +618,28 @@ impl LocaleData {
             return Err(Error::InvalidLocaleData);
         };
 
-        let raw_time_zone_name = take_map_entry(data_entries, "timeZoneName");
+        let has_time_zone_name = take_map_entry(data_entries, "timeZoneName").is_some();
 
         let formats_val =
             take_map_entry(data_entries, "formats").ok_or(Error::InvalidLocaleData)?;
-        let (gregory_formats_val, lazy_formats) = split_calendar_map(formats_val, pool)?;
+        let (gregory_formats_val, lazy_format_names) = split_calendar_names(formats_val, pool)?;
         data_entries.push((
             formatjs_intl_data::Value::Text("formats".into()),
             gregory_formats_val.unwrap_or_else(|| formatjs_intl_data::Value::Map(Vec::new())),
         ));
 
-        let lazy_calendar_data =
+        let has_iso8601_cal_data =
             if let Some(cal_data_val) = take_map_entry(data_entries, "calendarData") {
-                let (gregory_cal_data, lazy) = split_calendar_map(cal_data_val, pool)?;
+                let (gregory_cal_data, lazy_cal_names) = split_calendar_names(cal_data_val, pool)?;
                 if let Some(retained) = gregory_cal_data {
                     data_entries.push((
                         formatjs_intl_data::Value::Text("calendarData".into()),
                         retained,
                     ));
                 }
-                lazy
+                lazy_cal_names.iter().any(|name| name == "iso8601")
             } else {
-                BTreeMap::new()
+                false
             };
 
         root_entries[data_pos].1 = data_val;
@@ -607,19 +648,19 @@ impl LocaleData {
             .map_err(|_| Error::InvalidLocaleData)?;
         Self::from_raw_with_lazy(
             raw,
-            raw_time_zone_name,
-            lazy_formats,
-            lazy_calendar_data,
-            pool,
+            compiled,
+            has_time_zone_name,
+            lazy_format_names,
+            has_iso8601_cal_data,
         )
     }
 
     fn from_raw_with_lazy(
         raw: RawLocale,
-        raw_time_zone_name: Option<formatjs_intl_data::Value>,
-        lazy_formats: BTreeMap<String, formatjs_intl_data::Value>,
-        mut lazy_calendar_data: BTreeMap<String, formatjs_intl_data::Value>,
-        pool: Option<&'static formatjs_intl_data::Pool>,
+        compiled: &'static formatjs_intl_data::Compiled<RawLocale>,
+        has_time_zone_name: bool,
+        lazy_format_names: Vec<String>,
+        has_iso8601_cal_data: bool,
     ) -> Result<Self, Error> {
         let RawLocale {
             locale,
@@ -633,13 +674,6 @@ impl LocaleData {
                 .with_formats(RawPatterns::default())
                 .styles_single()?;
         }
-        let needs_gregory_fallback = lazy_formats
-            .keys()
-            .any(|cal| !lazy_calendar_data.contains_key(cal))
-            || (!lazy_formats.contains_key("iso8601")
-                && gregory_override
-                && !lazy_calendar_data.contains_key("iso8601"));
-        let fallback_gregory = needs_gregory_fallback.then(|| Arc::new(data.gregory.clone()));
 
         let gregory_formats = data
             .formats
@@ -656,39 +690,22 @@ impl LocaleData {
         let mut calendars = BTreeMap::new();
         calendars.insert("gregory".into(), CalendarEntry::Ready(gregory.clone()));
 
-        for (calendar, formats_val) in lazy_formats {
-            let cal_val = lazy_calendar_data.remove(&calendar);
-            let fallback = cal_val
-                .is_none()
-                .then(|| fallback_gregory.clone())
-                .flatten();
+        for calendar in lazy_format_names {
             calendars.insert(
-                calendar,
-                CalendarEntry::Lazy(LazyCalendar::new(
-                    cal_val,
-                    Some(formats_val),
-                    fallback,
-                    None,
-                    pool,
-                )),
+                calendar.clone(),
+                CalendarEntry::Lazy(LazyCalendar::new(compiled, calendar, true, None)),
             );
         }
 
         if !calendars.contains_key("iso8601") {
-            if gregory_override || lazy_calendar_data.contains_key("iso8601") {
-                let cal_val = lazy_calendar_data.remove("iso8601");
-                let fallback = cal_val
-                    .is_none()
-                    .then(|| fallback_gregory.clone())
-                    .flatten();
+            if gregory_override || has_iso8601_cal_data {
                 calendars.insert(
                     "iso8601".into(),
                     CalendarEntry::Lazy(LazyCalendar::new(
-                        cal_val,
-                        None,
-                        fallback,
+                        compiled,
+                        "iso8601".into(),
+                        false,
                         Some(gregory),
-                        pool,
                     )),
                 );
             } else {
@@ -709,7 +726,7 @@ impl LocaleData {
         Ok(Self {
             locale,
             metadata,
-            lazy_time_zone_names: raw_time_zone_name.map(|val| LazyTimeZoneNames::new(val, pool)),
+            lazy_time_zone_names: has_time_zone_name.then(|| LazyTimeZoneNames::new(compiled)),
             number: number.map(|number| number.0),
             calendars,
         })
@@ -800,7 +817,7 @@ impl LocaleData {
     pub fn calendar(&self, calendar: &str) -> Result<Arc<CalendarLocale>, Error> {
         match self.calendars.get(calendar).ok_or(Error::MissingCalendar)? {
             CalendarEntry::Ready(calendar) => {
-                calendar.styles()?;
+                calendar.styles_single()?;
                 Ok(calendar.clone())
             }
             CalendarEntry::Lazy(lazy) => lazy.get(),
