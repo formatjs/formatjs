@@ -1,6 +1,7 @@
 pub use ciborium::value::Value;
 use serde::de::DeserializeOwned;
 use std::{
+    cell::RefCell,
     collections::{BTreeMap, HashMap},
     marker::PhantomData,
     sync::{Arc, OnceLock},
@@ -48,6 +49,8 @@ enum PoolStorage {
         data: &'static [u8],
         chunk_offsets: &'static [u32],
         entry_meta: &'static [u64],
+        locale_base: u32,
+        locale_parents: &'static [u32],
     },
 }
 
@@ -70,12 +73,46 @@ impl Pool {
                 data,
                 chunk_offsets,
                 entry_meta,
+                locale_base: 0,
+                locale_parents: &[],
             },
         }
     }
-    fn with_entry_bytes<R>(
+    pub const fn new_chunked_with_locales(
+        data: &'static [u8],
+        chunk_offsets: &'static [u32],
+        entry_meta: &'static [u64],
+        locale_base: u32,
+        locale_parents: &'static [u32],
+    ) -> Self {
+        Self {
+            storage: PoolStorage::Chunked {
+                data,
+                chunk_offsets,
+                entry_meta,
+                locale_base,
+                locale_parents,
+            },
+        }
+    }
+    fn locale_parent(&self, entry: u32) -> Option<u32> {
+        match self.storage {
+            PoolStorage::Chunked {
+                locale_base,
+                locale_parents,
+                ..
+            } => {
+                let idx = entry.checked_sub(locale_base)? as usize;
+                let parent = *locale_parents.get(idx)?;
+                (parent != u32::MAX).then_some(parent)
+            }
+            PoolStorage::Flat { .. } => None,
+        }
+    }
+    fn with_entry_bytes_cached<R>(
         &self,
         index: usize,
+        cache: &mut Option<(usize, Vec<u8>)>,
         f: impl FnOnce(&[u8]) -> Result<R, String>,
     ) -> Result<R, String> {
         match self.storage {
@@ -97,6 +134,7 @@ impl Pool {
                 data,
                 chunk_offsets,
                 entry_meta,
+                ..
             } => {
                 let meta = *entry_meta
                     .get(index)
@@ -107,6 +145,14 @@ impl Pool {
                 let end = start
                     .checked_add(len)
                     .ok_or_else(|| format!("Compiled pool entry overflow {index}"))?;
+                if let Some((cached_id, inflated)) = cache.as_ref()
+                    && *cached_id == chunk_id
+                {
+                    let slice = inflated.get(start..end).ok_or_else(|| {
+                        format!("Invalid inflated pool entry slice {start}..{end}")
+                    })?;
+                    return f(slice);
+                }
                 let chunk_start = *chunk_offsets
                     .get(chunk_id)
                     .ok_or_else(|| format!("Invalid compiled pool chunk {chunk_id}"))?
@@ -136,7 +182,9 @@ impl Pool {
                         let slice = inflated.get(start..end).ok_or_else(|| {
                             format!("Invalid inflated pool entry slice {start}..{end}")
                         })?;
-                        f(slice)
+                        let result = f(slice);
+                        *cache = Some((chunk_id, inflated));
+                        result
                     }
                     _ => Err(format!("Invalid compiled pool chunk flag {flag}")),
                 }
@@ -146,7 +194,7 @@ impl Pool {
     /// If `value` is a `TAG_POOL_REF` or deferred merge layer, decode its direct
     /// CBOR entry without expanding nested pool references inside it.
     pub fn resolve_one(&self, value: &Value) -> Result<Option<Value>, String> {
-        let source = PoolSource::Static(self);
+        let source = PoolSource::static_pool(self);
         match value {
             Value::Tag(TAG_POOL_REF, inner) => {
                 let decoded = resolve_pool_entry(inner, Some(&source))?;
@@ -166,7 +214,7 @@ impl Pool {
         path: &[&str],
         filter: &mut dyn FnMut(&[&str]) -> KeyAction,
     ) -> Result<Option<Value>, String> {
-        let source = PoolSource::Static(self);
+        let source = PoolSource::static_pool(self);
         let mut owned_path: Vec<String> = path.iter().map(|s| (*s).to_owned()).collect();
         match value {
             Value::Tag(TAG_POOL_REF, inner) => {
@@ -189,17 +237,29 @@ impl Pool {
 }
 
 enum PoolSource<'a> {
-    Static(&'a Pool),
+    Static {
+        pool: &'a Pool,
+        cache: RefCell<Option<(usize, Vec<u8>)>>,
+    },
     Slices(&'a [&'a [u8]]),
 }
 impl<'a> PoolSource<'a> {
+    fn static_pool(pool: &'a Pool) -> Self {
+        Self::Static {
+            pool,
+            cache: RefCell::new(None),
+        }
+    }
     fn with_entry_bytes<R>(
         &self,
         index: usize,
         f: impl FnOnce(&[u8]) -> Result<R, String>,
     ) -> Result<R, String> {
         match self {
-            Self::Static(pool) => pool.with_entry_bytes(index, f),
+            Self::Static { pool, cache } => {
+                let mut guard = cache.borrow_mut();
+                pool.with_entry_bytes_cached(index, &mut guard, f)
+            }
             Self::Slices(entries) => {
                 let slice = entries
                     .get(index)
@@ -211,8 +271,59 @@ impl<'a> PoolSource<'a> {
     }
 }
 
+#[derive(Clone, Copy)]
+enum CompiledSource {
+    Slice(&'static [u8]),
+    PoolEntry(u32),
+}
+
+fn resolve_pool_locale(
+    pool: &'static Pool,
+    entry: u32,
+    depth: usize,
+    cache: &mut Option<(usize, Vec<u8>)>,
+) -> Result<Value, String> {
+    if depth > MAX_POOL_DEPTH {
+        return Err("Compiled locale parent chain too deep".into());
+    }
+    let patch = pool.with_entry_bytes_cached(entry as usize, cache, decode_value)?;
+    match pool.locale_parent(entry) {
+        Some(parent) => {
+            let mut base = resolve_pool_locale(pool, parent, depth + 1, cache)?;
+            merge_value(&mut base, patch);
+            Ok(base)
+        }
+        None => Ok(patch),
+    }
+}
+
+fn resolve_pool_locale_filtered(
+    pool: &'static Pool,
+    entry: u32,
+    depth: usize,
+    path: &mut Vec<String>,
+    filter: &mut dyn FnMut(&[&str]) -> KeyAction,
+    cache: &mut Option<(usize, Vec<u8>)>,
+) -> Result<Value, String> {
+    if depth > MAX_POOL_DEPTH {
+        return Err("Compiled locale parent chain too deep".into());
+    }
+    let patch = pool.with_entry_bytes_cached(entry as usize, cache, |bytes| {
+        decode_filtered_value(bytes, path, filter)
+    })?;
+    match pool.locale_parent(entry) {
+        Some(parent) => {
+            let mut base =
+                resolve_pool_locale_filtered(pool, parent, depth + 1, path, filter, cache)?;
+            merge_value(&mut base, patch);
+            Ok(base)
+        }
+        None => Ok(patch),
+    }
+}
+
 pub struct Compiled<T: 'static> {
-    bytes: &'static [u8],
+    source: CompiledSource,
     parent: Option<&'static Compiled<T>>,
     pool: Option<&'static Pool>,
     marker: PhantomData<fn() -> T>,
@@ -220,7 +331,7 @@ pub struct Compiled<T: 'static> {
 impl<T: DeserializeOwned + 'static> Compiled<T> {
     pub const fn new(bytes: &'static [u8]) -> Self {
         Self {
-            bytes,
+            source: CompiledSource::Slice(bytes),
             parent: None,
             pool: None,
             marker: PhantomData,
@@ -232,9 +343,17 @@ impl<T: DeserializeOwned + 'static> Compiled<T> {
         pool: Option<&'static Pool>,
     ) -> Self {
         Self {
-            bytes,
+            source: CompiledSource::Slice(bytes),
             parent,
             pool,
+            marker: PhantomData,
+        }
+    }
+    pub const fn from_pool(entry: u32, pool: &'static Pool) -> Self {
+        Self {
+            source: CompiledSource::PoolEntry(entry),
+            parent: None,
+            pool: Some(pool),
             marker: PhantomData,
         }
     }
@@ -242,14 +361,25 @@ impl<T: DeserializeOwned + 'static> Compiled<T> {
         self.pool
     }
     fn resolve_raw(&self) -> Result<Value, String> {
-        let patch = decode_value(self.bytes)?;
-        match self.parent {
-            Some(parent) => {
-                let mut base = parent.resolve_raw()?;
-                merge_value(&mut base, patch);
-                Ok(base)
+        match self.source {
+            CompiledSource::Slice(bytes) => {
+                let patch = decode_value(bytes)?;
+                match self.parent {
+                    Some(parent) => {
+                        let mut base = parent.resolve_raw()?;
+                        merge_value(&mut base, patch);
+                        Ok(base)
+                    }
+                    None => Ok(patch),
+                }
             }
-            None => Ok(patch),
+            CompiledSource::PoolEntry(entry) => {
+                let pool = self
+                    .pool
+                    .ok_or_else(|| "Missing pool for compiled locale entry".to_owned())?;
+                let mut cache = None;
+                resolve_pool_locale(pool, entry, 0, &mut cache)
+            }
         }
     }
     /// Resolve the parent chain into a CBOR `Value` without expanding pool references
@@ -272,20 +402,28 @@ impl<T: DeserializeOwned + 'static> Compiled<T> {
         path: &mut Vec<String>,
         filter: &mut dyn FnMut(&[&str]) -> KeyAction,
     ) -> Result<Value, String> {
-        let patch = decode_filtered_value(self.bytes, path, filter)?;
-        match self.parent {
-            Some(parent) => {
-                let mut base = parent.resolve_raw_filtered(path, filter)?;
-                merge_value(&mut base, patch);
-                Ok(base)
+        match self.source {
+            CompiledSource::Slice(bytes) => {
+                let patch = decode_filtered_value(bytes, path, filter)?;
+                match self.parent {
+                    Some(parent) => {
+                        let mut base = parent.resolve_raw_filtered(path, filter)?;
+                        merge_value(&mut base, patch);
+                        Ok(base)
+                    }
+                    None => Ok(patch),
+                }
             }
-            None => Ok(patch),
+            CompiledSource::PoolEntry(entry) => {
+                let pool = self
+                    .pool
+                    .ok_or_else(|| "Missing pool for compiled locale entry".to_owned())?;
+                let mut cache = None;
+                resolve_pool_locale_filtered(pool, entry, 0, path, filter, &mut cache)
+            }
         }
     }
     pub fn decode_owned(&self) -> Result<T, String> {
-        if self.parent.is_none() && self.pool.is_none() {
-            return decode(self.bytes);
-        }
         let value = self.resolve_unexpanded()?;
         expand_and_deserialize(value, self.pool)
     }
@@ -299,7 +437,7 @@ pub fn expand_and_deserialize<T: DeserializeOwned>(
     pool: Option<&'static Pool>,
 ) -> Result<T, String> {
     if let Some(pool) = pool {
-        let source = PoolSource::Static(pool);
+        let source = PoolSource::static_pool(pool);
         expand_pool(&mut value, Some(&source), 0)?;
     }
     value.deserialized().map_err(|error| error.to_string())
@@ -307,7 +445,7 @@ pub fn expand_and_deserialize<T: DeserializeOwned>(
 
 pub fn expand_pool_value(value: &mut Value, pool: Option<&'static Pool>) -> Result<(), String> {
     if let Some(pool) = pool {
-        let source = PoolSource::Static(pool);
+        let source = PoolSource::static_pool(pool);
         expand_pool(value, Some(&source), 0)?;
     }
     Ok(())
@@ -320,7 +458,7 @@ pub fn expand_pool_value_filtered(
     filter: &mut dyn FnMut(&[&str]) -> KeyAction,
 ) -> Result<(), String> {
     if let Some(pool) = pool {
-        let source = PoolSource::Static(pool);
+        let source = PoolSource::static_pool(pool);
         let mut owned_path: Vec<String> = path.iter().map(|s| (*s).to_owned()).collect();
         expand_pool_filtered(value, Some(&source), 0, &mut owned_path, filter)?;
     }
