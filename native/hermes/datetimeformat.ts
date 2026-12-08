@@ -130,7 +130,6 @@
     create = Object.create,
     define = Object.defineProperty,
     getPrototypeOf = Object.getPrototypeOf,
-    setPrototypeOf = Object.setPrototypeOf,
     descriptor = Object.getOwnPropertyDescriptor,
     assign = Object.assign,
     object = Object,
@@ -213,11 +212,23 @@
       for (let index = 0; index < queue.length; index++) queue[index]()
     }
   }
+  const DEFAULT_HANDLE_CACHE_LIMIT = 32
+  let defaultNoArgHandle: object | undefined
+  let defaultHandleCache: Record<string, object> = create(null)
+  let defaultHandleCacheSize = 0
+  const CTOR_HANDLE_CACHE_LIMIT = 64
+  let ctorHandleCache: Record<string, object> = create(null)
+  let ctorHandleCacheSize = 0
   let cacheEpoch = 0
   function invalidateCache(): void {
     cacheEpoch++
     localeDateCache.clear()
     validZones.clear()
+    defaultNoArgHandle = undefined
+    defaultHandleCache = create(null)
+    defaultHandleCacheSize = 0
+    ctorHandleCache = create(null)
+    ctorHandleCacheSize = 0
   }
   function rememberValidZone(zone: string): void {
     if (validZones.size < VALID_ZONE_CACHE_LIMIT) validZones.add(zone)
@@ -240,7 +251,21 @@
     handle: object
     callbacks: object
     bound: ((value?: unknown) => string) | undefined
+    resolved?: () => object
   }
+  const resolvedCache = new WeakMap<object, () => object>()
+  const resolvedGetDesc = create(null)
+  resolvedGetDesc.value = getSlot
+  resolvedGetDesc.writable = false
+  resolvedGetDesc.enumerable = false
+  resolvedGetDesc.configurable = false
+  define(resolvedCache, 'get', resolvedGetDesc)
+  const resolvedSetDesc = create(null)
+  resolvedSetDesc.value = setSlot
+  resolvedSetDesc.writable = false
+  resolvedSetDesc.enumerable = false
+  resolvedSetDesc.configurable = false
+  define(resolvedCache, 'set', resolvedSetDesc)
   const slots = new WeakMap<object, Slot>()
   const slotGetDesc = create(null)
   slotGetDesc.value = getSlot
@@ -611,22 +636,6 @@
       )
     )
   }
-  function formatRangeDirect(
-    receiver: unknown,
-    first: unknown,
-    second: unknown
-  ): string {
-    const state = slot(receiver)
-    if (first === undefined || second === undefined)
-      throw new BadReceiver('startDate/endDate cannot be undefined')
-    if (isTemporalCandidate(first) || isTemporalCandidate(second))
-      return range(receiver, first, second, 'range')
-    const firstMs = +(first as any),
-      secondMs = +(second as any)
-    const result = nativeFormatRangeNumbers(state.handle, firstMs, secondMs)
-    if (typeof result === 'number') checked(result)
-    return result as string
-  }
   function formatRangeToPartsDirect(
     receiver: unknown,
     first: unknown,
@@ -893,10 +902,42 @@
     }
     if (optionsInput === undefined && temporal === undefined) {
       ensureHostTimeZone()
-      const model = handle(
-        nativeCreateDefault(localeArg, dateLocaleCode(dateLocale))
-      )
-      resolvedOnce = true
+      let model: object
+      if (localeArg === undefined && dateLocale === undefined) {
+        if (defaultNoArgHandle !== undefined && cacheEpoch === startEpoch) {
+          model = defaultNoArgHandle
+        } else {
+          model = handle(nativeCreateDefault(undefined, 0))
+          resolvedOnce = true
+          if (cacheEpoch === startEpoch) defaultNoArgHandle = model
+        }
+      } else if (
+        (localeArg === undefined || typeof localeArg === 'string') &&
+        cacheEpoch === startEpoch
+      ) {
+        const dlCode = dateLocaleCode(dateLocale)
+        const key = (localeArg ?? '') + '\0' + dlCode
+        const cached = defaultHandleCache[key]
+        if (cached !== undefined) {
+          model = cached
+        } else {
+          model = handle(nativeCreateDefault(localeArg, dlCode))
+          resolvedOnce = true
+          if (cacheEpoch === startEpoch) {
+            if (defaultHandleCacheSize >= DEFAULT_HANDLE_CACHE_LIMIT) {
+              defaultHandleCache = create(null)
+              defaultHandleCacheSize = 0
+            }
+            defaultHandleCache[key] = model
+            defaultHandleCacheSize++
+          }
+        }
+      } else {
+        model = handle(
+          nativeCreateDefault(localeArg, dateLocaleCode(dateLocale))
+        )
+        resolvedOnce = true
+      }
       const state: Slot = {handle: model, callbacks, bound: undefined}
       slots.set(receiver, state)
       return receiver
@@ -1056,18 +1097,66 @@
             (dateLocaleCode(dateLocale) << 16)
           const resolvePacked =
             localeMatcher | (hour12Code << 2) | (hourCycle << 4)
-          const model = handle(
-            nativeCreateTypedFull(
-              localeArg,
-              resolvePacked,
-              calendar,
-              numberingSystem,
-              zoneStr,
-              compLo,
-              compHi,
+          let model: object
+          if (
+            (localeArg === undefined || typeof localeArg === 'string') &&
+            cacheEpoch === startEpoch
+          ) {
+            const key =
+              (localeArg ?? '') +
+              '\0' +
+              resolvePacked +
+              ',' +
+              (calendar ?? '') +
+              ',' +
+              (numberingSystem ?? '') +
+              '\0' +
+              (zoneStr === undefined ? '\x01' : zoneStr) +
+              '\0' +
+              compLo +
+              ',' +
+              compHi +
+              ',' +
               createPacked
+            const cached = ctorHandleCache[key]
+            if (cached !== undefined) {
+              model = cached
+            } else {
+              model = handle(
+                nativeCreateTypedFull(
+                  localeArg,
+                  resolvePacked,
+                  calendar,
+                  numberingSystem,
+                  zoneStr,
+                  compLo,
+                  compHi,
+                  createPacked
+                )
+              )
+              if (cacheEpoch === startEpoch) {
+                if (ctorHandleCacheSize >= CTOR_HANDLE_CACHE_LIMIT) {
+                  ctorHandleCache = create(null)
+                  ctorHandleCacheSize = 0
+                }
+                ctorHandleCache[key] = model
+                ctorHandleCacheSize++
+              }
+            }
+          } else {
+            model = handle(
+              nativeCreateTypedFull(
+                localeArg,
+                resolvePacked,
+                calendar,
+                numberingSystem,
+                zoneStr,
+                compLo,
+                compHi,
+                createPacked
+              )
             )
-          )
+          }
           const state: Slot = {handle: model, callbacks, bound: undefined}
           slots.set(receiver, state)
           return receiver
@@ -1380,7 +1469,7 @@
     'shortGeneric',
   ] as const
   const RESOLVED_STYLE = [undefined, 'full', 'long', 'medium', 'short'] as const
-  function buildResolved(
+  function buildResolvedFactory(
     locale: string,
     calendar: string,
     numberingSystem: string,
@@ -1400,7 +1489,7 @@
     timeZoneName: number,
     dateStyle: number,
     timeStyle: number
-  ): object {
+  ): () => object {
     if (
       dateStyle === 0 &&
       timeStyle === 0 &&
@@ -1418,71 +1507,131 @@
       fractionalSecondDigits === 0 &&
       timeZoneName === 0
     ) {
-      return {
+      const y = RESOLVED_NUMERIC_WIDTH[year]
+      const m = RESOLVED_MONTH_WIDTH[month]
+      const d = RESOLVED_NUMERIC_WIDTH[day]
+      return () => ({
         locale,
         calendar,
         numberingSystem,
         timeZone,
-        year: RESOLVED_NUMERIC_WIDTH[year],
-        month: RESOLVED_MONTH_WIDTH[month],
-        day: RESOLVED_NUMERIC_WIDTH[day],
-      }
+        year: y,
+        month: m,
+        day: d,
+      })
     }
     if (dateStyle > 0 && timeStyle === 0 && hourCycle === 0 && hour12 === 0) {
-      return {
+      const ds = RESOLVED_STYLE[dateStyle]
+      return () => ({
         locale,
         calendar,
         numberingSystem,
         timeZone,
-        dateStyle: RESOLVED_STYLE[dateStyle],
-      }
+        dateStyle: ds,
+      })
     }
     if (dateStyle > 0 && timeStyle > 0 && hourCycle > 0 && hour12 > 0) {
-      return {
+      const hc = RESOLVED_HOUR_CYCLE[hourCycle]
+      const h12 = hour12 === 2
+      const ds = RESOLVED_STYLE[dateStyle]
+      const ts = RESOLVED_STYLE[timeStyle]
+      return () => ({
         locale,
         calendar,
         numberingSystem,
         timeZone,
-        hourCycle: RESOLVED_HOUR_CYCLE[hourCycle],
-        hour12: hour12 === 2,
-        dateStyle: RESOLVED_STYLE[dateStyle],
-        timeStyle: RESOLVED_STYLE[timeStyle],
-      }
+        hourCycle: hc,
+        hour12: h12,
+        dateStyle: ds,
+        timeStyle: ts,
+      })
     }
-    // Use a null-prototype object while assigning so Object.prototype setters
-    // cannot fire, then attach Object.prototype once at the end.
-    const result: Record<string, unknown> = create(null)
-    result.locale = locale
-    result.calendar = calendar
-    result.numberingSystem = numberingSystem
-    result.timeZone = timeZone
-    if (hourCycle > 0) result.hourCycle = RESOLVED_HOUR_CYCLE[hourCycle]
-    if (hour12 > 0) result.hour12 = hour12 === 2
-    if (weekday > 0) result.weekday = RESOLVED_TEXT_WIDTH[weekday]
-    if (era > 0) result.era = RESOLVED_TEXT_WIDTH[era]
-    if (year > 0) result.year = RESOLVED_NUMERIC_WIDTH[year]
-    if (month > 0) result.month = RESOLVED_MONTH_WIDTH[month]
-    if (day > 0) result.day = RESOLVED_NUMERIC_WIDTH[day]
-    if (dayPeriod > 0) result.dayPeriod = RESOLVED_TEXT_WIDTH[dayPeriod]
-    if (hour > 0) result.hour = RESOLVED_NUMERIC_WIDTH[hour]
-    if (minute > 0) result.minute = RESOLVED_NUMERIC_WIDTH[minute]
-    if (second > 0) result.second = RESOLVED_NUMERIC_WIDTH[second]
+    if (
+      dateStyle === 0 &&
+      timeStyle === 0 &&
+      hourCycle > 0 &&
+      hour12 > 0 &&
+      weekday === 0 &&
+      era === 0 &&
+      year > 0 &&
+      month > 0 &&
+      day > 0 &&
+      dayPeriod === 0 &&
+      hour > 0 &&
+      minute > 0 &&
+      second > 0 &&
+      fractionalSecondDigits === 0 &&
+      timeZoneName === 0
+    ) {
+      const hc = RESOLVED_HOUR_CYCLE[hourCycle]
+      const h12 = hour12 === 2
+      const y = RESOLVED_NUMERIC_WIDTH[year]
+      const m = RESOLVED_MONTH_WIDTH[month]
+      const d = RESOLVED_NUMERIC_WIDTH[day]
+      const h = RESOLVED_NUMERIC_WIDTH[hour]
+      const min = RESOLVED_NUMERIC_WIDTH[minute]
+      const s = RESOLVED_NUMERIC_WIDTH[second]
+      return () => ({
+        locale,
+        calendar,
+        numberingSystem,
+        timeZone,
+        hourCycle: hc,
+        hour12: h12,
+        year: y,
+        month: m,
+        day: d,
+        hour: h,
+        minute: min,
+        second: s,
+      })
+    }
+    // Use a null-prototype template so Object.prototype setters cannot fire;
+    // object spread uses CopyDataProperties (CreateDataPropertyOrThrow) on a fresh object.
+    const template: Record<string, unknown> = create(null)
+    template.locale = locale
+    template.calendar = calendar
+    template.numberingSystem = numberingSystem
+    template.timeZone = timeZone
+    if (hourCycle > 0) template.hourCycle = RESOLVED_HOUR_CYCLE[hourCycle]
+    if (hour12 > 0) template.hour12 = hour12 === 2
+    if (weekday > 0) template.weekday = RESOLVED_TEXT_WIDTH[weekday]
+    if (era > 0) template.era = RESOLVED_TEXT_WIDTH[era]
+    if (year > 0) template.year = RESOLVED_NUMERIC_WIDTH[year]
+    if (month > 0) template.month = RESOLVED_MONTH_WIDTH[month]
+    if (day > 0) template.day = RESOLVED_NUMERIC_WIDTH[day]
+    if (dayPeriod > 0) template.dayPeriod = RESOLVED_TEXT_WIDTH[dayPeriod]
+    if (hour > 0) template.hour = RESOLVED_NUMERIC_WIDTH[hour]
+    if (minute > 0) template.minute = RESOLVED_NUMERIC_WIDTH[minute]
+    if (second > 0) template.second = RESOLVED_NUMERIC_WIDTH[second]
     if (fractionalSecondDigits > 0)
-      result.fractionalSecondDigits = fractionalSecondDigits
+      template.fractionalSecondDigits = fractionalSecondDigits
     if (timeZoneName > 0)
-      result.timeZoneName = RESOLVED_ZONE_WIDTH[timeZoneName]
-    if (dateStyle > 0) result.dateStyle = RESOLVED_STYLE[dateStyle]
-    if (timeStyle > 0) result.timeStyle = RESOLVED_STYLE[timeStyle]
-    return setPrototypeOf(result, objectPrototype)
+      template.timeZoneName = RESOLVED_ZONE_WIDTH[timeZoneName]
+    if (dateStyle > 0) template.dateStyle = RESOLVED_STYLE[dateStyle]
+    if (timeStyle > 0) template.timeStyle = RESOLVED_STYLE[timeStyle]
+    return () => ({...template})
   }
   const methods = {
     // ECMA-402 §11.3.2.
     // https://tc39.es/ecma402/#sec-intl.datetimeformat.prototype.resolvedoptions
     resolvedOptions(this: unknown): object {
       const state = slots.get(this as object) ?? unwrapSlow(this)
-      const result = nativeResolvedOptions(state.handle, buildResolved)
-      if (typeof result === 'number') checked(result)
-      return result as object
+      let factory = state.resolved
+      if (factory === undefined) {
+        factory = resolvedCache.get(state.handle)
+        if (factory === undefined) {
+          const result = nativeResolvedOptions(
+            state.handle,
+            buildResolvedFactory
+          )
+          if (typeof result === 'number') checked(result)
+          factory = result as () => object
+          resolvedCache.set(state.handle, factory)
+        }
+        state.resolved = factory
+      }
+      return factory()
     },
     // ECMA-402 §11.3.3 steps 2–5 unwrap, brand-check, and cache [[BoundFormat]].
     // https://tc39.es/ecma402/#sec-intl.datetimeformat.prototype.format
@@ -1519,7 +1668,28 @@
     // ECMA-402 §11.3.4.
     // https://tc39.es/ecma402/#sec-intl.datetimeformat.prototype.formatRange
     formatRange(this: unknown, first: unknown, second: unknown): string {
-      return formatRangeDirect(this, first, second)
+      const state = slots.get(this as object)
+      if (!state)
+        throw new BadReceiver('Incompatible Intl.DateTimeFormat receiver')
+      let firstMs: number
+      let secondMs: number
+      if (typeof first === 'number' && typeof second === 'number') {
+        firstMs = first
+        secondMs = second
+      } else {
+        if (first === undefined || second === undefined)
+          throw new BadReceiver('startDate/endDate cannot be undefined')
+        if (
+          hasTemporalReaders &&
+          (isTemporalCandidate(first) || isTemporalCandidate(second))
+        )
+          return range(this, first, second, 'range')
+        firstMs = +(first as any)
+        secondMs = +(second as any)
+      }
+      const result = nativeFormatRangeNumbers(state.handle, firstMs, secondMs)
+      if (typeof result === 'number') checked(result)
+      return result as string
     },
     // ECMA-402 §11.3.5.
     // https://tc39.es/ecma402/#sec-Intl.DateTimeFormat.prototype.formatRangeToParts

@@ -2101,6 +2101,61 @@ pub struct LocalTime {
     pub offset: TimeZoneOffset,
 }
 
+fn find_different_field_for_locale(
+    locale: &LocaleData,
+    compiled: &CompiledPattern,
+    profile: &Profile,
+    first_civil: CivilDateTime,
+    first_view: CalendarView<'_>,
+    second_civil: CivilDateTime,
+    second_view: CalendarView<'_>,
+) -> Option<usize> {
+    let last = usize::from(compiled.range_last_field?);
+    (0..=last).find(|&index| {
+        // Hidden day periods must not override an hour or minute interval.
+        if index == 4 && !compiled.has_ampm {
+            return false;
+        }
+        if index == 5 && !compiled.has_day_period {
+            return false;
+        }
+        let equal = match index {
+            0 => first_view.era() == second_view.era(),
+            1 => first_view.year() == second_view.year(),
+            2 => first_view.month_0based() == second_view.month_0based(),
+            3 => first_view.day() == second_view.day(),
+            4 => (first_civil.hour < 12) == (second_civil.hour < 12),
+            5 => {
+                // Step 15.d.iii compares localized stand-alone periods too.
+                let width = profile.components.day_period.unwrap_or(TextWidth::Short);
+                day_period_with_format(&locale.metadata, first_civil, width, profile.components)
+                    == day_period_with_format(
+                        &locale.metadata,
+                        second_civil,
+                        width,
+                        profile.components,
+                    )
+            }
+            6 => first_civil.hour == second_civil.hour,
+            7 => first_civil.minute == second_civil.minute,
+            8 => first_civil.second == second_civil.second,
+            _ => {
+                let divisor = 10u32.pow(
+                    9 - u32::from(
+                        profile
+                            .components
+                            .fractional_second_digits
+                            .map(u8::from)
+                            .unwrap_or(3),
+                    ),
+                );
+                first_civil.nanosecond / divisor == second_civil.nanosecond / divisor
+            }
+        };
+        !equal
+    })
+}
+
 pub struct RangeSnapshot {
     locale: Arc<LocaleData>,
     calendar: Arc<CalendarLocale>,
@@ -2112,13 +2167,6 @@ impl RangeSnapshot {
         Ok(Self { locale, calendar })
     }
 
-    pub(crate) fn from_render(render: &RenderData) -> Self {
-        Self {
-            locale: render.locale().clone(),
-            calendar: render.calendar().clone(),
-        }
-    }
-
     fn find_different_field(
         &self,
         compiled: &CompiledPattern,
@@ -2128,54 +2176,15 @@ impl RangeSnapshot {
         second_civil: CivilDateTime,
         second_view: CalendarView<'_>,
     ) -> Option<usize> {
-        let last = usize::from(compiled.range_last_field?);
-        (0..=last).find(|&index| {
-            // Hidden day periods must not override an hour or minute interval.
-            if index == 4 && !compiled.has_ampm {
-                return false;
-            }
-            if index == 5 && !compiled.has_day_period {
-                return false;
-            }
-            let equal = match index {
-                0 => first_view.era() == second_view.era(),
-                1 => first_view.year() == second_view.year(),
-                2 => first_view.month_0based() == second_view.month_0based(),
-                3 => first_view.day() == second_view.day(),
-                4 => (first_civil.hour < 12) == (second_civil.hour < 12),
-                5 => {
-                    // Step 15.d.iii compares localized stand-alone periods too.
-                    let width = profile.components.day_period.unwrap_or(TextWidth::Short);
-                    day_period_with_format(
-                        &self.locale.metadata,
-                        first_civil,
-                        width,
-                        profile.components,
-                    ) == day_period_with_format(
-                        &self.locale.metadata,
-                        second_civil,
-                        width,
-                        profile.components,
-                    )
-                }
-                6 => first_civil.hour == second_civil.hour,
-                7 => first_civil.minute == second_civil.minute,
-                8 => first_civil.second == second_civil.second,
-                _ => {
-                    let divisor = 10u32.pow(
-                        9 - u32::from(
-                            profile
-                                .components
-                                .fractional_second_digits
-                                .map(u8::from)
-                                .unwrap_or(3),
-                        ),
-                    );
-                    first_civil.nanosecond / divisor == second_civil.nanosecond / divisor
-                }
-            };
-            !equal
-        })
+        find_different_field_for_locale(
+            &self.locale,
+            compiled,
+            profile,
+            first_civil,
+            first_view,
+            second_civil,
+            second_view,
+        )
     }
 
     // ECMA-402 §11.5.8 compares the local endpoints, then expands a range pattern.
@@ -2317,11 +2326,12 @@ impl RangeSnapshot {
         }
         Ok(result)
     }
+}
 
+impl RenderData {
     #[allow(clippy::too_many_arguments)]
-    pub(crate) fn format_gregorian_millis_into(
+    pub(crate) fn format_gregorian_range_millis_into(
         &self,
-        render: &RenderData,
         config: &Configuration,
         profile: &Profile,
         zone: &TimeZone,
@@ -2342,7 +2352,8 @@ impl RangeSnapshot {
         let second_civil = CivilDateTime::from_epoch_millis(second_local_ms)?;
         let first_ns = i128::from(first_ms) * 1_000_000;
         let second_ns = i128::from(second_ms) * 1_000_000;
-        let different = self.find_different_field(
+        let different = find_different_field_for_locale(
+            self.locale(),
             compiled,
             profile,
             first_civil,
@@ -2351,7 +2362,7 @@ impl RangeSnapshot {
             CalendarView::Gregorian(second_civil),
         );
         let Some(index) = different else {
-            return render.append_compiled_to_string(
+            return self.append_compiled_to_string(
                 config,
                 compiled,
                 first_civil,
@@ -2362,7 +2373,7 @@ impl RangeSnapshot {
                 out,
             );
         };
-        let compiled_ranges = profile.compiled_ranges(&self.calendar)?;
+        let compiled_ranges = profile.compiled_ranges(self.calendar())?;
         let entry = &compiled_ranges.entries[index];
         for part in &entry.parts {
             match part {
@@ -2373,7 +2384,7 @@ impl RangeSnapshot {
                     } else {
                         (first_civil, first_offset, first_ns)
                     };
-                    render.append_compiled_to_string(
+                    self.append_compiled_to_string(
                         config,
                         pattern,
                         civil,
@@ -2390,9 +2401,8 @@ impl RangeSnapshot {
     }
 
     #[allow(clippy::too_many_arguments)]
-    pub(crate) fn format_gregorian_millis_to_parts(
+    pub(crate) fn format_gregorian_range_millis_to_parts(
         &self,
-        render: &RenderData,
         config: &Configuration,
         profile: &Profile,
         zone: &TimeZone,
@@ -2412,7 +2422,8 @@ impl RangeSnapshot {
         let second_civil = CivilDateTime::from_epoch_millis(second_local_ms)?;
         let first_ns = i128::from(first_ms) * 1_000_000;
         let second_ns = i128::from(second_ms) * 1_000_000;
-        let different = self.find_different_field(
+        let different = find_different_field_for_locale(
+            self.locale(),
             compiled,
             profile,
             first_civil,
@@ -2421,7 +2432,7 @@ impl RangeSnapshot {
             CalendarView::Gregorian(second_civil),
         );
         let Some(index) = different else {
-            let mut parts = render.format_compiled_to_parts(
+            let mut parts = self.format_compiled_to_parts(
                 config,
                 compiled,
                 first_civil,
@@ -2435,7 +2446,7 @@ impl RangeSnapshot {
             }
             return Ok(parts);
         };
-        let compiled_ranges = profile.compiled_ranges(&self.calendar)?;
+        let compiled_ranges = profile.compiled_ranges(self.calendar())?;
         let entry = &compiled_ranges.entries[index];
         let mut result = Vec::with_capacity(entry.parts.len() * 4);
         for part in &entry.parts {
@@ -2451,7 +2462,7 @@ impl RangeSnapshot {
                     } else {
                         (first_civil, first_offset, first_ns)
                     };
-                    let mut parts = render.format_compiled_to_parts(
+                    let mut parts = self.format_compiled_to_parts(
                         config,
                         pattern,
                         civil,
