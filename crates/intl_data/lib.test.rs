@@ -329,3 +329,79 @@ fn resolve_unexpanded_defers_patched_pool_refs() {
     assert_eq!(expanded.get("b").map(String::as_str), Some("child_b"));
     assert!(!expanded.contains_key("c"));
 }
+
+#[test]
+fn chunked_pool_locales_resolve_parent_chain_and_filter() {
+    let map = |entries: Vec<(&str, Value)>| {
+        Value::Map(
+            entries
+                .into_iter()
+                .map(|(k, v)| (Value::Text(k.into()), v))
+                .collect(),
+        )
+    };
+    let pool_ref = |id: u64| Value::Tag(TAG_POOL_REF, Box::new(Value::Integer(id.into())));
+    let delete = || Value::Tag(TAG_DELETE, Box::new(Value::Null));
+
+    // Entry 0: shared pool sub-map; Entry 1: parent locale; Entry 2: child locale.
+    let entries = [
+        cbor_bytes(&map(vec![
+            ("x", Value::Text("shared_x".into())),
+            ("y", Value::Text("shared_y".into())),
+        ])),
+        cbor_bytes(&map(vec![
+            ("shared", pool_ref(0)),
+            ("keep", Value::Text("from_parent".into())),
+            ("drop_me", Value::Text("gone".into())),
+            ("skip_me", Value::Text("ignored".into())),
+        ])),
+        cbor_bytes(&map(vec![
+            ("keep", Value::Text("from_child".into())),
+            ("drop_me", delete()),
+        ])),
+    ];
+
+    let mut raw_chunk = Vec::new();
+    let mut meta = Vec::new();
+    for entry in &entries {
+        let start = raw_chunk.len();
+        raw_chunk.extend_from_slice(entry);
+        meta.push(((start as u64) << 24) | (entry.len() as u64));
+    }
+    let compressed = miniz_oxide::deflate::compress_to_vec(&raw_chunk, 6);
+    let mut blob = Vec::with_capacity(1 + compressed.len());
+    blob.push(1);
+    blob.extend_from_slice(&compressed);
+    let chunk_offsets = vec![0u32, blob.len() as u32];
+    let locale_parents = vec![u32::MAX, 1u32];
+
+    let pool: &'static Pool = Box::leak(Box::new(Pool::new_chunked_with_locales(
+        Box::leak(blob.into_boxed_slice()),
+        Box::leak(chunk_offsets.into_boxed_slice()),
+        Box::leak(meta.into_boxed_slice()),
+        1,
+        Box::leak(locale_parents.into_boxed_slice()),
+    )));
+    let child: Compiled<BTreeMap<String, Value>> = Compiled::from_pool(2, pool);
+
+    let full = child.decode_owned().unwrap();
+    assert_eq!(
+        full.get("keep").and_then(Value::as_text),
+        Some("from_child")
+    );
+    assert!(!full.contains_key("drop_me"));
+    let shared = full.get("shared").unwrap().as_map().unwrap();
+    assert_eq!(shared.len(), 2);
+
+    let mut filter = |path: &[&str]| match path {
+        ["skip_me"] => formatjs_intl_data::KeyAction::Skip,
+        _ => formatjs_intl_data::KeyAction::DecodeAll,
+    };
+    let filtered = child.resolve_filtered(&mut filter).unwrap();
+    let filtered_map = filtered.as_map().unwrap();
+    assert!(
+        !filtered_map
+            .iter()
+            .any(|(k, _)| k.as_text() == Some("skip_me"))
+    );
+}

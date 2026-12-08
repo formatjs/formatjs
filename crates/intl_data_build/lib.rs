@@ -12,8 +12,10 @@ use std::{
 type Result<T> = std::result::Result<T, Box<dyn Error>>;
 
 const POOL_MIN_BYTES: usize = 256;
-const POOL_CHUNK_TARGET_BYTES: usize = 16 * 1024;
+const SINGLETON_POOL_MIN_BYTES: usize = 1024;
+const POOL_CHUNK_TARGET_BYTES: usize = 32 * 1024;
 const POOL_MAX_DELTA_DEPTH: u8 = 4;
+const LOCALE_MAX_DELTA_DEPTH: u8 = 2;
 const DEFLATE_LEVEL: u8 = 10;
 
 fn canonical(tag: &str) -> Result<String> {
@@ -246,6 +248,8 @@ fn intern_maps(
     pool_ids: &mut HashMap<Vec<u8>, usize>,
     pool_values: &mut Vec<Value>,
     parent_count: usize,
+    depth: usize,
+    intern_singletons: bool,
 ) -> Result<()> {
     match value {
         Value::Map(entries) => {
@@ -260,7 +264,15 @@ fn intern_maps(
                         }
                         if let Value::Map(inner_entries) = value {
                             for (_, v) in inner_entries {
-                                intern_maps(v, counts, pool_ids, pool_values, count)?;
+                                intern_maps(
+                                    v,
+                                    counts,
+                                    pool_ids,
+                                    pool_values,
+                                    count,
+                                    depth + 1,
+                                    intern_singletons,
+                                )?;
                             }
                         }
                         let id = pool_values.len();
@@ -273,13 +285,41 @@ fn intern_maps(
             }
             if let Value::Map(inner_entries) = value {
                 for (_, v) in inner_entries {
-                    intern_maps(v, counts, pool_ids, pool_values, parent_count)?;
+                    intern_maps(
+                        v,
+                        counts,
+                        pool_ids,
+                        pool_values,
+                        parent_count,
+                        depth + 1,
+                        intern_singletons,
+                    )?;
+                }
+            }
+            if intern_singletons
+                && depth >= 2
+                && let Value::Map(inner_entries) = value
+                && inner_entries.len() >= 4
+            {
+                let post_bytes = encode_cbor(value)?;
+                if post_bytes.len() >= SINGLETON_POOL_MIN_BYTES {
+                    let id = pool_values.len();
+                    pool_values.push(value.clone());
+                    *value = Value::Tag(TAG_POOL_REF, Box::new(Value::Integer(id.into())));
                 }
             }
         }
         Value::Array(items) => {
             for item in items {
-                intern_maps(item, counts, pool_ids, pool_values, 0)?;
+                intern_maps(
+                    item,
+                    counts,
+                    pool_ids,
+                    pool_values,
+                    0,
+                    depth + 1,
+                    intern_singletons,
+                )?;
             }
         }
         _ => {}
@@ -319,12 +359,27 @@ fn try_diff_pool_entry(base: &Value, target: &Value) -> Option<Value> {
         None
     };
 
+    let mut last_base_pos: Option<usize> = None;
+    let mut seen_new_key = false;
     let mut out = Vec::new();
     for (k, tv) in target_entries {
         let pos = match (&base_text_index, k) {
             (Some(map), Value::Text(s)) => map.get(s.as_str()).copied(),
             _ => base_entries.iter().position(|(bk, _)| bk == k),
         };
+        // Preserve exact map key insertion order (required by order-sensitive maps
+        // like DateTimeFormat's RawPatterns where best-fit tie-breaks by order).
+        match pos {
+            Some(idx) => {
+                if seen_new_key || last_base_pos.is_some_and(|prev| idx <= prev) {
+                    return None;
+                }
+                last_base_pos = Some(idx);
+            }
+            None => {
+                seen_new_key = true;
+            }
+        }
         if matches!(tv, Value::Tag(TAG_DELETE, _)) {
             if let Some(idx) = pos
                 && &base_entries[idx].1 == tv
@@ -474,25 +529,120 @@ fn delta_encode_pool(pool_values: &[Value]) -> Result<Vec<Vec<u8>>> {
     Ok(final_cbor)
 }
 
+fn collect_locale_kv_pairs<'a>(
+    prefix: &str,
+    value: &'a Value,
+    depth: usize,
+    out: &mut Vec<(u64, String, &'a Value)>,
+) {
+    let Value::Map(entries) = value else {
+        return;
+    };
+    for (k, v) in entries {
+        let Value::Text(key) = k else {
+            continue;
+        };
+        if depth == 0 && key == "locale" {
+            continue;
+        }
+        let path = if prefix.is_empty() {
+            key.clone()
+        } else {
+            format!("{prefix}/{key}")
+        };
+        if depth < 2 && matches!(v, Value::Map(_)) {
+            collect_locale_kv_pairs(&path, v, depth + 1, out);
+        } else {
+            out.push((fnv1a_64(path.as_bytes()), path, v));
+        }
+    }
+}
+
+fn sample_locale_hashes(value: &Value) -> Result<Vec<(String, u64)>> {
+    let mut keyed = Vec::new();
+    collect_locale_kv_pairs("", value, 0, &mut keyed);
+    if keyed.is_empty() {
+        return Ok(Vec::new());
+    }
+    let max_samples = 48usize;
+    if keyed.len() > max_samples {
+        keyed.select_nth_unstable_by_key(max_samples, |item| item.0);
+        keyed.truncate(max_samples);
+    }
+    let mut samples = Vec::with_capacity(keyed.len());
+    for (_, path, val) in keyed {
+        let bytes = encode_cbor(val)?;
+        samples.push((path, fnv1a_64(&bytes)));
+    }
+    Ok(samples)
+}
+
 fn pack_chunked_pool(entries: &[Vec<u8>]) -> Result<(Vec<u8>, Vec<u32>, Vec<u64>)> {
-    let mut order: Vec<usize> = (0..entries.len()).collect();
-    order.sort_by(|&a, &b| {
-        let pa = &entries[a][..entries[a].len().min(16)];
-        let pb = &entries[b][..entries[b].len().min(16)];
-        pa.cmp(pb)
-            .then(entries[a].len().cmp(&entries[b].len()))
+    pack_chunked_pool_with_locales(entries, &[], &[], &[])
+}
+
+fn pool_sort_key(bytes: &[u8]) -> (u8, &[u8]) {
+    let Some(&head) = bytes.first() else {
+        return (0, bytes);
+    };
+    // Skip CBOR map length header so maps with the same first key group together
+    // regardless of entry count (e.g. 250-key vs 260-key maps).
+    if head >> 5 == 5 {
+        let skip = match head & 0x1f {
+            0..=23 => 1,
+            24 => 2,
+            25 => 3,
+            26 => 5,
+            27 => 9,
+            _ => 1,
+        };
+        let rest = bytes.get(skip..).unwrap_or(bytes);
+        return (1, &rest[..rest.len().min(20)]);
+    }
+    (0, &bytes[..bytes.len().min(20)])
+}
+
+fn pack_chunked_pool_with_locales(
+    pool_entries: &[Vec<u8>],
+    locale_entries: &[Vec<u8>],
+    locale_tags: &[String],
+    locale_parents: &[Option<usize>],
+) -> Result<(Vec<u8>, Vec<u32>, Vec<u64>)> {
+    let pool_len = pool_entries.len();
+    let total_len = pool_len + locale_entries.len();
+
+    let mut pool_order: Vec<usize> = (0..pool_len).collect();
+    pool_order.sort_by(|&a, &b| {
+        pool_sort_key(&pool_entries[a])
+            .cmp(&pool_sort_key(&pool_entries[b]))
+            .then(pool_entries[a].len().cmp(&pool_entries[b].len()))
+            .then(a.cmp(&b))
+    });
+
+    let root_ancestor = |mut idx: usize| -> usize {
+        while let Some(p) = locale_parents[idx] {
+            idx = p;
+        }
+        idx
+    };
+    let mut locale_order: Vec<usize> = (0..locale_entries.len()).collect();
+    locale_order.sort_by(|&a, &b| {
+        root_ancestor(a)
+            .cmp(&root_ancestor(b))
+            .then_with(|| locale_tags[a].cmp(&locale_tags[b]))
             .then(a.cmp(&b))
     });
 
     let mut pool_blob = Vec::new();
     let mut chunk_offsets: Vec<u32> = vec![0];
-    let mut entry_meta: Vec<u64> = vec![0; entries.len()];
+    let mut entry_meta: Vec<u64> = vec![0; total_len];
     let mut chunk_buf: Vec<u8> = Vec::new();
     let mut chunk_id: usize = 0;
 
     let flush_chunk = |chunk_buf: &mut Vec<u8>,
                        pool_blob: &mut Vec<u8>,
-                       chunk_offsets: &mut Vec<u32>|
+                       chunk_offsets: &mut Vec<u32>,
+                       chunk_id: &mut usize|
      -> Result<()> {
         if chunk_buf.is_empty() {
             return Ok(());
@@ -507,14 +657,19 @@ fn pack_chunked_pool(entries: &[Vec<u8>]) -> Result<(Vec<u8>, Vec<u32>, Vec<u64>
         }
         chunk_offsets.push(u32::try_from(pool_blob.len()).map_err(|_| "Pool exceeds 4 GiB")?);
         chunk_buf.clear();
+        *chunk_id += 1;
         Ok(())
     };
 
-    for idx in order {
-        let entry = &entries[idx];
+    for idx in pool_order {
+        let entry = &pool_entries[idx];
         if !chunk_buf.is_empty() && chunk_buf.len() + entry.len() > POOL_CHUNK_TARGET_BYTES {
-            flush_chunk(&mut chunk_buf, &mut pool_blob, &mut chunk_offsets)?;
-            chunk_id += 1;
+            flush_chunk(
+                &mut chunk_buf,
+                &mut pool_blob,
+                &mut chunk_offsets,
+                &mut chunk_id,
+            )?;
         }
         if chunk_id > 0xFFFF {
             return Err("Pool exceeds 65535 chunks".into());
@@ -526,7 +681,41 @@ fn pack_chunked_pool(entries: &[Vec<u8>]) -> Result<(Vec<u8>, Vec<u32>, Vec<u64>
         entry_meta[idx] = ((chunk_id as u64) << 48) | ((start as u64) << 24) | (entry.len() as u64);
         chunk_buf.extend_from_slice(entry);
     }
-    flush_chunk(&mut chunk_buf, &mut pool_blob, &mut chunk_offsets)?;
+    if !chunk_buf.is_empty() && !locale_order.is_empty() {
+        flush_chunk(
+            &mut chunk_buf,
+            &mut pool_blob,
+            &mut chunk_offsets,
+            &mut chunk_id,
+        )?;
+    }
+    for loc_idx in locale_order {
+        let entry = &locale_entries[loc_idx];
+        if !chunk_buf.is_empty() && chunk_buf.len() + entry.len() > POOL_CHUNK_TARGET_BYTES {
+            flush_chunk(
+                &mut chunk_buf,
+                &mut pool_blob,
+                &mut chunk_offsets,
+                &mut chunk_id,
+            )?;
+        }
+        if chunk_id > 0xFFFF {
+            return Err("Pool exceeds 65535 chunks".into());
+        }
+        let start = chunk_buf.len();
+        if start > 0xFF_FFFF || entry.len() > 0xFF_FFFF {
+            return Err("Pool entry exceeds 16 MiB".into());
+        }
+        entry_meta[pool_len + loc_idx] =
+            ((chunk_id as u64) << 48) | ((start as u64) << 24) | (entry.len() as u64);
+        chunk_buf.extend_from_slice(entry);
+    }
+    flush_chunk(
+        &mut chunk_buf,
+        &mut pool_blob,
+        &mut chunk_offsets,
+        &mut chunk_id,
+    )?;
 
     Ok((pool_blob, chunk_offsets, entry_meta))
 }
@@ -670,34 +859,72 @@ pub fn generate_with_keys<T: DeserializeOwned>(
     let en_index = order.iter().position(|tag| tag == "en");
     let mut index_by_locale: HashMap<String, usize> = HashMap::with_capacity(order.len());
     let mut parents: Vec<Option<usize>> = Vec::with_capacity(order.len());
+    let mut locale_depth: Vec<u8> = Vec::with_capacity(order.len());
+    let mut root_inverted: HashMap<(String, u64), Vec<usize>> = HashMap::new();
     let mut diffs: Vec<Value> = Vec::with_capacity(order.len());
     for (index, locale) in order.iter().enumerate() {
         let mut parent = find_parent(locale, &index_by_locale);
         let diff = match parent {
             Some(parent_idx) => diff_value(&full_values[parent_idx], &full_values[index]),
             None => {
+                let samples = sample_locale_hashes(&full_values[index])?;
+                let mut hits: HashMap<usize, usize> = HashMap::new();
+                for key in &samples {
+                    if let Some(cands) = root_inverted.get(key) {
+                        for &cand in cands {
+                            if locale_depth[cand] < LOCALE_MAX_DELTA_DEPTH {
+                                *hits.entry(cand).or_insert(0) += 1;
+                            }
+                        }
+                    }
+                }
+                let mut candidates: Vec<(usize, usize)> = hits.into_iter().collect();
+                candidates.sort_by(|a, b| b.1.cmp(&a.1).then(a.0.cmp(&b.0)));
+                let mut cand_indices: Vec<usize> =
+                    candidates.into_iter().take(8).map(|(c, _)| c).collect();
                 if let Some(en_idx) = en_index
                     && en_idx < index
+                    && locale_depth[en_idx] < LOCALE_MAX_DELTA_DEPTH
+                    && !cand_indices.contains(&en_idx)
                 {
-                    let candidate = diff_value(&full_values[en_idx], &full_values[index]);
-                    let full_len = encode_cbor(&full_values[index])?.len();
-                    let diff_len = encode_cbor(&candidate)?.len();
-                    if diff_len * 100 < full_len * 90 {
-                        parent = Some(en_idx);
-                        candidate
-                    } else {
-                        full_values[index].clone()
-                    }
-                } else {
-                    full_values[index].clone()
+                    cand_indices.push(en_idx);
                 }
+
+                let full_len = encode_cbor(&full_values[index])?.len();
+                let mut best: Option<(usize, Value, usize)> = None;
+                for cand_idx in cand_indices {
+                    let candidate = diff_value(&full_values[cand_idx], &full_values[index]);
+                    let diff_len = encode_cbor(&candidate)?.len();
+                    if diff_len * 100 < full_len * 90
+                        && best.as_ref().is_none_or(|(_, _, b_len)| diff_len < *b_len)
+                    {
+                        best = Some((cand_idx, candidate, diff_len));
+                    }
+                }
+                let (chosen_depth, chosen_diff) = match best {
+                    Some((cand_idx, candidate, _)) => {
+                        parent = Some(cand_idx);
+                        (locale_depth[cand_idx] + 1, candidate)
+                    }
+                    None => (0, full_values[index].clone()),
+                };
+                if chosen_depth < LOCALE_MAX_DELTA_DEPTH {
+                    for key in samples {
+                        root_inverted.entry(key).or_default().push(index);
+                    }
+                }
+                chosen_diff
             }
         };
+        let depth = parent.map_or(0, |p| locale_depth[p].saturating_add(1));
         index_by_locale.insert(locale.clone(), index);
         parents.push(parent);
+        locale_depth.push(depth);
         diffs.push(diff);
     }
+    drop(root_inverted);
 
+    let use_pooled_locales = order.len() > 1;
     let mut counts: HashMap<Vec<u8>, usize> = HashMap::new();
     for diff in &diffs {
         count_maps(diff, &mut counts)?;
@@ -707,7 +934,15 @@ pub fn generate_with_keys<T: DeserializeOwned>(
     let mut pool_ids: HashMap<Vec<u8>, usize> = HashMap::new();
     let mut pool_values: Vec<Value> = Vec::new();
     for diff in &mut diffs {
-        intern_maps(diff, &counts, &mut pool_ids, &mut pool_values, 0)?;
+        intern_maps(
+            diff,
+            &counts,
+            &mut pool_ids,
+            &mut pool_values,
+            0,
+            0,
+            use_pooled_locales,
+        )?;
     }
     drop(counts);
     drop(pool_ids);
@@ -717,7 +952,11 @@ pub fn generate_with_keys<T: DeserializeOwned>(
 
     let mut encoded_locales: Vec<Vec<u8>> = Vec::with_capacity(order.len());
     for diff in &diffs {
-        encoded_locales.push(encode_maybe_deflate(diff)?);
+        if use_pooled_locales {
+            encoded_locales.push(encode_cbor(diff)?);
+        } else {
+            encoded_locales.push(encode_maybe_deflate(diff)?);
+        }
     }
     drop(diffs);
 
@@ -748,11 +987,23 @@ pub fn generate_with_keys<T: DeserializeOwned>(
 
     let pack_dir_name = Path::new(packs.file_name().ok_or("Missing pack directory")?);
     let mut source = String::new();
-    let has_pool = !pool_entries.is_empty();
-    if has_pool {
-        let (pool_blob, chunk_offsets, entry_meta) = pack_chunked_pool(&pool_entries)?;
+    let mut unique_keys: Vec<Vec<String>> = Vec::new();
+    let mut key_ids: HashMap<Vec<String>, usize> = HashMap::new();
+    let mut locale_key_ids: Vec<u16> = Vec::with_capacity(order.len());
+
+    if use_pooled_locales {
+        let pool_base = u32::try_from(pool_entries.len()).map_err(|_| "Pool exceeds u32")?;
+        let (pool_blob, chunk_offsets, entry_meta) =
+            pack_chunked_pool_with_locales(&pool_entries, &encoded_locales, &order, &parents)?;
         fs::write(packs.join("pool.bin"), &pool_blob)?;
         let pool_relative = pack_dir_name.join("pool.bin");
+        let locale_parents_u32: Vec<u32> = parents
+            .iter()
+            .map(|p| match p {
+                Some(parent_idx) => pool_base + (*parent_idx as u32),
+                None => u32::MAX,
+            })
+            .collect();
         source.push_str(&format!(
             "static POOL_CHUNK_OFFSETS: &[u32] = &{chunk_offsets:?};\n"
         ));
@@ -760,59 +1011,104 @@ pub fn generate_with_keys<T: DeserializeOwned>(
             "static POOL_ENTRY_META: &[u64] = &{entry_meta:?};\n"
         ));
         source.push_str(&format!(
-            "static POOL: formatjs_intl_data::Pool = formatjs_intl_data::Pool::new_chunked(include_bytes!({:?}), POOL_CHUNK_OFFSETS, POOL_ENTRY_META);\n",
+            "static POOL_LOCALE_PARENTS: &[u32] = &{locale_parents_u32:?};\n"
+        ));
+        source.push_str(&format!(
+            "static POOL: formatjs_intl_data::Pool = formatjs_intl_data::Pool::new_chunked_with_locales(include_bytes!({:?}), POOL_CHUNK_OFFSETS, POOL_ENTRY_META, {pool_base}, POOL_LOCALE_PARENTS);\n",
             pool_relative.to_str().ok_or("Invalid pool path")?
         ));
-    }
-
-    let mut unique_keys: Vec<Vec<String>> = Vec::new();
-    let mut key_ids: HashMap<Vec<String>, usize> = HashMap::new();
-    let mut locale_key_ids: Vec<u16> = Vec::with_capacity(order.len());
-
-    for (index, locale) in order.iter().enumerate() {
-        let filename = format!("{locale}.cbor");
-        fs::write(packs.join(&filename), &encoded_locales[index])?;
-        let relative = pack_dir_name.join(filename);
-        let rel_str = relative.to_str().ok_or("Invalid path")?;
-        if parents[index].is_none() && !has_pool {
+        for index in 0..order.len() {
+            if let Some(keys) = &keys_list[index] {
+                let key_id = match key_ids.get(keys) {
+                    Some(&id) => id,
+                    None => {
+                        let id = unique_keys.len();
+                        unique_keys.push(keys.clone());
+                        key_ids.insert(keys.clone(), id);
+                        source.push_str(&format!("static KEYS_{id}: &[&str] = &{keys:?};\n"));
+                        id
+                    }
+                };
+                locale_key_ids.push(u16::try_from(key_id).map_err(|_| "Too many unique key sets")?);
+            }
+        }
+        source.push_str(&format!(
+            "static LOCALES: [formatjs_intl_data::Compiled<{data_type}>; {}] = [",
+            order.len()
+        ));
+        for index in 0..order.len() {
+            if index > 0 {
+                source.push(',');
+            }
+            let entry = pool_base + (index as u32);
             source.push_str(&format!(
-                "static LOCALE_{index}: formatjs_intl_data::Compiled<{data_type}> = formatjs_intl_data::Compiled::new(include_bytes!({rel_str:?}));\n"
+                "formatjs_intl_data::Compiled::from_pool({entry}, &POOL)"
             ));
-        } else {
-            let parent_expr = match parents[index] {
-                Some(p) => format!("Some(&LOCALE_{p})"),
-                None => "None".to_owned(),
-            };
-            let pool_expr = if has_pool { "Some(&POOL)" } else { "None" };
+        }
+        source.push_str("];\n");
+    } else {
+        let has_pool = !pool_entries.is_empty();
+        if has_pool {
+            let (pool_blob, chunk_offsets, entry_meta) = pack_chunked_pool(&pool_entries)?;
+            fs::write(packs.join("pool.bin"), &pool_blob)?;
+            let pool_relative = pack_dir_name.join("pool.bin");
             source.push_str(&format!(
-                "static LOCALE_{index}: formatjs_intl_data::Compiled<{data_type}> = formatjs_intl_data::Compiled::with_context(include_bytes!({rel_str:?}), {parent_expr}, {pool_expr});\n"
+                "static POOL_CHUNK_OFFSETS: &[u32] = &{chunk_offsets:?};\n"
+            ));
+            source.push_str(&format!(
+                "static POOL_ENTRY_META: &[u64] = &{entry_meta:?};\n"
+            ));
+            source.push_str(&format!(
+                "static POOL: formatjs_intl_data::Pool = formatjs_intl_data::Pool::new_chunked(include_bytes!({:?}), POOL_CHUNK_OFFSETS, POOL_ENTRY_META);\n",
+                pool_relative.to_str().ok_or("Invalid pool path")?
             ));
         }
-        if let Some(keys) = &keys_list[index] {
-            let key_id = match key_ids.get(keys) {
-                Some(&id) => id,
-                None => {
-                    let id = unique_keys.len();
-                    unique_keys.push(keys.clone());
-                    key_ids.insert(keys.clone(), id);
-                    source.push_str(&format!("static KEYS_{id}: &[&str] = &{keys:?};\n"));
-                    id
-                }
-            };
-            locale_key_ids.push(u16::try_from(key_id).map_err(|_| "Too many unique key sets")?);
-        }
-    }
 
-    source.push_str(&format!(
-        "static LOCALES: &[&'static formatjs_intl_data::Compiled<{data_type}>] = &["
-    ));
-    for index in 0..order.len() {
-        if index > 0 {
-            source.push(',');
+        for (index, locale) in order.iter().enumerate() {
+            let filename = format!("{locale}.cbor");
+            fs::write(packs.join(&filename), &encoded_locales[index])?;
+            let relative = pack_dir_name.join(filename);
+            let rel_str = relative.to_str().ok_or("Invalid path")?;
+            if parents[index].is_none() && !has_pool {
+                source.push_str(&format!(
+                    "static LOCALE_{index}: formatjs_intl_data::Compiled<{data_type}> = formatjs_intl_data::Compiled::new(include_bytes!({rel_str:?}));\n"
+                ));
+            } else {
+                let parent_expr = match parents[index] {
+                    Some(p) => format!("Some(&LOCALE_{p})"),
+                    None => "None".to_owned(),
+                };
+                let pool_expr = if has_pool { "Some(&POOL)" } else { "None" };
+                source.push_str(&format!(
+                    "static LOCALE_{index}: formatjs_intl_data::Compiled<{data_type}> = formatjs_intl_data::Compiled::with_context(include_bytes!({rel_str:?}), {parent_expr}, {pool_expr});\n"
+                ));
+            }
+            if let Some(keys) = &keys_list[index] {
+                let key_id = match key_ids.get(keys) {
+                    Some(&id) => id,
+                    None => {
+                        let id = unique_keys.len();
+                        unique_keys.push(keys.clone());
+                        key_ids.insert(keys.clone(), id);
+                        source.push_str(&format!("static KEYS_{id}: &[&str] = &{keys:?};\n"));
+                        id
+                    }
+                };
+                locale_key_ids.push(u16::try_from(key_id).map_err(|_| "Too many unique key sets")?);
+            }
         }
-        source.push_str(&format!("&LOCALE_{index}"));
+
+        source.push_str(&format!(
+            "static LOCALES: &[&'static formatjs_intl_data::Compiled<{data_type}>] = &["
+        ));
+        for index in 0..order.len() {
+            if index > 0 {
+                source.push(',');
+            }
+            source.push_str(&format!("&LOCALE_{index}"));
+        }
+        source.push_str("];\n");
     }
-    source.push_str("];\n");
 
     let meta_lines: Vec<String> = order
         .iter()
@@ -852,6 +1148,11 @@ pub fn generate_with_keys<T: DeserializeOwned>(
         (true, 1) => ", KEYS_0".to_owned(),
         (true, _) => ", KEYS_TABLE[KEY_INDICES[index] as usize]".to_owned(),
     };
+    let locale_ref = if use_pooled_locales {
+        "&LOCALES[index]"
+    } else {
+        "LOCALES[index]"
+    };
     source.push_str("pub fn initialize(registry: &mut crate::registry::Registry) {\n");
     source.push_str("    if LOCALES.is_empty() {\n        return;\n    }\n");
     source.push_str("    let mut aliases = Vec::new();\n");
@@ -861,7 +1162,7 @@ pub fn generate_with_keys<T: DeserializeOwned>(
     source.push_str("        aliases.clear();\n");
     source.push_str("        aliases.extend(parts);\n");
     source.push_str(&format!(
-        "        registry.add_compiled(locale, &aliases, LOCALES[index]{keys_arg});\n"
+        "        registry.add_compiled(locale, &aliases, {locale_ref}{keys_arg});\n"
     ));
     source.push_str("    }\n");
     source.push_str("}\n");
