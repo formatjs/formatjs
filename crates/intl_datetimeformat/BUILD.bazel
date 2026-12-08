@@ -48,10 +48,10 @@ ts_run_binary(
 
 ts_run_binary(
     name = "compiled_timezones",
-    outs = ["compiled_timezones.rs"],
+    outs = ["compiled_timezones.bin"],
     args = [
         "--out",
-        "$(rootpath compiled_timezones.rs)",
+        "$(rootpath compiled_timezones.bin)",
     ],
     tool = "//crates/intl_datetimeformat/scripts:compiled_timezones",
     use_execroot_entry_point = False,
