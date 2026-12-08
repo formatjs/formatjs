@@ -31,6 +31,7 @@ function main(args: Args) {
         target: ts.ScriptTarget.ES2020,
         module: ts.ModuleKind.ESNext,
         moduleDetection: ts.ModuleDetectionKind.Legacy,
+        removeComments: true,
       },
     })
     if (
@@ -66,7 +67,13 @@ function main(args: Args) {
     if (!ts.isFunctionExpression(factory) || factory.parameters.length !== 1) {
       throw new Error('Expected a factory accepting one native function')
     }
-    return factory.getText(file)
+    const text = factory.getText(file)
+    // Trim leading indentation and blank lines to shrink intl.inc / source parse time
+    // whenever no template literal spans multiple lines.
+    if (!/`[^`]*\n/.test(text)) {
+      return text.replace(/^[ \t]+/gm, '').replace(/\n+/g, '\n')
+    }
+    return text
   })
   // Both source startup and precompiled setup use the same transpiled factory.
   const extension = factories
