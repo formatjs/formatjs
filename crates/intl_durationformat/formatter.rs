@@ -98,11 +98,6 @@ impl Renderer {
             .locales
             .get(data_locale)
             .ok_or_else(|| Error::InvalidData(data_locale.into()))?;
-        let systems = self.supported_numbering_systems(&data.numbering_systems);
-        let supported = |system: &str| {
-            locale_data.nu.iter().any(|value| value == system)
-                || systems.iter().any(|value| value == system)
-        };
         // ECMA-402 §9.2.7 steps 11–13 apply the default, extension and option.
         // https://tc39.es/ecma402/#sec-resolvelocale
         let mut numbering_system = locale_data
@@ -127,15 +122,27 @@ impl Renderer {
             .map_err(|_| Error::InvalidLocale)?;
         let mut extension = false;
         if let Some(system) = request.as_ref().and_then(|locale| locale.keyword("nu")) {
-            if supported(system) {
+            let is_supported = locale_data.nu.iter().any(|value| value == system)
+                || self
+                    .supported_numbering_systems(&data.numbering_systems)
+                    .iter()
+                    .any(|value| value == system);
+            if is_supported {
                 numbering_system = system.into();
                 extension = true;
             }
         }
         if let Some(system) = option_system {
-            if system != numbering_system && supported(&system) {
-                numbering_system = system;
-                extension = false;
+            if system != numbering_system {
+                let is_supported = locale_data.nu.iter().any(|value| value == &system)
+                    || self
+                        .supported_numbering_systems(&data.numbering_systems)
+                        .iter()
+                        .any(|value| value == &system);
+                if is_supported {
+                    numbering_system = system;
+                    extension = false;
+                }
             }
         }
         let locale = if extension {

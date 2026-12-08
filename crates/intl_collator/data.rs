@@ -10,27 +10,83 @@ use std::{
 
 pub type Element = [i64; 5];
 
+enum ElementOffsets {
+    U16(Box<[u16]>),
+    U32(Box<[u32]>),
+}
+
+impl ElementOffsets {
+    fn from_vec(offsets: Vec<u32>) -> Self {
+        if offsets.last().copied().unwrap_or(0) <= u32::from(u16::MAX) {
+            Self::U16(
+                offsets
+                    .into_iter()
+                    .map(|v| v as u16)
+                    .collect::<Vec<_>>()
+                    .into_boxed_slice(),
+            )
+        } else {
+            Self::U32(offsets.into_boxed_slice())
+        }
+    }
+
+    #[inline]
+    fn range(&self, index: usize) -> (usize, usize) {
+        match self {
+            Self::U16(s) => (s[index] as usize, s[index + 1] as usize),
+            Self::U32(s) => (s[index] as usize, s[index + 1] as usize),
+        }
+    }
+}
+
 pub struct FlatElements {
-    offsets: Box<[u32]>,
+    offsets: ElementOffsets,
     primaries: Box<[u32]>,
-    secondaries: Box<[u16]>,
-    tertiaries: Box<[u16]>,
-    flags: Box<[u8]>,
+    /// Index into `stf_palette` for each element's `(secondary, tertiary, flags)`.
+    stf_indices: Box<[u16]>,
+    stf_palette: Box<[(u16, u16, u8)]>,
 }
 
 impl FlatElements {
+    fn from_parts(
+        offsets: Vec<u32>,
+        primaries: Box<[u32]>,
+        secondaries: &[u16],
+        tertiaries: &[u16],
+        flags: &[u8],
+    ) -> Self {
+        let mut palette_map: HashMap<(u16, u16, u8), u16> = HashMap::with_capacity(512);
+        let mut palette: Vec<(u16, u16, u8)> = Vec::with_capacity(512);
+        let mut stf_indices = Vec::with_capacity(primaries.len());
+        for i in 0..primaries.len() {
+            let key = (secondaries[i], tertiaries[i], flags[i]);
+            let idx = *palette_map.entry(key).or_insert_with(|| {
+                let id = palette.len() as u16;
+                palette.push(key);
+                id
+            });
+            stf_indices.push(idx);
+        }
+        Self {
+            offsets: ElementOffsets::from_vec(offsets),
+            primaries,
+            stf_indices: stf_indices.into_boxed_slice(),
+            stf_palette: palette.into_boxed_slice(),
+        }
+    }
+
     #[inline]
     pub fn get(&self, index: usize) -> Vec<Element> {
-        let start = self.offsets[index] as usize;
-        let end = self.offsets[index + 1] as usize;
+        let (start, end) = self.offsets.range(index);
         (start..end)
             .map(|i| {
+                let (sec, tert, flag) = self.stf_palette[self.stf_indices[i] as usize];
                 [
                     i64::from(self.primaries[i]),
-                    i64::from(self.secondaries[i]),
-                    i64::from(self.tertiaries[i]),
+                    i64::from(sec),
+                    i64::from(tert),
                     0,
-                    i64::from(self.flags[i]),
+                    i64::from(flag),
                 ]
             })
             .collect()
@@ -654,21 +710,31 @@ fn decode_binary(raw: &'static [u8]) -> Result<Data, String> {
         for chunk in primaries_bytes.chunks_exact(4) {
             primaries.push(u32::from_le_bytes(chunk.try_into().unwrap()));
         }
-        let mut secondaries = Vec::with_capacity(elem_count);
-        for chunk in secondaries_bytes.chunks_exact(2) {
-            secondaries.push(u16::from_le_bytes(chunk.try_into().unwrap()));
+        let mut palette_map: HashMap<(u16, u16, u8), u16> = HashMap::with_capacity(512);
+        let mut palette: Vec<(u16, u16, u8)> = Vec::with_capacity(512);
+        let mut stf_indices = Vec::with_capacity(elem_count);
+        for ((sec_b, tert_b), &flag) in secondaries_bytes
+            .chunks_exact(2)
+            .zip(tertiaries_bytes.chunks_exact(2))
+            .zip(flags_bytes.iter())
+        {
+            let key = (
+                u16::from_le_bytes(sec_b.try_into().unwrap()),
+                u16::from_le_bytes(tert_b.try_into().unwrap()),
+                flag,
+            );
+            let idx = *palette_map.entry(key).or_insert_with(|| {
+                let id = palette.len() as u16;
+                palette.push(key);
+                id
+            });
+            stf_indices.push(idx);
         }
-        let mut tertiaries = Vec::with_capacity(elem_count);
-        for chunk in tertiaries_bytes.chunks_exact(2) {
-            tertiaries.push(u16::from_le_bytes(chunk.try_into().unwrap()));
-        }
-        let flags = flags_bytes.to_vec().into_boxed_slice();
         FlatElements {
-            offsets: offsets.into_boxed_slice(),
+            offsets: ElementOffsets::from_vec(offsets),
             primaries: primaries.into_boxed_slice(),
-            secondaries: secondaries.into_boxed_slice(),
-            tertiaries: tertiaries.into_boxed_slice(),
-            flags,
+            stf_indices: stf_indices.into_boxed_slice(),
+            stf_palette: palette.into_boxed_slice(),
         }
     };
 
@@ -825,13 +891,13 @@ fn decode_json(raw: &'static [u8]) -> Result<Data, String> {
     Ok(Data {
         available: json.available,
         locales: json.locales,
-        elements: FlatElements {
-            offsets: offsets.into_boxed_slice(),
-            primaries: primaries.into_boxed_slice(),
-            secondaries: secondaries.into_boxed_slice(),
-            tertiaries: tertiaries.into_boxed_slice(),
-            flags: flags.into_boxed_slice(),
-        },
+        elements: FlatElements::from_parts(
+            offsets,
+            primaries.into_boxed_slice(),
+            &secondaries,
+            &tertiaries,
+            &flags,
+        ),
         logical_resets: json.logical_resets,
         prefixes: json.prefixes,
         trie: FlatTrie::new(
