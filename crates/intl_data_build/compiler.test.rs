@@ -93,3 +93,41 @@ fn locale_selection_preserves_script_and_region() {
     );
     assert!(formatjs_intl_data_build::select_locale(&available, "zz").is_err());
 }
+
+#[test]
+fn lzma1_roundtrip_and_early_stop() {
+    let mut cbor_like = Vec::new();
+    for i in 0..200u32 {
+        cbor_like.extend_from_slice(
+            format!("Africa/Abidjan|long|Greenwich Mean Time|{i}|Ed|E, dd/MM/y G|").as_bytes(),
+        );
+    }
+    let rle = vec![b'A'; 4096];
+    let mut prng = Vec::with_capacity(4096);
+    let mut state: u64 = 0x1234_5678_9abc_def0;
+    for _ in 0..4096 {
+        state = state.wrapping_mul(6364136223846793005).wrapping_add(1);
+        prng.push((state >> 56) as u8);
+    }
+
+    for sample in [
+        Vec::new(),
+        b"x".to_vec(),
+        b"hello world hello world hello world".to_vec(),
+        rle,
+        cbor_like.clone(),
+        prng,
+    ] {
+        let compressed = formatjs_intl_data_build::compress_lzma1(&sample);
+        let decoded = formatjs_intl_data::decompress_lzma1_up_to(&compressed, usize::MAX).unwrap();
+        assert_eq!(decoded, sample);
+        if sample.len() > 64 {
+            let prefix = formatjs_intl_data::decompress_lzma1_up_to(&compressed, 64).unwrap();
+            assert_eq!(prefix, &sample[..64]);
+        }
+    }
+
+    // Verify repetitive payload compresses significantly better than raw.
+    let compressed = formatjs_intl_data_build::compress_lzma1(&cbor_like);
+    assert!(compressed.len() * 4 < cbor_like.len());
+}

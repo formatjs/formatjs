@@ -1,9 +1,16 @@
+mod lzma1;
+
+#[doc(hidden)]
+pub fn compress_lzma1(input: &[u8]) -> Vec<u8> {
+    lzma1::compress(input)
+}
+
 use ciborium::value::Value;
 use formatjs_intl_data::{TAG_DEFLATE, TAG_DELETE, TAG_LAZY_MERGE, TAG_POOL_REF};
 use icu_plurals::provider::PluralRulesData;
 use serde::de::DeserializeOwned;
 use std::{
-    collections::{BTreeMap, BTreeSet, HashMap},
+    collections::{BTreeMap, BTreeSet, HashMap, HashSet},
     error::Error,
     fs,
     path::{Path, PathBuf},
@@ -13,7 +20,10 @@ type Result<T> = std::result::Result<T, Box<dyn Error>>;
 
 const POOL_MIN_BYTES: usize = 256;
 const SINGLETON_POOL_MIN_BYTES: usize = 1024;
-const POOL_CHUNK_TARGET_BYTES: usize = 32 * 1024;
+const POOL_FAST_CHUNK_TARGET_BYTES: usize = 32 * 1024;
+const POOL_LARGE_CHUNK_TARGET_BYTES: usize = 256 * 1024;
+const POOL_LARGE_ENTRY_MIN_BYTES: usize = 4 * 1024;
+const LZMA_MIN_SAVINGS_BYTES: usize = 2 * 1024;
 const POOL_MAX_DELTA_DEPTH: u8 = 4;
 const LOCALE_MAX_DELTA_DEPTH: u8 = 2;
 const DEFLATE_LEVEL: u8 = 10;
@@ -602,6 +612,65 @@ fn pool_sort_key(bytes: &[u8]) -> (u8, &[u8]) {
     (0, &bytes[..bytes.len().min(20)])
 }
 
+fn sample_shingles(bytes: &[u8]) -> HashSet<u64> {
+    let mut set = HashSet::new();
+    if bytes.len() < 12 {
+        set.insert(fnv1a_64(bytes));
+        return set;
+    }
+    let step = (bytes.len() / 128).max(1);
+    let mut off = 0;
+    while off + 12 <= bytes.len() {
+        set.insert(fnv1a_64(&bytes[off..off + 12]));
+        off += step;
+    }
+    set
+}
+
+fn order_large_by_similarity(indices: &[usize], pool_entries: &[Vec<u8>]) -> Vec<usize> {
+    if indices.len() < 4 || indices.len() > 2048 {
+        return indices.to_vec();
+    }
+    let shingles: Vec<HashSet<u64>> = indices
+        .iter()
+        .map(|&idx| sample_shingles(&pool_entries[idx]))
+        .collect();
+    let mut used = vec![false; indices.len()];
+    let mut result = Vec::with_capacity(indices.len());
+    let mut cur = (0..indices.len())
+        .max_by_key(|&k| {
+            (
+                pool_entries[indices[k]].len(),
+                std::cmp::Reverse(indices[k]),
+            )
+        })
+        .unwrap_or(0);
+    used[cur] = true;
+    result.push(indices[cur]);
+    for _ in 1..indices.len() {
+        let mut best_k = None;
+        let mut best_score = 0usize;
+        for k in 0..indices.len() {
+            if used[k] {
+                continue;
+            }
+            let overlap = shingles[cur]
+                .iter()
+                .filter(|h| shingles[k].contains(*h))
+                .count();
+            if best_k.is_none() || overlap > best_score {
+                best_score = overlap;
+                best_k = Some(k);
+            }
+        }
+        let next = best_k.unwrap();
+        used[next] = true;
+        result.push(indices[next]);
+        cur = next;
+    }
+    result
+}
+
 fn pack_chunked_pool_with_locales(
     pool_entries: &[Vec<u8>],
     locale_entries: &[Vec<u8>],
@@ -618,6 +687,16 @@ fn pack_chunked_pool_with_locales(
             .then(pool_entries[a].len().cmp(&pool_entries[b].len()))
             .then(a.cmp(&b))
     });
+    let mut small_pool_order = Vec::new();
+    let mut large_pool_order = Vec::new();
+    for idx in pool_order {
+        if pool_entries[idx].len() >= POOL_LARGE_ENTRY_MIN_BYTES {
+            large_pool_order.push(idx);
+        } else {
+            small_pool_order.push(idx);
+        }
+    }
+    let large_pool_order = order_large_by_similarity(&large_pool_order, pool_entries);
 
     let root_ancestor = |mut idx: usize| -> usize {
         while let Some(p) = locale_parents[idx] {
@@ -640,6 +719,7 @@ fn pack_chunked_pool_with_locales(
     let mut chunk_id: usize = 0;
 
     let flush_chunk = |chunk_buf: &mut Vec<u8>,
+                       allow_lzma: bool,
                        pool_blob: &mut Vec<u8>,
                        chunk_offsets: &mut Vec<u32>,
                        chunk_id: &mut usize|
@@ -647,10 +727,19 @@ fn pack_chunked_pool_with_locales(
         if chunk_buf.is_empty() {
             return Ok(());
         }
-        let compressed = miniz_oxide::deflate::compress_to_vec(chunk_buf, DEFLATE_LEVEL);
-        if compressed.len() < chunk_buf.len() {
+        let deflated = miniz_oxide::deflate::compress_to_vec(chunk_buf, DEFLATE_LEVEL);
+        let lzma = allow_lzma.then(|| lzma1::compress(chunk_buf));
+        let use_lzma = lzma.as_ref().is_some_and(|l| {
+            l.len() < chunk_buf.len()
+                && l.len() + LZMA_MIN_SAVINGS_BYTES <= deflated.len()
+                && l.len() * 20 <= deflated.len() * 17
+        });
+        if use_lzma {
+            pool_blob.push(2);
+            pool_blob.extend_from_slice(lzma.as_ref().unwrap());
+        } else if deflated.len() < chunk_buf.len() {
             pool_blob.push(1);
-            pool_blob.extend_from_slice(&compressed);
+            pool_blob.extend_from_slice(&deflated);
         } else {
             pool_blob.push(0);
             pool_blob.extend_from_slice(chunk_buf);
@@ -661,11 +750,14 @@ fn pack_chunked_pool_with_locales(
         Ok(())
     };
 
-    for idx in pool_order {
+    // Tier 1: large pool entries (>= 4 KiB) packed in 256 KiB similarity-clustered
+    // chunks with LZMA1 when it meaningfully beats deflate.
+    for idx in large_pool_order {
         let entry = &pool_entries[idx];
-        if !chunk_buf.is_empty() && chunk_buf.len() + entry.len() > POOL_CHUNK_TARGET_BYTES {
+        if !chunk_buf.is_empty() && chunk_buf.len() + entry.len() > POOL_LARGE_CHUNK_TARGET_BYTES {
             flush_chunk(
                 &mut chunk_buf,
+                true,
                 &mut pool_blob,
                 &mut chunk_offsets,
                 &mut chunk_id,
@@ -681,19 +773,52 @@ fn pack_chunked_pool_with_locales(
         entry_meta[idx] = ((chunk_id as u64) << 48) | ((start as u64) << 24) | (entry.len() as u64);
         chunk_buf.extend_from_slice(entry);
     }
-    if !chunk_buf.is_empty() && !locale_order.is_empty() {
-        flush_chunk(
-            &mut chunk_buf,
-            &mut pool_blob,
-            &mut chunk_offsets,
-            &mut chunk_id,
-        )?;
-    }
-    for loc_idx in locale_order {
-        let entry = &locale_entries[loc_idx];
-        if !chunk_buf.is_empty() && chunk_buf.len() + entry.len() > POOL_CHUNK_TARGET_BYTES {
+    flush_chunk(
+        &mut chunk_buf,
+        true,
+        &mut pool_blob,
+        &mut chunk_offsets,
+        &mut chunk_id,
+    )?;
+
+    // Tier 2: small pool entries (< 4 KiB) in fast 32 KiB deflate chunks.
+    for idx in small_pool_order {
+        let entry = &pool_entries[idx];
+        if !chunk_buf.is_empty() && chunk_buf.len() + entry.len() > POOL_FAST_CHUNK_TARGET_BYTES {
             flush_chunk(
                 &mut chunk_buf,
+                false,
+                &mut pool_blob,
+                &mut chunk_offsets,
+                &mut chunk_id,
+            )?;
+        }
+        if chunk_id > 0xFFFF {
+            return Err("Pool exceeds 65535 chunks".into());
+        }
+        let start = chunk_buf.len();
+        if start > 0xFF_FFFF || entry.len() > 0xFF_FFFF {
+            return Err("Pool entry exceeds 16 MiB".into());
+        }
+        entry_meta[idx] = ((chunk_id as u64) << 48) | ((start as u64) << 24) | (entry.len() as u64);
+        chunk_buf.extend_from_slice(entry);
+    }
+    flush_chunk(
+        &mut chunk_buf,
+        false,
+        &mut pool_blob,
+        &mut chunk_offsets,
+        &mut chunk_id,
+    )?;
+
+    // Tier 3: top-level locale entries in fast 32 KiB deflate chunks so cold
+    // constructor loads never pay LZMA decode cost for tiny locale manifests.
+    for loc_idx in locale_order {
+        let entry = &locale_entries[loc_idx];
+        if !chunk_buf.is_empty() && chunk_buf.len() + entry.len() > POOL_FAST_CHUNK_TARGET_BYTES {
+            flush_chunk(
+                &mut chunk_buf,
+                false,
                 &mut pool_blob,
                 &mut chunk_offsets,
                 &mut chunk_id,
@@ -712,6 +837,7 @@ fn pack_chunked_pool_with_locales(
     }
     flush_chunk(
         &mut chunk_buf,
+        false,
         &mut pool_blob,
         &mut chunk_offsets,
         &mut chunk_id,
