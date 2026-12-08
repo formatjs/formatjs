@@ -15,6 +15,7 @@ use crate::{
 };
 use serde::{Deserialize, Serialize};
 use std::{
+    cell::RefCell,
     ffi::c_void,
     panic::{AssertUnwindSafe, catch_unwind},
     ptr,
@@ -22,6 +23,10 @@ use std::{
     slice, str,
     sync::Arc,
 };
+
+thread_local! {
+    static FORMAT_SCRATCH: RefCell<String> = RefCell::new(String::with_capacity(128));
+}
 
 pub struct DateTimeRegistry(Runtime);
 impl DateTimeRegistry {
@@ -225,6 +230,41 @@ unsafe fn output(value: Vec<u8>, out: *mut DateTimeBytes) {
             len,
         });
     }
+}
+unsafe fn output_slice(bytes: &[u8], out: *mut DateTimeBytes) {
+    let value: Box<[u8]> = Box::from(bytes);
+    let len = value.len();
+    unsafe {
+        out.write(DateTimeBytes {
+            data: Box::into_raw(value).cast::<u8>(),
+            len,
+        });
+    }
+}
+fn format_with_scratch(
+    out: *mut DateTimeBytes,
+    f: impl FnOnce(&mut String) -> Result<(), Error>,
+) -> Result<(), i32> {
+    FORMAT_SCRATCH.with(|cell| {
+        if let Ok(mut buf) = cell.try_borrow_mut() {
+            buf.clear();
+            f(&mut buf).map_err(status)?;
+            unsafe {
+                output_slice(buf.as_bytes(), out);
+            }
+            if buf.capacity() > 4096 {
+                *buf = String::with_capacity(128);
+            }
+            Ok(())
+        } else {
+            let mut buf = String::with_capacity(64);
+            f(&mut buf).map_err(status)?;
+            unsafe {
+                output(buf.into_bytes(), out);
+            }
+            Ok(())
+        }
+    })
 }
 unsafe fn request<T: serde::de::DeserializeOwned>(data: *const u8, len: usize) -> Result<T, i32> {
     serde_json::from_str(unsafe { input(data, len)? }).map_err(|_| 2)
@@ -775,13 +815,7 @@ pub unsafe extern "C" fn formatjs_datetime_format_number(
     }
     guarded(|| {
         let formatter = unsafe { (&*handle).0.clone() };
-        let formatted = formatter
-            .format(&crate::DateTimeValue::Number(value))
-            .map_err(status)?;
-        unsafe {
-            output(formatted.into_bytes(), out);
-        }
-        Ok(())
+        format_with_scratch(out, |buf| formatter.format_number_into(value, buf))
     })
 }
 
@@ -1117,8 +1151,14 @@ pub unsafe extern "C" fn formatjs_datetime_capture_typed(
             hour12: None,
         };
         let handle = unsafe { &mut *handle };
-        if !matches!(handle.phase, Phase::Zoned { .. }) {
+        let Phase::Zoned {
+            locale, resolution, ..
+        } = &handle.phase
+        else {
             return Err(2);
+        };
+        if let Err(error) = locale.calendar(&resolution.calendar) {
+            return Err(status(error));
         }
         let Phase::Zoned {
             resolution,
@@ -1130,21 +1170,9 @@ pub unsafe extern "C" fn formatjs_datetime_capture_typed(
             return Err(2);
         };
         parsed.hour12 = hour12;
-        match Snapshot::from_locale(locale.clone(), resolution.clone(), parsed) {
-            Ok(snapshot) => {
-                handle.phase = Phase::Captured { snapshot, zone };
-                Ok(())
-            }
-            Err(error) => {
-                handle.phase = Phase::Zoned {
-                    resolution,
-                    locale,
-                    hour12,
-                    zone,
-                };
-                Err(status(error))
-            }
-        }
+        let snapshot = Snapshot::from_locale(locale, resolution, parsed).map_err(status)?;
+        handle.phase = Phase::Captured { snapshot, zone };
+        Ok(())
     })
 }
 
@@ -1259,16 +1287,9 @@ pub unsafe extern "C" fn formatjs_datetime_format_range_numbers(
     }
     guarded(|| {
         let formatter = unsafe { (&*handle).0.clone() };
-        let formatted = formatter
-            .format_range(
-                &crate::DateTimeValue::Number(first),
-                &crate::DateTimeValue::Number(second),
-            )
-            .map_err(status)?;
-        unsafe {
-            output(formatted.into_bytes(), out);
-        }
-        Ok(())
+        format_with_scratch(out, |buf| {
+            formatter.format_range_numbers_into(first, second, buf)
+        })
     })
 }
 
