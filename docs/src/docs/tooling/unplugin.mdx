@@ -256,3 +256,7 @@ When set to true, message trimming is disabled.
 ### **`flatten`**
 
 Whether to hoist selectors & flatten sentences as much as possible before ID generation. Defaults to `false` to match `formatjs extract`, `babel-plugin-formatjs`, and `@formatjs/ts-transformer`. Set `flatten: true` when using `formatjs extract --flatten` so generated IDs stay identical.
+
+### **`sourceMap`**
+
+Whether to generate source maps for transformed files. Defaults to `true`. Set `sourceMap: false` to skip `MagicString.generateMap()` when your build discards source maps.

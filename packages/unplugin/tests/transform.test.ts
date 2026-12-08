@@ -863,4 +863,21 @@ describe('@formatjs/unplugin factory', () => {
     )
     expect(result).toBeUndefined()
   })
+
+  test('sourceMap defaults to true and can be disabled with sourceMap: false', async () => {
+    const {unpluginFactory} = await import('../index.js')
+    const input = `intl.formatMessage({defaultMessage: 'Hello', description: 'greeting'})`
+
+    const defaultPlugin = getPlugin(unpluginFactory)
+    const withMap = defaultPlugin.transform.handler(input, '/src/App.tsx')
+    expect(withMap).toBeDefined()
+    expect(withMap.map).toBeDefined()
+    expect(withMap.map.mappings).toBeTruthy()
+
+    const noMapPlugin = getPlugin(unpluginFactory, {sourceMap: false})
+    const withoutMap = noMapPlugin.transform.handler(input, '/src/App.tsx')
+    expect(withoutMap).toBeDefined()
+    expect(withoutMap.code).toBe(withMap.code)
+    expect(withoutMap.map).toBeUndefined()
+  })
 })
