@@ -26,40 +26,280 @@ struct Zone {
     future: Option<FutureRule>,
 }
 #[cfg(feature = "compiled_data")]
-struct CompiledZone {
-    key: &'static str,
-    name: &'static str,
-    transitions: &'static [Transition],
-    future: Option<FutureRule>,
-}
-#[cfg(feature = "compiled_data")]
 mod compiled {
-    use super::{CompiledZone, Transition};
+    use super::Transition;
     use crate::timezone_future::{FutureRule, Rule, TimeZoneOffset};
     use std::cmp::Ordering;
+    use std::sync::OnceLock;
 
-    include!(env!("FORMATJS_COMPILED_TIMEZONES"));
+    const BLOB: &[u8] = include_bytes!(env!("FORMATJS_COMPILED_TIMEZONES"));
+    const HEADER_LEN: usize = 16;
+    const FUTURE_RECORD_LEN: usize = 24;
+    const ZONE_RECORD_LEN: usize = 8;
+    const NO_FUTURE: u16 = 0xFFFF;
+
+    struct Layout {
+        zone_count: usize,
+        offset_base: usize,
+        future_base: usize,
+        zone_base: usize,
+        names_base: usize,
+        trans_offsets_base: usize,
+        trans_data_base: usize,
+        trans_table_count: usize,
+    }
 
     #[inline]
-    fn cmp_upper_ascii(upper_key: &str, candidate: &str) -> Ordering {
-        upper_key
-            .bytes()
+    fn read_u16(offset: usize) -> u16 {
+        u16::from_le_bytes([BLOB[offset], BLOB[offset + 1]])
+    }
+
+    #[inline]
+    fn read_u32(offset: usize) -> u32 {
+        u32::from_le_bytes([
+            BLOB[offset],
+            BLOB[offset + 1],
+            BLOB[offset + 2],
+            BLOB[offset + 3],
+        ])
+    }
+
+    #[inline]
+    fn read_i32(offset: usize) -> i32 {
+        i32::from_le_bytes([
+            BLOB[offset],
+            BLOB[offset + 1],
+            BLOB[offset + 2],
+            BLOB[offset + 3],
+        ])
+    }
+
+    fn layout() -> &'static Layout {
+        static LAYOUT: OnceLock<Layout> = OnceLock::new();
+        LAYOUT.get_or_init(|| {
+            assert!(BLOB.len() >= HEADER_LEN && &BLOB[0..4] == b"FJTZ");
+            let zone_count = read_u16(4) as usize;
+            let offset_count = read_u16(6) as usize;
+            let future_count = read_u16(8) as usize;
+            let trans_table_count = read_u16(10) as usize;
+            let names_len = read_u32(12) as usize;
+            let offset_base = HEADER_LEN;
+            let future_base = offset_base + offset_count * 4;
+            let zone_base = future_base + future_count * FUTURE_RECORD_LEN;
+            let names_base = zone_base + zone_count * ZONE_RECORD_LEN;
+            let trans_offsets_base = names_base + names_len;
+            let trans_data_base = trans_offsets_base + (trans_table_count + 1) * 4;
+            Layout {
+                zone_count,
+                offset_base,
+                future_base,
+                zone_base,
+                names_base,
+                trans_offsets_base,
+                trans_data_base,
+                trans_table_count,
+            }
+        })
+    }
+
+    fn decode_uvarint(data: &[u8], cursor: &mut usize) -> u64 {
+        let mut value = 0u64;
+        let mut shift = 0u32;
+        loop {
+            let byte = data[*cursor];
+            *cursor += 1;
+            value |= u64::from(byte & 0x7F) << shift;
+            if byte & 0x80 == 0 {
+                return value;
+            }
+            shift += 7;
+        }
+    }
+
+    fn decode_svarint(data: &[u8], cursor: &mut usize) -> i64 {
+        let zz = decode_uvarint(data, cursor);
+        ((zz >> 1) as i64) ^ (-((zz & 1) as i64))
+    }
+
+    #[inline]
+    fn zone_record(layout: &Layout, index: usize) -> (usize, usize, usize, u16) {
+        let off = layout.zone_base + index * ZONE_RECORD_LEN;
+        let name_offset = read_u16(off) as usize;
+        let name_len = BLOB[off + 2] as usize;
+        let trans_id = read_u16(off + 4) as usize;
+        let future_id = read_u16(off + 6);
+        (name_offset, name_len, trans_id, future_id)
+    }
+
+    #[inline]
+    fn zone_name_by_index(layout: &Layout, index: usize) -> &'static str {
+        let (name_offset, name_len, _, _) = zone_record(layout, index);
+        let start = layout.names_base + name_offset;
+        // SAFETY: generator writes validated ASCII timezone identifiers.
+        unsafe { std::str::from_utf8_unchecked(&BLOB[start..start + name_len]) }
+    }
+
+    #[inline]
+    fn cmp_upper_ascii(name: &str, candidate: &str) -> Ordering {
+        name.bytes()
+            .map(|b| b.to_ascii_uppercase())
             .cmp(candidate.bytes().map(|b| b.to_ascii_uppercase()))
     }
 
     pub(super) fn index_of(key: &str) -> Option<usize> {
-        ZONES
-            .binary_search_by(|zone| cmp_upper_ascii(zone.key, key))
-            .ok()
+        let layout = layout();
+        let mut lo = 0usize;
+        let mut hi = layout.zone_count;
+        while lo < hi {
+            let mid = lo + (hi - lo) / 2;
+            match cmp_upper_ascii(zone_name_by_index(layout, mid), key) {
+                Ordering::Less => lo = mid + 1,
+                Ordering::Greater => hi = mid,
+                Ordering::Equal => return Some(mid),
+            }
+        }
+        None
     }
 
-    pub(super) fn get(key: &str) -> Option<&'static CompiledZone> {
-        Some(&ZONES[index_of(key)?])
+    pub(super) fn name(key: &str) -> Option<&'static str> {
+        let layout = layout();
+        Some(zone_name_by_index(layout, index_of(key)?))
     }
 
     #[inline]
-    pub(super) fn get_by_index(index: usize) -> Option<&'static CompiledZone> {
-        ZONES.get(index)
+    fn decode_offset(layout: &Layout, offset_id: usize) -> TimeZoneOffset {
+        let packed = read_i32(layout.offset_base + offset_id * 4);
+        TimeZoneOffset {
+            seconds: packed >> 1,
+            in_dst: (packed & 1) != 0,
+        }
+    }
+
+    fn decode_rule(base: usize) -> Option<Rule> {
+        let kind = BLOB[base];
+        if kind == 0 {
+            return None;
+        }
+        let month = i64::from(BLOB[base + 1]);
+        let packed = read_u16(base + 2);
+        let seconds = i64::from(read_i32(base + 4));
+        match kind {
+            1 => Some(Rule::Month {
+                month,
+                week: i64::from(packed >> 8),
+                weekday: i64::from(packed & 0xFF),
+                seconds,
+            }),
+            2 => Some(Rule::Day {
+                day: i64::from(packed),
+                seconds,
+            }),
+            3 => Some(Rule::Julian {
+                day: i64::from(packed),
+                seconds,
+            }),
+            _ => None,
+        }
+    }
+
+    fn decode_future(layout: &Layout, future_id: u16) -> Option<FutureRule> {
+        if future_id == NO_FUTURE {
+            return None;
+        }
+        let base = layout.future_base + (future_id as usize) * FUTURE_RECORD_LEN;
+        let standard_offset = read_i32(base);
+        let raw_dst = read_i32(base + 4);
+        let daylight_offset = (raw_dst != i32::MIN).then_some(raw_dst);
+        let start = decode_rule(base + 8);
+        let end = decode_rule(base + 16);
+        Some(FutureRule::new(
+            standard_offset,
+            daylight_offset,
+            start,
+            end,
+        ))
+    }
+
+    fn decode_transitions(layout: &Layout, trans_id: usize) -> &'static [Transition] {
+        static CACHE: OnceLock<Box<[OnceLock<Box<[Transition]>>]>> = OnceLock::new();
+        let slots = CACHE.get_or_init(|| {
+            (0..layout.trans_table_count)
+                .map(|_| OnceLock::new())
+                .collect::<Vec<_>>()
+                .into_boxed_slice()
+        });
+        slots[trans_id].get_or_init(|| {
+            let start = read_u32(layout.trans_offsets_base + trans_id * 4) as usize;
+            let end = read_u32(layout.trans_offsets_base + (trans_id + 1) * 4) as usize;
+            let data = &BLOB[layout.trans_data_base + start..layout.trans_data_base + end];
+            let mut cursor = 0usize;
+            let count = decode_uvarint(data, &mut cursor) as usize;
+            let mut out = Vec::with_capacity(count);
+            let mut prev: Option<i64> = None;
+            for i in 0..count {
+                let seconds = if i == 0 {
+                    i64::MIN
+                } else if let Some(prev_sec) = prev {
+                    let enc = decode_uvarint(data, &mut cursor);
+                    let delta = if enc & 1 == 0 {
+                        (enc >> 1) * 60
+                    } else {
+                        enc >> 1
+                    };
+                    let sec = prev_sec + (delta as i64);
+                    prev = Some(sec);
+                    sec
+                } else {
+                    let sec = decode_svarint(data, &mut cursor);
+                    prev = Some(sec);
+                    sec
+                };
+                let offset_id = decode_uvarint(data, &mut cursor) as usize;
+                out.push(Transition {
+                    seconds,
+                    offset: decode_offset(layout, offset_id),
+                });
+            }
+            out.into_boxed_slice()
+        })
+    }
+
+    #[derive(Clone, Copy)]
+    struct CachedZone {
+        transitions: &'static [Transition],
+        future: Option<FutureRule>,
+    }
+
+    #[inline]
+    pub(super) fn lookup_by_index(
+        index: usize,
+    ) -> Option<(&'static [Transition], Option<FutureRule>)> {
+        static ZONE_CACHE: OnceLock<Box<[OnceLock<CachedZone>]>> = OnceLock::new();
+        let slots = ZONE_CACHE.get_or_init(|| {
+            let layout = layout();
+            (0..layout.zone_count)
+                .map(|_| OnceLock::new())
+                .collect::<Vec<_>>()
+                .into_boxed_slice()
+        });
+        let slot = slots.get(index)?;
+        let cached = if let Some(cached) = slot.get() {
+            *cached
+        } else {
+            *slot.get_or_init(|| {
+                let layout = layout();
+                let (_, _, trans_id, future_id) = zone_record(layout, index);
+                CachedZone {
+                    transitions: decode_transitions(layout, trans_id),
+                    future: decode_future(layout, future_id),
+                }
+            })
+        };
+        Some((cached.transitions, cached.future))
+    }
+
+    pub(super) fn lookup(key: &str) -> Option<(&'static [Transition], Option<FutureRule>)> {
+        lookup_by_index(index_of(key)?)
     }
 }
 #[derive(Clone)]
@@ -72,27 +312,24 @@ impl ZoneStore {
     fn contains_key(&self, key: &str) -> bool {
         match self {
             #[cfg(feature = "compiled_data")]
-            Self::Compiled => compiled::get(key).is_some(),
+            Self::Compiled => compiled::index_of(key).is_some(),
             Self::Dynamic(zones) => zones.contains_key(key),
         }
     }
     fn zone_name(&self, key: &str) -> Option<&str> {
         match self {
             #[cfg(feature = "compiled_data")]
-            Self::Compiled => compiled::get(key).map(|zone| zone.name),
+            Self::Compiled => compiled::name(key),
             Self::Dynamic(zones) => zones.get(key).map(|zone| zone.name.as_str()),
         }
     }
-    fn lookup_zone(&self, zone: &TimeZone) -> Option<(&[Transition], Option<&FutureRule>)> {
+    fn lookup_zone(&self, zone: &TimeZone) -> Option<(&[Transition], Option<FutureRule>)> {
         match self {
             #[cfg(feature = "compiled_data")]
-            Self::Compiled => {
-                let compiled = zone
-                    .compiled_index
-                    .and_then(compiled::get_by_index)
-                    .or_else(|| compiled::get(zone.data_identifier()))?;
-                Some((compiled.transitions, compiled.future.as_ref()))
-            }
+            Self::Compiled => zone
+                .compiled_index
+                .and_then(compiled::lookup_by_index)
+                .or_else(|| compiled::lookup(zone.data_identifier())),
             Self::Dynamic(zones) => {
                 let lookup = zone.data_identifier();
                 if lookup.is_ascii() && lookup.len() <= 64 {
@@ -103,11 +340,11 @@ impl ZoneStore {
                     // SAFETY: all bytes are ASCII.
                     let key = unsafe { std::str::from_utf8_unchecked(&buf[..lookup.len()]) };
                     let zone = zones.get(key)?;
-                    Some((&zone.transitions, zone.future.as_ref()))
+                    Some((&zone.transitions, zone.future))
                 } else {
                     let key = lookup.to_ascii_uppercase();
                     let zone = zones.get(&key)?;
-                    Some((&zone.transitions, zone.future.as_ref()))
+                    Some((&zone.transitions, zone.future))
                 }
             }
         }

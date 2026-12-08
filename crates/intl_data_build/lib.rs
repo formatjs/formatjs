@@ -1,5 +1,5 @@
 use ciborium::value::Value;
-use formatjs_intl_data::{TAG_DEFLATE, TAG_DELETE, TAG_POOL_REF};
+use formatjs_intl_data::{TAG_DEFLATE, TAG_DELETE, TAG_LAZY_MERGE, TAG_POOL_REF};
 use icu_plurals::provider::PluralRulesData;
 use serde::de::DeserializeOwned;
 use std::{
@@ -12,6 +12,8 @@ use std::{
 type Result<T> = std::result::Result<T, Box<dyn Error>>;
 
 const POOL_MIN_BYTES: usize = 256;
+const POOL_CHUNK_TARGET_BYTES: usize = 16 * 1024;
+const POOL_MAX_DELTA_DEPTH: u8 = 4;
 const DEFLATE_LEVEL: u8 = 10;
 
 fn canonical(tag: &str) -> Result<String> {
@@ -242,7 +244,7 @@ fn intern_maps(
     value: &mut Value,
     counts: &HashMap<Vec<u8>, usize>,
     pool_ids: &mut HashMap<Vec<u8>, usize>,
-    pool_entries: &mut Vec<Vec<u8>>,
+    pool_values: &mut Vec<Value>,
     parent_count: usize,
 ) -> Result<()> {
     match value {
@@ -258,13 +260,12 @@ fn intern_maps(
                         }
                         if let Value::Map(inner_entries) = value {
                             for (_, v) in inner_entries {
-                                intern_maps(v, counts, pool_ids, pool_entries, count)?;
+                                intern_maps(v, counts, pool_ids, pool_values, count)?;
                             }
                         }
-                        let encoded = encode_maybe_deflate(value)?;
-                        let id = pool_entries.len();
+                        let id = pool_values.len();
                         pool_ids.insert(bytes, id);
-                        pool_entries.push(encoded);
+                        pool_values.push(value.clone());
                         *value = Value::Tag(TAG_POOL_REF, Box::new(Value::Integer(id.into())));
                         return Ok(());
                     }
@@ -272,18 +273,262 @@ fn intern_maps(
             }
             if let Value::Map(inner_entries) = value {
                 for (_, v) in inner_entries {
-                    intern_maps(v, counts, pool_ids, pool_entries, parent_count)?;
+                    intern_maps(v, counts, pool_ids, pool_values, parent_count)?;
                 }
             }
         }
         Value::Array(items) => {
             for item in items {
-                intern_maps(item, counts, pool_ids, pool_entries, 0)?;
+                intern_maps(item, counts, pool_ids, pool_values, 0)?;
             }
         }
         _ => {}
     }
     Ok(())
+}
+
+fn is_deferred_tag(value: &Value) -> bool {
+    matches!(value, Value::Tag(TAG_POOL_REF | TAG_LAZY_MERGE, _))
+}
+
+fn try_diff_pool_entry(base: &Value, target: &Value) -> Option<Value> {
+    let (Value::Map(base_entries), Value::Map(target_entries)) = (base, target) else {
+        return None;
+    };
+    let mut base_text_index: Option<HashMap<&str, usize>> =
+        if base_entries.len() > 16 && target_entries.len() > 4 {
+            let mut map = HashMap::with_capacity(base_entries.len());
+            for (idx, (k, _)) in base_entries.iter().enumerate() {
+                if let Value::Text(s) = k {
+                    map.insert(s.as_str(), idx);
+                }
+            }
+            Some(map)
+        } else {
+            None
+        };
+    let mut target_text_keys: Option<HashMap<&str, ()>> = if base_entries.len() > 16 {
+        let mut map = HashMap::with_capacity(target_entries.len());
+        for (k, _) in target_entries {
+            if let Value::Text(s) = k {
+                map.insert(s.as_str(), ());
+            }
+        }
+        Some(map)
+    } else {
+        None
+    };
+
+    let mut out = Vec::new();
+    for (k, tv) in target_entries {
+        let pos = match (&base_text_index, k) {
+            (Some(map), Value::Text(s)) => map.get(s.as_str()).copied(),
+            _ => base_entries.iter().position(|(bk, _)| bk == k),
+        };
+        if matches!(tv, Value::Tag(TAG_DELETE, _)) {
+            if let Some(idx) = pos
+                && &base_entries[idx].1 == tv
+            {
+                continue;
+            }
+            return None;
+        }
+        match pos {
+            Some(idx) => {
+                let bv = &base_entries[idx].1;
+                if bv == tv {
+                    continue;
+                }
+                if matches!(bv, Value::Map(_)) && matches!(tv, Value::Map(_)) {
+                    out.push((k.clone(), try_diff_pool_entry(bv, tv)?));
+                } else if (is_deferred_tag(bv) || is_deferred_tag(tv))
+                    && (matches!(bv, Value::Map(_))
+                        || matches!(tv, Value::Map(_))
+                        || is_deferred_tag(bv)
+                        || is_deferred_tag(tv))
+                {
+                    return None;
+                } else {
+                    out.push((k.clone(), tv.clone()));
+                }
+            }
+            None => out.push((k.clone(), tv.clone())),
+        }
+    }
+    for (bk, _) in base_entries {
+        let exists = match (&target_text_keys, bk) {
+            (Some(map), Value::Text(s)) => map.contains_key(s.as_str()),
+            _ => target_entries.iter().any(|(tk, _)| tk == bk),
+        };
+        if !exists {
+            out.push((bk.clone(), Value::Tag(TAG_DELETE, Box::new(Value::Null))));
+        }
+    }
+    let _ = (&mut base_text_index, &mut target_text_keys);
+    Some(Value::Map(out))
+}
+
+fn fnv1a_64(bytes: &[u8]) -> u64 {
+    let mut hash: u64 = 0xcbf29ce484222325;
+    for &b in bytes {
+        hash ^= u64::from(b);
+        hash = hash.wrapping_mul(0x100000001b3);
+    }
+    hash
+}
+
+fn sample_map_kv_hashes(value: &Value) -> Result<Vec<(String, u64)>> {
+    let Value::Map(entries) = value else {
+        return Ok(Vec::new());
+    };
+    let mut keyed: Vec<(u64, usize)> = entries
+        .iter()
+        .enumerate()
+        .filter_map(|(idx, (k, _))| match k {
+            Value::Text(s) => Some((fnv1a_64(s.as_bytes()), idx)),
+            _ => None,
+        })
+        .collect();
+    if keyed.is_empty() {
+        return Ok(Vec::new());
+    }
+    let max_samples = 32usize;
+    if keyed.len() > max_samples {
+        keyed.select_nth_unstable(max_samples);
+        keyed.truncate(max_samples);
+    }
+    let mut samples = Vec::with_capacity(keyed.len());
+    for (_, idx) in keyed {
+        if let (Value::Text(k), v) = &entries[idx] {
+            let v_bytes = encode_cbor(v)?;
+            samples.push((k.clone(), fnv1a_64(&v_bytes)));
+        }
+    }
+    Ok(samples)
+}
+
+fn delta_encode_pool(pool_values: &[Value]) -> Result<Vec<Vec<u8>>> {
+    let n = pool_values.len();
+    let mut raw_cbor: Vec<Vec<u8>> = Vec::with_capacity(n);
+    for value in pool_values {
+        raw_cbor.push(encode_cbor(value)?);
+    }
+    let mut final_cbor = raw_cbor.clone();
+    let mut order: Vec<usize> = (0..n).collect();
+    order.sort_by(|&a, &b| raw_cbor[b].len().cmp(&raw_cbor[a].len()).then(a.cmp(&b)));
+
+    let mut depth = vec![0u8; n];
+    let mut inverted: HashMap<(String, u64), Vec<usize>> = HashMap::new();
+
+    for &idx in &order {
+        if raw_cbor[idx].len() < POOL_MIN_BYTES {
+            continue;
+        }
+        let samples = sample_map_kv_hashes(&pool_values[idx])?;
+        if samples.is_empty() {
+            continue;
+        }
+        let mut hits: HashMap<usize, usize> = HashMap::new();
+        for key in &samples {
+            if let Some(parents) = inverted.get(key) {
+                for &p in parents {
+                    if depth[p] < POOL_MAX_DELTA_DEPTH {
+                        *hits.entry(p).or_insert(0) += 1;
+                    }
+                }
+            }
+        }
+        let mut candidates: Vec<(usize, usize)> = hits.into_iter().collect();
+        candidates.sort_by(|a, b| b.1.cmp(&a.1).then(a.0.cmp(&b.0)));
+
+        let mut best: Option<(usize, Vec<u8>)> = None;
+        let mut best_len = raw_cbor[idx].len();
+        for (parent_id, _) in candidates.into_iter().take(8) {
+            let Some(diff) = try_diff_pool_entry(&pool_values[parent_id], &pool_values[idx]) else {
+                continue;
+            };
+            let wrapped = Value::Tag(
+                TAG_LAZY_MERGE,
+                Box::new(Value::Array(vec![
+                    Value::Tag(TAG_POOL_REF, Box::new(Value::Integer(parent_id.into()))),
+                    diff,
+                ])),
+            );
+            let encoded = encode_cbor(&wrapped)?;
+            if encoded.len() + 16 < best_len {
+                best_len = encoded.len();
+                best = Some((parent_id, encoded));
+            }
+        }
+        if let Some((parent_id, encoded)) = best {
+            depth[idx] = depth[parent_id] + 1;
+            final_cbor[idx] = encoded;
+        }
+        if depth[idx] < POOL_MAX_DELTA_DEPTH {
+            for key in samples {
+                inverted.entry(key).or_default().push(idx);
+            }
+        }
+    }
+
+    Ok(final_cbor)
+}
+
+fn pack_chunked_pool(entries: &[Vec<u8>]) -> Result<(Vec<u8>, Vec<u32>, Vec<u64>)> {
+    let mut order: Vec<usize> = (0..entries.len()).collect();
+    order.sort_by(|&a, &b| {
+        let pa = &entries[a][..entries[a].len().min(16)];
+        let pb = &entries[b][..entries[b].len().min(16)];
+        pa.cmp(pb)
+            .then(entries[a].len().cmp(&entries[b].len()))
+            .then(a.cmp(&b))
+    });
+
+    let mut pool_blob = Vec::new();
+    let mut chunk_offsets: Vec<u32> = vec![0];
+    let mut entry_meta: Vec<u64> = vec![0; entries.len()];
+    let mut chunk_buf: Vec<u8> = Vec::new();
+    let mut chunk_id: usize = 0;
+
+    let flush_chunk = |chunk_buf: &mut Vec<u8>,
+                       pool_blob: &mut Vec<u8>,
+                       chunk_offsets: &mut Vec<u32>|
+     -> Result<()> {
+        if chunk_buf.is_empty() {
+            return Ok(());
+        }
+        let compressed = miniz_oxide::deflate::compress_to_vec(chunk_buf, DEFLATE_LEVEL);
+        if compressed.len() < chunk_buf.len() {
+            pool_blob.push(1);
+            pool_blob.extend_from_slice(&compressed);
+        } else {
+            pool_blob.push(0);
+            pool_blob.extend_from_slice(chunk_buf);
+        }
+        chunk_offsets.push(u32::try_from(pool_blob.len()).map_err(|_| "Pool exceeds 4 GiB")?);
+        chunk_buf.clear();
+        Ok(())
+    };
+
+    for idx in order {
+        let entry = &entries[idx];
+        if !chunk_buf.is_empty() && chunk_buf.len() + entry.len() > POOL_CHUNK_TARGET_BYTES {
+            flush_chunk(&mut chunk_buf, &mut pool_blob, &mut chunk_offsets)?;
+            chunk_id += 1;
+        }
+        if chunk_id > 0xFFFF {
+            return Err("Pool exceeds 65535 chunks".into());
+        }
+        let start = chunk_buf.len();
+        if start > 0xFF_FFFF || entry.len() > 0xFF_FFFF {
+            return Err("Pool entry exceeds 16 MiB".into());
+        }
+        entry_meta[idx] = ((chunk_id as u64) << 48) | ((start as u64) << 24) | (entry.len() as u64);
+        chunk_buf.extend_from_slice(entry);
+    }
+    flush_chunk(&mut chunk_buf, &mut pool_blob, &mut chunk_offsets)?;
+
+    Ok((pool_blob, chunk_offsets, entry_meta))
 }
 
 pub fn generate<T: DeserializeOwned>() -> Result<()> {
@@ -460,12 +705,15 @@ pub fn generate_with_keys<T: DeserializeOwned>(
     counts.retain(|_, count| *count >= 2);
 
     let mut pool_ids: HashMap<Vec<u8>, usize> = HashMap::new();
-    let mut pool_entries: Vec<Vec<u8>> = Vec::new();
+    let mut pool_values: Vec<Value> = Vec::new();
     for diff in &mut diffs {
-        intern_maps(diff, &counts, &mut pool_ids, &mut pool_entries, 0)?;
+        intern_maps(diff, &counts, &mut pool_ids, &mut pool_values, 0)?;
     }
     drop(counts);
     drop(pool_ids);
+
+    let pool_entries = delta_encode_pool(&pool_values)?;
+    drop(pool_values);
 
     let mut encoded_locales: Vec<Vec<u8>> = Vec::with_capacity(order.len());
     for diff in &diffs {
@@ -502,18 +750,17 @@ pub fn generate_with_keys<T: DeserializeOwned>(
     let mut source = String::new();
     let has_pool = !pool_entries.is_empty();
     if has_pool {
-        let mut pool_blob = Vec::new();
-        let mut offsets: Vec<u32> = Vec::with_capacity(pool_entries.len() + 1);
-        offsets.push(0);
-        for entry in &pool_entries {
-            pool_blob.extend_from_slice(entry);
-            offsets.push(u32::try_from(pool_blob.len()).map_err(|_| "Pool exceeds 4 GiB")?);
-        }
+        let (pool_blob, chunk_offsets, entry_meta) = pack_chunked_pool(&pool_entries)?;
         fs::write(packs.join("pool.bin"), &pool_blob)?;
         let pool_relative = pack_dir_name.join("pool.bin");
-        source.push_str(&format!("static POOL_OFFSETS: &[u32] = &{offsets:?};\n"));
         source.push_str(&format!(
-            "static POOL: formatjs_intl_data::Pool = formatjs_intl_data::Pool::new(include_bytes!({:?}), POOL_OFFSETS);\n",
+            "static POOL_CHUNK_OFFSETS: &[u32] = &{chunk_offsets:?};\n"
+        ));
+        source.push_str(&format!(
+            "static POOL_ENTRY_META: &[u64] = &{entry_meta:?};\n"
+        ));
+        source.push_str(&format!(
+            "static POOL: formatjs_intl_data::Pool = formatjs_intl_data::Pool::new_chunked(include_bytes!({:?}), POOL_CHUNK_OFFSETS, POOL_ENTRY_META);\n",
             pool_relative.to_str().ok_or("Invalid pool path")?
         ));
     }

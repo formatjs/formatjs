@@ -9,7 +9,7 @@ use std::{
 pub const TAG_DEFLATE: u64 = 40000;
 pub const TAG_POOL_REF: u64 = 40001;
 pub const TAG_DELETE: u64 = 40002;
-const TAG_LAZY_MERGE: u64 = 40003;
+pub const TAG_LAZY_MERGE: u64 = 40003;
 
 const DEFLATE_TAG_PREFIX: [u8; 3] = [0xd9, (TAG_DEFLATE >> 8) as u8, (TAG_DEFLATE & 0xff) as u8];
 const MAX_POOL_DEPTH: usize = 32;
@@ -39,28 +39,109 @@ pub fn locale_fallback_base(tag: &str) -> Option<&str> {
         .map(|start| &tag[..start])
 }
 
+enum PoolStorage {
+    Flat {
+        data: &'static [u8],
+        offsets: &'static [u32],
+    },
+    Chunked {
+        data: &'static [u8],
+        chunk_offsets: &'static [u32],
+        entry_meta: &'static [u64],
+    },
+}
+
 pub struct Pool {
-    data: &'static [u8],
-    offsets: &'static [u32],
+    storage: PoolStorage,
 }
 impl Pool {
     pub const fn new(data: &'static [u8], offsets: &'static [u32]) -> Self {
-        Self { data, offsets }
+        Self {
+            storage: PoolStorage::Flat { data, offsets },
+        }
     }
-    pub fn get(&self, index: usize) -> Result<&'static [u8], String> {
-        let start = *self
-            .offsets
-            .get(index)
-            .ok_or_else(|| format!("Invalid compiled pool index {index}"))?
-            as usize;
-        let end = *self
-            .offsets
-            .get(index + 1)
-            .ok_or_else(|| format!("Invalid compiled pool end {index}"))?
-            as usize;
-        self.data
-            .get(start..end)
-            .ok_or_else(|| format!("Invalid compiled pool slice {start}..{end}"))
+    pub const fn new_chunked(
+        data: &'static [u8],
+        chunk_offsets: &'static [u32],
+        entry_meta: &'static [u64],
+    ) -> Self {
+        Self {
+            storage: PoolStorage::Chunked {
+                data,
+                chunk_offsets,
+                entry_meta,
+            },
+        }
+    }
+    fn with_entry_bytes<R>(
+        &self,
+        index: usize,
+        f: impl FnOnce(&[u8]) -> Result<R, String>,
+    ) -> Result<R, String> {
+        match self.storage {
+            PoolStorage::Flat { data, offsets } => {
+                let start = *offsets
+                    .get(index)
+                    .ok_or_else(|| format!("Invalid compiled pool index {index}"))?
+                    as usize;
+                let end = *offsets
+                    .get(index + 1)
+                    .ok_or_else(|| format!("Invalid compiled pool end {index}"))?
+                    as usize;
+                let slice = data
+                    .get(start..end)
+                    .ok_or_else(|| format!("Invalid compiled pool slice {start}..{end}"))?;
+                f(slice)
+            }
+            PoolStorage::Chunked {
+                data,
+                chunk_offsets,
+                entry_meta,
+            } => {
+                let meta = *entry_meta
+                    .get(index)
+                    .ok_or_else(|| format!("Invalid compiled pool index {index}"))?;
+                let chunk_id = (meta >> 48) as usize;
+                let start = ((meta >> 24) & 0xFF_FFFF) as usize;
+                let len = (meta & 0xFF_FFFF) as usize;
+                let end = start
+                    .checked_add(len)
+                    .ok_or_else(|| format!("Compiled pool entry overflow {index}"))?;
+                let chunk_start = *chunk_offsets
+                    .get(chunk_id)
+                    .ok_or_else(|| format!("Invalid compiled pool chunk {chunk_id}"))?
+                    as usize;
+                let chunk_end = *chunk_offsets
+                    .get(chunk_id + 1)
+                    .ok_or_else(|| format!("Invalid compiled pool chunk end {chunk_id}"))?
+                    as usize;
+                let chunk = data.get(chunk_start..chunk_end).ok_or_else(|| {
+                    format!("Invalid compiled pool chunk slice {chunk_start}..{chunk_end}")
+                })?;
+                let Some((&flag, payload)) = chunk.split_first() else {
+                    return Err(format!("Empty compiled pool chunk {chunk_id}"));
+                };
+                match flag {
+                    0 => {
+                        let slice = payload.get(start..end).ok_or_else(|| {
+                            format!("Invalid raw pool entry slice {start}..{end}")
+                        })?;
+                        f(slice)
+                    }
+                    1 => {
+                        let inflated =
+                            miniz_oxide::inflate::decompress_to_vec(payload).map_err(|error| {
+                                format!("Compiled pool chunk inflate failed: {error}")
+                            })?;
+                        let slice = inflated.get(start..end).ok_or_else(|| {
+                            format!("Invalid inflated pool entry slice {start}..{end}")
+                        })?;
+                        f(slice)
+                    }
+                    _ => Err(format!("Invalid compiled pool chunk flag {flag}")),
+                }
+            }
+        }
     }
     /// If `value` is a `TAG_POOL_REF` or deferred merge layer, decode its direct
     /// CBOR entry without expanding nested pool references inside it.
@@ -112,13 +193,20 @@ enum PoolSource<'a> {
     Slices(&'a [&'a [u8]]),
 }
 impl<'a> PoolSource<'a> {
-    fn get(&self, index: usize) -> Result<&'a [u8], String> {
+    fn with_entry_bytes<R>(
+        &self,
+        index: usize,
+        f: impl FnOnce(&[u8]) -> Result<R, String>,
+    ) -> Result<R, String> {
         match self {
-            Self::Static(pool) => pool.get(index),
-            Self::Slices(entries) => entries
-                .get(index)
-                .copied()
-                .ok_or_else(|| format!("Invalid compiled pool index {index}")),
+            Self::Static(pool) => pool.with_entry_bytes(index, f),
+            Self::Slices(entries) => {
+                let slice = entries
+                    .get(index)
+                    .copied()
+                    .ok_or_else(|| format!("Invalid compiled pool index {index}"))?;
+                f(slice)
+            }
         }
     }
 }
@@ -372,7 +460,7 @@ fn resolve_pool_entry(inner: &Value, pool: Option<&PoolSource<'_>>) -> Result<Va
     let index = usize::try_from(i128::from(*raw))
         .map_err(|_| "Compiled pool reference out of range".to_owned())?;
     let pool = pool.ok_or_else(|| "Missing compiled locale pool".to_owned())?;
-    decode_value(pool.get(index)?)
+    pool.with_entry_bytes(index, decode_value)
 }
 
 fn is_deferred(value: &Value) -> bool {
@@ -467,7 +555,7 @@ fn merge_value(base: &mut Value, patch: Value) {
         } else {
             None
         };
-    let mut has_deletes = false;
+    let mut deleted_mask: Option<Vec<bool>> = None;
     for (key, val) in patch_entries {
         let pos = match (&text_index, &key) {
             (Some(map), Value::Text(s)) => map.get(s).copied(),
@@ -475,10 +563,17 @@ fn merge_value(base: &mut Value, patch: Value) {
         };
         if matches!(val, Value::Tag(TAG_DELETE, _)) {
             if let Some(idx) = pos {
-                base_entries[idx].1 = Value::Tag(TAG_DELETE, Box::new(Value::Null));
-                has_deletes = true;
+                let mask = deleted_mask.get_or_insert_with(|| vec![false; base_entries.len()]);
+                if idx < mask.len() {
+                    mask[idx] = true;
+                }
             }
         } else if let Some(idx) = pos {
+            if let Some(mask) = &mut deleted_mask
+                && idx < mask.len()
+            {
+                mask[idx] = false;
+            }
             merge_value(&mut base_entries[idx].1, val);
         } else {
             let new_idx = base_entries.len();
@@ -486,10 +581,18 @@ fn merge_value(base: &mut Value, patch: Value) {
                 map.insert(s.clone(), new_idx);
             }
             base_entries.push((key, val));
+            if let Some(mask) = &mut deleted_mask {
+                mask.push(false);
+            }
         }
     }
-    if has_deletes {
-        base_entries.retain(|(_, v)| !matches!(v, Value::Tag(TAG_DELETE, _)));
+    if let Some(mask) = deleted_mask {
+        let mut idx = 0usize;
+        base_entries.retain(|_| {
+            let keep = !mask.get(idx).copied().unwrap_or(false);
+            idx += 1;
+            keep
+        });
     }
 }
 
@@ -710,6 +813,32 @@ fn decode_filtered_at<'a>(
     let &first = bytes
         .get(*pos)
         .ok_or_else(|| "Unexpected EOF in CBOR value".to_owned())?;
+    if first >> 5 == 6 {
+        let saved = *pos;
+        if let Ok((6, Some(TAG_LAZY_MERGE))) = read_cbor_head(bytes, pos) {
+            let (arr_major, arr_len) = read_cbor_head(bytes, pos)?;
+            if arr_major != 4 {
+                return Err("Invalid lazy merge payload".into());
+            }
+            let mut layers = Vec::new();
+            match arr_len {
+                Some(count) => {
+                    for _ in 0..count {
+                        layers.push(decode_filtered_at(bytes, pos, path, filter, depth + 1)?);
+                    }
+                }
+                None => {
+                    while bytes.get(*pos) != Some(&0xff) {
+                        layers.push(decode_filtered_at(bytes, pos, path, filter, depth + 1)?);
+                    }
+                    *pos += 1;
+                }
+            }
+            return Ok(Value::Tag(TAG_LAZY_MERGE, Box::new(Value::Array(layers))));
+        }
+        *pos = saved;
+        return decode_cbor_item(bytes, pos);
+    }
     if first >> 5 != 5 {
         return decode_cbor_item(bytes, pos);
     }
@@ -814,7 +943,7 @@ fn resolve_pool_entry_filtered(
     let index = usize::try_from(i128::from(*raw))
         .map_err(|_| "Compiled pool reference out of range".to_owned())?;
     let pool = pool.ok_or_else(|| "Missing compiled locale pool".to_owned())?;
-    decode_filtered_value(pool.get(index)?, prefix, filter)
+    pool.with_entry_bytes(index, |bytes| decode_filtered_value(bytes, prefix, filter))
 }
 
 fn resolve_one_shallow_filtered(
