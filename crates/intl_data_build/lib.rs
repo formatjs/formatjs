@@ -359,12 +359,27 @@ fn try_diff_pool_entry(base: &Value, target: &Value) -> Option<Value> {
         None
     };
 
+    let mut last_base_pos: Option<usize> = None;
+    let mut seen_new_key = false;
     let mut out = Vec::new();
     for (k, tv) in target_entries {
         let pos = match (&base_text_index, k) {
             (Some(map), Value::Text(s)) => map.get(s.as_str()).copied(),
             _ => base_entries.iter().position(|(bk, _)| bk == k),
         };
+        // Preserve exact map key insertion order (required by order-sensitive maps
+        // like DateTimeFormat's RawPatterns where best-fit tie-breaks by order).
+        match pos {
+            Some(idx) => {
+                if seen_new_key || last_base_pos.is_some_and(|prev| idx <= prev) {
+                    return None;
+                }
+                last_base_pos = Some(idx);
+            }
+            None => {
+                seen_new_key = true;
+            }
+        }
         if matches!(tv, Value::Tag(TAG_DELETE, _)) {
             if let Some(idx) = pos
                 && &base_entries[idx].1 == tv
