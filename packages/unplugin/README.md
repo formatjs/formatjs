@@ -146,6 +146,7 @@ musl), and Windows x64.
 | `preserveWhitespace`       | `boolean`    | `false`                         | Keep original whitespace in messages                       |
 | `flatten`                  | `boolean`    | `false`                         | Hoist selectors and flatten sentences before ID generation |
 | `filter`                   | `HookFilter` | JS/TS outside `node_modules`    | Filter modules before transformation                       |
+| `sourceMap`                | `boolean`    | `true`                          | Generate source maps for transformed files                 |
 
 ### Transform Hook Filters
 

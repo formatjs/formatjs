@@ -27,6 +27,7 @@ export interface Options {
   preserveWhitespace?: boolean
   flatten?: boolean
   filter?: TransformHookFilter
+  sourceMap?: boolean
 }
 
 const DEFAULT_ID_INTERPOLATION_PATTERN = '[sha512:contenthash:base64:6]'
@@ -81,7 +82,9 @@ export function transform(
   code: string,
   id: string,
   options: Options
-): {code: string; map: ReturnType<MagicString['generateMap']>} | undefined {
+):
+  | {code: string; map: ReturnType<MagicString['generateMap']> | undefined}
+  | undefined {
   const {
     overrideIdFn,
     idInterpolationPattern = DEFAULT_ID_INTERPOLATION_PATTERN,
@@ -91,6 +94,7 @@ export function transform(
     ast: preParseAst = false,
     preserveWhitespace = false,
     flatten = false,
+    sourceMap = true,
   } = options
 
   const componentNames = new Set([
@@ -519,6 +523,6 @@ export function transform(
 
   return {
     code: s.toString(),
-    map: s.generateMap({hires: 'boundary'}),
+    map: sourceMap ? s.generateMap({hires: 'boundary'}) : undefined,
   }
 }
