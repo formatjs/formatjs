@@ -7,7 +7,7 @@ use crate::{
     },
     matching::{RangeSource, StyleData, Styles},
     numbers::NumberData,
-    pattern::{Format, RawPatterns},
+    pattern::{self, Format, RawPatterns},
 };
 use formatjs_intl_data::KeyAction;
 use serde::{Deserialize, Serialize};
@@ -172,12 +172,13 @@ struct RawCalendar {
 
 impl RawCalendar {
     fn with_formats(self, formats: RawPatterns) -> CalendarLocale {
-        self.with_formats_and_intervals(formats, None)
+        self.with_formats_and_lazy(formats, None, None)
     }
 
-    fn with_formats_and_intervals(
+    fn with_formats_and_lazy(
         self,
         formats: RawPatterns,
+        lazy_formats: Option<LazyFormats>,
         lazy_intervals: Option<LazyIntervals>,
     ) -> CalendarLocale {
         // ECMA-402 §11.2.3 keeps names in the selected calendar's record.
@@ -195,6 +196,7 @@ impl RawCalendar {
                 lazy_intervals,
                 template_index: OnceLock::new(),
             },
+            lazy_formats,
             formats: OnceLock::new(),
             format_summaries: OnceLock::new(),
             formats_from: None,
@@ -278,6 +280,7 @@ impl RawLocale {
 pub struct CalendarLocale {
     pub names: CalendarNames,
     raw: CalendarPatterns,
+    lazy_formats: Option<LazyFormats>,
     formats: OnceLock<Result<Vec<Format>, Error>>,
     format_summaries: OnceLock<Result<Vec<FormatSummary>, Error>>,
     // ISO shares format lists even when localized names/styles differ.
@@ -319,7 +322,19 @@ impl CalendarLocale {
             return source.formats();
         }
         self.formats
-            .get_or_init(|| self.raw.formats())
+            .get_or_init(|| {
+                if let Some(lazy) = &self.lazy_formats {
+                    let compact = lazy.get()?;
+                    compact
+                        .iter()
+                        .map(|(skeleton, pattern)| {
+                            self.raw.parse_format_full(skeleton, pattern, true)
+                        })
+                        .collect()
+                } else {
+                    self.raw.formats()
+                }
+            })
             .as_ref()
             .map(Vec::as_slice)
             .map_err(|error| *error)
@@ -330,7 +345,25 @@ impl CalendarLocale {
             return source.format_summaries();
         }
         self.format_summaries
-            .get_or_init(|| self.raw.format_summaries())
+            .get_or_init(|| {
+                if let Some(lazy) = &self.lazy_formats {
+                    let compact = lazy.get()?;
+                    let mut out = Vec::with_capacity(compact.len());
+                    for (skeleton, raw_pattern) in compact.iter() {
+                        let (pattern_fields, _) = pattern::scan_fields(raw_pattern)?;
+                        let (mut components, _) = pattern::scan_fields(skeleton)?;
+                        components.month_standalone = pattern_fields.month_standalone;
+                        components.weekday_standalone = pattern_fields.weekday_standalone;
+                        out.push(FormatSummary {
+                            components,
+                            pattern_fields,
+                        });
+                    }
+                    Ok(out)
+                } else {
+                    self.raw.format_summaries()
+                }
+            })
             .as_ref()
             .map(Vec::as_slice)
             .map_err(|error| *error)
@@ -340,12 +373,24 @@ impl CalendarLocale {
         if let Some(source) = &self.formats_from {
             return source.parse_format_single(index);
         }
+        if let Some(lazy) = &self.lazy_formats {
+            let compact = lazy.get()?;
+            let (skeleton, raw_pattern) = compact.get(index).ok_or(Error::MissingFormats)?;
+            return pattern::parse_single(skeleton, raw_pattern);
+        }
         self.raw.parse_format_single(index)
     }
 
     pub(crate) fn find_skeleton_single(&self, skeleton: &str) -> Result<Option<Format>, Error> {
         if let Some(source) = &self.formats_from {
             return source.find_skeleton_single(skeleton);
+        }
+        if let Some(lazy) = &self.lazy_formats {
+            let compact = lazy.get()?;
+            let Some((skel, raw_pattern)) = compact.find(skeleton) else {
+                return Ok(None);
+            };
+            return Ok(Some(pattern::parse_single(skel, raw_pattern)?));
         }
         self.raw.find_skeleton_single(skeleton)
     }
@@ -420,24 +465,94 @@ fn ensure_map_entry(
     }
 }
 
-fn extract_raw_patterns(
-    mut value: formatjs_intl_data::Value,
-    pool: Option<&'static formatjs_intl_data::Pool>,
-) -> Result<RawPatterns, Error> {
-    formatjs_intl_data::expand_pool_value(&mut value, pool)
-        .map_err(|_| Error::InvalidLocaleData)?;
-    let formatjs_intl_data::Value::Map(entries) = value else {
-        return Err(Error::InvalidLocaleData);
-    };
-    let mut out = Vec::with_capacity(entries.len());
-    for (k, v) in entries {
-        let (formatjs_intl_data::Value::Text(key), formatjs_intl_data::Value::Text(val)) = (k, v)
-        else {
+/// Contiguous UTF-8 arena storing `(skeleton, raw_pattern)` pairs with two
+/// heap allocations instead of `2 * N` individual `String` allocations (~2,300
+/// entries per locale).
+struct CompactFormats {
+    text: Box<str>,
+    offsets: Box<[u32]>,
+}
+
+impl Default for CompactFormats {
+    fn default() -> Self {
+        Self {
+            text: String::new().into_boxed_str(),
+            offsets: Box::new([0]),
+        }
+    }
+}
+
+impl CompactFormats {
+    fn from_value(
+        mut value: formatjs_intl_data::Value,
+        pool: Option<&'static formatjs_intl_data::Pool>,
+    ) -> Result<Self, Error> {
+        formatjs_intl_data::expand_pool_value(&mut value, pool)
+            .map_err(|_| Error::InvalidLocaleData)?;
+        let formatjs_intl_data::Value::Map(entries) = value else {
             return Err(Error::InvalidLocaleData);
         };
-        out.push((key, val));
+        let mut total_bytes = 0usize;
+        for (k, v) in &entries {
+            let (formatjs_intl_data::Value::Text(key), formatjs_intl_data::Value::Text(val)) =
+                (k, v)
+            else {
+                return Err(Error::InvalidLocaleData);
+            };
+            total_bytes += key.len() + val.len();
+        }
+        let mut text = String::with_capacity(total_bytes);
+        let mut offsets = Vec::with_capacity(entries.len() * 2 + 1);
+        offsets.push(0u32);
+        for (k, v) in entries {
+            let (formatjs_intl_data::Value::Text(key), formatjs_intl_data::Value::Text(val)) =
+                (k, v)
+            else {
+                return Err(Error::InvalidLocaleData);
+            };
+            text.push_str(&key);
+            offsets.push(text.len() as u32);
+            text.push_str(&val);
+            offsets.push(text.len() as u32);
+        }
+        Ok(Self {
+            text: text.into_boxed_str(),
+            offsets: offsets.into_boxed_slice(),
+        })
     }
-    Ok(RawPatterns(out))
+
+    #[inline]
+    fn len(&self) -> usize {
+        self.offsets.len() / 2
+    }
+
+    #[inline]
+    fn get(&self, index: usize) -> Option<(&str, &str)> {
+        let base = index.checked_mul(2)?;
+        if base + 2 >= self.offsets.len() {
+            return None;
+        }
+        let s0 = self.offsets[base] as usize;
+        let s1 = self.offsets[base + 1] as usize;
+        let s2 = self.offsets[base + 2] as usize;
+        Some((&self.text[s0..s1], &self.text[s1..s2]))
+    }
+
+    #[inline]
+    fn iter(&self) -> impl Iterator<Item = (&str, &str)> {
+        (0..self.len()).map(|i| {
+            let base = i * 2;
+            let s0 = self.offsets[base] as usize;
+            let s1 = self.offsets[base + 1] as usize;
+            let s2 = self.offsets[base + 2] as usize;
+            (&self.text[s0..s1], &self.text[s1..s2])
+        })
+    }
+
+    #[inline]
+    fn find(&self, skeleton: &str) -> Option<(&str, &str)> {
+        self.iter().find(|(s, _)| *s == skeleton)
+    }
 }
 
 fn load_compiled_intervals(
@@ -513,6 +628,80 @@ fn load_compiled_intervals(
     Ok((interval_formats, templates))
 }
 
+struct LazyFormats {
+    compiled: &'static formatjs_intl_data::Compiled<RawLocale>,
+    calendar: String,
+    loaded: OnceLock<Result<CompactFormats, Error>>,
+}
+impl LazyFormats {
+    fn new(compiled: &'static formatjs_intl_data::Compiled<RawLocale>, calendar: String) -> Self {
+        Self {
+            compiled,
+            calendar,
+            loaded: OnceLock::new(),
+        }
+    }
+    fn get(&self) -> Result<&CompactFormats, Error> {
+        self.loaded
+            .get_or_init(|| {
+                let pool = self.compiled.pool();
+                let cal = self.calendar.as_str();
+                let mut filter = |path: &[&str]| -> KeyAction {
+                    match path {
+                        ["data"] => KeyAction::Descend,
+                        ["data", "formats"] => KeyAction::Descend,
+                        ["data", "formats", name] if *name == cal => KeyAction::DecodeAll,
+                        _ => KeyAction::Skip,
+                    }
+                };
+                let root = resolve_one_level_filtered(
+                    self.compiled
+                        .resolve_filtered(&mut filter)
+                        .map_err(|_| Error::InvalidLocaleData)?,
+                    pool,
+                    &[],
+                    &mut filter,
+                )?;
+                let formatjs_intl_data::Value::Map(mut root_entries) = root else {
+                    return Err(Error::InvalidLocaleData);
+                };
+                let data_val =
+                    take_map_entry(&mut root_entries, "data").ok_or(Error::InvalidLocaleData)?;
+                let formatjs_intl_data::Value::Map(mut data_entries) =
+                    resolve_one_level_filtered(data_val, pool, &["data"], &mut filter)?
+                else {
+                    return Err(Error::InvalidLocaleData);
+                };
+                let formats_val =
+                    take_map_entry(&mut data_entries, "formats").ok_or(Error::InvalidLocaleData)?;
+                let formatjs_intl_data::Value::Map(mut fmt_entries) = resolve_one_level_filtered(
+                    formats_val,
+                    pool,
+                    &["data", "formats"],
+                    &mut filter,
+                )?
+                else {
+                    return Err(Error::InvalidLocaleData);
+                };
+                if let Some(val) = take_map_entry(&mut fmt_entries, cal) {
+                    CompactFormats::from_value(val, pool)
+                } else {
+                    Ok(CompactFormats::default())
+                }
+            })
+            .as_ref()
+            .map_err(|error| *error)
+    }
+}
+impl fmt::Debug for LazyFormats {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("LazyFormats")
+            .field("calendar", &self.calendar)
+            .field("loaded", &self.loaded.get().is_some())
+            .finish()
+    }
+}
+
 fn number_key_action(path: &[&str]) -> KeyAction {
     match path {
         ["number"] => KeyAction::Descend,
@@ -529,34 +718,40 @@ fn number_key_action(path: &[&str]) -> KeyAction {
 }
 
 struct LazyNumberData {
-    raw: Mutex<Option<formatjs_intl_data::Value>>,
-    pool: Option<&'static formatjs_intl_data::Pool>,
+    compiled: &'static formatjs_intl_data::Compiled<RawLocale>,
     loaded: OnceLock<Result<Arc<NumberData>, Error>>,
 }
 impl LazyNumberData {
-    fn new(
-        raw: formatjs_intl_data::Value,
-        pool: Option<&'static formatjs_intl_data::Pool>,
-    ) -> Self {
+    fn new(compiled: &'static formatjs_intl_data::Compiled<RawLocale>) -> Self {
         Self {
-            raw: Mutex::new(Some(raw)),
-            pool,
+            compiled,
             loaded: OnceLock::new(),
         }
     }
     fn get(&self) -> Result<&Arc<NumberData>, Error> {
         self.loaded
             .get_or_init(|| {
-                let mut number_val = self
-                    .raw
-                    .lock()
-                    .map_err(|_| Error::InvalidLocaleData)?
-                    .take()
-                    .ok_or(Error::MissingNumberData)?;
-                let mut filter = number_key_action;
+                let pool = self.compiled.pool();
+                let mut filter = |path: &[&str]| match path {
+                    ["number", ..] => number_key_action(path),
+                    _ => KeyAction::Skip,
+                };
+                let root = resolve_one_level_filtered(
+                    self.compiled
+                        .resolve_filtered(&mut filter)
+                        .map_err(|_| Error::InvalidLocaleData)?,
+                    pool,
+                    &[],
+                    &mut filter,
+                )?;
+                let formatjs_intl_data::Value::Map(mut root_entries) = root else {
+                    return Err(Error::InvalidLocaleData);
+                };
+                let mut number_val =
+                    take_map_entry(&mut root_entries, "number").ok_or(Error::MissingNumberData)?;
                 formatjs_intl_data::expand_pool_value_filtered(
                     &mut number_val,
-                    self.pool,
+                    pool,
                     &["number"],
                     &mut filter,
                 )
@@ -641,54 +836,70 @@ enum NumberEntry {
 
 struct LazyTimeZoneNames {
     compiled: &'static formatjs_intl_data::Compiled<RawLocale>,
-    loaded: OnceLock<BTreeMap<String, TimeZoneNames>>,
+    // Append-only per-ID cache: boxed entries never move or get removed while `&self` lives.
+    cache: Mutex<HashMap<String, Option<Box<TimeZoneNames>>>>,
 }
 impl LazyTimeZoneNames {
     fn new(compiled: &'static formatjs_intl_data::Compiled<RawLocale>) -> Self {
         Self {
             compiled,
-            loaded: OnceLock::new(),
+            cache: Mutex::new(HashMap::new()),
         }
     }
     fn get(&self, id: &str) -> Option<&TimeZoneNames> {
-        self.loaded
-            .get_or_init(|| {
-                let pool = self.compiled.pool();
-                let mut filter = |path: &[&str]| -> KeyAction {
-                    match path {
-                        ["data"] => KeyAction::Descend,
-                        ["data", "timeZoneName"] => KeyAction::DecodeAll,
-                        _ => KeyAction::Skip,
-                    }
-                };
-                let Ok(root) = self.compiled.resolve_filtered(&mut filter) else {
-                    return BTreeMap::new();
-                };
-                let Ok(formatjs_intl_data::Value::Map(mut root_entries)) =
-                    resolve_one_level_filtered(root, pool, &[], &mut filter)
-                else {
-                    return BTreeMap::new();
-                };
-                let Some(data_val) = take_map_entry(&mut root_entries, "data") else {
-                    return BTreeMap::new();
-                };
-                let Ok(formatjs_intl_data::Value::Map(mut data_entries)) =
-                    resolve_one_level_filtered(data_val, pool, &["data"], &mut filter)
-                else {
-                    return BTreeMap::new();
-                };
-                let Some(tz_val) = take_map_entry(&mut data_entries, "timeZoneName") else {
-                    return BTreeMap::new();
-                };
-                formatjs_intl_data::expand_and_deserialize(tz_val, pool).unwrap_or_default()
-            })
-            .get(id)
+        if let Ok(guard) = self.cache.lock()
+            && let Some(entry) = guard.get(id)
+        {
+            return entry
+                .as_deref()
+                .map(|b| unsafe { &*(b as *const TimeZoneNames) });
+        }
+        let decoded = self.decode_one(id);
+        let mut guard = self.cache.lock().ok()?;
+        let entry = guard
+            .entry(id.to_owned())
+            .or_insert_with(|| decoded.map(Box::new));
+        entry
+            .as_deref()
+            .map(|b| unsafe { &*(b as *const TimeZoneNames) })
+    }
+    fn decode_one(&self, id: &str) -> Option<TimeZoneNames> {
+        let pool = self.compiled.pool();
+        let mut filter = |path: &[&str]| -> KeyAction {
+            match path {
+                ["data"] => KeyAction::Descend,
+                ["data", "timeZoneName"] => KeyAction::Descend,
+                ["data", "timeZoneName", name] if *name == id => KeyAction::DecodeAll,
+                _ => KeyAction::Skip,
+            }
+        };
+        let root = self.compiled.resolve_filtered(&mut filter).ok()?;
+        let formatjs_intl_data::Value::Map(mut root_entries) =
+            resolve_one_level_filtered(root, pool, &[], &mut filter).ok()?
+        else {
+            return None;
+        };
+        let data_val = take_map_entry(&mut root_entries, "data")?;
+        let formatjs_intl_data::Value::Map(mut data_entries) =
+            resolve_one_level_filtered(data_val, pool, &["data"], &mut filter).ok()?
+        else {
+            return None;
+        };
+        let tz_val = take_map_entry(&mut data_entries, "timeZoneName")?;
+        let formatjs_intl_data::Value::Map(mut tz_entries) =
+            resolve_one_level_filtered(tz_val, pool, &["data", "timeZoneName"], &mut filter)
+                .ok()?
+        else {
+            return None;
+        };
+        let entry_val = take_map_entry(&mut tz_entries, id)?;
+        formatjs_intl_data::expand_and_deserialize(entry_val, pool).ok()
     }
 }
 impl fmt::Debug for LazyTimeZoneNames {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.debug_struct("LazyTimeZoneNames")
-            .field("loaded", &self.loaded.get().is_some())
+            .field("cached", &self.cache.lock().map(|g| g.len()).unwrap_or(0))
             .finish()
     }
 }
@@ -720,14 +931,9 @@ impl LazyCalendar {
             .get_or_init(|| {
                 let pool = self.compiled.pool();
                 let cal_name = self.name.as_str();
-                let want_formats = self.has_own_formats;
                 let mut filter = |path: &[&str]| -> KeyAction {
                     match path {
                         ["data"] => KeyAction::Descend,
-                        ["data", "formats"] if want_formats => KeyAction::Descend,
-                        ["data", "formats", name] if want_formats && *name == cal_name => {
-                            KeyAction::DecodeAll
-                        }
                         ["data", "formats", ..] => KeyAction::Skip,
                         ["data", "calendarData"] => KeyAction::Descend,
                         ["data", "calendarData", name] if *name == cal_name => KeyAction::Descend,
@@ -766,28 +972,6 @@ impl LazyCalendar {
                     resolve_one_level_filtered(data_val, pool, &["data"], &mut filter)?
                 else {
                     return Err(Error::InvalidLocaleData);
-                };
-
-                let formats: RawPatterns = if self.has_own_formats {
-                    let formats_val = take_map_entry(&mut data_entries, "formats")
-                        .ok_or(Error::InvalidLocaleData)?;
-                    let formatjs_intl_data::Value::Map(mut fmt_entries) =
-                        resolve_one_level_filtered(
-                            formats_val,
-                            pool,
-                            &["data", "formats"],
-                            &mut filter,
-                        )?
-                    else {
-                        return Err(Error::InvalidLocaleData);
-                    };
-                    if let Some(val) = take_map_entry(&mut fmt_entries, &self.name) {
-                        extract_raw_patterns(val, pool)?
-                    } else {
-                        RawPatterns::default()
-                    }
-                } else {
-                    RawPatterns::default()
                 };
 
                 let cal_val =
@@ -842,13 +1026,19 @@ impl LazyCalendar {
                     )
                 };
 
+                let lazy_formats = self
+                    .has_own_formats
+                    .then(|| LazyFormats::new(self.compiled, self.name.clone()));
                 let lazy_intervals = LazyIntervals::new(
                     self.compiled,
                     has_own_cal_data.then(|| self.name.clone()),
                     load_compiled_intervals,
                 );
-                let mut calendar =
-                    raw_cal.with_formats_and_intervals(formats, Some(lazy_intervals));
+                let mut calendar = raw_cal.with_formats_and_lazy(
+                    RawPatterns::default(),
+                    lazy_formats,
+                    Some(lazy_intervals),
+                );
                 calendar.formats_from = self.formats_from.clone();
                 calendar.styles_single()?;
                 Ok(Arc::new(calendar))
@@ -926,12 +1116,11 @@ impl LocaleData {
         let mut filter = |path: &[&str]| -> KeyAction {
             match path {
                 ["locale"] => KeyAction::DecodeAll,
-                ["number", ..] => number_key_action(path),
+                ["number"] => KeyAction::KeyOnly,
                 ["data"] => KeyAction::Descend,
                 ["data", "timeZoneName"] => KeyAction::KeyOnly,
                 ["data", "intervalFormats" | "intervalFormatTemplates"] => KeyAction::Skip,
                 ["data", "formats"] => KeyAction::Descend,
-                ["data", "formats", "gregory"] => KeyAction::DecodeAll,
                 ["data", "formats", _] => KeyAction::KeyOnly,
                 ["data", "calendarData"] => KeyAction::Descend,
                 ["data", "calendarData", "gregory"] => KeyAction::Descend,
@@ -958,7 +1147,7 @@ impl LocaleData {
         let formatjs_intl_data::Value::Map(root_entries) = &mut root else {
             return Err(Error::InvalidLocaleData);
         };
-        let number_val = take_map_entry(root_entries, "number");
+        let has_number = take_map_entry(root_entries, "number").is_some();
 
         let data_pos = root_entries
             .iter()
@@ -979,8 +1168,9 @@ impl LocaleData {
             take_map_entry(data_entries, "formats").ok_or(Error::InvalidLocaleData)?;
         let (gregory_formats_val, lazy_format_names) =
             split_calendar_names_filtered(formats_val, pool, &["data", "formats"], &mut filter)?;
-        let gregory_formats =
-            extract_raw_patterns(gregory_formats_val.ok_or(Error::InvalidLocaleData)?, pool)?;
+        if gregory_formats_val.is_none() {
+            return Err(Error::InvalidLocaleData);
+        }
         data_entries.push((
             formatjs_intl_data::Value::Text("formats".into()),
             formatjs_intl_data::Value::Map(Vec::new()),
@@ -1029,10 +1219,9 @@ impl LocaleData {
             .map_err(|_| Error::InvalidLocaleData)?;
         Self::from_raw_with_lazy(
             raw,
-            gregory_formats,
             compiled,
             has_time_zone_name,
-            number_val,
+            has_number,
             lazy_format_names,
             has_iso8601_cal_data,
         )
@@ -1040,10 +1229,9 @@ impl LocaleData {
 
     fn from_raw_with_lazy(
         raw: RawLocale,
-        gregory_formats: RawPatterns,
         compiled: &'static formatjs_intl_data::Compiled<RawLocale>,
         has_time_zone_name: bool,
-        number_val: Option<formatjs_intl_data::Value>,
+        has_number: bool,
         lazy_format_names: Vec<String>,
         has_iso8601_cal_data: bool,
     ) -> Result<Self, Error> {
@@ -1061,14 +1249,17 @@ impl LocaleData {
         }
 
         let gregory_raw = data.calendar_data.remove("gregory").unwrap_or(data.gregory);
+        let gregory_formats = LazyFormats::new(compiled, "gregory".to_owned());
         let gregory_intervals = LazyIntervals::new(
             compiled,
             gregory_override.then(|| "gregory".to_owned()),
             load_compiled_intervals,
         );
-        let gregory = Arc::new(
-            gregory_raw.with_formats_and_intervals(gregory_formats, Some(gregory_intervals)),
-        );
+        let gregory = Arc::new(gregory_raw.with_formats_and_lazy(
+            RawPatterns::default(),
+            Some(gregory_formats),
+            Some(gregory_intervals),
+        ));
         if !gregory_override {
             gregory.styles_single()?;
         }
@@ -1113,11 +1304,10 @@ impl LocaleData {
             locale,
             metadata,
             lazy_time_zone_names: has_time_zone_name.then(|| LazyTimeZoneNames::new(compiled)),
-            number: match number_val {
-                Some(val) if !matches!(val, formatjs_intl_data::Value::Null) => {
-                    NumberEntry::Lazy(LazyNumberData::new(val, compiled.pool()))
-                }
-                _ => NumberEntry::Ready(None),
+            number: if has_number {
+                NumberEntry::Lazy(LazyNumberData::new(compiled))
+            } else {
+                NumberEntry::Ready(None)
             },
             calendars,
         })

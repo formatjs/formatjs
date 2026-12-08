@@ -11,7 +11,10 @@ use icu_segmenter::{
     options::{SentenceBreakOptions, WordBreakOptions},
 };
 use serde::{Deserialize, Serialize};
-use std::sync::{Arc, OnceLock};
+use std::{
+    collections::HashMap,
+    sync::{Arc, Mutex, OnceLock},
+};
 
 mod data_generated;
 pub mod ffi;
@@ -58,13 +61,65 @@ pub struct ResolvedOptions {
 }
 enum Engine {
     Grapheme,
-    Word(WordSegmenter),
-    Sentence(SentenceSegmenter),
+    Word(Arc<WordSegmenter>),
+    Sentence(Arc<SentenceSegmenter>),
 }
 pub struct Segmenter {
     locale: String,
     granularity: Granularity,
     engine: Engine,
+}
+
+fn cached_word_segmenter(
+    data_locale: &str,
+    content_locale: &LanguageIdentifier,
+) -> Result<Arc<WordSegmenter>, Error> {
+    static CACHE: OnceLock<Mutex<HashMap<String, Arc<WordSegmenter>>>> = OnceLock::new();
+    let cache = CACHE.get_or_init(|| Mutex::new(HashMap::new()));
+    if let Ok(guard) = cache.lock()
+        && let Some(hit) = guard.get(data_locale)
+    {
+        return Ok(Arc::clone(hit));
+    }
+    let mut opts = WordBreakOptions::default();
+    opts.content_locale = Some(content_locale);
+    let built = Arc::new(
+        WordSegmenter::try_new_auto(opts).map_err(|error| Error::InvalidData(error.to_string()))?,
+    );
+    if let Ok(mut guard) = cache.lock() {
+        return Ok(Arc::clone(
+            guard
+                .entry(data_locale.to_owned())
+                .or_insert_with(|| Arc::clone(&built)),
+        ));
+    }
+    Ok(built)
+}
+
+fn cached_sentence_segmenter(
+    data_locale: &str,
+    content_locale: &LanguageIdentifier,
+) -> Result<Arc<SentenceSegmenter>, Error> {
+    static CACHE: OnceLock<Mutex<HashMap<String, Arc<SentenceSegmenter>>>> = OnceLock::new();
+    let cache = CACHE.get_or_init(|| Mutex::new(HashMap::new()));
+    if let Ok(guard) = cache.lock()
+        && let Some(hit) = guard.get(data_locale)
+    {
+        return Ok(Arc::clone(hit));
+    }
+    let mut opts = SentenceBreakOptions::default();
+    opts.content_locale = Some(content_locale);
+    let built = Arc::new(
+        SentenceSegmenter::try_new(opts).map_err(|error| Error::InvalidData(error.to_string()))?,
+    );
+    if let Ok(mut guard) = cache.lock() {
+        return Ok(Arc::clone(
+            guard
+                .entry(data_locale.to_owned())
+                .or_insert_with(|| Arc::clone(&built)),
+        ));
+    }
+    Ok(built)
 }
 // ECMA-402 §19.2.3: locale coverage has no Unicode extension keys.
 // https://tc39.es/ecma402/#sec-intl.segmenter-internal-slots
@@ -115,21 +170,9 @@ impl Segmenter {
         // https://tc39.es/ecma402/#sec-findboundary
         let engine = match options.granularity {
             Granularity::Grapheme => Engine::Grapheme,
-            Granularity::Word => {
-                let mut opts = WordBreakOptions::default();
-                opts.content_locale = Some(&content_locale);
-                Engine::Word(
-                    WordSegmenter::try_new_auto(opts)
-                        .map_err(|error| Error::InvalidData(error.to_string()))?,
-                )
-            }
+            Granularity::Word => Engine::Word(cached_word_segmenter(data_locale, &content_locale)?),
             Granularity::Sentence => {
-                let mut opts = SentenceBreakOptions::default();
-                opts.content_locale = Some(&content_locale);
-                Engine::Sentence(
-                    SentenceSegmenter::try_new(opts)
-                        .map_err(|error| Error::InvalidData(error.to_string()))?,
-                )
+                Engine::Sentence(cached_sentence_segmenter(data_locale, &content_locale)?)
             }
         };
         Ok(Self {

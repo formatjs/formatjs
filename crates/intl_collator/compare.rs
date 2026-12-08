@@ -65,15 +65,53 @@ struct FlatEntry {
     elem_len: u16,
 }
 
+#[derive(Clone, Copy)]
+struct BuilderSingle {
+    primary: i64,
+    key: u32,
+    style: u16,
+}
+
+type SingleStyle = (i32, i16, i8, u8);
+
+enum SingleStyleIdx {
+    U8(Box<[u8]>),
+    U16(Box<[u16]>),
+}
+
+impl Default for SingleStyleIdx {
+    fn default() -> Self {
+        Self::U8(Box::new([]))
+    }
+}
+
+impl SingleStyleIdx {
+    #[inline]
+    fn get(&self, index: usize) -> usize {
+        match self {
+            Self::U8(s) => s[index] as usize,
+            Self::U16(s) => s[index] as usize,
+        }
+    }
+}
+
+enum MatchedElements<'a> {
+    Single(TailoredElement),
+    Slice(&'a [TailoredElement]),
+}
+
 struct MatchedEntry<'a> {
     prefix_len: usize,
     points_len: usize,
-    elements: &'a [TailoredElement],
+    elements: MatchedElements<'a>,
 }
 
 impl<'a> MatchedEntry<'a> {
     fn to_elements(&self) -> Vec<Element> {
-        self.elements.iter().map(|e| e.to_element()).collect()
+        match &self.elements {
+            MatchedElements::Single(e) => vec![e.to_element()],
+            MatchedElements::Slice(s) => s.iter().map(|e| e.to_element()).collect(),
+        }
     }
 }
 
@@ -82,7 +120,9 @@ pub struct CompiledTailoring {
     /// Fast compact table for single-codepoint, single-element rules with no
     /// prefix or contractions (the vast majority of large tailorings like zh pinyin).
     single_keys: Box<[u32]>,
-    single_elements: Box<[TailoredElement]>,
+    single_primaries: Box<[i64]>,
+    single_style_idx: SingleStyleIdx,
+    single_styles: Box<[SingleStyle]>,
     keys: Box<[u32]>,
     entry_offsets: Box<[u32]>,
     entries: Box<[FlatEntry]>,
@@ -98,10 +138,18 @@ impl CompiledTailoring {
     fn match_at(&self, input: &[u32], start: usize, context: &[u32]) -> Option<MatchedEntry<'_>> {
         let first = input[start];
         if let Ok(idx) = self.single_keys.binary_search(&first) {
+            let (secondary, tertiary, quaternary, flags) =
+                self.single_styles[self.single_style_idx.get(idx)];
             return Some(MatchedEntry {
                 prefix_len: 0,
                 points_len: 1,
-                elements: std::slice::from_ref(&self.single_elements[idx]),
+                elements: MatchedElements::Single(TailoredElement {
+                    primary: self.single_primaries[idx],
+                    secondary,
+                    tertiary,
+                    quaternary,
+                    flags,
+                }),
             });
         }
         let key_idx = self.keys.binary_search(&first).ok()?;
@@ -127,7 +175,9 @@ impl CompiledTailoring {
                     best = Some(MatchedEntry {
                         prefix_len,
                         points_len,
-                        elements: &self.elements[elem_start..elem_start + elem_len],
+                        elements: MatchedElements::Slice(
+                            &self.elements[elem_start..elem_start + elem_len],
+                        ),
                     });
                 }
             }
@@ -143,6 +193,10 @@ impl CompiledTailoring {
 
 #[derive(Default)]
 struct TailoringBuilder {
+    /// Fast path for single-codepoint, single-element rules with no prefix/contraction.
+    single_index: HashMap<u32, u32>,
+    single_entries: Vec<BuilderSingle>,
+    single_styles: Vec<SingleStyle>,
     buckets: HashMap<u32, (u32, u32)>,
     entries: Vec<FlatEntry>,
     next: Vec<u32>,
@@ -155,24 +209,49 @@ struct TailoringBuilder {
 }
 
 impl TailoringBuilder {
-    fn push_entry(&mut self, prefix: &[u32], points: &[u32], weights: &[Element]) {
-        let Some(&first) = points.first() else {
-            return;
-        };
+    #[inline]
+    fn intern_single_style(&mut self, elem: TailoredElement) -> Option<u16> {
+        let style = (elem.secondary, elem.tertiary, elem.quaternary, elem.flags);
+        if let Some(pos) = self.single_styles.iter().position(|&s| s == style) {
+            return Some(pos as u16);
+        }
+        let id = u16::try_from(self.single_styles.len()).ok()?;
+        self.single_styles.push(style);
+        Some(id)
+    }
+
+    #[inline]
+    fn expand_single(&self, entry: BuilderSingle) -> TailoredElement {
+        let (secondary, tertiary, quaternary, flags) = self.single_styles[entry.style as usize];
+        TailoredElement {
+            primary: entry.primary,
+            secondary,
+            tertiary,
+            quaternary,
+            flags,
+        }
+    }
+
+    fn push_multi_entry(
+        &mut self,
+        first: u32,
+        prefix: &[u32],
+        points_tail: &[u32],
+        weights: &[TailoredElement],
+    ) {
         let prefix_start = self.code_points.len() as u32;
         self.code_points.extend_from_slice(prefix);
         let points_tail_start = self.code_points.len() as u32;
-        self.code_points.extend_from_slice(&points[1..]);
+        self.code_points.extend_from_slice(points_tail);
         let elem_start = self.elements.len() as u32;
-        self.elements
-            .extend(weights.iter().copied().map(TailoredElement::from_element));
+        self.elements.extend_from_slice(weights);
         let idx = self.entries.len() as u32;
         self.entries.push(FlatEntry {
             prefix_start,
             points_tail_start,
             elem_start,
             prefix_len: prefix.len() as u16,
-            points_tail_len: (points.len() - 1) as u16,
+            points_tail_len: points_tail.len() as u16,
             elem_len: weights.len() as u16,
         });
         self.next.push(NO_NEXT);
@@ -186,6 +265,52 @@ impl TailoringBuilder {
                 *last = idx;
             }
         }
+    }
+
+    fn push_entry(&mut self, prefix: &[u32], points: &[u32], weights: &[Element]) {
+        let Some(&first) = points.first() else {
+            return;
+        };
+        if prefix.is_empty()
+            && points.len() == 1
+            && weights.len() == 1
+            && !self.buckets.contains_key(&first)
+        {
+            let elem = TailoredElement::from_element(weights[0]);
+            if let Some(style) = self.intern_single_style(elem) {
+                let single = BuilderSingle {
+                    primary: elem.primary,
+                    key: first,
+                    style,
+                };
+                if let Some(&slot) = self.single_index.get(&first) {
+                    self.single_entries[slot as usize] = single;
+                } else {
+                    let slot = self.single_entries.len() as u32;
+                    self.single_entries.push(single);
+                    self.single_index.insert(first, slot);
+                }
+                return;
+            }
+        }
+        if let Some(slot) = self.single_index.remove(&first) {
+            let old = std::mem::replace(
+                &mut self.single_entries[slot as usize],
+                BuilderSingle {
+                    primary: 0,
+                    key: u32::MAX,
+                    style: 0,
+                },
+            );
+            let elem = self.expand_single(old);
+            self.push_multi_entry(old.key, &[], &[], &[elem]);
+        }
+        let tailored: Vec<TailoredElement> = weights
+            .iter()
+            .copied()
+            .map(TailoredElement::from_element)
+            .collect();
+        self.push_multi_entry(first, prefix, &points[1..], &tailored);
     }
 
     fn suppress_point(&mut self, point: u32) {
@@ -220,6 +345,15 @@ impl TailoringBuilder {
 
     fn match_at(&self, input: &[u32], start: usize, context: &[u32]) -> Option<MatchedEntry<'_>> {
         let first = input[start];
+        if let Some(&slot) = self.single_index.get(&first) {
+            return Some(MatchedEntry {
+                prefix_len: 0,
+                points_len: 1,
+                elements: MatchedElements::Single(
+                    self.expand_single(self.single_entries[slot as usize]),
+                ),
+            });
+        }
         let &(mut cur, _) = self.buckets.get(&first)?;
         let tail = &input[start + 1..];
         let mut best: Option<MatchedEntry<'_>> = None;
@@ -242,7 +376,9 @@ impl TailoringBuilder {
                     best = Some(MatchedEntry {
                         prefix_len,
                         points_len,
-                        elements: &self.elements[elem_start..elem_start + elem_len],
+                        elements: MatchedElements::Slice(
+                            &self.elements[elem_start..elem_start + elem_len],
+                        ),
                     });
                 }
             }
@@ -251,7 +387,11 @@ impl TailoringBuilder {
         best
     }
 
-    fn freeze(self) -> CompiledTailoring {
+    fn freeze(mut self) -> CompiledTailoring {
+        // Release the lookup hash map before sorting/allocating frozen tables to minimize peak RSS.
+        drop(self.single_index);
+        self.single_entries.retain(|e| e.key != u32::MAX);
+
         let mut sorted: Vec<(u32, u32)> = self
             .buckets
             .into_iter()
@@ -259,28 +399,66 @@ impl TailoringBuilder {
             .collect();
         sorted.sort_unstable_by_key(|&(cp, _)| cp);
 
-        let mut single_count = 0usize;
         let mut multi_keys = 0usize;
-        for &(_, head) in &sorted {
+        for &(cp, head) in &sorted {
             let e = self.entries[head as usize];
             if self.next[head as usize] == NO_NEXT
                 && e.prefix_len == 0
                 && e.points_tail_len == 0
                 && e.elem_len == 1
             {
-                single_count += 1;
+                let elem = self.elements[e.elem_start as usize];
+                let style = (elem.secondary, elem.tertiary, elem.quaternary, elem.flags);
+                let style_id =
+                    if let Some(pos) = self.single_styles.iter().position(|&s| s == style) {
+                        Some(pos as u16)
+                    } else if let Ok(id) = u16::try_from(self.single_styles.len()) {
+                        self.single_styles.push(style);
+                        Some(id)
+                    } else {
+                        None
+                    };
+                if let Some(style_id) = style_id {
+                    self.single_entries.push(BuilderSingle {
+                        primary: elem.primary,
+                        key: cp,
+                        style: style_id,
+                    });
+                } else {
+                    multi_keys += 1;
+                }
             } else {
                 multi_keys += 1;
             }
         }
 
-        let mut single_keys = Vec::with_capacity(single_count);
-        let mut single_elements = Vec::with_capacity(single_count);
+        self.single_entries.sort_unstable_by_key(|e| e.key);
+        let single_len = self.single_entries.len();
+        let mut single_keys = Vec::with_capacity(single_len);
+        let mut single_primaries = Vec::with_capacity(single_len);
+        let single_style_idx = if self.single_styles.len() <= 256 {
+            let mut idx = Vec::with_capacity(single_len);
+            for e in self.single_entries {
+                single_keys.push(e.key);
+                single_primaries.push(e.primary);
+                idx.push(e.style as u8);
+            }
+            SingleStyleIdx::U8(idx.into_boxed_slice())
+        } else {
+            let mut idx = Vec::with_capacity(single_len);
+            for e in self.single_entries {
+                single_keys.push(e.key);
+                single_primaries.push(e.primary);
+                idx.push(e.style);
+            }
+            SingleStyleIdx::U16(idx.into_boxed_slice())
+        };
+
         let mut keys = Vec::with_capacity(multi_keys);
         let mut entry_offsets = Vec::with_capacity(multi_keys + 1);
-        let mut entries = Vec::with_capacity(self.entries.len().saturating_sub(single_count));
-        let mut code_points = Vec::with_capacity(self.code_points.len());
-        let mut elements = Vec::with_capacity(self.elements.len().saturating_sub(single_count));
+        let mut entries = Vec::new();
+        let mut code_points = Vec::new();
+        let mut elements = Vec::new();
 
         for (cp, mut cur) in sorted {
             let first_e = self.entries[cur as usize];
@@ -288,9 +466,8 @@ impl TailoringBuilder {
                 && first_e.prefix_len == 0
                 && first_e.points_tail_len == 0
                 && first_e.elem_len == 1
+                && single_keys.binary_search(&cp).is_ok()
             {
-                single_keys.push(cp);
-                single_elements.push(self.elements[first_e.elem_start as usize]);
                 continue;
             }
             keys.push(cp);
@@ -327,7 +504,9 @@ impl TailoringBuilder {
 
         CompiledTailoring {
             single_keys: single_keys.into_boxed_slice(),
-            single_elements: single_elements.into_boxed_slice(),
+            single_primaries: single_primaries.into_boxed_slice(),
+            single_style_idx,
+            single_styles: self.single_styles.into_boxed_slice(),
             keys: keys.into_boxed_slice(),
             entry_offsets: entry_offsets.into_boxed_slice(),
             entries: entries.into_boxed_slice(),
