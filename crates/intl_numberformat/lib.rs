@@ -117,15 +117,16 @@ impl NumberFormat {
             system,
         })
     }
-    pub(crate) fn from_resolved(
+    pub(crate) fn from_resolved_typed(
         resolved: &ResolvedLocale,
-        options: &Options,
+        options: &options::TypedOptions<'_>,
     ) -> Result<Self, Error> {
-        Self::with_locale(
+        let resolved_opts =
+            options::resolve_typed(resolved.locale.clone(), resolved.system.clone(), options)?;
+        Self::with_locale_resolved(
             resolved.data.clone(),
-            resolved.locale.clone(),
+            resolved_opts,
             resolved.system.clone(),
-            options,
         )
     }
     pub(crate) fn into_formatter(
@@ -133,6 +134,14 @@ impl NumberFormat {
         options: &Options,
     ) -> Result<Self, Error> {
         Self::with_locale(resolved.data, resolved.locale, resolved.system, options)
+    }
+    pub(crate) fn into_formatter_typed(
+        resolved: ResolvedLocale,
+        options: &options::TypedOptions<'_>,
+    ) -> Result<Self, Error> {
+        let resolved_opts =
+            options::resolve_typed(resolved.locale, resolved.system.clone(), options)?;
+        Self::with_locale_resolved(resolved.data, resolved_opts, resolved.system)
     }
     pub(crate) fn reconfigure(&self, options: &Options) -> Result<Self, Error> {
         Self::with_locale(
@@ -149,6 +158,13 @@ impl NumberFormat {
         options: &Options,
     ) -> Result<Self, Error> {
         let resolved = options::resolve(locale, system.clone(), options)?;
+        Self::with_locale_resolved(data, resolved, system)
+    }
+    fn with_locale_resolved(
+        data: Arc<LocaleData>,
+        resolved: ResolvedOptions,
+        system: String,
+    ) -> Result<Self, Error> {
         // Label selection uses the active digit limits and its own rounding
         // defaults. The formatter has already applied the caller's rounding.
         // https://unicode.org/reports/tr35/tr35-numbers.html#Language_Plural_Rules
@@ -156,7 +172,12 @@ impl NumberFormat {
             .digits
             .for_plural_selection()
             .map_err(options::digit_error)?;
-        let system = data.numbers.system(&system)?.to_owned();
+        let resolved_system = data.numbers.system(&system)?;
+        let system = if resolved_system == system {
+            system
+        } else {
+            resolved_system.to_owned()
+        };
         let standard_simple_decimal = resolved.style == "decimal"
             && resolved.notation == "standard"
             && data.numbers.decimal[&system].standard == "#,##0.###";
@@ -197,10 +218,10 @@ impl NumberFormat {
     }
 
     fn style_pattern(&self) -> &str {
-        match self.resolved.style.as_str() {
-            "currency" if self.resolved.currency_display.as_deref() != Some("name") => {
+        match self.resolved.style {
+            "currency" if self.resolved.currency_display != Some("name") => {
                 let data = &self.data.numbers.currency[&self.system];
-                if self.resolved.currency_sign.as_deref() == Some("accounting") {
+                if self.resolved.currency_sign == Some("accounting") {
                     &data.accounting
                 } else {
                     &data.standard
@@ -227,6 +248,19 @@ impl NumberFormat {
         if let Some(formatted) = self.try_format_f64_fast(value)? {
             return Ok(formatted);
         }
+        self.format_f64_slow(value)
+    }
+    pub(crate) fn format_f64_into(
+        &self,
+        value: f64,
+        buf: &mut [u8],
+    ) -> Result<Result<usize, String>, Error> {
+        if let Some(written) = self.try_format_f64_fast_into(value, buf)? {
+            return Ok(written);
+        }
+        Ok(Err(self.format_f64_slow(value)?))
+    }
+    fn format_f64_slow(&self, value: f64) -> Result<String, Error> {
         if value.is_nan() {
             self.format("NaN")
         } else if value.is_infinite() {

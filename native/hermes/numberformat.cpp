@@ -53,6 +53,11 @@ struct LocalesBuffer {
   size_t len = 0;
 
   void extract(jsi::Runtime &rt, const jsi::Value &arg) {
+    if (arg.isUndefined()) {
+      data = nullptr;
+      len = 0;
+      return;
+    }
     if (arg.isString()) {
       inlineStrings[0] = arg.asString(rt).utf8(rt);
       inlineSlices[0] = {bytesOf(inlineStrings[0]), inlineStrings[0].size()};
@@ -84,6 +89,20 @@ struct LocalesBuffer {
     }
   }
 };
+jsi::Value formatF64IntoJsi(jsi::Runtime &rt, const FormatjsNumberHandle *handle, double value) {
+  uint8_t buf[128];
+  size_t outLen = 0;
+  Bytes overflow;
+  auto status = formatjs_number_format_f64_into(handle, value, buf, sizeof(buf), &outLen, &overflow.value);
+  if (status == 0) {
+    if (overflow.value.data == nullptr) {
+      return jsi::String::createFromUtf8(rt, buf, outLen);
+    }
+    return jsi::String::createFromUtf8(rt, overflow.value.data, overflow.value.len);
+  }
+  if (status == 1 || status == 4) return jsi::Value(status);
+  throw jsi::JSError(rt, "Rust NumberFormat bridge failed");
+}
 jsi::Value decodeParts(jsi::Runtime &rt, int32_t status, const Bytes &bytes) {
   if (status == 1 || status == 4) return jsi::Value(status);
   if (status != 0) throw jsi::JSError(rt, "Rust NumberFormat bridge failed");
@@ -194,8 +213,31 @@ void installNumberFormat(jsi::Runtime &runtime, jsi::Object &extensions) {
   hermes_bridge::bind(runtime, bridge, "nativeFormatNumber", "numberFormatNumber", 2, [](jsi::Runtime &rt, const jsi::Value &, const jsi::Value *args, size_t count) -> jsi::Value {
     if (count != 2 || !args[1].isNumber()) throw jsi::JSError(rt, "Expected number record and number");
     auto model = record(rt, args[0]);
-    Bytes bytes;
-    return result(rt, formatjs_number_format_f64(model->handle.get(), args[1].asNumber(), &bytes.value), bytes);
+    return formatF64IntoJsi(rt, model->handle.get(), args[1].asNumber());
+  });
+  hermes_bridge::bind(runtime, bridge, "nativeBindFormat", "numberBindFormat", 2, [](jsi::Runtime &rt, const jsi::Value &, const jsi::Value *args, size_t count) -> jsi::Value {
+    if (count != 2) throw jsi::JSError(rt, "Expected number record and fallback function");
+    auto model = record(rt, args[0]);
+    auto owner = model.owner;
+    const FormatjsNumberHandle *rawHandle = model->handle.get();
+    auto slow = std::make_shared<jsi::Function>(args[1].asObject(rt).asFunction(rt));
+    return jsi::Function::createFromHostFunction(
+        rt,
+        jsi::PropNameID::forAscii(rt, "", 0),
+        1,
+        [owner = std::move(owner), rawHandle, slow = std::move(slow)](
+            jsi::Runtime &rt,
+            const jsi::Value &,
+            const jsi::Value *args,
+            size_t count) -> jsi::Value {
+          if (count >= 1 && args[0].isNumber()) {
+            auto out = formatF64IntoJsi(rt, rawHandle, args[0].asNumber());
+            if (out.isString()) return out;
+            return slow->call(rt, args[0]);
+          }
+          if (count > 0) return slow->call(rt, args[0]);
+          return slow->call(rt, jsi::Value::undefined());
+        });
   });
   hermes_bridge::bind(runtime, bridge, "nativeCreateDefault", "numberCreateDefault", 1, [registry](jsi::Runtime &rt, const jsi::Value &, const jsi::Value *args, size_t count) -> jsi::Value {
     if (count != 1) throw jsi::JSError(rt, "Expected locales");
@@ -203,6 +245,55 @@ void installNumberFormat(jsi::Runtime &runtime, jsi::Object &extensions) {
     locales.extract(rt, args[0]);
     FormatjsNumberHandle *raw = nullptr;
     auto status = formatjs_number_create_default_typed(registry->get(), locales.data, locales.len, &raw);
+    return instance(rt, status, raw);
+  });
+  hermes_bridge::bind(runtime, bridge, "nativeCreateFull", "numberCreateFull", 7, [registry](jsi::Runtime &rt, const jsi::Value &, const jsi::Value *args, size_t count) -> jsi::Value {
+    if (count != 7) throw jsi::JSError(rt, "Expected 7 packed number options arguments");
+    LocalesBuffer locales;
+    locales.extract(rt, args[0]);
+    std::string nu;
+    if (args[1].isString()) nu = args[1].asString(rt).utf8(rt);
+    uint32_t flags = static_cast<uint32_t>(args[2].asNumber());
+    uint32_t digits1 = static_cast<uint32_t>(args[3].asNumber());
+    uint32_t digits2 = static_cast<uint32_t>(args[4].asNumber());
+    std::string currency;
+    if (args[5].isString()) currency = args[5].asString(rt).utf8(rt);
+    std::string unit;
+    if (args[6].isString()) unit = args[6].asString(rt).utf8(rt);
+    auto unpackDigit = [](uint32_t bits, uint32_t shift, uint32_t mask) -> int16_t {
+      uint32_t v = (bits >> shift) & mask;
+      return v == 0 ? -1 : static_cast<int16_t>(v - 1);
+    };
+    FormatjsNumberOptions opts{};
+    opts.style = static_cast<uint8_t>((flags >> 1) & 3);
+    opts.currency = {bytesOf(currency), currency.size()};
+    opts.currency_display = static_cast<uint8_t>((flags >> 3) & 3);
+    opts.currency_sign = static_cast<uint8_t>((flags >> 5) & 1);
+    opts.unit = {bytesOf(unit), unit.size()};
+    opts.unit_display = static_cast<uint8_t>((flags >> 6) & 3);
+    opts.notation = static_cast<uint8_t>((flags >> 8) & 3);
+    opts.compact_display = static_cast<uint8_t>((flags >> 10) & 1);
+    opts.use_grouping = static_cast<uint8_t>((flags >> 11) & 7);
+    opts.sign_display = static_cast<uint8_t>((flags >> 14) & 7);
+    opts.rounding_mode = static_cast<uint8_t>((flags >> 17) & 15);
+    opts.rounding_priority = static_cast<uint8_t>((flags >> 21) & 3);
+    opts.trailing_zero_display = static_cast<uint8_t>((flags >> 23) & 3);
+    opts.minimum_integer_digits = unpackDigit(digits1, 0, 0x7F);
+    opts.minimum_fraction_digits = unpackDigit(digits1, 7, 0x7F);
+    opts.maximum_fraction_digits = unpackDigit(digits1, 14, 0x7F);
+    opts.minimum_significant_digits = unpackDigit(digits1, 21, 0x7F);
+    opts.maximum_significant_digits = unpackDigit(digits2, 0, 0x7F);
+    opts.rounding_increment = unpackDigit(digits2, 7, 0x3FFF);
+    FormatjsNumberHandle *raw = nullptr;
+    auto status = formatjs_number_create_full_typed(
+        registry->get(),
+        locales.data,
+        locales.len,
+        (flags & 1) != 0,
+        bytesOf(nu),
+        nu.size(),
+        &opts,
+        &raw);
     return instance(rt, status, raw);
   });
   hermes_bridge::bind(runtime, bridge, "nativeResolveTyped", "numberResolveTyped", 3, [registry](jsi::Runtime &rt, const jsi::Value &, const jsi::Value *args, size_t count) -> jsi::Value {

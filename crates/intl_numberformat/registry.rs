@@ -193,6 +193,55 @@ impl Registry {
         self.inner.get_mut().expect("registry inner")
     }
 
+    pub(crate) fn resolve_locale_slices(
+        &self,
+        requested: &[&str],
+        lookup: bool,
+        numbering_system: Option<&str>,
+        already_canonical: bool,
+    ) -> Result<crate::ResolvedLocale, Error> {
+        use formatjs_intl_locale::matcher;
+        let inner = self.inner();
+        if already_canonical {
+            if requested.is_empty() {
+                let locale = matcher::host_default(inner.available.as_slice())
+                    .or_else(|| inner.default.clone())
+                    .ok_or(Error::MissingLocale)?;
+                let data = self.get(&locale)?;
+                if numbering_system.is_none() {
+                    let system = data.nu[0].clone();
+                    return Ok(crate::ResolvedLocale {
+                        data,
+                        locale,
+                        system,
+                    });
+                }
+                return crate::NumberFormat::resolve_locale(data, locale, None, numbering_system);
+            }
+            if requested.len() == 1 && !requested[0].contains("-u-") {
+                if let Some(entry) = inner.data.get(requested[0]) {
+                    let data = entry.get()?;
+                    if numbering_system.is_none() {
+                        let system = data.nu[0].clone();
+                        return Ok(crate::ResolvedLocale {
+                            data,
+                            locale: requested[0].to_owned(),
+                            system,
+                        });
+                    }
+                    return crate::NumberFormat::resolve_locale(
+                        data,
+                        requested[0].to_owned(),
+                        None,
+                        numbering_system,
+                    );
+                }
+            }
+        }
+        let owned: Vec<String> = requested.iter().map(|tag| (*tag).to_owned()).collect();
+        self.resolve_locale(&owned, lookup, numbering_system, already_canonical)
+    }
+
     pub fn resolve_locale(
         &self,
         requested: &[String],

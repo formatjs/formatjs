@@ -1,8 +1,5 @@
 //! Coerced primitive text only. Handles and results never borrow host runtime state.
-use crate::{
-    Error, Grouping, GroupingInput, NumberFormat, Options, ResolvedLocale, metadata,
-    registry::Registry,
-};
+use crate::{Error, Grouping, NumberFormat, Options, ResolvedLocale, metadata, registry::Registry};
 use formatjs_intl_pluralrules::mathematical::MathematicalValue;
 use serde::Deserialize;
 use serde_json::{Value, json};
@@ -453,134 +450,65 @@ pub unsafe extern "C" fn formatjs_number_query(
         Ok(())
     })
 }
-unsafe fn locales_from_slices(locales: *const NumberSlice, len: usize) -> Result<Vec<String>, i32> {
+unsafe fn with_locale_slices<T>(
+    locales: *const NumberSlice,
+    len: usize,
+    f: impl FnOnce(&[&str]) -> Result<T, i32>,
+) -> Result<T, i32> {
     if len == 0 {
-        return Ok(Vec::new());
+        return f(&[]);
     }
     if locales.is_null() {
         return Err(2);
     }
     let items = unsafe { slice::from_raw_parts(locales, len) };
-    let mut out = Vec::with_capacity(len);
-    for item in items {
-        out.push(unsafe { input(item.data, item.len)? }.to_owned());
+    if len <= 8 {
+        let mut stack = [""; 8];
+        for (slot, item) in stack.iter_mut().zip(items.iter()) {
+            *slot = unsafe { input(item.data, item.len)? };
+        }
+        return f(&stack[..len]);
     }
-    Ok(out)
+    let mut owned = Vec::with_capacity(len);
+    for item in items {
+        owned.push(unsafe { input(item.data, item.len)? });
+    }
+    f(&owned)
 }
 
-unsafe fn typed_options(opts: &NumberOptions) -> Result<Options, i32> {
-    let style = match opts.style {
-        0 => None,
-        1 => Some("percent".to_owned()),
-        2 => Some("currency".to_owned()),
-        3 => Some("unit".to_owned()),
-        _ => return Err(2),
-    };
+unsafe fn typed_options<'a>(
+    opts: &'a NumberOptions,
+) -> Result<crate::options::TypedOptions<'a>, i32> {
     let currency = if opts.currency.len == 0 {
         None
     } else {
-        Some(unsafe { input(opts.currency.data, opts.currency.len)? }.to_owned())
-    };
-    let currency_display = match opts.currency_display {
-        0 => None,
-        1 => Some("code".to_owned()),
-        2 => Some("narrowSymbol".to_owned()),
-        3 => Some("name".to_owned()),
-        _ => return Err(2),
-    };
-    let currency_sign = match opts.currency_sign {
-        0 => None,
-        1 => Some("accounting".to_owned()),
-        _ => return Err(2),
+        Some(unsafe { input(opts.currency.data, opts.currency.len)? })
     };
     let unit = if opts.unit.len == 0 {
         None
     } else {
-        Some(unsafe { input(opts.unit.data, opts.unit.len)? }.to_owned())
+        Some(unsafe { input(opts.unit.data, opts.unit.len)? })
     };
-    let unit_display = match opts.unit_display {
-        0 => None,
-        1 => Some("narrow".to_owned()),
-        2 => Some("long".to_owned()),
-        _ => return Err(2),
-    };
-    let notation = match opts.notation {
-        0 => None,
-        1 => Some("scientific".to_owned()),
-        2 => Some("engineering".to_owned()),
-        3 => Some("compact".to_owned()),
-        _ => return Err(2),
-    };
-    let compact_display = match opts.compact_display {
-        0 => None,
-        1 => Some("long".to_owned()),
-        _ => return Err(2),
-    };
-    let use_grouping = match opts.use_grouping {
-        0 => Some(GroupingInput::Name("auto".to_owned())),
-        1 => Some(GroupingInput::Name("always".to_owned())),
-        2 => Some(GroupingInput::Name("min2".to_owned())),
-        3 => Some(GroupingInput::Boolean(false)),
-        4 => Some(GroupingInput::Boolean(true)),
-        _ => return Err(2),
-    };
-    let sign_display = match opts.sign_display {
-        0 => None,
-        1 => Some("never".to_owned()),
-        2 => Some("always".to_owned()),
-        3 => Some("exceptZero".to_owned()),
-        4 => Some("negative".to_owned()),
-        _ => return Err(2),
-    };
-    let rounding_mode = match opts.rounding_mode {
-        0 => None,
-        1 => Some("ceil".to_owned()),
-        2 => Some("floor".to_owned()),
-        3 => Some("expand".to_owned()),
-        4 => Some("trunc".to_owned()),
-        5 => Some("halfCeil".to_owned()),
-        6 => Some("halfFloor".to_owned()),
-        7 => Some("halfTrunc".to_owned()),
-        8 => Some("halfEven".to_owned()),
-        _ => return Err(2),
-    };
-    let rounding_priority = match opts.rounding_priority {
-        0 => None,
-        1 => Some("morePrecision".to_owned()),
-        2 => Some("lessPrecision".to_owned()),
-        _ => return Err(2),
-    };
-    let trailing_zero_display = match opts.trailing_zero_display {
-        0 => None,
-        1 => Some("stripIfInteger".to_owned()),
-        2 => Some("stripToMinimum".to_owned()),
-        _ => return Err(2),
-    };
-    let opt_digit = |value: i16| -> Option<f64> { (value >= 0).then(|| f64::from(value)) };
-    Ok(Options {
-        locale_matcher: None,
-        numbering_system: None,
-        style,
+    Ok(crate::options::TypedOptions {
+        style: opts.style,
         currency,
-        currency_display,
-        currency_sign,
+        currency_display: opts.currency_display,
+        currency_sign: opts.currency_sign,
         unit,
-        unit_display,
-        notation,
-        compact_display,
-        use_grouping,
-        sign_display,
-        digits: formatjs_intl_pluralrules::digits::Options {
-            minimum_integer_digits: opt_digit(opts.minimum_integer_digits),
-            minimum_fraction_digits: opt_digit(opts.minimum_fraction_digits),
-            maximum_fraction_digits: opt_digit(opts.maximum_fraction_digits),
-            minimum_significant_digits: opt_digit(opts.minimum_significant_digits),
-            maximum_significant_digits: opt_digit(opts.maximum_significant_digits),
-            rounding_increment: opt_digit(opts.rounding_increment),
-            rounding_mode,
-            rounding_priority,
-            trailing_zero_display,
-        },
+        unit_display: opts.unit_display,
+        notation: opts.notation,
+        compact_display: opts.compact_display,
+        use_grouping: opts.use_grouping,
+        sign_display: opts.sign_display,
+        rounding_mode: opts.rounding_mode,
+        rounding_priority: opts.rounding_priority,
+        trailing_zero_display: opts.trailing_zero_display,
+        minimum_integer_digits: opts.minimum_integer_digits,
+        minimum_fraction_digits: opts.minimum_fraction_digits,
+        maximum_fraction_digits: opts.maximum_fraction_digits,
+        minimum_significant_digits: opts.minimum_significant_digits,
+        maximum_significant_digits: opts.maximum_significant_digits,
+        rounding_increment: opts.rounding_increment,
     })
 }
 
@@ -662,15 +590,19 @@ pub unsafe extern "C" fn formatjs_number_resolve_typed(
         return 2;
     }
     guarded(|| {
-        let requested = unsafe { locales_from_slices(locales, locales_len)? };
         let nu = if numbering_system_len == 0 {
             None
         } else {
             Some(unsafe { input(numbering_system, numbering_system_len)? })
         };
-        let resolved = unsafe { &(*registry).0 }
-            .resolve_locale(&requested, lookup, nu, true)
-            .map_err(status)?;
+        let resolved = unsafe {
+            with_locale_slices(locales, locales_len, |requested| {
+                (*registry)
+                    .0
+                    .resolve_locale_slices(requested, lookup, nu, true)
+                    .map_err(status)
+            })?
+        };
         unsafe {
             out.write(Box::into_raw(Box::new(NumberResolution(resolved))));
         }
@@ -698,11 +630,63 @@ pub unsafe extern "C" fn formatjs_number_create_default_typed(
         return 2;
     }
     guarded(|| {
-        let requested = unsafe { locales_from_slices(locales, locales_len)? };
-        let resolved = unsafe { &(*registry).0 }
-            .resolve_locale(&requested, false, None, true)
-            .map_err(status)?;
-        let model = NumberFormat::into_formatter(resolved, &Options::default()).map_err(status)?;
+        let resolved = unsafe {
+            with_locale_slices(locales, locales_len, |requested| {
+                (*registry)
+                    .0
+                    .resolve_locale_slices(requested, false, None, true)
+                    .map_err(status)
+            })?
+        };
+        let model =
+            NumberFormat::into_formatter_typed(resolved, &crate::options::TypedOptions::DEFAULT)
+                .map_err(status)?;
+        unsafe {
+            out.write(Box::into_raw(Box::new(NumberHandle(model))));
+        }
+        Ok(())
+    })
+}
+
+/// Single-call typed constructor resolving locale and configuring options in one FFI call.
+/// # Safety
+/// Registry and opts live; locales readable for locales_len slices; nu readable for nu_len bytes; out writable. Destroy result once.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn formatjs_number_create_full_typed(
+    registry: *const NumberRegistry,
+    locales: *const NumberSlice,
+    locales_len: usize,
+    lookup: bool,
+    numbering_system: *const u8,
+    numbering_system_len: usize,
+    opts: *const NumberOptions,
+    out: *mut *mut NumberHandle,
+) -> i32 {
+    if out.is_null() {
+        return 2;
+    }
+    unsafe {
+        out.write(ptr::null_mut());
+    }
+    if registry.is_null() || opts.is_null() {
+        return 2;
+    }
+    guarded(|| {
+        let nu = if numbering_system_len == 0 {
+            None
+        } else {
+            Some(unsafe { input(numbering_system, numbering_system_len)? })
+        };
+        let options = unsafe { typed_options(&*opts)? };
+        let resolved = unsafe {
+            with_locale_slices(locales, locales_len, |requested| {
+                (*registry)
+                    .0
+                    .resolve_locale_slices(requested, lookup, nu, true)
+                    .map_err(status)
+            })?
+        };
+        let model = NumberFormat::into_formatter_typed(resolved, &options).map_err(status)?;
         unsafe {
             out.write(Box::into_raw(Box::new(NumberHandle(model))));
         }
@@ -730,10 +714,54 @@ pub unsafe extern "C" fn formatjs_number_create_typed(
     }
     guarded(|| {
         let options = unsafe { typed_options(&*opts)? };
-        let model =
-            NumberFormat::from_resolved(unsafe { &(*resolved).0 }, &options).map_err(status)?;
+        let model = NumberFormat::from_resolved_typed(unsafe { &(*resolved).0 }, &options)
+            .map_err(status)?;
         unsafe {
             out.write(Box::into_raw(Box::new(NumberHandle(model))));
+        }
+        Ok(())
+    })
+}
+
+/// Fast path for formatting a JS number directly into a caller-provided UTF-8 stack buffer.
+/// If the formatted output fits in `buf_cap`, writes bytes to `buf` and sets `*out_len = len`
+/// while leaving `*overflow_out` empty. Otherwise sets `*out_len = 0` and writes owned bytes
+/// into `*overflow_out` (caller must free with `formatjs_number_free_bytes`).
+/// # Safety
+/// Handle live; `buf` writable for `buf_cap` bytes if `buf_cap > 0`; `out_len` and `overflow_out` writable.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn formatjs_number_format_f64_into(
+    handle: *const NumberHandle,
+    value: f64,
+    buf: *mut u8,
+    buf_cap: usize,
+    out_len: *mut usize,
+    overflow_out: *mut NumberBytes,
+) -> i32 {
+    if out_len.is_null() || overflow_out.is_null() {
+        return 2;
+    }
+    unsafe {
+        out_len.write(0);
+        overflow_out.write(NumberBytes::EMPTY);
+    }
+    if handle.is_null() || (buf_cap > 0 && buf.is_null()) {
+        return 2;
+    }
+    guarded(|| {
+        let model = unsafe { &(*handle).0 };
+        let dst = if buf_cap == 0 {
+            &mut [][..]
+        } else {
+            unsafe { slice::from_raw_parts_mut(buf, buf_cap) }
+        };
+        match model.format_f64_into(value, dst).map_err(status)? {
+            Ok(len) => unsafe {
+                out_len.write(len);
+            },
+            Err(owned) => unsafe {
+                output_bytes(owned.into_bytes(), overflow_out);
+            },
         }
         Ok(())
     })
@@ -877,14 +905,14 @@ pub unsafe extern "C" fn formatjs_number_resolved_typed(
     }
     guarded(|| {
         let resolved = unsafe { &(*handle).0 }.resolved_options();
-        let style = match resolved.style.as_str() {
+        let style = match resolved.style {
             "decimal" => 0,
             "percent" => 1,
             "currency" => 2,
             "unit" => 3,
             _ => 0,
         };
-        let currency_display = match resolved.currency_display.as_deref() {
+        let currency_display = match resolved.currency_display {
             None => 0,
             Some("symbol") => 1,
             Some("code") => 2,
@@ -892,13 +920,13 @@ pub unsafe extern "C" fn formatjs_number_resolved_typed(
             Some("name") => 4,
             Some(_) => 0,
         };
-        let currency_sign = match resolved.currency_sign.as_deref() {
+        let currency_sign = match resolved.currency_sign {
             None => 0,
             Some("standard") => 1,
             Some("accounting") => 2,
             Some(_) => 0,
         };
-        let unit_display = match resolved.unit_display.as_deref() {
+        let unit_display = match resolved.unit_display {
             None => 0,
             Some("short") => 1,
             Some("narrow") => 2,
@@ -911,20 +939,20 @@ pub unsafe extern "C" fn formatjs_number_resolved_typed(
             Grouping::Min2 => 2,
             Grouping::Disabled => 3,
         };
-        let notation = match resolved.notation.as_str() {
+        let notation = match resolved.notation {
             "standard" => 0,
             "scientific" => 1,
             "engineering" => 2,
             "compact" => 3,
             _ => 0,
         };
-        let compact_display = match resolved.compact_display.as_deref() {
+        let compact_display = match resolved.compact_display {
             None => 0,
             Some("short") => 1,
             Some("long") => 2,
             Some(_) => 0,
         };
-        let sign_display = match resolved.sign_display.as_str() {
+        let sign_display = match resolved.sign_display {
             "auto" => 0,
             "never" => 1,
             "always" => 2,
@@ -989,10 +1017,13 @@ pub unsafe extern "C" fn formatjs_number_supported_typed(
         return 2;
     }
     guarded(|| {
-        let requested = unsafe { locales_from_slices(locales, locales_len)? };
-        let available = unsafe { &(*registry).0 }.available_locales();
-        let supported =
-            formatjs_intl_locale::matcher::filter(available, &requested, lookup).map_err(|_| 1)?;
+        let supported = unsafe {
+            with_locale_slices(locales, locales_len, |requested| {
+                let owned: Vec<String> = requested.iter().map(|tag| (*tag).to_owned()).collect();
+                let available = (*registry).0.available_locales();
+                formatjs_intl_locale::matcher::filter(available, &owned, lookup).map_err(|_| 1)
+            })?
+        };
         unsafe {
             output_bytes(encode_strings(&supported), out);
         }

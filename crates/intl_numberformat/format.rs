@@ -11,13 +11,21 @@ use icu_properties::{
 };
 use std::{borrow::Cow, fmt::Write as _, sync::Arc};
 
+#[inline]
+pub(crate) fn is_unicode_symbol(ch: char) -> bool {
+    if ch.is_ascii() {
+        return matches!(ch, '$' | '+' | '<' | '=' | '>' | '^' | '`' | '|' | '~');
+    }
+    GeneralCategoryGroup::Symbol.contains(CodePointMapData::<GeneralCategory>::new().get(ch))
+}
+
 pub(crate) fn compute_currency_spacing(
     data: &LocaleData,
     resolved: &ResolvedOptions,
     system: &str,
     currency: Option<&crate::data::Currency>,
 ) -> (bool, bool) {
-    if resolved.style != "currency" || resolved.currency_display.as_deref() == Some("name") {
+    if resolved.style != "currency" || resolved.currency_display == Some("name") {
         return (false, false);
     }
     let Some(currency_data) = data.numbers.currency.get(system) else {
@@ -28,7 +36,7 @@ pub(crate) fn compute_currency_spacing(
         return (false, false);
     }
     let currency_code = resolved.currency.as_deref().unwrap_or("");
-    let currency_label = match resolved.currency_display.as_deref() {
+    let currency_label = match resolved.currency_display {
         Some("code") => currency_code,
         Some("symbol") => currency
             .map(|value| value.symbol.as_str())
@@ -37,16 +45,10 @@ pub(crate) fn compute_currency_spacing(
             .map(|value| value.narrow.as_str())
             .unwrap_or(currency_code),
     };
-    let is_symbol = |value: Option<char>| {
-        value.is_some_and(|value| {
-            GeneralCategoryGroup::Symbol
-                .contains(CodePointMapData::<GeneralCategory>::new().get(value))
-        })
-    };
-    let before =
-        !spacing.before_insert_between.is_empty() && !is_symbol(currency_label.chars().next());
-    let after =
-        !spacing.after_insert_between.is_empty() && !is_symbol(currency_label.chars().last());
+    let before = !spacing.before_insert_between.is_empty()
+        && !currency_label.chars().next().is_some_and(is_unicode_symbol);
+    let after = !spacing.after_insert_between.is_empty()
+        && !currency_label.chars().last().is_some_and(is_unicode_symbol);
     (before, after)
 }
 
@@ -77,6 +79,66 @@ impl std::fmt::Write for StackBuf {
         self.bytes[self.len..self.len + src.len()].copy_from_slice(src);
         self.len += src.len();
         Ok(())
+    }
+}
+
+struct StackOut<'a> {
+    buf: &'a mut [u8],
+    len: usize,
+    overflow: Option<String>,
+}
+
+impl<'a> StackOut<'a> {
+    #[inline]
+    fn new(buf: &'a mut [u8]) -> Self {
+        Self {
+            buf,
+            len: 0,
+            overflow: None,
+        }
+    }
+    #[inline]
+    fn finish(self) -> Result<usize, String> {
+        match self.overflow {
+            Some(s) => Err(s),
+            None => Ok(self.len),
+        }
+    }
+    #[inline]
+    fn push_str(&mut self, s: &str) {
+        if let Some(overflow) = self.overflow.as_mut() {
+            overflow.push_str(s);
+            return;
+        }
+        let src = s.as_bytes();
+        let next = self.len + src.len();
+        if next <= self.buf.len() {
+            self.buf[self.len..next].copy_from_slice(src);
+            self.len = next;
+        } else {
+            let mut owned = String::with_capacity(next + 16);
+            // SAFETY: only valid UTF-8 strings and ASCII bytes are pushed into `self.buf`.
+            owned.push_str(unsafe { std::str::from_utf8_unchecked(&self.buf[..self.len]) });
+            owned.push_str(s);
+            self.overflow = Some(owned);
+        }
+    }
+    #[inline]
+    fn push_ascii(&mut self, b: u8) {
+        if let Some(overflow) = self.overflow.as_mut() {
+            overflow.push(b as char);
+            return;
+        }
+        if self.len < self.buf.len() {
+            self.buf[self.len] = b;
+            self.len += 1;
+        } else {
+            let mut owned = String::with_capacity(self.len + 16);
+            // SAFETY: only valid UTF-8 strings and ASCII bytes are pushed into `self.buf`.
+            owned.push_str(unsafe { std::str::from_utf8_unchecked(&self.buf[..self.len]) });
+            owned.push(b as char);
+            self.overflow = Some(owned);
+        }
     }
 }
 
@@ -439,13 +501,11 @@ impl NumberFormat {
             .decimal
             .get(&self.system)
             .ok_or_else(|| missing("decimal"))?;
-        Ok(
-            if self.resolved.compact_display.as_deref() == Some("long") {
-                &decimal.long
-            } else {
-                &decimal.short
-            },
-        )
+        Ok(if self.resolved.compact_display == Some("long") {
+            &decimal.long
+        } else {
+            &decimal.short
+        })
     }
     fn compact_rules(&self, magnitude: i64) -> Result<Option<&Plurals>, Error> {
         if magnitude < 0 {
@@ -466,7 +526,7 @@ impl NumberFormat {
     // ECMA-402 §16.5.13 selects scale by notation and locale data.
     // https://tc39.es/ecma402/#sec-computeexponentformagnitude
     fn exponent(&self, magnitude: i64) -> Result<i64, Error> {
-        Ok(match self.resolved.notation.as_str() {
+        Ok(match self.resolved.notation {
             "scientific" => magnitude,
             "engineering" => magnitude.div_euclid(3) * 3,
             "compact" => {
@@ -612,7 +672,7 @@ impl NumberFormat {
             (rounded, text, exponent, magnitude)
         };
         let nan = rounded.special == Some("NaN");
-        let sign = match self.resolved.sign_display.as_str() {
+        let sign = match self.resolved.sign_display {
             "never" => 0,
             "always" => {
                 if rounded.negative && !nan {
@@ -751,10 +811,7 @@ impl NumberFormat {
             visit("decimal", Cow::Borrowed(separator));
             visit("fraction", self.mapped(fraction)?);
         }
-        if matches!(
-            self.resolved.notation.as_str(),
-            "scientific" | "engineering"
-        ) {
+        if matches!(self.resolved.notation, "scientific" | "engineering") {
             visit("exponentSeparator", Cow::Borrowed(&symbols.exponential));
             if number.exponent < 0 {
                 visit("exponentMinusSign", Cow::Borrowed(&symbols.minus_sign));
@@ -1188,9 +1245,9 @@ impl NumberFormat {
     #[inline]
     fn fast_style_eligible(&self) -> bool {
         self.resolved.notation == "standard"
-            && (matches!(self.resolved.style.as_str(), "decimal" | "percent")
+            && (matches!(self.resolved.style, "decimal" | "percent")
                 || (self.resolved.style == "currency"
-                    && self.resolved.currency_display.as_deref() != Some("name")))
+                    && self.resolved.currency_display != Some("name")))
     }
 
     #[inline]
@@ -1223,26 +1280,53 @@ impl NumberFormat {
     }
 
     pub(crate) fn try_format_f64_fast(&self, value: f64) -> Result<Option<String>, Error> {
+        let mut buf = [0u8; 128];
+        match self.try_format_f64_fast_into(value, &mut buf)? {
+            Some(Ok(len)) => {
+                // SAFETY: StackOut only accepts valid UTF-8 strings and ASCII bytes.
+                let s = unsafe { std::str::from_utf8_unchecked(&buf[..len]) };
+                Ok(Some(s.to_owned()))
+            }
+            Some(Err(s)) => Ok(Some(s)),
+            None => Ok(None),
+        }
+    }
+
+    pub(crate) fn try_format_f64_fast_into(
+        &self,
+        value: f64,
+        buf: &mut [u8],
+    ) -> Result<Option<Result<usize, String>>, Error> {
+        let mut out = StackOut::new(buf);
+        if self.try_format_f64_fast_sink(value, &mut out)? {
+            Ok(Some(out.finish()))
+        } else {
+            Ok(None)
+        }
+    }
+
+    fn try_format_f64_fast_sink(&self, value: f64, out: &mut StackOut<'_>) -> Result<bool, Error> {
         if value.is_nan() {
             if !self.fast_style_eligible() {
-                return Ok(None);
+                return Ok(false);
             }
-            return self.emit_fast_special("NaN", false).map(Some);
+            self.emit_fast_special_into("NaN", false, out)?;
+            return Ok(true);
         }
         if value.is_infinite() {
             if !self.fast_style_eligible() {
-                return Ok(None);
+                return Ok(false);
             }
-            return self
-                .emit_fast_special("Infinity", value.is_sign_negative())
-                .map(Some);
+            self.emit_fast_special_into("Infinity", value.is_sign_negative(), out)?;
+            return Ok(true);
         }
         let Some(cfg) = self.fast_digit_config() else {
-            return Ok(None);
+            return Ok(false);
         };
         let negative = value.is_sign_negative();
         if value == 0.0 {
-            return self.format_decimal_fast(negative, b"0", b"", cfg).map(Some);
+            self.format_decimal_fast_into(negative, b"0", b"", cfg, out)?;
+            return Ok(true);
         }
         let abs = value.abs();
         if abs.fract() == 0.0 && abs < 1e15 {
@@ -1257,16 +1341,15 @@ impl NumberFormat {
                     break;
                 }
             }
-            return self
-                .format_decimal_fast(negative, &buf[pos..], b"", cfg)
-                .map(Some);
+            self.format_decimal_fast_into(negative, &buf[pos..], b"", cfg, out)?;
+            return Ok(true);
         }
         if !(1e-6..1e21).contains(&abs) {
-            return Ok(None);
+            return Ok(false);
         }
         let mut buf = StackBuf::new();
         if write!(buf, "{abs}").is_err() {
-            return Ok(None);
+            return Ok(false);
         }
         let bytes = buf.as_slice();
         let mut dot = None;
@@ -1274,7 +1357,7 @@ impl NumberFormat {
             match b {
                 b'0'..=b'9' => {}
                 b'.' if dot.is_none() => dot = Some(idx),
-                _ => return Ok(None),
+                _ => return Ok(false),
             }
         }
         let (int_slice, frac_slice) = match dot {
@@ -1282,10 +1365,10 @@ impl NumberFormat {
             None => (bytes, &[][..]),
         };
         if int_slice.len() > 32 || frac_slice.len() > 32 {
-            return Ok(None);
+            return Ok(false);
         }
-        self.format_decimal_fast(negative, int_slice, frac_slice, cfg)
-            .map(Some)
+        self.format_decimal_fast_into(negative, int_slice, frac_slice, cfg, out)?;
+        Ok(true)
     }
 
     pub(crate) fn try_format_str_fast(&self, value: &str) -> Result<Option<String>, Error> {
@@ -1350,7 +1433,7 @@ impl NumberFormat {
 
     #[inline]
     fn compute_sign(&self, negative: bool, is_zero: bool, nan: bool) -> i8 {
-        match self.resolved.sign_display.as_str() {
+        match self.resolved.sign_display {
             "never" => 0,
             "always" => {
                 if negative && !nan {
@@ -1386,8 +1469,23 @@ impl NumberFormat {
     }
 
     fn emit_fast_special(&self, special: &'static str, negative: bool) -> Result<String, Error> {
+        let mut buf = [0u8; 128];
+        let mut out = StackOut::new(&mut buf);
+        self.emit_fast_special_into(special, negative, &mut out)?;
+        Ok(match out.finish() {
+            Ok(len) => unsafe { std::str::from_utf8_unchecked(&buf[..len]) }.to_owned(),
+            Err(s) => s,
+        })
+    }
+
+    fn emit_fast_special_into(
+        &self,
+        special: &'static str,
+        negative: bool,
+        out: &mut StackOut<'_>,
+    ) -> Result<(), Error> {
         let sign = self.compute_sign(negative, false, special == "NaN");
-        self.emit_fast_output(sign, Some(special), b"", b"")
+        self.emit_fast_output_into(sign, Some(special), b"", b"", out)
     }
 
     fn format_decimal_fast(
@@ -1395,8 +1493,25 @@ impl NumberFormat {
         negative: bool,
         raw_int: &[u8],
         raw_frac: &[u8],
-        (min_int, min_frac, max_frac, rounding_mode, trailing_zero): (usize, usize, usize, u8, u8),
+        cfg: (usize, usize, usize, u8, u8),
     ) -> Result<String, Error> {
+        let mut buf = [0u8; 128];
+        let mut out = StackOut::new(&mut buf);
+        self.format_decimal_fast_into(negative, raw_int, raw_frac, cfg, &mut out)?;
+        Ok(match out.finish() {
+            Ok(len) => unsafe { std::str::from_utf8_unchecked(&buf[..len]) }.to_owned(),
+            Err(s) => s,
+        })
+    }
+
+    fn format_decimal_fast_into(
+        &self,
+        negative: bool,
+        raw_int: &[u8],
+        raw_frac: &[u8],
+        (min_int, min_frac, max_frac, rounding_mode, trailing_zero): (usize, usize, usize, u8, u8),
+        out: &mut StackOut<'_>,
+    ) -> Result<(), Error> {
         let mut int_buf = [b'0'; 64];
         let mut frac_buf = [b'0'; 64];
 
@@ -1514,11 +1629,15 @@ impl NumberFormat {
         let is_zero =
             int_digits.iter().all(|&b| b == b'0') && frac_digits.iter().all(|&b| b == b'0');
         let sign = self.compute_sign(negative, is_zero, false);
-        self.emit_fast_output(sign, None, int_digits, frac_digits)
+        self.emit_fast_output_into(sign, None, int_digits, frac_digits, out)
     }
 
     #[inline]
-    fn write_mapped_digits(&self, ascii_digits: &[u8], out: &mut String) -> Result<(), Error> {
+    fn write_mapped_digits(
+        &self,
+        ascii_digits: &[u8],
+        out: &mut StackOut<'_>,
+    ) -> Result<(), Error> {
         if self.resolved.numbering_system == "latn" {
             // SAFETY: ascii_digits contains only ASCII '0'..='9'.
             out.push_str(unsafe { std::str::from_utf8_unchecked(ascii_digits) });
@@ -1530,7 +1649,7 @@ impl NumberFormat {
                 if let Some(mapped) = digits.get((b - b'0') as usize) {
                     out.push_str(mapped);
                 } else {
-                    out.push(b as char);
+                    out.push_ascii(b);
                 }
             }
         } else {
@@ -1542,13 +1661,13 @@ impl NumberFormat {
 
     fn write_fast_number_body(
         &self,
+        symbols: &crate::data::Symbols,
         special: Option<&'static str>,
         int_digits: &[u8],
         frac_digits: &[u8],
         grouping: [usize; 2],
-        out: &mut String,
+        out: &mut StackOut<'_>,
     ) -> Result<(), Error> {
-        let symbols = &self.data.numbers.symbols[&self.system];
         if let Some(special) = special {
             out.push_str(if special == "NaN" {
                 &symbols.nan
@@ -1606,23 +1725,29 @@ impl NumberFormat {
         Ok(())
     }
 
-    fn emit_fast_output(
+    fn emit_fast_output_into(
         &self,
         sign: i8,
         special: Option<&'static str>,
         int_digits: &[u8],
         frac_digits: &[u8],
-    ) -> Result<String, Error> {
+        out: &mut StackOut<'_>,
+    ) -> Result<(), Error> {
         let symbols = &self.data.numbers.symbols[&self.system];
-        let mut out = String::with_capacity(32);
         if self.standard_simple_decimal {
             if sign < 0 {
                 out.push_str(&symbols.minus_sign);
             } else if sign > 0 {
                 out.push_str(&symbols.plus_sign);
             }
-            self.write_fast_number_body(special, int_digits, frac_digits, [3, 3], &mut out)?;
-            return Ok(out);
+            return self.write_fast_number_body(
+                symbols,
+                special,
+                int_digits,
+                frac_digits,
+                [3, 3],
+                out,
+            );
         }
         let style = self.style_plan(sign, false)?;
         let (style_plan, style_tokens) = style.parts();
@@ -1631,7 +1756,7 @@ impl NumberFormat {
         let currency_code = self.resolved.currency.as_deref().unwrap_or("");
         let currency_label = if is_currency {
             let currency = self.currency.as_deref();
-            match self.resolved.currency_display.as_deref() {
+            match self.resolved.currency_display {
                 Some("code") => currency_code,
                 Some("symbol") => currency
                     .map(|value| value.symbol.as_str())
@@ -1643,7 +1768,7 @@ impl NumberFormat {
         } else {
             ""
         };
-        let spacing = if is_currency {
+        let spacing = if is_currency && (self.currency_space_before || self.currency_space_after) {
             Some(&self.data.numbers.currency[&self.system].currency_spacing)
         } else {
             None
@@ -1658,11 +1783,12 @@ impl NumberFormat {
             match kind.as_str() {
                 "number" => {
                     self.write_fast_number_body(
+                        symbols,
                         special,
                         int_digits,
                         frac_digits,
                         [style_plan[0], style_plan[1]],
-                        &mut out,
+                        out,
                     )?;
                 }
                 "approximatelySign" => out.push_str(&symbols.approximately_sign),
@@ -1691,6 +1817,24 @@ impl NumberFormat {
                 _ => return Err(missing("pattern token")),
             }
         }
-        Ok(out)
+        Ok(())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn ascii_symbol_fast_path_matches_icu() {
+        let map = CodePointMapData::<GeneralCategory>::new();
+        for b in 0u8..=127u8 {
+            let ch = b as char;
+            assert_eq!(
+                is_unicode_symbol(ch),
+                GeneralCategoryGroup::Symbol.contains(map.get(ch)),
+                "mismatch for ASCII byte {b} ({ch:?})"
+            );
+        }
     }
 }
