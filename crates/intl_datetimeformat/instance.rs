@@ -9,11 +9,11 @@ use crate::{
     registry::{Registry, Resolution, ResolutionOptions},
     render::{Part, RangeSnapshot, RenderData},
     selection::{Configuration, Kind, Profile, Snapshot},
-    timezone::{TimeZone, TimeZoneRegistry, TimeZoneSnapshot},
+    timezone::{OffsetInterval, TimeZone, TimeZoneOffset, TimeZoneRegistry, TimeZoneSnapshot},
 };
 use serde::Serialize;
 use std::{
-    cell::RefCell,
+    cell::{Cell, RefCell},
     rc::Rc,
     sync::{Arc, OnceLock},
 };
@@ -21,6 +21,7 @@ use std::{
 #[derive(Clone, Default)]
 pub struct Runtime {
     registry: Rc<RefCell<Registry>>,
+    registry_gen: Rc<Cell<u64>>,
     zones: TimeZoneRegistry,
 }
 impl Runtime {
@@ -31,6 +32,7 @@ impl Runtime {
         let zones = TimeZoneRegistry::default();
         Self {
             registry: Rc::new(RefCell::new(Registry::initial())),
+            registry_gen: Rc::new(Cell::new(0)),
             zones,
         }
     }
@@ -39,17 +41,31 @@ impl Runtime {
         Self::initial()
     }
 
+    fn bump_registry_gen(&self) {
+        self.registry_gen
+            .set(self.registry_gen.get().wrapping_add(1));
+    }
+
     pub fn add_locale_data(&self, json: &str) -> Result<(), Error> {
-        self.registry.borrow_mut().add_locale_data(json)
+        let result = self.registry.borrow_mut().add_locale_data(json);
+        if result.is_ok() {
+            self.bump_registry_gen();
+        }
+        result
     }
     pub fn add_calendar_locale_data(&self, json: &str) -> Result<(), Error> {
-        self.registry.borrow_mut().add_calendar_locale_data(json)
+        let result = self.registry.borrow_mut().add_calendar_locale_data(json);
+        if result.is_ok() {
+            self.bump_registry_gen();
+        }
+        result
     }
     pub fn register_calendar(&self, calendar: String, provider: Arc<dyn CalendarProvider>) {
         let previous = self
             .registry
             .borrow_mut()
             .replace_calendar(calendar, provider);
+        self.bump_registry_gen();
         drop(previous);
     }
     pub fn info(&self) -> Result<RuntimeInfo, Error> {
@@ -152,6 +168,8 @@ impl Construction {
             zone,
             main,
             numbers: std::array::from_fn(|_| OnceLock::new()),
+            main_render_cache: RefCell::new(None),
+            tz_cache: Cell::new(None),
         }
     }
 }
@@ -211,6 +229,8 @@ pub struct DateTimeFormat {
     main: Arc<Profile>,
     // Locale and digits stay fixed; Temporal profiles may change precision.
     numbers: [OnceLock<Arc<NumberFormatters>>; 4],
+    main_render_cache: RefCell<Option<(u64, RenderData)>>,
+    tz_cache: Cell<Option<(u64, OffsetInterval)>>,
 }
 impl DateTimeFormat {
     fn render_data(&self, profile: &Profile) -> Result<RenderData, Error> {
@@ -225,6 +245,57 @@ impl DateTimeFormat {
             profile,
             &self.numbers[usize::from(index)],
         )
+    }
+
+    fn with_main_render<R>(
+        &self,
+        f: impl FnOnce(&RenderData) -> Result<R, Error>,
+    ) -> Result<R, Error> {
+        let generation = self.runtime.registry_gen.get();
+        {
+            let borrowed = self.main_render_cache.borrow();
+            if let Some((cached_gen, render)) = borrowed.as_ref()
+                && *cached_gen == generation
+            {
+                // Cached entries are always built-in Gregorian, which never
+                // invokes user calendar callbacks, so holding the borrow is safe.
+                return f(render);
+            }
+        }
+        let mut fresh = self.render_data(&self.main)?;
+        if fresh.is_builtin_gregorian() {
+            fresh.warm_zone_names(&self.zone, &self.main);
+            *self.main_render_cache.borrow_mut() = Some((generation, fresh));
+            let borrowed = self.main_render_cache.borrow();
+            let (_, render) = borrowed.as_ref().expect("main render cache populated");
+            return f(render);
+        }
+        // Do not retain non-Gregorian custom calendar providers in the cache so
+        // replaced providers release their contexts immediately.
+        f(&fresh)
+    }
+
+    fn offset_at_millis(&self, epoch_ms: i64) -> TimeZoneOffset {
+        if let Some(seconds) = self.zone.fixed_offset() {
+            return TimeZoneOffset {
+                seconds,
+                in_dst: false,
+            };
+        }
+        let epoch_seconds = epoch_ms.div_euclid(1000);
+        let tz_gen = self.runtime.zones.generation();
+        if let Some((cached_gen, interval)) = self.tz_cache.get()
+            && cached_gen == tz_gen
+            && interval.contains(epoch_seconds)
+        {
+            return interval.offset;
+        }
+        let (fetched_gen, interval) = self
+            .runtime
+            .zones
+            .offset_interval_at_seconds(&self.zone, epoch_seconds);
+        self.tz_cache.set(Some((fetched_gen, interval)));
+        interval.offset
     }
     // Zero-allocation borrowed view for the typed C ABI.
     pub(crate) fn resolved_options_ref(&self) -> ResolvedOptionsRef<'_> {
@@ -314,6 +385,19 @@ impl DateTimeFormat {
     }
     // ECMA-402 §11.5.7. https://tc39.es/ecma402/#sec-formatdatetimetoparts
     pub fn format_to_parts(&self, value: &DateTimeValue) -> Result<Vec<Part>, Error> {
+        if let DateTimeValue::Number(number) = value {
+            let epoch_ms = time_clip(*number)?;
+            let offset = self.offset_at_millis(epoch_ms);
+            return self.with_main_render(|render| {
+                render.format_millis_to_parts(
+                    &self.configuration,
+                    &self.main,
+                    &self.zone,
+                    epoch_ms,
+                    offset,
+                )
+            });
+        }
         let value = self.prepare(value)?;
         let render = self.render_data(&value.profile)?;
         // No registry borrow crosses a user calendar callback.
@@ -326,19 +410,73 @@ impl DateTimeFormat {
             value.plain,
         )
     }
+    pub(crate) fn format_number_into(&self, number: f64, out: &mut String) -> Result<(), Error> {
+        let epoch_ms = time_clip(number)?;
+        let offset = self.offset_at_millis(epoch_ms);
+        self.with_main_render(|render| {
+            render.format_millis_into(
+                &self.configuration,
+                &self.main,
+                &self.zone,
+                epoch_ms,
+                offset,
+                out,
+            )
+        })
+    }
+
+    pub(crate) fn format_range_numbers_into(
+        &self,
+        first: f64,
+        second: f64,
+        out: &mut String,
+    ) -> Result<(), Error> {
+        let first_ms = time_clip(first)?;
+        let second_ms = time_clip(second)?;
+        let first_offset = self.offset_at_millis(first_ms);
+        let second_offset = self.offset_at_millis(second_ms);
+        let handled = self.with_main_render(|render| {
+            if !render.is_builtin_gregorian() {
+                return Ok(false);
+            }
+            let snapshot = RangeSnapshot::from_render(render);
+            snapshot.format_gregorian_millis_into(
+                render,
+                &self.configuration,
+                &self.main,
+                &self.zone,
+                first_ms,
+                first_offset,
+                second_ms,
+                second_offset,
+                out,
+            )?;
+            Ok(true)
+        })?;
+        if !handled {
+            let formatted = self.format_range(
+                &DateTimeValue::Number(first),
+                &DateTimeValue::Number(second),
+            )?;
+            out.push_str(&formatted);
+        }
+        Ok(())
+    }
+
     // ECMA-402 §11.5.6. https://tc39.es/ecma402/#sec-formatdatetime
     pub fn format(&self, value: &DateTimeValue) -> Result<String, Error> {
         if let DateTimeValue::Number(number) = value {
-            let epoch_nanoseconds = i128::from(time_clip(*number)?) * 1_000_000;
-            let render = self.render_data(&self.main)?;
-            return render.format_to_string(
-                &self.configuration,
-                &self.main,
-                &self.runtime.zones.snapshot(),
-                &self.zone,
-                epoch_nanoseconds,
-                false,
-            );
+            let epoch_ms = time_clip(*number)?;
+            let offset = self.offset_at_millis(epoch_ms);
+            return self.with_main_render(|render| {
+                render.format_millis_to_string(
+                    &self.configuration,
+                    &self.main,
+                    &self.zone,
+                    epoch_ms,
+                    offset,
+                )
+            });
         }
         let value = self.prepare(value)?;
         let render = self.render_data(&value.profile)?;
@@ -357,6 +495,34 @@ impl DateTimeFormat {
         first: &DateTimeValue,
         second: &DateTimeValue,
     ) -> Result<Vec<Part>, Error> {
+        if let (DateTimeValue::Number(first), DateTimeValue::Number(second)) = (first, second) {
+            let first_ms = time_clip(*first)?;
+            let second_ms = time_clip(*second)?;
+            let first_offset = self.offset_at_millis(first_ms);
+            let second_offset = self.offset_at_millis(second_ms);
+            // Fast path when built-in Gregorian: no user calendar callbacks can mutate registry.
+            let fast = self.with_main_render(|render| {
+                if !render.is_builtin_gregorian() {
+                    return Ok(None);
+                }
+                let snapshot = RangeSnapshot::from_render(render);
+                snapshot
+                    .format_gregorian_millis_to_parts(
+                        render,
+                        &self.configuration,
+                        &self.main,
+                        &self.zone,
+                        first_ms,
+                        first_offset,
+                        second_ms,
+                        second_offset,
+                    )
+                    .map(Some)
+            })?;
+            if let Some(parts) = fast {
+                return Ok(parts);
+            }
+        }
         match (first, second) {
             (DateTimeValue::Number(_), DateTimeValue::Number(_))
             | (DateTimeValue::ZonedDateTime, DateTimeValue::ZonedDateTime) => {}
@@ -395,6 +561,34 @@ impl DateTimeFormat {
         first: &DateTimeValue,
         second: &DateTimeValue,
     ) -> Result<String, Error> {
+        if let (DateTimeValue::Number(first), DateTimeValue::Number(second)) = (first, second) {
+            let first_ms = time_clip(*first)?;
+            let second_ms = time_clip(*second)?;
+            let first_offset = self.offset_at_millis(first_ms);
+            let second_offset = self.offset_at_millis(second_ms);
+            let fast = self.with_main_render(|render| {
+                if !render.is_builtin_gregorian() {
+                    return Ok(None);
+                }
+                let mut out = String::with_capacity(64);
+                let snapshot = RangeSnapshot::from_render(render);
+                snapshot.format_gregorian_millis_into(
+                    render,
+                    &self.configuration,
+                    &self.main,
+                    &self.zone,
+                    first_ms,
+                    first_offset,
+                    second_ms,
+                    second_offset,
+                    &mut out,
+                )?;
+                Ok(Some(out))
+            })?;
+            if let Some(formatted) = fast {
+                return Ok(formatted);
+            }
+        }
         Ok(self
             .format_range_to_parts(first, second)?
             .into_iter()

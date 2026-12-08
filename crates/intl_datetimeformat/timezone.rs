@@ -4,8 +4,25 @@ use crate::{Error, civil::CivilDateTime};
 use serde::Deserialize;
 use std::{
     collections::BTreeMap,
-    sync::{Arc, OnceLock, RwLock},
+    sync::{
+        Arc, OnceLock, RwLock,
+        atomic::{AtomicU64, Ordering},
+    },
 };
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) struct OffsetInterval {
+    pub start_sec: i64,
+    pub end_sec: i64,
+    pub offset: TimeZoneOffset,
+}
+
+impl OffsetInterval {
+    #[inline]
+    pub(crate) fn contains(&self, epoch_seconds: i64) -> bool {
+        epoch_seconds >= self.start_sec && epoch_seconds < self.end_sec
+    }
+}
 
 #[derive(Deserialize)]
 struct PackedData {
@@ -378,10 +395,15 @@ impl TimeZone {
     pub fn data_identifier(&self) -> &str {
         self.target.as_deref().unwrap_or(&self.name)
     }
+    #[inline]
+    pub(crate) fn fixed_offset(&self) -> Option<i32> {
+        self.fixed
+    }
 }
 #[derive(Clone)]
 pub struct TimeZoneRegistry {
     state: Arc<RwLock<State>>,
+    generation: Arc<AtomicU64>,
 }
 impl Default for TimeZoneRegistry {
     fn default() -> Self {
@@ -391,6 +413,7 @@ impl Default for TimeZoneRegistry {
                 default: None,
                 host_time_zone: None,
             })),
+            generation: Arc::new(AtomicU64::new(0)),
         }
     }
 }
@@ -635,7 +658,13 @@ impl TimeZoneRegistry {
                 default: None,
                 host_time_zone: None,
             })),
+            generation: Arc::new(AtomicU64::new(0)),
         }
+    }
+
+    #[inline]
+    pub(crate) fn generation(&self) -> u64 {
+        self.generation.load(Ordering::Relaxed)
     }
 
     // Proposal comparison §15.6.23 step 2.b: Replace Intl offset data after successful decode.
@@ -644,6 +673,7 @@ impl TimeZoneRegistry {
         let zones = decode(packed)?;
         // JS __addTZData replaces the entire map, including already-used zones.
         self.state.write().expect("time zone registry").zones = ZoneStore::Dynamic(Arc::new(zones));
+        self.generation.fetch_add(1, Ordering::Release);
         Ok(())
     }
     // Proposal comparison §15.6.23 step 2.b: Capture the map used by offset lookup.
@@ -710,6 +740,72 @@ impl TimeZoneRegistry {
         epoch_nanoseconds: i128,
     ) -> Result<(CivilDateTime, TimeZoneOffset), Error> {
         self.snapshot().local_time(zone, epoch_nanoseconds)
+    }
+
+    pub(crate) fn offset_interval_at_seconds(
+        &self,
+        zone: &TimeZone,
+        seconds: i64,
+    ) -> (u64, OffsetInterval) {
+        let state = self.state.read().expect("time zone registry");
+        let generation = self.generation.load(Ordering::Acquire);
+        let interval = offset_interval_in_store(&state.zones, zone, seconds);
+        (generation, interval)
+    }
+}
+
+fn offset_interval_in_store(zones: &ZoneStore, zone: &TimeZone, seconds: i64) -> OffsetInterval {
+    if let Some(fixed) = zone.fixed {
+        return OffsetInterval {
+            start_sec: i64::MIN,
+            end_sec: i64::MAX,
+            offset: TimeZoneOffset {
+                seconds: fixed,
+                in_dst: false,
+            },
+        };
+    }
+    let Some((transitions, future)) = zones.lookup_zone(zone) else {
+        return OffsetInterval {
+            start_sec: i64::MIN,
+            end_sec: i64::MAX,
+            offset: TimeZoneOffset {
+                seconds: 0,
+                in_dst: false,
+            },
+        };
+    };
+    if let Some(last) = transitions.last()
+        && seconds > last.seconds
+    {
+        if let Some((start, end, offset)) =
+            future.and_then(|rule| rule.offset_interval_at_seconds(seconds))
+        {
+            return OffsetInterval {
+                start_sec: start.max(last.seconds.saturating_add(1)),
+                end_sec: end,
+                offset,
+            };
+        }
+        return OffsetInterval {
+            start_sec: last.seconds,
+            end_sec: i64::MAX,
+            offset: last.offset,
+        };
+    }
+    let index = transitions.partition_point(|transition| transition.seconds <= seconds);
+    let current = transitions[index.saturating_sub(1)];
+    let end_sec = if let Some(next) = transitions.get(index) {
+        next.seconds
+    } else if future.is_some() {
+        current.seconds.saturating_add(1)
+    } else {
+        i64::MAX
+    };
+    OffsetInterval {
+        start_sec: current.seconds,
+        end_sec,
+        offset: current.offset,
     }
 }
 
@@ -902,29 +998,75 @@ impl TimeZoneSnapshot {
         if value.starts_with(['+', '-']) {
             return offset_zone(value);
         }
-        let key = value.to_ascii_uppercase();
-        if key == "UTC" {
+        if value.eq_ignore_ascii_case("UTC") {
             return Ok(named("UTC".into(), "UTC".into()));
         }
-        if let Some(zone) = etc_gmt_zone(&key) {
+        let mut stack_buf = [0u8; 64];
+        let owned_key;
+        let key: &str = if value.len() <= stack_buf.len() {
+            for (dst, src) in stack_buf[..value.len()].iter_mut().zip(value.bytes()) {
+                *dst = src.to_ascii_uppercase();
+            }
+            // SAFETY: `value` is ASCII, so uppercased bytes are valid UTF-8.
+            unsafe { std::str::from_utf8_unchecked(&stack_buf[..value.len()]) }
+        } else {
+            owned_key = value.to_ascii_uppercase();
+            &owned_key
+        };
+        if let Some(zone) = etc_gmt_zone(key) {
             return Ok(zone);
         }
-        if let Some((name, target)) = identifiers().links.get(&key) {
+        if let Some((name, target)) = identifiers().links.get(key) {
             if matches!(target.as_str(), "Etc/UTC" | "Etc/GMT") {
                 return Ok(named(name.clone(), "UTC".into()));
             }
             // A pack can include either the IANA link's target or the link's own rows.
+            #[cfg(feature = "compiled_data")]
+            if matches!(self.zones, ZoneStore::Compiled) {
+                if let Some(index) = compiled::index_of(target) {
+                    let target_opt = (name != target).then(|| target.clone());
+                    return Ok(TimeZone {
+                        name: name.clone(),
+                        fixed: None,
+                        target: target_opt,
+                        compiled_index: Some(index),
+                    });
+                }
+                if let Some(index) = compiled::index_of(key) {
+                    let target_name = compiled::name(key).expect("compiled zone index");
+                    let target_opt = (name != target_name).then(|| target_name.into());
+                    return Ok(TimeZone {
+                        name: name.clone(),
+                        fixed: None,
+                        target: target_opt,
+                        compiled_index: Some(index),
+                    });
+                }
+                return Err(Error::InvalidTimeZone);
+            }
             if self.zones.contains_key(&target.to_ascii_uppercase()) {
                 return Ok(named(name.clone(), target.clone()));
             }
             return self
                 .zones
-                .zone_name(&key)
+                .zone_name(key)
                 .map(|target| named(name.clone(), target.into()))
                 .ok_or(Error::InvalidTimeZone);
         }
+        #[cfg(feature = "compiled_data")]
+        if matches!(self.zones, ZoneStore::Compiled) {
+            let index = compiled::index_of(key).ok_or(Error::InvalidTimeZone)?;
+            let target_name = compiled::name(key).ok_or(Error::InvalidTimeZone)?;
+            let fixed = matches!(target_name, "UTC" | "Etc/UTC" | "Etc/GMT").then_some(0);
+            return Ok(TimeZone {
+                name: target_name.into(),
+                fixed,
+                target: None,
+                compiled_index: if fixed.is_none() { Some(index) } else { None },
+            });
+        }
         self.zones
-            .zone_name(&key)
+            .zone_name(key)
             .map(|target| named(target.into(), target.into()))
             .ok_or(Error::InvalidTimeZone)
     }

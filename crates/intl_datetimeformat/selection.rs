@@ -5,6 +5,7 @@ use crate::{
     matching::{self, RangeSource, Style},
     pattern::{Format, RangePattern},
     registry::{Registry, Resolution},
+    render::{CompiledPattern, CompiledRanges},
 };
 use serde::{Deserialize, Serialize};
 use std::{
@@ -72,11 +73,32 @@ pub struct Profile {
     pub hour_cycle: Option<HourCycle>,
     pub pattern: String,
     pub format: Format,
+    compiled: OnceLock<Result<CompiledPattern, Error>>,
     range_patterns: OnceLock<Result<BTreeMap<String, RangePattern>, Error>>,
+    compiled_ranges: OnceLock<Result<CompiledRanges, Error>>,
     range_hydration: RangeHydration,
 }
 
 impl Profile {
+    pub(crate) fn compiled(&self) -> Result<&CompiledPattern, Error> {
+        self.compiled
+            .get_or_init(|| {
+                CompiledPattern::compile(&self.pattern, self.components, self.hour_cycle)
+            })
+            .as_ref()
+            .map_err(|error| *error)
+    }
+
+    pub(crate) fn compiled_ranges(
+        &self,
+        calendar: &CalendarLocale,
+    ) -> Result<&CompiledRanges, Error> {
+        self.compiled_ranges
+            .get_or_init(|| CompiledRanges::compile(self, calendar))
+            .as_ref()
+            .map_err(|error| *error)
+    }
+
     pub fn range_patterns(&self) -> Result<&BTreeMap<String, RangePattern>, Error> {
         self.range_patterns
             .get_or_init(|| self.compute_range_patterns())
@@ -459,7 +481,9 @@ fn make_profile(
         hour_cycle,
         pattern,
         format,
+        compiled: OnceLock::new(),
         range_patterns: OnceLock::new(),
+        compiled_ranges: OnceLock::new(),
         range_hydration: RangeHydration {
             locale: snapshot.locale.clone(),
             calendar: snapshot.calendar.clone(),

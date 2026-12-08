@@ -153,14 +153,27 @@ impl FutureRule {
     }
 
     pub fn offset_at(&self, epoch_nanoseconds: i128) -> Option<TimeZoneOffset> {
-        let Some(daylight) = self.daylight_offset else {
-            return Some(TimeZoneOffset {
-                seconds: self.standard_offset,
-                in_dst: false,
-            });
-        };
         let seconds = epoch_nanoseconds.div_euclid(1_000_000_000);
-        let day = i64::try_from(seconds.div_euclid(86_400)).ok()?;
+        let seconds = i64::try_from(seconds).ok()?;
+        self.offset_interval_at_seconds(seconds)
+            .map(|(_, _, offset)| offset)
+    }
+
+    pub(crate) fn offset_interval_at_seconds(
+        &self,
+        seconds: i64,
+    ) -> Option<(i64, i64, TimeZoneOffset)> {
+        let Some(daylight) = self.daylight_offset else {
+            return Some((
+                i64::MIN,
+                i64::MAX,
+                TimeZoneOffset {
+                    seconds: self.standard_offset,
+                    in_dst: false,
+                },
+            ));
+        };
+        let day = seconds.div_euclid(86_400);
         if !(-100_000_031..=100_000_031).contains(&day) {
             return None;
         }
@@ -171,30 +184,44 @@ impl FutureRule {
         while year_start(year + 1) <= day {
             year += 1;
         }
-        let mut latest = i128::MIN;
+        let mut latest = i64::MIN;
+        let mut next = i64::MAX;
         let mut in_dst = false;
+        let start_rule = self.start.as_ref()?;
+        let end_rule = self.end.as_ref()?;
         for y in year - 1..=year + 1 {
-            let begin =
-                i128::from(self.start.as_ref()?.transition(y) - i64::from(self.standard_offset));
-            let finish = i128::from(self.end.as_ref()?.transition(y) - i64::from(daylight));
+            let begin = start_rule.transition(y) - i64::from(self.standard_offset);
+            let finish = end_rule.transition(y) - i64::from(daylight);
             // All-year DST has coincident end/start events; start wins.
-            if begin <= seconds && begin >= latest {
-                latest = begin;
-                in_dst = true;
+            if begin <= seconds {
+                if begin >= latest {
+                    latest = begin;
+                    in_dst = true;
+                }
+            } else if begin < next {
+                next = begin;
             }
-            if finish <= seconds && finish > latest {
-                latest = finish;
-                in_dst = false;
+            if finish <= seconds {
+                if finish > latest {
+                    latest = finish;
+                    in_dst = false;
+                }
+            } else if finish < next {
+                next = finish;
             }
         }
-        Some(TimeZoneOffset {
-            seconds: if in_dst {
-                daylight
-            } else {
-                self.standard_offset
+        Some((
+            latest,
+            next,
+            TimeZoneOffset {
+                seconds: if in_dst {
+                    daylight
+                } else {
+                    self.standard_offset
+                },
+                in_dst,
             },
-            in_dst,
-        })
+        ))
     }
 }
 
