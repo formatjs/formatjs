@@ -215,28 +215,23 @@ void installNumberFormat(jsi::Runtime &runtime, jsi::Object &extensions) {
     auto model = record(rt, args[0]);
     return formatF64IntoJsi(rt, model->handle.get(), args[1].asNumber());
   });
-  hermes_bridge::bind(runtime, bridge, "nativeBindFormat", "numberBindFormat", 2, [](jsi::Runtime &rt, const jsi::Value &, const jsi::Value *args, size_t count) -> jsi::Value {
-    if (count != 2) throw jsi::JSError(rt, "Expected number record and fallback function");
+  hermes_bridge::bind(runtime, bridge, "nativeBindFormat", "numberBindFormat", 1, [](jsi::Runtime &rt, const jsi::Value &, const jsi::Value *args, size_t count) -> jsi::Value {
+    if (count != 1) throw jsi::JSError(rt, "Expected number record");
     auto model = record(rt, args[0]);
     auto owner = model.owner;
     const FormatjsNumberHandle *rawHandle = model->handle.get();
-    auto slow = std::make_shared<jsi::Function>(args[1].asObject(rt).asFunction(rt));
     return jsi::Function::createFromHostFunction(
         rt,
-        jsi::PropNameID::forAscii(rt, "", 0),
+        jsi::PropNameID::forAscii(rt, "numberBoundFormat", 17),
         1,
-        [owner = std::move(owner), rawHandle, slow = std::move(slow)](
+        [owner = std::move(owner), rawHandle](
             jsi::Runtime &rt,
             const jsi::Value &,
             const jsi::Value *args,
             size_t count) -> jsi::Value {
-          if (count >= 1 && args[0].isNumber()) {
-            auto out = formatF64IntoJsi(rt, rawHandle, args[0].asNumber());
-            if (out.isString()) return out;
-            return slow->call(rt, args[0]);
-          }
-          if (count > 0) return slow->call(rt, args[0]);
-          return slow->call(rt, jsi::Value::undefined());
+          if (count != 1 || !args[0].isNumber())
+            throw jsi::JSError(rt, "Expected number");
+          return formatF64IntoJsi(rt, rawHandle, args[0].asNumber());
         });
   });
   hermes_bridge::bind(runtime, bridge, "nativeCreateDefault", "numberCreateDefault", 1, [registry](jsi::Runtime &rt, const jsi::Value &, const jsi::Value *args, size_t count) -> jsi::Value {

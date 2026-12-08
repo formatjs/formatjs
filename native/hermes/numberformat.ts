@@ -9,10 +9,7 @@
   nativeCreate: (resolved: object, options: string) => object | number
   nativeQuery: (handle: object, request: string) => string | number
   nativeFormatNumber: (handle: object, value: number) => string | number
-  nativeBindFormat: (
-    handle: object,
-    slowFallback: (value: unknown) => string
-  ) => (value: unknown) => string
+  nativeBindFormat: (handle: object) => (value: number) => string | number
   nativeCreateDefault: (
     locales: string | string[] | undefined
   ) => object | number
@@ -1253,9 +1250,16 @@
       let bound = value.bound
       if (bound === undefined) {
         const handle = value.handle
-        bound = nativeBindFormat(handle, (input: unknown): string =>
-          formatNumberSlow(handle, input)
-        )
+        const fast = nativeBindFormat(handle)
+        bound = (input: unknown): string => {
+          if (typeof input === 'number') {
+            const result = fast(input)
+            if (typeof result === 'number') decoded(result)
+            return result as string
+          }
+          return formatNumberSlow(handle, input)
+        }
+        property(bound, 'name', '', false, false)
         value.bound = bound
       }
       return bound
