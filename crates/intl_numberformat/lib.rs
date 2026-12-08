@@ -51,6 +51,7 @@ pub struct NumberFormat {
     plural_digits: Digits,
     style_plans: Option<[usize; 6]>,
     standard_simple_decimal: bool,
+    currency: Option<Arc<data::Currency>>,
     currency_space_before: bool,
     currency_space_after: bool,
 }
@@ -159,8 +160,21 @@ impl NumberFormat {
         let standard_simple_decimal = resolved.style == "decimal"
             && resolved.notation == "standard"
             && data.numbers.decimal[&system].standard == "#,##0.###";
+        let currency = if resolved.style == "currency" {
+            resolved
+                .currency
+                .as_deref()
+                .and_then(|code| data.currency(code))
+        } else {
+            None
+        };
+        if resolved.style == "unit" {
+            if let Some(unit) = resolved.unit.as_deref() {
+                data.ensure_unit(unit);
+            }
+        }
         let (currency_space_before, currency_space_after) =
-            format::compute_currency_spacing(&data, &resolved, &system);
+            format::compute_currency_spacing(&data, &resolved, &system, currency.as_deref());
         let mut formatter = Self {
             data,
             resolved,
@@ -168,6 +182,7 @@ impl NumberFormat {
             plural_digits,
             style_plans: None,
             standard_simple_decimal,
+            currency,
             currency_space_before,
             currency_space_after,
         };

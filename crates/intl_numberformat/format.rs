@@ -15,6 +15,7 @@ pub(crate) fn compute_currency_spacing(
     data: &LocaleData,
     resolved: &ResolvedOptions,
     system: &str,
+    currency: Option<&crate::data::Currency>,
 ) -> (bool, bool) {
     if resolved.style != "currency" || resolved.currency_display.as_deref() == Some("name") {
         return (false, false);
@@ -27,7 +28,6 @@ pub(crate) fn compute_currency_spacing(
         return (false, false);
     }
     let currency_code = resolved.currency.as_deref().unwrap_or("");
-    let currency = data.currencies.get(currency_code);
     let currency_label = match resolved.currency_display.as_deref() {
         Some("code") => currency_code,
         Some("symbol") => currency
@@ -1038,7 +1038,7 @@ impl NumberFormat {
         }
         .peekable();
         let currency_code = options.currency.as_deref().unwrap_or("");
-        let currency = self.data.currencies.get(currency_code);
+        let currency = self.currency.as_deref();
         let currency_label = match options.currency_display.as_deref() {
             Some("code") => currency_code,
             Some("symbol") => currency
@@ -1630,7 +1630,7 @@ impl NumberFormat {
         let is_currency = self.resolved.style == "currency";
         let currency_code = self.resolved.currency.as_deref().unwrap_or("");
         let currency_label = if is_currency {
-            let currency = self.data.currencies.get(currency_code);
+            let currency = self.currency.as_deref();
             match self.resolved.currency_display.as_deref() {
                 Some("code") => currency_code,
                 Some("symbol") => currency

@@ -1,4 +1,6 @@
 use crate::{Error, Resolution};
+#[cfg(feature = "compiled_data")]
+use formatjs_intl_data::{Compiled, KeyAction, Value};
 use formatjs_intl_locale::matcher::canonicalize_data_locale;
 use formatjs_intl_numberformat::registry::Registry as NumberRegistry;
 use formatjs_intl_numberformat::{NumberFormat, Options as NumberOptions};
@@ -90,6 +92,71 @@ impl LocaleData {
         let pack: Pack =
             serde_json::from_str(json).map_err(|error| Error::InvalidData(error.to_string()))?;
         Self::from_pack(pack)
+    }
+
+    #[cfg(feature = "compiled_data")]
+    pub(crate) fn from_compiled(compiled: &'static Compiled<LocaleData>) -> Result<Self, Error> {
+        let mut filter = |path: &[&str]| match path {
+            ["number"]
+            | ["number", "data"]
+            | ["number", "data", "numbers"]
+            | ["number", "data", "numbers", "decimal"]
+            | ["number", "data", "numbers", "decimal", _] => KeyAction::Descend,
+            ["number", "data", "currencies"]
+            | ["number", "data", "units"]
+            | ["number", "data", "numbers", "currency"]
+            | ["number", "data", "numbers", "percent"]
+            | ["number", "data", "numbers", "patternPlans"]
+            | ["number", "data", "numbers", "decimal", _, "long"]
+            | ["number", "data", "numbers", "decimal", _, "short"] => KeyAction::Skip,
+            _ => KeyAction::DecodeAll,
+        };
+        let mut value = compiled
+            .resolve_filtered(&mut filter)
+            .map_err(Error::InvalidData)?;
+        formatjs_intl_data::expand_pool_value_filtered(
+            &mut value,
+            compiled.pool(),
+            &[],
+            &mut filter,
+        )
+        .map_err(Error::InvalidData)?;
+        let number_value = match &mut value {
+            Value::Map(entries) => entries
+                .iter()
+                .position(|(key, _)| matches!(key, Value::Text(name) if name == "number"))
+                .map(|index| entries.swap_remove(index).1)
+                .ok_or_else(|| Error::InvalidData("Missing embedded NumberFormat data".into()))?,
+            _ => {
+                return Err(Error::InvalidData(
+                    "Invalid compiled RelativeTimeFormat pack".into(),
+                ));
+            }
+        };
+        #[derive(Deserialize)]
+        #[serde(rename_all = "camelCase")]
+        struct CompiledPack {
+            format_version: u8,
+            locale: String,
+            #[serde(default)]
+            aliases: Vec<String>,
+            data: Fields,
+            plurals: formatjs_intl_pluralrules::LocaleRules,
+        }
+        let pack: CompiledPack = value
+            .deserialized()
+            .map_err(|error| Error::InvalidData(error.to_string()))?;
+        let number =
+            formatjs_intl_numberformat::LocaleData::from_compiled_decimal_only(number_value, None)
+                .map_err(|error| Error::InvalidData(error.to_string()))?;
+        Self::from_pack(Pack {
+            format_version: pack.format_version,
+            locale: pack.locale,
+            aliases: pack.aliases,
+            data: pack.data,
+            number,
+            plurals: pack.plurals,
+        })
     }
 
     fn from_pack(pack: Pack) -> Result<Self, Error> {

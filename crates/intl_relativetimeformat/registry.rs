@@ -1,16 +1,57 @@
 use crate::{Error, LocaleData, Options, RelativeTimeFormat, Resolution, choice};
 #[cfg(feature = "compiled_data")]
 use formatjs_intl_data::Compiled;
-use formatjs_intl_data::Data;
 use formatjs_intl_locale::{Locale, LocaleOptions, matcher};
 use std::{
     collections::{BTreeMap, BTreeSet},
     sync::{Arc, OnceLock},
 };
 
+#[cfg(feature = "compiled_data")]
+struct LazyCompiled {
+    compiled: &'static Compiled<LocaleData>,
+    value: OnceLock<Result<Arc<LocaleData>, String>>,
+}
+
+#[derive(Clone)]
+enum Entry {
+    Owned(Arc<LocaleData>),
+    #[cfg(feature = "compiled_data")]
+    Compiled(Arc<LazyCompiled>),
+}
+
+impl Entry {
+    fn get(&self) -> Result<Arc<LocaleData>, Error> {
+        match self {
+            Self::Owned(data) => Ok(Arc::clone(data)),
+            #[cfg(feature = "compiled_data")]
+            Self::Compiled(lazy) => lazy
+                .value
+                .get_or_init(|| {
+                    LocaleData::from_compiled(lazy.compiled)
+                        .map(Arc::new)
+                        .map_err(|error| error.to_string())
+                })
+                .as_ref()
+                .map(Arc::clone)
+                .map_err(|error| Error::InvalidData(error.clone())),
+        }
+    }
+
+    fn same_source(&self, other: &Self) -> bool {
+        match (self, other) {
+            (Self::Owned(left), Self::Owned(right)) => Arc::ptr_eq(left, right),
+            #[cfg(feature = "compiled_data")]
+            (Self::Compiled(left), Self::Compiled(right)) => Arc::ptr_eq(left, right),
+            #[cfg(feature = "compiled_data")]
+            _ => false,
+        }
+    }
+}
+
 #[derive(Default)]
 struct RegistryInner {
-    data: BTreeMap<String, Data<LocaleData>>,
+    data: BTreeMap<String, Entry>,
     explicit: BTreeSet<String>,
     available: formatjs_intl_locale::matcher::AvailableLocales,
     default: Option<String>,
@@ -31,7 +72,7 @@ impl RegistryInner {
         }
     }
 
-    fn insert(&mut self, tag: String, data: Data<LocaleData>, replace: bool) {
+    fn insert(&mut self, tag: String, data: Entry, replace: bool) {
         if !self.data.contains_key(&tag) {
             self.available.push_service_locale(tag.clone());
         }
@@ -40,10 +81,16 @@ impl RegistryInner {
         }
     }
 
-    fn register(&mut self, locale: String, aliases: Vec<String>, data: Data<LocaleData>) {
+    fn register(&mut self, locale: String, aliases: Vec<String>, data: Entry) {
         let tags: Vec<_> = std::iter::once(locale.clone()).chain(aliases).collect();
         if !self.explicit.insert(locale.clone()) {
-            formatjs_intl_data::refresh_locale_data(&mut self.data, &locale, &data);
+            if let Some(previous) = self.data.get(&locale).cloned() {
+                for entry in self.data.values_mut() {
+                    if previous.same_source(entry) {
+                        *entry = data.clone();
+                    }
+                }
+            }
         }
         for tag in &tags {
             self.insert(
@@ -279,7 +326,7 @@ impl Registry {
         let locale = data.locale().to_owned();
         let aliases = data.aliases.clone();
         self.inner_mut()
-            .register(locale, aliases, Data::Owned(Arc::new(data)));
+            .register(locale, aliases, Entry::Owned(Arc::new(data)));
         Ok(())
     }
 
@@ -301,7 +348,10 @@ impl Registry {
         self.inner_mut().register(
             locale.into(),
             aliases.iter().map(|tag| (*tag).into()).collect(),
-            Data::compiled(data),
+            Entry::Compiled(Arc::new(LazyCompiled {
+                compiled: data,
+                value: OnceLock::new(),
+            })),
         );
     }
 
@@ -317,11 +367,6 @@ impl Registry {
     pub fn get(&self, locale: &str) -> Result<Arc<LocaleData>, Error> {
         let inner = self.inner();
         let locale = inner.available.data_locale(locale);
-        inner
-            .data
-            .get(locale)
-            .ok_or(Error::MissingLocale)?
-            .get()
-            .map_err(Error::InvalidData)
+        inner.data.get(locale).ok_or(Error::MissingLocale)?.get()
     }
 }

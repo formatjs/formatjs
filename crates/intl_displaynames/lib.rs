@@ -1,9 +1,11 @@
 //! ECMA-402 DisplayNames from caller-loaded CLDR maps. Host adapters perform
 //! observable coercion; Rust validates/canonicalizes codes and resolves names.
 
+#[cfg(feature = "compiled_data")]
+use formatjs_intl_data::{Compiled, KeyAction};
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
-use std::sync::Arc;
+use std::sync::{Arc, OnceLock};
 
 pub mod ffi;
 pub mod registry;
@@ -67,10 +69,13 @@ pub struct Options {
     #[serde(default)]
     pub language_display: LanguageDisplay,
 }
-#[derive(Deserialize)]
+#[derive(Default, Deserialize)]
 struct Styles {
+    #[serde(default)]
     long: BTreeMap<String, String>,
+    #[serde(default)]
     short: BTreeMap<String, String>,
+    #[serde(default)]
     narrow: BTreeMap<String, String>,
 }
 impl Styles {
@@ -134,10 +139,68 @@ struct Data {
     types: Types,
     patterns: Patterns,
 }
+
+#[cfg(feature = "compiled_data")]
+#[derive(Deserialize)]
+struct SingleStylePack {
+    #[serde(default)]
+    data: SingleStyleData,
+}
+
+#[cfg(feature = "compiled_data")]
+#[derive(Default, Deserialize)]
+struct SingleStyleData {
+    #[serde(default)]
+    types: BTreeMap<String, Styles>,
+}
+
+#[cfg(feature = "compiled_data")]
+#[derive(Deserialize)]
+struct LanguageStylePack {
+    #[serde(default)]
+    data: LanguageStyleData,
+}
+
+#[cfg(feature = "compiled_data")]
+#[derive(Default, Deserialize)]
+struct LanguageStyleData {
+    #[serde(default)]
+    types: LanguageStyleTypes,
+}
+
+#[cfg(feature = "compiled_data")]
+#[derive(Default, Deserialize)]
+struct LanguageStyleTypes {
+    #[serde(default)]
+    language: BTreeMap<String, Styles>,
+}
+
+#[cfg(feature = "compiled_data")]
+#[derive(Deserialize)]
+struct PatternsPack {
+    data: PatternsData,
+}
+
+#[cfg(feature = "compiled_data")]
+#[derive(Deserialize)]
+struct PatternsData {
+    patterns: Patterns,
+}
+
 pub struct LocaleNames {
     locale: String,
     aliases: Vec<String>,
-    data: Data,
+    patterns: OnceLock<Patterns>,
+    language_dialect: OnceLock<Styles>,
+    language_standard: OnceLock<Styles>,
+    region: OnceLock<Styles>,
+    script: OnceLock<Styles>,
+    variant: OnceLock<Option<Styles>>,
+    currency: OnceLock<Styles>,
+    calendar: OnceLock<Styles>,
+    date_time_field: OnceLock<Styles>,
+    #[cfg(feature = "compiled_data")]
+    compiled: Option<&'static Compiled<LocaleNames>>,
 }
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -153,6 +216,24 @@ impl LocaleNames {
         let pack: Pack =
             serde_json::from_str(json).map_err(|error| Error::InvalidData(error.to_string()))?;
         Self::from_pack(pack)
+    }
+
+    #[cfg(feature = "compiled_data")]
+    pub(crate) fn from_compiled(locale: String, compiled: &'static Compiled<LocaleNames>) -> Self {
+        Self {
+            locale,
+            aliases: Vec::new(),
+            patterns: OnceLock::new(),
+            language_dialect: OnceLock::new(),
+            language_standard: OnceLock::new(),
+            region: OnceLock::new(),
+            script: OnceLock::new(),
+            variant: OnceLock::new(),
+            currency: OnceLock::new(),
+            calendar: OnceLock::new(),
+            date_time_field: OnceLock::new(),
+            compiled: Some(compiled),
+        }
     }
 
     fn from_pack(pack: Pack) -> Result<Self, Error> {
@@ -172,9 +253,223 @@ impl LocaleNames {
                 .iter()
                 .map(|tag| canonical(tag))
                 .collect::<Result<_, _>>()?,
-            data: pack.data,
+            patterns: OnceLock::from(pack.data.patterns),
+            language_dialect: OnceLock::from(pack.data.types.language.dialect),
+            language_standard: OnceLock::from(pack.data.types.language.standard),
+            region: OnceLock::from(pack.data.types.region),
+            script: OnceLock::from(pack.data.types.script),
+            variant: OnceLock::from(pack.data.types.variant),
+            currency: OnceLock::from(pack.data.types.currency),
+            calendar: OnceLock::from(pack.data.types.calendar),
+            date_time_field: OnceLock::from(pack.data.types.date_time_field),
+            #[cfg(feature = "compiled_data")]
+            compiled: None,
         })
     }
+
+    #[cfg(feature = "compiled_data")]
+    fn load_type_styles(&self, key: &str) -> Option<Styles> {
+        let compiled = self.compiled?;
+        let mut filter = |path: &[&str]| match path {
+            ["data"] | ["data", "types"] => KeyAction::Descend,
+            ["data", "types", field] if *field == key => KeyAction::DecodeAll,
+            _ => KeyAction::Skip,
+        };
+        let mut value = compiled.resolve_filtered(&mut filter).ok()?;
+        formatjs_intl_data::expand_pool_value_filtered(
+            &mut value,
+            compiled.pool(),
+            &[],
+            &mut filter,
+        )
+        .ok()?;
+        let mut parsed: SingleStylePack = value.deserialized().ok()?;
+        parsed.data.types.remove(key)
+    }
+
+    #[cfg(feature = "compiled_data")]
+    fn load_language_styles(&self, key: &str) -> Styles {
+        let Some(compiled) = self.compiled else {
+            return Styles::default();
+        };
+        let mut filter = |path: &[&str]| match path {
+            ["data"] | ["data", "types"] | ["data", "types", "language"] => KeyAction::Descend,
+            ["data", "types", "language", field] if *field == key => KeyAction::DecodeAll,
+            _ => KeyAction::Skip,
+        };
+        let Ok(mut value) = compiled.resolve_filtered(&mut filter) else {
+            return Styles::default();
+        };
+        if formatjs_intl_data::expand_pool_value_filtered(
+            &mut value,
+            compiled.pool(),
+            &[],
+            &mut filter,
+        )
+        .is_err()
+        {
+            return Styles::default();
+        }
+        value
+            .deserialized::<LanguageStylePack>()
+            .ok()
+            .and_then(|mut parsed| parsed.data.types.language.remove(key))
+            .unwrap_or_default()
+    }
+
+    #[cfg(feature = "compiled_data")]
+    fn load_patterns(&self) -> Patterns {
+        let Some(compiled) = self.compiled else {
+            return Patterns {
+                locale: "{0} ({1})".to_owned(),
+                separator: default_separator(),
+            };
+        };
+        let mut filter = |path: &[&str]| match path {
+            ["data"] => KeyAction::Descend,
+            ["data", "patterns"] => KeyAction::DecodeAll,
+            _ => KeyAction::Skip,
+        };
+        compiled
+            .resolve_filtered(&mut filter)
+            .and_then(|mut value| {
+                formatjs_intl_data::expand_pool_value_filtered(
+                    &mut value,
+                    compiled.pool(),
+                    &[],
+                    &mut filter,
+                )?;
+                let parsed: PatternsPack =
+                    value.deserialized().map_err(|error| error.to_string())?;
+                Ok(parsed.data.patterns)
+            })
+            .unwrap_or_else(|_| Patterns {
+                locale: "{0} ({1})".to_owned(),
+                separator: default_separator(),
+            })
+    }
+
+    fn patterns(&self) -> &Patterns {
+        self.patterns.get_or_init(|| {
+            #[cfg(feature = "compiled_data")]
+            {
+                self.load_patterns()
+            }
+            #[cfg(not(feature = "compiled_data"))]
+            {
+                Patterns {
+                    locale: "{0} ({1})".to_owned(),
+                    separator: default_separator(),
+                }
+            }
+        })
+    }
+
+    fn language(&self, display: LanguageDisplay) -> &Styles {
+        match display {
+            LanguageDisplay::Dialect => self.language_dialect.get_or_init(|| {
+                #[cfg(feature = "compiled_data")]
+                {
+                    self.load_language_styles("dialect")
+                }
+                #[cfg(not(feature = "compiled_data"))]
+                {
+                    Styles::default()
+                }
+            }),
+            LanguageDisplay::Standard => self.language_standard.get_or_init(|| {
+                #[cfg(feature = "compiled_data")]
+                {
+                    self.load_language_styles("standard")
+                }
+                #[cfg(not(feature = "compiled_data"))]
+                {
+                    Styles::default()
+                }
+            }),
+        }
+    }
+
+    fn region(&self) -> &Styles {
+        self.region.get_or_init(|| {
+            #[cfg(feature = "compiled_data")]
+            {
+                self.load_type_styles("region").unwrap_or_default()
+            }
+            #[cfg(not(feature = "compiled_data"))]
+            {
+                Styles::default()
+            }
+        })
+    }
+
+    fn script(&self) -> &Styles {
+        self.script.get_or_init(|| {
+            #[cfg(feature = "compiled_data")]
+            {
+                self.load_type_styles("script").unwrap_or_default()
+            }
+            #[cfg(not(feature = "compiled_data"))]
+            {
+                Styles::default()
+            }
+        })
+    }
+
+    fn variant(&self) -> Option<&Styles> {
+        self.variant
+            .get_or_init(|| {
+                #[cfg(feature = "compiled_data")]
+                {
+                    self.load_type_styles("variant")
+                }
+                #[cfg(not(feature = "compiled_data"))]
+                {
+                    None
+                }
+            })
+            .as_ref()
+    }
+
+    fn currency(&self) -> &Styles {
+        self.currency.get_or_init(|| {
+            #[cfg(feature = "compiled_data")]
+            {
+                self.load_type_styles("currency").unwrap_or_default()
+            }
+            #[cfg(not(feature = "compiled_data"))]
+            {
+                Styles::default()
+            }
+        })
+    }
+
+    fn calendar(&self) -> &Styles {
+        self.calendar.get_or_init(|| {
+            #[cfg(feature = "compiled_data")]
+            {
+                self.load_type_styles("calendar").unwrap_or_default()
+            }
+            #[cfg(not(feature = "compiled_data"))]
+            {
+                Styles::default()
+            }
+        })
+    }
+
+    fn date_time_field(&self) -> &Styles {
+        self.date_time_field.get_or_init(|| {
+            #[cfg(feature = "compiled_data")]
+            {
+                self.load_type_styles("dateTimeField").unwrap_or_default()
+            }
+            #[cfg(not(feature = "compiled_data"))]
+            {
+                Styles::default()
+            }
+        })
+    }
+
     pub fn locale(&self) -> &str {
         &self.locale
     }
@@ -309,17 +604,13 @@ impl DisplayNames {
         // performs RequireInternalSlot and ToString (steps 1–3) before this call.
         // https://tc39.es/ecma402/#sec-Intl.DisplayNames.prototype.of
         let code = canonical_code(self.options.kind, code)?;
-        let data = &self.data.data.types;
         let fields = match self.options.kind {
-            Type::Language => match self.options.language_display {
-                LanguageDisplay::Dialect => &data.language.dialect,
-                LanguageDisplay::Standard => &data.language.standard,
-            },
-            Type::Region => &data.region,
-            Type::Script => &data.script,
-            Type::Currency => &data.currency,
-            Type::Calendar => &data.calendar,
-            Type::DateTimeField => &data.date_time_field,
+            Type::Language => self.data.language(self.options.language_display),
+            Type::Region => self.data.region(),
+            Type::Script => self.data.script(),
+            Type::Currency => self.data.currency(),
+            Type::Calendar => self.data.calendar(),
+            Type::DateTimeField => self.data.date_time_field(),
         };
         // Preexisting packs may use the CLDR spelling for this Table 19 field.
         let legacy_code = (self.options.kind == Type::DateTimeField && code == "dayPeriod")
@@ -328,8 +619,7 @@ impl DisplayNames {
             return Ok(Some(name.to_owned()));
         }
         if self.options.kind == Type::Language {
-            if let Some(name) = compose_language_name(&self.data.data, fields, &self.options, &code)
-            {
+            if let Some(name) = compose_language_name(&self.data, fields, &self.options, &code) {
                 return Ok(Some(name));
             }
         }
@@ -409,7 +699,7 @@ fn match_variant_language<'a>(
 }
 
 fn compose_language_name(
-    data: &Data,
+    data: &LocaleNames,
     fields: &Styles,
     options: &Options,
     code: &str,
@@ -441,7 +731,8 @@ fn compose_language_name(
         }
     }
     let name = name?;
-    let pattern = &data.patterns.locale;
+    let patterns = data.patterns();
+    let pattern = &patterns.locale;
     let nested = |value: &str| -> String {
         value
             .chars()
@@ -460,12 +751,12 @@ fn compose_language_name(
             continue;
         }
         let names = if Some(index) == script_index {
-            &data.types.script
+            data.script()
         } else if Some(index) == region_index {
-            &data.types.region
+            data.region()
         } else {
             // Older packs leave the whole-code fallback to of().
-            data.types.variant.as_ref()?
+            data.variant()?
         };
         let display = names.name(options.style, code);
         if display.is_none() && options.fallback == Fallback::None {
@@ -475,7 +766,7 @@ fn compose_language_name(
     }
     let qualifier = qualifiers
         .into_iter()
-        .reduce(|first, second| substitute_pattern(&data.patterns.separator, &first, &second));
+        .reduce(|first, second| substitute_pattern(&patterns.separator, &first, &second));
     Some(match qualifier {
         Some(qualifier) => substitute_pattern(pattern, &nested(name), &qualifier),
         None => name.to_owned(),

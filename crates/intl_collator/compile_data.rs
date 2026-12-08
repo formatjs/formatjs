@@ -265,7 +265,7 @@ fn main() {
     }
 
     // Flatten the trie in BFS order so child node index = edge_index + 1.
-    let mut node_values: Vec<u32> = Vec::new();
+    let mut node_values: Vec<u16> = Vec::new();
     let mut node_edge_lens: Vec<u32> = Vec::new();
     let mut edge_code_points: Vec<u32> = Vec::new();
     let mut queue: VecDeque<&RawTrie> = VecDeque::new();
@@ -273,11 +273,11 @@ fn main() {
     while let Some(node) = queue.pop_front() {
         let val = match node.value {
             Some(v) => {
-                let v = u32::try_from(v).expect("trie value overflow");
-                assert!(v != u32::MAX, "trie value collides with sentinel");
+                let v = u16::try_from(v).expect("trie value overflow");
+                assert!(v != u16::MAX, "trie value collides with sentinel");
                 v
             }
-            None => u32::MAX,
+            None => u16::MAX,
         };
         node_values.push(val);
         node_edge_lens.push(u32::try_from(node.next.len()).expect("edge count overflow"));
@@ -286,6 +286,10 @@ fn main() {
             queue.push_back(child);
         }
     }
+    assert!(
+        edge_code_points.len() <= usize::from(u16::MAX),
+        "trie edge count exceeds u16::MAX"
+    );
 
     // Flatten elements into columnar arrays for compact storage and fast decode.
     let mut group_lens: Vec<u8> = Vec::with_capacity(data.elements.len());
@@ -304,156 +308,162 @@ fn main() {
         }
     }
 
-    let mut w = Writer::new();
-
-    // 1. available
-    w.str_vec(&data.available);
-
-    // 2. locales
-    w.u32(u32::try_from(data.locales.len()).expect("locales overflow"));
+    // Section 1: metadata + small tables + tailoring index
+    let mut meta_w = Writer::new();
+    meta_w.str_vec(&data.available);
+    meta_w.u32(u32::try_from(data.locales.len()).expect("locales overflow"));
     for (tag, meta) in &data.locales {
-        w.str(tag);
-        w.str_vec(&meta.co);
-        w.str_vec(&meta.kn);
-        w.str_vec(&meta.kf);
-        w.str_vec(&meta.search_kf);
+        meta_w.str(tag);
+        meta_w.str_vec(&meta.co);
+        meta_w.str_vec(&meta.kn);
+        meta_w.str_vec(&meta.kf);
+        meta_w.str_vec(&meta.search_kf);
         match &meta.default_collation {
             Some(c) => {
-                w.bool(true);
-                w.str(c);
+                meta_w.bool(true);
+                meta_w.str(c);
             }
-            None => w.bool(false),
+            None => meta_w.bool(false),
         }
-        w.u8(sensitivity_tag(&meta.sensitivity));
-        w.bool(meta.ignore_punctuation);
-        w.bool(meta.search_ignore_punctuation);
+        meta_w.u8(sensitivity_tag(&meta.sensitivity));
+        meta_w.bool(meta.ignore_punctuation);
+        meta_w.bool(meta.search_ignore_punctuation);
+    }
+    meta_w.u32(u32::try_from(data.logical_resets.len()).expect("logical_resets overflow"));
+    for (k, &v) in &data.logical_resets {
+        meta_w.str(k);
+        meta_w.element(v);
+    }
+    meta_w.u32(u32::try_from(data.prefixes.len()).expect("prefixes overflow"));
+    for p in &data.prefixes {
+        meta_w.u32(u32::try_from(p.prefix.len()).expect("prefix len overflow"));
+        for &cp in &p.prefix {
+            meta_w.u32(cp);
+        }
+        meta_w.u32(u32::try_from(p.code_points.len()).expect("code_points len overflow"));
+        for &cp in &p.code_points {
+            meta_w.u32(cp);
+        }
+        meta_w.u32(u32::try_from(p.elements.len()).expect("prefix elements len overflow"));
+        for &e in &p.elements {
+            meta_w.element(e);
+        }
+    }
+    meta_w.u32(u32::try_from(data.combining_classes.len()).expect("combining_classes overflow"));
+    for &[a, b, c] in &data.combining_classes {
+        meta_w.u32(a);
+        meta_w.u32(b);
+        meta_w.u32(c);
+    }
+    meta_w
+        .u32(u32::try_from(data.decimal_digit_zeros.len()).expect("decimal_digit_zeros overflow"));
+    for &z in &data.decimal_digit_zeros {
+        meta_w.u32(z);
+    }
+    meta_w.element(data.numeric_ordering_element);
+    meta_w.u32(u32::try_from(data.han_ranges.len()).expect("han_ranges overflow"));
+    for &[a, b, c] in &data.han_ranges {
+        meta_w.u32(a);
+        meta_w.u32(b);
+        meta_w.u32(c);
+    }
+    meta_w.i64(data.han_implicit_start);
+    meta_w.i64(data.han_weight_step);
+    meta_w.u32(u32::try_from(data.primary_reordering.starts.len()).expect("starts overflow"));
+    for &s in &data.primary_reordering.starts {
+        meta_w.i64(s);
+    }
+    meta_w.u32(u32::try_from(data.primary_reordering.codes.len()).expect("codes overflow"));
+    for (k, &v) in &data.primary_reordering.codes {
+        meta_w.str(k);
+        meta_w.u32(u32::try_from(v).expect("code index overflow"));
+    }
+    meta_w.i64(data.primary_reordering.trailing);
+    meta_w.u32(u32::try_from(tailoring_index.len()).expect("tailoring locales overflow"));
+    for (locale, collations) in &tailoring_index {
+        meta_w.str(locale);
+        meta_w.u32(u32::try_from(collations.len()).expect("tailoring collations overflow"));
+        for (collation, &(offset, len)) in collations {
+            meta_w.str(collation);
+            meta_w.u32(offset);
+            meta_w.u32(len);
+        }
     }
 
-    // 3. flat elements (columnar)
-    w.u32(u32::try_from(group_lens.len()).expect("element groups overflow"));
-    w.buf.extend_from_slice(&group_lens);
-    w.u32(u32::try_from(primaries.len()).expect("elements overflow"));
+    // Section 2: flat elements (columnar)
+    let mut elem_w = Writer::new();
+    elem_w.u32(u32::try_from(group_lens.len()).expect("element groups overflow"));
+    elem_w.buf.extend_from_slice(&group_lens);
+    elem_w.u32(u32::try_from(primaries.len()).expect("elements overflow"));
     for &p in &primaries {
-        w.u32(p);
+        elem_w.u32(p);
     }
     for &s in &secondaries {
-        w.u16(s);
+        elem_w.u16(s);
     }
     for &t in &tertiaries {
-        w.u16(t);
+        elem_w.u16(t);
     }
-    w.buf.extend_from_slice(&flags);
+    elem_w.buf.extend_from_slice(&flags);
 
-    // 4. logical_resets
-    w.u32(u32::try_from(data.logical_resets.len()).expect("logical_resets overflow"));
-    for (k, &v) in &data.logical_resets {
-        w.str(k);
-        w.element(v);
-    }
-
-    // 5. prefixes
-    w.u32(u32::try_from(data.prefixes.len()).expect("prefixes overflow"));
-    for p in &data.prefixes {
-        w.u32(u32::try_from(p.prefix.len()).expect("prefix len overflow"));
-        for &cp in &p.prefix {
-            w.u32(cp);
-        }
-        w.u32(u32::try_from(p.code_points.len()).expect("code_points len overflow"));
-        for &cp in &p.code_points {
-            w.u32(cp);
-        }
-        w.u32(u32::try_from(p.elements.len()).expect("prefix elements len overflow"));
-        for &e in &p.elements {
-            w.element(e);
-        }
-    }
-
-    // 6. flat BFS trie
-    w.u32(u32::try_from(node_values.len()).expect("trie nodes overflow"));
+    // Section 3: flat BFS trie
+    let mut trie_w = Writer::new();
+    trie_w.u32(u32::try_from(node_values.len()).expect("trie nodes overflow"));
     for &v in &node_values {
-        w.u32(v);
+        trie_w.u16(v);
     }
     for &len in &node_edge_lens {
-        w.uvar(u64::from(len));
+        trie_w.uvar(u64::from(len));
     }
-    w.u32(u32::try_from(edge_code_points.len()).expect("trie edges overflow"));
-    // Delta-encode edge code points within each node for better zlib compression.
+    trie_w.u32(u32::try_from(edge_code_points.len()).expect("trie edges overflow"));
     let mut edge_pos = 0usize;
     for &len in &node_edge_lens {
         let len = len as usize;
         let mut prev = 0u32;
         for &cp in &edge_code_points[edge_pos..edge_pos + len] {
-            w.uvar(u64::from(cp - prev));
+            trie_w.uvar(u64::from(cp - prev));
             prev = cp;
         }
         edge_pos += len;
     }
 
-    // 7. combining_classes
-    w.u32(u32::try_from(data.combining_classes.len()).expect("combining_classes overflow"));
-    for &[a, b, c] in &data.combining_classes {
-        w.u32(a);
-        w.u32(b);
-        w.u32(c);
-    }
-
-    // 8. decimal_digit_zeros
-    w.u32(u32::try_from(data.decimal_digit_zeros.len()).expect("decimal_digit_zeros overflow"));
-    for &z in &data.decimal_digit_zeros {
-        w.u32(z);
-    }
-
-    // 9. numeric_ordering_element
-    w.element(data.numeric_ordering_element);
-
-    // 10. han_ranges & han_ranks
-    w.u32(u32::try_from(data.han_ranges.len()).expect("han_ranges overflow"));
-    for &[a, b, c] in &data.han_ranges {
-        w.u32(a);
-        w.u32(b);
-        w.u32(c);
-    }
-    w.u32(u32::try_from(data.han_ranks.len()).expect("han_ranks overflow"));
+    // Section 4: han_ranks (lazy-loaded on first Han implicit weight lookup)
+    let mut han_w = Writer::new();
+    han_w.u32(u32::try_from(data.han_ranks.len()).expect("han_ranks overflow"));
     for &r in &data.han_ranks {
-        w.u32(r);
-    }
-    w.i64(data.han_implicit_start);
-    w.i64(data.han_weight_step);
-
-    // 11. primary_reordering
-    w.u32(u32::try_from(data.primary_reordering.starts.len()).expect("starts overflow"));
-    for &s in &data.primary_reordering.starts {
-        w.i64(s);
-    }
-    w.u32(u32::try_from(data.primary_reordering.codes.len()).expect("codes overflow"));
-    for (k, &v) in &data.primary_reordering.codes {
-        w.str(k);
-        w.u32(u32::try_from(v).expect("code index overflow"));
-    }
-    w.i64(data.primary_reordering.trailing);
-
-    // 12. tailoring_index
-    w.u32(u32::try_from(tailoring_index.len()).expect("tailoring locales overflow"));
-    for (locale, collations) in &tailoring_index {
-        w.str(locale);
-        w.u32(u32::try_from(collations.len()).expect("tailoring collations overflow"));
-        for (collation, &(offset, len)) in collations {
-            w.str(collation);
-            w.u32(offset);
-            w.u32(len);
-        }
+        han_w.u32(r);
     }
 
-    let base_compressed = miniz_oxide::deflate::compress_to_vec_zlib(&w.buf, 10);
-    let mut out = Vec::with_capacity(9 + base_compressed.len() + tailoring_blobs.len());
-    out.extend_from_slice(b"FJCL");
-    out.push(2);
-    out.extend_from_slice(
-        &u32::try_from(base_compressed.len())
-            .expect("base section overflow")
-            .to_le_bytes(),
+    let meta_compressed = miniz_oxide::deflate::compress_to_vec_zlib(&meta_w.buf, 10);
+    let elem_compressed = miniz_oxide::deflate::compress_to_vec_zlib(&elem_w.buf, 10);
+    let trie_compressed = miniz_oxide::deflate::compress_to_vec_zlib(&trie_w.buf, 10);
+    let han_compressed = miniz_oxide::deflate::compress_to_vec_zlib(&han_w.buf, 10);
+
+    let mut out = Vec::with_capacity(
+        21 + meta_compressed.len()
+            + elem_compressed.len()
+            + trie_compressed.len()
+            + han_compressed.len()
+            + tailoring_blobs.len(),
     );
-    out.extend_from_slice(&base_compressed);
+    out.extend_from_slice(b"FJCL");
+    out.push(3);
+    for section in [
+        &meta_compressed,
+        &elem_compressed,
+        &trie_compressed,
+        &han_compressed,
+    ] {
+        out.extend_from_slice(
+            &u32::try_from(section.len())
+                .expect("section overflow")
+                .to_le_bytes(),
+        );
+    }
+    out.extend_from_slice(&meta_compressed);
+    out.extend_from_slice(&elem_compressed);
+    out.extend_from_slice(&trie_compressed);
+    out.extend_from_slice(&han_compressed);
     out.extend_from_slice(&tailoring_blobs);
 
     fs::write(&output, &out).expect("failed to write output collation_data.bin");

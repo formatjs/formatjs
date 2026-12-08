@@ -1,8 +1,14 @@
 use crate::Error;
+#[cfg(feature = "compiled_data")]
+use formatjs_intl_data::{Compiled, KeyAction, Pool, Value};
 use formatjs_intl_locale::matcher::canonicalize_data_locale;
 use formatjs_intl_pluralrules::LocaleRules;
 use serde::Deserialize;
 use std::collections::BTreeMap;
+#[cfg(feature = "compiled_data")]
+use std::collections::BTreeSet;
+#[cfg(feature = "compiled_data")]
+use std::sync::OnceLock;
 use std::sync::{Arc, RwLock};
 
 pub(crate) type Plurals = BTreeMap<String, String>;
@@ -22,8 +28,10 @@ struct Pack {
 #[derive(Deserialize)]
 struct RawData {
     nu: Vec<String>,
+    #[serde(default)]
     currencies: BTreeMap<String, Currency>,
     numbers: Numbers,
+    #[serde(default)]
     units: Units,
 }
 
@@ -47,7 +55,9 @@ pub(crate) struct Numbers {
     pub nu: Vec<String>,
     pub symbols: BTreeMap<String, Symbols>,
     pub decimal: BTreeMap<String, DecimalPatterns>,
+    #[serde(default)]
     pub currency: BTreeMap<String, CurrencyPatterns>,
+    #[serde(default)]
     pub percent: BTreeMap<String, String>,
 }
 fn one() -> usize {
@@ -86,7 +96,9 @@ pub(crate) struct Symbols {
 #[derive(Deserialize)]
 pub(crate) struct DecimalPatterns {
     pub standard: String,
+    #[serde(default)]
     pub long: Compact,
+    #[serde(default)]
     pub short: Compact,
 }
 
@@ -106,9 +118,11 @@ pub(crate) struct CurrencySpacing {
     pub after_insert_between: String,
 }
 
-#[derive(Deserialize)]
+#[derive(Default, Deserialize)]
 pub(crate) struct Units {
+    #[serde(default)]
     pub simple: BTreeMap<String, Unit>,
+    #[serde(default)]
     pub compound: BTreeMap<String, BTreeMap<String, String>>,
 }
 
@@ -134,10 +148,44 @@ pub struct LocaleData {
     pub(crate) locale: String,
     pub(crate) aliases: Vec<String>,
     pub(crate) nu: Vec<String>,
-    pub(crate) currencies: BTreeMap<String, Currency>,
+    pub(crate) currencies: RwLock<BTreeMap<String, Option<Arc<Currency>>>>,
     pub(crate) numbers: Numbers,
     pub(crate) units: RwLock<Units>,
     pub(crate) plurals: LocaleRules,
+    #[cfg(feature = "compiled_data")]
+    compiled: Option<&'static Compiled<LocaleData>>,
+    #[cfg(feature = "compiled_data")]
+    loaded_simple_units: RwLock<BTreeSet<String>>,
+    #[cfg(feature = "compiled_data")]
+    loaded_compound_units: OnceLock<()>,
+}
+
+#[cfg(feature = "compiled_data")]
+#[derive(Deserialize)]
+struct CurrencySubsetPack {
+    #[serde(default)]
+    data: CurrencySubsetData,
+}
+
+#[cfg(feature = "compiled_data")]
+#[derive(Default, Deserialize)]
+struct CurrencySubsetData {
+    #[serde(default)]
+    currencies: BTreeMap<String, Currency>,
+}
+
+#[cfg(feature = "compiled_data")]
+#[derive(Deserialize)]
+struct UnitsSubsetPack {
+    #[serde(default)]
+    data: UnitsSubsetData,
+}
+
+#[cfg(feature = "compiled_data")]
+#[derive(Default, Deserialize)]
+struct UnitsSubsetData {
+    #[serde(default)]
+    units: Units,
 }
 
 impl Numbers {
@@ -157,10 +205,45 @@ impl LocaleData {
     pub fn from_json(json: &str) -> Result<Self, Error> {
         let pack: Pack =
             serde_json::from_str(json).map_err(|error| Error::InvalidData(error.to_string()))?;
-        Self::from_pack(pack)
+        Self::from_pack_inner(pack, true)
     }
 
-    fn from_pack(pack: Pack) -> Result<Self, Error> {
+    #[cfg(feature = "compiled_data")]
+    pub(crate) fn from_compiled(compiled: &'static Compiled<LocaleData>) -> Result<Self, Error> {
+        let mut filter = |path: &[&str]| match path {
+            ["data"] => KeyAction::Descend,
+            ["data", "currencies"] | ["data", "units"] => KeyAction::Skip,
+            _ => KeyAction::DecodeAll,
+        };
+        let mut value = compiled
+            .resolve_filtered(&mut filter)
+            .map_err(Error::InvalidData)?;
+        formatjs_intl_data::expand_pool_value_filtered(
+            &mut value,
+            compiled.pool(),
+            &[],
+            &mut filter,
+        )
+        .map_err(Error::InvalidData)?;
+        let pack: Pack = value
+            .deserialized()
+            .map_err(|error| Error::InvalidData(error.to_string()))?;
+        let mut data = Self::from_pack_inner(pack, true)?;
+        data.compiled = Some(compiled);
+        Ok(data)
+    }
+
+    #[cfg(feature = "compiled_data")]
+    pub fn from_compiled_decimal_only(
+        value: Value,
+        pool: Option<&'static Pool>,
+    ) -> Result<Self, Error> {
+        let pack: Pack =
+            formatjs_intl_data::expand_and_deserialize(value, pool).map_err(Error::InvalidData)?;
+        Self::from_pack_inner(pack, false)
+    }
+
+    fn from_pack_inner(pack: Pack, validate_all_styles: bool) -> Result<Self, Error> {
         if pack.format_version != 1 || pack.data.nu.is_empty() || pack.data.numbers.nu.is_empty() {
             return Err(Error::InvalidData(
                 "Invalid NumberFormat locale pack".into(),
@@ -177,8 +260,9 @@ impl LocaleData {
             let system = pack.data.numbers.system(system)?;
             if !pack.data.numbers.symbols.contains_key(system)
                 || !pack.data.numbers.decimal.contains_key(system)
-                || !pack.data.numbers.currency.contains_key(system)
-                || !pack.data.numbers.percent.contains_key(system)
+                || (validate_all_styles
+                    && (!pack.data.numbers.currency.contains_key(system)
+                        || !pack.data.numbers.percent.contains_key(system)))
             {
                 return Err(Error::InvalidData(format!(
                     "Incomplete numbering system: {system}"
@@ -216,17 +300,131 @@ impl LocaleData {
                 ));
             }
         }
+        let currencies = pack
+            .data
+            .currencies
+            .into_iter()
+            .map(|(k, v)| (k, Some(Arc::new(v))))
+            .collect();
         let plurals = pack.plurals;
         Ok(Self {
             legacy_patterns: RwLock::default(),
             locale,
             aliases,
             nu: pack.data.nu,
-            currencies: pack.data.currencies,
+            currencies: RwLock::new(currencies),
             numbers: pack.data.numbers,
             units: RwLock::new(pack.data.units),
             plurals,
+            #[cfg(feature = "compiled_data")]
+            compiled: None,
+            #[cfg(feature = "compiled_data")]
+            loaded_simple_units: RwLock::default(),
+            #[cfg(feature = "compiled_data")]
+            loaded_compound_units: OnceLock::new(),
         })
+    }
+
+    pub(crate) fn currency(&self, code: &str) -> Option<Arc<Currency>> {
+        if let Ok(map) = self.currencies.read() {
+            if let Some(entry) = map.get(code) {
+                return entry.clone();
+            }
+        }
+        #[cfg(feature = "compiled_data")]
+        if let Some(compiled) = self.compiled {
+            let mut filter = |path: &[&str]| match path {
+                ["data"] | ["data", "currencies"] => KeyAction::Descend,
+                ["data", "currencies", key] if *key == code => KeyAction::DecodeAll,
+                _ => KeyAction::Skip,
+            };
+            let loaded = compiled
+                .resolve_filtered(&mut filter)
+                .and_then(|mut value| {
+                    formatjs_intl_data::expand_pool_value_filtered(
+                        &mut value,
+                        compiled.pool(),
+                        &[],
+                        &mut filter,
+                    )?;
+                    let mut parsed: CurrencySubsetPack =
+                        value.deserialized().map_err(|error| error.to_string())?;
+                    Ok(parsed.data.currencies.remove(code).map(Arc::new))
+                })
+                .ok()
+                .flatten();
+            if let Ok(mut map) = self.currencies.write() {
+                map.insert(code.to_owned(), loaded.clone());
+            }
+            return loaded;
+        }
+        None
+    }
+
+    pub(crate) fn ensure_unit(&self, unit: &str) {
+        #[cfg(feature = "compiled_data")]
+        if let Some(compiled) = self.compiled {
+            let mut needed: Vec<&str> = Vec::with_capacity(4);
+            needed.push(unit);
+            needed.push("fallback");
+            let mut need_compound = false;
+            if let Some((num, den)) = unit.split_once("-per-") {
+                needed.push(num);
+                needed.push(den);
+                need_compound = self.loaded_compound_units.get().is_none();
+            }
+            let missing: Vec<&str> = match self.loaded_simple_units.read() {
+                Ok(loaded) => needed
+                    .into_iter()
+                    .filter(|name| !loaded.contains(*name))
+                    .collect(),
+                Err(_) => return,
+            };
+            if missing.is_empty() && !need_compound {
+                return;
+            }
+            let mut filter = |path: &[&str]| match path {
+                ["data"] | ["data", "units"] => KeyAction::Descend,
+                ["data", "units", "simple"] if !missing.is_empty() => KeyAction::Descend,
+                ["data", "units", "simple", key] if missing.contains(key) => KeyAction::DecodeAll,
+                ["data", "units", "compound"] if need_compound => KeyAction::DecodeAll,
+                _ => KeyAction::Skip,
+            };
+            let Ok(mut value) = compiled.resolve_filtered(&mut filter) else {
+                return;
+            };
+            if formatjs_intl_data::expand_pool_value_filtered(
+                &mut value,
+                compiled.pool(),
+                &[],
+                &mut filter,
+            )
+            .is_err()
+            {
+                return;
+            }
+            let Ok(parsed) = value.deserialized::<UnitsSubsetPack>() else {
+                return;
+            };
+            if let Ok(mut units) = self.units.write() {
+                for (k, v) in parsed.data.units.simple {
+                    units.simple.entry(k).or_insert(v);
+                }
+                if need_compound {
+                    for (k, v) in parsed.data.units.compound {
+                        units.compound.entry(k).or_insert(v);
+                    }
+                    let _ = self.loaded_compound_units.set(());
+                }
+            }
+            if let Ok(mut loaded) = self.loaded_simple_units.write() {
+                for name in missing {
+                    loaded.insert(name.to_owned());
+                }
+            }
+        }
+        #[cfg(not(feature = "compiled_data"))]
+        let _ = unit;
     }
 
     pub fn locale(&self) -> &str {
@@ -254,6 +452,6 @@ impl LocaleData {
 impl<'de> serde::Deserialize<'de> for LocaleData {
     fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
         let pack = Pack::deserialize(deserializer)?;
-        Self::from_pack(pack).map_err(serde::de::Error::custom)
+        Self::from_pack_inner(pack, true).map_err(serde::de::Error::custom)
     }
 }

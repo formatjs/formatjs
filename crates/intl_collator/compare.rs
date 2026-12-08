@@ -23,20 +23,23 @@ const NO_NEXT: u32 = u32::MAX;
 struct TailoredElement {
     primary: i64,
     secondary: i32,
-    tertiary: i32,
-    quaternary: i32,
-    flags: i32,
+    tertiary: i16,
+    quaternary: i8,
+    flags: u8,
 }
 
 impl TailoredElement {
     #[inline]
     fn from_element(e: Element) -> Self {
+        debug_assert!(i16::try_from(e[2]).is_ok());
+        debug_assert!(i8::try_from(e[3]).is_ok());
+        debug_assert!(u8::try_from(e[4]).is_ok());
         Self {
             primary: e[0],
             secondary: e[1] as i32,
-            tertiary: e[2] as i32,
-            quaternary: e[3] as i32,
-            flags: e[4] as i32,
+            tertiary: e[2] as i16,
+            quaternary: e[3] as i8,
+            flags: e[4] as u8,
         }
     }
 
@@ -76,6 +79,10 @@ impl<'a> MatchedEntry<'a> {
 
 #[derive(Default)]
 pub struct CompiledTailoring {
+    /// Fast compact table for single-codepoint, single-element rules with no
+    /// prefix or contractions (the vast majority of large tailorings like zh pinyin).
+    single_keys: Box<[u32]>,
+    single_elements: Box<[TailoredElement]>,
     keys: Box<[u32]>,
     entry_offsets: Box<[u32]>,
     entries: Box<[FlatEntry]>,
@@ -90,6 +97,13 @@ pub struct CompiledTailoring {
 impl CompiledTailoring {
     fn match_at(&self, input: &[u32], start: usize, context: &[u32]) -> Option<MatchedEntry<'_>> {
         let first = input[start];
+        if let Ok(idx) = self.single_keys.binary_search(&first) {
+            return Some(MatchedEntry {
+                prefix_len: 0,
+                points_len: 1,
+                elements: std::slice::from_ref(&self.single_elements[idx]),
+            });
+        }
         let key_idx = self.keys.binary_search(&first).ok()?;
         let lo = self.entry_offsets[key_idx] as usize;
         let hi = self.entry_offsets[key_idx + 1] as usize;
@@ -245,13 +259,40 @@ impl TailoringBuilder {
             .collect();
         sorted.sort_unstable_by_key(|&(cp, _)| cp);
 
-        let mut keys = Vec::with_capacity(sorted.len());
-        let mut entry_offsets = Vec::with_capacity(sorted.len() + 1);
-        let mut entries = Vec::with_capacity(self.entries.len());
+        let mut single_count = 0usize;
+        let mut multi_keys = 0usize;
+        for &(_, head) in &sorted {
+            let e = self.entries[head as usize];
+            if self.next[head as usize] == NO_NEXT
+                && e.prefix_len == 0
+                && e.points_tail_len == 0
+                && e.elem_len == 1
+            {
+                single_count += 1;
+            } else {
+                multi_keys += 1;
+            }
+        }
+
+        let mut single_keys = Vec::with_capacity(single_count);
+        let mut single_elements = Vec::with_capacity(single_count);
+        let mut keys = Vec::with_capacity(multi_keys);
+        let mut entry_offsets = Vec::with_capacity(multi_keys + 1);
+        let mut entries = Vec::with_capacity(self.entries.len().saturating_sub(single_count));
         let mut code_points = Vec::with_capacity(self.code_points.len());
-        let mut elements = Vec::with_capacity(self.elements.len());
+        let mut elements = Vec::with_capacity(self.elements.len().saturating_sub(single_count));
 
         for (cp, mut cur) in sorted {
+            let first_e = self.entries[cur as usize];
+            if self.next[cur as usize] == NO_NEXT
+                && first_e.prefix_len == 0
+                && first_e.points_tail_len == 0
+                && first_e.elem_len == 1
+            {
+                single_keys.push(cp);
+                single_elements.push(self.elements[first_e.elem_start as usize]);
+                continue;
+            }
             keys.push(cp);
             entry_offsets.push(entries.len() as u32);
             while cur != NO_NEXT {
@@ -285,6 +326,8 @@ impl TailoringBuilder {
         entry_offsets.push(entries.len() as u32);
 
         CompiledTailoring {
+            single_keys: single_keys.into_boxed_slice(),
+            single_elements: single_elements.into_boxed_slice(),
             keys: keys.into_boxed_slice(),
             entry_offsets: entry_offsets.into_boxed_slice(),
             entries: entries.into_boxed_slice(),
@@ -454,7 +497,7 @@ fn root_at(
             let range = data.han_ranges.partition_point(|bounds| bounds[0] <= point);
             let primary = if range != 0 && point < data.han_ranges[range - 1][1] {
                 let [begin, _, offset] = data.han_ranges[range - 1];
-                let rank = data.han_ranks[(offset + point - begin) as usize];
+                let rank = data.han_ranks()[(offset + point - begin) as usize];
                 data.han_implicit_start + i64::from(rank) * data.han_weight_step
             } else {
                 data.primary_reordering.starts[data.primary_reordering.codes["unassigned"]]
@@ -594,6 +637,123 @@ struct PendingRelation {
     prefix: String,
 }
 
+struct RelationGroupState {
+    anchor: Vec<Element>,
+    seen: [i64; 4],
+    previous: Vec<Element>,
+    secondary_anchor: Option<Vec<Element>>,
+    before: Option<usize>,
+    totals: [i64; 5],
+}
+
+impl RelationGroupState {
+    fn new(
+        data: &Data,
+        tailoring: &TailoringBuilder,
+        reset_value: &str,
+        before: Option<usize>,
+        totals: [i64; 5],
+    ) -> Option<Self> {
+        // https://www.unicode.org/reports/tr35/tr35-collation.html#Logical_Reset_Positions
+        let mut anchor = if let Some(element) = data.logical_resets.get(reset_value) {
+            vec![*element]
+        } else {
+            elements(
+                data,
+                &nfd(reset_value).chars().map(u32::from).collect::<Vec<_>>(),
+                Some(TailoringLookup::Builder(tailoring)),
+                false,
+            )
+        };
+        if anchor.is_empty() {
+            return None;
+        }
+        // Tailoring adjusts the tertiary value independently of the root case bits.
+        // https://www.unicode.org/reports/tr35/tr35-collation.html#Case_Parameters
+        for element in &mut anchor {
+            element[2] = tertiary_weight(element);
+            element[4] |= CASE_OVERRIDE;
+        }
+        let previous = anchor.clone();
+        Some(Self {
+            anchor,
+            seen: [0; 4],
+            previous,
+            secondary_anchor: None,
+            before,
+            totals,
+        })
+    }
+
+    fn apply_relation(
+        &mut self,
+        data: &Data,
+        tailoring: &mut TailoringBuilder,
+        level: usize,
+        text: &str,
+        prefix: &str,
+        extension: &str,
+    ) {
+        if level < 4 {
+            self.seen[level] += 1;
+            // LDML resets/relations modify the last non-zero CE at this strength.
+            // Secondary relations stay within the most recent primary group.
+            // https://www.unicode.org/reports/tr35/tr35-collation.html#Orderings
+            // https://github.com/unicode-org/cldr/blob/acd6d88ae493633240e19a87a721076a8a75c310/docs/ldml/tr35-collation.md#L765-L775
+            let source = match level {
+                2 | 3 => &self.previous,
+                1 => self.secondary_anchor.as_ref().unwrap_or(&self.anchor),
+                _ => &self.anchor,
+            };
+            let index = source
+                .iter()
+                .rposition(|element| element[..=level].iter().any(|weight| *weight != 0));
+            let mut element = index.map(|index| source[index]).unwrap_or([0; 5]);
+            let offset = if self.before == Some(level + 1)
+                && (level != 1 || self.secondary_anchor.is_none())
+            {
+                self.seen[level] - self.totals[level] - 1
+            } else {
+                self.seen[level]
+            };
+            if level == 0 {
+                element[0] = primary_weight(&element) + offset;
+                element[4] |= SCALED_PRIMARY;
+            } else {
+                element[level] += offset;
+            }
+            let mut current: Vec<_> = source.iter().take(index.unwrap_or(0)).copied().collect();
+            current.push(element);
+            self.previous = current;
+            if level == 0 {
+                self.secondary_anchor = Some(self.previous.clone());
+                self.seen[1] = 0;
+            }
+        }
+        let points = nfd(text).chars().map(u32::from).collect::<Vec<_>>();
+        if !points.is_empty() {
+            let mut weights = tailored_case_elements(data, &points, &self.previous);
+            // Appended extension CEs retain their original case weights.
+            // https://www.unicode.org/reports/tr35/tr35-collation.html#Expansions
+            if !extension.is_empty() {
+                let ext: Vec<_> = nfd(extension).chars().map(u32::from).collect();
+                weights.extend(elements(
+                    data,
+                    &ext,
+                    Some(TailoringLookup::Builder(tailoring)),
+                    false,
+                ));
+            }
+            let prefix_pts: Vec<_> = if prefix.is_empty() {
+                Vec::new()
+            } else {
+                nfd(prefix).chars().map(u32::from).collect()
+            };
+            tailoring.push_entry(&prefix_pts, &points, &weights);
+        }
+    }
+}
+
 fn relation_group(
     data: &Data,
     tailoring: &mut TailoringBuilder,
@@ -604,97 +764,44 @@ fn relation_group(
     if relations.is_empty() {
         return;
     }
-    // https://www.unicode.org/reports/tr35/tr35-collation.html#Logical_Reset_Positions
-    let mut anchor = if let Some(element) = data.logical_resets.get(reset_value) {
-        vec![*element]
-    } else {
-        elements(
-            data,
-            &nfd(reset_value).chars().map(u32::from).collect::<Vec<_>>(),
-            Some(TailoringLookup::Builder(tailoring)),
-            false,
-        )
-    };
-    if anchor.is_empty() {
-        return;
-    }
-    // Tailoring adjusts the tertiary value independently of the root case bits.
-    // https://www.unicode.org/reports/tr35/tr35-collation.html#Case_Parameters
-    for element in &mut anchor {
-        element[2] = tertiary_weight(element);
-        element[4] |= CASE_OVERRIDE;
-    }
     let mut totals = [0i64; 5];
     for rule in relations {
         totals[rule.level as usize] += 1;
     }
-    let mut seen = [0i64; 4];
-    let mut previous = anchor.clone();
-    let mut secondary_anchor = None;
+    let Some(mut state) = RelationGroupState::new(data, tailoring, reset_value, before, totals)
+    else {
+        return;
+    };
     for rule in relations {
-        let level = rule.level as usize;
-        if level < 4 {
-            seen[level] += 1;
-            // LDML resets/relations modify the last non-zero CE at this strength.
-            // Secondary relations stay within the most recent primary group.
-            // https://www.unicode.org/reports/tr35/tr35-collation.html#Orderings
-            // https://github.com/unicode-org/cldr/blob/acd6d88ae493633240e19a87a721076a8a75c310/docs/ldml/tr35-collation.md#L765-L775
-            let source = match level {
-                2 | 3 => &previous,
-                1 => secondary_anchor.as_ref().unwrap_or(&anchor),
-                _ => &anchor,
-            };
-            let index = source
-                .iter()
-                .rposition(|element| element[..=level].iter().any(|weight| *weight != 0));
-            let mut element = index.map(|index| source[index]).unwrap_or([0; 5]);
-            let offset = if before == Some(level + 1) && (level != 1 || secondary_anchor.is_none())
-            {
-                seen[level] - totals[level] - 1
-            } else {
-                seen[level]
-            };
-            if level == 0 {
-                element[0] = primary_weight(&element) + offset;
-                element[4] |= SCALED_PRIMARY;
-            } else {
-                element[level] += offset;
-            }
-            let mut current: Vec<_> = source.iter().take(index.unwrap_or(0)).copied().collect();
-            current.push(element);
-            previous = current;
-            if level == 0 {
-                secondary_anchor = Some(previous.clone());
-                seen[1] = 0;
-            }
-        }
-        let points = nfd(&rule.text).chars().map(u32::from).collect::<Vec<_>>();
-        if !points.is_empty() {
-            let mut weights = tailored_case_elements(data, &points, &previous);
-            // Appended extension CEs retain their original case weights.
-            // https://www.unicode.org/reports/tr35/tr35-collation.html#Expansions
-            if !rule.extension.is_empty() {
-                let extension: Vec<_> = nfd(&rule.extension).chars().map(u32::from).collect();
-                weights.extend(elements(
-                    data,
-                    &extension,
-                    Some(TailoringLookup::Builder(tailoring)),
-                    false,
-                ));
-            }
-            let prefix: Vec<_> = if rule.prefix.is_empty() {
-                Vec::new()
-            } else {
-                nfd(&rule.prefix).chars().map(u32::from).collect()
-            };
-            tailoring.push_entry(&prefix, &points, &weights);
-        }
+        state.apply_relation(
+            data,
+            tailoring,
+            rule.level as usize,
+            &rule.text,
+            &rule.prefix,
+            &rule.extension,
+        );
     }
 }
 
 // LDML distributes root case bits across tailored primary CEs.
 // https://www.unicode.org/reports/tr35/tr35-collation.html#Case_Parameters
 fn tailored_case_elements(data: &Data, points: &[u32], tailored: &[Element]) -> Vec<Element> {
+    // Fast path for single implicit code points (e.g. CJK Unified Ideographs in zh pinyin):
+    // implicit weights always have primary != 0 and case == 0, so we avoid inflating
+    // `han_ranks` just to read a guaranteed zero case bit.
+    if points.len() == 1 && data.trie.longest_match(points).is_none() {
+        return tailored
+            .iter()
+            .map(|&element| {
+                let mut element = element;
+                if element[0] != 0 {
+                    element[4] = (element[4] & !(3 << CASE_SHIFT)) | CASE_OVERRIDE;
+                }
+                element
+            })
+            .collect();
+    }
     let root_cases: Vec<_> = elements(data, points, None, false)
         .iter()
         .filter(|element| element[0] != 0)
@@ -731,6 +838,29 @@ fn find_tailoring_locale<'a>(data: &Data, mut locale: &'a str, collation: &str) 
     locale
 }
 
+enum ActiveReset {
+    None,
+    Streaming(Option<RelationGroupState>),
+    Buffered {
+        value: String,
+        before: usize,
+        relations: Vec<PendingRelation>,
+    },
+}
+
+impl ActiveReset {
+    fn flush(&mut self, data: &Data, tailoring: &mut TailoringBuilder) {
+        if let Self::Buffered {
+            value,
+            before,
+            relations,
+        } = std::mem::replace(self, Self::None)
+        {
+            relation_group(data, tailoring, &value, Some(before), &relations);
+        }
+    }
+}
+
 fn apply_tailoring(
     data: &Data,
     locale: &str,
@@ -742,35 +872,22 @@ fn apply_tailoring(
     if !active.insert(key.clone()) {
         return;
     }
-    let mut reset: Option<(String, Option<usize>)> = None;
-    let mut relations: Vec<PendingRelation> = Vec::new();
+    let mut reset = ActiveReset::None;
     data.for_each_tailoring_rule(locale, collation, |rule| match rule {
         TailoringRule::SettingBackwards(val) => {
-            if let Some((rval, before)) = reset.take() {
-                relation_group(data, tailoring, &rval, before, &relations);
-            }
-            relations.clear();
+            reset.flush(data, tailoring);
             tailoring.backwards_secondary = val;
         }
         TailoringRule::SettingReorder(codes) => {
-            if let Some((rval, before)) = reset.take() {
-                relation_group(data, tailoring, &rval, before, &relations);
-            }
-            relations.clear();
+            reset.flush(data, tailoring);
             tailoring.reordering = Some(compile_reordering(&data.primary_reordering, &codes));
         }
         TailoringRule::SettingStrength(val) => {
-            if let Some((rval, before)) = reset.take() {
-                relation_group(data, tailoring, &rval, before, &relations);
-            }
-            relations.clear();
+            reset.flush(data, tailoring);
             tailoring.tertiary_strength = Some(val);
         }
         TailoringRule::SettingSuppressContractions(points) => {
-            if let Some((rval, before)) = reset.take() {
-                relation_group(data, tailoring, &rval, before, &relations);
-            }
-            relations.clear();
+            reset.flush(data, tailoring);
             // Suppression removes existing contexts. Later rules can add new ones.
             // https://www.unicode.org/reports/tr35/tr35-collation.html#Special_Purpose_Commands
             for point in points {
@@ -778,10 +895,7 @@ fn apply_tailoring(
             }
         }
         TailoringRule::SettingImport(tag) => {
-            if let Some((rval, before)) = reset.take() {
-                relation_group(data, tailoring, &rval, before, &relations);
-            }
-            relations.clear();
+            reset.flush(data, tailoring);
             // Apply the imported rules to the current mappings.
             // https://www.unicode.org/reports/tr35/tr35-collation.html#Special_Purpose_Commands
             let (imp_locale, imp_collation) =
@@ -795,34 +909,43 @@ fn apply_tailoring(
             apply_tailoring(data, source, imp_collation, tailoring, active);
         }
         TailoringRule::Reset { value, before } => {
-            if let Some((rval, rbefore)) = reset.replace((value, before)) {
-                relation_group(data, tailoring, &rval, rbefore, &relations);
-            }
-            relations.clear();
+            reset.flush(data, tailoring);
+            reset = match before {
+                None => ActiveReset::Streaming(RelationGroupState::new(
+                    data, tailoring, &value, None, [0; 5],
+                )),
+                Some(before) => ActiveReset::Buffered {
+                    value,
+                    before,
+                    relations: Vec::new(),
+                },
+            };
         }
         TailoringRule::Relation {
             level,
             text,
             extension,
             prefix,
-        } => {
-            relations.push(PendingRelation {
-                level,
-                text,
-                extension,
-                prefix,
-            });
-        }
-        TailoringRule::Other => {
-            if let Some((rval, before)) = reset.take() {
-                relation_group(data, tailoring, &rval, before, &relations);
+        } => match &mut reset {
+            ActiveReset::None => {}
+            ActiveReset::Streaming(Some(state)) => {
+                state.apply_relation(data, tailoring, level as usize, &text, &prefix, &extension);
             }
-            relations.clear();
+            ActiveReset::Streaming(None) => {}
+            ActiveReset::Buffered { relations, .. } => {
+                relations.push(PendingRelation {
+                    level,
+                    text,
+                    extension,
+                    prefix,
+                });
+            }
+        },
+        TailoringRule::Other => {
+            reset.flush(data, tailoring);
         }
     });
-    if let Some((rval, before)) = reset {
-        relation_group(data, tailoring, &rval, before, &relations);
-    }
+    reset.flush(data, tailoring);
     active.remove(&key);
 }
 
