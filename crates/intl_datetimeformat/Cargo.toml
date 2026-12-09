@@ -12,7 +12,7 @@ publish = true
 path = "lib.rs"
 
 [features]
-compiled_data = []
+compiled_data = ["formatjs_intl_numberformat/compiled_data"]
 
 [dependencies]
 formatjs_intl_data = { path = "../intl_data", version = "0.2.4" }

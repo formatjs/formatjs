@@ -58,6 +58,15 @@ ts_run_binary(
     visibility = ["//crates:__pkg__"],
 )
 
+genrule(
+    name = "compiled_timezones_lzma",
+    srcs = [":compiled_timezones"],
+    outs = ["compiled_timezones.lzma"],
+    cmd = "$(location :compile_locales) --compress-blob $(location :compiled_timezones) $@",
+    tools = [":compile_locales"],
+    visibility = ["//crates:__pkg__"],
+)
+
 ts_run_binary(
     name = "locale_aliases",
     outs = ["locale-aliases.json"],
@@ -164,7 +173,7 @@ rust_library(
     ],
     compile_data = [
         ":timezone_links",
-        ":compiled_timezones",
+        ":compiled_timezones_lzma",
         ":locale_aliases",
         ":compiled_locale_data",
         ":compiled_module",
@@ -175,7 +184,7 @@ rust_library(
     edition = "2024",
     rustc_env = {
         "FORMATJS_TIMEZONE_LINKS": "$(execpath :timezone_links)",
-        "FORMATJS_COMPILED_TIMEZONES": "$(execpath :compiled_timezones)",
+        "FORMATJS_COMPILED_TIMEZONES": "$(execpath :compiled_timezones_lzma)",
         "FORMATJS_DATETIME_LOCALE_ALIASES": "$(execpath :locale_aliases)",
         "FORMATJS_COMPILED_LOCALES": "$(execpath :compiled_module)",
     },
@@ -338,6 +347,7 @@ rust_binary(
         # keep
         ":intl_datetimeformat",
         "//crates/intl_data_build",
+        "@crates//:serde_json",
     ],
 )
 

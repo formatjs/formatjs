@@ -31,6 +31,19 @@ impl NumberData {
                 .map_err(|_| Error::InvalidLocaleData)?,
         )
     }
+
+    #[cfg(feature = "compiled_data")]
+    pub(crate) fn compiled() -> Arc<Self> {
+        static COMPILED: std::sync::OnceLock<Arc<NumberData>> = std::sync::OnceLock::new();
+        COMPILED
+            .get_or_init(|| {
+                Arc::new(Self {
+                    registry: Registry::with_compiled_data(),
+                    cache: Mutex::new(BTreeMap::new()),
+                })
+            })
+            .clone()
+    }
     fn from_data(data: formatjs_intl_numberformat::LocaleData) -> Result<Self, Error> {
         let mut registry = Registry::default();
         registry

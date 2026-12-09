@@ -854,6 +854,13 @@ pub fn generate<T: DeserializeOwned>() -> Result<()> {
 pub fn generate_with_keys<T: DeserializeOwned>(
     keys_for: Option<fn(&T) -> Vec<&str>>,
 ) -> Result<()> {
+    generate_with_keys_and_transform::<T>(keys_for, None)
+}
+
+pub fn generate_with_keys_and_transform<T: DeserializeOwned>(
+    keys_for: Option<fn(&T) -> Vec<&str>>,
+    transform: Option<fn(&mut serde_json::Value) -> Result<()>>,
+) -> Result<()> {
     let mut args: Vec<String> = std::env::args().skip(1).collect();
     if args.len() == 1 && args[0].starts_with('@') {
         args = fs::read_to_string(&args[0][1..])?
@@ -972,6 +979,9 @@ pub fn generate_with_keys<T: DeserializeOwned>(
             if !preferences.iter().any(|value| value == calendar) {
                 preferences.push(calendar.into());
             }
+        }
+        if let Some(transform) = transform {
+            transform(&mut json)?;
         }
         let text = serde_json::to_string(&json)?;
         let data: T = serde_json::from_str(&text).map_err(|e| format!("{locale}: {e}"))?;
