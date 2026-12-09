@@ -1,3 +1,10 @@
+mod lzma1;
+
+#[doc(hidden)]
+pub fn decompress_lzma1_up_to(input: &[u8], limit: usize) -> Result<Vec<u8>, String> {
+    lzma1::decompress_up_to(input, limit)
+}
+
 pub use ciborium::value::Value;
 use serde::de::DeserializeOwned;
 use std::{
@@ -147,10 +154,8 @@ impl Pool {
                     .ok_or_else(|| format!("Compiled pool entry overflow {index}"))?;
                 if let Some((cached_id, inflated)) = cache.as_ref()
                     && *cached_id == chunk_id
+                    && let Some(slice) = inflated.get(start..end)
                 {
-                    let slice = inflated.get(start..end).ok_or_else(|| {
-                        format!("Invalid inflated pool entry slice {start}..{end}")
-                    })?;
                     return f(slice);
                 }
                 let chunk_start = *chunk_offsets
@@ -184,6 +189,19 @@ impl Pool {
                         })?;
                         let result = f(slice);
                         *cache = Some((chunk_id, inflated));
+                        result
+                    }
+                    2 => {
+                        let inflated = lzma1::decompress_up_to(payload, end).map_err(|error| {
+                            format!("Compiled pool chunk lzma decompress failed: {error}")
+                        })?;
+                        let slice = inflated.get(start..end).ok_or_else(|| {
+                            format!("Invalid inflated pool entry slice {start}..{end}")
+                        })?;
+                        let result = f(slice);
+                        if inflated.len() <= 64 * 1024 {
+                            *cache = Some((chunk_id, inflated));
+                        }
                         result
                     }
                     _ => Err(format!("Invalid compiled pool chunk flag {flag}")),

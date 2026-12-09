@@ -14,7 +14,10 @@ rust_binary(
 
 rust_library(
     name = "intl_data_build",
-    srcs = ["lib.rs"],
+    srcs = [
+        "lib.rs",
+        "lzma1.rs",
+    ],
     crate_name = "formatjs_intl_data_build",
     crate_root = "lib.rs",
     edition = "2024",
