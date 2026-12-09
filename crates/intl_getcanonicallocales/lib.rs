@@ -529,10 +529,19 @@ fn canonicalize_with(
     Ok(result)
 }
 
+#[cfg(feature = "compiled_data")]
+static DEFAULT_CANONICALIZER: Canonicalizer = Canonicalizer::new();
+
+#[cfg(feature = "compiled_data")]
+#[inline(never)]
+fn default_canonicalizer() -> &'static Canonicalizer {
+    &DEFAULT_CANONICALIZER
+}
+
 /// Canonicalizes one locale using baked ICU4X data.
 #[cfg(feature = "compiled_data")]
 pub fn canonicalize_locale(tag: &str) -> Result<String, InvalidLocale> {
-    Canonicalizer::new().canonicalize_locale(tag)
+    default_canonicalizer().canonicalize_locale(tag)
 }
 
 /// Canonicalizes tags using baked ICU4X data, preserving first occurrence.
@@ -540,7 +549,7 @@ pub fn canonicalize_locale(tag: &str) -> Result<String, InvalidLocale> {
 /// https://tc39.es/ecma402/#sec-intl.getcanonicallocales
 #[cfg(feature = "compiled_data")]
 pub fn get_canonical_locales<S: AsRef<str>>(locales: &[S]) -> Result<Vec<String>, InvalidLocale> {
-    Canonicalizer::new().get_canonical_locales(locales)
+    default_canonicalizer().get_canonical_locales(locales)
 }
 
 #[repr(C)]
