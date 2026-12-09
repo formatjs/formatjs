@@ -638,3 +638,82 @@ it.each([
     expect(actual).toEqual(['en-US'])
   }
 )
+
+it('stores added locale brand readers weakly instead of retaining them strongly', () => {
+  if (typeof (globalThis as {WeakRef?: unknown}).WeakRef !== 'function') return
+  const provider = getCanonicalLocales as typeof getCanonicalLocales & {
+    __addLocaleBrandReader?: (
+      read: (value: object) => string | undefined
+    ) => void
+    __getLocaleBrandReaders?: () => readonly ((
+      value: object
+    ) => string | undefined)[]
+    __localeBrandRegistry?: {
+      readers?: unknown
+      weakReaders?: {
+        read: WeakRef<(value: object) => string | undefined>
+        next?: unknown
+      }
+    }
+  }
+  const registry = provider.__localeBrandRegistry
+  if (
+    !registry ||
+    !provider.__addLocaleBrandReader ||
+    !provider.__getLocaleBrandReaders
+  ) {
+    return
+  }
+  const savedStrongHead = registry.readers
+  const savedWeakHead = registry.weakReaders
+  const initialCount = provider.__getLocaleBrandReaders().length
+  const token = {}
+  const liveReader = (value: object) => (value === token ? 'fr-CA' : undefined)
+  try {
+    provider.__addLocaleBrandReader(liveReader)
+    provider.__addLocaleBrandReader(liveReader)
+    expect(registry.readers).toBe(savedStrongHead)
+    expect(registry.weakReaders?.read.deref()).toBe(liveReader)
+    expect(provider.__getLocaleBrandReaders().length).toBe(initialCount + 1)
+    expect(getCanonicalLocales(token as any)).toEqual(['fr-CA'])
+  } finally {
+    registry.weakReaders = savedWeakHead
+  }
+})
+
+it('weak brand reader lookup retains its WeakRef.prototype.deref intrinsic', () => {
+  const WeakRefGlobal = (
+    globalThis as {WeakRef?: {prototype: {deref: () => unknown}}}
+  ).WeakRef
+  if (!WeakRefGlobal) return
+  const provider = getCanonicalLocales as typeof getCanonicalLocales & {
+    __addLocaleBrandReader?: (
+      read: (value: object) => string | undefined
+    ) => void
+    __localeBrandRegistry?: {weakReaders?: unknown}
+  }
+  const registry = provider.__localeBrandRegistry
+  if (!registry || !provider.__addLocaleBrandReader) return
+  const savedWeakHead = registry.weakReaders
+  const token = {}
+  const reader = (value: object) => (value === token ? 'de-DE' : undefined)
+  const original = Object.getOwnPropertyDescriptor(
+    WeakRefGlobal.prototype,
+    'deref'
+  )!
+  let actual: unknown
+  try {
+    provider.__addLocaleBrandReader(reader)
+    Object.defineProperty(WeakRefGlobal.prototype, 'deref', {
+      ...original,
+      value() {
+        throw new Error('Mutable WeakRef.prototype.deref reached')
+      },
+    })
+    actual = getCanonicalLocales(token as any)
+  } finally {
+    Object.defineProperty(WeakRefGlobal.prototype, 'deref', original)
+    registry.weakReaders = savedWeakHead
+  }
+  expect(actual).toEqual(['de-DE'])
+})
