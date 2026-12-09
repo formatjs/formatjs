@@ -22,9 +22,9 @@ CLDR Rules use unicode flavuored regex (<https://unicode.org/reports/tr18/>) whi
 Modern JS (es6) implements `/u` flag that allows some unicode regex features: [property escapes](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Guide/Regular_Expressions/Unicode_Property_Escapes) `\p{..}`, handling of 4 bytes characters. (`regexpu` can transpile them to es5)
 There is also the `/v` flag proposal (<https://github.com/tc39/proposal-regexp-v-flag>) that adds set operations (`--` and `&&`) and nested character groups (both used by the CLDR rules), `regexpu` can transpile those too
 
-CLDR rules use some character classes that are not implemented by `regexpu`, but the code lists are avalible in the UCD files (see [UCD](#UCD) Notes)
+CLDR rules use some character classes that are not implemented by `regexpu`, but the code lists are available in the UCD files (see [UCD](#UCD) Notes)
 
-More details about syntax incompatiblities in [CLDR Rules RegExes](#CLDRRulesRegex)
+More details about syntax incompatibilities in [CLDR Rules RegExes](#CLDRRulesRegex)
 
 ## <a name="UCD"></a>UCD
 
@@ -82,12 +82,12 @@ and UnicodeJsps hosted on the unicode.org: <https://util.unicode.org/UnicodeJsps
 <https://github.com/mathiasbynens/regenerate> can generate es5 regex given a list of unicode symbols
 <https://github.com/mathiasbynens/regexpu-core> Can transpile es2015 (`/u`) regex to es5 and `/v` to unicode regex (with [some limitations](https://github.com/mathiasbynens/regexpu-core#caveats))
 
-The unicode regexs have other syntax incompatiblities:
+The unicode regexs have other syntax incompatibilities:
 
 - set operands are single character `-` instead of `--`
 - there are spaces in the regex that need to be ignored `[[$Extend-\\\\p{ccc=0}] $ZWJ]`
 - Some properties in CLDR do not seem to follow the spec strictly: `\p{Gujr}` should be `\{sc=Gujr}`
-- it seems muliple character classes in a row are treated as signle class when performing set operations: `\p{..}\p{...}&[..]` in unicode is treated as `[...]&[...]` but regexpu `\v` treates it as `[...][...]&[...]`
+- it seems multiple character classes in a row are treated as single class when performing set operations: `\p{..}\p{...}&[..]` in unicode is treated as `[...]&[...]` but regexpu `\v` treats it as `[...][...]&[...]`
 - The way rules are constructed, have issues with negated and normal transpiled character classes `[^(?:...)]` `[(?:..)]`.
 
 Even after accounting for all of those, there are issues left:
