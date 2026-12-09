@@ -240,29 +240,54 @@ fn main() {
     let data: RawData =
         serde_json::from_slice(&raw_bytes).expect("failed to parse collation_data.json");
 
-    // Binary-encode, deduplicate, and compress each tailoring's rules.
-    let mut tailoring_blobs: Vec<u8> = Vec::new();
-    let mut dedup: HashMap<Vec<u8>, (u32, u32)> = HashMap::new();
-    let mut tailoring_index: BTreeMap<String, BTreeMap<String, (u32, u32)>> = BTreeMap::new();
+    // Binary-encode and deduplicate each tailoring's rules, then pack unique
+    // streams sorted by size ascending into one LZMA1-compressed blob so small
+    // tailorings sit at the front for fast early-stop decompression while large
+    // CJK tailorings share a single LZMA1 dictionary.
+    let mut unique_tailorings: Vec<Vec<u8>> = Vec::new();
+    let mut dedup: HashMap<Vec<u8>, usize> = HashMap::new();
+    let mut tailoring_ids: BTreeMap<String, BTreeMap<String, usize>> = BTreeMap::new();
     for (locale, collations) in &data.tailorings {
         let mut inner = BTreeMap::new();
         for (collation, tailoring) in collations {
             let encoded = encode_tailoring_rules(&tailoring.rules);
-            let entry = if let Some(&existing) = dedup.get(&encoded) {
+            let id = if let Some(&existing) = dedup.get(&encoded) {
                 existing
             } else {
-                let compressed = miniz_oxide::deflate::compress_to_vec_zlib(&encoded, 10);
-                let offset =
-                    u32::try_from(tailoring_blobs.len()).expect("tailoring section overflow");
-                let len = u32::try_from(compressed.len()).expect("tailoring blob too large");
-                tailoring_blobs.extend_from_slice(&compressed);
-                dedup.insert(encoded, (offset, len));
-                (offset, len)
+                let id = unique_tailorings.len();
+                dedup.insert(encoded.clone(), id);
+                unique_tailorings.push(encoded);
+                id
             };
-            inner.insert(collation.clone(), entry);
+            inner.insert(collation.clone(), id);
         }
-        tailoring_index.insert(locale.clone(), inner);
+        tailoring_ids.insert(locale.clone(), inner);
     }
+    let mut order: Vec<usize> = (0..unique_tailorings.len()).collect();
+    order.sort_by(|&a, &b| {
+        unique_tailorings[a]
+            .len()
+            .cmp(&unique_tailorings[b].len())
+            .then_with(|| unique_tailorings[a].cmp(&unique_tailorings[b]))
+    });
+    let mut id_to_span: Vec<(u32, u32)> = vec![(0, 0); unique_tailorings.len()];
+    let mut tailoring_raw: Vec<u8> = Vec::new();
+    for id in order {
+        let bytes = &unique_tailorings[id];
+        let offset = u32::try_from(tailoring_raw.len()).expect("tailoring section overflow");
+        let len = u32::try_from(bytes.len()).expect("tailoring blob too large");
+        tailoring_raw.extend_from_slice(bytes);
+        id_to_span[id] = (offset, len);
+    }
+    let mut tailoring_index: BTreeMap<String, BTreeMap<String, (u32, u32)>> = BTreeMap::new();
+    for (locale, collations) in tailoring_ids {
+        let inner = collations
+            .into_iter()
+            .map(|(collation, id)| (collation, id_to_span[id]))
+            .collect();
+        tailoring_index.insert(locale, inner);
+    }
+    let tailoring_blobs = formatjs_intl_data_build::compress_lzma1(&tailoring_raw);
 
     // Flatten the trie in BFS order so child node index = edge_index + 1.
     let mut node_values: Vec<u16> = Vec::new();
@@ -434,10 +459,10 @@ fn main() {
         han_w.u32(r);
     }
 
-    let meta_compressed = miniz_oxide::deflate::compress_to_vec_zlib(&meta_w.buf, 10);
-    let elem_compressed = miniz_oxide::deflate::compress_to_vec_zlib(&elem_w.buf, 10);
-    let trie_compressed = miniz_oxide::deflate::compress_to_vec_zlib(&trie_w.buf, 10);
-    let han_compressed = miniz_oxide::deflate::compress_to_vec_zlib(&han_w.buf, 10);
+    let meta_compressed = formatjs_intl_data_build::compress_lzma1(&meta_w.buf);
+    let elem_compressed = formatjs_intl_data_build::compress_lzma1(&elem_w.buf);
+    let trie_compressed = formatjs_intl_data_build::compress_lzma1(&trie_w.buf);
+    let han_compressed = formatjs_intl_data_build::compress_lzma1(&han_w.buf);
 
     let mut out = Vec::with_capacity(
         21 + meta_compressed.len()
@@ -447,7 +472,7 @@ fn main() {
             + tailoring_blobs.len(),
     );
     out.extend_from_slice(b"FJCL");
-    out.push(3);
+    out.push(4);
     for section in [
         &meta_compressed,
         &elem_compressed,

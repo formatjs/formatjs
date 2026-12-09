@@ -26,6 +26,26 @@ generate_src_file(
     tool = "//crates/intl_segmenter/scripts:data",
 )
 
+rust_binary(
+    name = "compile_cjdict",
+    srcs = ["compile_cjdict.rs"],
+    crate_name = "compile_cjdict",
+    crate_root = "compile_cjdict.rs",
+    edition = "2024",
+    deps = [
+        "//crates/intl_data_build",
+        "@crates//:icu_provider",
+        "@crates//:icu_segmenter-2.3.0",
+    ],
+)
+
+genrule(
+    name = "cjdict_bin",
+    outs = ["cjdict.lzma"],
+    cmd = "$(execpath :compile_cjdict) $@",
+    tools = [":compile_cjdict"],
+)
+
 rust_library(
     name = "intl_segmenter",
     srcs = [
@@ -33,18 +53,24 @@ rust_library(
         "ffi.rs",
         "lib.rs",
     ],
+    compile_data = [":cjdict_bin"],
     crate_name = "formatjs_intl_segmenter",
     crate_root = "lib.rs",
     edition = "2024",
+    rustc_env = {"FORMATJS_CJDICT_LZMA": "$(execpath :cjdict_bin)"},
+    rustc_flags = ["--cfg=compressed_cjdict"],
     visibility = ["//visibility:public"],
     deps = [
+        "//crates/intl_data",
         "//crates/intl_getcanonicallocales",
         "//crates/intl_locale",
         "@crates//:icu_locale_core-2.4.0",
         "@crates//:icu_properties-2.3.0",
+        "@crates//:icu_provider",
         "@crates//:icu_segmenter-2.3.0",
         "@crates//:serde",
         "@crates//:serde_json",
+        "@crates//:zerovec-0.11.9",
     ],
 )
 

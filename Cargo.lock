@@ -727,6 +727,7 @@ dependencies = [
 name = "formatjs_intl_collator"
 version = "0.2.5"
 dependencies = [
+ "formatjs_intl_data",
  "formatjs_intl_getcanonicallocales",
  "formatjs_intl_locale",
  "icu_normalizer",

@@ -20,10 +20,10 @@ type Result<T> = std::result::Result<T, Box<dyn Error>>;
 
 const POOL_MIN_BYTES: usize = 256;
 const SINGLETON_POOL_MIN_BYTES: usize = 1024;
-const POOL_FAST_CHUNK_TARGET_BYTES: usize = 32 * 1024;
+const POOL_FAST_CHUNK_TARGET_BYTES: usize = 128 * 1024;
 const POOL_LARGE_CHUNK_TARGET_BYTES: usize = 256 * 1024;
-const POOL_LARGE_ENTRY_MIN_BYTES: usize = 4 * 1024;
-const LZMA_MIN_SAVINGS_BYTES: usize = 2 * 1024;
+const POOL_LARGE_ENTRY_MIN_BYTES: usize = 1024;
+const LZMA_MIN_SAVINGS_BYTES: usize = 512;
 const POOL_MAX_DELTA_DEPTH: u8 = 4;
 const LOCALE_MAX_DELTA_DEPTH: u8 = 2;
 const DEFLATE_LEVEL: u8 = 10;
@@ -732,7 +732,7 @@ fn pack_chunked_pool_with_locales(
         let use_lzma = lzma.as_ref().is_some_and(|l| {
             l.len() < chunk_buf.len()
                 && l.len() + LZMA_MIN_SAVINGS_BYTES <= deflated.len()
-                && l.len() * 20 <= deflated.len() * 17
+                && l.len() * 100 <= deflated.len() * 92
         });
         if use_lzma {
             pool_blob.push(2);
@@ -781,13 +781,14 @@ fn pack_chunked_pool_with_locales(
         &mut chunk_id,
     )?;
 
-    // Tier 2: small pool entries (< 4 KiB) in fast 32 KiB deflate chunks.
+    // Tier 2: small pool entries (< 1 KiB) packed in 128 KiB chunks with LZMA1
+    // when it meaningfully beats deflate.
     for idx in small_pool_order {
         let entry = &pool_entries[idx];
         if !chunk_buf.is_empty() && chunk_buf.len() + entry.len() > POOL_FAST_CHUNK_TARGET_BYTES {
             flush_chunk(
                 &mut chunk_buf,
-                false,
+                true,
                 &mut pool_blob,
                 &mut chunk_offsets,
                 &mut chunk_id,
@@ -805,20 +806,20 @@ fn pack_chunked_pool_with_locales(
     }
     flush_chunk(
         &mut chunk_buf,
-        false,
+        true,
         &mut pool_blob,
         &mut chunk_offsets,
         &mut chunk_id,
     )?;
 
-    // Tier 3: top-level locale entries in fast 32 KiB deflate chunks so cold
-    // constructor loads never pay LZMA decode cost for tiny locale manifests.
+    // Tier 3: top-level locale entries in 128 KiB chunks with LZMA1 when it
+    // meaningfully beats deflate (runtime stops decoding early at entry end).
     for loc_idx in locale_order {
         let entry = &locale_entries[loc_idx];
         if !chunk_buf.is_empty() && chunk_buf.len() + entry.len() > POOL_FAST_CHUNK_TARGET_BYTES {
             flush_chunk(
                 &mut chunk_buf,
-                false,
+                true,
                 &mut pool_blob,
                 &mut chunk_offsets,
                 &mut chunk_id,
@@ -837,7 +838,7 @@ fn pack_chunked_pool_with_locales(
     }
     flush_chunk(
         &mut chunk_buf,
-        false,
+        true,
         &mut pool_blob,
         &mut chunk_offsets,
         &mut chunk_id,

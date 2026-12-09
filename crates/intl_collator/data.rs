@@ -361,7 +361,8 @@ impl Data {
                 if self.raw_han_ranks.is_empty() {
                     return Box::new([]);
                 }
-                let Ok(bytes) = miniz_oxide::inflate::decompress_to_vec_zlib(self.raw_han_ranks)
+                let Ok(bytes) =
+                    formatjs_intl_data::decompress_lzma1_up_to(self.raw_han_ranks, usize::MAX)
                 else {
                     return Box::new([]);
                 };
@@ -398,13 +399,18 @@ impl Data {
         };
         match source {
             TailoringSource::Compressed { offset, len } => {
-                let Some(slice) = self.raw_tailorings.get(*offset..*offset + *len) else {
+                let Some(end) = offset.checked_add(*len) else {
                     return false;
                 };
-                let Ok(decompressed) = miniz_oxide::inflate::decompress_to_vec_zlib(slice) else {
+                let Ok(decompressed) =
+                    formatjs_intl_data::decompress_lzma1_up_to(self.raw_tailorings, end)
+                else {
                     return false;
                 };
-                decode_tailoring_stream(&decompressed, f).is_ok()
+                let Some(slice) = decompressed.get(*offset..end) else {
+                    return false;
+                };
+                decode_tailoring_stream(slice, f).is_ok()
             }
             TailoringSource::Inline(rules) => {
                 for rule in rules {
@@ -500,7 +506,7 @@ impl<'a> Reader<'a> {
 }
 
 fn decode_binary(raw: &'static [u8]) -> Result<Data, String> {
-    if raw.len() < 21 || &raw[0..5] != b"FJCL\x03" {
+    if raw.len() < 21 || &raw[0..5] != b"FJCL\x04" {
         return Err("invalid collation binary header".to_owned());
     }
     let meta_len = u32::from_le_bytes(raw[5..9].try_into().unwrap()) as usize;
@@ -543,8 +549,8 @@ fn decode_binary(raw: &'static [u8]) -> Result<Data, String> {
         primary_reordering,
         tailorings,
     ) = {
-        let meta_bytes = miniz_oxide::inflate::decompress_to_vec_zlib(&raw[21..meta_end])
-            .map_err(|e| format!("failed to decompress collation meta section: {e:?}"))?;
+        let meta_bytes = formatjs_intl_data::decompress_lzma1_up_to(&raw[21..meta_end], usize::MAX)
+            .map_err(|e| format!("failed to decompress collation meta section: {e}"))?;
         let mut r = Reader::new(&meta_bytes);
 
         let available = r.str_vec()?;
@@ -689,8 +695,9 @@ fn decode_binary(raw: &'static [u8]) -> Result<Data, String> {
 
     // Section 2: flat elements (columnar SoA, temp buffer dropped immediately)
     let elements = {
-        let elem_bytes = miniz_oxide::inflate::decompress_to_vec_zlib(&raw[meta_end..elem_end])
-            .map_err(|e| format!("failed to decompress collation elements section: {e:?}"))?;
+        let elem_bytes =
+            formatjs_intl_data::decompress_lzma1_up_to(&raw[meta_end..elem_end], usize::MAX)
+                .map_err(|e| format!("failed to decompress collation elements section: {e}"))?;
         let mut r = Reader::new(&elem_bytes);
         let group_count = r.u32()? as usize;
         let group_lens = r.take(group_count)?;
@@ -740,8 +747,9 @@ fn decode_binary(raw: &'static [u8]) -> Result<Data, String> {
 
     // Section 3: flat BFS trie (temp buffer dropped immediately)
     let trie = {
-        let trie_bytes = miniz_oxide::inflate::decompress_to_vec_zlib(&raw[elem_end..trie_end])
-            .map_err(|e| format!("failed to decompress collation trie section: {e:?}"))?;
+        let trie_bytes =
+            formatjs_intl_data::decompress_lzma1_up_to(&raw[elem_end..trie_end], usize::MAX)
+                .map_err(|e| format!("failed to decompress collation trie section: {e}"))?;
         let mut r = Reader::new(&trie_bytes);
         let node_count = r.u32()? as usize;
         let node_vals_bytes = r.take(node_count * 2)?;
@@ -924,7 +932,7 @@ pub fn load() -> Result<&'static Data, Error> {
     static DATA: OnceLock<Result<Data, String>> = OnceLock::new();
     DATA.get_or_init(|| {
         let raw: &'static [u8] = include_bytes!(env!("FORMATJS_COLLATION_DATA"));
-        let mut data = if raw.starts_with(b"FJCL\x03") {
+        let mut data = if raw.starts_with(b"FJCL\x04") {
             decode_binary(raw)?
         } else {
             decode_json(raw)?
