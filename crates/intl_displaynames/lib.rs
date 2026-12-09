@@ -1,9 +1,11 @@
 //! ECMA-402 DisplayNames from caller-loaded CLDR maps. Host adapters perform
 //! observable coercion; Rust validates/canonicalizes codes and resolves names.
 
+use formatjs_intl_data::CompactStrMap;
 #[cfg(feature = "compiled_data")]
 use formatjs_intl_data::{Compiled, KeyAction};
 use serde::{Deserialize, Serialize};
+#[cfg(feature = "compiled_data")]
 use std::collections::BTreeMap;
 use std::sync::{Arc, OnceLock};
 
@@ -72,14 +74,14 @@ pub struct Options {
 #[derive(Default, Deserialize)]
 struct Styles {
     #[serde(default)]
-    long: BTreeMap<String, String>,
+    long: CompactStrMap,
     #[serde(default)]
-    short: BTreeMap<String, String>,
+    short: CompactStrMap,
     #[serde(default)]
-    narrow: BTreeMap<String, String>,
+    narrow: CompactStrMap,
 }
 impl Styles {
-    fn fields(&self, style: Style) -> &BTreeMap<String, String> {
+    fn fields(&self, style: Style) -> &CompactStrMap {
         match style {
             Style::Long => &self.long,
             Style::Short => &self.short,
@@ -105,7 +107,6 @@ impl Styles {
             .or_else(|| legacy_code.and_then(|legacy| fields.get(legacy)))
             .or_else(|| self.long.get(code))
             .or_else(|| legacy_code.and_then(|legacy| self.long.get(legacy)))
-            .map(String::as_str)
     }
 }
 #[derive(Deserialize)]
@@ -672,7 +673,7 @@ fn match_variant_language<'a>(
     let tables = [fields.fields(style), &fields.long];
     let table_count = if style == Style::Long { 1 } else { 2 };
     for table in &tables[..table_count] {
-        for (candidate, _) in table.range(prefix.clone()..) {
+        for (candidate, _) in table.range_from(&prefix) {
             let Some(suffix) = candidate.strip_prefix(&prefix) else {
                 break;
             };

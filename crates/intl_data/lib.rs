@@ -1183,3 +1183,257 @@ fn expand_pool_filtered(
     }
     Ok(())
 }
+
+/// Compact, immutable sorted string-to-string map backed by a single UTF-8 buffer
+/// and a packed `u32` offset table. Avoids `BTreeMap` 544-byte leaf nodes and
+/// per-entry `String` heap allocations in read-only CLDR locale tables.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct CompactStrMap {
+    data: Box<str>,
+    offsets: Box<[u32]>,
+}
+
+impl CompactStrMap {
+    pub fn len(&self) -> usize {
+        self.offsets.len() / 2
+    }
+
+    pub fn is_empty(&self) -> bool {
+        self.offsets.is_empty()
+    }
+
+    #[inline]
+    fn key_at(&self, index: usize) -> &str {
+        let start = self.offsets[2 * index] as usize;
+        let end = self.offsets[2 * index + 1] as usize;
+        &self.data[start..end]
+    }
+
+    #[inline]
+    fn value_at(&self, index: usize) -> &str {
+        let start = self.offsets[2 * index + 1] as usize;
+        let end = self.offsets[2 * index + 2] as usize;
+        &self.data[start..end]
+    }
+
+    pub fn get(&self, key: &str) -> Option<&str> {
+        let len = self.len();
+        if len == 0 {
+            return None;
+        }
+        if len <= 8 {
+            for i in 0..len {
+                if self.key_at(i) == key {
+                    return Some(self.value_at(i));
+                }
+            }
+            return None;
+        }
+        let mut lo = 0;
+        let mut hi = len;
+        while lo < hi {
+            let mid = lo + (hi - lo) / 2;
+            match self.key_at(mid).cmp(key) {
+                std::cmp::Ordering::Equal => return Some(self.value_at(mid)),
+                std::cmp::Ordering::Less => lo = mid + 1,
+                std::cmp::Ordering::Greater => hi = mid,
+            }
+        }
+        None
+    }
+
+    pub fn contains_key(&self, key: &str) -> bool {
+        self.get(key).is_some()
+    }
+
+    pub fn iter(&self) -> impl Iterator<Item = (&str, &str)> {
+        (0..self.len()).map(|i| (self.key_at(i), self.value_at(i)))
+    }
+
+    pub fn range_from(&self, start: &str) -> impl Iterator<Item = (&str, &str)> {
+        let len = self.len();
+        let mut lo = 0;
+        let mut hi = len;
+        while lo < hi {
+            let mid = lo + (hi - lo) / 2;
+            if self.key_at(mid) < start {
+                lo = mid + 1;
+            } else {
+                hi = mid;
+            }
+        }
+        (lo..len).map(|i| (self.key_at(i), self.value_at(i)))
+    }
+
+    pub fn values(&self) -> impl Iterator<Item = &str> {
+        (0..self.len()).map(|i| self.value_at(i))
+    }
+
+    fn from_sorted_entries(entries: Vec<(String, String)>) -> Result<Self, &'static str> {
+        if entries.is_empty() {
+            return Ok(Self::default());
+        }
+        let total_bytes: usize = entries.iter().map(|(k, v)| k.len() + v.len()).sum();
+        if total_bytes > u32::MAX as usize {
+            return Err("CompactStrMap exceeds 4 GiB");
+        }
+        let mut data = String::with_capacity(total_bytes);
+        let mut offsets = Vec::with_capacity(entries.len() * 2 + 1);
+        offsets.push(0);
+        for (k, v) in entries {
+            data.push_str(&k);
+            offsets.push(data.len() as u32);
+            data.push_str(&v);
+            offsets.push(data.len() as u32);
+        }
+        Ok(Self {
+            data: data.into_boxed_str(),
+            offsets: offsets.into_boxed_slice(),
+        })
+    }
+}
+
+impl<'de> serde::Deserialize<'de> for CompactStrMap {
+    fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        struct Visitor;
+        impl<'de> serde::de::Visitor<'de> for Visitor {
+            type Value = CompactStrMap;
+
+            fn expecting(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+                f.write_str("a string map")
+            }
+
+            fn visit_map<A: serde::de::MapAccess<'de>>(
+                self,
+                mut map: A,
+            ) -> Result<Self::Value, A::Error> {
+                let mut entries: Vec<(String, String)> =
+                    Vec::with_capacity(map.size_hint().unwrap_or(0));
+                while let Some((k, v)) = map.next_entry::<String, String>()? {
+                    if entries
+                        .last()
+                        .is_none_or(|(last, _)| last.as_str() < k.as_str())
+                    {
+                        entries.push((k, v));
+                    } else {
+                        match entries.binary_search_by(|(existing, _)| existing.cmp(&k)) {
+                            Ok(idx) => entries[idx].1 = v,
+                            Err(idx) => entries.insert(idx, (k, v)),
+                        }
+                    }
+                }
+                CompactStrMap::from_sorted_entries(entries).map_err(serde::de::Error::custom)
+            }
+        }
+        deserializer.deserialize_map(Visitor)
+    }
+}
+
+/// Compact, immutable sorted string-keyed map backed by a single boxed slice.
+/// Avoids `BTreeMap` 11-slot leaf-node over-allocation and B-tree rebalancing codegen.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct CompactMap<V> {
+    entries: Box<[(Box<str>, V)]>,
+}
+
+impl<V> Default for CompactMap<V> {
+    fn default() -> Self {
+        Self {
+            entries: Box::new([]),
+        }
+    }
+}
+
+impl<V> CompactMap<V> {
+    pub fn new() -> Self {
+        Self::default()
+    }
+
+    pub fn len(&self) -> usize {
+        self.entries.len()
+    }
+
+    pub fn is_empty(&self) -> bool {
+        self.entries.is_empty()
+    }
+
+    pub fn get(&self, key: &str) -> Option<&V> {
+        let len = self.entries.len();
+        if len <= 8 {
+            for (k, v) in &self.entries {
+                if k.as_ref() == key {
+                    return Some(v);
+                }
+            }
+            return None;
+        }
+        self.entries
+            .binary_search_by(|(k, _)| k.as_ref().cmp(key))
+            .ok()
+            .map(|idx| &self.entries[idx].1)
+    }
+
+    pub fn contains_key(&self, key: &str) -> bool {
+        self.get(key).is_some()
+    }
+
+    pub fn last_key_value(&self) -> Option<(&str, &V)> {
+        self.entries.last().map(|(k, v)| (k.as_ref(), v))
+    }
+
+    pub fn iter(&self) -> impl Iterator<Item = (&str, &V)> {
+        self.entries.iter().map(|(k, v)| (k.as_ref(), v))
+    }
+
+    pub fn values(&self) -> impl Iterator<Item = &V> {
+        self.entries.iter().map(|(_, v)| v)
+    }
+}
+
+impl<V> std::ops::Index<&str> for CompactMap<V> {
+    type Output = V;
+
+    fn index(&self, key: &str) -> &Self::Output {
+        self.get(key).expect("no entry found for key")
+    }
+}
+
+impl<'de, V: serde::Deserialize<'de>> serde::Deserialize<'de> for CompactMap<V> {
+    fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        struct Visitor<V>(PhantomData<V>);
+        impl<'de, V: serde::Deserialize<'de>> serde::de::Visitor<'de> for Visitor<V> {
+            type Value = CompactMap<V>;
+
+            fn expecting(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+                f.write_str("a map")
+            }
+
+            fn visit_map<A: serde::de::MapAccess<'de>>(
+                self,
+                mut map: A,
+            ) -> Result<Self::Value, A::Error> {
+                let mut entries: Vec<(Box<str>, V)> =
+                    Vec::with_capacity(map.size_hint().unwrap_or(0));
+                while let Some((k, v)) = map.next_entry::<String, V>()? {
+                    if entries
+                        .last()
+                        .is_none_or(|(last, _)| last.as_ref() < k.as_str())
+                    {
+                        entries.push((k.into_boxed_str(), v));
+                    } else {
+                        match entries
+                            .binary_search_by(|(existing, _)| existing.as_ref().cmp(k.as_str()))
+                        {
+                            Ok(idx) => entries[idx].1 = v,
+                            Err(idx) => entries.insert(idx, (k.into_boxed_str(), v)),
+                        }
+                    }
+                }
+                Ok(CompactMap {
+                    entries: entries.into_boxed_slice(),
+                })
+            }
+        }
+        deserializer.deserialize_map(Visitor(PhantomData))
+    }
+}

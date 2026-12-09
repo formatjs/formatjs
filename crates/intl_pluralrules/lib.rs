@@ -56,7 +56,7 @@ struct Pack {
     cardinal: RulesData,
     ordinal: RulesData,
     #[serde(default)]
-    ranges: BTreeMap<String, BTreeMap<String, String>>,
+    ranges: formatjs_intl_data::CompactMap<formatjs_intl_data::CompactStrMap>,
     #[serde(default, rename = "compactExponents")]
     compact_exponents: BTreeMap<String, BTreeMap<i16, u8>>,
 }
@@ -188,7 +188,7 @@ pub struct LocaleRules {
     aliases: Vec<String>,
     cardinal: PluralRules,
     ordinal: PluralRules,
-    ranges: BTreeMap<String, BTreeMap<String, String>>,
+    ranges: formatjs_intl_data::CompactMap<formatjs_intl_data::CompactStrMap>,
     compact_exponents: BTreeMap<String, BTreeMap<i16, u8>>,
 }
 impl LocaleRules {
@@ -213,11 +213,11 @@ impl LocaleRules {
                 canonicalize_data_locale(alias).map_err(|_| Error::InvalidData("alias".to_owned()))
             })
             .collect::<Result<Vec<_>, _>>()?;
-        for (kind, ranges) in &pack.ranges {
-            if !["cardinal", "ordinal"].contains(&kind.as_str()) {
+        for (kind, ranges) in pack.ranges.iter() {
+            if !["cardinal", "ordinal"].contains(&kind) {
                 return Err(Error::InvalidData("range type".to_owned()));
             }
-            for (key, value) in ranges {
+            for (key, value) in ranges.iter() {
                 let Some((start, end)) = key.split_once('_') else {
                     return Err(Error::InvalidData("range key".to_owned()));
                 };
@@ -353,7 +353,6 @@ impl LocaleRules {
             .ranges
             .get(kind)
             .and_then(|ranges| ranges.get(&format!("{first}_{last}")))
-            .map(String::as_str)
             .unwrap_or(last))
     }
 }

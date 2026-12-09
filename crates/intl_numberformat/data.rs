@@ -1,4 +1,5 @@
 use crate::Error;
+use formatjs_intl_data::{CompactMap, CompactStrMap};
 #[cfg(feature = "compiled_data")]
 use formatjs_intl_data::{Compiled, KeyAction, Pool, Value};
 use formatjs_intl_locale::matcher::canonicalize_data_locale;
@@ -11,8 +12,8 @@ use std::collections::BTreeSet;
 use std::sync::OnceLock;
 use std::sync::{Arc, RwLock};
 
-pub(crate) type Plurals = BTreeMap<String, String>;
-pub(crate) type Compact = BTreeMap<String, Plurals>;
+pub(crate) type Plurals = CompactStrMap;
+pub(crate) type Compact = CompactMap<Plurals>;
 
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -49,16 +50,16 @@ pub(crate) struct Numbers {
     #[serde(default)]
     pub pattern_plans: Option<NumberPatterns>,
     #[serde(default)]
-    pub aliases: BTreeMap<String, String>,
+    pub aliases: CompactStrMap,
     #[serde(default = "one")]
     pub minimum_grouping_digits: usize,
     pub nu: Vec<String>,
-    pub symbols: BTreeMap<String, Symbols>,
-    pub decimal: BTreeMap<String, DecimalPatterns>,
+    pub symbols: CompactMap<Symbols>,
+    pub decimal: CompactMap<DecimalPatterns>,
     #[serde(default)]
-    pub currency: BTreeMap<String, CurrencyPatterns>,
+    pub currency: CompactMap<CurrencyPatterns>,
     #[serde(default)]
-    pub percent: BTreeMap<String, String>,
+    pub percent: CompactStrMap,
 }
 fn one() -> usize {
     1
@@ -123,7 +124,7 @@ pub(crate) struct Units {
     #[serde(default)]
     pub simple: BTreeMap<String, Unit>,
     #[serde(default)]
-    pub compound: BTreeMap<String, BTreeMap<String, String>>,
+    pub compound: BTreeMap<String, CompactStrMap>,
 }
 
 #[derive(Deserialize)]
@@ -133,7 +134,7 @@ pub(crate) struct Unit {
     pub short: Plurals,
     pub narrow: Plurals,
     #[serde(default)]
-    pub per_unit: BTreeMap<String, String>,
+    pub per_unit: CompactStrMap,
 }
 
 pub(crate) struct PreparedPattern {
@@ -154,6 +155,8 @@ pub struct LocaleData {
     pub(crate) plurals: LocaleRules,
     #[cfg(feature = "compiled_data")]
     compiled: Option<&'static Compiled<LocaleData>>,
+    #[cfg(feature = "compiled_data")]
+    compact_decimals: RwLock<Vec<(String, bool, Arc<Compact>)>>,
     #[cfg(feature = "compiled_data")]
     loaded_simple_units: RwLock<BTreeSet<String>>,
     #[cfg(feature = "compiled_data")]
@@ -211,8 +214,14 @@ impl LocaleData {
     #[cfg(feature = "compiled_data")]
     pub(crate) fn from_compiled(compiled: &'static Compiled<LocaleData>) -> Result<Self, Error> {
         let mut filter = |path: &[&str]| match path {
-            ["data"] => KeyAction::Descend,
-            ["data", "currencies"] | ["data", "units"] => KeyAction::Skip,
+            ["data"]
+            | ["data", "numbers"]
+            | ["data", "numbers", "decimal"]
+            | ["data", "numbers", "decimal", _] => KeyAction::Descend,
+            ["data", "currencies"]
+            | ["data", "units"]
+            | ["data", "numbers", "decimal", _, "long"]
+            | ["data", "numbers", "decimal", _, "short"] => KeyAction::Skip,
             _ => KeyAction::DecodeAll,
         };
         let mut value = compiled
@@ -319,10 +328,77 @@ impl LocaleData {
             #[cfg(feature = "compiled_data")]
             compiled: None,
             #[cfg(feature = "compiled_data")]
+            compact_decimals: RwLock::default(),
+            #[cfg(feature = "compiled_data")]
             loaded_simple_units: RwLock::default(),
             #[cfg(feature = "compiled_data")]
             loaded_compound_units: OnceLock::new(),
         })
+    }
+
+    pub(crate) fn compact_decimal(&self, system: &str, long: bool) -> Option<Arc<Compact>> {
+        #[cfg(feature = "compiled_data")]
+        if let Some(compiled) = self.compiled {
+            if let Ok(cache) = self.compact_decimals.read() {
+                if let Some((_, _, entry)) = cache
+                    .iter()
+                    .find(|(s, is_long, _)| *is_long == long && s == system)
+                {
+                    return Some(Arc::clone(entry));
+                }
+            }
+            let style_key = if long { "long" } else { "short" };
+            let mut filter = |path: &[&str]| match path {
+                ["data"] | ["data", "numbers"] | ["data", "numbers", "decimal"] => {
+                    KeyAction::Descend
+                }
+                ["data", "numbers", "decimal", nu] if *nu == system => KeyAction::Descend,
+                ["data", "numbers", "decimal", nu, style]
+                    if *nu == system && *style == style_key =>
+                {
+                    KeyAction::DecodeAll
+                }
+                _ => KeyAction::Skip,
+            };
+            let loaded = compiled
+                .resolve_filtered(&mut filter)
+                .and_then(|mut value| {
+                    formatjs_intl_data::expand_pool_value_filtered(
+                        &mut value,
+                        compiled.pool(),
+                        &[],
+                        &mut filter,
+                    )?;
+                    let mut cur = &value;
+                    for key in ["data", "numbers", "decimal", system, style_key] {
+                        let Value::Map(entries) = cur else {
+                            return Ok(Arc::new(Compact::new()));
+                        };
+                        let Some((_, next)) = entries
+                            .iter()
+                            .find(|(k, _)| matches!(k, Value::Text(name) if name == key))
+                        else {
+                            return Ok(Arc::new(Compact::new()));
+                        };
+                        cur = next;
+                    }
+                    let compact: Compact = cur.deserialized().map_err(|error| error.to_string())?;
+                    Ok(Arc::new(compact))
+                })
+                .unwrap_or_else(|_| Arc::new(Compact::new()));
+            if let Ok(mut cache) = self.compact_decimals.write() {
+                if !cache
+                    .iter()
+                    .any(|(s, is_long, _)| *is_long == long && s == system)
+                {
+                    cache.push((system.to_owned(), long, Arc::clone(&loaded)));
+                }
+            }
+            return Some(loaded);
+        }
+        #[cfg(not(feature = "compiled_data"))]
+        let _ = (system, long);
+        None
     }
 
     pub(crate) fn currency(&self, code: &str) -> Option<Arc<Currency>> {

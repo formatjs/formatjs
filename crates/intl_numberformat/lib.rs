@@ -52,6 +52,7 @@ pub struct NumberFormat {
     style_plans: Option<[usize; 6]>,
     standard_simple_decimal: bool,
     currency: Option<Arc<data::Currency>>,
+    compact: Option<Arc<data::Compact>>,
     currency_space_before: bool,
     currency_space_after: bool,
 }
@@ -189,6 +190,11 @@ impl NumberFormat {
         } else {
             None
         };
+        let compact = if resolved.notation == "compact" {
+            data.compact_decimal(&system, resolved.compact_display == Some("long"))
+        } else {
+            None
+        };
         if resolved.style == "unit" {
             if let Some(unit) = resolved.unit.as_deref() {
                 data.ensure_unit(unit);
@@ -204,6 +210,7 @@ impl NumberFormat {
             style_plans: None,
             standard_simple_decimal,
             currency,
+            compact,
             currency_space_before,
             currency_space_after,
         };
@@ -227,7 +234,7 @@ impl NumberFormat {
                     &data.standard
                 }
             }
-            "percent" => &self.data.numbers.percent[&self.system],
+            "percent" => self.data.numbers.percent.get(&self.system).unwrap_or(""),
             _ => &self.data.numbers.decimal[&self.system].standard,
         }
     }
