@@ -144,7 +144,6 @@
   const getOwnPropertyDescriptor = Object.getOwnPropertyDescriptor
   const getPrototypeOf = Object.getPrototypeOf
   const objectKeys = Object.keys
-  const object = Object
   const objectPrototype = Object.prototype
   const isPrototypeOf = Object.prototype.isPrototypeOf
   const floor = Math.floor
@@ -162,30 +161,27 @@
   const setAdd = Set.prototype.add
   const BadReceiver = TypeError
   const BadOption = RangeError
-  const primitiveKey = Symbol.toPrimitive
-  const getSlot = WeakMap.prototype.get
-  const setSlot = WeakMap.prototype.set
+  const {
+    wm,
+    isObj: isObject,
+    prop: property,
+    opts: options,
+    opt,
+    optIdxVal,
+    canon,
+    canonGet,
+    uType: unicodeType,
+    math: mathematical,
+    matchers,
+  } = __intl
+  const errOpt = 'Invalid Intl.NumberFormat option: '
   interface State {
     handle: object
     bound: ((value: unknown) => string) | undefined
     resolved: (() => object) | undefined
   }
-  const slots = new WeakMap<object, State>()
-  const slotGetDesc = create(null)
-  slotGetDesc.value = getSlot
-  slotGetDesc.writable = false
-  slotGetDesc.enumerable = false
-  slotGetDesc.configurable = false
-  define(slots, 'get', slotGetDesc)
-  const slotSetDesc = create(null)
-  slotSetDesc.value = setSlot
-  slotSetDesc.writable = false
-  slotSetDesc.enumerable = false
-  slotSetDesc.configurable = false
-  define(slots, 'set', slotSetDesc)
-  const resolvedCache = new WeakMap<object, () => object>()
-  define(resolvedCache, 'get', slotGetDesc)
-  define(resolvedCache, 'set', slotSetDesc)
+  const slots = wm<State>()
+  const resolvedCache = wm<() => object>()
   const root = globalThis as any
   const intl = root.Intl || (root.Intl = {})
   const canonicalize = intl.getCanonicalLocales
@@ -201,20 +197,6 @@
     }
     return parse(result)
   }
-  function property(
-    target: object,
-    name: PropertyKey,
-    value: unknown,
-    enumerable = false,
-    writable = true
-  ): void {
-    const descriptor = create(null)
-    descriptor.value = value
-    descriptor.writable = writable
-    descriptor.enumerable = enumerable
-    descriptor.configurable = true
-    define(target, name, descriptor)
-  }
   function quote(value: string): string {
     return stringify(value)!
   }
@@ -223,27 +205,6 @@
     for (let index = 0; index < values.length; index++)
       result += (index ? ',' : '') + quote(values[index])
     return result + ']'
-  }
-  function options(value: unknown): any {
-    if (value === undefined) return create(null)
-    if (value === null) throw new BadReceiver('options must not be null')
-    return object(value)
-  }
-  // ECMA-402 §9.2.11 reads the property before coercing or applying a default.
-  // https://tc39.es/ecma402/#sec-getoption
-  function option(
-    opts: any,
-    name: string,
-    choices: string[] | undefined,
-    fallback: string | undefined
-  ): string | undefined {
-    const value = opts[name]
-    if (value === undefined) return fallback
-    const text = `${value}`
-    if (choices === undefined) return text
-    for (let index = 0; index < choices.length; index++)
-      if (text === choices[index]) return text
-    throw new BadOption('Invalid Intl.NumberFormat option: ' + name)
   }
   // ECMA-402 §§9.2.13–14: callers read the option, then coerce, bound, and floor it.
   // https://tc39.es/ecma402/#sec-defaultnumberoption
@@ -265,92 +226,12 @@
     raw: unknown,
     values: readonly string[]
   ): number {
-    const value = `${raw}`
-    for (let index = 0; index < values.length; index++)
-      if (values[index] === value) return index
-    throw new BadOption(`Invalid ${name}`)
+    return optIdxVal(raw, name, values, errOpt)
   }
   function state(receiver: unknown): State {
     const value = slots.get(receiver as object)
     if (!value) throw new BadReceiver('Incompatible Intl.NumberFormat receiver')
     return value
-  }
-  function unicodeType(text: string): boolean {
-    // ASCII type subtags contain 3–8 letters/digits, separated by hyphens.
-    // https://github.com/tc39/ecma402/blob/b1c961988b9a07894b1dc3dc2b5626ea48387d61/spec/negotiation.html#L306-L314
-    let length = 0
-    for (let index = 0; index < text.length; index++) {
-      const code = charCodeAt(text, index) as number
-      if (code === 45) {
-        if (length < 3 || length > 8) return false
-        length = 0
-      } else {
-        if (
-          !(
-            (code >= 48 && code <= 57) ||
-            (code >= 65 && code <= 90) ||
-            (code >= 97 && code <= 122)
-          )
-        )
-          return false
-        length++
-      }
-    }
-    return length >= 3 && length <= 8
-  }
-  function isObject(value: unknown): boolean {
-    return (
-      value !== null &&
-      (typeof value === 'object' || typeof value === 'function')
-    )
-  }
-  function primitive(value: any): any {
-    if (!isObject(value)) return value
-    // ECMA-402 §16.5.15 step 1 delegates ToPrimitive with hint number. Read
-    // @@toPrimitive once, then valueOf/toString only when no exotic hook exists.
-    // https://tc39.es/ecma402/#sec-tointlmathematicalvalue
-    // https://tc39.es/ecma262/#sec-toprimitive
-    const exotic = value[primitiveKey]
-    if (exotic !== undefined && exotic !== null) {
-      if (typeof exotic !== 'function')
-        throw new BadReceiver('Invalid Symbol.toPrimitive')
-      const result = apply(exotic, value, ['number'])
-      if (isObject(result))
-        throw new BadReceiver('Cannot convert object to primitive')
-      return result
-    }
-    const names = ['valueOf', 'toString']
-    for (let index = 0; index < names.length; index++) {
-      const method = value[names[index]]
-      if (typeof method !== 'function') continue
-      const result = apply(method, value, [])
-      if (!isObject(result)) return result
-    }
-    throw new BadReceiver('Cannot convert object to primitive')
-  }
-  function mathematical(value: unknown): {
-    text: string
-    bigint: boolean
-    string: boolean
-  } {
-    const prim = primitive(value)
-    // Steps 2–4: BigInt stays exact; Symbol must throw outside numeric-string
-    // parsing. Primitive Numbers use their intrinsic decimal representation.
-    // https://tc39.es/ecma402/#sec-tointlmathematicalvalue
-    if (typeof prim === 'bigint')
-      return {text: `${prim}`, bigint: true, string: false}
-    if (typeof prim === 'symbol')
-      throw new BadReceiver('Cannot convert Symbol to number')
-    const numeric = +prim
-    // ECMA-402 §16.5.14: Rust evaluates valid numeric strings at source precision.
-    // https://tc39.es/ecma402/#sec-runtime-semantics-stringintlmv
-    if (typeof prim === 'string' && numeric === numeric)
-      return {text: prim, bigint: false, string: true}
-    return {
-      text: numeric === 0 && 1 / numeric === -Infinity ? '-0' : `${numeric}`,
-      bigint: false,
-      string: false,
-    }
   }
   // Lazy-load static unit identifiers and currency minor-unit digits on first
   // use so installIntl() does not eagerly initialize the compiled number registry.
@@ -443,9 +324,6 @@
   let defaultHandleCacheSize = 0
   let currencyHandleCache: Record<string, Record<string, object>> = create(null)
   let currencyHandleCacheSize = 0
-  const CANONICAL_LOCALE_CACHE_LIMIT = 128
-  let canonicalCache: Record<string, string> = create(null)
-  let canonicalCacheSize = 0
   const CURRENCY_CODE_CACHE_LIMIT = 128
   let currencyCodeCache: Record<string, string> = create(null)
   let currencyCodeCacheSize = 0
@@ -523,25 +401,7 @@
     localeNumberCache.set(key, handle)
   }
   function canonicalizeFast(locales: unknown): string | string[] | undefined {
-    if (locales === undefined) return undefined
-    if (typeof locales === 'string') {
-      const cached = canonicalCache[locales]
-      if (cached !== undefined) return cached
-      const list = canonicalize(locales) as string[]
-      if (list.length === 1) {
-        const tag = list[0]
-        if (canonicalCacheSize >= CANONICAL_LOCALE_CACHE_LIMIT) {
-          canonicalCache = create(null)
-          canonicalCacheSize = 0
-        }
-        canonicalCache[locales] = tag
-        canonicalCacheSize++
-        return tag
-      }
-      return list
-    }
-    const list = canonicalize(locales) as string[]
-    return list.length === 1 ? list[0] : list
+    return canon(locales, canonicalize, intl)
   }
   function initialize(
     receiver: object,
@@ -1343,11 +1203,12 @@
       const matcher =
         optionsInput === undefined
           ? 'best fit'
-          : option(
+          : opt(
               options(optionsInput),
               'localeMatcher',
-              ['lookup', 'best fit'],
-              'best fit'
+              matchers,
+              'best fit',
+              errOpt
             )
       const result = nativeSupportedTyped(requested, matcher === 'lookup')
       if (typeof result === 'number') decoded(result)
@@ -1519,7 +1380,7 @@
       (locales === undefined || typeof locales === 'string')
     ) {
       const key =
-        locales === undefined ? '\x01' : (canonicalCache[locales] ?? locales)
+        locales === undefined ? '\x01' : (canonGet(locales) ?? locales)
       const cached = defaultHandleCache[key]
       if (cached !== undefined) return formatNumber(cached, value)
       const formatter = initialize(create(prototype), locales, undefined)

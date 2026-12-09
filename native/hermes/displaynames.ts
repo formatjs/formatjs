@@ -40,34 +40,38 @@
     nativeOf,
     nativeResolvedOptions,
   } = native
+  const {
+    wm,
+    isObj,
+    prop,
+    opts: toOpts,
+    optIdx,
+    optIdxVal,
+    canon,
+    supFlags,
+    matchers,
+    styles,
+  } = __intl
   const apply = Reflect.apply
   const create = Object.create
   const define = Object.defineProperty
   const setPrototypeOf = Object.setPrototypeOf
-  const object = Object
   const objectPrototype = Object.prototype
   const parse = JSON.parse
   const BadReceiver = TypeError
   const BadOption = RangeError
+  const errOpt = 'Invalid Intl.DisplayNames option: '
   // ECMA-402 §12.4: the native handle owns the instance's locale and options.
   // https://tc39.es/ecma402/#sec-properties-of-intl-displaynames-instances
-  const slots = new WeakMap<object, object>()
-  const wmGet = WeakMap.prototype.get
-  const wmSet = WeakMap.prototype.set
-  define(slots, 'get', {value: wmGet})
-  define(slots, 'set', {value: wmSet})
-  const resolvedCache = new WeakMap<object, () => object>()
-  define(resolvedCache, 'get', {value: wmGet})
-  define(resolvedCache, 'set', {value: wmSet})
-  let canonicalCache: Record<string, string> = create(null)
-  let canonicalCacheSize = 0
-  let fullHandleCache: Record<string, object> = create(null)
-  let fullHandleCacheSize = 0
+  const slots = wm<object>()
+  const resolvedCache = wm<() => object>()
+  let handleCache: Record<string, object[]> = create(null)
+  let handleCacheLocs = 0
   let fastInitDepth = 0
   const deferredLoads: string[] = []
   function invalidateCaches(): void {
-    fullHandleCache = create(null)
-    fullHandleCacheSize = 0
+    handleCache = create(null)
+    handleCacheLocs = 0
   }
   function flushDeferredLoads(): void {
     while (deferredLoads.length > 0) {
@@ -94,36 +98,6 @@
     }
     return parse(value)
   }
-  function options(value: unknown, required = false): any {
-    // ECMA-402 §9.2.8 steps 2–3 require constructor options to be an object.
-    // https://tc39.es/ecma402/#sec-resolveoptions
-    if (required) {
-      if (!isObject(value))
-        throw new BadReceiver('Intl.DisplayNames requires an options object')
-      return value
-    }
-    // §9.2.9 step 1 coerces options for supportedLocalesOf.
-    // https://tc39.es/ecma402/#sec-filterlocales
-    if (value === undefined) {
-      return create(null)
-    }
-    if (value === null) throw new BadReceiver('options must not be null')
-    return object(value)
-  }
-  function optionIndex(
-    options: any,
-    name: string,
-    choices: string[],
-    fallback: number
-  ): number {
-    const value = options[name]
-    if (value === undefined) return fallback
-    const text = `${value}`
-    for (let index = 0; index < choices.length; index++)
-      if (text === choices[index]) return index
-    throw new BadOption('Invalid Intl.DisplayNames option: ' + name)
-  }
-  const styleChoices = ['long', 'short', 'narrow']
   const typeChoices = [
     'language',
     'region',
@@ -131,54 +105,14 @@
     'currency',
     'calendar',
     'dateTimeField',
-  ]
-  const fallbackChoices = ['code', 'none']
-  const languageDisplayChoices = ['dialect', 'standard']
-  const matcherChoices = ['lookup', 'best fit']
-  function isObject(value: unknown): boolean {
-    return (
-      value !== null &&
-      (typeof value === 'object' || typeof value === 'function')
-    )
-  }
-  function canonicalizeFast(locales: unknown): string | string[] | undefined {
-    if (locales === undefined) return undefined
-    if (typeof locales === 'string') {
-      const cached = canonicalCache[locales]
-      if (cached !== undefined) return cached
-      const result = apply(canonicalize, intl, [locales]) as string[]
-      const tag = result[0]
-      if (locales.length <= 64) {
-        if (canonicalCacheSize >= 128) {
-          canonicalCache = create(null)
-          canonicalCacheSize = 0
-        }
-        canonicalCache[locales] = tag
-        canonicalCacheSize++
-      }
-      return tag
-    }
-    return apply(canonicalize, intl, [locales]) as string[]
-  }
+  ] as const
+  const fallbackChoices = ['code', 'none'] as const
+  const languageDisplayChoices = ['dialect', 'standard'] as const
   function slot(receiver: unknown): object {
     const handle = slots.get(receiver as object)
     if (!handle)
       throw new BadReceiver('Incompatible Intl.DisplayNames receiver')
     return handle
-  }
-  function property(
-    target: object,
-    name: PropertyKey,
-    value: unknown,
-    enumerable = false,
-    writable = true
-  ): void {
-    const descriptor = create(null)
-    descriptor.value = value
-    descriptor.writable = writable
-    descriptor.enumerable = enumerable
-    descriptor.configurable = true
-    define(target, name, descriptor)
   }
   // ECMA-402 §12.2 Constructor inherits Function.prototype.
   // https://tc39.es/ecma402/#sec-properties-of-intl-displaynames-constructor
@@ -194,48 +128,98 @@
       } else {
         const requestedPrototype = new.target.prototype
         receiver = create(
-          isObject(requestedPrototype) ? requestedPrototype : prototype
+          isObj(requestedPrototype) ? requestedPrototype : prototype
         )
       }
-      const requested = canonicalizeFast(locales)
+      const requested = canon(locales, canonicalize, intl)
       // ResolveOptions requires options for DisplayNames, after locale-list
       // canonicalization and before reading localeMatcher.
       // https://tc39.es/ecma402/#sec-resolveoptions
-      const opts = options(optionsInput, true)
-      const matcher = optionIndex(opts, 'localeMatcher', matcherChoices, 1)
-      const lookup = matcher === 0
+      if (
+        optionsInput === null ||
+        (typeof optionsInput !== 'object' && typeof optionsInput !== 'function')
+      )
+        throw new BadReceiver('Intl.DisplayNames requires an options object')
+      const opts = optionsInput as any
+      const rawMatcher = opts.localeMatcher
+      const lookup =
+        rawMatcher === undefined
+          ? false
+          : rawMatcher === 'best fit'
+            ? false
+            : rawMatcher === 'lookup'
+              ? true
+              : optIdxVal(rawMatcher, 'localeMatcher', matchers, errOpt) === 0
       fastInitDepth++
       try {
         // Steps 6–16: validate style, required type, fallback, then
         // languageDisplay even for non-language types. Rust selects the fields.
-        const style = optionIndex(opts, 'style', styleChoices, 0)
-        const type = optionIndex(opts, 'type', typeChoices, -1)
-        if (type === -1)
+        const rawStyle = opts.style
+        const style =
+          rawStyle === undefined
+            ? 0
+            : rawStyle === 'long'
+              ? 0
+              : rawStyle === 'short'
+                ? 1
+                : rawStyle === 'narrow'
+                  ? 2
+                  : optIdxVal(rawStyle, 'style', styles, errOpt)
+        const rawType = opts.type
+        if (rawType === undefined)
           throw new BadReceiver('Intl.DisplayNames requires type')
-        const fallback = optionIndex(opts, 'fallback', fallbackChoices, 0)
-        const languageDisplay = optionIndex(
-          opts,
-          'languageDisplay',
-          languageDisplayChoices,
-          0
-        )
+        const type =
+          rawType === 'region'
+            ? 1
+            : rawType === 'language'
+              ? 0
+              : rawType === 'currency'
+                ? 3
+                : rawType === 'script'
+                  ? 2
+                  : rawType === 'calendar'
+                    ? 4
+                    : rawType === 'dateTimeField'
+                      ? 5
+                      : optIdxVal(rawType, 'type', typeChoices, errOpt)
+        const rawFallback = opts.fallback
+        const fallback =
+          rawFallback === undefined
+            ? 0
+            : rawFallback === 'code'
+              ? 0
+              : rawFallback === 'none'
+                ? 1
+                : optIdxVal(rawFallback, 'fallback', fallbackChoices, errOpt)
+        const rawLD = opts.languageDisplay
+        const languageDisplay =
+          rawLD === undefined
+            ? 0
+            : rawLD === 'dialect'
+              ? 0
+              : rawLD === 'standard'
+                ? 1
+                : optIdxVal(
+                    rawLD,
+                    'languageDisplay',
+                    languageDisplayChoices,
+                    errOpt
+                  )
         if (requested === undefined || typeof requested === 'string') {
-          const cacheKey =
-            (requested ?? '\x01') +
-            '\x00' +
-            (lookup ? '1' : '0') +
-            '\x00' +
-            style +
-            '\x00' +
-            type +
-            '\x00' +
-            fallback +
-            '\x00' +
-            languageDisplay
-          const cached = fullHandleCache[cacheKey]
-          if (cached !== undefined) {
-            slots.set(receiver, cached)
-            return receiver
+          const locKey = requested === undefined ? '\x01' : requested
+          const flags =
+            (lookup ? 1 : 0) |
+            (style << 1) |
+            (type << 3) |
+            (fallback << 6) |
+            (languageDisplay << 7)
+          let byFlags = handleCache[locKey]
+          if (byFlags !== undefined) {
+            const cached = byFlags[flags]
+            if (cached !== undefined) {
+              slots.set(receiver, cached)
+              return receiver
+            }
           }
           const handle = nativeCreateFull(
             requested,
@@ -246,13 +230,17 @@
             languageDisplay
           )
           if (typeof handle === 'number') decoded(handle)
-          if (cacheKey.length <= 128) {
-            if (fullHandleCacheSize >= 64) {
-              fullHandleCache = create(null)
-              fullHandleCacheSize = 0
+          if (locKey.length <= 64) {
+            if (byFlags === undefined) {
+              if (handleCacheLocs >= 32) {
+                handleCache = create(null)
+                handleCacheLocs = 0
+              }
+              byFlags = []
+              handleCache[locKey] = byFlags
+              handleCacheLocs++
             }
-            fullHandleCache[cacheKey] = handle as object
-            fullHandleCacheSize++
+            byFlags[flags] = handle as object
           }
           slots.set(receiver, handle as object)
           return receiver
@@ -282,38 +270,19 @@
       // ECMA-402 §12.2.2: canonicalize before FilterLocales reads options.
       // https://tc39.es/ecma402/#sec-Intl.DisplayNames.supportedLocalesOf
       const requested = apply(canonicalize, intl, [locales]) as string[]
-      const matcher = optionIndex(
-        options(optionsInput),
+      const matcher = optIdx(
+        toOpts(optionsInput),
         'localeMatcher',
-        matcherChoices,
-        1
+        matchers,
+        1,
+        errOpt
       )
-      const len = requested.length
-      if (len === 0) return []
-      const flags = nativeSupported(requested, matcher === 0)
-      if (typeof flags === 'number') {
-        if (flags < 0) decoded(-flags)
-        if (flags === 0) return []
-        if (flags === 1) return [requested[0]]
-        if (flags === 2) return [requested[1]]
-        if (flags === 3) return [requested[0], requested[1]]
-        const result: string[] = []
-        let outLen = 0
-        for (let i = 0; i < len; i++) {
-          if (flags & (1 << i)) {
-            property(result, outLen++, requested[i], true)
-          }
-        }
-        return result
-      }
-      const result: string[] = []
-      let outLen = 0
-      for (let i = 0; i < len; i++) {
-        if (flags.charCodeAt(i) === 49) {
-          property(result, outLen++, requested[i], true)
-        }
-      }
-      return result
+      if (requested.length === 0) return []
+      return supFlags(
+        requested,
+        nativeSupported(requested, matcher === 0),
+        decoded
+      )
     }
     static __addLocaleData(...packs: unknown[]): void {
       for (let index = 0; index < packs.length; index++) {
@@ -339,17 +308,6 @@
   // https://tc39.es/ecma402/#sec-properties-of-intl-displaynames-prototype-object
   const prototype = DisplayNames.prototype
   setPrototypeOf(prototype, objectPrototype)
-  const resolvedStyles = ['long', 'short', 'narrow'] as const
-  const resolvedTypes = [
-    'language',
-    'region',
-    'script',
-    'currency',
-    'calendar',
-    'dateTimeField',
-  ] as const
-  const resolvedFallbacks = ['code', 'none'] as const
-  const resolvedLangDisplays = ['dialect', 'standard'] as const
   function buildDisplayResolvedFactory(
     locale: string,
     style: number,
@@ -357,10 +315,10 @@
     fallback: number,
     langDisplay: number
   ): () => object {
-    const resolvedStyle = resolvedStyles[style]
-    const resolvedFallback = resolvedFallbacks[fallback]
+    const resolvedStyle = styles[style]
+    const resolvedFallback = fallbackChoices[fallback]
     if (kind === 0) {
-      const resolvedLangDisplay = resolvedLangDisplays[langDisplay]
+      const resolvedLangDisplay = languageDisplayChoices[langDisplay]
       return () => ({
         locale,
         style: resolvedStyle,
@@ -369,7 +327,7 @@
         languageDisplay: resolvedLangDisplay,
       })
     }
-    const resolvedType = resolvedTypes[kind]
+    const resolvedType = typeChoices[kind]
     return () => ({
       locale,
       style: resolvedStyle,
@@ -402,10 +360,10 @@
   }
   const names: (keyof typeof members)[] = ['of', 'resolvedOptions']
   for (let index = 0; index < names.length; index++)
-    property(prototype, names[index], members[names[index]])
+    prop(prototype, names[index], members[names[index]])
   // ECMA-402 §12.3.4 https://tc39.es/ecma402/#sec-intl.displaynames.prototype-%symbol.tostringtag%
-  property(prototype, Symbol.toStringTag, 'Intl.DisplayNames', false, false)
-  property(DisplayNames, 'polyfilled', true)
+  prop(prototype, Symbol.toStringTag, 'Intl.DisplayNames', false, false)
+  prop(DisplayNames, 'polyfilled', true)
   // ECMA-402 §12.2.1 fixes the constructor's prototype property.
   // https://tc39.es/ecma402/#sec-Intl.DisplayNames.prototype
   const descriptor = create(null)
@@ -413,5 +371,5 @@
   define(DisplayNames, 'prototype', descriptor)
   // ECMA-402 §8.2.3 exposes %Intl.DisplayNames% on Intl.
   // https://tc39.es/ecma402/#sec-intl.displaynames-intro
-  property(intl, 'DisplayNames', DisplayNames)
+  prop(intl, 'DisplayNames', DisplayNames)
 })

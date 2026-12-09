@@ -62,26 +62,29 @@
     nativeSelectRangeNumbers,
     nativeSelectRange,
   } = native
-  const apply = Reflect.apply
   const create = Object.create
   const define = Object.defineProperty
-  const object = Object
   const objectPrototype = Object.prototype
+  const {
+    wm,
+    isObj: isObject,
+    opts: options,
+    opt,
+    optIdx,
+    canon,
+    supFlags,
+    math: mathematical,
+    matchers,
+  } = __intl
   const floor = Math.floor
   const parse = JSON.parse
   const BadReceiver = TypeError
   const BadOption = RangeError
-  const primitiveKey = Symbol.toPrimitive
+  const errOpt = 'Invalid Intl.PluralRules option: '
   // ECMA-402 §17.4 Instance slots live in the native handle.
   // https://tc39.es/ecma402/#sec-properties-of-intl-pluralrules-instances
-  const slots = new WeakMap<object, object>()
-  const wmGet = WeakMap.prototype.get
-  const wmSet = WeakMap.prototype.set
-  define(slots, 'get', {value: wmGet})
-  define(slots, 'set', {value: wmSet})
-  const resolvedCache = new WeakMap<object, () => object>()
-  define(resolvedCache, 'get', {value: wmGet})
-  define(resolvedCache, 'set', {value: wmSet})
+  const slots = wm<object>()
+  const resolvedCache = wm<() => object>()
   const constructors = new Map<string, object>()
   const getConstructor = Map.prototype.get.bind(constructors) as (
     key: string
@@ -89,8 +92,6 @@
   const setConstructor = Map.prototype.set.bind(constructors)
   const clearConstructors = Map.prototype.clear.bind(constructors)
   let constructorCount = 0
-  let canonicalCache: Record<string, string> = create(null)
-  let canonicalCacheSize = 0
   let negotiateCache: Record<string, string> = create(null)
   let negotiateCacheSize = 0
   let defaultHandleCache: Record<string, object> = create(null)
@@ -104,7 +105,6 @@
     defaultHandleCacheSize = 0
   }
   const categories = ['zero', 'one', 'two', 'few', 'many', 'other']
-  const matchers = ['lookup', 'best fit'] as const
   const types = ['cardinal', 'ordinal'] as const
   const notations = [
     'standard',
@@ -143,37 +143,6 @@
     }
     return parse(result)
   }
-  function options(value: unknown): any {
-    if (value === undefined) return create(null)
-    if (value === null) throw new BadReceiver('options must not be null')
-    return object(value)
-  }
-  function option(
-    options: any,
-    name: string,
-    values: readonly string[],
-    fallback: string
-  ): string {
-    const value = options[name]
-    if (value === undefined) return fallback
-    const text = `${value}`
-    for (let index = 0; index < values.length; index++)
-      if (text === values[index]) return text
-    throw new BadOption('Invalid Intl.PluralRules option: ' + name)
-  }
-  function optionIndex(
-    options: any,
-    name: string,
-    values: readonly string[],
-    fallback: number
-  ): number {
-    const value = options[name]
-    if (value === undefined) return fallback
-    const text = `${value}`
-    for (let index = 0; index < values.length; index++)
-      if (text === values[index]) return index
-    throw new BadOption('Invalid Intl.PluralRules option: ' + name)
-  }
   function number(
     value: unknown,
     minimum: number,
@@ -194,25 +163,6 @@
     }
     setConstructor(key, handle)
     constructorCount++
-  }
-  function canonicalizeFast(locales: unknown): string | string[] | undefined {
-    if (locales === undefined) return undefined
-    if (typeof locales === 'string') {
-      const cached = canonicalCache[locales]
-      if (cached !== undefined) return cached
-      const result = canonicalize(locales) as string[]
-      const tag = result[0]
-      if (locales.length <= 64) {
-        if (canonicalCacheSize >= 128) {
-          canonicalCache = create(null)
-          canonicalCacheSize = 0
-        }
-        canonicalCache[locales] = tag
-        canonicalCacheSize++
-      }
-      return tag
-    }
-    return canonicalize(locales) as string[]
   }
   function negotiateFast(
     requested: string | string[] | undefined,
@@ -328,59 +278,6 @@
     if (!value) throw new BadReceiver('Incompatible Intl.PluralRules receiver')
     return value
   }
-  function isObject(value: unknown): boolean {
-    return (
-      value !== null &&
-      (typeof value === 'object' || typeof value === 'function')
-    )
-  }
-  function primitive(value: any): any {
-    if (!isObject(value)) return value
-    // ToIntlMathematicalValue 1 delegates ToPrimitive with hint number. Read
-    // @@toPrimitive once, then valueOf/toString only when no exotic hook exists.
-    // https://github.com/tc39/ecma402/blob/b1c961988b9a07894b1dc3dc2b5626ea48387d61/spec/numberformat.html#L1652
-    const exotic = value[primitiveKey]
-    if (exotic !== undefined && exotic !== null) {
-      if (typeof exotic !== 'function')
-        throw new BadReceiver('Invalid Symbol.toPrimitive')
-      const result = apply(exotic, value, ['number'])
-      if (isObject(result))
-        throw new BadReceiver('Cannot convert object to primitive')
-      return result
-    }
-    const names = ['valueOf', 'toString']
-    for (let index = 0; index < names.length; index++) {
-      const method = value[names[index]]
-      if (typeof method !== 'function') continue
-      const result = apply(method, value, [])
-      if (!isObject(result)) return result
-    }
-    throw new BadReceiver('Cannot convert object to primitive')
-  }
-  function mathematical(value: unknown): {
-    text: string
-    bigint: boolean
-    string: boolean
-  } {
-    const prim = primitive(value)
-    // Steps 2–4: BigInt stays exact; Symbol must throw outside numeric-string
-    // parsing. Primitive Numbers use their intrinsic decimal representation.
-    // https://github.com/tc39/ecma402/blob/b1c961988b9a07894b1dc3dc2b5626ea48387d61/spec/numberformat.html#L1653-L1659
-    if (typeof prim === 'bigint')
-      return {text: `${prim}`, bigint: true, string: false}
-    if (typeof prim === 'symbol')
-      throw new BadReceiver('Cannot convert Symbol to number')
-    const numeric = +prim
-    // Keep valid numeric strings, including underflow/overflow source precision.
-    // Malformed UTF-16 never crosses the native boundary.
-    if (typeof prim === 'string' && numeric === numeric)
-      return {text: prim, bigint: false, string: true}
-    return {
-      text: numeric === 0 && 1 / numeric === -Infinity ? '-0' : `${numeric}`,
-      bigint: false,
-      string: false,
-    }
-  }
   function data(
     target: object,
     name: PropertyKey,
@@ -425,7 +322,7 @@
             slots.set(receiver, cached)
             return receiver
           }
-          const requested = canonicalizeFast(locales)
+          const requested = canon(locales, canonicalize, intl)
           const matched = negotiateFast(requested, false)
           initializeDefault(receiver, matched)
           if (cacheKey.length <= 64) {
@@ -438,23 +335,24 @@
           }
           return receiver
         }
-        const requested = canonicalizeFast(locales)
+        const requested = canon(locales, canonicalize, intl)
         const matched = negotiateFast(requested, false)
         return initializeDefault(receiver, matched)
       }
-      const requested = canonicalizeFast(locales)
+      const requested = canon(locales, canonicalize, intl)
       const opts = options(optionsInput)
-      const matcher = optionIndex(opts, 'localeMatcher', matchers, 1)
+      const matcher = optIdx(opts, 'localeMatcher', matchers, 1, errOpt)
       const matched = negotiateFast(requested, matcher === 0)
       // ECMA-402 §17.1.1 steps 7–12 validate each enum before reading the next.
       // https://tc39.es/ecma402/#sec-intl.pluralrules
-      const kind = optionIndex(opts, 'type', types, 0)
-      const notation = optionIndex(opts, 'notation', notations, 0)
-      const compactDisplay = optionIndex(
+      const kind = optIdx(opts, 'type', types, 0, errOpt)
+      const notation = optIdx(opts, 'notation', notations, 0, errOpt)
+      const compactDisplay = optIdx(
         opts,
         'compactDisplay',
         compactDisplays,
-        0
+        0,
+        errOpt
       )
       // SetNumberFormatDigitOptions 1–11: validate minimumInteger/increment as
       // read, but retain the four precision values without coercing them yet.
@@ -472,13 +370,20 @@
           break
         }
       if (!valid) throw new BadOption('Invalid roundingIncrement')
-      const roundingMode = optionIndex(opts, 'roundingMode', roundingModes, 6)
-      const priority = optionIndex(opts, 'roundingPriority', priorities, 0)
-      const trailingZeroDisplay = optionIndex(
+      const roundingMode = optIdx(
+        opts,
+        'roundingMode',
+        roundingModes,
+        6,
+        errOpt
+      )
+      const priority = optIdx(opts, 'roundingPriority', priorities, 0, errOpt)
+      const trailingZeroDisplay = optIdx(
         opts,
         'trailingZeroDisplay',
         trailingZeros,
-        0
+        0,
+        errOpt
       )
       // Active precision: inactive values never undergo ToNumber. Validate
       // significant minimum before coercing its maximum; fraction values both
@@ -540,38 +445,19 @@
       // Rust returns requested tags, including their Unicode extensions.
       // https://github.com/tc39/ecma402/blob/b1c961988b9a07894b1dc3dc2b5626ea48387d61/spec/pluralrules.html#L62-L64
       const requested = canonicalize(locales) as string[]
-      const matcher = option(
+      const matcher = opt(
         options(optionsInput),
         'localeMatcher',
         matchers,
-        'best fit'
+        'best fit',
+        errOpt
       )
-      const len = requested.length
-      if (len === 0) return []
-      const flags = nativeSupported(requested, matcher === 'lookup')
-      if (typeof flags === 'number') {
-        if (flags < 0) decoded(-flags)
-        if (flags === 0) return []
-        if (flags === 1) return [requested[0]]
-        if (flags === 2) return [requested[1]]
-        if (flags === 3) return [requested[0], requested[1]]
-        const result: string[] = []
-        let outLen = 0
-        for (let i = 0; i < len; i++) {
-          if (flags & (1 << i)) {
-            data(result, outLen++, requested[i], true, true)
-          }
-        }
-        return result
-      }
-      const result: string[] = []
-      let outLen = 0
-      for (let i = 0; i < len; i++) {
-        if (flags.charCodeAt(i) === 49) {
-          data(result, outLen++, requested[i], true, true)
-        }
-      }
-      return result
+      if (requested.length === 0) return []
+      return supFlags(
+        requested,
+        nativeSupported(requested, matcher === 'lookup'),
+        decoded
+      )
     }
     static __addLocaleData(...packs: unknown[]): void {
       for (let index = 0; index < packs.length; index++) {

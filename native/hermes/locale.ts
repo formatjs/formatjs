@@ -239,20 +239,7 @@
       if (!isAsciiDigit(apply(charCodeAt, value, [i]) as number)) return false
     return true
   }
-  function isUnicodeType(value: string): boolean {
-    let length = 0
-    for (let i = 0; i < value.length; i++) {
-      const code = apply(charCodeAt, value, [i]) as number
-      if (code === 45) {
-        if (length < 3 || length > 8) return false
-        length = 0
-      } else {
-        if (!isAsciiAlnum(code)) return false
-        length++
-      }
-    }
-    return length >= 3 && length <= 8
-  }
+  const isUnicodeType = __intl.uType
   function isValidVariants(value: string): boolean {
     const lower = apply(toLowerCase, value, []) as string
     const parts = apply(split, lower, ['-']) as string[]

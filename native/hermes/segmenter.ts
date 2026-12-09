@@ -11,8 +11,8 @@
   ) => string[] | number
   nativeResolvedTyped: (
     handle: object,
-    make: (locale: string, granularity: string) => object
-  ) => object
+    make: (locale: string, granularity: string) => () => object
+  ) => (() => object) | number
   nativeSegment: (handle: object, input: string) => object | number
   nativeContaining: (
     handle: object,
@@ -31,96 +31,65 @@
     nativeCursor,
     nativeNext,
   } = native
-  const apply = Reflect.apply
+  const {
+    wm,
+    isObj,
+    prop,
+    opts: toOpts,
+    optIdx,
+    optIdxVal,
+    canon,
+    matchers,
+  } = __intl
   const create = Object.create
   const define = Object.defineProperty
   const setPrototypeOf = Object.setPrototypeOf
   const getPrototypeOf = Object.getPrototypeOf
-  const object = Object
   const objectPrototype = Object.prototype
-  const slice = String.prototype.slice
+  const sliceCall = Function.prototype.call.bind(String.prototype.slice) as (
+    s: string,
+    start: number,
+    end: number
+  ) => string
   const trunc = Math.trunc
   const BadReceiver = TypeError
   const BadOption = RangeError
   const iteratorSymbol: typeof Symbol.iterator = Symbol.iterator
-  const tagSymbol: typeof Symbol.toStringTag = Symbol.toStringTag
-  // ECMA-402 §19.6.2 uses %Iterator.prototype%. Get it from a generator.
-  // https://tc39.es/ecma402/#sec-%intlsegmentiteratorprototype%-object
-  // ECMA-262 §27.8.1 https://tc39.es/ecma262/#sec-properties-of-generator-prototype
-  const generatorPrototype = getPrototypeOf(function* () {}.prototype)
-  const iteratorPrototype = getPrototypeOf(generatorPrototype)
-  const getSlot = WeakMap.prototype.get
-  const setSlot = WeakMap.prototype.set
-  // ECMA-402 §19.4: the native handle owns locale and granularity.
-  // https://tc39.es/ecma402/#sec-properties-of-intl-segmenter-instances
-  const models = new WeakMap<object, object>()
-  interface State {
-    handle: object
-    owner: object
-    input: string
-  }
-  // ECMA-402 §§19.5.3 and 19.6.3 retain the original Segments and cursor state.
-  // https://tc39.es/ecma402/#sec-properties-of-segments-instances
-  // https://tc39.es/ecma402/#sec-properties-of-segment-iterator-instances
-  const segments = new WeakMap<object, State>()
-  const cursors = new WeakMap<object, State>()
-  const root = globalThis as any
-  const intl = root.Intl || (root.Intl = {})
+  const tagSymbol = Symbol.toStringTag
+  const iteratorPrototype = getPrototypeOf(getPrototypeOf([][iteratorSymbol]()))
+  // eslint-disable-next-line no-undef -- Hermes provides globalThis.
+  const intl = globalThis.Intl
   const canonicalize = intl.getCanonicalLocales
-  if (typeof canonicalize !== 'function')
-    throw new BadReceiver('Install Intl.getCanonicalLocales before Segmenter')
-
-  function makeResolved(locale: string, granularity: string): object {
-    return {locale, granularity}
+  const models = wm<object>()
+  const segments = wm<{handle: object; owner: unknown; input: string}>()
+  const cursors = wm<{handle: object; owner: unknown; input: string}>()
+  const resolvedCache = wm<() => object>()
+  const granularities = ['grapheme', 'word', 'sentence']
+  const errOpt = 'Invalid Intl.Segmenter option: '
+  let handleCache: Record<string, object[]> = create(null)
+  let handleCacheLocs = 0
+  function buildResolvedFactory(
+    locale: string,
+    granularity: string
+  ): () => object {
+    return function makeResolved(): object {
+      return {locale, granularity}
+    }
   }
-  function handle(value: object | number): object {
-    if (typeof value === 'number')
+  function handle(result: object | number): object {
+    if (typeof result === 'number')
       throw new BadOption('Invalid Intl.Segmenter options or locale')
-    return value
+    return result
   }
-  function property(
-    target: object,
-    key: PropertyKey,
-    value: unknown,
-    enumerable = false,
-    writable = true
-  ): void {
-    const descriptor = create(null)
-    descriptor.value = value
-    descriptor.enumerable = enumerable
-    descriptor.writable = writable
-    descriptor.configurable = true
-    define(target, key, descriptor)
-  }
-  function slot<T>(map: WeakMap<object, T>, receiver: unknown): T {
-    const value = apply(getSlot, map, [receiver])
+  function slot<T>(
+    table: {get(key: object): T | undefined},
+    receiver: unknown
+  ): T {
+    if (typeof receiver !== 'object' || receiver === null)
+      throw new BadReceiver('Incompatible Intl.Segmenter receiver')
+    const value = table.get(receiver)
     if (!value) throw new BadReceiver('Incompatible Intl.Segmenter receiver')
     return value
-  }
-  // ResolveOptions uses GetOptionsObject; FilterLocales uses CoerceOptionsToObject.
-  // https://tc39.es/ecma402/#sec-resolveoptions
-  // https://tc39.es/ecma402/#sec-filterlocales
-  function options(value: unknown, strict = false): any {
-    if (value === undefined) return create(null)
-    if (
-      value === null ||
-      (strict && typeof value !== 'object' && typeof value !== 'function')
-    )
-      throw new BadReceiver('options must be an object')
-    return object(value)
-  }
-  function option(
-    options: any,
-    name: string,
-    choices: string[],
-    fallback: string
-  ): string {
-    const value = options[name]
-    if (value === undefined) return fallback
-    const text = `${value}`
-    for (let index = 0; index < choices.length; index++)
-      if (text === choices[index]) return text
-    throw new BadOption('Invalid Intl.Segmenter option: ' + name)
   }
   function record(
     value: number | number[] | undefined,
@@ -134,12 +103,12 @@
       const start = (value - low) / 0x8000000
       const len = low >>> 2
       const tag = low & 3
-      const segment = apply(slice, input, [start, start + len])
+      const segment = sliceCall(input, start, start + len)
       return tag === 0
         ? {segment, index: start, input}
         : {segment, index: start, input, isWordLike: tag === 2}
     }
-    const segment = apply(slice, input, [value[0], value[1]])
+    const segment = sliceCall(input, value[0], value[1])
     const index = value[0]
     return value[2] === -1
       ? {segment, index, input}
@@ -155,38 +124,72 @@
       locales: unknown = undefined,
       optionsInput: unknown = undefined
     ) {
-      const requestedPrototype = new.target.prototype
-      const receiver = create(
-        requestedPrototype !== null &&
-          (typeof requestedPrototype === 'object' ||
-            typeof requestedPrototype === 'function')
-          ? requestedPrototype
-          : prototype
-      )
-      const requested = apply(canonicalize, intl, [locales]) as string[]
-      const opts = options(optionsInput, true)
-      const matcher = option(
-        opts,
-        'localeMatcher',
-        ['lookup', 'best fit'],
-        'best fit'
-      )
-      const granularity = option(
-        opts,
-        'granularity',
-        ['grapheme', 'word', 'sentence'],
-        'grapheme'
-      )
-      const granularityCode =
-        granularity === 'grapheme' ? 0 : granularity === 'word' ? 1 : 2
-      const model = handle(
-        nativeCreateTyped(
-          requested,
-          matcher === 'lookup' ? 1 : 0,
-          granularityCode
+      let receiver: object
+      if (new.target === Segmenter) {
+        receiver = create(prototype)
+      } else {
+        const requestedPrototype = new.target.prototype
+        receiver = create(
+          isObj(requestedPrototype) ? requestedPrototype : prototype
         )
-      )
-      apply(setSlot, models, [receiver, model])
+      }
+      const requested = canon(locales, canonicalize, intl)
+      let lookup = 0
+      let granularity = 0
+      if (optionsInput !== undefined) {
+        const opts = toOpts(optionsInput, true)
+        const rawMatcher = opts.localeMatcher
+        if (rawMatcher !== undefined) {
+          lookup =
+            rawMatcher === 'best fit'
+              ? 0
+              : rawMatcher === 'lookup'
+                ? 1
+                : optIdxVal(rawMatcher, 'localeMatcher', matchers, errOpt) === 0
+                  ? 1
+                  : 0
+        }
+        const rawGran = opts.granularity
+        if (rawGran !== undefined) {
+          granularity =
+            rawGran === 'grapheme'
+              ? 0
+              : rawGran === 'word'
+                ? 1
+                : rawGran === 'sentence'
+                  ? 2
+                  : optIdxVal(rawGran, 'granularity', granularities, errOpt)
+        }
+      }
+      if (requested === undefined || typeof requested === 'string') {
+        const locKey = requested === undefined ? '\x01' : requested
+        const flags = lookup | (granularity << 1)
+        let byFlags = handleCache[locKey]
+        if (byFlags !== undefined) {
+          const cached = byFlags[flags]
+          if (cached !== undefined) {
+            models.set(receiver, cached)
+            return receiver
+          }
+        }
+        const model = handle(nativeCreateTyped(requested, lookup, granularity))
+        if (locKey.length <= 64) {
+          if (byFlags === undefined) {
+            if (handleCacheLocs >= 32) {
+              handleCache = create(null)
+              handleCacheLocs = 0
+            }
+            byFlags = []
+            handleCache[locKey] = byFlags
+            handleCacheLocs++
+          }
+          byFlags[flags] = model
+        }
+        models.set(receiver, model)
+        return receiver
+      }
+      const model = handle(nativeCreateTyped(requested, lookup, granularity))
+      models.set(receiver, model)
       return receiver
     }
     static supportedLocalesOf(
@@ -195,17 +198,14 @@
     ): string[] {
       // CanonicalizeLocaleList precedes FilterLocales and option access.
       // https://tc39.es/ecma402/#sec-intl.segmenter.supportedlocalesof
-      const requested = apply(canonicalize, intl, [locales]) as string[]
-      const matcher = option(
-        options(optionsInput),
-        'localeMatcher',
-        ['lookup', 'best fit'],
-        'best fit'
-      )
-      const result = nativeSupportedTyped(
-        requested,
-        matcher === 'lookup' ? 1 : 0
-      )
+      const requested = canon(locales, canonicalize, intl)
+      let lookup = 0
+      if (optionsInput !== undefined) {
+        const opts = toOpts(optionsInput)
+        lookup =
+          optIdx(opts, 'localeMatcher', matchers, 1, errOpt) === 0 ? 1 : 0
+      }
+      const result = nativeSupportedTyped(requested, lookup)
       if (typeof result === 'number')
         throw new BadOption('Invalid Intl.Segmenter options or locale')
       return result
@@ -230,20 +230,26 @@
       const model = slot(models, this)
       const value = `${input}`
       const result = create(segmentsPrototype)
-      apply(setSlot, segments, [
-        result,
-        {
-          handle: handle(nativeSegment(model, value)),
-          owner: this,
-          input: value,
-        },
-      ])
+      segments.set(result, {
+        handle: handle(nativeSegment(model, value)),
+        owner: this,
+        input: value,
+      })
       return result
     },
     resolvedOptions(this: unknown): object {
       // Fresh ordinary result with locale/granularity in table order.
       // https://tc39.es/ecma402/#sec-intl.segmenter.prototype.resolvedoptions
-      return nativeResolvedTyped(slot(models, this), makeResolved)
+      const model = slot(models, this)
+      let make = resolvedCache.get(model)
+      if (make === undefined) {
+        const out = nativeResolvedTyped(model, buildResolvedFactory)
+        if (typeof out === 'number')
+          throw new BadOption('Invalid Intl.Segmenter options or locale')
+        make = out
+        resolvedCache.set(model, make)
+      }
+      return make()
     },
   }
   const segmentMembers = {
@@ -260,18 +266,14 @@
     [iteratorSymbol](this: unknown): object {
       // Independent cursor retains original constructing Segmenter and input.
       // ECMA-402 §19.6.1 initializes the cursor at zero.
-      // https://tc39.es/ecma402/#sec-%intlsegmentsprototype%-%symbol.iterator%
-      // https://tc39.es/ecma402/#sec-createsegmentiterator
+      // https://tc39.es/ecma402/#sec-%intlsegmentsprototype%-%symbol.iterator%\n      // https://tc39.es/ecma402/#sec-createsegmentiterator
       const state = slot(segments, this)
       const result = create(cursorPrototype)
-      apply(setSlot, cursors, [
-        result,
-        {
-          handle: handle(nativeCursor(state.handle)),
-          owner: state.owner,
-          input: state.input,
-        },
-      ])
+      cursors.set(result, {
+        handle: handle(nativeCursor(state.handle)),
+        owner: state.owner,
+        input: state.input,
+      })
       return result
     },
   }
@@ -284,22 +286,16 @@
       return {value, done: value === undefined}
     },
   }
-  property(prototype, 'segment', members.segment)
-  property(prototype, 'resolvedOptions', members.resolvedOptions)
+  prop(prototype, 'segment', members.segment)
+  prop(prototype, 'resolvedOptions', members.resolvedOptions)
   // ECMA-402 §19.3.4 https://tc39.es/ecma402/#sec-intl.segmenter.prototype-%symbol.tostringtag%
-  property(prototype, tagSymbol, 'Intl.Segmenter', false, false)
-  property(segmentsPrototype, 'containing', segmentMembers.containing)
-  property(segmentsPrototype, iteratorSymbol, segmentMembers[iteratorSymbol])
-  property(cursorPrototype, 'next', cursorMembers.next)
+  prop(prototype, tagSymbol, 'Intl.Segmenter', false, false)
+  prop(segmentsPrototype, 'containing', segmentMembers.containing)
+  prop(segmentsPrototype, iteratorSymbol, segmentMembers[iteratorSymbol])
+  prop(cursorPrototype, 'next', cursorMembers.next)
   // https://tc39.es/ecma402/#sec-%intlsegmentiteratorprototype%.%symbol.tostringtag%
-  property(
-    cursorPrototype,
-    tagSymbol,
-    'Segmenter String Iterator',
-    false,
-    false
-  )
-  property(Segmenter, 'polyfilled', true)
+  prop(cursorPrototype, tagSymbol, 'Segmenter String Iterator', false, false)
+  prop(Segmenter, 'polyfilled', true)
   // ECMA-402 §19.2.1 fixes the constructor's prototype property.
   // https://tc39.es/ecma402/#sec-intl.segmenter.prototype
   const descriptor = create(null)
@@ -307,5 +303,5 @@
   define(Segmenter, 'prototype', descriptor)
   // ECMA-402 §8.2.10 exposes %Intl.Segmenter% on Intl.
   // https://tc39.es/ecma402/#sec-intl.segmenter-intro
-  property(intl, 'Segmenter', Segmenter)
+  prop(intl, 'Segmenter', Segmenter)
 })

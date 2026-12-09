@@ -117,6 +117,8 @@ ts_project(
         "pluralrules_bridge.test.ts",
         "relativetimeformat.ts",
         "segmenter.ts",
+        "shared.d.ts",
+        "shared.ts",
         "supported_values_of.ts",
     ],
     declaration = True,
@@ -207,10 +209,12 @@ ts_run_binary(
         "pluralrules.ts",
         "relativetimeformat.ts",
         "segmenter.ts",
+        "shared.ts",
         "supported_values_of.ts",
     ],
     outs = ["extensions.js"],
     args = [
+        "--shared=$(rootpath :shared.ts)",
         "--input=$(rootpath :get_canonical_locales.js)",
         "--name=IntlGetCanonicalLocales",
         "--input=$(rootpath :supported_values_of.ts)",
@@ -394,9 +398,13 @@ sh_test(
 
 ts_run_binary(
     name = "locale_extension_js",
-    srcs = ["locale.ts"],
+    srcs = [
+        "locale.ts",
+        "shared.ts",
+    ],
     outs = ["32-IntlLocale.js"],
     args = [
+        "--shared=$(rootpath :shared.ts)",
         "--input=$(rootpath :locale.ts)",
         "--name=IntlLocale",
         "--out=$(rootpath :32-IntlLocale.js)",
@@ -407,9 +415,13 @@ ts_run_binary(
 
 ts_run_binary(
     name = "locale_factory",
-    srcs = ["locale.ts"],
+    srcs = [
+        "locale.ts",
+        "shared.ts",
+    ],
     outs = ["locale_factory.js"],
     args = [
+        "--shared=$(rootpath :shared.ts)",
         "--input=$(rootpath :locale.ts)",
         "--name=IntlLocale",
         "--out=$(rootpath :locale_factory.js)",
@@ -451,9 +463,13 @@ cc_library(
 
 ts_run_binary(
     name = "pluralrules_factory",
-    srcs = ["pluralrules.ts"],
+    srcs = [
+        "pluralrules.ts",
+        "shared.ts",
+    ],
     outs = ["pluralrules_factory.js"],
     args = [
+        "--shared=$(rootpath :shared.ts)",
         "--input=$(rootpath :pluralrules.ts)",
         "--name=IntlPluralRules",
         "--out=$(rootpath :pluralrules_factory.js)",
@@ -472,9 +488,13 @@ genrule(
 
 ts_run_binary(
     name = "pluralrules_extension_js",
-    srcs = ["pluralrules.ts"],
+    srcs = [
+        "pluralrules.ts",
+        "shared.ts",
+    ],
     outs = ["33-IntlPluralRules.js"],
     args = [
+        "--shared=$(rootpath :shared.ts)",
         "--input=$(rootpath :pluralrules.ts)",
         "--name=IntlPluralRules",
         "--out=$(rootpath :33-IntlPluralRules.js)",
@@ -561,9 +581,13 @@ cc_library(
 
 ts_run_binary(
     name = "listformat_factory",
-    srcs = ["listformat.ts"],
+    srcs = [
+        "listformat.ts",
+        "shared.ts",
+    ],
     outs = ["listformat_factory.js"],
     args = [
+        "--shared=$(rootpath :shared.ts)",
         "--input=$(rootpath :listformat.ts)",
         "--name=IntlListFormat",
         "--out=$(rootpath :listformat_factory.js)",
@@ -582,9 +606,13 @@ genrule(
 
 ts_run_binary(
     name = "listformat_extension_js",
-    srcs = ["listformat.ts"],
+    srcs = [
+        "listformat.ts",
+        "shared.ts",
+    ],
     outs = ["34-IntlListFormat.js"],
     args = [
+        "--shared=$(rootpath :shared.ts)",
         "--input=$(rootpath :listformat.ts)",
         "--name=IntlListFormat",
         "--out=$(rootpath :34-IntlListFormat.js)",
@@ -618,9 +646,13 @@ cc_library(
 
 ts_run_binary(
     name = "displaynames_factory",
-    srcs = ["displaynames.ts"],
+    srcs = [
+        "displaynames.ts",
+        "shared.ts",
+    ],
     outs = ["displaynames_factory.js"],
     args = [
+        "--shared=$(rootpath :shared.ts)",
         "--input=$(rootpath :displaynames.ts)",
         "--name=IntlDisplayNames",
         "--out=$(rootpath :displaynames_factory.js)",
@@ -639,9 +671,13 @@ genrule(
 
 ts_run_binary(
     name = "displaynames_extension_js",
-    srcs = ["displaynames.ts"],
+    srcs = [
+        "displaynames.ts",
+        "shared.ts",
+    ],
     outs = ["35-IntlDisplayNames.js"],
     args = [
+        "--shared=$(rootpath :shared.ts)",
         "--input=$(rootpath :displaynames.ts)",
         "--name=IntlDisplayNames",
         "--out=$(rootpath :35-IntlDisplayNames.js)",
@@ -675,9 +711,13 @@ cc_library(
 
 ts_run_binary(
     name = "segmenter_factory",
-    srcs = ["segmenter.ts"],
+    srcs = [
+        "segmenter.ts",
+        "shared.ts",
+    ],
     outs = ["segmenter_factory.js"],
     args = [
+        "--shared=$(rootpath :shared.ts)",
         "--input=$(rootpath :segmenter.ts)",
         "--name=IntlSegmenter",
         "--out=$(rootpath :segmenter_factory.js)",
@@ -696,9 +736,13 @@ genrule(
 
 ts_run_binary(
     name = "segmenter_extension_js",
-    srcs = ["segmenter.ts"],
+    srcs = [
+        "segmenter.ts",
+        "shared.ts",
+    ],
     outs = ["36-IntlSegmenter.js"],
     args = [
+        "--shared=$(rootpath :shared.ts)",
         "--input=$(rootpath :segmenter.ts)",
         "--name=IntlSegmenter",
         "--out=$(rootpath :36-IntlSegmenter.js)",
@@ -732,9 +776,13 @@ cc_library(
 
 ts_run_binary(
     name = "collator_factory",
-    srcs = ["collator.ts"],
+    srcs = [
+        "collator.ts",
+        "shared.ts",
+    ],
     outs = ["collator_factory.js"],
     args = [
+        "--shared=$(rootpath :shared.ts)",
         "--input=$(rootpath :collator.ts)",
         "--name=IntlCollator",
         "--out=$(rootpath :collator_factory.js)",
@@ -753,9 +801,13 @@ genrule(
 
 ts_run_binary(
     name = "collator_extension_js",
-    srcs = ["collator.ts"],
+    srcs = [
+        "collator.ts",
+        "shared.ts",
+    ],
     outs = ["37-IntlCollator.js"],
     args = [
+        "--shared=$(rootpath :shared.ts)",
         "--input=$(rootpath :collator.ts)",
         "--name=IntlCollator",
         "--out=$(rootpath :37-IntlCollator.js)",
@@ -789,9 +841,13 @@ cc_library(
 
 ts_run_binary(
     name = "numberformat_factory",
-    srcs = ["numberformat.ts"],
+    srcs = [
+        "numberformat.ts",
+        "shared.ts",
+    ],
     outs = ["numberformat_factory.js"],
     args = [
+        "--shared=$(rootpath :shared.ts)",
         "--input=$(rootpath :numberformat.ts)",
         "--name=IntlNumberFormat",
         "--out=$(rootpath :numberformat_factory.js)",
@@ -810,9 +866,13 @@ genrule(
 
 ts_run_binary(
     name = "numberformat_extension_js",
-    srcs = ["numberformat.ts"],
+    srcs = [
+        "numberformat.ts",
+        "shared.ts",
+    ],
     outs = ["38-IntlNumberFormat.js"],
     args = [
+        "--shared=$(rootpath :shared.ts)",
         "--input=$(rootpath :numberformat.ts)",
         "--name=IntlNumberFormat",
         "--out=$(rootpath :38-IntlNumberFormat.js)",
@@ -846,9 +906,13 @@ cc_library(
 
 ts_run_binary(
     name = "relativetimeformat_factory",
-    srcs = ["relativetimeformat.ts"],
+    srcs = [
+        "relativetimeformat.ts",
+        "shared.ts",
+    ],
     outs = ["relativetimeformat_factory.js"],
     args = [
+        "--shared=$(rootpath :shared.ts)",
         "--input=$(rootpath :relativetimeformat.ts)",
         "--name=IntlRelativeTimeFormat",
         "--out=$(rootpath :relativetimeformat_factory.js)",
@@ -867,9 +931,13 @@ genrule(
 
 ts_run_binary(
     name = "relativetimeformat_extension_js",
-    srcs = ["relativetimeformat.ts"],
+    srcs = [
+        "relativetimeformat.ts",
+        "shared.ts",
+    ],
     outs = ["39-IntlRelativeTimeFormat.js"],
     args = [
+        "--shared=$(rootpath :shared.ts)",
         "--input=$(rootpath :relativetimeformat.ts)",
         "--name=IntlRelativeTimeFormat",
         "--out=$(rootpath :39-IntlRelativeTimeFormat.js)",
@@ -929,9 +997,13 @@ cc_test(
 
 ts_run_binary(
     name = "datetimeformat_factory",
-    srcs = ["datetimeformat.ts"],
+    srcs = [
+        "datetimeformat.ts",
+        "shared.ts",
+    ],
     outs = ["datetimeformat_factory.js"],
     args = [
+        "--shared=$(rootpath :shared.ts)",
         "--input=$(rootpath :datetimeformat.ts)",
         "--name=IntlDateTimeFormat",
         "--out=$(rootpath :datetimeformat_factory.js)",
@@ -950,9 +1022,13 @@ genrule(
 
 ts_run_binary(
     name = "datetimeformat_extension_js",
-    srcs = ["datetimeformat.ts"],
+    srcs = [
+        "datetimeformat.ts",
+        "shared.ts",
+    ],
     outs = ["40-IntlDateTimeFormat.js"],
     args = [
+        "--shared=$(rootpath :shared.ts)",
         "--input=$(rootpath :datetimeformat.ts)",
         "--name=IntlDateTimeFormat",
         "--out=$(rootpath :40-IntlDateTimeFormat.js)",
@@ -986,9 +1062,13 @@ cc_library(
 
 ts_run_binary(
     name = "durationformat_factory",
-    srcs = ["durationformat.ts"],
+    srcs = [
+        "durationformat.ts",
+        "shared.ts",
+    ],
     outs = ["durationformat_factory.js"],
     args = [
+        "--shared=$(rootpath :shared.ts)",
         "--input=$(rootpath :durationformat.ts)",
         "--name=IntlDurationFormat",
         "--out=$(rootpath :durationformat_factory.js)",
@@ -1007,9 +1087,13 @@ genrule(
 
 ts_run_binary(
     name = "durationformat_extension_js",
-    srcs = ["durationformat.ts"],
+    srcs = [
+        "durationformat.ts",
+        "shared.ts",
+    ],
     outs = ["41-IntlDurationFormat.js"],
     args = [
+        "--shared=$(rootpath :shared.ts)",
         "--input=$(rootpath :durationformat.ts)",
         "--name=IntlDurationFormat",
         "--out=$(rootpath :41-IntlDurationFormat.js)",

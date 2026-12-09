@@ -51,33 +51,34 @@
     nativeFormat,
     nativeParts,
   } = native
-  const apply = Reflect.apply,
-    create = Object.create,
-    define = Object.defineProperty
-  const object = Object,
-    objectPrototype = Object.prototype,
-    setPrototype = Object.setPrototypeOf
-  const parse = JSON.parse,
-    charCodeAt = String.prototype.charCodeAt
-  const SetConstructor = Set,
-    setAdd = Set.prototype.add
-  const BadReceiver = TypeError,
-    BadOption = RangeError
+  const apply = Reflect.apply
+  const {
+    wm,
+    prop: property,
+    opts: toOpts,
+    opt,
+    optUndef,
+    canon,
+    uType,
+    supFlags,
+    matchers,
+    styles,
+  } = __intl
+  const create = Object.create
+  const define = Object.defineProperty
+  const objectPrototype = Object.prototype
+  const setPrototype = Object.setPrototypeOf
+  const parse = JSON.parse
+  const SetConstructor = Set
+  const setAdd = Set.prototype.add
+  const BadReceiver = TypeError
+  const BadOption = RangeError
+  const errOpt = 'Invalid Intl.RelativeTimeFormat option: '
   // ECMA-402 §18.4: the native handle owns locale, options, and formatters.
   // https://tc39.es/ecma402/#sec-properties-of-intl-relativetimeformat-instances
-  const slots = new WeakMap<object, object>()
-  const wmGet = WeakMap.prototype.get
-  const wmSet = WeakMap.prototype.set
-  define(slots, 'get', {value: wmGet})
-  define(slots, 'set', {value: wmSet})
-  const resolvedCache = new WeakMap<object, () => object>()
-  define(resolvedCache, 'get', {value: wmGet})
-  define(resolvedCache, 'set', {value: wmSet})
-  const matchers = ['lookup', 'best fit'] as const
-  const styles = ['long', 'short', 'narrow'] as const
+  const slots = wm<object>()
+  const resolvedCache = wm<() => object>()
   const numerics = ['always', 'auto'] as const
-  let canonicalCache: Record<string, string> = create(null)
-  let canonicalCacheSize = 0
   let defaultHandleCache: Record<string, object> = create(null)
   let defaultHandleCacheSize = 0
   let fullHandleCache: Record<string, object> = create(null)
@@ -111,79 +112,6 @@
         'Invalid Intl.RelativeTimeFormat value, unit or locale data'
       )
     return parse(value)
-  }
-  function property(
-    target: object,
-    key: PropertyKey,
-    value: unknown,
-    enumerable = false,
-    writable = true
-  ): void {
-    const descriptor = create(null)
-    descriptor.value = value
-    descriptor.writable = writable
-    descriptor.enumerable = enumerable
-    descriptor.configurable = true
-    define(target, key, descriptor)
-  }
-  function options(value: unknown): any {
-    if (value === undefined) return create(null)
-    if (value === null) throw new BadReceiver('options must not be null')
-    return object(value)
-  }
-  function option(
-    opts: any,
-    key: string,
-    choices: readonly string[] | undefined,
-    fallback: string | undefined
-  ): string | undefined {
-    const value = opts[key]
-    if (value === undefined) return fallback
-    const text = `${value}`
-    if (choices === undefined) return text
-    for (let index = 0; index < choices.length; index++)
-      if (text === choices[index]) return text
-    throw new BadOption('Invalid Intl.RelativeTimeFormat option: ' + key)
-  }
-  function unicodeType(text: string): boolean {
-    let length = 0
-    for (let index = 0; index < text.length; index++) {
-      const code = apply(charCodeAt, text, [index]) as number
-      if (code === 45) {
-        if (length < 3 || length > 8) return false
-        length = 0
-      } else {
-        if (
-          !(
-            (code >= 48 && code <= 57) ||
-            (code >= 65 && code <= 90) ||
-            (code >= 97 && code <= 122)
-          )
-        )
-          return false
-        length++
-      }
-    }
-    return length >= 3 && length <= 8
-  }
-  function canonicalizeFast(locales: unknown): string | string[] | undefined {
-    if (locales === undefined) return undefined
-    if (typeof locales === 'string') {
-      const cached = canonicalCache[locales]
-      if (cached !== undefined) return cached
-      const result = canonicalize(locales) as string[]
-      const tag = result[0]
-      if (locales.length <= 64) {
-        if (canonicalCacheSize >= 128) {
-          canonicalCache = create(null)
-          canonicalCacheSize = 0
-        }
-        canonicalCache[locales] = tag
-        canonicalCacheSize++
-      }
-      return tag
-    }
-    return canonicalize(locales) as string[]
   }
   function slot(receiver: unknown): object {
     const handle = slots.get(receiver as object)
@@ -245,7 +173,7 @@
             slots.set(receiver, cached)
             return receiver
           }
-          const requested = canonicalizeFast(locales)
+          const requested = canon(locales, canonicalize, intl)
           const handle = nativeCreateDefault(requested)
           if (typeof handle === 'number')
             throw new BadOption(
@@ -262,7 +190,7 @@
           slots.set(receiver, handle)
           return receiver
         }
-        const requested = canonicalizeFast(locales)
+        const requested = canon(locales, canonicalize, intl)
         const handle = nativeCreateDefault(requested)
         if (typeof handle === 'number')
           throw new BadOption(
@@ -271,16 +199,22 @@
         slots.set(receiver, handle)
         return receiver
       }
-      const requested = canonicalizeFast(locales)
-      const opts = options(optionsInput)
-      const localeMatcher = option(opts, 'localeMatcher', matchers, 'best fit')
-      const numberingSystem = option(
+      const requested = canon(locales, canonicalize, intl)
+      const opts = toOpts(optionsInput)
+      const localeMatcher = opt(
+        opts,
+        'localeMatcher',
+        matchers,
+        'best fit',
+        errOpt
+      )
+      const numberingSystem = optUndef(
         opts,
         'numberingSystem',
         undefined,
-        undefined
+        errOpt
       )
-      if (numberingSystem !== undefined && !unicodeType(numberingSystem))
+      if (numberingSystem !== undefined && !uType(numberingSystem))
         throw new BadOption('Invalid numberingSystem')
       // ECMA-402 §18.1.1 step 8: defer __addLocaleData while reading style/numeric.
       fastInitDepth++
@@ -289,8 +223,8 @@
       let handle: object | number
       try {
         // ECMA-402 §18.1.1 steps 10–17: read style, then numeric, before setup.
-        style = option(opts, 'style', styles, 'long')
-        numeric = option(opts, 'numeric', numerics, 'always')
+        style = opt(opts, 'style', styles, 'long', errOpt)
+        numeric = opt(opts, 'numeric', numerics, 'always', errOpt)
         const styleCode = style === 'long' ? 0 : style === 'short' ? 1 : 2
         const numericCode = numeric === 'always' ? 0 : 1
         const lookup = localeMatcher === 'lookup'
@@ -353,38 +287,19 @@
       // ECMA-402 §18.2.2: canonicalize before filtering.
       // https://tc39.es/ecma402/#sec-Intl.RelativeTimeFormat.supportedLocalesOf
       const requested = canonicalize(locales) as string[]
-      const matcher = option(
-        options(optionsInput),
+      const matcher = opt(
+        toOpts(optionsInput),
         'localeMatcher',
-        ['lookup', 'best fit'],
-        'best fit'
+        matchers,
+        'best fit',
+        errOpt
       )
-      const len = requested.length
-      if (len === 0) return []
-      const flags = nativeSupported(requested, matcher === 'lookup')
-      if (typeof flags === 'number') {
-        if (flags < 0) decoded(-flags)
-        if (flags === 0) return []
-        if (flags === 1) return [requested[0]]
-        if (flags === 2) return [requested[1]]
-        if (flags === 3) return [requested[0], requested[1]]
-        const result: string[] = []
-        let outLen = 0
-        for (let i = 0; i < len; i++) {
-          if (flags & (1 << i)) {
-            property(result, outLen++, requested[i], true)
-          }
-        }
-        return result
-      }
-      const result: string[] = []
-      let outLen = 0
-      for (let i = 0; i < len; i++) {
-        if (flags.charCodeAt(i) === 49) {
-          property(result, outLen++, requested[i], true)
-        }
-      }
-      return result
+      if (requested.length === 0) return []
+      return supFlags(
+        requested,
+        nativeSupported(requested, matcher === 'lookup'),
+        decoded
+      )
     }
     static __addLocaleData(...packs: unknown[]): void {
       for (let index = 0; index < packs.length; index++) {

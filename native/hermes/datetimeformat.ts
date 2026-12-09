@@ -132,7 +132,6 @@
     getPrototypeOf = Object.getPrototypeOf,
     descriptor = Object.getOwnPropertyDescriptor,
     assign = Object.assign,
-    object = Object,
     objectPrototype = Object.prototype,
     string = String,
     bigInt = BigInt,
@@ -140,10 +139,7 @@
     floor = Math.floor,
     parse = JSON.parse,
     stringify = JSON.stringify,
-    charCodeAt = String.prototype.charCodeAt,
     isPrototypeOf = Object.prototype.isPrototypeOf,
-    getSlot = WeakMap.prototype.get,
-    setSlot = WeakMap.prototype.set,
     setAdd = Set.prototype.add,
     SetConstructor = Set,
     BadReceiver = TypeError,
@@ -247,38 +243,24 @@
     )
   // ECMA-402 §11.4: the handle owns formatter state and the wrapper holds [[BoundFormat]].
   // https://tc39.es/ecma402/#sec-properties-of-intl-datetimeformat-instances
+  const {
+    wm,
+    prop,
+    opts: options,
+    opt,
+    optUndef,
+    optIdxVal,
+    uType: unicodeType,
+  } = __intl
+  const errOpt = 'Invalid Intl.DateTimeFormat option: '
   type Slot = {
     handle: object
     callbacks: object
     bound: ((value?: unknown) => string) | undefined
     resolved?: () => object
   }
-  const resolvedCache = new WeakMap<object, () => object>()
-  const resolvedGetDesc = create(null)
-  resolvedGetDesc.value = getSlot
-  resolvedGetDesc.writable = false
-  resolvedGetDesc.enumerable = false
-  resolvedGetDesc.configurable = false
-  define(resolvedCache, 'get', resolvedGetDesc)
-  const resolvedSetDesc = create(null)
-  resolvedSetDesc.value = setSlot
-  resolvedSetDesc.writable = false
-  resolvedSetDesc.enumerable = false
-  resolvedSetDesc.configurable = false
-  define(resolvedCache, 'set', resolvedSetDesc)
-  const slots = new WeakMap<object, Slot>()
-  const slotGetDesc = create(null)
-  slotGetDesc.value = getSlot
-  slotGetDesc.writable = false
-  slotGetDesc.enumerable = false
-  slotGetDesc.configurable = false
-  define(slots, 'get', slotGetDesc)
-  const slotSetDesc = create(null)
-  slotSetDesc.value = setSlot
-  slotSetDesc.writable = false
-  slotSetDesc.enumerable = false
-  slotSetDesc.configurable = false
-  define(slots, 'set', slotSetDesc)
+  const resolvedCache = wm<() => object>()
+  const slots = wm<Slot>()
   const callbacks = create(null)
   const readers: {kind: string; read: Function}[] = []
   const namespaces = new WeakSet<object>()
@@ -331,12 +313,7 @@
     writable = true,
     enumerable = false
   ): void {
-    const attributes = create(null)
-    attributes.value = value
-    attributes.writable = writable
-    attributes.configurable = true
-    attributes.enumerable = enumerable
-    define(target, key, attributes)
+    prop(target, key, value, enumerable, writable)
   }
   function checked(status: number): void {
     if (status === 4)
@@ -373,13 +350,6 @@
       separator = ','
     }
     return result + '}'
-  }
-  // ECMA-402 §9.2.10 defaults undefined to an empty null-prototype object.
-  // https://tc39.es/ecma402/#sec-coerceoptionstoobject
-  function options(value: unknown): any {
-    if (value === undefined) return create(null)
-    if (value === null) throw new BadReceiver('Options cannot be null')
-    return object(value)
   }
   // ECMA-402 §20.4.1–3.
   // https://tc39.es/ecma402/#sup-properties-of-the-date-prototype-object
@@ -427,23 +397,16 @@
     choices?: readonly string[],
     fallback?: string
   ): string | undefined {
-    const item = value[key]
-    if (item === undefined) return fallback
-    const text = `${item}`
-    if (choices === undefined) return text
-    for (let index = 0; index < choices.length; index++)
-      if (choices[index] === text) return text
-    throw new BadOption('Invalid Intl.DateTimeFormat option: ' + key)
+    return fallback !== undefined && choices !== undefined
+      ? opt(value, key, choices, fallback, errOpt)
+      : (optUndef(value, key, choices, errOpt) ?? fallback)
   }
   function matchOptionCode(
     item: unknown,
     key: string,
     choices: readonly string[]
   ): number {
-    const text = `${item}`
-    for (let index = 0; index < choices.length; index++)
-      if (choices[index] === text) return index + 1
-    throw new BadOption('Invalid Intl.DateTimeFormat option: ' + key)
+    return optIdxVal(item, key, choices, errOpt) + 1
   }
   function optionCode(
     value: any,
@@ -453,34 +416,13 @@
   ): number {
     const item = value[key]
     if (item === undefined) return fallback
-    return matchOptionCode(item, key, choices)
+    return optIdxVal(item, key, choices, errOpt) + 1
   }
   function dateLocaleCode(mode?: 'all' | 'date' | 'time'): number {
     if (mode === 'all') return 1
     if (mode === 'date') return 2
     if (mode === 'time') return 3
     return 0
-  }
-  function unicodeType(text: string): boolean {
-    let length = 0
-    for (let index = 0; index < text.length; index++) {
-      const code = apply(charCodeAt, text, [index]) as number
-      if (code === 45) {
-        if (length < 3 || length > 8) return false
-        length = 0
-      } else {
-        if (
-          !(
-            (code >= 48 && code <= 57) ||
-            (code >= 65 && code <= 90) ||
-            (code >= 97 && code <= 122)
-          )
-        )
-          return false
-        length++
-      }
-    }
-    return length >= 3 && length <= 8
   }
   // The constructor's prototype is fixed. Walk the receiver's prototype chain
   // without consulting Symbol.hasInstance.
