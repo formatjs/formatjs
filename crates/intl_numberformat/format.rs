@@ -495,6 +495,9 @@ fn unit_forms<'a>(unit: &'a Unit, style: &str) -> &'a Plurals {
 
 impl NumberFormat {
     fn compact_map(&self) -> Result<&Compact, Error> {
+        if let Some(compact) = self.compact.as_deref() {
+            return Ok(compact);
+        }
         let decimal = self
             .data
             .numbers
@@ -593,7 +596,6 @@ impl NumberFormat {
         rules
             .get(category)
             .or_else(|| rules.get("other"))
-            .map(String::as_str)
             .ok_or_else(|| missing("plural other"))
     }
     pub(crate) fn render(&self, input: &Numeric) -> Result<Rendered, Error> {
@@ -1159,7 +1161,6 @@ impl NumberFormat {
                     .get(self.name_category(number)?)
                     .or_else(|| currency.display_name.get("other"))
                     .filter(|name| !name.is_empty())
-                    .map(String::as_str)
                     .unwrap_or(currency_code),
                 None => currency_code,
             };
@@ -1191,7 +1192,7 @@ impl NumberFormat {
                 let forms = unit_forms(units.simple.get(id)?, style);
                 forms.get(category).or_else(|| forms.get("other"))
             };
-            let mut pattern = unit_form(unit, category).cloned();
+            let mut pattern = unit_form(unit, category).map(str::to_owned);
             if pattern.is_none() {
                 pattern = unit
                     .split_once("-per-")
@@ -1215,7 +1216,7 @@ impl NumberFormat {
             // ECMA-402 §16.5.10 steps 6.d–f select a fallback for missing unit data.
             // https://tc39.es/ecma402/#sec-getnumberformatpattern
             let pattern = pattern
-                .or_else(|| unit_form("fallback", category).cloned())
+                .or_else(|| unit_form("fallback", category).map(str::to_owned))
                 .unwrap_or_else(|| format!("{{0}} {unit}"));
             let mut output = Vec::new();
             let mut end = 0;

@@ -1,11 +1,11 @@
 use crate::{Error, Resolution};
+use formatjs_intl_data::{CompactMap, CompactStrMap};
 #[cfg(feature = "compiled_data")]
 use formatjs_intl_data::{Compiled, KeyAction, Value};
 use formatjs_intl_locale::matcher::canonicalize_data_locale;
 use formatjs_intl_numberformat::registry::Registry as NumberRegistry;
 use formatjs_intl_numberformat::{NumberFormat, Options as NumberOptions};
 use serde::Deserialize;
-use std::collections::BTreeMap;
 use std::sync::{Arc, Mutex};
 
 pub(crate) const UNITS: [&str; 8] = [
@@ -13,16 +13,16 @@ pub(crate) const UNITS: [&str; 8] = [
 ];
 #[derive(Deserialize)]
 pub(crate) struct Field {
-    pub future: BTreeMap<String, String>,
-    pub past: BTreeMap<String, String>,
+    pub future: CompactStrMap,
+    pub past: CompactStrMap,
     #[serde(flatten)]
-    pub relative: BTreeMap<String, String>,
+    pub relative: CompactStrMap,
 }
 #[derive(Deserialize)]
 struct Fields {
     nu: Vec<String>,
     #[serde(flatten)]
-    fields: BTreeMap<String, Field>,
+    fields: CompactMap<Field>,
 }
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -39,7 +39,7 @@ pub struct LocaleData {
     pub(crate) locale: String,
     pub(crate) aliases: Vec<String>,
     pub(crate) nu: Vec<String>,
-    pub(crate) fields: BTreeMap<String, Field>,
+    pub(crate) fields: CompactMap<Field>,
     numbers: NumberRegistry,
     number_formats: Mutex<Vec<NumberPlan>>,
     pub(crate) plurals: formatjs_intl_pluralrules::LocaleRules,
