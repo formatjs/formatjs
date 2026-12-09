@@ -76,20 +76,19 @@ impl FlatElements {
     }
 
     #[inline]
-    pub fn get(&self, index: usize) -> Vec<Element> {
+    pub fn push_into(&self, index: usize, out: &mut Vec<Element>) {
         let (start, end) = self.offsets.range(index);
-        (start..end)
-            .map(|i| {
-                let (sec, tert, flag) = self.stf_palette[self.stf_indices[i] as usize];
-                [
-                    i64::from(self.primaries[i]),
-                    i64::from(sec),
-                    i64::from(tert),
-                    0,
-                    i64::from(flag),
-                ]
-            })
-            .collect()
+        out.reserve(end - start);
+        for i in start..end {
+            let (sec, tert, flag) = self.stf_palette[self.stf_indices[i] as usize];
+            out.push([
+                i64::from(self.primaries[i]),
+                i64::from(sec),
+                i64::from(tert),
+                0,
+                i64::from(flag),
+            ]);
+        }
     }
 }
 

@@ -65,7 +65,7 @@ pub struct Options {
 }
 
 enum Token {
-    Literal(Vec<u16>),
+    Literal(Vec<u16>, String),
     First,
     Second,
 }
@@ -101,10 +101,34 @@ impl Context {
                 }),
         }
     }
+    fn matches_str(&self, text: &str) -> bool {
+        let bytes = text.as_bytes();
+        if bytes.is_empty() {
+            return false;
+        }
+        let ascii = |index| bytes.get(index).copied().unwrap_or(0) | 0x20;
+        match self {
+            Self::SpanishAnd => {
+                ascii(0) == b'i'
+                    || (ascii(0) == b'h'
+                        && ascii(1) == b'i'
+                        && (bytes.len() == 2 || ![b'a', b'e'].contains(&ascii(2))))
+            }
+            Self::SpanishOr => {
+                [b'o', b'8'].contains(&ascii(0))
+                    || (ascii(0) == b'h' && ascii(1) == b'o')
+                    || (bytes.starts_with(b"11") && (bytes.len() == 2 || bytes[2] == b' '))
+            }
+            Self::Hebrew => !text.chars().next().is_some_and(|character| {
+                CodePointMapData::<Script>::new().get(character) == Script::Hebrew
+            }),
+        }
+    }
 }
 struct PatternBody {
     tokens: Vec<Token>,
     literal_len: usize,
+    literal_utf8_len: usize,
 }
 struct Pattern {
     body: PatternBody,
@@ -132,10 +156,23 @@ impl Pattern {
             _ => &self.body,
         }
     }
+    fn for_next_str(&self, text: &str) -> &PatternBody {
+        match &self.alternate {
+            Some((context, body)) if context.matches_str(text) => body,
+            _ => &self.body,
+        }
+    }
     fn separator(&self, next: &[u16]) -> Option<&[u16]> {
         match self.for_next(next).tokens.as_slice() {
             [Token::First, Token::Second] => Some(&[]),
-            [Token::First, Token::Literal(value), Token::Second] => Some(value),
+            [Token::First, Token::Literal(value, _), Token::Second] => Some(value),
+            _ => None,
+        }
+    }
+    fn separator_str(&self, next: &str) -> Option<&str> {
+        match self.for_next_str(next).tokens.as_slice() {
+            [Token::First, Token::Second] => Some(""),
+            [Token::First, Token::Literal(_, value), Token::Second] => Some(value),
             _ => None,
         }
     }
@@ -147,6 +184,9 @@ impl Pattern {
     }
     fn literal_len(&self, next: &[u16]) -> usize {
         self.for_next(next).literal_len
+    }
+    fn literal_utf8_len(&self, next: &str) -> usize {
+        self.for_next_str(next).literal_utf8_len
     }
     fn parse(text: &str) -> Result<Self, Error> {
         // ECMA-402 §14.2.3 requires each placeholder once. Compile its
@@ -160,7 +200,8 @@ impl Pattern {
                 return Err(Error::InvalidData("unmatched pattern brace".into()));
             }
             if open != 0 {
-                tokens.push(Token::Literal(rest[..open].encode_utf16().collect()));
+                let lit = &rest[..open];
+                tokens.push(Token::Literal(lit.encode_utf16().collect(), lit.to_owned()));
             }
             let (token, index) = if rest[open..].starts_with("{0}") {
                 (Token::First, 0)
@@ -177,12 +218,22 @@ impl Pattern {
             return Err(Error::InvalidData("pattern needs {0} and {1} once".into()));
         }
         if !rest.is_empty() {
-            tokens.push(Token::Literal(rest.encode_utf16().collect()));
+            tokens.push(Token::Literal(
+                rest.encode_utf16().collect(),
+                rest.to_owned(),
+            ));
         }
         let literal_len = tokens
             .iter()
             .map(|token| match token {
-                Token::Literal(value) => value.len(),
+                Token::Literal(value, _) => value.len(),
+                _ => 0,
+            })
+            .sum();
+        let literal_utf8_len = tokens
+            .iter()
+            .map(|token| match token {
+                Token::Literal(_, value) => value.len(),
                 _ => 0,
             })
             .sum();
@@ -190,6 +241,7 @@ impl Pattern {
             body: PatternBody {
                 tokens,
                 literal_len,
+                literal_utf8_len,
             },
             alternate: None,
         })
@@ -435,7 +487,7 @@ impl ListFormat {
                             .rev()
                         {
                             pending.push(match token {
-                                Token::Literal(value) => Task::Literal(value),
+                                Token::Literal(value, _) => Task::Literal(value),
                                 Token::First => Task::Node(*first),
                                 Token::Second => Task::Node(*second),
                             });
@@ -496,6 +548,125 @@ impl ListFormat {
     pub(crate) fn format_borrowed(&self, list: &[&[u16]]) -> Vec<u16> {
         self.format_with(list)
     }
+    /// Stream element indices and UTF-8 literal separators without UTF-16 conversion.
+    pub fn visit_indices(&self, count: usize, last: &str, mut visit: impl FnMut(ListPiece<'_>)) {
+        if count == 0 {
+            return;
+        }
+        if count == 1 {
+            visit(ListPiece::Element(0));
+            return;
+        }
+        let templates = &self.templates;
+        if count == 2 {
+            if let Some(separator) = templates.pair.separator_str(last) {
+                visit(ListPiece::Element(0));
+                if !separator.is_empty() {
+                    visit(ListPiece::Literal(separator));
+                }
+                visit(ListPiece::Element(1));
+                return;
+            }
+        } else if let (Some(start), Some(middle), Some(end)) = (
+            templates.start.separator_str(last),
+            templates.middle.separator_str(last),
+            templates.end.separator_str(last),
+        ) {
+            visit(ListPiece::Element(0));
+            if !start.is_empty() {
+                visit(ListPiece::Literal(start));
+            }
+            for index in 1..count - 2 {
+                visit(ListPiece::Element(index));
+                if !middle.is_empty() {
+                    visit(ListPiece::Literal(middle));
+                }
+            }
+            visit(ListPiece::Element(count - 2));
+            if !end.is_empty() {
+                visit(ListPiece::Literal(end));
+            }
+            visit(ListPiece::Element(count - 1));
+            return;
+        }
+        enum Node<'a> {
+            Element(usize),
+            Join(&'a Pattern, usize, usize),
+        }
+        let mut nodes: Vec<_> = (0..count).map(Node::Element).collect();
+        let mut tail = count - 1;
+        for index in (0..count - 1).rev() {
+            let pattern = if count == 2 {
+                &templates.pair
+            } else if index == 0 {
+                &templates.start
+            } else if index < count - 2 {
+                &templates.middle
+            } else {
+                &templates.end
+            };
+            nodes.push(Node::Join(pattern, index, tail));
+            tail = nodes.len() - 1;
+        }
+        enum Task<'a> {
+            Node(usize),
+            Literal(&'a str),
+        }
+        let mut pending = vec![Task::Node(tail)];
+        while let Some(task) = pending.pop() {
+            match task {
+                Task::Literal(value) => visit(ListPiece::Literal(value)),
+                Task::Node(index) => match &nodes[index] {
+                    Node::Element(index) => visit(ListPiece::Element(*index)),
+                    Node::Join(pattern, first, second) => {
+                        for token in pattern.for_next_str(last).tokens.iter().rev() {
+                            pending.push(match token {
+                                Token::Literal(_, value) => Task::Literal(value),
+                                Token::First => Task::Node(*first),
+                                Token::Second => Task::Node(*second),
+                            });
+                        }
+                    }
+                },
+            }
+        }
+    }
+    /// Format a list of UTF-8 strings directly without UTF-16 round-tripping.
+    pub fn format_str<T: AsRef<str>>(&self, list: &[T]) -> String {
+        if list.is_empty() {
+            return String::new();
+        }
+        if list.len() == 1 {
+            return list[0].as_ref().to_owned();
+        }
+        let last = list[list.len() - 1].as_ref();
+        let input_len: usize = list.iter().map(|value| value.as_ref().len()).sum();
+        let literal_len = match list.len() {
+            2 => self.templates.pair.literal_utf8_len(last),
+            len => self
+                .templates
+                .start
+                .literal_utf8_len(last)
+                .saturating_add(self.templates.end.literal_utf8_len(last))
+                .saturating_add(
+                    self.templates
+                        .middle
+                        .literal_utf8_len(last)
+                        .saturating_mul(len - 3),
+                ),
+        };
+        let mut result = String::with_capacity(input_len.saturating_add(literal_len));
+        self.visit_indices(list.len(), last, |piece| match piece {
+            ListPiece::Element(index) => result.push_str(list[index].as_ref()),
+            ListPiece::Literal(value) => result.push_str(value),
+        });
+        result
+    }
+}
+
+pub enum ListPiece<'a> {
+    Element(usize),
+    Literal(&'a str),
 }
 
 impl<'de> serde::Deserialize<'de> for LocalePatterns {

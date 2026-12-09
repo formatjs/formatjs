@@ -70,18 +70,16 @@ enum Fraction {
     Flexible,
     Fixed(u8),
 }
-#[derive(PartialEq, Eq, Hash)]
-struct NumberKey {
-    locale: String,
-    numbering_system: String,
+#[derive(Clone, Copy, PartialEq, Eq, Hash)]
+struct NumberSpec {
     presentation: Presentation,
     fraction: Fraction,
     sign_never: bool,
 }
-impl NumberKey {
-    fn options(&self) -> number::Options {
+impl NumberSpec {
+    fn options(self, numbering_system: &str) -> number::Options {
         let mut options = number::Options {
-            numbering_system: Some(self.numbering_system.clone()),
+            numbering_system: Some(numbering_system.to_owned()),
             sign_display: self.sign_never.then(|| "never".into()),
             ..Default::default()
         };
@@ -116,6 +114,59 @@ impl NumberKey {
     }
 }
 
+type NumberCache = HashMap<String, HashMap<String, HashMap<NumberSpec, number::NumberFormat>>>;
+
+fn format_decimal_buf(
+    buf: &mut [u8; 64],
+    value: i128,
+    scale_digits: usize,
+    scale: i128,
+    negative_zero: bool,
+) -> &str {
+    if negative_zero {
+        return "-0";
+    }
+    let mut pos = buf.len();
+    let negative = value < 0;
+    let magnitude = value.unsigned_abs();
+    if scale_digits == 0 {
+        let mut n = magnitude;
+        loop {
+            pos -= 1;
+            buf[pos] = b'0' + (n % 10) as u8;
+            n /= 10;
+            if n == 0 {
+                break;
+            }
+        }
+    } else {
+        let scale_u = scale as u128;
+        let mut frac = magnitude % scale_u;
+        for _ in 0..scale_digits {
+            pos -= 1;
+            buf[pos] = b'0' + (frac % 10) as u8;
+            frac /= 10;
+        }
+        pos -= 1;
+        buf[pos] = b'.';
+        let mut int = magnitude / scale_u;
+        loop {
+            pos -= 1;
+            buf[pos] = b'0' + (int % 10) as u8;
+            int /= 10;
+            if int == 0 {
+                break;
+            }
+        }
+    }
+    if negative {
+        pos -= 1;
+        buf[pos] = b'-';
+    }
+    // SAFETY: only ASCII digits, '.', and '-' were written into buf[pos..].
+    unsafe { std::str::from_utf8_unchecked(&buf[pos..]) }
+}
+
 /// One dependency context per installation. Locale packs are caller selected;
 /// memoized formatters retain their data when later packs replace registry entries.
 #[derive(Default)]
@@ -127,8 +178,8 @@ pub struct Renderer {
     numbers: Option<number::registry::Registry>,
     supported_systems: Vec<String>,
     lists: Option<list::registry::Registry>,
-    number_cache: HashMap<NumberKey, number::NumberFormat>,
-    list_cache: HashMap<(String, Width), list::ListFormat>,
+    number_cache: NumberCache,
+    list_cache: HashMap<String, [Option<list::ListFormat>; 3]>,
 }
 impl Renderer {
     pub(crate) fn initial() -> Self {
@@ -250,22 +301,155 @@ impl Renderer {
         );
         Ok(lists.add_locale_data(json)?)
     }
-    fn number(&mut self, key: NumberKey) -> Result<&number::NumberFormat, RenderError> {
+    fn spec_cache_mut<'a>(
+        cache: &'a mut NumberCache,
+        locale: &str,
+        numbering_system: &str,
+    ) -> &'a mut HashMap<NumberSpec, number::NumberFormat> {
+        if !cache.contains_key(locale) {
+            cache.insert(locale.to_owned(), HashMap::new());
+        }
+        let by_ns = cache.get_mut(locale).unwrap();
+        if !by_ns.contains_key(numbering_system) {
+            by_ns.insert(numbering_system.to_owned(), HashMap::new());
+        }
+        by_ns.get_mut(numbering_system).unwrap()
+    }
+
+    fn list_formatter(
+        &mut self,
+        locale: &str,
+        width: Width,
+    ) -> Result<&list::ListFormat, RenderError> {
+        if !self.list_cache.contains_key(locale) {
+            self.list_cache
+                .insert(locale.to_owned(), [None, None, None]);
+        }
+        let slot = &mut self.list_cache.get_mut(locale).unwrap()[width as usize];
+        if slot.is_none() {
+            let lists = Self::init_lists(
+                &mut self.lists,
+                #[cfg(feature = "compiled_data")]
+                self.use_compiled_data,
+            );
+            let matched = lists.negotiate(&[locale.to_owned()], false)?;
+            let formatter = lists.create(
+                &matched,
+                &list::Options {
+                    kind: list::Type::Unit,
+                    style: width.list_style(),
+                },
+            )?;
+            *slot = Some(formatter);
+        }
+        Ok(slot.as_ref().unwrap())
+    }
+
+    pub fn format(
+        &mut self,
+        configuration: &Configuration,
+        locale: &str,
+        numbering_system: &str,
+        separator: &str,
+        duration: &Duration,
+    ) -> Result<String, RenderError> {
         use std::collections::hash_map::Entry;
-        Ok(match self.number_cache.entry(key) {
-            Entry::Occupied(entry) => entry.into_mut(),
-            Entry::Vacant(entry) => {
-                let key = entry.key();
-                let numbers = Self::init_numbers(
-                    &mut self.numbers,
-                    #[cfg(feature = "compiled_data")]
-                    self.use_compiled_data,
-                );
-                let formatter =
-                    numbers.create(std::slice::from_ref(&key.locale), &key.options())?;
-                entry.insert(formatter)
+        let mut groups: Vec<String> = Vec::with_capacity(4);
+        let mut separated = false;
+        let mut sign_displayed = false;
+        let mut decimal_buf = [0u8; 64];
+        let spec_cache = Self::spec_cache_mut(&mut self.number_cache, locale, numbering_system);
+        for unit in Unit::ALL {
+            let index = unit as usize;
+            let options = configuration.units[index];
+            let fold = matches!(
+                unit,
+                Unit::Seconds | Unit::Milliseconds | Unit::Microseconds
+            ) && configuration.units[index + 1].style == UnitStyle::Fractional;
+            let scale_digits = if fold { (9 - index) * 3 } else { 0 };
+            let scale = 10_i128.pow(scale_digits as u32);
+            let mut value = duration.get(unit) * scale;
+            if fold {
+                for next in Unit::ALL.iter().skip(index + 1) {
+                    value += duration.get(*next) * 10_i128.pow(((9 - *next as usize) * 3) as u32);
+                }
             }
-        })
+            let minutes_between = unit == Unit::Minutes
+                && separated
+                && (configuration.units[Unit::Seconds as usize].display == Display::Always
+                    || Unit::ALL[Unit::Seconds as usize..]
+                        .iter()
+                        .any(|unit| duration.get(*unit) != 0));
+            if value != 0 || options.display == Display::Always || minutes_between {
+                let negative_zero = !sign_displayed && value == 0 && duration.is_negative();
+                let fraction = if fold {
+                    configuration
+                        .fractional_digits
+                        .map_or(Fraction::Flexible, Fraction::Fixed)
+                } else {
+                    Fraction::Default
+                };
+                let presentation = match options.style {
+                    UnitStyle::Long => Presentation::Unit(unit, Width::Long),
+                    UnitStyle::Short => Presentation::Unit(unit, Width::Short),
+                    UnitStyle::Narrow => Presentation::Unit(unit, Width::Narrow),
+                    UnitStyle::Numeric | UnitStyle::Fractional => Presentation::Decimal(false),
+                    UnitStyle::TwoDigit => Presentation::Decimal(true),
+                };
+                let spec = NumberSpec {
+                    presentation,
+                    fraction,
+                    sign_never: sign_displayed,
+                };
+                let formatter = match spec_cache.entry(spec) {
+                    Entry::Occupied(entry) => entry.into_mut(),
+                    Entry::Vacant(entry) => {
+                        let numbers = Self::init_numbers(
+                            &mut self.numbers,
+                            #[cfg(feature = "compiled_data")]
+                            self.use_compiled_data,
+                        );
+                        let locale_owned = locale.to_owned();
+                        let formatter = numbers.create(
+                            std::slice::from_ref(&locale_owned),
+                            &spec.options(numbering_system),
+                        )?;
+                        entry.insert(formatter)
+                    }
+                };
+                let decimal =
+                    format_decimal_buf(&mut decimal_buf, value, scale_digits, scale, negative_zero);
+                let formatted = formatter.format(decimal)?;
+                let new_group = !separated;
+                if new_group {
+                    groups.push(formatted);
+                    separated = matches!(options.style, UnitStyle::Numeric | UnitStyle::TwoDigit);
+                } else {
+                    let group = groups.last_mut().ok_or(RenderError::InvalidParts)?;
+                    group.push_str(separator);
+                    group.push_str(&formatted);
+                }
+                sign_displayed = true;
+            } else {
+                separated = false;
+            }
+            if fold {
+                break;
+            }
+        }
+        let width = match configuration.style {
+            Style::Long => Width::Long,
+            Style::Short | Style::Digital => Width::Short,
+            Style::Narrow => Width::Narrow,
+        };
+        let list_formatter = self.list_formatter(locale, width)?;
+        if groups.is_empty() {
+            return Ok(String::new());
+        }
+        if groups.len() == 1 {
+            return Ok(groups.into_iter().next().unwrap());
+        }
+        Ok(list_formatter.format_str(&groups))
     }
 
     pub fn format_to_parts(
@@ -276,11 +460,14 @@ impl Renderer {
         separator: &str,
         duration: &Duration,
     ) -> Result<Vec<Part>, RenderError> {
+        use std::collections::hash_map::Entry;
         // ECMA-402 §13.5.15: form groups of duration parts in unit order.
         // https://tc39.es/ecma402/#sec-partitiondurationformatpattern
-        let mut groups: Vec<Vec<Part>> = Vec::new();
+        let mut groups: Vec<Vec<Part>> = Vec::with_capacity(4);
         let mut separated = false;
         let mut sign_displayed = false;
+        let mut decimal_buf = [0u8; 64];
+        let spec_cache = Self::spec_cache_mut(&mut self.number_cache, locale, numbering_system);
         for unit in Unit::ALL {
             let index = unit as usize;
             let options = configuration.units[index];
@@ -332,28 +519,30 @@ impl Renderer {
                     UnitStyle::Numeric | UnitStyle::Fractional => Presentation::Decimal(false),
                     UnitStyle::TwoDigit => Presentation::Decimal(true),
                 };
-                let key = NumberKey {
-                    locale: locale.into(),
-                    numbering_system: numbering_system.into(),
+                let spec = NumberSpec {
                     presentation,
                     fraction,
                     sign_never: sign_displayed,
                 };
-                let decimal = if negative_zero {
-                    "-0".into()
-                } else if scale_digits == 0 {
-                    value.to_string()
-                } else {
-                    let magnitude = value.unsigned_abs();
-                    format!(
-                        "{}{}.{:0width$}",
-                        if value < 0 { "-" } else { "" },
-                        magnitude / scale as u128,
-                        magnitude % scale as u128,
-                        width = scale_digits
-                    )
+                let formatter = match spec_cache.entry(spec) {
+                    Entry::Occupied(entry) => entry.into_mut(),
+                    Entry::Vacant(entry) => {
+                        let numbers = Self::init_numbers(
+                            &mut self.numbers,
+                            #[cfg(feature = "compiled_data")]
+                            self.use_compiled_data,
+                        );
+                        let locale_owned = locale.to_owned();
+                        let formatter = numbers.create(
+                            std::slice::from_ref(&locale_owned),
+                            &spec.options(numbering_system),
+                        )?;
+                        entry.insert(formatter)
+                    }
                 };
-                let parts = self.number(key)?.format_to_parts(&decimal)?;
+                let decimal =
+                    format_decimal_buf(&mut decimal_buf, value, scale_digits, scale, negative_zero);
+                let parts = formatter.format_to_parts(decimal)?;
                 let new_group = !separated;
                 if new_group {
                     groups.push(Vec::new());
@@ -392,56 +581,53 @@ impl Renderer {
             Style::Short | Style::Digital => Width::Short,
             Style::Narrow => Width::Narrow,
         };
-        let key = (locale.to_owned(), width);
-        if !self.list_cache.contains_key(&key) {
-            let lists = Self::init_lists(
-                &mut self.lists,
-                #[cfg(feature = "compiled_data")]
-                self.use_compiled_data,
-            );
-            let locale = lists.negotiate(&[locale.to_owned()], false)?;
-            let formatter = lists.create(
-                &locale,
-                &list::Options {
-                    kind: list::Type::Unit,
-                    style: width.list_style(),
-                },
-            )?;
-            self.list_cache.insert(key.clone(), formatter);
+        let list_formatter = self.list_formatter(locale, width)?;
+        if groups.is_empty() {
+            return Ok(Vec::new());
         }
-        // ECMA-402 §13.5.14 steps 7–14 format group strings and restore their parts.
-        // https://tc39.es/ecma402/#sec-listformatparts
-        let strings: Vec<Vec<u16>> = groups
-            .iter()
-            .map(|parts| {
-                parts
-                    .iter()
-                    .flat_map(|part| part.value.encode_utf16())
-                    .collect()
-            })
-            .collect();
-        let parts = self
-            .list_cache
-            .get(&key)
-            .ok_or(RenderError::InvalidParts)?
-            .format_to_parts(&strings);
-        let mut groups = groups.into_iter();
-        let mut output = Vec::new();
-        for part in parts {
-            if part.kind == "element" {
-                output.extend(groups.next().ok_or(RenderError::InvalidParts)?);
-            } else if part.kind == "literal" {
-                output.push(Part {
-                    kind: "literal",
-                    value: String::from_utf16(&part.value)
-                        .map_err(|_| RenderError::InvalidParts)?,
-                    unit: None,
-                });
-            } else {
-                return Err(RenderError::InvalidParts);
+        if groups.len() == 1 {
+            return Ok(groups.into_iter().next().unwrap());
+        }
+        // Contextual Spanish/Hebrew list rules inspect at most the first 3 chars of the last item.
+        let mut last_prefix_buf = [0u8; 16];
+        let mut last_prefix_len = 0;
+        let mut last_chars = 0;
+        if let Some(last_group) = groups.last() {
+            'collect_prefix: for part in last_group {
+                for ch in part.value.chars() {
+                    let len = ch.len_utf8();
+                    if last_prefix_len + len > last_prefix_buf.len() || last_chars >= 4 {
+                        break 'collect_prefix;
+                    }
+                    ch.encode_utf8(&mut last_prefix_buf[last_prefix_len..]);
+                    last_prefix_len += len;
+                    last_chars += 1;
+                }
             }
         }
-        if groups.next().is_some() {
+        let last_prefix =
+            unsafe { std::str::from_utf8_unchecked(&last_prefix_buf[..last_prefix_len]) };
+        let total_parts: usize = groups.iter().map(Vec::len).sum();
+        let mut output = Vec::with_capacity(total_parts + groups.len());
+        let mut slots: Vec<Option<Vec<Part>>> = groups.into_iter().map(Some).collect();
+        let mut valid = true;
+        list_formatter.visit_indices(slots.len(), last_prefix, |piece| match piece {
+            list::ListPiece::Element(index) => {
+                if let Some(group) = slots.get_mut(index).and_then(Option::take) {
+                    output.extend(group);
+                } else {
+                    valid = false;
+                }
+            }
+            list::ListPiece::Literal(value) => {
+                output.push(Part {
+                    kind: "literal",
+                    value: value.to_owned(),
+                    unit: None,
+                });
+            }
+        });
+        if !valid || slots.iter().any(Option::is_some) {
             return Err(RenderError::InvalidParts);
         }
         Ok(output)
