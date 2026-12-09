@@ -106,11 +106,24 @@ struct MatchedEntry<'a> {
     elements: MatchedElements<'a>,
 }
 
-impl<'a> MatchedEntry<'a> {
-    fn to_elements(&self) -> Vec<Element> {
-        match &self.elements {
-            MatchedElements::Single(e) => vec![e.to_element()],
-            MatchedElements::Slice(s) => s.iter().map(|e| e.to_element()).collect(),
+enum ResolvedElements<'a> {
+    Single(Element),
+    Data(usize),
+    Prefix(&'a [Element]),
+    Tailored(MatchedElements<'a>),
+}
+
+impl<'a> ResolvedElements<'a> {
+    #[inline]
+    fn push_into(self, data: &Data, out: &mut Vec<Element>) {
+        match self {
+            Self::Single(element) => out.push(element),
+            Self::Data(index) => data.elements.push_into(index, out),
+            Self::Prefix(elements) => out.extend_from_slice(elements),
+            Self::Tailored(MatchedElements::Single(e)) => out.push(e.to_element()),
+            Self::Tailored(MatchedElements::Slice(s)) => {
+                out.extend(s.iter().map(|e| e.to_element()));
+            }
         }
     }
 }
@@ -603,43 +616,34 @@ fn reorder_primary(data: &PrimaryReordering, weight: i64, ranks: &[usize]) -> i6
     let group = data.starts.partition_point(|&start| start <= primary) - 1;
     ranks[group] as i64 * REORDERING_STRIDE + weight
 }
-// CompareStrings consumes UTF-16 and combines valid surrogate pairs.
-// https://tc39.es/ecma402/#sec-collator-comparestrings
-fn points(input: &[u16]) -> Vec<u32> {
-    char::decode_utf16(input.iter().copied())
-        .map(|value| match value {
-            Ok(value) => value as u32,
-            Err(error) => error.unpaired_surrogate() as u32,
-        })
-        .collect()
-}
 fn nfd(input: &str) -> String {
     DecomposingNormalizer::new_nfd()
         .normalize(input)
         .into_owned()
 }
-fn root_at(
-    data: &Data,
+fn root_at<'a>(
+    data: &'a Data,
     input: &[u32],
     start: usize,
-    tailored: Option<MatchedEntry<'_>>,
+    tailored: Option<MatchedEntry<'a>>,
     suppress_root_context: bool,
     context: &[u32],
-) -> (Vec<Element>, usize) {
+) -> (ResolvedElements<'a>, usize) {
     // Context-sensitive mappings precede root longest-match contractions.
     // https://www.unicode.org/reports/tr10/#Contextual_Sensitive_Mappings
     // https://www.unicode.org/reports/tr10/#Contractions
     let mut prefix = None;
-    for entry in &data.prefixes {
-        if !suppress_root_context
-            && context.ends_with(&entry.prefix)
-            && input[start..].starts_with(&entry.code_points)
-            && prefix.is_none_or(|best: &crate::data::Prefix| {
-                (entry.prefix.len(), entry.code_points.len())
-                    > (best.prefix.len(), best.code_points.len())
-            })
-        {
-            prefix = Some(entry);
+    if !suppress_root_context && !context.is_empty() {
+        for entry in &data.prefixes {
+            if context.ends_with(&entry.prefix)
+                && input[start..].starts_with(&entry.code_points)
+                && prefix.is_none_or(|best: &crate::data::Prefix| {
+                    (entry.prefix.len(), entry.code_points.len())
+                        > (best.prefix.len(), best.code_points.len())
+                })
+            {
+                prefix = Some(entry);
+            }
         }
     }
     // Prefer longer context, then a longer target. Tailoring wins exact ties.
@@ -650,10 +654,15 @@ fn root_at(
                 (entry.prefix_len, entry.points_len) >= (root.prefix.len(), root.code_points.len())
             })
     }) {
-        return (entry.to_elements(), entry.points_len);
+        let points_len = entry.points_len;
+        let entry = tailored.unwrap();
+        return (ResolvedElements::Tailored(entry.elements), points_len);
     }
     if let Some(entry) = prefix {
-        return (entry.elements.clone(), entry.code_points.len());
+        return (
+            ResolvedElements::Prefix(&entry.elements),
+            entry.code_points.len(),
+        );
     }
     let end = if suppress_root_context {
         start + 1
@@ -664,10 +673,10 @@ fn root_at(
     if let Some(entry) =
         tailored.filter(|entry| matched.is_none_or(|(_, length)| entry.points_len >= length))
     {
-        return (entry.to_elements(), entry.points_len);
+        return (ResolvedElements::Tailored(entry.elements), entry.points_len);
     }
     matched
-        .map(|(index, length)| (data.elements.get(index), length))
+        .map(|(index, length)| (ResolvedElements::Data(index), length))
         // UTS #10 §10.1.1–3 puts lone surrogates in the unassigned group.
         // CLDR radical-stroke weights share the Han group with explicit entries.
         // https://www.unicode.org/reports/tr10/#Implicit_Weights
@@ -683,7 +692,7 @@ fn root_at(
                     + i64::from(point)
                     + 1
             };
-            (vec![[primary, 5, 5, 0, 0]], 1)
+            (ResolvedElements::Single([primary, 5, 5, 0, 0]), 1)
         })
 }
 fn combining_class(data: &Data, point: u32) -> u32 {
@@ -700,13 +709,13 @@ fn combining_class(data: &Data, point: u32) -> u32 {
         .map_or(0, |range| range[2])
 }
 
-fn lookup_elements(
-    data: &Data,
+fn lookup_elements<'a>(
+    data: &'a Data,
     input: &[u32],
     start: usize,
-    tailoring: Option<TailoringLookup<'_>>,
+    tailoring: Option<TailoringLookup<'a>>,
     context: &[u32],
-) -> (Vec<Element>, usize) {
+) -> (ResolvedElements<'a>, usize) {
     // match_at keeps the last equal mapping, matching LDML override order.
     // https://www.unicode.org/reports/tr35/tr35-collation.html#Context_Before
     let tailored = tailoring.and_then(|rules| rules.match_at(input, start, context));
@@ -781,7 +790,7 @@ fn append_collation_elements(
                     index = next;
                 }
             }
-            result.extend(matched);
+            matched.push_into(data, result);
             if !consumed.is_empty() {
                 let mut skipped = Vec::new();
                 let mut unmatched_start = first_skipped;
@@ -792,7 +801,7 @@ fn append_collation_elements(
                 append_collation_elements(data, result, &skipped, tailoring, false);
             }
         } else {
-            result.extend(matched);
+            matched.push_into(data, result);
         }
         start = end;
     }
@@ -804,7 +813,7 @@ fn elements(
     tailoring: Option<TailoringLookup<'_>>,
     numeric: bool,
 ) -> Vec<Element> {
-    let mut result = Vec::new();
+    let mut result = Vec::with_capacity(input.len());
     append_collation_elements(data, &mut result, input, tailoring, numeric);
     result
 }
@@ -1150,8 +1159,9 @@ pub fn tailoring(data: &Data, locale: &str, collation: &str) -> Arc<CompiledTail
         .clone()
 }
 
-fn map_valid_chunks(input: &[u16], mut map: impl FnMut(&str) -> String) -> Vec<u16> {
-    let mut result = Vec::new();
+fn nfd_points(input: &[u16]) -> Vec<u32> {
+    let normalizer = DecomposingNormalizer::new_nfd();
+    let mut result = Vec::with_capacity(input.len());
     let mut chunk = String::new();
     // ICU text APIs accept Unicode scalar strings. Split around lone surrogates
     // so normalization/casing never replaces or merges their original code units.
@@ -1159,14 +1169,48 @@ fn map_valid_chunks(input: &[u16], mut map: impl FnMut(&str) -> String) -> Vec<u
         match value {
             Ok(value) => chunk.push(value),
             Err(error) => {
-                result.extend(map(&chunk).encode_utf16());
-                chunk.clear();
-                result.push(error.unpaired_surrogate());
+                if !chunk.is_empty() {
+                    result.extend(normalizer.normalize(&chunk).chars().map(u32::from));
+                    chunk.clear();
+                }
+                result.push(u32::from(error.unpaired_surrogate()));
             }
         }
     }
-    result.extend(map(&chunk).encode_utf16());
+    if !chunk.is_empty() {
+        result.extend(normalizer.normalize(&chunk).chars().map(u32::from));
+    }
     result
+}
+
+enum PreparedPoints {
+    Stack([u32; 64], usize),
+    Heap(Vec<u32>),
+}
+
+impl PreparedPoints {
+    #[inline]
+    fn from_utf16(input: &[u16]) -> Self {
+        if input.iter().all(|&c| c < 0x80) {
+            if input.len() <= 64 {
+                let mut buf = [0u32; 64];
+                for (dst, &src) in buf.iter_mut().zip(input.iter()) {
+                    *dst = u32::from(src);
+                }
+                return Self::Stack(buf, input.len());
+            }
+            return Self::Heap(input.iter().map(|&c| u32::from(c)).collect());
+        }
+        Self::Heap(nfd_points(input))
+    }
+
+    #[inline]
+    fn as_slice(&self) -> &[u32] {
+        match self {
+            Self::Stack(buf, len) => &buf[..*len],
+            Self::Heap(vec) => vec.as_slice(),
+        }
+    }
 }
 // LDML backwards 2 reverses secondary weights within each U+FFFE segment.
 // https://www.unicode.org/reports/tr35/tr35-collation.html#Setting_Options
@@ -1204,11 +1248,11 @@ fn omit_variable_weights(elements: &mut Vec<Element>) {
     });
 }
 
-fn prepared(model: &Collator, left: &[u16], right: &[u16]) -> Ordering {
+fn prepared(model: &Collator, left: &[u32], right: &[u32]) -> Ordering {
     let numeric = model.resolved.numeric;
     let lookup = Some(TailoringLookup::Compiled(&model.tailoring));
-    let mut left = elements(model.data, &points(left), lookup, numeric);
-    let mut right = elements(model.data, &points(right), lookup, numeric);
+    let mut left = elements(model.data, left, lookup, numeric);
+    let mut right = elements(model.data, right, lookup, numeric);
     if model.resolved.ignore_punctuation {
         omit_variable_weights(&mut left);
         omit_variable_weights(&mut right);
@@ -1231,40 +1275,47 @@ fn prepared(model: &Collator, left: &[u16], right: &[u16]) -> Ordering {
             }
             continue;
         }
-        let weights = |elements: &[Element]| {
-            elements
-                .iter()
-                .map(|element| match level {
-                    2 => tertiary_comparison_weight(
-                        element,
-                        model.resolved.sensitivity,
-                        model.resolved.case_first,
-                    ),
-                    _ => {
-                        let weight = comparison_weight(element, level);
-                        if level == 0
-                            && element[4] & NUMERIC_PAYLOAD == 0
-                            && let Some(ranks) = &model.tailoring.reordering
-                        {
-                            reorder_primary(&model.data.primary_reordering, weight, ranks)
-                        } else {
-                            weight
-                        }
-                    }
-                })
-                .filter(|weight| *weight != 0)
-                .collect::<Vec<_>>()
+        let weight_of = |element: &Element| match level {
+            2 => tertiary_comparison_weight(
+                element,
+                model.resolved.sensitivity,
+                model.resolved.case_first,
+            ),
+            _ => {
+                let weight = comparison_weight(element, level);
+                if level == 0
+                    && element[4] & NUMERIC_PAYLOAD == 0
+                    && let Some(ranks) = &model.tailoring.reordering
+                {
+                    reorder_primary(&model.data.primary_reordering, weight, ranks)
+                } else {
+                    weight
+                }
+            }
         };
-        let left = weights(&left);
-        let right = weights(&right);
-        for index in 0..left.len().max(right.len()) {
-            let result = left
-                .get(index)
-                .copied()
-                .unwrap_or(0)
-                .cmp(&right.get(index).copied().unwrap_or(0));
-            if result != Ordering::Equal {
-                return result;
+        let mut left_iter = left.iter().map(weight_of).filter(|&w| w != 0);
+        let mut right_iter = right.iter().map(weight_of).filter(|&w| w != 0);
+        loop {
+            match (left_iter.next(), right_iter.next()) {
+                (Some(l), Some(r)) => {
+                    let result = l.cmp(&r);
+                    if result != Ordering::Equal {
+                        return result;
+                    }
+                }
+                (Some(l), None) => {
+                    let result = l.cmp(&0);
+                    if result != Ordering::Equal {
+                        return result;
+                    }
+                }
+                (None, Some(r)) => {
+                    let result = 0.cmp(&r);
+                    if result != Ordering::Equal {
+                        return result;
+                    }
+                }
+                (None, None) => break,
             }
         }
     }
@@ -1398,11 +1449,14 @@ fn primary_weight(element: &Element) -> i64 {
 }
 
 pub fn compare(model: &Collator, left: &[u16], right: &[u16]) -> i8 {
+    if left == right {
+        return 0;
+    }
     // Normalize before tailoring. Sensitivity selects levels after matching.
     // https://tc39.es/ecma402/#sec-collator-comparestrings
-    let prepared_left = map_valid_chunks(left, nfd);
-    let prepared_right = map_valid_chunks(right, nfd);
-    match prepared(model, &prepared_left, &prepared_right) {
+    let prepared_left = PreparedPoints::from_utf16(left);
+    let prepared_right = PreparedPoints::from_utf16(right);
+    match prepared(model, prepared_left.as_slice(), prepared_right.as_slice()) {
         Ordering::Less => -1,
         Ordering::Equal => 0,
         Ordering::Greater => 1,

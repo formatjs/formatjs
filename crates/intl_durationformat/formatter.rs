@@ -241,10 +241,12 @@ impl DurationFormat {
         renderer: &mut Renderer,
         duration: &Duration,
     ) -> Result<String, RenderError> {
-        Ok(self
-            .format_to_parts(renderer, duration)?
-            .into_iter()
-            .map(|part| part.value)
-            .collect())
+        renderer.format(
+            &self.resolved.configuration,
+            &self.resolved.locale,
+            &self.resolved.numbering_system,
+            self.separator,
+            duration,
+        )
     }
 }

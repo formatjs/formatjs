@@ -160,8 +160,11 @@ void installCollator(jsi::Runtime &runtime, jsi::Object &extensions) {
         if (count != 3 || !args[0].isObject() || !args[1].isString() || !args[2].isString())
           throw jsi::JSError(rt, "Expected Collator record and strings");
         auto model = hermes_bridge::record<Model>(rt, args[0], "Expected Collator record", "Invalid Collator record");
-        auto left = args[1].asString(rt).utf16(rt);
-        auto right = args[2].asString(rt).utf16(rt);
+        auto leftStr = args[1].asString(rt);
+        auto rightStr = args[2].asString(rt);
+        if (jsi::String::strictEquals(rt, leftStr, rightStr)) return jsi::Value(0.0);
+        auto left = leftStr.utf16(rt);
+        auto right = rightStr.utf16(rt);
         int8_t order = 0;
         auto code = formatjs_collator_compare(model->handle.get(),
             reinterpret_cast<const uint16_t *>(left.data()), left.size(),
