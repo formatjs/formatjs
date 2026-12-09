@@ -19,6 +19,14 @@ constexpr hermes_bridge::Policy results{18, "Rust DisplayNames bridge failed"};
 
 template <typename Fn>
 int32_t withLocaleSlices(jsi::Runtime &rt, const jsi::Value &arg, Fn &&fn) {
+  if (arg.isUndefined()) {
+    return fn(nullptr, 0);
+  }
+  if (arg.isString()) {
+    auto tag = arg.asString(rt).utf8(rt);
+    FormatjsDisplayLocaleSlice slice{hermes_bridge::bytesOf(tag), tag.size()};
+    return fn(&slice, 1);
+  }
   auto list = arg.asObject(rt).asArray(rt);
   const size_t length = list.size(rt);
   if (length == 0) {
@@ -114,6 +122,35 @@ void installDisplayNames(jsi::Runtime &runtime, jsi::Object &extensions) {
         };
         FormatjsDisplayHandle *handle = nullptr;
         auto code = formatjs_display_create_from_snapshot_typed(snapshot->handle.get(), &options, &handle);
+        return hermes_bridge::created<Model>(rt, code, handle, 18, "Rust display construction failed");
+      });
+  hermes_bridge::bind(runtime, bridge, "nativeCreateFull", "displayCreateFull", 6,
+      [registry](jsi::Runtime &rt, const jsi::Value &, const jsi::Value *args, size_t count) -> jsi::Value {
+        if (count != 6
+            || (!args[0].isUndefined() && !args[0].isString() && !args[0].isObject())
+            || !args[1].isBool()
+            || !args[2].isNumber()
+            || !args[3].isNumber()
+            || !args[4].isNumber()
+            || !args[5].isNumber())
+          throw jsi::JSError(rt, "Expected DisplayNames locales, lookup and typed options");
+        FormatjsDisplaySnapshot *snap = nullptr;
+        auto code = withLocaleSlices(rt, args[0], [&](const FormatjsDisplayLocaleSlice *slices, size_t len) {
+          return formatjs_display_capture_typed(registry->get(), slices, len, args[1].getBool(), &snap);
+        });
+        if (code != 0) {
+          if (snap != nullptr) formatjs_display_snapshot_destroy(snap);
+          return hermes_bridge::status(rt, code, results.accepted, results.failure);
+        }
+        FormatjsDisplayOptions options{
+            static_cast<uint8_t>(args[2].asNumber()),
+            static_cast<uint8_t>(args[3].asNumber()),
+            static_cast<uint8_t>(args[4].asNumber()),
+            static_cast<uint8_t>(args[5].asNumber()),
+        };
+        FormatjsDisplayHandle *handle = nullptr;
+        code = formatjs_display_create_from_snapshot_typed(snap, &options, &handle);
+        formatjs_display_snapshot_destroy(snap);
         return hermes_bridge::created<Model>(rt, code, handle, 18, "Rust display construction failed");
       });
   hermes_bridge::bind(runtime, bridge, "nativeOf", "displayOf", 2,

@@ -20,8 +20,8 @@
       collation: string,
       numeric: boolean,
       caseFirst: string
-    ) => object
-  ) => object
+    ) => () => object
+  ) => () => object
   nativeSupportedTyped: (
     locales: string[] | string | undefined,
     lookup: number
@@ -38,9 +38,11 @@
   const apply = Reflect.apply
   const create = Object.create
   const define = Object.defineProperty
+  const getOwnPropertyDescriptor = Object.getOwnPropertyDescriptor
+  const getPrototypeOf = Object.getPrototypeOf
   const object = Object
-  const charCodeAt = String.prototype.charCodeAt
-  const ProxyConstructor = Proxy
+  const objectPrototype = Object.prototype
+  const charCodeAt = Function.prototype.call.bind(String.prototype.charCodeAt)
   const BadReceiver = TypeError
   const BadOption = RangeError
   const getSlot = WeakMap.prototype.get
@@ -50,14 +52,38 @@
   interface State {
     handle: object
     bound: ((x: unknown, y: unknown) => number) | undefined
+    resolved: (() => object) | undefined
   }
   const slots = new WeakMap<object, State>()
+  const slotGetDesc = create(null)
+  slotGetDesc.value = getSlot
+  slotGetDesc.writable = false
+  slotGetDesc.enumerable = false
+  slotGetDesc.configurable = false
+  define(slots, 'get', slotGetDesc)
+  const slotSetDesc = create(null)
+  slotSetDesc.value = setSlot
+  slotSetDesc.writable = false
+  slotSetDesc.enumerable = false
+  slotSetDesc.configurable = false
+  define(slots, 'set', slotSetDesc)
+  const resolvedCache = new WeakMap<object, () => object>()
+  define(resolvedCache, 'get', slotGetDesc)
+  define(resolvedCache, 'set', slotSetDesc)
+  const CANONICAL_CACHE_LIMIT = 128
+  let canonicalCache: Record<string, string> = create(null)
+  let canonicalCacheSize = 0
+  const HANDLE_CACHE_LIMIT = 64
+  let defaultHandleCache: Record<string, object> = create(null)
+  let defaultHandleCacheSize = 0
+  let fullHandleCache: Record<string, object> = create(null)
+  let fullHandleCacheSize = 0
   const root = globalThis as any
   const intl = root.Intl || (root.Intl = {})
   const canonicalize = intl.getCanonicalLocales
   if (typeof canonicalize !== 'function')
     throw new BadReceiver('Install Intl.getCanonicalLocales before Collator')
-  function makeResolved(
+  function makeResolvedFactory(
     locale: string,
     usage: string,
     sensitivity: string,
@@ -65,8 +91,8 @@
     collation: string,
     numeric: boolean,
     caseFirst: string
-  ): object {
-    return {
+  ): () => object {
+    return () => ({
       locale,
       usage,
       sensitivity,
@@ -74,7 +100,7 @@
       collation,
       numeric,
       caseFirst,
-    }
+    })
   }
   function property(
     target: object,
@@ -91,9 +117,46 @@
     define(target, key, descriptor)
   }
   function state(receiver: unknown): State {
-    const value = apply(getSlot, slots, [receiver])
+    const value = slots.get(receiver as object)
     if (!value) throw new BadReceiver('Incompatible Intl.Collator receiver')
     return value
+  }
+  function canonicalizeFast(locales: unknown): string | string[] | undefined {
+    if (locales === undefined) return undefined
+    if (typeof locales === 'string') {
+      const cached = canonicalCache[locales]
+      if (cached !== undefined) return cached
+      const list = apply(canonicalize, intl, [locales]) as string[]
+      if (list.length === 1) {
+        const tag = list[0]
+        if (canonicalCacheSize >= CANONICAL_CACHE_LIMIT) {
+          canonicalCache = create(null)
+          canonicalCacheSize = 0
+        }
+        canonicalCache[locales] = tag
+        canonicalCacheSize++
+        return tag
+      }
+      return list
+    }
+    const list = apply(canonicalize, intl, [locales]) as string[]
+    return list.length === 1 ? list[0] : list
+  }
+  function defaultHandleSet(key: string, handle: object): void {
+    if (defaultHandleCacheSize >= HANDLE_CACHE_LIMIT) {
+      defaultHandleCache = create(null)
+      defaultHandleCacheSize = 0
+    }
+    defaultHandleCache[key] = handle
+    defaultHandleCacheSize++
+  }
+  function fullHandleSet(key: string, handle: object): void {
+    if (fullHandleCacheSize >= HANDLE_CACHE_LIMIT) {
+      fullHandleCache = create(null)
+      fullHandleCacheSize = 0
+    }
+    fullHandleCache[key] = handle
+    fullHandleCacheSize++
   }
   function options(value: unknown): any {
     if (value === undefined) return create(null)
@@ -125,7 +188,7 @@
     // https://tc39.es/ecma402/#sec-resolveoptions
     let length = 0
     for (let index = 0; index < text.length; index++) {
-      const code = apply(charCodeAt, text, [index]) as number
+      const code = charCodeAt(text, index) as number
       if (code === 45) {
         if (length < 3 || length > 8) return false
         length = 0
@@ -144,22 +207,43 @@
     return length >= 3 && length <= 8
   }
   function initialize(
+    receiver: object,
     locales: unknown,
-    optionsInput: unknown,
-    newTarget: any
+    optionsInput: unknown
   ): object {
-    // Collator is callable. Get the requested prototype exactly once before
-    // canonicalization; a construct trap avoids Hermes preallocating a receiver.
-    // https://tc39.es/ecma402/#sec-intl.collator
-    const requestedPrototype = newTarget.prototype
-    const receiver = create(
-      requestedPrototype !== null &&
-        (typeof requestedPrototype === 'object' ||
-          typeof requestedPrototype === 'function')
-        ? requestedPrototype
-        : prototype
-    )
-    const requested = apply(canonicalize, intl, [locales]) as string[]
+    const localeArg = canonicalizeFast(locales)
+    if (optionsInput === undefined) {
+      let handle: object
+      if (localeArg === undefined || typeof localeArg === 'string') {
+        const key = localeArg === undefined ? '\x01' : localeArg
+        const cached = defaultHandleCache[key]
+        if (cached !== undefined) {
+          handle = cached
+        } else {
+          const result = nativeCreateTyped(
+            localeArg,
+            0,
+            0,
+            undefined,
+            0,
+            0,
+            0,
+            0
+          )
+          if (typeof result === 'number')
+            throw new BadOption('Invalid Intl.Collator locale or options')
+          handle = result
+          defaultHandleSet(key, handle)
+        }
+      } else {
+        const result = nativeCreateTyped(localeArg, 0, 0, undefined, 0, 0, 0, 0)
+        if (typeof result === 'number')
+          throw new BadOption('Invalid Intl.Collator locale or options')
+        handle = result
+      }
+      slots.set(receiver, {handle, bound: undefined, resolved: undefined})
+      return receiver
+    }
     const opts = options(optionsInput)
     const usage = option(opts, 'usage', ['sort', 'search'], 'sort')
     const localeMatcher = option(
@@ -188,6 +272,8 @@
       undefined
     )
     const ignorePunctuation = booleanCode(opts, 'ignorePunctuation')
+    const usageCode = usage === 'search' ? 1 : 0
+    const matcherCode = localeMatcher === 'lookup' ? 1 : 0
     const caseFirstCode =
       caseFirst === undefined
         ? 0
@@ -206,44 +292,76 @@
             : sensitivity === 'case'
               ? 3
               : 4
-    const handle = nativeCreateTyped(
-      requested,
-      usage === 'search' ? 1 : 0,
-      localeMatcher === 'lookup' ? 1 : 0,
-      collation,
-      numeric,
-      caseFirstCode,
-      sensitivityCode,
-      ignorePunctuation
-    )
-    if (typeof handle === 'number')
-      throw new BadOption('Invalid Intl.Collator locale or options')
-    const value = create(null) as State
-    value.handle = handle
-    value.bound = undefined
-    apply(setSlot, slots, [receiver, value])
+    let handle: object
+    if (localeArg === undefined || typeof localeArg === 'string') {
+      const key =
+        (localeArg === undefined ? '\x01' : localeArg) +
+        '\x00' +
+        usageCode +
+        matcherCode +
+        numeric +
+        caseFirstCode +
+        sensitivityCode +
+        ignorePunctuation +
+        (collation !== undefined ? '\x00' + collation : '')
+      const cached = fullHandleCache[key]
+      if (cached !== undefined) {
+        handle = cached
+      } else {
+        const result = nativeCreateTyped(
+          localeArg,
+          usageCode,
+          matcherCode,
+          collation,
+          numeric,
+          caseFirstCode,
+          sensitivityCode,
+          ignorePunctuation
+        )
+        if (typeof result === 'number')
+          throw new BadOption('Invalid Intl.Collator locale or options')
+        handle = result
+        fullHandleSet(key, handle)
+      }
+    } else {
+      const result = nativeCreateTyped(
+        localeArg,
+        usageCode,
+        matcherCode,
+        collation,
+        numeric,
+        caseFirstCode,
+        sensitivityCode,
+        ignorePunctuation
+      )
+      if (typeof result === 'number')
+        throw new BadOption('Invalid Intl.Collator locale or options')
+      handle = result
+    }
+    slots.set(receiver, {handle, bound: undefined, resolved: undefined})
     return receiver
   }
   // ECMA-402 §10.2 Constructor inherits Function.prototype.
   // https://tc39.es/ecma402/#sec-properties-of-the-intl-collator-constructor
-  let Collator: any = function (
+  function Collator(
+    this: any,
     locales: unknown = undefined,
     optionsInput: unknown = undefined
   ): object {
-    return initialize(locales, optionsInput, Collator)
+    if (new.target !== undefined) {
+      if (new.target !== Collator && getPrototypeOf(this) === objectPrototype) {
+        const desc = getOwnPropertyDescriptor(new.target, 'prototype')
+        if (!desc || !('value' in desc) || desc.value !== objectPrototype) {
+          return initialize(create(prototype), locales, optionsInput)
+        }
+      }
+      return initialize(this, locales, optionsInput)
+    }
+    return initialize(create(prototype), locales, optionsInput)
   }
   // ECMA-402 §10.3 Ordinary prototype inherits Object.prototype and has no instance slots.
   // https://tc39.es/ecma402/#sec-properties-of-the-intl-collator-prototype-object
   const prototype = Collator.prototype
-  Collator = new ProxyConstructor(Collator, {
-    construct(_target, args, newTarget): object {
-      return initialize(
-        args.length > 0 ? args[0] : undefined,
-        args.length > 1 ? args[1] : undefined,
-        newTarget
-      )
-    },
-  })
   // ECMA-402 §10.3.1 exposes the installed constructor on the prototype.
   // https://tc39.es/ecma402/#sec-intl.collator.prototype.constructor
   property(prototype, 'constructor', Collator)
@@ -256,12 +374,15 @@
       // Canonicalization precedes FilterLocales option accesses.
       // https://tc39.es/ecma402/#sec-intl.collator.supportedlocalesof
       const requested = apply(canonicalize, intl, [locales]) as string[]
-      const matcher = option(
-        options(optionsInput),
-        'localeMatcher',
-        ['lookup', 'best fit'],
-        'best fit'
-      )
+      const matcher =
+        optionsInput === undefined
+          ? 'best fit'
+          : option(
+              options(optionsInput),
+              'localeMatcher',
+              ['lookup', 'best fit'],
+              'best fit'
+            )
       const result = nativeSupportedTyped(
         requested,
         matcher === 'lookup' ? 1 : 0
@@ -273,7 +394,18 @@
     resolvedOptions(this: unknown): object {
       // Fresh ordinary object, table order, own data properties.
       // https://tc39.es/ecma402/#sec-intl.collator.prototype.resolvedoptions
-      return nativeResolvedTyped(state(this).handle, makeResolved)
+      const value = state(this)
+      let factory = value.resolved
+      if (factory === undefined) {
+        const handle = value.handle
+        factory = resolvedCache.get(handle)
+        if (factory === undefined) {
+          factory = nativeResolvedTyped(handle, makeResolvedFactory)
+          resolvedCache.set(handle, factory)
+        }
+        value.resolved = factory
+      }
+      return factory()
     },
     getCompare(this: unknown): (x: unknown, y: unknown) => number {
       // Brand first. Cache a non-constructor function tied to this instance;

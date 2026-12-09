@@ -75,6 +75,14 @@ jsi::Value decodeListParts(jsi::Runtime &rt, const jsi::Function &buildParts,
 
 template <typename Fn>
 int32_t withLocaleSlices(jsi::Runtime &rt, const jsi::Value &arg, Fn &&fn) {
+  if (arg.isUndefined()) {
+    return fn(nullptr, 0);
+  }
+  if (arg.isString()) {
+    auto tag = arg.asString(rt).utf8(rt);
+    FormatjsListLocaleSlice slice{hermes_bridge::bytesOf(tag), tag.size()};
+    return fn(&slice, 1);
+  }
   auto list = arg.asObject(rt).asArray(rt);
   const size_t length = list.size(rt);
   if (length == 0) {
@@ -246,13 +254,35 @@ void installListFormat(jsi::Runtime &runtime, jsi::Object &extensions) {
       });
   hermes_bridge::bind(runtime, bridge, "nativeCreateDefault", "listCreateDefault", 1,
       [registry](jsi::Runtime &rt, const jsi::Value &, const jsi::Value *args, size_t count) -> jsi::Value {
-        if (count != 1 || !args[0].isObject())
+        if (count != 1 || (!args[0].isUndefined() && !args[0].isString() && !args[0].isObject()))
           throw jsi::JSError(rt, "Expected canonical list locales");
         FormatjsListHandle *handle = nullptr;
         auto code = withLocaleSlices(rt, args[0], [&](const FormatjsListLocaleSlice *slices, size_t len) {
           return formatjs_list_create_default_typed(registry->get(), slices, len, &handle);
         });
         return hermes_bridge::created<Model>(rt, code, handle, 2, "Rust default list construction failed");
+      });
+  hermes_bridge::bind(runtime, bridge, "nativeCreateFull", "listCreateFull", 4,
+      [registry](jsi::Runtime &rt, const jsi::Value &, const jsi::Value *args, size_t count) -> jsi::Value {
+        if (count != 4
+            || (!args[0].isUndefined() && !args[0].isString() && !args[0].isObject())
+            || !args[1].isBool()
+            || !args[2].isNumber()
+            || !args[3].isNumber())
+          throw jsi::JSError(rt, "Expected list locales, lookup, type and style");
+        FormatjsListSnapshot *snap = nullptr;
+        auto code = withLocaleSlices(rt, args[0], [&](const FormatjsListLocaleSlice *slices, size_t len) {
+          return formatjs_list_capture_typed(registry->get(), slices, len, args[1].getBool(), &snap);
+        });
+        if (code != 0) {
+          if (snap != nullptr) formatjs_list_snapshot_destroy(snap);
+          return hermes_bridge::status(rt, code, results.accepted, results.failure);
+        }
+        FormatjsListHandle *handle = nullptr;
+        code = formatjs_list_create_from_snapshot_typed(
+            snap, static_cast<uint8_t>(args[2].asNumber()), static_cast<uint8_t>(args[3].asNumber()), &handle);
+        formatjs_list_snapshot_destroy(snap);
+        return hermes_bridge::created<Model>(rt, code, handle, 2, "Rust list construction failed");
       });
   hermes_bridge::bind(runtime, bridge, "nativeQuery", "listQuery", 2,
       [](jsi::Runtime &rt, const jsi::Value &, const jsi::Value *args, size_t count) -> jsi::Value {
