@@ -185,3 +185,55 @@ fn indic_letters_are_words_but_isolated_marks_and_emoji_are_not() {
         );
     }
 }
+
+#[test]
+fn lazy_word_segmenter_loads_complex_scripts_incrementally() {
+    let seg = model("en", Granularity::Word);
+    // Non-complex Latin + emoji first.
+    let latin = seg.segment(units("hello 😀 world"));
+    assert_eq!(
+        latin.iter().map(|r| r.index).collect::<Vec<_>>(),
+        [0, 5, 6, 8, 9]
+    );
+    // Load CJK, then Thai, then verify CJK still segments identically.
+    let ja_first: Vec<usize> = seg
+        .segment(units("こんにちは世界"))
+        .iter()
+        .map(|r| r.index)
+        .collect();
+    assert_eq!(ja_first, [0, 5]);
+    let th: Vec<usize> = seg
+        .segment(units("ทุกสองสัปดาห์"))
+        .iter()
+        .map(|r| r.index)
+        .collect();
+    assert_eq!(th, [0, 3, 6]);
+    let ja_after_th: Vec<usize> = seg
+        .segment(units("こんにちは世界"))
+        .iter()
+        .map(|r| r.index)
+        .collect();
+    assert_eq!(ja_after_th, ja_first);
+
+    // Separate locale: load SEA scripts first (Thai, Burmese, Khmer, Lao), then CJK.
+    let seg_ja = model("ja", Granularity::Word);
+    assert_eq!(
+        seg_ja
+            .segment(units("ทุกสองสัปดาห์"))
+            .iter()
+            .map(|r| r.index)
+            .collect::<Vec<_>>(),
+        [0, 3, 6]
+    );
+    assert!(seg_ja.segment(units("မြန်မာဘာသာ")).len() > 1);
+    assert!(seg_ja.segment(units("សួស្តីពិភពលោកខ្ញុំសប្បាយចិត្ត")).len() > 1);
+    assert!(seg_ja.segment(units("ພາສາລາວ")).len() > 1);
+    assert_eq!(
+        seg_ja
+            .segment(units("こんにちは世界"))
+            .iter()
+            .map(|r| r.index)
+            .collect::<Vec<_>>(),
+        [0, 5]
+    );
+}
