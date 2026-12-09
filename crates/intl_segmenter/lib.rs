@@ -13,7 +13,10 @@ use icu_segmenter::{
 use serde::{Deserialize, Serialize};
 use std::{
     collections::HashMap,
-    sync::{Arc, Mutex, OnceLock},
+    sync::{
+        Arc, Mutex, OnceLock, RwLock,
+        atomic::{AtomicU8, Ordering},
+    },
 };
 
 mod data_generated;
@@ -61,7 +64,7 @@ pub struct ResolvedOptions {
 }
 enum Engine {
     Grapheme,
-    Word(Arc<WordSegmenter>),
+    Word(Arc<LazyWordSegmenter>),
     Sentence(Arc<SentenceSegmenter>),
 }
 pub struct Segmenter {
@@ -70,21 +73,95 @@ pub struct Segmenter {
     engine: Engine,
 }
 
+const SCRIPT_MY: u8 = 1 << 0;
+const SCRIPT_KM: u8 = 1 << 1;
+const SCRIPT_LO: u8 = 1 << 2;
+const SCRIPT_TH: u8 = 1 << 3;
+const SCRIPT_CJ: u8 = 1 << 4;
+
+fn detect_complex_scripts(input: &[u16]) -> u8 {
+    let mut mask = 0u8;
+    let mut i = 0;
+    while i < input.len() {
+        let cu = input[i];
+        i += 1;
+        if cu < 0x0E01 {
+            continue;
+        }
+        mask |= match cu {
+            0x0E01..=0x0E4E => SCRIPT_TH,
+            0x0E81..=0x0EDF => SCRIPT_LO,
+            0x1000..=0x109F | 0xA9E0..=0xAA7F => SCRIPT_MY,
+            0x1780..=0x17DD => SCRIPT_KM,
+            0x2E80..=0x309F | 0x3400..=0x4DBF | 0x4E00..=0x9FFF | 0xF900..=0xFAD9 => SCRIPT_CJ,
+            0xD81B | 0xD82C | 0xD83C | 0xD840..=0xD88D => {
+                if let Some(&lo) = input.get(i)
+                    && (0xDC00..=0xDFFF).contains(&lo)
+                {
+                    let cp = 0x10000 + (((cu as u32 - 0xD800) << 10) | (lo as u32 - 0xDC00));
+                    match cp {
+                        0x16FE2..=0x16FF6 | 0x1B001..=0x1B152 | 0x1F200 | 0x20000..=0x33479 => {
+                            SCRIPT_CJ
+                        }
+                        _ => 0,
+                    }
+                } else {
+                    0
+                }
+            }
+            _ => 0,
+        };
+    }
+    mask
+}
+
 #[cfg(compressed_cjdict)]
 mod cjdict_provider {
     use icu_provider::prelude::*;
-    use icu_segmenter::provider::{
-        Baked, SegmenterBreakGraphemeClusterV1, SegmenterBreakWordOverrideV1, SegmenterBreakWordV1,
-        SegmenterDictionaryAutoV1, SegmenterLstmAutoV1, UCharDictionaryBreakData,
-    };
+    use icu_segmenter::provider::{SegmenterDictionaryAutoV1, UCharDictionaryBreakData};
     use std::sync::OnceLock;
     use zerovec::ZeroVec;
 
-    pub(crate) struct CompressedCjDictProvider;
+    pub(crate) fn load_cjdict(
+        req: DataRequest,
+    ) -> Result<DataResponse<SegmenterDictionaryAutoV1>, DataError> {
+        if req.id.marker_attributes.as_str() != "cjdict" {
+            return Err(
+                DataErrorKind::IdentifierNotFound.with_req(SegmenterDictionaryAutoV1::INFO, req)
+            );
+        }
+        static RAW: OnceLock<Result<Box<[u8]>, String>> = OnceLock::new();
+        let bytes = RAW
+            .get_or_init(|| {
+                formatjs_intl_data::decompress_lzma1_up_to(
+                    include_bytes!(env!("FORMATJS_CJDICT_LZMA")),
+                    usize::MAX,
+                )
+                .map(Vec::into_boxed_slice)
+            })
+            .as_ref()
+            .map_err(|_| DataError::custom("cjdict decompress failed"))?;
+        let trie_data = ZeroVec::<u16>::parse_bytes(bytes)
+            .map_err(|_| DataError::custom("cjdict invalid alignment"))?;
+        Ok(DataResponse {
+            metadata: Default::default(),
+            payload: DataPayload::from_owned(UCharDictionaryBreakData { trie_data }),
+        })
+    }
+}
+
+mod complex_provider {
+    use icu_provider::prelude::*;
+    use icu_segmenter::provider::{
+        Baked, SegmenterBreakGraphemeClusterV1, SegmenterBreakWordOverrideV1, SegmenterBreakWordV1,
+        SegmenterDictionaryAutoV1, SegmenterLstmAutoV1,
+    };
+
+    pub(crate) struct NonComplexWordProvider;
 
     macro_rules! delegate_baked {
-        ($marker:ty) => {
-            impl DataProvider<$marker> for CompressedCjDictProvider {
+        ($provider:ty, $marker:ty) => {
+            impl DataProvider<$marker> for $provider {
                 fn load(&self, req: DataRequest) -> Result<DataResponse<$marker>, DataError> {
                     DataProvider::<$marker>::load(&Baked, req)
                 }
@@ -92,36 +169,98 @@ mod cjdict_provider {
         };
     }
 
-    delegate_baked!(SegmenterBreakWordV1);
-    delegate_baked!(SegmenterBreakWordOverrideV1);
-    delegate_baked!(SegmenterLstmAutoV1);
-    delegate_baked!(SegmenterBreakGraphemeClusterV1);
+    delegate_baked!(NonComplexWordProvider, SegmenterBreakWordV1);
+    delegate_baked!(NonComplexWordProvider, SegmenterBreakWordOverrideV1);
+    delegate_baked!(NonComplexWordProvider, SegmenterBreakGraphemeClusterV1);
 
-    impl DataProvider<SegmenterDictionaryAutoV1> for CompressedCjDictProvider {
+    pub(crate) struct SelectiveComplexProvider {
+        pub(crate) mask: u8,
+    }
+
+    impl DataProvider<SegmenterDictionaryAutoV1> for SelectiveComplexProvider {
         fn load(
             &self,
             req: DataRequest,
         ) -> Result<DataResponse<SegmenterDictionaryAutoV1>, DataError> {
-            if req.id.marker_attributes.as_str() != "cjdict" {
+            if self.mask & super::SCRIPT_CJ == 0 {
                 return Err(DataErrorKind::IdentifierNotFound
                     .with_req(SegmenterDictionaryAutoV1::INFO, req));
             }
-            static RAW: OnceLock<Result<Vec<u8>, String>> = OnceLock::new();
-            let bytes = RAW
-                .get_or_init(|| {
-                    formatjs_intl_data::decompress_lzma1_up_to(
-                        include_bytes!(env!("FORMATJS_CJDICT_LZMA")),
-                        usize::MAX,
-                    )
-                })
-                .as_ref()
-                .map_err(|_| DataError::custom("cjdict decompress failed"))?;
-            let trie_data = ZeroVec::<u16>::parse_bytes(bytes)
-                .map_err(|_| DataError::custom("cjdict invalid alignment"))?;
-            Ok(DataResponse {
-                metadata: Default::default(),
-                payload: DataPayload::from_owned(UCharDictionaryBreakData { trie_data }),
-            })
+            #[cfg(compressed_cjdict)]
+            {
+                super::cjdict_provider::load_cjdict(req)
+            }
+            #[cfg(not(compressed_cjdict))]
+            {
+                DataProvider::<SegmenterDictionaryAutoV1>::load(&Baked, req)
+            }
+        }
+    }
+
+    impl DataProvider<SegmenterLstmAutoV1> for SelectiveComplexProvider {
+        fn load(&self, req: DataRequest) -> Result<DataResponse<SegmenterLstmAutoV1>, DataError> {
+            let attr = req.id.marker_attributes.as_str();
+            let bit = if attr.starts_with("Burmese_") {
+                super::SCRIPT_MY
+            } else if attr.starts_with("Khmer_") {
+                super::SCRIPT_KM
+            } else if attr.starts_with("Lao_") {
+                super::SCRIPT_LO
+            } else if attr.starts_with("Thai_") {
+                super::SCRIPT_TH
+            } else {
+                0
+            };
+            if self.mask & bit == 0 {
+                return Err(
+                    DataErrorKind::IdentifierNotFound.with_req(SegmenterLstmAutoV1::INFO, req)
+                );
+            }
+            DataProvider::<SegmenterLstmAutoV1>::load(&Baked, req)
+        }
+    }
+}
+
+struct LazyWordSegmenter {
+    loaded: AtomicU8,
+    segmenter: RwLock<WordSegmenter>,
+}
+
+impl LazyWordSegmenter {
+    fn new(content_locale: &LanguageIdentifier) -> Result<Self, Error> {
+        let mut opts = WordBreakOptions::default();
+        opts.content_locale = Some(content_locale);
+        let segmenter = WordSegmenter::try_new_for_non_complex_scripts_unstable(
+            &complex_provider::NonComplexWordProvider,
+            opts,
+        )
+        .map_err(|error| Error::InvalidData(error.to_string()))?;
+        Ok(Self {
+            loaded: AtomicU8::new(0),
+            segmenter: RwLock::new(segmenter),
+        })
+    }
+
+    fn ensure_loaded(&self, needed: u8) {
+        if needed & !self.loaded.load(Ordering::Acquire) == 0 {
+            return;
+        }
+        let mut guard = self.segmenter.write().unwrap_or_else(|e| e.into_inner());
+        let already = self.loaded.load(Ordering::Relaxed);
+        let missing = needed & !already;
+        if missing == 0 {
+            return;
+        }
+        let provider = complex_provider::SelectiveComplexProvider { mask: missing };
+        let res = if missing & SCRIPT_CJ != 0 {
+            // SCRIPT_CJ is only in `missing` when `ja` has not yet been loaded.
+            guard.load_auto_unstable(&provider)
+        } else {
+            // Only load missing SEA LSTM models without touching `ja`.
+            guard.load_lstm_unstable(&provider)
+        };
+        if res.is_ok() {
+            self.loaded.store(already | missing, Ordering::Release);
         }
     }
 }
@@ -129,24 +268,15 @@ mod cjdict_provider {
 fn cached_word_segmenter(
     data_locale: &str,
     content_locale: &LanguageIdentifier,
-) -> Result<Arc<WordSegmenter>, Error> {
-    static CACHE: OnceLock<Mutex<HashMap<String, Arc<WordSegmenter>>>> = OnceLock::new();
+) -> Result<Arc<LazyWordSegmenter>, Error> {
+    static CACHE: OnceLock<Mutex<HashMap<String, Arc<LazyWordSegmenter>>>> = OnceLock::new();
     let cache = CACHE.get_or_init(|| Mutex::new(HashMap::new()));
     if let Ok(guard) = cache.lock()
         && let Some(hit) = guard.get(data_locale)
     {
         return Ok(Arc::clone(hit));
     }
-    let mut opts = WordBreakOptions::default();
-    opts.content_locale = Some(content_locale);
-    #[cfg(compressed_cjdict)]
-    let segmenter =
-        WordSegmenter::try_new_auto_unstable(&cjdict_provider::CompressedCjDictProvider, opts)
-            .map_err(|error| Error::InvalidData(error.to_string()))?;
-    #[cfg(not(compressed_cjdict))]
-    let segmenter =
-        WordSegmenter::try_new_auto(opts).map_err(|error| Error::InvalidData(error.to_string()))?;
-    let built = Arc::new(segmenter);
+    let built = Arc::new(LazyWordSegmenter::new(content_locale)?);
     if let Ok(mut guard) = cache.lock() {
         return Ok(Arc::clone(
             guard
@@ -277,7 +407,15 @@ impl Segmenter {
                 }
             }
             Engine::Word(segmenter) => {
-                let mut iterator = segmenter.as_borrowed().segment_utf16(&input);
+                let needed = detect_complex_scripts(&input);
+                if needed != 0 {
+                    segmenter.ensure_loaded(needed);
+                }
+                let guard = segmenter
+                    .segmenter
+                    .read()
+                    .unwrap_or_else(|e| e.into_inner());
+                let mut iterator = guard.as_borrowed().segment_utf16(&input);
                 let mut start = iterator.next().unwrap_or(0);
                 while let Some(end) = iterator.next() {
                     boundaries.push(Boundary {
