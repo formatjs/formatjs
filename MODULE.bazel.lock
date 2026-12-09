@@ -396,7 +396,7 @@
         "recordedInputs": [
           "REPO_MAPPING:aspect_rules_ts+,aspect_rules_ts aspect_rules_ts+",
           "REPO_MAPPING:aspect_rules_ts+,bazel_tools bazel_tools",
-          "FILE:@@//package.json c17074a03902c874c086163e80d6946a80cb05d170b6065eeb64051e16690c53"
+          "FILE:@@//package.json 551b43cf1306d8609ed425bb6d4d8417ae46d41d3a3f824c873ce31f048e9198"
         ],
         "generatedRepoSpecs": {
           "npm_typescript": {
