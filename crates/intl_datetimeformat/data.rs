@@ -207,6 +207,117 @@ impl RawCalendar {
     }
 }
 
+struct ParsedConn<'a> {
+    date_first: bool,
+    pre: &'a str,
+    mid: &'a str,
+    suf: &'a str,
+}
+
+impl<'a> ParsedConn<'a> {
+    fn parse(conn: &'a str) -> Result<Self, Error> {
+        let i1 = conn.find("{1}").ok_or(Error::InvalidLocaleData)?;
+        let i0 = conn.find("{0}").ok_or(Error::InvalidLocaleData)?;
+        if i1 < i0 {
+            Ok(Self {
+                date_first: true,
+                pre: &conn[..i1],
+                mid: &conn[i1 + 3..i0],
+                suf: &conn[i0 + 3..],
+            })
+        } else {
+            Ok(Self {
+                date_first: false,
+                pre: &conn[..i0],
+                mid: &conn[i0 + 3..i1],
+                suf: &conn[i1 + 3..],
+            })
+        }
+    }
+
+    #[inline]
+    fn push_into(&self, out: &mut String, date: &str, time: &str) {
+        out.push_str(self.pre);
+        if self.date_first {
+            out.push_str(date);
+            out.push_str(self.mid);
+            out.push_str(time);
+        } else {
+            out.push_str(time);
+            out.push_str(self.mid);
+            out.push_str(date);
+        }
+        out.push_str(self.suf);
+    }
+}
+
+#[derive(Deserialize)]
+struct FactoredPatterns {
+    c: Vec<String>,
+    d: RawPatterns<(String, usize, usize)>,
+    t: RawPatterns<String>,
+    e: RawPatterns<String>,
+}
+
+#[derive(Deserialize)]
+#[serde(untagged)]
+enum MaybeFactoredPatterns {
+    Factored(FactoredPatterns),
+    Raw(RawPatterns<String>),
+}
+
+impl MaybeFactoredPatterns {
+    fn into_raw(self) -> Result<RawPatterns<String>, Error> {
+        match self {
+            Self::Raw(raw) => Ok(raw),
+            Self::Factored(f) => {
+                let conns: Vec<ParsedConn<'_>> =
+                    f.c.iter()
+                        .map(|c| ParsedConn::parse(c))
+                        .collect::<Result<_, _>>()?;
+                let mut out = Vec::with_capacity(f.e.0.len() + f.d.0.len() * f.t.0.len());
+                out.extend(f.e.0);
+                for (t_skel, t_pat) in &f.t.0 {
+                    for (d_skel, (d_pat, raw_ci, single_ci)) in &f.d.0 {
+                        let raw_conn = conns.get(*raw_ci).ok_or(Error::InvalidLocaleData)?;
+                        let single_conn = conns.get(*single_ci).ok_or(Error::InvalidLocaleData)?;
+                        let mut skel = String::with_capacity(
+                            d_skel.len()
+                                + t_skel.len()
+                                + raw_conn.pre.len()
+                                + raw_conn.mid.len()
+                                + raw_conn.suf.len(),
+                        );
+                        raw_conn.push_into(&mut skel, d_skel, t_skel);
+                        let mut pat = String::with_capacity(
+                            d_pat.len()
+                                + t_pat.len()
+                                + single_conn.pre.len()
+                                + single_conn.mid.len()
+                                + single_conn.suf.len(),
+                        );
+                        single_conn.push_into(&mut pat, d_pat, t_pat);
+                        out.push((skel, pat));
+                    }
+                }
+                Ok(RawPatterns(out))
+            }
+        }
+    }
+}
+
+fn deserialize_calendar_formats<'de, D: serde::Deserializer<'de>>(
+    deserializer: D,
+) -> Result<RawPatterns<RawPatterns>, D::Error> {
+    let raw = RawPatterns::<MaybeFactoredPatterns>::deserialize(deserializer)?;
+    let mut out = Vec::with_capacity(raw.0.len());
+    for (cal, pats) in raw.0 {
+        let expanded = pats.into_raw().map_err(serde::de::Error::custom)?;
+        out.push((cal, expanded));
+    }
+    Ok(RawPatterns(out))
+}
+
 #[derive(Debug, Clone, Deserialize)]
 #[serde(rename_all = "camelCase")]
 struct RawData {
@@ -214,6 +325,7 @@ struct RawData {
     metadata: Metadata,
     #[serde(flatten)]
     gregory: RawCalendar,
+    #[serde(deserialize_with = "deserialize_calendar_formats")]
     formats: RawPatterns<RawPatterns>,
     #[serde(default)]
     calendar_data: BTreeMap<String, RawCalendar>,
@@ -483,6 +595,155 @@ impl Default for CompactFormats {
 }
 
 impl CompactFormats {
+    fn from_factored(
+        entries: Vec<(formatjs_intl_data::Value, formatjs_intl_data::Value)>,
+    ) -> Result<Self, Error> {
+        let mut conns_val = None;
+        let mut dates_val = None;
+        let mut times_val = None;
+        let mut extra_val = None;
+        for (k, v) in entries {
+            let formatjs_intl_data::Value::Text(key) = k else {
+                return Err(Error::InvalidLocaleData);
+            };
+            match key.as_str() {
+                "c" => conns_val = Some(v),
+                "d" => dates_val = Some(v),
+                "t" => times_val = Some(v),
+                "e" => extra_val = Some(v),
+                _ => return Err(Error::InvalidLocaleData),
+            }
+        }
+        let formatjs_intl_data::Value::Array(conns_arr) =
+            conns_val.ok_or(Error::InvalidLocaleData)?
+        else {
+            return Err(Error::InvalidLocaleData);
+        };
+        let mut conn_strs: Vec<String> = Vec::with_capacity(conns_arr.len());
+        for item in conns_arr {
+            let formatjs_intl_data::Value::Text(s) = item else {
+                return Err(Error::InvalidLocaleData);
+            };
+            conn_strs.push(s);
+        }
+        let conns: Vec<ParsedConn<'_>> = conn_strs
+            .iter()
+            .map(|s| ParsedConn::parse(s))
+            .collect::<Result<_, _>>()?;
+
+        let formatjs_intl_data::Value::Map(extra_entries) =
+            extra_val.ok_or(Error::InvalidLocaleData)?
+        else {
+            return Err(Error::InvalidLocaleData);
+        };
+        let formatjs_intl_data::Value::Map(date_entries) =
+            dates_val.ok_or(Error::InvalidLocaleData)?
+        else {
+            return Err(Error::InvalidLocaleData);
+        };
+        let formatjs_intl_data::Value::Map(time_entries) =
+            times_val.ok_or(Error::InvalidLocaleData)?
+        else {
+            return Err(Error::InvalidLocaleData);
+        };
+
+        let mut dates: Vec<(&str, &str, usize, usize)> = Vec::with_capacity(date_entries.len());
+        let mut date_skel_sum = 0usize;
+        let mut date_pat_sum = 0usize;
+        let mut conn_overhead_sum = 0usize;
+        for (k, v) in &date_entries {
+            let formatjs_intl_data::Value::Text(d_skel) = k else {
+                return Err(Error::InvalidLocaleData);
+            };
+            let formatjs_intl_data::Value::Array(arr) = v else {
+                return Err(Error::InvalidLocaleData);
+            };
+            if arr.len() != 3 {
+                return Err(Error::InvalidLocaleData);
+            }
+            let formatjs_intl_data::Value::Text(d_pat) = &arr[0] else {
+                return Err(Error::InvalidLocaleData);
+            };
+            let formatjs_intl_data::Value::Integer(raw_ci) = arr[1] else {
+                return Err(Error::InvalidLocaleData);
+            };
+            let formatjs_intl_data::Value::Integer(single_ci) = arr[2] else {
+                return Err(Error::InvalidLocaleData);
+            };
+            let raw_ci = usize::try_from(raw_ci).map_err(|_| Error::InvalidLocaleData)?;
+            let single_ci = usize::try_from(single_ci).map_err(|_| Error::InvalidLocaleData)?;
+            let raw_c = conns.get(raw_ci).ok_or(Error::InvalidLocaleData)?;
+            let single_c = conns.get(single_ci).ok_or(Error::InvalidLocaleData)?;
+            date_skel_sum += d_skel.len();
+            date_pat_sum += d_pat.len();
+            conn_overhead_sum += raw_c.pre.len()
+                + raw_c.mid.len()
+                + raw_c.suf.len()
+                + single_c.pre.len()
+                + single_c.mid.len()
+                + single_c.suf.len();
+            dates.push((d_skel.as_str(), d_pat.as_str(), raw_ci, single_ci));
+        }
+
+        let mut times: Vec<(&str, &str)> = Vec::with_capacity(time_entries.len());
+        let mut time_skel_sum = 0usize;
+        let mut time_pat_sum = 0usize;
+        for (k, v) in &time_entries {
+            let (formatjs_intl_data::Value::Text(t_skel), formatjs_intl_data::Value::Text(t_pat)) =
+                (k, v)
+            else {
+                return Err(Error::InvalidLocaleData);
+            };
+            time_skel_sum += t_skel.len();
+            time_pat_sum += t_pat.len();
+            times.push((t_skel.as_str(), t_pat.as_str()));
+        }
+
+        let mut extra_bytes = 0usize;
+        for (k, v) in &extra_entries {
+            let (formatjs_intl_data::Value::Text(key), formatjs_intl_data::Value::Text(val)) =
+                (k, v)
+            else {
+                return Err(Error::InvalidLocaleData);
+            };
+            extra_bytes += key.len() + val.len();
+        }
+
+        let total_entries = extra_entries.len() + dates.len() * times.len();
+        let total_bytes = extra_bytes
+            + times.len() * (date_skel_sum + date_pat_sum + conn_overhead_sum)
+            + dates.len() * (time_skel_sum + time_pat_sum);
+        let mut text = String::with_capacity(total_bytes);
+        let mut offsets = Vec::with_capacity(total_entries * 2 + 1);
+        offsets.push(0u32);
+
+        for (k, v) in &extra_entries {
+            let (formatjs_intl_data::Value::Text(key), formatjs_intl_data::Value::Text(val)) =
+                (k, v)
+            else {
+                return Err(Error::InvalidLocaleData);
+            };
+            text.push_str(key);
+            offsets.push(text.len() as u32);
+            text.push_str(val);
+            offsets.push(text.len() as u32);
+        }
+
+        for &(t_skel, t_pat) in &times {
+            for &(d_skel, d_pat, raw_ci, single_ci) in &dates {
+                conns[raw_ci].push_into(&mut text, d_skel, t_skel);
+                offsets.push(text.len() as u32);
+                conns[single_ci].push_into(&mut text, d_pat, t_pat);
+                offsets.push(text.len() as u32);
+            }
+        }
+
+        Ok(Self {
+            text: text.into_boxed_str(),
+            offsets: offsets.into_boxed_slice(),
+        })
+    }
+
     fn from_value(
         mut value: formatjs_intl_data::Value,
         pool: Option<&'static formatjs_intl_data::Pool>,
@@ -492,6 +753,17 @@ impl CompactFormats {
         let formatjs_intl_data::Value::Map(entries) = value else {
             return Err(Error::InvalidLocaleData);
         };
+        if entries.iter().any(|(k, v)| {
+            matches!(
+                (k, v),
+                (
+                    formatjs_intl_data::Value::Text(key),
+                    formatjs_intl_data::Value::Array(_)
+                ) if key == "c"
+            )
+        }) {
+            return Self::from_factored(entries);
+        }
         let mut total_bytes = 0usize;
         for (k, v) in &entries {
             let (formatjs_intl_data::Value::Text(key), formatjs_intl_data::Value::Text(val)) =
@@ -1307,7 +1579,14 @@ impl LocaleData {
             number: if has_number {
                 NumberEntry::Lazy(LazyNumberData::new(compiled))
             } else {
-                NumberEntry::Ready(None)
+                #[cfg(feature = "compiled_data")]
+                {
+                    NumberEntry::Ready(Some(NumberData::compiled()))
+                }
+                #[cfg(not(feature = "compiled_data"))]
+                {
+                    NumberEntry::Ready(None)
+                }
             },
             calendars,
         })

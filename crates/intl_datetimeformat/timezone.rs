@@ -49,11 +49,27 @@ mod compiled {
     use std::cmp::Ordering;
     use std::sync::OnceLock;
 
-    const BLOB: &[u8] = include_bytes!(env!("FORMATJS_COMPILED_TIMEZONES"));
+    const RAW_BLOB: &[u8] = include_bytes!(env!("FORMATJS_COMPILED_TIMEZONES"));
     const HEADER_LEN: usize = 16;
     const FUTURE_RECORD_LEN: usize = 24;
     const ZONE_RECORD_LEN: usize = 8;
     const NO_FUTURE: u16 = 0xFFFF;
+
+    #[inline]
+    fn blob() -> &'static [u8] {
+        if RAW_BLOB.len() >= 8 && &RAW_BLOB[0..4] == b"FJZL" {
+            static DECOMPRESSED: OnceLock<Box<[u8]>> = OnceLock::new();
+            DECOMPRESSED.get_or_init(|| {
+                let len = u32::from_le_bytes([RAW_BLOB[4], RAW_BLOB[5], RAW_BLOB[6], RAW_BLOB[7]])
+                    as usize;
+                formatjs_intl_data::decompress_lzma1_up_to(&RAW_BLOB[8..], len)
+                    .expect("compiled_timezones LZMA1 decompress failed")
+                    .into_boxed_slice()
+            })
+        } else {
+            RAW_BLOB
+        }
+    }
 
     struct Layout {
         zone_count: usize,
@@ -68,33 +84,37 @@ mod compiled {
 
     #[inline]
     fn read_u16(offset: usize) -> u16 {
-        u16::from_le_bytes([BLOB[offset], BLOB[offset + 1]])
+        let data = blob();
+        u16::from_le_bytes([data[offset], data[offset + 1]])
     }
 
     #[inline]
     fn read_u32(offset: usize) -> u32 {
+        let data = blob();
         u32::from_le_bytes([
-            BLOB[offset],
-            BLOB[offset + 1],
-            BLOB[offset + 2],
-            BLOB[offset + 3],
+            data[offset],
+            data[offset + 1],
+            data[offset + 2],
+            data[offset + 3],
         ])
     }
 
     #[inline]
     fn read_i32(offset: usize) -> i32 {
+        let data = blob();
         i32::from_le_bytes([
-            BLOB[offset],
-            BLOB[offset + 1],
-            BLOB[offset + 2],
-            BLOB[offset + 3],
+            data[offset],
+            data[offset + 1],
+            data[offset + 2],
+            data[offset + 3],
         ])
     }
 
     fn layout() -> &'static Layout {
         static LAYOUT: OnceLock<Layout> = OnceLock::new();
         LAYOUT.get_or_init(|| {
-            assert!(BLOB.len() >= HEADER_LEN && &BLOB[0..4] == b"FJTZ");
+            let data = blob();
+            assert!(data.len() >= HEADER_LEN && &data[0..4] == b"FJTZ");
             let zone_count = read_u16(4) as usize;
             let offset_count = read_u16(6) as usize;
             let future_count = read_u16(8) as usize;
@@ -142,7 +162,7 @@ mod compiled {
     fn zone_record(layout: &Layout, index: usize) -> (usize, usize, usize, u16) {
         let off = layout.zone_base + index * ZONE_RECORD_LEN;
         let name_offset = read_u16(off) as usize;
-        let name_len = BLOB[off + 2] as usize;
+        let name_len = blob()[off + 2] as usize;
         let trans_id = read_u16(off + 4) as usize;
         let future_id = read_u16(off + 6);
         (name_offset, name_len, trans_id, future_id)
@@ -153,7 +173,7 @@ mod compiled {
         let (name_offset, name_len, _, _) = zone_record(layout, index);
         let start = layout.names_base + name_offset;
         // SAFETY: generator writes validated ASCII timezone identifiers.
-        unsafe { std::str::from_utf8_unchecked(&BLOB[start..start + name_len]) }
+        unsafe { std::str::from_utf8_unchecked(&blob()[start..start + name_len]) }
     }
 
     #[inline]
@@ -193,11 +213,12 @@ mod compiled {
     }
 
     fn decode_rule(base: usize) -> Option<Rule> {
-        let kind = BLOB[base];
+        let data = blob();
+        let kind = data[base];
         if kind == 0 {
             return None;
         }
-        let month = i64::from(BLOB[base + 1]);
+        let month = i64::from(data[base + 1]);
         let packed = read_u16(base + 2);
         let seconds = i64::from(read_i32(base + 4));
         match kind {
@@ -248,7 +269,7 @@ mod compiled {
         slots[trans_id].get_or_init(|| {
             let start = read_u32(layout.trans_offsets_base + trans_id * 4) as usize;
             let end = read_u32(layout.trans_offsets_base + (trans_id + 1) * 4) as usize;
-            let data = &BLOB[layout.trans_data_base + start..layout.trans_data_base + end];
+            let data = &blob()[layout.trans_data_base + start..layout.trans_data_base + end];
             let mut cursor = 0usize;
             let count = decode_uvarint(data, &mut cursor) as usize;
             let mut out = Vec::with_capacity(count);
