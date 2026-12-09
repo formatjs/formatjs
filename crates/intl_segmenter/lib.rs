@@ -70,6 +70,62 @@ pub struct Segmenter {
     engine: Engine,
 }
 
+#[cfg(compressed_cjdict)]
+mod cjdict_provider {
+    use icu_provider::prelude::*;
+    use icu_segmenter::provider::{
+        Baked, SegmenterBreakGraphemeClusterV1, SegmenterBreakWordOverrideV1, SegmenterBreakWordV1,
+        SegmenterDictionaryAutoV1, SegmenterLstmAutoV1, UCharDictionaryBreakData,
+    };
+    use std::sync::OnceLock;
+    use zerovec::ZeroVec;
+
+    pub(crate) struct CompressedCjDictProvider;
+
+    macro_rules! delegate_baked {
+        ($marker:ty) => {
+            impl DataProvider<$marker> for CompressedCjDictProvider {
+                fn load(&self, req: DataRequest) -> Result<DataResponse<$marker>, DataError> {
+                    DataProvider::<$marker>::load(&Baked, req)
+                }
+            }
+        };
+    }
+
+    delegate_baked!(SegmenterBreakWordV1);
+    delegate_baked!(SegmenterBreakWordOverrideV1);
+    delegate_baked!(SegmenterLstmAutoV1);
+    delegate_baked!(SegmenterBreakGraphemeClusterV1);
+
+    impl DataProvider<SegmenterDictionaryAutoV1> for CompressedCjDictProvider {
+        fn load(
+            &self,
+            req: DataRequest,
+        ) -> Result<DataResponse<SegmenterDictionaryAutoV1>, DataError> {
+            if req.id.marker_attributes.as_str() != "cjdict" {
+                return Err(DataErrorKind::IdentifierNotFound
+                    .with_req(SegmenterDictionaryAutoV1::INFO, req));
+            }
+            static RAW: OnceLock<Result<Vec<u8>, String>> = OnceLock::new();
+            let bytes = RAW
+                .get_or_init(|| {
+                    formatjs_intl_data::decompress_lzma1_up_to(
+                        include_bytes!(env!("FORMATJS_CJDICT_LZMA")),
+                        usize::MAX,
+                    )
+                })
+                .as_ref()
+                .map_err(|_| DataError::custom("cjdict decompress failed"))?;
+            let trie_data = ZeroVec::<u16>::parse_bytes(bytes)
+                .map_err(|_| DataError::custom("cjdict invalid alignment"))?;
+            Ok(DataResponse {
+                metadata: Default::default(),
+                payload: DataPayload::from_owned(UCharDictionaryBreakData { trie_data }),
+            })
+        }
+    }
+}
+
 fn cached_word_segmenter(
     data_locale: &str,
     content_locale: &LanguageIdentifier,
@@ -83,9 +139,14 @@ fn cached_word_segmenter(
     }
     let mut opts = WordBreakOptions::default();
     opts.content_locale = Some(content_locale);
-    let built = Arc::new(
-        WordSegmenter::try_new_auto(opts).map_err(|error| Error::InvalidData(error.to_string()))?,
-    );
+    #[cfg(compressed_cjdict)]
+    let segmenter =
+        WordSegmenter::try_new_auto_unstable(&cjdict_provider::CompressedCjDictProvider, opts)
+            .map_err(|error| Error::InvalidData(error.to_string()))?;
+    #[cfg(not(compressed_cjdict))]
+    let segmenter =
+        WordSegmenter::try_new_auto(opts).map_err(|error| Error::InvalidData(error.to_string()))?;
+    let built = Arc::new(segmenter);
     if let Ok(mut guard) = cache.lock() {
         return Ok(Arc::clone(
             guard

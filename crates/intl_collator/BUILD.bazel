@@ -38,7 +38,7 @@ rust_binary(
     crate_root = "compile_data.rs",
     edition = "2024",
     deps = [
-        "@crates//:miniz_oxide",
+        "//crates/intl_data_build",
         "@crates//:serde",
         "@crates//:serde_json",
     ],
@@ -68,6 +68,7 @@ rust_library(
     rustc_env = {"FORMATJS_COLLATION_DATA": "$(execpath :data_bin)"},
     visibility = ["//visibility:public"],
     deps = [
+        "//crates/intl_data",
         "//crates/intl_getcanonicallocales",
         "//crates/intl_locale",
         "@crates//:icu_normalizer-2.3.0",

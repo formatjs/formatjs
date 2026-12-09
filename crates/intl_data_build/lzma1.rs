@@ -22,11 +22,13 @@ const PROB_INIT: u16 = (K_BIT_MODEL_TOTAL / 2) as u16;
 const MATCH_MIN_LEN: usize = 2;
 const MATCH_MAX_LEN: usize = 273;
 
-const HASH_BITS: usize = 17;
+const HASH_BITS: usize = 18;
 const HASH_SIZE: usize = 1 << HASH_BITS;
-const HASH3_BITS: usize = 15;
+const HASH3_BITS: usize = 16;
 const HASH3_SIZE: usize = 1 << HASH3_BITS;
-const MAX_CHAIN_LEN: usize = 64;
+const HASH2_SIZE: usize = 1 << 16;
+const MAX_CHAIN_LEN: usize = 256;
+const MAX_CHAIN3_LEN: usize = 32;
 const GOOD_MATCH_LEN: usize = 128;
 
 struct RangeEncoder {
@@ -210,9 +212,9 @@ fn match_len(data: &[u8], a: usize, b: usize, max_len: usize) -> usize {
 pub fn compress(input: &[u8]) -> Vec<u8> {
     let dict_size: u32 = input
         .len()
-        .clamp(4096, 1 << 20)
+        .clamp(4096, 1 << 22)
         .next_power_of_two()
-        .min(1 << 20) as u32;
+        .min(1 << 22) as u32;
     let dict_mask = (dict_size as usize) - 1;
 
     let mut rc = RangeEncoder::new(13 + input.len() / 2);
@@ -241,16 +243,29 @@ pub fn compress(input: &[u8]) -> Vec<u8> {
 
     let mut head = vec![u32::MAX; HASH_SIZE];
     let mut head3 = vec![u32::MAX; HASH3_SIZE];
+    let mut head2 = vec![u32::MAX; HASH2_SIZE];
     let mut prev = vec![u32::MAX; dict_size as usize];
+    let mut prev3 = vec![u32::MAX; dict_size as usize];
 
     let mut state: usize = 0;
     let mut reps: [u32; 4] = [0; 4];
     let mut pos: usize = 0;
     let n = input.len();
 
-    let insert_hash = |p: usize, head: &mut [u32], head3: &mut [u32], prev: &mut [u32]| {
+    let insert_hash = |p: usize,
+                       head: &mut [u32],
+                       head3: &mut [u32],
+                       head2: &mut [u32],
+                       prev: &mut [u32],
+                       prev3: &mut [u32]| {
+        if p + 2 <= n {
+            let h2 = ((input[p] as usize) << 8) | (input[p + 1] as usize);
+            head2[h2] = p as u32;
+        }
         if p + 3 <= n {
-            head3[hash3(input, p)] = p as u32;
+            let h3 = hash3(input, p);
+            prev3[p & dict_mask] = head3[h3];
+            head3[h3] = p as u32;
         }
         if p + 4 <= n {
             let h = hash4(input, p);
@@ -259,8 +274,33 @@ pub fn compress(input: &[u8]) -> Vec<u8> {
         }
     };
 
-    let find_best_match = |p: usize, head: &[u32], head3: &[u32], prev: &[u32]| -> (usize, u32) {
-        if p + 3 > n {
+    let better_match = |len: usize, dist: u32, best_len: usize, best_dist: u32| -> bool {
+        if best_len == 0 {
+            return true;
+        }
+        if len > best_len + 1 {
+            return true;
+        }
+        if len == best_len + 1 {
+            return dist < 128 || (dist >> 7) <= best_dist;
+        }
+        if len == best_len {
+            return dist < best_dist;
+        }
+        if len + 1 == best_len {
+            return best_dist >= 128 && dist < (best_dist >> 7);
+        }
+        false
+    };
+
+    let find_best_match = |p: usize,
+                           head: &[u32],
+                           head3: &[u32],
+                           head2: &[u32],
+                           prev: &[u32],
+                           prev3: &[u32]|
+     -> (usize, u32) {
+        if p + 2 > n {
             return (0, 0);
         }
         let max_len = (n - p).min(MATCH_MAX_LEN);
@@ -268,21 +308,49 @@ pub fn compress(input: &[u8]) -> Vec<u8> {
         let mut best_len = 0usize;
         let mut best_dist = 0u32;
 
-        // Check nearest 3-byte match (worthwhile when distance < 4096).
-        let c3 = head3[hash3(input, p)];
-        if c3 != u32::MAX {
-            let cand = c3 as usize;
-            if cand >= min_pos
-                && cand < p
-                && p - cand <= 4096
-                && input[cand..cand + 3] == input[p..p + 3]
-            {
+        // Check nearest 2-byte match at very short distance (< 128).
+        let h2 = ((input[p] as usize) << 8) | (input[p + 1] as usize);
+        let c2 = head2[h2];
+        if c2 != u32::MAX {
+            let cand = c2 as usize;
+            if cand >= min_pos && cand < p && p - cand <= 128 {
                 let len = match_len(input, cand, p, max_len);
-                if len >= 3 {
+                if len >= 2 {
                     best_len = len;
                     best_dist = (p - cand - 1) as u32;
                 }
             }
+        }
+
+        if p + 3 > n || best_len >= GOOD_MATCH_LEN || best_len >= max_len {
+            return (best_len, best_dist);
+        }
+
+        // Check short 3-byte hash chain (distance <= 65536).
+        let mut cur3 = head3[hash3(input, p)];
+        let mut steps3 = 0usize;
+        while cur3 != u32::MAX && steps3 < MAX_CHAIN3_LEN {
+            let cand = cur3 as usize;
+            if cand < min_pos || cand >= p || p - cand > 65536 {
+                break;
+            }
+            if input[cand..cand + 3] == input[p..p + 3] {
+                let len = match_len(input, cand, p, max_len);
+                let dist = (p - cand - 1) as u32;
+                if len >= 3 && better_match(len, dist, best_len, best_dist) {
+                    best_len = len;
+                    best_dist = dist;
+                    if len >= GOOD_MATCH_LEN || len >= max_len {
+                        return (best_len, best_dist);
+                    }
+                }
+            }
+            let next = prev3[cand & dict_mask];
+            if next >= cur3 {
+                break;
+            }
+            cur3 = next;
+            steps3 += 1;
         }
 
         if p + 4 > n || best_len >= GOOD_MATCH_LEN || best_len >= max_len {
@@ -301,13 +369,13 @@ pub fn compress(input: &[u8]) -> Vec<u8> {
                 || (best_len < max_len
                     && input[cand + best_len] == input[p + best_len]
                     && input[cand..cand + 4] == input[p..p + 4])
+                || (best_len >= 4 && input[cand..cand + 4] == input[p..p + 4])
             {
                 let len = match_len(input, cand, p, max_len);
-                if len >= 4
-                    && (len > best_len || (len == best_len && ((p - cand - 1) as u32) < best_dist))
-                {
+                let dist = (p - cand - 1) as u32;
+                if len >= 4 && better_match(len, dist, best_len, best_dist) {
                     best_len = len;
-                    best_dist = (p - cand - 1) as u32;
+                    best_dist = dist;
                     if len >= GOOD_MATCH_LEN || len >= max_len {
                         break;
                     }
@@ -378,8 +446,10 @@ pub fn compress(input: &[u8]) -> Vec<u8> {
         }
 
         // 2. Find best normal match via hash chain before inserting current position.
-        let (match_l, match_d) = find_best_match(pos, &head, &head3, &prev);
-        insert_hash(pos, &mut head, &mut head3, &mut prev);
+        let (match_l, match_d) = find_best_match(pos, &head, &head3, &head2, &prev, &prev3);
+        insert_hash(
+            pos, &mut head, &mut head3, &mut head2, &mut prev, &mut prev3,
+        );
 
         // 3. Choose between rep match, normal match (with 1-byte lazy check), shortrep, or literal.
         let use_rep = best_rep_len >= 2
@@ -414,18 +484,39 @@ pub fn compress(input: &[u8]) -> Vec<u8> {
             rep_len_enc.encode(&mut rc, rlen, pos_state);
             state = if state < 7 { 8 } else { 11 };
             for p in (pos + 1)..(pos + rlen) {
-                insert_hash(p, &mut head, &mut head3, &mut prev);
+                insert_hash(p, &mut head, &mut head3, &mut head2, &mut prev, &mut prev3);
             }
             pos += rlen;
             continue;
         }
 
-        // Lazy evaluation: if normal match is short, check if pos+1 has a strictly better match.
-        let mut take_match = match_l >= 4 || (match_l == 3 && match_d < 4096);
+        // Lazy evaluation: if normal match is short, check if pos+1 has a strictly better
+        // rep match or normal match.
+        let mut take_match =
+            match_l >= 4 || (match_l == 3 && match_d < 65536) || (match_l == 2 && match_d < 128);
         if take_match && match_l < GOOD_MATCH_LEN && pos + 1 < n {
-            let (next_l, next_d) = find_best_match(pos + 1, &head, &head3, &prev);
-            if next_l > match_l + 1 || (next_l == match_l + 1 && next_d < (match_d >> 4)) {
+            let next_max = (n - (pos + 1)).min(MATCH_MAX_LEN);
+            let mut next_rep_len = 0usize;
+            for &r in &reps {
+                let d = r as usize + 1;
+                if d <= pos + 1 {
+                    let l = match_len(input, pos + 1 - d, pos + 1, next_max);
+                    if l > next_rep_len {
+                        next_rep_len = l;
+                    }
+                }
+            }
+            if next_rep_len >= match_l && next_rep_len >= 2 {
                 take_match = false;
+            } else {
+                let (next_l, next_d) =
+                    find_best_match(pos + 1, &head, &head3, &head2, &prev, &prev3);
+                if next_l > match_l + 1
+                    || (next_l == match_l + 1 && (next_d < 128 || (next_d >> 2) < match_d))
+                    || (next_l == match_l && next_d < (match_d >> 7))
+                {
+                    take_match = false;
+                }
             }
         }
 
@@ -461,7 +552,7 @@ pub fn compress(input: &[u8]) -> Vec<u8> {
             reps[0] = match_d;
 
             for p in (pos + 1)..(pos + match_l) {
-                insert_hash(p, &mut head, &mut head3, &mut prev);
+                insert_hash(p, &mut head, &mut head3, &mut head2, &mut prev, &mut prev3);
             }
             pos += match_l;
             continue;
