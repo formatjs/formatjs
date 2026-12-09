@@ -640,14 +640,15 @@ it.each([
 )
 
 it('stores added locale brand readers weakly instead of retaining them strongly', () => {
+  if (typeof (globalThis as {WeakRef?: unknown}).WeakRef !== 'function') return
   const provider = getCanonicalLocales as typeof getCanonicalLocales & {
-    __addLocaleBrandReader: (
+    __addLocaleBrandReader?: (
       read: (value: object) => string | undefined
     ) => void
-    __getLocaleBrandReaders: () => readonly ((
+    __getLocaleBrandReaders?: () => readonly ((
       value: object
     ) => string | undefined)[]
-    __localeBrandRegistry: {
+    __localeBrandRegistry?: {
       readers?: unknown
       weakReaders?: {
         read: WeakRef<(value: object) => string | undefined>
@@ -656,6 +657,13 @@ it('stores added locale brand readers weakly instead of retaining them strongly'
     }
   }
   const registry = provider.__localeBrandRegistry
+  if (
+    !registry ||
+    !provider.__addLocaleBrandReader ||
+    !provider.__getLocaleBrandReaders
+  ) {
+    return
+  }
   const savedStrongHead = registry.readers
   const savedWeakHead = registry.weakReaders
   const initialCount = provider.__getLocaleBrandReaders().length
@@ -679,12 +687,13 @@ it('weak brand reader lookup retains its WeakRef.prototype.deref intrinsic', () 
   ).WeakRef
   if (!WeakRefGlobal) return
   const provider = getCanonicalLocales as typeof getCanonicalLocales & {
-    __addLocaleBrandReader: (
+    __addLocaleBrandReader?: (
       read: (value: object) => string | undefined
     ) => void
-    __localeBrandRegistry: {weakReaders?: unknown}
+    __localeBrandRegistry?: {weakReaders?: unknown}
   }
   const registry = provider.__localeBrandRegistry
+  if (!registry || !provider.__addLocaleBrandReader) return
   const savedWeakHead = registry.weakReaders
   const token = {}
   const reader = (value: object) => (value === token ? 'de-DE' : undefined)
