@@ -83,8 +83,8 @@
       roundingMode: number,
       roundingPriority: number,
       trailingZeroDisplay: number
-    ) => object
-  ) => object | number
+    ) => () => object
+  ) => (() => object) | number
   nativeSupportedTyped: (
     locales: string | string[],
     lookup: boolean
@@ -144,7 +144,6 @@
   const getOwnPropertyDescriptor = Object.getOwnPropertyDescriptor
   const getPrototypeOf = Object.getPrototypeOf
   const objectKeys = Object.keys
-  const setPrototypeOf = Object.setPrototypeOf
   const object = Object
   const objectPrototype = Object.prototype
   const isPrototypeOf = Object.prototype.isPrototypeOf
@@ -169,7 +168,7 @@
   interface State {
     handle: object
     bound: ((value: unknown) => string) | undefined
-    resolved: object | undefined
+    resolved: (() => object) | undefined
   }
   const slots = new WeakMap<object, State>()
   const slotGetDesc = create(null)
@@ -184,6 +183,9 @@
   slotSetDesc.enumerable = false
   slotSetDesc.configurable = false
   define(slots, 'set', slotSetDesc)
+  const resolvedCache = new WeakMap<object, () => object>()
+  define(resolvedCache, 'get', slotGetDesc)
+  define(resolvedCache, 'set', slotSetDesc)
   const root = globalThis as any
   const intl = root.Intl || (root.Intl = {})
   const canonicalize = intl.getCanonicalLocales
@@ -1071,7 +1073,7 @@
     'stripIfInteger',
     'stripToMinimum',
   ] as const
-  function buildResolved(
+  function buildResolvedFactory(
     locale: string,
     numberingSystem: string,
     style: number,
@@ -1093,35 +1095,185 @@
     roundingMode: number,
     roundingPriority: number,
     trailingZeroDisplay: number
-  ): object {
-    // Use a null-prototype object while assigning so Object.prototype setters
-    // cannot fire, then attach Object.prototype once at the end.
-    const result: Record<string, unknown> = create(null)
-    result.locale = locale
-    result.numberingSystem = numberingSystem
-    result.style = RESOLVED_STYLE[style]
-    if (currency !== undefined) result.currency = currency
+  ): () => object {
+    const styleStr = RESOLVED_STYLE[style]
+    const useGroupingVal = RESOLVED_USE_GROUPING[useGrouping]
+    const notationStr = RESOLVED_NOTATION[notation]
+    const signDisplayStr = RESOLVED_SIGN_DISPLAY[signDisplay]
+    const roundingModeStr = RESOLVED_ROUNDING_MODE[roundingMode]
+    const roundingPriorityStr = RESOLVED_ROUNDING_PRIORITY[roundingPriority]
+    const trailingZeroStr = RESOLVED_TRAILING_ZERO[trailingZeroDisplay]
+    if (
+      currency === undefined &&
+      currencyDisplay === 0 &&
+      currencySign === 0 &&
+      unit === undefined &&
+      unitDisplay === 0 &&
+      compactDisplay === 0 &&
+      minFrac >= 0 &&
+      maxFrac >= 0 &&
+      minSig < 0 &&
+      maxSig < 0
+    ) {
+      return () => ({
+        locale,
+        numberingSystem,
+        style: styleStr,
+        minimumIntegerDigits: minInt,
+        minimumFractionDigits: minFrac,
+        maximumFractionDigits: maxFrac,
+        useGrouping: useGroupingVal,
+        notation: notationStr,
+        signDisplay: signDisplayStr,
+        roundingIncrement,
+        roundingMode: roundingModeStr,
+        roundingPriority: roundingPriorityStr,
+        trailingZeroDisplay: trailingZeroStr,
+      })
+    }
+    if (
+      currency !== undefined &&
+      currencyDisplay > 0 &&
+      currencySign > 0 &&
+      unit === undefined &&
+      unitDisplay === 0 &&
+      compactDisplay === 0 &&
+      minFrac >= 0 &&
+      maxFrac >= 0 &&
+      minSig < 0 &&
+      maxSig < 0
+    ) {
+      const currencyDisplayStr = RESOLVED_CURRENCY_DISPLAY[currencyDisplay]
+      const currencySignStr = RESOLVED_CURRENCY_SIGN[currencySign]
+      return () => ({
+        locale,
+        numberingSystem,
+        style: styleStr,
+        currency,
+        currencyDisplay: currencyDisplayStr,
+        currencySign: currencySignStr,
+        minimumIntegerDigits: minInt,
+        minimumFractionDigits: minFrac,
+        maximumFractionDigits: maxFrac,
+        useGrouping: useGroupingVal,
+        notation: notationStr,
+        signDisplay: signDisplayStr,
+        roundingIncrement,
+        roundingMode: roundingModeStr,
+        roundingPriority: roundingPriorityStr,
+        trailingZeroDisplay: trailingZeroStr,
+      })
+    }
+    if (
+      currency === undefined &&
+      currencyDisplay === 0 &&
+      currencySign === 0 &&
+      unit !== undefined &&
+      unitDisplay > 0 &&
+      compactDisplay === 0 &&
+      minFrac >= 0 &&
+      maxFrac >= 0 &&
+      minSig < 0 &&
+      maxSig < 0
+    ) {
+      const unitDisplayStr = RESOLVED_UNIT_DISPLAY[unitDisplay]
+      return () => ({
+        locale,
+        numberingSystem,
+        style: styleStr,
+        unit,
+        unitDisplay: unitDisplayStr,
+        minimumIntegerDigits: minInt,
+        minimumFractionDigits: minFrac,
+        maximumFractionDigits: maxFrac,
+        useGrouping: useGroupingVal,
+        notation: notationStr,
+        signDisplay: signDisplayStr,
+        roundingIncrement,
+        roundingMode: roundingModeStr,
+        roundingPriority: roundingPriorityStr,
+        trailingZeroDisplay: trailingZeroStr,
+      })
+    }
+    if (
+      currency === undefined &&
+      currencyDisplay === 0 &&
+      currencySign === 0 &&
+      unit === undefined &&
+      unitDisplay === 0 &&
+      compactDisplay > 0 &&
+      minSig >= 0 &&
+      maxSig >= 0
+    ) {
+      const compactDisplayStr = RESOLVED_COMPACT_DISPLAY[compactDisplay]
+      if (minFrac >= 0 && maxFrac >= 0) {
+        return () => ({
+          locale,
+          numberingSystem,
+          style: styleStr,
+          minimumIntegerDigits: minInt,
+          minimumFractionDigits: minFrac,
+          maximumFractionDigits: maxFrac,
+          minimumSignificantDigits: minSig,
+          maximumSignificantDigits: maxSig,
+          useGrouping: useGroupingVal,
+          notation: notationStr,
+          compactDisplay: compactDisplayStr,
+          signDisplay: signDisplayStr,
+          roundingIncrement,
+          roundingMode: roundingModeStr,
+          roundingPriority: roundingPriorityStr,
+          trailingZeroDisplay: trailingZeroStr,
+        })
+      }
+      if (minFrac < 0 && maxFrac < 0) {
+        return () => ({
+          locale,
+          numberingSystem,
+          style: styleStr,
+          minimumIntegerDigits: minInt,
+          minimumSignificantDigits: minSig,
+          maximumSignificantDigits: maxSig,
+          useGrouping: useGroupingVal,
+          notation: notationStr,
+          compactDisplay: compactDisplayStr,
+          signDisplay: signDisplayStr,
+          roundingIncrement,
+          roundingMode: roundingModeStr,
+          roundingPriority: roundingPriorityStr,
+          trailingZeroDisplay: trailingZeroStr,
+        })
+      }
+    }
+    // General fallback for less common shapes: null-prototype template avoids
+    // triggering Object.prototype setters during assembly and spread.
+    const template: Record<string, unknown> = create(null)
+    template.locale = locale
+    template.numberingSystem = numberingSystem
+    template.style = styleStr
+    if (currency !== undefined) template.currency = currency
     if (currencyDisplay > 0)
-      result.currencyDisplay = RESOLVED_CURRENCY_DISPLAY[currencyDisplay]
+      template.currencyDisplay = RESOLVED_CURRENCY_DISPLAY[currencyDisplay]
     if (currencySign > 0)
-      result.currencySign = RESOLVED_CURRENCY_SIGN[currencySign]
-    if (unit !== undefined) result.unit = unit
-    if (unitDisplay > 0) result.unitDisplay = RESOLVED_UNIT_DISPLAY[unitDisplay]
-    result.minimumIntegerDigits = minInt
-    if (minFrac >= 0) result.minimumFractionDigits = minFrac
-    if (maxFrac >= 0) result.maximumFractionDigits = maxFrac
-    if (minSig >= 0) result.minimumSignificantDigits = minSig
-    if (maxSig >= 0) result.maximumSignificantDigits = maxSig
-    result.useGrouping = RESOLVED_USE_GROUPING[useGrouping]
-    result.notation = RESOLVED_NOTATION[notation]
+      template.currencySign = RESOLVED_CURRENCY_SIGN[currencySign]
+    if (unit !== undefined) template.unit = unit
+    if (unitDisplay > 0)
+      template.unitDisplay = RESOLVED_UNIT_DISPLAY[unitDisplay]
+    template.minimumIntegerDigits = minInt
+    if (minFrac >= 0) template.minimumFractionDigits = minFrac
+    if (maxFrac >= 0) template.maximumFractionDigits = maxFrac
+    if (minSig >= 0) template.minimumSignificantDigits = minSig
+    if (maxSig >= 0) template.maximumSignificantDigits = maxSig
+    template.useGrouping = useGroupingVal
+    template.notation = notationStr
     if (compactDisplay > 0)
-      result.compactDisplay = RESOLVED_COMPACT_DISPLAY[compactDisplay]
-    result.signDisplay = RESOLVED_SIGN_DISPLAY[signDisplay]
-    result.roundingIncrement = roundingIncrement
-    result.roundingMode = RESOLVED_ROUNDING_MODE[roundingMode]
-    result.roundingPriority = RESOLVED_ROUNDING_PRIORITY[roundingPriority]
-    result.trailingZeroDisplay = RESOLVED_TRAILING_ZERO[trailingZeroDisplay]
-    return setPrototypeOf(result, objectPrototype)
+      template.compactDisplay = RESOLVED_COMPACT_DISPLAY[compactDisplay]
+    template.signDisplay = signDisplayStr
+    template.roundingIncrement = roundingIncrement
+    template.roundingMode = roundingModeStr
+    template.roundingPriority = roundingPriorityStr
+    template.trailingZeroDisplay = trailingZeroStr
+    return () => ({...template})
   }
   const RANGE_SOURCES = [undefined, 'shared', 'startRange', 'endRange'] as const
   function buildRangeParts(flat: unknown[]): object[] {
@@ -1234,14 +1386,19 @@
     // https://tc39.es/ecma402/#sec-intl.numberformat.prototype.resolvedoptions
     resolvedOptions(this: unknown): object {
       const value = slots.get(this as object) ?? unwrapSlow(this)
-      let template = value.resolved
-      if (template === undefined) {
-        const result = nativeResolvedOptions(value.handle, buildResolved)
-        if (typeof result === 'number') decoded(result)
-        template = result as object
-        value.resolved = template
+      let factory = value.resolved
+      if (factory === undefined) {
+        const handle = value.handle
+        factory = resolvedCache.get(handle)
+        if (factory === undefined) {
+          const result = nativeResolvedOptions(handle, buildResolvedFactory)
+          if (typeof result === 'number') decoded(result)
+          factory = result as () => object
+          resolvedCache.set(handle, factory)
+        }
+        value.resolved = factory
       }
-      return {...template}
+      return factory()
     },
     // ECMA-402 §16.3.3 validates the receiver and caches the bound formatter.
     // https://tc39.es/ecma402/#sec-intl.numberformat.prototype.format

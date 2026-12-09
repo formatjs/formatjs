@@ -9,7 +9,15 @@
     type: number,
     style: number
   ) => object | number
-  nativeCreateDefault: (requested: string[]) => object | number
+  nativeCreateDefault: (
+    requested: string[] | string | undefined
+  ) => object | number
+  nativeCreateFull: (
+    requested: string[] | string | undefined,
+    lookup: boolean,
+    type: number,
+    style: number
+  ) => object | number
   nativeQuery: (handle: object, request: string) => string | number
   nativeFormat: (handle: object, values: string[]) => string
   nativeParts: (
@@ -25,17 +33,16 @@
   ) => object[]
   nativeResolvedOptions: (
     handle: object,
-    build: (locale: string, kind: number, style: number) => object
-  ) => object
+    build: (locale: string, kind: number, style: number) => () => object
+  ) => () => object
 }) {
   'use strict'
   const {
     nativeLoad,
     nativeInfo,
     nativeSupported,
-    nativeCapture,
-    nativeCreate,
     nativeCreateDefault,
+    nativeCreateFull,
     nativeQuery,
     nativeFormat,
     nativeParts,
@@ -56,10 +63,35 @@
   // ECMA-402 §14.4: the native handle owns the instance's locale and patterns.
   // https://tc39.es/ecma402/#sec-properties-of-intl-listformat-instances
   const slots = new WeakMap<object, object>()
-  const getSlot = WeakMap.prototype.get.bind(slots) as (
-    receiver: unknown
-  ) => object | undefined
-  const setSlot = WeakMap.prototype.set.bind(slots)
+  const wmGet = WeakMap.prototype.get
+  const wmSet = WeakMap.prototype.set
+  define(slots, 'get', {value: wmGet})
+  define(slots, 'set', {value: wmSet})
+  const resolvedCache = new WeakMap<object, () => object>()
+  define(resolvedCache, 'get', {value: wmGet})
+  define(resolvedCache, 'set', {value: wmSet})
+  let canonicalCache: Record<string, string> = create(null)
+  let canonicalCacheSize = 0
+  let defaultHandleCache: Record<string, object> = create(null)
+  let defaultHandleCacheSize = 0
+  let fullHandleCache: Record<string, object> = create(null)
+  let fullHandleCacheSize = 0
+  let fastInitDepth = 0
+  const deferredLoads: string[] = []
+  function invalidateCaches(): void {
+    defaultHandleCache = create(null)
+    defaultHandleCacheSize = 0
+    fullHandleCache = create(null)
+    fullHandleCacheSize = 0
+  }
+  function flushDeferredLoads(): void {
+    while (deferredLoads.length > 0) {
+      const pack = deferredLoads.shift()!
+      const status = nativeLoad(pack)
+      if (status !== 0) decoded(status)
+    }
+    invalidateCaches()
+  }
   type JoinPlan = {separator: string; lastSeparator: string}
   // Private handle metadata avoids another set of weak keys during collection.
   const planKey = Symbol()
@@ -107,14 +139,33 @@
       (typeof value === 'object' || typeof value === 'function')
     )
   }
+  function canonicalizeFast(locales: unknown): string | string[] | undefined {
+    if (locales === undefined) return undefined
+    if (typeof locales === 'string') {
+      const cached = canonicalCache[locales]
+      if (cached !== undefined) return cached
+      const result = canonicalize(locales) as string[]
+      const tag = result[0]
+      if (locales.length <= 64) {
+        if (canonicalCacheSize >= 128) {
+          canonicalCache = create(null)
+          canonicalCacheSize = 0
+        }
+        canonicalCache[locales] = tag
+        canonicalCacheSize++
+      }
+      return tag
+    }
+    return canonicalize(locales) as string[]
+  }
   function slot(receiver: unknown): object {
-    const handle = getSlot(receiver)
+    const handle = slots.get(receiver as object)
     if (!handle) throw new BadReceiver('Incompatible Intl.ListFormat receiver')
     return handle
   }
   function initialize(receiver: object, handle: object | number): ListFormat {
     if (typeof handle === 'number') decoded(handle)
-    setSlot(receiver, handle as object)
+    slots.set(receiver, handle as object)
     return receiver
   }
   function property(
@@ -188,12 +239,14 @@
     }
     return target
   }
-  function buildListResolved(
+  function buildListResolvedFactory(
     locale: string,
     kind: number,
     style: number
-  ): object {
-    return {locale, type: types[kind], style: styles[style]}
+  ): () => object {
+    const resolvedType = types[kind]
+    const resolvedStyle = styles[style]
+    return () => ({locale, type: resolvedType, style: resolvedStyle})
   }
   function callList<T>(
     input: unknown,
@@ -313,27 +366,94 @@
       locales: unknown = undefined,
       optionsInput: unknown = undefined
     ) {
-      const requestedPrototype = new.target.prototype
-      const receiver = create(
-        isObject(requestedPrototype) ? requestedPrototype : prototype
-      )
-      const requested = canonicalize(locales) as string[]
+      let receiver: object
+      if (new.target === ListFormat) {
+        receiver = create(prototype)
+      } else {
+        const requestedPrototype = new.target.prototype
+        receiver = create(
+          isObject(requestedPrototype) ? requestedPrototype : prototype
+        )
+      }
       // Missing options have no getters; Rust can negotiate and create together.
-      if (optionsInput === undefined)
+      if (optionsInput === undefined) {
+        if (locales === undefined || typeof locales === 'string') {
+          const cacheKey = locales === undefined ? '\x01' : locales
+          const cached = defaultHandleCache[cacheKey]
+          if (cached !== undefined) {
+            slots.set(receiver, cached)
+            return receiver
+          }
+          const requested = canonicalizeFast(locales)
+          const handle = nativeCreateDefault(requested)
+          if (typeof handle === 'number') decoded(handle)
+          if (cacheKey.length <= 64) {
+            if (defaultHandleCacheSize >= 64) {
+              defaultHandleCache = create(null)
+              defaultHandleCacheSize = 0
+            }
+            defaultHandleCache[cacheKey] = handle as object
+            defaultHandleCacheSize++
+          }
+          slots.set(receiver, handle as object)
+          return receiver
+        }
+        const requested = canonicalizeFast(locales)
         return initialize(receiver, nativeCreateDefault(requested))
+      }
+      const requested = canonicalizeFast(locales)
       const opts = constructorOptions(optionsInput)
       const matcher = option(opts, 'localeMatcher', matchers, 'best fit')
-      const snapshot = nativeCapture(requested, matcher === 'lookup')
-      if (typeof snapshot === 'number') return decoded(snapshot)
-      // Steps 7–14: get/validate type before reading style; Rust selects templates.
-      // https://tc39.es/ecma402/#sec-Intl.ListFormat
-      const type = option(opts, 'type', types, 'conjunction')
-      const style = option(opts, 'style', styles, 'long')
-      const typeCode =
-        type === 'conjunction' ? 0 : type === 'disjunction' ? 1 : 2
-      const styleCode = style === 'long' ? 0 : style === 'short' ? 1 : 2
-      const handle = nativeCreate(snapshot, typeCode, styleCode)
-      return initialize(receiver, handle)
+      const lookup = matcher === 'lookup'
+      fastInitDepth++
+      try {
+        // Steps 7–14: get/validate type before reading style; Rust selects templates.
+        // https://tc39.es/ecma402/#sec-Intl.ListFormat
+        const type = option(opts, 'type', types, 'conjunction')
+        const style = option(opts, 'style', styles, 'long')
+        const typeCode =
+          type === 'conjunction' ? 0 : type === 'disjunction' ? 1 : 2
+        const styleCode = style === 'long' ? 0 : style === 'short' ? 1 : 2
+        if (requested === undefined || typeof requested === 'string') {
+          const cacheKey =
+            (requested ?? '\x01') +
+            '\x00' +
+            (lookup ? '1' : '0') +
+            '\x00' +
+            typeCode +
+            '\x00' +
+            styleCode
+          const cached = fullHandleCache[cacheKey]
+          if (cached !== undefined) {
+            slots.set(receiver, cached)
+            return receiver
+          }
+          const handle = nativeCreateFull(
+            requested,
+            lookup,
+            typeCode,
+            styleCode
+          )
+          if (typeof handle === 'number') decoded(handle)
+          if (cacheKey.length <= 128) {
+            if (fullHandleCacheSize >= 64) {
+              fullHandleCache = create(null)
+              fullHandleCacheSize = 0
+            }
+            fullHandleCache[cacheKey] = handle as object
+            fullHandleCacheSize++
+          }
+          slots.set(receiver, handle as object)
+          return receiver
+        }
+        const handle = nativeCreateFull(requested, lookup, typeCode, styleCode)
+        return initialize(receiver, handle)
+      } finally {
+        fastInitDepth--
+        if (fastInitDepth === 0 && deferredLoads.length > 0) {
+          flushDeferredLoads()
+        }
+      }
     }
     static supportedLocalesOf(
       locales: unknown,
@@ -379,8 +499,13 @@
       for (let index = 0; index < packs.length; index++) {
         if (typeof packs[index] !== 'string')
           throw new BadReceiver('Expected list locale JSON string')
+        if (fastInitDepth > 0) {
+          deferredLoads.push(packs[index] as string)
+          continue
+        }
         const status = nativeLoad(packs[index] as string)
         if (status !== 0) decoded(status)
+        invalidateCaches()
       }
     }
     static getDefaultLocale(): string {
@@ -417,7 +542,13 @@
     resolvedOptions(this: unknown): object {
       // ECMA-402 §14.3.2 steps 2–5: require the slot and define own properties.
       // https://tc39.es/ecma402/#sec-Intl.ListFormat.prototype.resolvedoptions
-      return nativeResolvedOptions(slot(this), buildListResolved)
+      const handle = slot(this)
+      let make = resolvedCache.get(handle)
+      if (make === undefined) {
+        make = nativeResolvedOptions(handle, buildListResolvedFactory)
+        resolvedCache.set(handle, make)
+      }
+      return make()
     },
   }
   const names: (keyof typeof members)[] = [

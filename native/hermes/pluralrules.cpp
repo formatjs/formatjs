@@ -19,6 +19,14 @@ constexpr hermes_bridge::Policy results{18, "Rust PluralRules bridge failed"};
 
 template <typename Fn>
 int32_t withLocaleSlices(jsi::Runtime &rt, const jsi::Value &arg, Fn &&fn) {
+  if (arg.isUndefined()) {
+    return fn(nullptr, 0);
+  }
+  if (arg.isString()) {
+    auto tag = arg.asString(rt).utf8(rt);
+    FormatjsPluralLocaleSlice slice{hermes_bridge::bytesOf(tag), tag.size()};
+    return fn(&slice, 1);
+  }
   auto list = arg.asObject(rt).asArray(rt);
   const size_t length = list.size(rt);
   if (length == 0) {
@@ -92,7 +100,7 @@ void installPluralRules(jsi::Runtime &runtime, jsi::Object &extensions) {
       "Expected plural locale and options JSON", {18, "Rust plural construction failed"}, formatjs_plural_create, registry));
   hermes_bridge::bind(runtime, bridge, "nativeNegotiate", "pluralNegotiate", 2,
       [registry](jsi::Runtime &rt, const jsi::Value &, const jsi::Value *args, size_t count) -> jsi::Value {
-        if (count != 2 || !args[0].isObject() || !args[1].isBool())
+        if (count != 2 || (!args[0].isUndefined() && !args[0].isString() && !args[0].isObject()) || !args[1].isBool())
           throw jsi::JSError(rt, "Expected plural locales and lookup flag");
         Bytes bytes;
         auto code = withLocaleSlices(rt, args[0], [&](const FormatjsPluralLocaleSlice *slices, size_t len) {

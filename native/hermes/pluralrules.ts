@@ -3,7 +3,10 @@
   nativeLoad: (pack: string) => number
   nativeInfo: () => string | number
   nativeSupported: (requested: string[], lookup: boolean) => number | string
-  nativeNegotiate: (requested: string[], lookup: boolean) => string | number
+  nativeNegotiate: (
+    requested: string[] | string | undefined,
+    lookup: boolean
+  ) => string | number
   nativeCreateTyped: (
     locale: string,
     kind?: number,
@@ -22,8 +25,8 @@
   ) => object | number
   nativeResolvedOptions: (
     handle: object,
-    build: (locale: string, p0: number, p1: number, ri: number) => object
-  ) => object
+    build: (locale: string, p0: number, p1: number, ri: number) => () => object
+  ) => () => object
   nativeSelectNumber: (handle: object, value: number) => number
   nativeSelect: (
     handle: object,
@@ -72,10 +75,13 @@
   // ECMA-402 §17.4 Instance slots live in the native handle.
   // https://tc39.es/ecma402/#sec-properties-of-intl-pluralrules-instances
   const slots = new WeakMap<object, object>()
-  const getSlot = WeakMap.prototype.get.bind(slots) as (
-    receiver: unknown
-  ) => object | undefined
-  const setSlot = WeakMap.prototype.set.bind(slots)
+  const wmGet = WeakMap.prototype.get
+  const wmSet = WeakMap.prototype.set
+  define(slots, 'get', {value: wmGet})
+  define(slots, 'set', {value: wmSet})
+  const resolvedCache = new WeakMap<object, () => object>()
+  define(resolvedCache, 'get', {value: wmGet})
+  define(resolvedCache, 'set', {value: wmSet})
   const constructors = new Map<string, object>()
   const getConstructor = Map.prototype.get.bind(constructors) as (
     key: string
@@ -83,6 +89,20 @@
   const setConstructor = Map.prototype.set.bind(constructors)
   const clearConstructors = Map.prototype.clear.bind(constructors)
   let constructorCount = 0
+  let canonicalCache: Record<string, string> = create(null)
+  let canonicalCacheSize = 0
+  let negotiateCache: Record<string, string> = create(null)
+  let negotiateCacheSize = 0
+  let defaultHandleCache: Record<string, object> = create(null)
+  let defaultHandleCacheSize = 0
+  function invalidateCaches(): void {
+    clearConstructors()
+    constructorCount = 0
+    negotiateCache = create(null)
+    negotiateCacheSize = 0
+    defaultHandleCache = create(null)
+    defaultHandleCacheSize = 0
+  }
   const categories = ['zero', 'one', 'two', 'few', 'many', 'other']
   const matchers = ['lookup', 'best fit'] as const
   const types = ['cardinal', 'ordinal'] as const
@@ -175,6 +195,49 @@
     setConstructor(key, handle)
     constructorCount++
   }
+  function canonicalizeFast(locales: unknown): string | string[] | undefined {
+    if (locales === undefined) return undefined
+    if (typeof locales === 'string') {
+      const cached = canonicalCache[locales]
+      if (cached !== undefined) return cached
+      const result = canonicalize(locales) as string[]
+      const tag = result[0]
+      if (locales.length <= 64) {
+        if (canonicalCacheSize >= 128) {
+          canonicalCache = create(null)
+          canonicalCacheSize = 0
+        }
+        canonicalCache[locales] = tag
+        canonicalCacheSize++
+      }
+      return tag
+    }
+    return canonicalize(locales) as string[]
+  }
+  function negotiateFast(
+    requested: string | string[] | undefined,
+    lookup: boolean
+  ): string {
+    if (requested === undefined || typeof requested === 'string') {
+      const cacheKey = (lookup ? '\x02' : '\x01') + (requested ?? '')
+      const cached = negotiateCache[cacheKey]
+      if (cached !== undefined) return cached
+      const matched = nativeNegotiate(requested, lookup)
+      if (typeof matched === 'number') return decoded(matched)
+      if (cacheKey.length <= 66) {
+        if (negotiateCacheSize >= 128) {
+          negotiateCache = create(null)
+          negotiateCacheSize = 0
+        }
+        negotiateCache[cacheKey] = matched
+        negotiateCacheSize++
+      }
+      return matched
+    }
+    const matched = nativeNegotiate(requested, lookup)
+    if (typeof matched === 'number') return decoded(matched)
+    return matched
+  }
   function initializeDefault(receiver: object, locale: string): object {
     const key = locale.length > 510 ? undefined : locale + ':'
     let handle = key === undefined ? undefined : getConstructor(key)
@@ -184,7 +247,7 @@
       handle = created
       storeConstructor(key, handle)
     }
-    setSlot(receiver, handle)
+    slots.set(receiver, handle)
     return receiver
   }
   function initializeTyped(
@@ -257,11 +320,11 @@
       handle = created
       storeConstructor(key, handle)
     }
-    setSlot(receiver, handle)
+    slots.set(receiver, handle)
     return receiver
   }
   function slot(receiver: unknown): object {
-    const value = getSlot(receiver)
+    const value = slots.get(receiver as object)
     if (!value) throw new BadReceiver('Incompatible Intl.PluralRules receiver')
     return value
   }
@@ -343,22 +406,46 @@
       locales: unknown = undefined,
       optionsInput: unknown = undefined
     ) {
-      const requestedPrototype = new.target.prototype
-      const receiver = create(
-        isObject(requestedPrototype) ? requestedPrototype : prototype
-      )
+      let receiver: object
+      if (new.target === PluralRules) {
+        receiver = create(prototype)
+      } else {
+        const requestedPrototype = new.target.prototype
+        receiver = create(
+          isObject(requestedPrototype) ? requestedPrototype : prototype
+        )
+      }
       // ECMA-402 §9.2.8 steps 1–4 canonicalize locales before reading localeMatcher.
       // https://tc39.es/ecma402/#sec-resolveoptions
-      const requested = canonicalize(locales) as string[]
       if (optionsInput === undefined) {
-        const matched = nativeNegotiate(requested, false)
-        if (typeof matched === 'number') return decoded(matched)
+        if (locales === undefined || typeof locales === 'string') {
+          const cacheKey = locales === undefined ? '\x01' : locales
+          const cached = defaultHandleCache[cacheKey]
+          if (cached !== undefined) {
+            slots.set(receiver, cached)
+            return receiver
+          }
+          const requested = canonicalizeFast(locales)
+          const matched = negotiateFast(requested, false)
+          initializeDefault(receiver, matched)
+          if (cacheKey.length <= 64) {
+            if (defaultHandleCacheSize >= 64) {
+              defaultHandleCache = create(null)
+              defaultHandleCacheSize = 0
+            }
+            defaultHandleCache[cacheKey] = slots.get(receiver)!
+            defaultHandleCacheSize++
+          }
+          return receiver
+        }
+        const requested = canonicalizeFast(locales)
+        const matched = negotiateFast(requested, false)
         return initializeDefault(receiver, matched)
       }
+      const requested = canonicalizeFast(locales)
       const opts = options(optionsInput)
       const matcher = optionIndex(opts, 'localeMatcher', matchers, 1)
-      const matched = nativeNegotiate(requested, matcher === 0)
-      if (typeof matched === 'number') return decoded(matched)
+      const matched = negotiateFast(requested, matcher === 0)
       // ECMA-402 §17.1.1 steps 7–12 validate each enum before reading the next.
       // https://tc39.es/ecma402/#sec-intl.pluralrules
       const kind = optionIndex(opts, 'type', types, 0)
@@ -493,8 +580,7 @@
           throw new BadReceiver('Expected plural locale JSON string')
         const status = nativeLoad(pack)
         if (status !== 0) decoded(status)
-        clearConstructors()
-        constructorCount = 0
+        invalidateCaches()
       }
     }
     static getDefaultLocale(): string {
@@ -540,17 +626,17 @@
     }
     return out
   }
-  function buildPluralResolved(
+  function buildPluralResolvedFactory(
     locale: string,
     p0: number,
     p1: number,
     ri: number
-  ): object {
+  ): () => object {
     const type = types[p0 & 1]
     const notation = notations[(p0 >> 1) & 3]
     const cd = (p0 >> 3) & 3
     const df = (p0 >> 5) & 15
-    const pluralCategories = makeCategories((p0 >> 9) & 63)
+    const catMask = (p0 >> 9) & 63
     const roundingMode = resolvedRoundingModes[(p0 >> 15) & 15]
     const roundingPriority = priorities[(p0 >> 19) & 3]
     const trailingZeroDisplay = trailingZeros[(p0 >> 21) & 3]
@@ -559,92 +645,101 @@
       const minFrac = (p1 >> 5) & 127
       const maxFrac = (p1 >> 12) & 127
       if (cd === 0) {
-        return {
+        return () => ({
           locale,
           type,
           notation,
           minimumIntegerDigits: minInt,
           minimumFractionDigits: minFrac,
           maximumFractionDigits: maxFrac,
-          pluralCategories,
+          pluralCategories: makeCategories(catMask),
           roundingIncrement: ri,
           roundingMode,
           roundingPriority,
           trailingZeroDisplay,
-        }
+        })
       }
-      return {
+      const compactDisplay = cd === 1 ? 'short' : 'long'
+      return () => ({
         locale,
         type,
         notation,
-        compactDisplay: cd === 1 ? 'short' : 'long',
+        compactDisplay,
         minimumIntegerDigits: minInt,
         minimumFractionDigits: minFrac,
         maximumFractionDigits: maxFrac,
-        pluralCategories,
+        pluralCategories: makeCategories(catMask),
         roundingIncrement: ri,
         roundingMode,
         roundingPriority,
         trailingZeroDisplay,
-      }
+      })
     }
     if (df === 12) {
       const minSig = (p1 >> 19) & 31
       const maxSig = (p1 >> 24) & 31
       if (cd === 0) {
-        return {
+        return () => ({
           locale,
           type,
           notation,
           minimumIntegerDigits: minInt,
           minimumSignificantDigits: minSig,
           maximumSignificantDigits: maxSig,
-          pluralCategories,
+          pluralCategories: makeCategories(catMask),
           roundingIncrement: ri,
           roundingMode,
           roundingPriority,
           trailingZeroDisplay,
-        }
+        })
       }
-      return {
+      const compactDisplay = cd === 1 ? 'short' : 'long'
+      return () => ({
         locale,
         type,
         notation,
-        compactDisplay: cd === 1 ? 'short' : 'long',
+        compactDisplay,
         minimumIntegerDigits: minInt,
         minimumSignificantDigits: minSig,
         maximumSignificantDigits: maxSig,
-        pluralCategories,
+        pluralCategories: makeCategories(catMask),
         roundingIncrement: ri,
         roundingMode,
         roundingPriority,
         trailingZeroDisplay,
+      })
+    }
+    const minFrac = (p1 >> 5) & 127
+    const maxFrac = (p1 >> 12) & 127
+    const minSig = (p1 >> 19) & 31
+    const maxSig = (p1 >> 24) & 31
+    const compactDisplay = cd === 1 ? 'short' : 'long'
+    return () => {
+      const out = {}
+      const desc = create(null)
+      desc.writable = true
+      desc.enumerable = true
+      desc.configurable = true
+      function set(k: string, v: unknown): void {
+        desc.value = v
+        define(out, k, desc)
       }
+      set('locale', locale)
+      set('type', type)
+      set('notation', notation)
+      if (cd !== 0) set('compactDisplay', compactDisplay)
+      set('minimumIntegerDigits', minInt)
+      if (df & 1) set('minimumFractionDigits', minFrac)
+      if (df & 2) set('maximumFractionDigits', maxFrac)
+      if (df & 4) set('minimumSignificantDigits', minSig)
+      if (df & 8) set('maximumSignificantDigits', maxSig)
+      set('pluralCategories', makeCategories(catMask))
+      set('roundingIncrement', ri)
+      set('roundingMode', roundingMode)
+      set('roundingPriority', roundingPriority)
+      set('trailingZeroDisplay', trailingZeroDisplay)
+      return out
     }
-    const out = {}
-    const desc = create(null)
-    desc.writable = true
-    desc.enumerable = true
-    desc.configurable = true
-    function set(k: string, v: unknown): void {
-      desc.value = v
-      define(out, k, desc)
-    }
-    set('locale', locale)
-    set('type', type)
-    set('notation', notation)
-    if (cd !== 0) set('compactDisplay', cd === 1 ? 'short' : 'long')
-    set('minimumIntegerDigits', minInt)
-    if (df & 1) set('minimumFractionDigits', (p1 >> 5) & 127)
-    if (df & 2) set('maximumFractionDigits', (p1 >> 12) & 127)
-    if (df & 4) set('minimumSignificantDigits', (p1 >> 19) & 31)
-    if (df & 8) set('maximumSignificantDigits', (p1 >> 24) & 31)
-    set('pluralCategories', pluralCategories)
-    set('roundingIncrement', ri)
-    set('roundingMode', roundingMode)
-    set('roundingPriority', roundingPriority)
-    set('trailingZeroDisplay', trailingZeroDisplay)
-    return out
   }
   const members = {
     select(this: unknown, value: unknown): string {
@@ -690,7 +785,13 @@
     resolvedOptions(this: unknown): object {
       // ECMA-402 §17.3.2 steps 1–6: fresh result and categories in table order.
       // https://tc39.es/ecma402/#sec-intl.pluralrules.prototype.resolvedoptions
-      return nativeResolvedOptions(slot(this), buildPluralResolved)
+      const handle = slot(this)
+      let make = resolvedCache.get(handle)
+      if (make === undefined) {
+        make = nativeResolvedOptions(handle, buildPluralResolvedFactory)
+        resolvedCache.set(handle, make)
+      }
+      return make()
     },
   }
   const names: (keyof typeof members)[] = [

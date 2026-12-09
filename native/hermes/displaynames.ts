@@ -11,6 +11,14 @@
     fallback: number,
     languageDisplay: number
   ) => object | number
+  nativeCreateFull: (
+    requested: string[] | string | undefined,
+    lookup: boolean,
+    style: number,
+    type: number,
+    fallback: number,
+    languageDisplay: number
+  ) => object | number
   nativeOf: (handle: object, code: string) => string | undefined | number
   nativeResolvedOptions: (
     handle: object,
@@ -20,16 +28,15 @@
       kind: number,
       fallback: number,
       langDisplay: number
-    ) => object
-  ) => object
+    ) => () => object
+  ) => () => object
 }) {
   'use strict'
   const {
     nativeLoad,
     nativeInfo,
     nativeSupported,
-    nativeCapture,
-    nativeCreate,
+    nativeCreateFull,
     nativeOf,
     nativeResolvedOptions,
   } = native
@@ -45,8 +52,31 @@
   // ECMA-402 §12.4: the native handle owns the instance's locale and options.
   // https://tc39.es/ecma402/#sec-properties-of-intl-displaynames-instances
   const slots = new WeakMap<object, object>()
-  const getSlot = WeakMap.prototype.get
-  const setSlot = WeakMap.prototype.set
+  const wmGet = WeakMap.prototype.get
+  const wmSet = WeakMap.prototype.set
+  define(slots, 'get', {value: wmGet})
+  define(slots, 'set', {value: wmSet})
+  const resolvedCache = new WeakMap<object, () => object>()
+  define(resolvedCache, 'get', {value: wmGet})
+  define(resolvedCache, 'set', {value: wmSet})
+  let canonicalCache: Record<string, string> = create(null)
+  let canonicalCacheSize = 0
+  let fullHandleCache: Record<string, object> = create(null)
+  let fullHandleCacheSize = 0
+  let fastInitDepth = 0
+  const deferredLoads: string[] = []
+  function invalidateCaches(): void {
+    fullHandleCache = create(null)
+    fullHandleCacheSize = 0
+  }
+  function flushDeferredLoads(): void {
+    while (deferredLoads.length > 0) {
+      const pack = deferredLoads.shift()!
+      const status = nativeLoad(pack)
+      if (status !== 0) decoded(status)
+    }
+    invalidateCaches()
+  }
   const root = globalThis as any
   const intl = root.Intl || (root.Intl = {})
   const canonicalize = intl.getCanonicalLocales
@@ -111,8 +141,27 @@
       (typeof value === 'object' || typeof value === 'function')
     )
   }
+  function canonicalizeFast(locales: unknown): string | string[] | undefined {
+    if (locales === undefined) return undefined
+    if (typeof locales === 'string') {
+      const cached = canonicalCache[locales]
+      if (cached !== undefined) return cached
+      const result = apply(canonicalize, intl, [locales]) as string[]
+      const tag = result[0]
+      if (locales.length <= 64) {
+        if (canonicalCacheSize >= 128) {
+          canonicalCache = create(null)
+          canonicalCacheSize = 0
+        }
+        canonicalCache[locales] = tag
+        canonicalCacheSize++
+      }
+      return tag
+    }
+    return apply(canonicalize, intl, [locales]) as string[]
+  }
   function slot(receiver: unknown): object {
-    const handle = apply(getSlot, slots, [receiver])
+    const handle = slots.get(receiver as object)
     if (!handle)
       throw new BadReceiver('Incompatible Intl.DisplayNames receiver')
     return handle
@@ -139,40 +188,92 @@
   // https://tc39.es/ecma402/#sec-Intl.DisplayNames
   class DisplayNames extends null {
     constructor(locales: unknown, optionsInput: unknown) {
-      const requestedPrototype = new.target.prototype
-      const receiver = create(
-        isObject(requestedPrototype) ? requestedPrototype : prototype
-      )
-      const requested = apply(canonicalize, intl, [locales]) as string[]
+      let receiver: object
+      if (new.target === DisplayNames) {
+        receiver = create(prototype)
+      } else {
+        const requestedPrototype = new.target.prototype
+        receiver = create(
+          isObject(requestedPrototype) ? requestedPrototype : prototype
+        )
+      }
+      const requested = canonicalizeFast(locales)
       // ResolveOptions requires options for DisplayNames, after locale-list
       // canonicalization and before reading localeMatcher.
       // https://tc39.es/ecma402/#sec-resolveoptions
       const opts = options(optionsInput, true)
       const matcher = optionIndex(opts, 'localeMatcher', matcherChoices, 1)
-      const snapshot = nativeCapture(requested, matcher === 0)
-      if (typeof snapshot === 'number') return decoded(snapshot)
-      // Steps 6–16: validate style, required type, fallback, then
-      // languageDisplay even for non-language types. Rust selects the fields.
-      const style = optionIndex(opts, 'style', styleChoices, 0)
-      const type = optionIndex(opts, 'type', typeChoices, -1)
-      if (type === -1) throw new BadReceiver('Intl.DisplayNames requires type')
-      const fallback = optionIndex(opts, 'fallback', fallbackChoices, 0)
-      const languageDisplay = optionIndex(
-        opts,
-        'languageDisplay',
-        languageDisplayChoices,
-        0
-      )
-      const handle = nativeCreate(
-        snapshot,
-        style,
-        type,
-        fallback,
-        languageDisplay
-      )
-      if (typeof handle === 'number') decoded(handle)
-      apply(setSlot, slots, [receiver, handle])
-      return receiver
+      const lookup = matcher === 0
+      fastInitDepth++
+      try {
+        // Steps 6–16: validate style, required type, fallback, then
+        // languageDisplay even for non-language types. Rust selects the fields.
+        const style = optionIndex(opts, 'style', styleChoices, 0)
+        const type = optionIndex(opts, 'type', typeChoices, -1)
+        if (type === -1)
+          throw new BadReceiver('Intl.DisplayNames requires type')
+        const fallback = optionIndex(opts, 'fallback', fallbackChoices, 0)
+        const languageDisplay = optionIndex(
+          opts,
+          'languageDisplay',
+          languageDisplayChoices,
+          0
+        )
+        if (requested === undefined || typeof requested === 'string') {
+          const cacheKey =
+            (requested ?? '\x01') +
+            '\x00' +
+            (lookup ? '1' : '0') +
+            '\x00' +
+            style +
+            '\x00' +
+            type +
+            '\x00' +
+            fallback +
+            '\x00' +
+            languageDisplay
+          const cached = fullHandleCache[cacheKey]
+          if (cached !== undefined) {
+            slots.set(receiver, cached)
+            return receiver
+          }
+          const handle = nativeCreateFull(
+            requested,
+            lookup,
+            style,
+            type,
+            fallback,
+            languageDisplay
+          )
+          if (typeof handle === 'number') decoded(handle)
+          if (cacheKey.length <= 128) {
+            if (fullHandleCacheSize >= 64) {
+              fullHandleCache = create(null)
+              fullHandleCacheSize = 0
+            }
+            fullHandleCache[cacheKey] = handle as object
+            fullHandleCacheSize++
+          }
+          slots.set(receiver, handle as object)
+          return receiver
+        }
+        const handle = nativeCreateFull(
+          requested,
+          lookup,
+          style,
+          type,
+          fallback,
+          languageDisplay
+        )
+        if (typeof handle === 'number') decoded(handle)
+        slots.set(receiver, handle as object)
+        return receiver
+      } finally {
+        fastInitDepth--
+        if (fastInitDepth === 0 && deferredLoads.length > 0) {
+          flushDeferredLoads()
+        }
+      }
     }
     static supportedLocalesOf(
       locales: unknown,
@@ -218,8 +319,13 @@
       for (let index = 0; index < packs.length; index++) {
         if (typeof packs[index] !== 'string')
           throw new BadReceiver('Expected display-name locale JSON string')
+        if (fastInitDepth > 0) {
+          deferredLoads.push(packs[index] as string)
+          continue
+        }
         const status = nativeLoad(packs[index] as string)
         if (status !== 0) decoded(status)
+        invalidateCaches()
       }
     }
     static getDefaultLocale(): string {
@@ -244,28 +350,32 @@
   ] as const
   const resolvedFallbacks = ['code', 'none'] as const
   const resolvedLangDisplays = ['dialect', 'standard'] as const
-  function buildDisplayResolved(
+  function buildDisplayResolvedFactory(
     locale: string,
     style: number,
     kind: number,
     fallback: number,
     langDisplay: number
-  ): object {
+  ): () => object {
+    const resolvedStyle = resolvedStyles[style]
+    const resolvedFallback = resolvedFallbacks[fallback]
     if (kind === 0) {
-      return {
+      const resolvedLangDisplay = resolvedLangDisplays[langDisplay]
+      return () => ({
         locale,
-        style: resolvedStyles[style],
+        style: resolvedStyle,
         type: 'language',
-        fallback: resolvedFallbacks[fallback],
-        languageDisplay: resolvedLangDisplays[langDisplay],
-      }
+        fallback: resolvedFallback,
+        languageDisplay: resolvedLangDisplay,
+      })
     }
-    return {
+    const resolvedType = resolvedTypes[kind]
+    return () => ({
       locale,
-      style: resolvedStyles[style],
-      type: resolvedTypes[kind],
-      fallback: resolvedFallbacks[fallback],
-    }
+      style: resolvedStyle,
+      type: resolvedType,
+      fallback: resolvedFallback,
+    })
   }
   const members = {
     of(this: unknown, code: unknown): string | undefined {
@@ -281,7 +391,13 @@
     resolvedOptions(this: unknown): object {
       // ECMA-402 §12.3.2 steps 2–5: fresh result, own properties in table order.
       // https://tc39.es/ecma402/#sec-Intl.DisplayNames.prototype.resolvedOptions
-      return nativeResolvedOptions(slot(this), buildDisplayResolved)
+      const handle = slot(this)
+      let make = resolvedCache.get(handle)
+      if (make === undefined) {
+        make = nativeResolvedOptions(handle, buildDisplayResolvedFactory)
+        resolvedCache.set(handle, make)
+      }
+      return make()
     },
   }
   const names: (keyof typeof members)[] = ['of', 'resolvedOptions']

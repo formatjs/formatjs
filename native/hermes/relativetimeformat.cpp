@@ -80,6 +80,14 @@ jsi::Value decodePackedParts(jsi::Runtime &rt, const jsi::Function &buildParts, 
 
 template <typename Fn>
 int32_t withLocaleSlices(jsi::Runtime &rt, const jsi::Value &arg, Fn &&fn) {
+  if (arg.isUndefined()) {
+    return fn(nullptr, 0);
+  }
+  if (arg.isString()) {
+    auto tag = arg.asString(rt).utf8(rt);
+    FormatjsRelativeLocaleSlice slice{bytesOf(tag), tag.size()};
+    return fn(&slice, 1);
+  }
   auto list = arg.asObject(rt).asArray(rt);
   const size_t length = list.size(rt);
   if (length == 0) {
@@ -147,12 +155,44 @@ void installRelativeTimeFormat(jsi::Runtime &runtime, jsi::Object &extensions) {
       });
   hermes_bridge::bind(runtime, bridge, "nativeCreateDefault", "relativeCreateDefault", 1,
       [registry](jsi::Runtime &rt, const jsi::Value &, const jsi::Value *args, size_t count) -> jsi::Value {
-        if (count != 1 || !args[0].isObject())
+        if (count != 1 || (!args[0].isUndefined() && !args[0].isString() && !args[0].isObject()))
           throw jsi::JSError(rt, "Expected RelativeTimeFormat requested locales");
         FormatjsRelativeHandle *handle = nullptr;
         auto code = withLocaleSlices(rt, args[0], [&](const FormatjsRelativeLocaleSlice *slices, size_t len) {
           return formatjs_relative_create_default_typed(registry->get(), slices, len, &handle);
         });
+        return hermes_bridge::created<RelativeRecord>(rt, code, handle, 2, "Rust RelativeTimeFormat construction failed");
+      });
+  hermes_bridge::bind(runtime, bridge, "nativeCreateFull", "relativeCreateFull", 5,
+      [registry](jsi::Runtime &rt, const jsi::Value &, const jsi::Value *args, size_t count) -> jsi::Value {
+        if (count != 5
+            || (!args[0].isUndefined() && !args[0].isString() && !args[0].isObject())
+            || !args[1].isBool()
+            || (!args[2].isUndefined() && !args[2].isString())
+            || !args[3].isNumber()
+            || !args[4].isNumber())
+          throw jsi::JSError(rt, "Expected RelativeTimeFormat locales, lookup, numberingSystem, style and numeric");
+        const bool lookup = args[1].getBool();
+        std::string nu;
+        const uint8_t *nuPtr = nullptr;
+        size_t nuLen = 0;
+        if (args[2].isString()) {
+          nu = args[2].asString(rt).utf8(rt);
+          nuPtr = bytesOf(nu);
+          nuLen = nu.size();
+        }
+        FormatjsRelativeResolution *res = nullptr;
+        auto code = withLocaleSlices(rt, args[0], [&](const FormatjsRelativeLocaleSlice *slices, size_t len) {
+          return formatjs_relative_resolve_snapshot_typed(registry->get(), slices, len, lookup, nuPtr, nuLen, &res);
+        });
+        if (code != 0) {
+          if (res != nullptr) formatjs_relative_snapshot_destroy(res);
+          return hermes_bridge::status(rt, code, 2, "Rust RelativeTimeFormat resolution failed");
+        }
+        FormatjsRelativeHandle *handle = nullptr;
+        code = formatjs_relative_create_from_snapshot_typed(
+            res, static_cast<uint8_t>(args[3].asNumber()), static_cast<uint8_t>(args[4].asNumber()), &handle);
+        formatjs_relative_snapshot_destroy(res);
         return hermes_bridge::created<RelativeRecord>(rt, code, handle, 2, "Rust RelativeTimeFormat construction failed");
       });
   hermes_bridge::bind(runtime, bridge, "nativeResolve", "relativeResolve", 3,
