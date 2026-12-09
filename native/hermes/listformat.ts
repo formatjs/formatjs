@@ -50,39 +50,42 @@
     nativePartsSmall,
     nativeResolvedOptions,
   } = native
+  const {
+    wm,
+    isObj,
+    prop: property,
+    opts: toOpts,
+    opt,
+    canon,
+    supFlags,
+    matchers,
+    styles,
+  } = __intl
   const apply = Reflect.apply
   const join = Array.prototype.join
   const create = Object.create
   const define = Object.defineProperty
   const setPrototypeOf = Object.setPrototypeOf
-  const object = Object
   const objectPrototype = Object.prototype
   const parse = JSON.parse
   const BadReceiver = TypeError
   const BadOption = RangeError
+  const errOpt = 'Invalid Intl.ListFormat option: '
   // ECMA-402 §14.4: the native handle owns the instance's locale and patterns.
   // https://tc39.es/ecma402/#sec-properties-of-intl-listformat-instances
-  const slots = new WeakMap<object, object>()
-  const wmGet = WeakMap.prototype.get
-  const wmSet = WeakMap.prototype.set
-  define(slots, 'get', {value: wmGet})
-  define(slots, 'set', {value: wmSet})
-  const resolvedCache = new WeakMap<object, () => object>()
-  define(resolvedCache, 'get', {value: wmGet})
-  define(resolvedCache, 'set', {value: wmSet})
-  let canonicalCache: Record<string, string> = create(null)
-  let canonicalCacheSize = 0
+  const slots = wm<object>()
+  const resolvedCache = wm<() => object>()
   let defaultHandleCache: Record<string, object> = create(null)
   let defaultHandleCacheSize = 0
-  let fullHandleCache: Record<string, object> = create(null)
-  let fullHandleCacheSize = 0
+  let fullHandleCache: Record<string, object[]> = create(null)
+  let fullHandleCacheLocs = 0
   let fastInitDepth = 0
   const deferredLoads: string[] = []
   function invalidateCaches(): void {
     defaultHandleCache = create(null)
     defaultHandleCacheSize = 0
     fullHandleCache = create(null)
-    fullHandleCacheSize = 0
+    fullHandleCacheLocs = 0
   }
   function flushDeferredLoads(): void {
     while (deferredLoads.length > 0) {
@@ -96,9 +99,7 @@
   // Private handle metadata avoids another set of weak keys during collection.
   const planKey = Symbol()
   type Handle = {[planKey]?: JoinPlan | null | false}
-  const matchers = ['lookup', 'best fit'] as const
   const types = ['conjunction', 'disjunction', 'unit'] as const
-  const styles = ['long', 'short', 'narrow'] as const
   const root = globalThis as any
   const intl = root.Intl || (root.Intl = {})
   const canonicalize = intl.getCanonicalLocales
@@ -110,54 +111,6 @@
       throw new BadOption('Invalid Intl.ListFormat options or locale data')
     return parse(value)
   }
-  function options(value: unknown): any {
-    if (value === undefined) return create(null)
-    if (value === null) throw new BadReceiver('options must not be null')
-    return object(value)
-  }
-  function constructorOptions(value: unknown): any {
-    if (value === undefined) return create(null)
-    if (!isObject(value)) throw new BadReceiver('options must be an object')
-    return value
-  }
-  function option(
-    options: any,
-    name: string,
-    choices: readonly string[],
-    fallback: string
-  ): string {
-    const value = options[name]
-    if (value === undefined) return fallback
-    const text = `${value}`
-    for (let index = 0; index < choices.length; index++)
-      if (text === choices[index]) return text
-    throw new BadOption('Invalid Intl.ListFormat option: ' + name)
-  }
-  function isObject(value: unknown): boolean {
-    return (
-      value !== null &&
-      (typeof value === 'object' || typeof value === 'function')
-    )
-  }
-  function canonicalizeFast(locales: unknown): string | string[] | undefined {
-    if (locales === undefined) return undefined
-    if (typeof locales === 'string') {
-      const cached = canonicalCache[locales]
-      if (cached !== undefined) return cached
-      const result = canonicalize(locales) as string[]
-      const tag = result[0]
-      if (locales.length <= 64) {
-        if (canonicalCacheSize >= 128) {
-          canonicalCache = create(null)
-          canonicalCacheSize = 0
-        }
-        canonicalCache[locales] = tag
-        canonicalCacheSize++
-      }
-      return tag
-    }
-    return canonicalize(locales) as string[]
-  }
   function slot(receiver: unknown): object {
     const handle = slots.get(receiver as object)
     if (!handle) throw new BadReceiver('Incompatible Intl.ListFormat receiver')
@@ -167,20 +120,6 @@
     if (typeof handle === 'number') decoded(handle)
     slots.set(receiver, handle as object)
     return receiver
-  }
-  function property(
-    target: object,
-    name: PropertyKey,
-    value: unknown,
-    enumerable = false,
-    writable = true
-  ): void {
-    const descriptor = create(null)
-    descriptor.value = value
-    descriptor.writable = writable
-    descriptor.enumerable = enumerable
-    descriptor.configurable = true
-    define(target, name, descriptor)
   }
   const partsDesc = create(null) as PropertyDescriptor
   partsDesc.writable = true
@@ -372,7 +311,7 @@
       } else {
         const requestedPrototype = new.target.prototype
         receiver = create(
-          isObject(requestedPrototype) ? requestedPrototype : prototype
+          isObj(requestedPrototype) ? requestedPrototype : prototype
         )
       }
       // Missing options have no getters; Rust can negotiate and create together.
@@ -384,7 +323,7 @@
             slots.set(receiver, cached)
             return receiver
           }
-          const requested = canonicalizeFast(locales)
+          const requested = canon(locales, canonicalize, intl)
           const handle = nativeCreateDefault(requested)
           if (typeof handle === 'number') decoded(handle)
           if (cacheKey.length <= 64) {
@@ -398,35 +337,32 @@
           slots.set(receiver, handle as object)
           return receiver
         }
-        const requested = canonicalizeFast(locales)
+        const requested = canon(locales, canonicalize, intl)
         return initialize(receiver, nativeCreateDefault(requested))
       }
-      const requested = canonicalizeFast(locales)
-      const opts = constructorOptions(optionsInput)
-      const matcher = option(opts, 'localeMatcher', matchers, 'best fit')
+      const requested = canon(locales, canonicalize, intl)
+      const opts = toOpts(optionsInput, true)
+      const matcher = opt(opts, 'localeMatcher', matchers, 'best fit', errOpt)
       const lookup = matcher === 'lookup'
       fastInitDepth++
       try {
         // Steps 7–14: get/validate type before reading style; Rust selects templates.
         // https://tc39.es/ecma402/#sec-Intl.ListFormat
-        const type = option(opts, 'type', types, 'conjunction')
-        const style = option(opts, 'style', styles, 'long')
+        const type = opt(opts, 'type', types, 'conjunction', errOpt)
+        const style = opt(opts, 'style', styles, 'long', errOpt)
         const typeCode =
           type === 'conjunction' ? 0 : type === 'disjunction' ? 1 : 2
         const styleCode = style === 'long' ? 0 : style === 'short' ? 1 : 2
         if (requested === undefined || typeof requested === 'string') {
-          const cacheKey =
-            (requested ?? '\x01') +
-            '\x00' +
-            (lookup ? '1' : '0') +
-            '\x00' +
-            typeCode +
-            '\x00' +
-            styleCode
-          const cached = fullHandleCache[cacheKey]
-          if (cached !== undefined) {
-            slots.set(receiver, cached)
-            return receiver
+          const locKey = requested === undefined ? '\x01' : requested
+          const flags = (lookup ? 1 : 0) | (typeCode << 1) | (styleCode << 3)
+          let byFlags = fullHandleCache[locKey]
+          if (byFlags !== undefined) {
+            const cached = byFlags[flags]
+            if (cached !== undefined) {
+              slots.set(receiver, cached)
+              return receiver
+            }
           }
           const handle = nativeCreateFull(
             requested,
@@ -435,13 +371,17 @@
             styleCode
           )
           if (typeof handle === 'number') decoded(handle)
-          if (cacheKey.length <= 128) {
-            if (fullHandleCacheSize >= 64) {
-              fullHandleCache = create(null)
-              fullHandleCacheSize = 0
+          if (locKey.length <= 64) {
+            if (byFlags === undefined) {
+              if (fullHandleCacheLocs >= 32) {
+                fullHandleCache = create(null)
+                fullHandleCacheLocs = 0
+              }
+              byFlags = []
+              fullHandleCache[locKey] = byFlags
+              fullHandleCacheLocs++
             }
-            fullHandleCache[cacheKey] = handle as object
-            fullHandleCacheSize++
+            byFlags[flags] = handle as object
           }
           slots.set(receiver, handle as object)
           return receiver
@@ -462,38 +402,19 @@
       // ECMA-402 §14.2.2 steps 2–3: canonicalize before reading options.
       // https://tc39.es/ecma402/#sec-Intl.ListFormat.supportedLocalesOf
       const requested = canonicalize(locales) as string[]
-      const matcher = option(
-        options(optionsInput),
+      const matcher = opt(
+        toOpts(optionsInput),
         'localeMatcher',
         matchers,
-        'best fit'
+        'best fit',
+        errOpt
       )
-      const len = requested.length
-      if (len === 0) return []
-      const flags = nativeSupported(requested, matcher === 'lookup')
-      if (typeof flags === 'number') {
-        if (flags < 0) decoded(-flags)
-        if (flags === 0) return []
-        if (flags === 1) return [requested[0]]
-        if (flags === 2) return [requested[1]]
-        if (flags === 3) return [requested[0], requested[1]]
-        const result: string[] = []
-        let outLen = 0
-        for (let i = 0; i < len; i++) {
-          if (flags & (1 << i)) {
-            property(result, outLen++, requested[i], true)
-          }
-        }
-        return result
-      }
-      const result: string[] = []
-      let outLen = 0
-      for (let i = 0; i < len; i++) {
-        if (flags.charCodeAt(i) === 49) {
-          property(result, outLen++, requested[i], true)
-        }
-      }
-      return result
+      if (requested.length === 0) return []
+      return supFlags(
+        requested,
+        nativeSupported(requested, matcher === 'lookup'),
+        decoded
+      )
     }
     static __addLocaleData(...packs: unknown[]): void {
       for (let index = 0; index < packs.length; index++) {

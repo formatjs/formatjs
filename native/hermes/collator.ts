@@ -40,13 +40,23 @@
   const define = Object.defineProperty
   const getOwnPropertyDescriptor = Object.getOwnPropertyDescriptor
   const getPrototypeOf = Object.getPrototypeOf
-  const object = Object
   const objectPrototype = Object.prototype
-  const charCodeAt = Function.prototype.call.bind(String.prototype.charCodeAt)
+  const {
+    wm,
+    prop: property,
+    opts: toOpts,
+    opt,
+    optUndef,
+    canon,
+    uType,
+    matchers,
+  } = __intl
   const BadReceiver = TypeError
   const BadOption = RangeError
-  const getSlot = WeakMap.prototype.get
-  const setSlot = WeakMap.prototype.set
+  const errOpt = 'Invalid Intl.Collator option: '
+  const usages = ['sort', 'search'] as const
+  const caseFirsts = ['upper', 'lower', 'false'] as const
+  const sensitivities = ['base', 'accent', 'case', 'variant'] as const
   // ECMA-402 §10.4: native collation state and the cached [[BoundCompare]].
   // https://tc39.es/ecma402/#sec-properties-of-intl-collator-instances
   interface State {
@@ -54,25 +64,8 @@
     bound: ((x: unknown, y: unknown) => number) | undefined
     resolved: (() => object) | undefined
   }
-  const slots = new WeakMap<object, State>()
-  const slotGetDesc = create(null)
-  slotGetDesc.value = getSlot
-  slotGetDesc.writable = false
-  slotGetDesc.enumerable = false
-  slotGetDesc.configurable = false
-  define(slots, 'get', slotGetDesc)
-  const slotSetDesc = create(null)
-  slotSetDesc.value = setSlot
-  slotSetDesc.writable = false
-  slotSetDesc.enumerable = false
-  slotSetDesc.configurable = false
-  define(slots, 'set', slotSetDesc)
-  const resolvedCache = new WeakMap<object, () => object>()
-  define(resolvedCache, 'get', slotGetDesc)
-  define(resolvedCache, 'set', slotSetDesc)
-  const CANONICAL_CACHE_LIMIT = 128
-  let canonicalCache: Record<string, string> = create(null)
-  let canonicalCacheSize = 0
+  const slots = wm<State>()
+  const resolvedCache = wm<() => object>()
   const HANDLE_CACHE_LIMIT = 64
   let defaultHandleCache: Record<string, object> = create(null)
   let defaultHandleCacheSize = 0
@@ -102,45 +95,10 @@
       caseFirst,
     })
   }
-  function property(
-    target: object,
-    key: PropertyKey,
-    value: unknown,
-    enumerable = false,
-    writable = true
-  ): void {
-    const descriptor = create(null)
-    descriptor.value = value
-    descriptor.enumerable = enumerable
-    descriptor.writable = writable
-    descriptor.configurable = true
-    define(target, key, descriptor)
-  }
   function state(receiver: unknown): State {
     const value = slots.get(receiver as object)
     if (!value) throw new BadReceiver('Incompatible Intl.Collator receiver')
     return value
-  }
-  function canonicalizeFast(locales: unknown): string | string[] | undefined {
-    if (locales === undefined) return undefined
-    if (typeof locales === 'string') {
-      const cached = canonicalCache[locales]
-      if (cached !== undefined) return cached
-      const list = apply(canonicalize, intl, [locales]) as string[]
-      if (list.length === 1) {
-        const tag = list[0]
-        if (canonicalCacheSize >= CANONICAL_CACHE_LIMIT) {
-          canonicalCache = create(null)
-          canonicalCacheSize = 0
-        }
-        canonicalCache[locales] = tag
-        canonicalCacheSize++
-        return tag
-      }
-      return list
-    }
-    const list = apply(canonicalize, intl, [locales]) as string[]
-    return list.length === 1 ? list[0] : list
   }
   function defaultHandleSet(key: string, handle: object): void {
     if (defaultHandleCacheSize >= HANDLE_CACHE_LIMIT) {
@@ -158,60 +116,17 @@
     fullHandleCache[key] = handle
     fullHandleCacheSize++
   }
-  function options(value: unknown): any {
-    if (value === undefined) return create(null)
-    if (value === null) throw new BadReceiver('options must not be null')
-    return object(value)
-  }
-  function option(
-    opts: any,
-    key: string,
-    choices: string[] | undefined,
-    fallback: string | undefined
-  ): string | undefined {
-    const value = opts[key]
-    if (value === undefined) return fallback
-    const text = `${value}`
-    if (choices === undefined) return text
-    for (let index = 0; index < choices.length; index++)
-      if (text === choices[index]) return text
-    throw new BadOption('Invalid Intl.Collator option: ' + key)
-  }
   function booleanCode(opts: any, key: string): number {
     const value = opts[key]
     if (value === undefined) return 0
     return value ? 2 : 1
-  }
-  function unicodeType(text: string): boolean {
-    // ResolveOptions rejects malformed co immediately, before kn/kf getters.
-    // ASCII type subtags contain 3–8 letters/digits, separated by hyphens.
-    // https://tc39.es/ecma402/#sec-resolveoptions
-    let length = 0
-    for (let index = 0; index < text.length; index++) {
-      const code = charCodeAt(text, index) as number
-      if (code === 45) {
-        if (length < 3 || length > 8) return false
-        length = 0
-      } else {
-        if (
-          !(
-            (code >= 48 && code <= 57) ||
-            (code >= 65 && code <= 90) ||
-            (code >= 97 && code <= 122)
-          )
-        )
-          return false
-        length++
-      }
-    }
-    return length >= 3 && length <= 8
   }
   function initialize(
     receiver: object,
     locales: unknown,
     optionsInput: unknown
   ): object {
-    const localeArg = canonicalizeFast(locales)
+    const localeArg = canon(locales, canonicalize, intl)
     if (optionsInput === undefined) {
       let handle: object
       if (localeArg === undefined || typeof localeArg === 'string') {
@@ -244,33 +159,24 @@
       slots.set(receiver, {handle, bound: undefined, resolved: undefined})
       return receiver
     }
-    const opts = options(optionsInput)
-    const usage = option(opts, 'usage', ['sort', 'search'], 'sort')
-    const localeMatcher = option(
+    const opts = toOpts(optionsInput)
+    const usage = opt(opts, 'usage', usages, 'sort', errOpt)
+    const localeMatcher = opt(
       opts,
       'localeMatcher',
-      ['lookup', 'best fit'],
-      'best fit'
+      matchers,
+      'best fit',
+      errOpt
     )
     // ResolveOptions descriptor order: co, kn, kf. Boolean conversion never
     // invokes user coercion hooks; string conversion uses hint string.
     // https://tc39.es/ecma402/#sec-intl-collator-internal-slots
-    const collation = option(opts, 'collation', undefined, undefined)
-    if (collation !== undefined && !unicodeType(collation))
+    const collation = optUndef(opts, 'collation', undefined, errOpt)
+    if (collation !== undefined && !uType(collation))
       throw new BadOption('Invalid Intl.Collator collation')
     const numeric = booleanCode(opts, 'numeric')
-    const caseFirst = option(
-      opts,
-      'caseFirst',
-      ['upper', 'lower', 'false'],
-      undefined
-    )
-    const sensitivity = option(
-      opts,
-      'sensitivity',
-      ['base', 'accent', 'case', 'variant'],
-      undefined
-    )
+    const caseFirst = optUndef(opts, 'caseFirst', caseFirsts, errOpt)
+    const sensitivity = optUndef(opts, 'sensitivity', sensitivities, errOpt)
     const ignorePunctuation = booleanCode(opts, 'ignorePunctuation')
     const usageCode = usage === 'search' ? 1 : 0
     const matcherCode = localeMatcher === 'lookup' ? 1 : 0
@@ -377,11 +283,12 @@
       const matcher =
         optionsInput === undefined
           ? 'best fit'
-          : option(
-              options(optionsInput),
+          : opt(
+              toOpts(optionsInput),
               'localeMatcher',
-              ['lookup', 'best fit'],
-              'best fit'
+              matchers,
+              'best fit',
+              errOpt
             )
       const result = nativeSupportedTyped(
         requested,

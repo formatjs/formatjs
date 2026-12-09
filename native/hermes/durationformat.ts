@@ -37,8 +37,8 @@
       unitStylesBits: number,
       unitDisplaysBits: number,
       fractionalDigits: number
-    ) => object
-  ) => object | number
+    ) => () => object
+  ) => (() => object) | number
   nativeFormatUtf8: (
     handle: object,
     v0: number,
@@ -81,26 +81,56 @@
     nativeFormatUtf8,
     nativeFormatParts,
   } = native
-  const apply = Reflect.apply,
-    create = Object.create,
-    define = Object.defineProperty
-  const object = Object,
-    objectPrototype = Object.prototype,
-    setPrototype = Object.setPrototypeOf
-  const parse = JSON.parse,
-    charCodeAt = String.prototype.charCodeAt
-  const getSlot = WeakMap.prototype.get,
-    setSlot = WeakMap.prototype.set
+  const {
+    wm,
+    isObj,
+    prop,
+    opts: toOpts,
+    optIdx,
+    optIdxVal,
+    canon,
+    uType,
+    matchers,
+  } = __intl
+  const apply = Reflect.apply
+  const create = Object.create
+  const define = Object.defineProperty
+  const objectPrototype = Object.prototype
+  const setPrototype = Object.setPrototypeOf
+  const parse = JSON.parse
   const getDescriptor = Object.getOwnPropertyDescriptor
   const integer = Number.isInteger
-  const SetConstructor = Set,
-    setAdd = Set.prototype.add
-  const BadReceiver = TypeError,
-    BadOption = RangeError,
-    BadData = Error
+  const SetConstructor = Set
+  const setAdd = Set.prototype.add
+  const BadReceiver = TypeError
+  const BadOption = RangeError
+  const BadData = Error
+  const errOpt = 'Invalid Intl.DurationFormat option: '
   // ECMA-402 §13.4 Instance slots live in the native handle.
   // https://tc39.es/ecma402/#sec-properties-of-intl-durationformat-instances
-  const slots = new WeakMap<object, object>()
+  const slots = wm<object>()
+  const resolvedCache = wm<() => object>()
+  let simpleHandleCache: Record<string, object[]> = create(null)
+  let simpleHandleLocs = 0
+  let fullHandleCache: Record<string, object> = create(null)
+  let fullHandleSize = 0
+  let hasData = false
+  let fastInitDepth = 0
+  const deferredLoads: [number, string][] = []
+  function invalidateCaches(): void {
+    simpleHandleCache = create(null)
+    simpleHandleLocs = 0
+    fullHandleCache = create(null)
+    fullHandleSize = 0
+  }
+  function flushDeferredLoads(): void {
+    while (deferredLoads.length > 0) {
+      const item = deferredLoads.shift()!
+      if (item[0] === 2) check(nativeUnits(item[1]))
+      else check(nativeLoad(item[0], item[1]))
+    }
+    invalidateCaches()
+  }
   const root = globalThis as any
   const intl = root.Intl || (root.Intl = {})
   const canonicalize = intl.getCanonicalLocales
@@ -132,10 +162,15 @@
     'microsecondsDisplay',
     'nanosecondsDisplay',
   ]
-  const readOrder = [3, 4, 8, 7, 5, 1, 9, 6, 2, 0]
-  const styleNames = ['long', 'short', 'narrow', 'digital']
-  const unitStyleNames = ['long', 'short', 'narrow', 'numeric', '2-digit']
-  const displayNames = ['always', 'auto']
+  const styleNames = ['long', 'short', 'narrow', 'digital'] as const
+  const unitStyleNames = [
+    'long',
+    'short',
+    'narrow',
+    'numeric',
+    '2-digit',
+  ] as const
+  const displayNames = ['always', 'auto'] as const
   const partTypeNames = [
     'literal',
     'integer',
@@ -206,14 +241,15 @@
     if (typeof value === 'number') check(value)
     return value as object
   }
-  function makeResolved(
+  function buildResolvedFactory(
     locale: string,
     numberingSystem: string,
     style: number,
     unitStylesBits: number,
     unitDisplaysBits: number,
     fractionalDigits: number
-  ): object {
+  ): () => object {
+    const resolvedStyle = styleNames[style]
     const years = unitStyleNames[unitStylesBits & 7]
     const months = unitStyleNames[(unitStylesBits >>> 3) & 7]
     const weeks = unitStyleNames[(unitStylesBits >>> 6) & 7]
@@ -234,124 +270,73 @@
     const millisecondsDisplay = displayNames[(unitDisplaysBits >>> 7) & 1]
     const microsecondsDisplay = displayNames[(unitDisplaysBits >>> 8) & 1]
     const nanosecondsDisplay = displayNames[(unitDisplaysBits >>> 9) & 1]
-    return fractionalDigits < 0
-      ? {
-          locale,
-          numberingSystem,
-          style: styleNames[style],
-          years,
-          yearsDisplay,
-          months,
-          monthsDisplay,
-          weeks,
-          weeksDisplay,
-          days,
-          daysDisplay,
-          hours,
-          hoursDisplay,
-          minutes,
-          minutesDisplay,
-          seconds,
-          secondsDisplay,
-          milliseconds,
-          millisecondsDisplay,
-          microseconds,
-          microsecondsDisplay,
-          nanoseconds,
-          nanosecondsDisplay,
-        }
-      : {
-          locale,
-          numberingSystem,
-          style: styleNames[style],
-          years,
-          yearsDisplay,
-          months,
-          monthsDisplay,
-          weeks,
-          weeksDisplay,
-          days,
-          daysDisplay,
-          hours,
-          hoursDisplay,
-          minutes,
-          minutesDisplay,
-          seconds,
-          secondsDisplay,
-          milliseconds,
-          millisecondsDisplay,
-          microseconds,
-          microsecondsDisplay,
-          nanoseconds,
-          nanosecondsDisplay,
-          fractionalDigits,
-        }
-  }
-  function property(
-    target: object,
-    key: PropertyKey,
-    value: unknown,
-    enumerable = false,
-    writable = true
-  ): void {
-    const descriptor = create(null)
-    descriptor.value = value
-    descriptor.writable = writable
-    descriptor.enumerable = enumerable
-    descriptor.configurable = true
-    define(target, key, descriptor)
-  }
-  // ECMA-402 §§9.2.8 step 3 and 9.2.9 step 1 use different option coercions.
-  // https://tc39.es/ecma402/#sec-resolveoptions
-  // https://tc39.es/ecma402/#sec-filterlocales
-  function options(value: unknown, strict = false): any {
-    if (value === undefined) return create(null)
-    if (
-      value === null ||
-      (strict && typeof value !== 'object' && typeof value !== 'function')
-    )
-      throw new BadReceiver('options must be an object')
-    return object(value)
-  }
-  function option(
-    opts: any,
-    key: string,
-    choices: string[] | undefined
-  ): string | undefined {
-    const value = opts[key]
-    if (value === undefined) return undefined
-    const text = `${value}`
-    if (choices === undefined) return text
-    for (let index = 0; index < choices.length; index++)
-      if (text === choices[index]) return text
-    throw new BadOption('Invalid Intl.DurationFormat option: ' + key)
-  }
-  function unicodeType(text: string): boolean {
-    let length = 0
-    for (let index = 0; index < text.length; index++) {
-      const code = apply(charCodeAt, text, [index]) as number
-      if (code === 45) {
-        if (length < 3 || length > 8) return false
-        length = 0
-      } else {
-        if (
-          !(
-            (code >= 48 && code <= 57) ||
-            (code >= 65 && code <= 90) ||
-            (code >= 97 && code <= 122)
-          )
-        )
-          return false
-        length++
-      }
+    if (fractionalDigits < 0) {
+      return () => ({
+        locale,
+        numberingSystem,
+        style: resolvedStyle,
+        years,
+        yearsDisplay,
+        months,
+        monthsDisplay,
+        weeks,
+        weeksDisplay,
+        days,
+        daysDisplay,
+        hours,
+        hoursDisplay,
+        minutes,
+        minutesDisplay,
+        seconds,
+        secondsDisplay,
+        milliseconds,
+        millisecondsDisplay,
+        microseconds,
+        microsecondsDisplay,
+        nanoseconds,
+        nanosecondsDisplay,
+      })
     }
-    return length >= 3 && length <= 8
+    return () => ({
+      locale,
+      numberingSystem,
+      style: resolvedStyle,
+      years,
+      yearsDisplay,
+      months,
+      monthsDisplay,
+      weeks,
+      weeksDisplay,
+      days,
+      daysDisplay,
+      hours,
+      hoursDisplay,
+      minutes,
+      minutesDisplay,
+      seconds,
+      secondsDisplay,
+      milliseconds,
+      millisecondsDisplay,
+      microseconds,
+      microsecondsDisplay,
+      nanoseconds,
+      nanosecondsDisplay,
+      fractionalDigits,
+    })
   }
   function slot(receiver: unknown): object {
-    const value = apply(getSlot, slots, [receiver])
+    const value = slots.get(receiver as object)
     if (!value)
       throw new BadReceiver('Incompatible Intl.DurationFormat receiver')
     return value
+  }
+  function intField(value: unknown): number {
+    const numeric = +(value as any)
+    // ECMA-402 §13.5.2 rejects non-integral coercion results.
+    // https://tc39.es/ecma402/#sec-tointegerifintegral
+    if (!integer(numeric))
+      throw new BadOption('Duration fields must be finite integers')
+    return numeric
   }
   function format(receiver: unknown, input: any, toParts: boolean): any {
     // ECMA-402 §§13.3.3–13.3.4 steps 2–4 check the receiver before reading fields.
@@ -405,27 +390,57 @@
         }
       }
       if (!branded) {
-        for (let position = 0; position < readOrder.length; position++) {
-          const index = readOrder[position],
-            value = input[fields[index]]
-          if (value !== undefined) {
-            const numeric = +value
-            // ECMA-402 §13.5.2 rejects non-integral coercion results.
-            // https://tc39.es/ecma402/#sec-tointegerifintegral
-            if (!integer(numeric))
-              throw new BadOption('Duration fields must be finite integers')
-            defined |= 1 << index
-            if (index === 0) v0 = numeric
-            else if (index === 1) v1 = numeric
-            else if (index === 2) v2 = numeric
-            else if (index === 3) v3 = numeric
-            else if (index === 4) v4 = numeric
-            else if (index === 5) v5 = numeric
-            else if (index === 6) v6 = numeric
-            else if (index === 7) v7 = numeric
-            else if (index === 8) v8 = numeric
-            else v9 = numeric
-          }
+        // Read in exact ECMA-402 alphabetical order: days, hours, microseconds,
+        // milliseconds, minutes, months, nanoseconds, seconds, weeks, years.
+        let raw = input.days
+        if (raw !== undefined) {
+          v3 = intField(raw)
+          defined |= 8
+        }
+        raw = input.hours
+        if (raw !== undefined) {
+          v4 = intField(raw)
+          defined |= 16
+        }
+        raw = input.microseconds
+        if (raw !== undefined) {
+          v8 = intField(raw)
+          defined |= 256
+        }
+        raw = input.milliseconds
+        if (raw !== undefined) {
+          v7 = intField(raw)
+          defined |= 128
+        }
+        raw = input.minutes
+        if (raw !== undefined) {
+          v5 = intField(raw)
+          defined |= 32
+        }
+        raw = input.months
+        if (raw !== undefined) {
+          v1 = intField(raw)
+          defined |= 2
+        }
+        raw = input.nanoseconds
+        if (raw !== undefined) {
+          v9 = intField(raw)
+          defined |= 512
+        }
+        raw = input.seconds
+        if (raw !== undefined) {
+          v6 = intField(raw)
+          defined |= 64
+        }
+        raw = input.weeks
+        if (raw !== undefined) {
+          v2 = intField(raw)
+          defined |= 4
+        }
+        raw = input.years
+        if (raw !== undefined) {
+          v0 = intField(raw)
+          defined |= 1
         }
       }
     } else if (typeof input === 'string') {
@@ -475,6 +490,20 @@
     }
     return result
   }
+  function cacheSimple(locKey: string, flags: number, model: object): void {
+    if (locKey.length > 64) return
+    let byFlags = simpleHandleCache[locKey]
+    if (byFlags === undefined) {
+      if (simpleHandleLocs >= 32) {
+        simpleHandleCache = create(null)
+        simpleHandleLocs = 0
+      }
+      byFlags = []
+      simpleHandleCache[locKey] = byFlags
+      simpleHandleLocs++
+    }
+    byFlags[flags] = model
+  }
   // ECMA-402 §13.2 Constructor inherits Function.prototype.
   // https://tc39.es/ecma402/#sec-properties-of-intl-durationformat-constructor
   class DurationFormat extends null {
@@ -484,136 +513,324 @@
       locales: unknown = undefined,
       optionsInput: unknown = undefined
     ) {
-      const requestedPrototype = new.target.prototype
-      const receiver = create(
-        requestedPrototype !== null &&
-          (typeof requestedPrototype === 'object' ||
-            typeof requestedPrototype === 'function')
-          ? requestedPrototype
-          : prototype
-      )
+      let receiver: object
+      if (new.target === DurationFormat) {
+        receiver = create(prototype)
+      } else {
+        const requestedPrototype = new.target.prototype
+        receiver = create(
+          isObj(requestedPrototype) ? requestedPrototype : prototype
+        )
+      }
       // ECMA-402 §13.1.1 steps 3–11 resolve locale and numbering before style.
       // https://tc39.es/ecma402/#sec-Intl.DurationFormat
       // ECMA-402 §9.2.8 steps 2–7 canonicalize locales before reading options.
       // https://tc39.es/ecma402/#sec-resolveoptions
-      const requested = apply(canonicalize, intl, [locales]) as string[]
+      const requested = canon(locales, canonicalize, intl)
       if (optionsInput === undefined) {
+        if (requested === undefined || typeof requested === 'string') {
+          const locKey = requested === undefined ? '\x01' : requested
+          const byFlags = simpleHandleCache[locKey]
+          if (byFlags !== undefined) {
+            const cached = byFlags[2]
+            if (cached !== undefined) {
+              slots.set(receiver, cached)
+              return receiver
+            }
+          }
+          const model = handle(
+            nativeCreateTyped(requested, 0, undefined, 1, 0, 0, undefined)
+          )
+          hasData = true
+          cacheSimple(locKey, 2, model)
+          slots.set(receiver, model)
+          return receiver
+        }
         const model = handle(
           nativeCreateTyped(requested, 0, undefined, 1, 0, 0, undefined)
         )
-        apply(setSlot, slots, [receiver, model])
+        hasData = true
+        slots.set(receiver, model)
         return receiver
       }
-      const opts = options(optionsInput, true)
-      const matcher = option(opts, 'localeMatcher', ['lookup', 'best fit'])
-      const system = option(opts, 'numberingSystem', undefined)
-      if (system !== undefined && !unicodeType(system))
-        throw new BadOption('Invalid numberingSystem')
-      const construction = handle(
-        nativeBeginTyped(requested, matcher === 'lookup' ? 1 : 0, system)
-      )
-      // ECMA-402 §13.1.1 steps 12–15 read style, then unit options in table order.
-      // https://tc39.es/ecma402/#sec-Intl.DurationFormat
-      const styleText = option(opts, 'style', styleNames)
-      const baseStyle =
-        styleText === undefined
-          ? 1
-          : styleText === 'long'
+      const opts = toOpts(optionsInput, true)
+      const rawMatcher = opts.localeMatcher
+      const lookup =
+        rawMatcher === undefined
+          ? 0
+          : rawMatcher === 'best fit'
             ? 0
-            : styleText === 'short'
+            : rawMatcher === 'lookup'
               ? 1
-              : styleText === 'narrow'
-                ? 2
-                : 3
-      // ECMA-402 §13.5.6 steps 1 and 5–7 validate style before reading display,
-      // and validate display + preceding style before moving to the next unit.
-      // https://tc39.es/ecma402/#sec-getdurationunitoptions
-      let previous = 0 // 0=none, 1=long, 2=short, 3=narrow, 4=numeric, 5=2-digit, 6=fractional
-      let unitStylesBits = 0
-      let unitDisplaysBits = 0
-      for (let index = 0; index < 10; index++) {
-        const rawStyle = option(opts, fields[index], unitStyleNames)
-        const inputStyle =
-          rawStyle === undefined
-            ? 0
-            : rawStyle === 'long'
-              ? 1
-              : rawStyle === 'short'
-                ? 2
-                : rawStyle === 'narrow'
-                  ? 3
-                  : rawStyle === 'numeric'
-                    ? 4
-                    : 5
-        const isClock = index >= 4 && index <= 6
-        const isSubsecond = index >= 7
-        if (
-          (inputStyle === 4 || inputStyle === 5) &&
-          !isClock &&
-          !(inputStyle === 4 && isSubsecond)
-        )
-          throw new BadOption(
-            'Invalid Intl.DurationFormat option: ' + fields[index]
-          )
-        let displayDefault = 1 // 1=always, 2=auto
-        let resolvedStyle: number
-        if (inputStyle !== 0) {
-          resolvedStyle = inputStyle
-        } else if (baseStyle === 3) {
-          if (!isClock) displayDefault = 2
-          resolvedStyle = isClock || isSubsecond ? 4 : 2
-        } else if (previous === 4 || previous === 5 || previous === 6) {
-          if (index !== 5 && index !== 6) displayDefault = 2
-          resolvedStyle = 4
-        } else {
-          displayDefault = 2
-          resolvedStyle = baseStyle === 0 ? 1 : baseStyle === 2 ? 3 : 2
-        }
-        if (resolvedStyle === 4 && isSubsecond) {
-          resolvedStyle = 6
-          displayDefault = 2
-        }
-        const rawDisplay = option(opts, displayFields[index], displayNames)
-        const inputDisplay =
-          rawDisplay === undefined ? 0 : rawDisplay === 'always' ? 1 : 2
-        const resolvedDisplay =
-          inputDisplay === 0 ? displayDefault : inputDisplay
-        if (
-          (resolvedDisplay === 1 && resolvedStyle === 6) ||
-          (previous === 6 && resolvedStyle !== 6) ||
-          ((previous === 4 || previous === 5) &&
-            resolvedStyle !== 4 &&
-            resolvedStyle !== 5 &&
-            resolvedStyle !== 6)
-        )
-          throw new BadOption(
-            'Invalid Intl.DurationFormat option: ' + displayFields[index]
-          )
-        if (
-          (index === 5 || index === 6) &&
-          (previous === 4 || previous === 5)
-        ) {
-          resolvedStyle = 5
-        }
-        if (index >= 4 && index <= 8) previous = resolvedStyle
-        unitStylesBits |= inputStyle << (index * 3)
-        unitDisplaysBits |= inputDisplay << (index * 2)
+              : optIdxVal(rawMatcher, 'localeMatcher', matchers, errOpt) === 0
+                ? 1
+                : 0
+      const rawSystem = opts.numberingSystem
+      let system: string | undefined
+      if (rawSystem !== undefined) {
+        system = `${rawSystem}`
+        if (!uType(system)) throw new BadOption('Invalid numberingSystem')
       }
-      // ECMA-402 §13.1.1 steps 16–17 read fractionalDigits last.
-      // https://tc39.es/ecma402/#sec-Intl.DurationFormat
-      const rawDigits = opts.fractionalDigits
-      const digits = rawDigits === undefined ? undefined : +rawDigits
-      const model = handle(
-        nativeFinishTyped(
-          construction,
-          baseStyle,
-          unitStylesBits >>> 0,
-          unitDisplaysBits >>> 0,
-          digits
+      let construction: object | undefined
+      if (!hasData) {
+        construction = handle(nativeBeginTyped(requested, lookup, system))
+      }
+      fastInitDepth++
+      try {
+        // ECMA-402 §13.1.1 steps 12–15 read style, then unit options in table order.
+        // https://tc39.es/ecma402/#sec-Intl.DurationFormat
+        const rawStyle = opts.style
+        const baseStyle =
+          rawStyle === undefined
+            ? 1
+            : rawStyle === 'short'
+              ? 1
+              : rawStyle === 'long'
+                ? 0
+                : rawStyle === 'narrow'
+                  ? 2
+                  : rawStyle === 'digital'
+                    ? 3
+                    : optIdxVal(rawStyle, 'style', styleNames, errOpt)
+        // ECMA-402 §13.5.6 steps 1 and 5–7 validate style before reading display,
+        // and validate display + preceding style before moving to the next unit.
+        // https://tc39.es/ecma402/#sec-getdurationunitoptions
+        let unitStylesBits = 0
+        let unitDisplaysBits = 0
+        let firstVal: unknown
+        let stop = 20
+        if ((firstVal = opts.years) !== undefined) stop = 0
+        else if ((firstVal = opts.yearsDisplay) !== undefined) stop = 1
+        else if ((firstVal = opts.months) !== undefined) stop = 2
+        else if ((firstVal = opts.monthsDisplay) !== undefined) stop = 3
+        else if ((firstVal = opts.weeks) !== undefined) stop = 4
+        else if ((firstVal = opts.weeksDisplay) !== undefined) stop = 5
+        else if ((firstVal = opts.days) !== undefined) stop = 6
+        else if ((firstVal = opts.daysDisplay) !== undefined) stop = 7
+        else if ((firstVal = opts.hours) !== undefined) stop = 8
+        else if ((firstVal = opts.hoursDisplay) !== undefined) stop = 9
+        else if ((firstVal = opts.minutes) !== undefined) stop = 10
+        else if ((firstVal = opts.minutesDisplay) !== undefined) stop = 11
+        else if ((firstVal = opts.seconds) !== undefined) stop = 12
+        else if ((firstVal = opts.secondsDisplay) !== undefined) stop = 13
+        else if ((firstVal = opts.milliseconds) !== undefined) stop = 14
+        else if ((firstVal = opts.millisecondsDisplay) !== undefined) stop = 15
+        else if ((firstVal = opts.microseconds) !== undefined) stop = 16
+        else if ((firstVal = opts.microsecondsDisplay) !== undefined) stop = 17
+        else if ((firstVal = opts.nanoseconds) !== undefined) stop = 18
+        else if ((firstVal = opts.nanosecondsDisplay) !== undefined) stop = 19
+        if (stop < 20) {
+          let previous = 0 // 0=none, 1=long, 2=short, 3=narrow, 4=numeric, 5=2-digit, 6=fractional
+          for (let index = 0; index < 10; index++) {
+            const sPos = index << 1
+            const rawUnitStyle =
+              sPos < stop
+                ? undefined
+                : sPos === stop
+                  ? firstVal
+                  : opts[fields[index]]
+            const inputStyle =
+              rawUnitStyle === undefined
+                ? 0
+                : optIdxVal(
+                    rawUnitStyle,
+                    fields[index],
+                    unitStyleNames,
+                    errOpt
+                  ) + 1
+            const isClock = index >= 4 && index <= 6
+            const isSubsecond = index >= 7
+            if (
+              (inputStyle === 4 || inputStyle === 5) &&
+              !isClock &&
+              !(inputStyle === 4 && isSubsecond)
+            )
+              throw new BadOption(errOpt + fields[index])
+            let displayDefault = 1 // 1=always, 2=auto
+            let resolvedStyle: number
+            if (inputStyle !== 0) {
+              resolvedStyle = inputStyle
+            } else if (baseStyle === 3) {
+              if (!isClock) displayDefault = 2
+              resolvedStyle = isClock || isSubsecond ? 4 : 2
+            } else if (previous === 4 || previous === 5 || previous === 6) {
+              if (index !== 5 && index !== 6) displayDefault = 2
+              resolvedStyle = 4
+            } else {
+              displayDefault = 2
+              resolvedStyle = baseStyle === 0 ? 1 : baseStyle === 2 ? 3 : 2
+            }
+            if (resolvedStyle === 4 && isSubsecond) {
+              resolvedStyle = 6
+              displayDefault = 2
+            }
+            const dPos = sPos + 1
+            const rawDisplay =
+              dPos < stop
+                ? undefined
+                : dPos === stop
+                  ? firstVal
+                  : opts[displayFields[index]]
+            const inputDisplay =
+              rawDisplay === undefined
+                ? 0
+                : rawDisplay === 'always'
+                  ? 1
+                  : rawDisplay === 'auto'
+                    ? 2
+                    : optIdxVal(
+                        rawDisplay,
+                        displayFields[index],
+                        displayNames,
+                        errOpt
+                      ) + 1
+            const resolvedDisplay =
+              inputDisplay === 0 ? displayDefault : inputDisplay
+            if (
+              (resolvedDisplay === 1 && resolvedStyle === 6) ||
+              (previous === 6 && resolvedStyle !== 6) ||
+              ((previous === 4 || previous === 5) &&
+                resolvedStyle !== 4 &&
+                resolvedStyle !== 5 &&
+                resolvedStyle !== 6)
+            )
+              throw new BadOption(errOpt + displayFields[index])
+            if (
+              (index === 5 || index === 6) &&
+              (previous === 4 || previous === 5)
+            ) {
+              resolvedStyle = 5
+            }
+            if (index >= 4 && index <= 8) previous = resolvedStyle
+            unitStylesBits |= inputStyle << (index * 3)
+            unitDisplaysBits |= inputDisplay << (index * 2)
+          }
+        }
+        // ECMA-402 §13.1.1 steps 16–17 read fractionalDigits last.
+        // https://tc39.es/ecma402/#sec-Intl.DurationFormat
+        const rawDigits = opts.fractionalDigits
+        const digits = rawDigits === undefined ? undefined : +rawDigits
+        const uStyles = unitStylesBits >>> 0
+        const uDisplays = unitDisplaysBits >>> 0
+        if (construction !== undefined) {
+          const model = handle(
+            nativeFinishTyped(
+              construction,
+              baseStyle,
+              uStyles,
+              uDisplays,
+              digits
+            )
+          )
+          hasData = true
+          if (
+            (requested === undefined || typeof requested === 'string') &&
+            system === undefined &&
+            uStyles === 0 &&
+            uDisplays === 0 &&
+            digits === undefined
+          ) {
+            cacheSimple(
+              requested === undefined ? '\x01' : requested,
+              lookup | (baseStyle << 1),
+              model
+            )
+          }
+          slots.set(receiver, model)
+          return receiver
+        }
+        if (requested === undefined || typeof requested === 'string') {
+          const locKey = requested === undefined ? '\x01' : requested
+          if (
+            system === undefined &&
+            uStyles === 0 &&
+            uDisplays === 0 &&
+            digits === undefined
+          ) {
+            const flags = lookup | (baseStyle << 1)
+            const byFlags = simpleHandleCache[locKey]
+            if (byFlags !== undefined) {
+              const cached = byFlags[flags]
+              if (cached !== undefined) {
+                slots.set(receiver, cached)
+                return receiver
+              }
+            }
+            const model = handle(
+              nativeCreateTyped(
+                requested,
+                lookup,
+                undefined,
+                baseStyle,
+                0,
+                0,
+                undefined
+              )
+            )
+            cacheSimple(locKey, flags, model)
+            slots.set(receiver, model)
+            return receiver
+          }
+          const cacheKey =
+            locKey +
+            '\x00' +
+            lookup +
+            '\x00' +
+            (system ?? '') +
+            '\x00' +
+            baseStyle +
+            '\x00' +
+            uStyles +
+            '\x00' +
+            uDisplays +
+            '\x00' +
+            (digits === undefined ? '' : digits)
+          const cached = fullHandleCache[cacheKey]
+          if (cached !== undefined) {
+            slots.set(receiver, cached)
+            return receiver
+          }
+          const model = handle(
+            nativeCreateTyped(
+              requested,
+              lookup,
+              system,
+              baseStyle,
+              uStyles,
+              uDisplays,
+              digits
+            )
+          )
+          if (cacheKey.length <= 128) {
+            if (fullHandleSize >= 64) {
+              fullHandleCache = create(null)
+              fullHandleSize = 0
+            }
+            fullHandleCache[cacheKey] = model
+            fullHandleSize++
+          }
+          slots.set(receiver, model)
+          return receiver
+        }
+        const model = handle(
+          nativeCreateTyped(
+            requested,
+            lookup,
+            system,
+            baseStyle,
+            uStyles,
+            uDisplays,
+            digits
+          )
         )
-      )
-      apply(setSlot, slots, [receiver, model])
-      return receiver
+        slots.set(receiver, model)
+        return receiver
+      } finally {
+        fastInitDepth--
+        if (fastInitDepth === 0 && deferredLoads.length > 0) {
+          flushDeferredLoads()
+        }
+      }
     }
     static supportedLocalesOf(
       locales: unknown,
@@ -622,11 +839,14 @@
       // ECMA-402 §13.2.2 steps 2–3 canonicalize locales before filtering.
       // https://tc39.es/ecma402/#sec-Intl.DurationFormat.supportedLocalesOf
       const requested = apply(canonicalize, intl, [locales]) as string[]
-      const matcher = option(options(optionsInput), 'localeMatcher', [
-        'lookup',
-        'best fit',
-      ])
-      const out = nativeSupportedTyped(requested, matcher === 'lookup' ? 1 : 0)
+      const matcher = optIdx(
+        toOpts(optionsInput),
+        'localeMatcher',
+        matchers,
+        1,
+        errOpt
+      )
+      const out = nativeSupportedTyped(requested, matcher === 0 ? 1 : 0)
       if (typeof out === 'number') check(out)
       return out as string[]
     }
@@ -639,7 +859,12 @@
     static __addNumberFormatUnitData(pack: unknown): void {
       if (typeof pack !== 'string')
         throw new BadReceiver('Expected number unit JSON string')
+      if (fastInitDepth > 0) {
+        deferredLoads.push([2, pack])
+        return
+      }
       check(nativeUnits(pack))
+      invalidateCaches()
     }
     static getDefaultLocale(): string {
       return decoded(nativeInfo()).default
@@ -650,7 +875,12 @@
       const pack = packs[index]
       if (typeof pack !== 'string')
         throw new BadReceiver('Expected native locale JSON string')
+      if (fastInitDepth > 0) {
+        deferredLoads.push([kind, pack])
+        continue
+      }
       check(nativeLoad(kind, pack))
+      invalidateCaches()
     }
   }
   // ECMA-402 §§13.2.1 and 13.3.1: class syntax supplies both prototype links.
@@ -672,9 +902,15 @@
     },
     resolvedOptions(this: unknown): object {
       // ECMA-402 §13.3.2 https://tc39.es/ecma402/#sec-Intl.DurationFormat.prototype.resolvedOptions
-      const out = nativeResolvedTyped(slot(this), makeResolved)
-      if (typeof out === 'number') check(out)
-      return out as object
+      const model = slot(this)
+      let make = resolvedCache.get(model)
+      if (make === undefined) {
+        const out = nativeResolvedTyped(model, buildResolvedFactory)
+        if (typeof out === 'number') check(out)
+        make = out as () => object
+        resolvedCache.set(model, make)
+      }
+      return make()
     },
     getAvailableLocales(): Set<string> {
       const values = decoded(nativeInfo()).available,
@@ -686,16 +922,16 @@
   }
   const names = ['format', 'formatToParts', 'resolvedOptions'] as const
   for (let index = 0; index < names.length; index++)
-    property(prototype, names[index], methods[names[index]])
+    prop(prototype, names[index], methods[names[index]])
   // ECMA-402 §13.3.5 https://tc39.es/ecma402/#sec-Intl.DurationFormat.prototype-%symbol.tostringtag%
-  property(prototype, Symbol.toStringTag, 'Intl.DurationFormat', false, false)
-  property(DurationFormat, 'polyfilled', true)
-  property(DurationFormat, '__addTemporalNamespace', addTemporalNamespace)
+  prop(prototype, Symbol.toStringTag, 'Intl.DurationFormat', false, false)
+  prop(DurationFormat, 'polyfilled', true)
+  prop(DurationFormat, '__addTemporalNamespace', addTemporalNamespace)
   const available = create(null)
   available.get = methods.getAvailableLocales
   available.configurable = true
   define(DurationFormat, 'availableLocales', available)
   // ECMA-402 §8.2.4 exposes %Intl.DurationFormat% on Intl.
   // https://tc39.es/ecma402/#sec-intl.durationformat-intro
-  property(intl, 'DurationFormat', DurationFormat)
+  prop(intl, 'DurationFormat', DurationFormat)
 })
