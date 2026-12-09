@@ -26,8 +26,8 @@ using Registry = std::unique_ptr<FormatjsDateTimeRegistry, decltype(&formatjs_da
 using Records = std::unique_ptr<FormatjsDateTimeRecords, decltype(&formatjs_datetime_records_destroy)>;
 using Ticket = std::unique_ptr<FormatjsDateTimeTicket, decltype(&formatjs_datetime_ticket_destroy)>;
 struct Record final : jsi::HostObject {
-  Record(Ticket value, const void *owner)
-      : ticket(std::move(value)), owner(owner) {}
+  Record(Ticket value, const void *owner, FormatjsDateTimeHandle *formatter = nullptr)
+      : ticket(std::move(value)), owner(owner), formatter(formatter) {}
   Ticket ticket;
   const void *owner;
   FormatjsDateTimeHandle *formatter = nullptr;
@@ -124,6 +124,11 @@ struct DateTimeFormatInstallation::State {
     requireOwner();
     if (formatjs_datetime_records_drain(records.get())) throw jsi::JSError(runtime, "Cannot drain DateTimeFormat records");
   }
+  jsi::Object retainFormatter(FormatjsDateTimeTicket *rawTicket, FormatjsDateTimeHandle *rawHandle) {
+    Ticket ticket(rawTicket, formatjs_datetime_ticket_destroy);
+    return jsi::Object::createFromHostObject(
+        runtime, std::make_shared<Record>(std::move(ticket), this, rawHandle));
+  }
   template <typename T> jsi::Object retain(T value) {
     FormatjsDateTimeTicket *raw = nullptr;
     int32_t code;
@@ -182,6 +187,11 @@ struct DateTimeFormatInstallation::State {
   jsi::Value result(int32_t code, const Bytes &bytes) {
     if (code != 0) return status(code);
     return jsi::String::createFromUtf8(runtime, bytes.value.data, bytes.value.len);
+  }
+  jsi::Value resultInline(int32_t code, const uint8_t *stackBuf, size_t stackCap, size_t outLen, const Bytes &overflow) {
+    if (code != 0) return status(code);
+    if (outLen <= stackCap) return jsi::String::createFromUtf8(runtime, stackBuf, outLen);
+    return jsi::String::createFromUtf8(runtime, overflow.value.data, overflow.value.len);
   }
   jsi::Value decodeStrings(int32_t code, const Bytes &bytes) {
     if (code != 0) return status(code);
@@ -395,21 +405,25 @@ std::unique_ptr<DateTimeFormatInstallation> installDateTimeFormat(jsi::Runtime &
   addHot("nativeFormatNumber", 2, [](State &state, jsi::Runtime &rt, const jsi::Value *args, size_t count) -> jsi::Value {
     if (count != 2 || !args[1].isNumber()) throw jsi::JSError(rt, "Expected DateTimeFormat record and number");
     auto *handle = state.get<Formatter>(args[0]);
-    Bytes bytes;
-    auto status = formatjs_datetime_format_number(handle, args[1].asNumber(), &bytes.value);
-    return state.result(status, bytes);
+    uint8_t stackBuf[256];
+    size_t outLen = 0;
+    Bytes overflow;
+    auto status = formatjs_datetime_format_number_into(
+        handle, args[1].asNumber(), stackBuf, sizeof(stackBuf), &outLen, &overflow.value);
+    return state.resultInline(status, stackBuf, sizeof(stackBuf), outLen, overflow);
   });
-  add("nativeCreateDefault", 2, [](State &state, jsi::Runtime &rt, const jsi::Value *args, size_t count) -> jsi::Value {
+  addHot("nativeCreateDefault", 2, [](State &state, jsi::Runtime &rt, const jsi::Value *args, size_t count) -> jsi::Value {
     if (count != 2) throw jsi::JSError(rt, "Expected locales and dateLocale");
     LocalesBuffer locales;
     locales.extract(rt, args[0]);
     uint8_t dateLocale = byteArgument(rt, args, count, 1);
-    FormatjsDateTimeHandle *raw = nullptr;
-    auto status = formatjs_datetime_create_default_typed(
-        state.registry.get(), locales.data, locales.len, 1, dateLocale, &raw);
-    Formatter handle(raw, formatjs_datetime_destroy);
+    FormatjsDateTimeTicket *rawTicket = nullptr;
+    FormatjsDateTimeHandle *rawHandle = nullptr;
+    auto status = formatjs_datetime_create_default_recorded(
+        state.registry.get(), state.records.get(), locales.data, locales.len, 1, dateLocale,
+        &rawTicket, &rawHandle);
     if (status) return state.status(status);
-    return state.retain(std::move(handle));
+    return state.retainFormatter(rawTicket, rawHandle);
   });
   add("nativeBeginResolve", 6, [](State &state, jsi::Runtime &rt, const jsi::Value *args, size_t count) -> jsi::Value {
     if (count != 6) throw jsi::JSError(rt, "Expected resolve arguments");
@@ -510,7 +524,7 @@ std::unique_ptr<DateTimeFormatInstallation> installDateTimeFormat(jsi::Runtime &
     if (status) return state.status(status);
     return state.retain(std::move(formatter));
   });
-  add("nativeCreateTypedFull", 8, [](State &state, jsi::Runtime &rt, const jsi::Value *args, size_t count) -> jsi::Value {
+  addHot("nativeCreateTypedFull", 8, [](State &state, jsi::Runtime &rt, const jsi::Value *args, size_t count) -> jsi::Value {
     if (count != 8 || !args[1].isNumber() || !args[5].isNumber() || !args[6].isNumber() || !args[7].isNumber())
       throw jsi::JSError(rt, "Expected full DateTimeFormat create arguments");
     LocalesBuffer locales;
@@ -527,19 +541,12 @@ std::unique_ptr<DateTimeFormatInstallation> installDateTimeFormat(jsi::Runtime &
     resolveOpts.already_canonical = 1;
     resolveOpts.calendar = {bytesOf(calendarStr), calendarStr.size()};
     resolveOpts.numbering_system = {bytesOf(numberingStr), numberingStr.size()};
-    FormatjsDateTimeConstruction *rawConstruction = nullptr;
-    auto resolveStatus = formatjs_datetime_begin_resolve_typed(
-        state.registry.get(), locales.data, locales.len, &resolveOpts, &rawConstruction);
-    Construction construction(rawConstruction, formatjs_datetime_construction_destroy);
-    if (resolveStatus) return state.status(resolveStatus);
-    int32_t zoneStatus;
-    if (args[4].isUndefined()) {
-      zoneStatus = formatjs_datetime_zone_typed(construction.get(), nullptr, 0, 0);
-    } else {
-      auto zone = stringArgument(rt, args, count, 4);
-      zoneStatus = formatjs_datetime_zone_typed(construction.get(), bytesOf(zone), zone.size(), 1);
+    std::string zoneStr;
+    uint8_t hasZone = 0;
+    if (!args[4].isUndefined()) {
+      zoneStr = stringArgument(rt, args, count, 4);
+      hasZone = 1;
     }
-    if (zoneStatus) return state.status(zoneStatus);
     uint32_t compLo = static_cast<uint32_t>(args[5].asNumber());
     uint32_t compHi = static_cast<uint32_t>(args[6].asNumber());
     FormatjsDateTimeComponents components{};
@@ -554,8 +561,6 @@ std::unique_ptr<DateTimeFormatInstallation> installDateTimeFormat(jsi::Runtime &
     components.second = static_cast<uint8_t>((compHi >> 8) & 0xF);
     components.fractional_second_digits = static_cast<uint8_t>((compHi >> 12) & 0xF);
     components.time_zone_name = static_cast<uint8_t>((compHi >> 16) & 0xF);
-    auto captureStatus = formatjs_datetime_capture_typed(construction.get(), &components);
-    if (captureStatus) return state.status(captureStatus);
     uint32_t createPacked = static_cast<uint32_t>(args[7].asNumber());
     FormatjsDateTimeCreateOptions createOpts{};
     createOpts.format_matcher = static_cast<uint8_t>(createPacked & 0xF);
@@ -563,12 +568,14 @@ std::unique_ptr<DateTimeFormatInstallation> installDateTimeFormat(jsi::Runtime &
     createOpts.time_style = static_cast<uint8_t>((createPacked >> 8) & 0xF);
     createOpts.zoned_locale = static_cast<uint8_t>((createPacked >> 12) & 0xF);
     createOpts.date_locale = static_cast<uint8_t>((createPacked >> 16) & 0xF);
-    FormatjsDateTimeHandle *rawFormatter = nullptr;
-    auto createStatus = formatjs_datetime_create_typed(construction.get(), &createOpts, &rawFormatter);
-    construction.reset();
-    Formatter formatter(rawFormatter, formatjs_datetime_destroy);
+    FormatjsDateTimeTicket *rawTicket = nullptr;
+    FormatjsDateTimeHandle *rawHandle = nullptr;
+    auto createStatus = formatjs_datetime_create_full_recorded(
+        state.registry.get(), state.records.get(), locales.data, locales.len, &resolveOpts,
+        hasZone ? bytesOf(zoneStr) : nullptr, zoneStr.size(), hasZone, &components, &createOpts,
+        &rawTicket, &rawHandle);
     if (createStatus) return state.status(createStatus);
-    return state.retain(std::move(formatter));
+    return state.retainFormatter(rawTicket, rawHandle);
   });
   bridge.setProperty(
       runtime, "nativeBindFormat",
@@ -589,15 +596,18 @@ std::unique_ptr<DateTimeFormatInstallation> installDateTimeFormat(jsi::Runtime &
                   live->requireOwner();
                   if (callCount != 1 || !callArgs[0].isNumber())
                     throw jsi::JSError(callRt, "Expected numeric timestamp");
+                  uint8_t stackBuf[256];
+                  size_t outLen = 0;
+                  Bytes overflow;
                   if (live->hasCustomCalendars) {
                     State::Frame frame(*live);
-                    Bytes bytes;
-                    auto status = formatjs_datetime_format_number(handle, callArgs[0].asNumber(), &bytes.value);
-                    return live->result(status, bytes);
+                    auto status = formatjs_datetime_format_number_into(
+                        handle, callArgs[0].asNumber(), stackBuf, sizeof(stackBuf), &outLen, &overflow.value);
+                    return live->resultInline(status, stackBuf, sizeof(stackBuf), outLen, overflow);
                   }
-                  Bytes bytes;
-                  auto status = formatjs_datetime_format_number(handle, callArgs[0].asNumber(), &bytes.value);
-                  return live->result(status, bytes);
+                  auto status = formatjs_datetime_format_number_into(
+                      handle, callArgs[0].asNumber(), stackBuf, sizeof(stackBuf), &outLen, &overflow.value);
+                  return live->resultInline(status, stackBuf, sizeof(stackBuf), outLen, overflow);
                 });
           }));
   addHot("nativeFormatToPartsNumber", 2, [](State &state, jsi::Runtime &rt, const jsi::Value *args, size_t count) -> jsi::Value {
@@ -611,9 +621,12 @@ std::unique_ptr<DateTimeFormatInstallation> installDateTimeFormat(jsi::Runtime &
     if (count != 3 || !args[1].isNumber() || !args[2].isNumber())
       throw jsi::JSError(rt, "Expected DateTimeFormat record and two numbers");
     auto *handle = state.get<Formatter>(args[0]);
-    Bytes bytes;
-    auto status = formatjs_datetime_format_range_numbers(handle, args[1].asNumber(), args[2].asNumber(), &bytes.value);
-    return state.result(status, bytes);
+    uint8_t stackBuf[256];
+    size_t outLen = 0;
+    Bytes overflow;
+    auto status = formatjs_datetime_format_range_numbers_into(
+        handle, args[1].asNumber(), args[2].asNumber(), stackBuf, sizeof(stackBuf), &outLen, &overflow.value);
+    return state.resultInline(status, stackBuf, sizeof(stackBuf), outLen, overflow);
   });
   addHot("nativeFormatRangeToPartsNumbers", 3, [](State &state, jsi::Runtime &rt, const jsi::Value *args, size_t count) -> jsi::Value {
     if (count != 3 || !args[1].isNumber() || !args[2].isNumber())

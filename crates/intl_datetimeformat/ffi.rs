@@ -266,6 +266,57 @@ fn format_with_scratch(
         }
     })
 }
+fn format_with_scratch_into(
+    stack_buf: *mut u8,
+    stack_cap: usize,
+    out_len: *mut usize,
+    overflow: *mut DateTimeBytes,
+    f: impl FnOnce(&mut String) -> Result<(), Error>,
+) -> Result<(), i32> {
+    FORMAT_SCRATCH.with(|cell| {
+        if let Ok(mut buf) = cell.try_borrow_mut() {
+            buf.clear();
+            f(&mut buf).map_err(status)?;
+            let bytes = buf.as_bytes();
+            let len = bytes.len();
+            if len <= stack_cap {
+                unsafe {
+                    if len > 0 {
+                        ptr::copy_nonoverlapping(bytes.as_ptr(), stack_buf, len);
+                    }
+                    out_len.write(len);
+                }
+            } else {
+                unsafe {
+                    output_slice(bytes, overflow);
+                    out_len.write(len);
+                }
+            }
+            if buf.capacity() > 4096 {
+                *buf = String::with_capacity(128);
+            }
+            Ok(())
+        } else {
+            let mut buf = String::with_capacity(64);
+            f(&mut buf).map_err(status)?;
+            let len = buf.len();
+            if len <= stack_cap {
+                unsafe {
+                    if len > 0 {
+                        ptr::copy_nonoverlapping(buf.as_ptr(), stack_buf, len);
+                    }
+                    out_len.write(len);
+                }
+            } else {
+                unsafe {
+                    output(buf.into_bytes(), overflow);
+                    out_len.write(len);
+                }
+            }
+            Ok(())
+        }
+    })
+}
 unsafe fn request<T: serde::de::DeserializeOwned>(data: *const u8, len: usize) -> Result<T, i32> {
     serde_json::from_str(unsafe { input(data, len)? }).map_err(|_| 2)
 }
@@ -819,6 +870,69 @@ pub unsafe extern "C" fn formatjs_datetime_format_number(
     })
 }
 
+/// Fast path for `format` writing into a caller-provided stack buffer when output fits.
+/// If output exceeds `stack_cap`, `overflow` is populated and must be freed once.
+/// # Safety
+/// Handle live on entry; `stack_buf` writable for `stack_cap` bytes; `out_len` and `overflow` writable.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn formatjs_datetime_format_number_into(
+    handle: *const DateTimeHandle,
+    value: f64,
+    stack_buf: *mut u8,
+    stack_cap: usize,
+    out_len: *mut usize,
+    overflow: *mut DateTimeBytes,
+) -> i32 {
+    if out_len.is_null() || overflow.is_null() || (stack_cap > 0 && stack_buf.is_null()) {
+        return 2;
+    }
+    unsafe {
+        out_len.write(0);
+        overflow.write(DateTimeBytes::EMPTY);
+    }
+    if handle.is_null() {
+        return 2;
+    }
+    guarded(|| {
+        let formatter = unsafe { (&*handle).0.clone() };
+        format_with_scratch_into(stack_buf, stack_cap, out_len, overflow, |buf| {
+            formatter.format_number_into(value, buf)
+        })
+    })
+}
+
+/// Fast path for `formatRange` writing into a caller-provided stack buffer when output fits.
+/// If output exceeds `stack_cap`, `overflow` is populated and must be freed once.
+/// # Safety
+/// Handle live on entry; `stack_buf` writable for `stack_cap` bytes; `out_len` and `overflow` writable.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn formatjs_datetime_format_range_numbers_into(
+    handle: *const DateTimeHandle,
+    first: f64,
+    second: f64,
+    stack_buf: *mut u8,
+    stack_cap: usize,
+    out_len: *mut usize,
+    overflow: *mut DateTimeBytes,
+) -> i32 {
+    if out_len.is_null() || overflow.is_null() || (stack_cap > 0 && stack_buf.is_null()) {
+        return 2;
+    }
+    unsafe {
+        out_len.write(0);
+        overflow.write(DateTimeBytes::EMPTY);
+    }
+    if handle.is_null() {
+        return 2;
+    }
+    guarded(|| {
+        let formatter = unsafe { (&*handle).0.clone() };
+        format_with_scratch_into(stack_buf, stack_cap, out_len, overflow, |buf| {
+            formatter.format_range_numbers_into(first, second, buf)
+        })
+    })
+}
+
 unsafe fn optional_slice(value: DateTimeSlice) -> Result<Option<String>, i32> {
     if value.len == 0 {
         return Ok(None);
@@ -998,6 +1112,191 @@ pub unsafe extern "C" fn formatjs_datetime_create_default_typed(
         let value = construction.finish(configuration, zone);
         unsafe {
             out.write(Box::into_raw(Box::new(DateTimeHandle(Rc::new(value)))));
+        }
+        Ok(())
+    })
+}
+
+/// Fused drain + default construction + record insertion returning both ticket and borrowed handle.
+/// # Safety
+/// Registry and records live on runtime thread; locales readable when `locales_len > 0`;
+/// `out_ticket` and `out_handle` writable.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn formatjs_datetime_create_default_recorded(
+    registry: *const DateTimeRegistry,
+    records: *mut DateTimeRecords,
+    locales: *const DateTimeSlice,
+    locales_len: usize,
+    already_canonical: u8,
+    date_locale: u8,
+    out_ticket: *mut *mut DateTimeTicket,
+    out_handle: *mut *mut DateTimeHandle,
+) -> i32 {
+    if out_ticket.is_null() || out_handle.is_null() {
+        return 2;
+    }
+    unsafe {
+        out_ticket.write(ptr::null_mut());
+        out_handle.write(ptr::null_mut());
+    }
+    if registry.is_null() || records.is_null() {
+        return 2;
+    }
+    guarded(|| {
+        let records = unsafe { &mut *records };
+        records.0.drain();
+        let locales = unsafe { read_locales(locales, locales_len)? };
+        let date_locale = decode_date_locale(date_locale)?;
+        let construction = unsafe { (&*registry).0.begin() };
+        let (resolution, locale) = construction
+            .resolve_with_data_canonical(
+                &locales,
+                &ResolutionOptions::default(),
+                already_canonical != 0,
+            )
+            .map_err(status)?;
+        let zone = construction.time_zone(None).map_err(status)?;
+        let snapshot =
+            Snapshot::from_locale(locale, resolution, Components::default()).map_err(status)?;
+        let configuration = snapshot
+            .select_with_date_locale(&Options::default(), date_locale)
+            .map_err(status)?;
+        let value = construction.finish(configuration, zone);
+        let handle = Rc::new(DateTimeHandle(Rc::new(value)));
+        let handle_ptr = Rc::as_ptr(&handle).cast_mut();
+        let ticket = records.0.insert(HostRecord::Formatter(handle))?;
+        unsafe {
+            out_ticket.write(Box::into_raw(Box::new(DateTimeTicket(ticket))));
+            out_handle.write(handle_ptr);
+        }
+        Ok(())
+    })
+}
+
+/// Fused drain + resolve + zone + capture + create + record insertion in one FFI call.
+/// # Safety
+/// Registry and records live on runtime thread; locales/options/components/create_options readable;
+/// `zone_data` readable when `has_zone != 0`; `out_ticket` and `out_handle` writable.
+#[unsafe(no_mangle)]
+#[allow(clippy::too_many_arguments)]
+pub unsafe extern "C" fn formatjs_datetime_create_full_recorded(
+    registry: *const DateTimeRegistry,
+    records: *mut DateTimeRecords,
+    locales: *const DateTimeSlice,
+    locales_len: usize,
+    resolve_options: *const DateTimeResolveOptions,
+    zone_data: *const u8,
+    zone_len: usize,
+    has_zone: u8,
+    components: *const DateTimeComponents,
+    create_options: *const DateTimeCreateOptions,
+    out_ticket: *mut *mut DateTimeTicket,
+    out_handle: *mut *mut DateTimeHandle,
+) -> i32 {
+    if out_ticket.is_null() || out_handle.is_null() {
+        return 2;
+    }
+    unsafe {
+        out_ticket.write(ptr::null_mut());
+        out_handle.write(ptr::null_mut());
+    }
+    if registry.is_null()
+        || records.is_null()
+        || resolve_options.is_null()
+        || components.is_null()
+        || create_options.is_null()
+    {
+        return 2;
+    }
+    guarded(|| {
+        let records = unsafe { &mut *records };
+        records.0.drain();
+        let locales = unsafe { read_locales(locales, locales_len)? };
+        let opts = unsafe { *resolve_options };
+        let locale_matcher = match opts.locale_matcher {
+            0 => Some("best fit".to_owned()),
+            1 => Some("lookup".to_owned()),
+            _ => return Err(1),
+        };
+        let hour12 = match opts.hour12 {
+            0 => None,
+            1 => Some(false),
+            2 => Some(true),
+            _ => return Err(1),
+        };
+        let hour_cycle = match opts.hour_cycle {
+            0 => None,
+            1 => Some("h11".to_owned()),
+            2 => Some("h12".to_owned()),
+            3 => Some("h23".to_owned()),
+            4 => Some("h24".to_owned()),
+            _ => return Err(1),
+        };
+        let res_opts = ResolutionOptions {
+            locale_matcher,
+            calendar: unsafe { optional_slice(opts.calendar)? },
+            numbering_system: unsafe { optional_slice(opts.numbering_system)? },
+            hour_cycle,
+            hour12,
+        };
+        let construction = unsafe { (&*registry).0.begin() };
+        let (resolution, locale) = construction
+            .resolve_with_data_canonical(&locales, &res_opts, opts.already_canonical != 0)
+            .map_err(status)?;
+        let zone = if has_zone != 0 {
+            let text = unsafe { input(zone_data, zone_len)? };
+            construction.time_zone(Some(text)).map_err(status)?
+        } else {
+            construction.time_zone(None).map_err(status)?
+        };
+        let raw_comp = unsafe { *components };
+        let fractional_second_digits = match raw_comp.fractional_second_digits {
+            0 => None,
+            value => Some(FractionalDigits::try_from(value).map_err(|_| 1)?),
+        };
+        let parsed = Components {
+            month_standalone: None,
+            weekday_standalone: None,
+            weekday: decode_text_width(raw_comp.weekday)?,
+            era: decode_text_width(raw_comp.era)?,
+            year: decode_numeric_width(raw_comp.year)?,
+            month: decode_month_width(raw_comp.month)?,
+            day: decode_numeric_width(raw_comp.day)?,
+            day_period: decode_text_width(raw_comp.day_period)?,
+            hour: decode_numeric_width(raw_comp.hour)?,
+            minute: decode_numeric_width(raw_comp.minute)?,
+            second: decode_numeric_width(raw_comp.second)?,
+            fractional_second_digits,
+            time_zone_name: decode_zone_width(raw_comp.time_zone_name)?,
+            hour12,
+        };
+        if let Err(error) = locale.calendar(&resolution.calendar) {
+            return Err(status(error));
+        }
+        let snapshot = Snapshot::from_locale(locale, resolution, parsed).map_err(status)?;
+        let raw_create = unsafe { *create_options };
+        let format_matcher = match raw_create.format_matcher {
+            0 => Some("best fit".to_owned()),
+            1 => Some("basic".to_owned()),
+            _ => return Err(1),
+        };
+        let late = Options {
+            format_matcher,
+            date_style: decode_style(raw_create.date_style)?,
+            time_style: decode_style(raw_create.time_style)?,
+        };
+        let date_locale = decode_date_locale(raw_create.date_locale)?;
+        let configuration = snapshot
+            .select_with_date_locale(&late, date_locale)
+            .map_err(status)?
+            .with_zoned_locale(raw_create.zoned_locale != 0);
+        let value = construction.finish(configuration, zone);
+        let handle = Rc::new(DateTimeHandle(Rc::new(value)));
+        let handle_ptr = Rc::as_ptr(&handle).cast_mut();
+        let ticket = records.0.insert(HostRecord::Formatter(handle))?;
+        unsafe {
+            out_ticket.write(Box::into_raw(Box::new(DateTimeTicket(ticket))));
+            out_handle.write(handle_ptr);
         }
         Ok(())
     })

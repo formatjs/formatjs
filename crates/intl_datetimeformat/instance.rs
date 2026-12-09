@@ -439,9 +439,7 @@ impl DateTimeFormat {
             if !render.is_builtin_gregorian() {
                 return Ok(false);
             }
-            let snapshot = RangeSnapshot::from_render(render);
-            snapshot.format_gregorian_millis_into(
-                render,
+            render.format_gregorian_range_millis_into(
                 &self.configuration,
                 &self.main,
                 &self.zone,
@@ -505,10 +503,8 @@ impl DateTimeFormat {
                 if !render.is_builtin_gregorian() {
                     return Ok(None);
                 }
-                let snapshot = RangeSnapshot::from_render(render);
-                snapshot
-                    .format_gregorian_millis_to_parts(
-                        render,
+                render
+                    .format_gregorian_range_millis_to_parts(
                         &self.configuration,
                         &self.main,
                         &self.zone,
@@ -571,9 +567,7 @@ impl DateTimeFormat {
                     return Ok(None);
                 }
                 let mut out = String::with_capacity(64);
-                let snapshot = RangeSnapshot::from_render(render);
-                snapshot.format_gregorian_millis_into(
-                    render,
+                render.format_gregorian_range_millis_into(
                     &self.configuration,
                     &self.main,
                     &self.zone,
