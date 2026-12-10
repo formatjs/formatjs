@@ -454,12 +454,10 @@
       if (rawLanguage !== undefined) {
         language = `${rawLanguage}`
         const len = language.length
-        if (
-          !(
-            ((len >= 2 && len <= 3) || (len >= 5 && len <= 8)) &&
-            allAlpha(language)
-          )
-        )
+        if (!(
+          ((len >= 2 && len <= 3) || (len >= 5 && len <= 8)) &&
+          allAlpha(language)
+        ))
           throw new BadOption('Invalid Intl.Locale option: language')
       }
       let script: string | undefined
@@ -473,12 +471,10 @@
       const rawRegion = options.region
       if (rawRegion !== undefined) {
         region = `${rawRegion}`
-        if (
-          !(
-            (region.length === 2 && allAlpha(region)) ||
-            (region.length === 3 && allDigit(region))
-          )
-        )
+        if (!(
+          (region.length === 2 && allAlpha(region)) ||
+          (region.length === 3 && allDigit(region))
+        ))
           throw new BadOption('Invalid Intl.Locale option: region')
       }
       let variants: string | undefined

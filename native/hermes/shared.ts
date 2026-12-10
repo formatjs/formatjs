@@ -154,13 +154,11 @@
         if (length < 3 || length > 8) return false
         length = 0
       } else {
-        if (
-          !(
-            (code >= 48 && code <= 57) ||
-            (code >= 65 && code <= 90) ||
-            (code >= 97 && code <= 122)
-          )
-        )
+        if (!(
+          (code >= 48 && code <= 57) ||
+          (code >= 65 && code <= 90) ||
+          (code >= 97 && code <= 122)
+        ))
           return false
         length++
       }

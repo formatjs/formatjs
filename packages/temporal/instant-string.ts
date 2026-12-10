@@ -421,13 +421,11 @@ function validateAnnotations(value: string): {
           if (!segment) throw new RangeErrorConstructor('Invalid annotation')
           segment = false
         } else {
-          if (
-            !(
-              (character >= 'a' && character <= 'z') ||
-              (character >= 'A' && character <= 'Z') ||
-              decimalAt(contents, position)
-            )
-          )
+          if (!(
+            (character >= 'a' && character <= 'z') ||
+            (character >= 'A' && character <= 'Z') ||
+            decimalAt(contents, position)
+          ))
             throw new RangeErrorConstructor('Invalid annotation')
           segment = true
         }
