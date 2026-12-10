@@ -153,7 +153,7 @@
     "minimist": "^1.2.8",
     "oxc-parser": "^0.161.0",
     "oxc-transform": "^0.161.0",
-    "oxfmt": "^0.80.0",
+    "oxfmt": "^0.81.0",
     "oxlint": "^1.64.0",
     "picomatch": "^4.0.4",
     "playwright": "1.65.1",
