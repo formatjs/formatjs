@@ -288,18 +288,16 @@ function createHostTimeZoneProvider(
       else if (part.type === 'minute') minute = numberFrom(part.value)
       else if (part.type === 'second') seconds = numberFrom(part.value)
     }
-    if (
-      !(
-        date >= 1 &&
-        date <= 31 &&
-        hour >= 0 &&
-        hour <= 24 &&
-        minute >= 0 &&
-        minute < 60 &&
-        seconds >= 0 &&
-        seconds < 60
-      )
-    )
+    if (!(
+      date >= 1 &&
+      date <= 31 &&
+      hour >= 0 &&
+      hour <= 24 &&
+      minute >= 0 &&
+      minute < 60 &&
+      seconds >= 0 &&
+      seconds < 60
+    ))
       throw new RangeErrorConstructor('Unsupported host timezone fields')
     const utcDate = DateFromTime(key * 1000),
       nextDate = date === utcDate + 1 || (date === 1 && utcDate >= 28),
