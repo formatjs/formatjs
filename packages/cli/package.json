@@ -28,7 +28,7 @@
     "formatjs": "bin/formatjs"
   },
   "dependencies": {
-    "@emnapi/core": "2.0.0-beta.3",
+    "@emnapi/core": "2.0.0-beta.5",
     "@emnapi/runtime": "2.0.0-beta.3"
   },
   "peerDependencies": {
