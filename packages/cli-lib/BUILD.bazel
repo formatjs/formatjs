@@ -140,7 +140,7 @@ formatjs_library(
     main = "index.js",
     package_dependency_version_overrides = {
         "@emnapi/core": "2.0.0-beta.5",
-        "@emnapi/runtime": "2.0.0-beta.3",
+        "@emnapi/runtime": "2.0.0-beta.5",
         "@glimmer/syntax": "^0.84.3 || ^0.95.0 || ^0.97.0",
     },
     package_optional_deps = [
