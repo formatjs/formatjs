@@ -468,17 +468,21 @@ it('supportedValuesOf is a non-constructible built-in function', () => {
   )
 })
 
-it('enumerates non-continental primary time zones', () => {
+it('enumerates location-based primary time zones plus UTC only', () => {
   const zones = supportedValuesOf('timeZone')
-  expect(zones).toEqual(
-    expect.arrayContaining([
-      'UTC',
-      'Etc/GMT+1',
-      'Etc/GMT+12',
-      'Etc/GMT-1',
-      'Etc/GMT-14',
-    ])
-  )
-  expect(zones).not.toContain('Etc/UTC')
-  expect(zones).not.toContain('Etc/GMT')
+  expect(zones).toContain('UTC')
+  for (const excluded of [
+    'Etc/UTC',
+    'Etc/GMT',
+    'Etc/GMT+1',
+    'Etc/GMT+12',
+    'Etc/GMT-1',
+    'Etc/GMT-14',
+    'CST6CDT',
+    'EST5EDT',
+    'MST7MDT',
+    'PST8PDT',
+  ]) {
+    expect(zones).not.toContain(excluded)
+  }
 })

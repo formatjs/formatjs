@@ -65,6 +65,10 @@ describe('Locale information follows script metadata and formatter defaults', ()
     expect(zones.filter(zone => zone === 'America/Denver')).toHaveLength(1)
     expect(zones).toEqual([...new Set(zones)].sort())
   })
+  it('returns UTC for region 001 and excludes Etc/GMT from GM', () => {
+    expect(new Locale('en-001').getTimeZones()).toEqual(['UTC'])
+    expect(new Locale('en-GM').getTimeZones()).toEqual(['Africa/Banjul'])
+  })
   for (const tag of ['ar-u-ca-gregory', 'en-Arab', 'abcde-Arab']) {
     it(`retains script direction for ${tag}`, () => {
       expect(new Locale(tag).getTextInfo()).toEqual({direction: 'rtl'})

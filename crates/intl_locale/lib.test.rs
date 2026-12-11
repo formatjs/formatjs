@@ -195,6 +195,11 @@ fn info_uses_explicit_regions_and_script_metadata_not_extension_spelling() {
         locale("ar-EG").time_zones(),
         Some(vec!["Africa/Cairo".to_owned()])
     );
+    assert_eq!(locale("en-001").time_zones(), Some(vec!["UTC".to_owned()]));
+    assert_eq!(
+        locale("en-GM").time_zones(),
+        Some(vec!["Africa/Banjul".to_owned()])
+    );
     assert_eq!(locale("ar").time_zones(), None);
     assert_eq!(locale("ar-u-rg-egzzzz").time_zones(), None);
     assert_eq!(

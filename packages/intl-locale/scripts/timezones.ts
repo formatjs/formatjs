@@ -33,6 +33,9 @@ function getTimezoneAlias(timezone: TzEntry): string | null {
   return val
 }
 
+const LOCATION_TIMEZONE_RE =
+  /^(?:Africa|America|Antarctica|Arctic|Asia|Atlantic|Australia|Europe|Indian|Pacific)\//
+
 const territoryToTimezonesMap = Object.keys(tz).reduce(
   (all: Record<string, string[]>, zone: string) => {
     const territory = zone.slice(0, 2) as string
@@ -40,7 +43,9 @@ const territoryToTimezonesMap = Object.keys(tz).reduce(
     const timezone = tz[zone as keyof typeof tz]
     const val = getTimezoneAlias(timezone)
 
-    if (!val) {
+    // Exclude non-location entries (gmt, unk, utc, utce*, utcw*) so e.g.
+    // "gmt" does not leak Etc/GMT into Gambia ("gm").
+    if (!val || !LOCATION_TIMEZONE_RE.test(val)) {
       return all
     }
 
@@ -52,7 +57,9 @@ const territoryToTimezonesMap = Object.keys(tz).reduce(
 
     return all
   },
-  {}
+  // Per the Dec 10, 2026 ECMA-402 TG2 consensus on
+  // tc39/proposal-intl-supported-time-zone-options, region "001" maps to UTC.
+  {'001': ['UTC']}
 )
 
 const territories = Object.keys(territoryToTimezonesMap)
@@ -61,7 +68,7 @@ for (const territory of territories) {
   territoryToTimezonesMap[territory] = territoryToTimezonesMap[
     territory
   ].reduce((all: string[], timezone: string) => {
-    if (!(timezone in all)) {
+    if (!all.includes(timezone)) {
       all.push(timezone)
     }
 
