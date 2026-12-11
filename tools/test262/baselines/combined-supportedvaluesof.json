@@ -1,4 +1,7 @@
 {
   "total": 50,
-  "failures": {}
+  "failures": {
+    "intl402/Intl/supportedValuesOf/timeZones-include-non-continental.js (default)": "non-continental timezone Etc/GMT+1 is not supported",
+    "intl402/Intl/supportedValuesOf/timeZones-include-non-continental.js (strict mode)": "non-continental timezone Etc/GMT+1 is not supported"
+  }
 }

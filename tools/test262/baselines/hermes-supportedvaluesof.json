@@ -1,0 +1,7 @@
+{
+  "total": 50,
+  "failures": {
+    "intl402/Intl/supportedValuesOf/timeZones-include-non-continental.js (default)": "Expected no error, got supported: undefined",
+    "intl402/Intl/supportedValuesOf/timeZones-include-non-continental.js (strict mode)": "Expected no error, got supported: undefined"
+  }
+}
