@@ -160,7 +160,7 @@ fn numbering_systems_exclude_candidates_that_fall_back_to_localized_digits() {
 }
 
 #[test]
-fn primary_time_zones_include_etcetera_but_exclude_utc_aliases() {
+fn primary_time_zones_include_locations_and_utc_only() {
     let values = supported_values_of("timeZone", |_, value, _| {
         resolved(if ["Etc/UTC", "Etc/GMT"].contains(&value) {
             "UTC"
@@ -169,20 +169,23 @@ fn primary_time_zones_include_etcetera_but_exclude_utc_aliases() {
         })
     })
     .unwrap();
-    for zone in [
-        "America/New_York",
-        "Europe/London",
-        "Asia/Tokyo",
-        "UTC",
+    for zone in ["America/New_York", "Europe/London", "Asia/Tokyo", "UTC"] {
+        assert!(values.iter().any(|value| value == zone), "{zone}");
+    }
+    for excluded in [
+        "Etc/UTC",
+        "Etc/GMT",
         "Etc/GMT+1",
         "Etc/GMT+12",
         "Etc/GMT-1",
         "Etc/GMT-14",
+        "CST6CDT",
+        "EST5EDT",
+        "MST7MDT",
+        "PST8PDT",
     ] {
-        assert!(values.iter().any(|value| value == zone), "{zone}");
+        assert!(!values.contains(&excluded.to_owned()), "{excluded}");
     }
-    assert!(!values.contains(&"Etc/UTC".to_owned()));
-    assert!(!values.contains(&"Etc/GMT".to_owned()));
 }
 
 #[test]

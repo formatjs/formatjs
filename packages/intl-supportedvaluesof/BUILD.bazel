@@ -1,4 +1,3 @@
-load("@bazel_lib//lib:copy_file.bzl", "copy_file")
 load("@bazel_lib//lib:copy_to_bin.bzl", "copy_to_bin")
 load("//packages/intl-datetimeformat:defs.bzl", "ZONES")
 load("//tools:compile.bzl", "formatjs_library")
@@ -118,21 +117,11 @@ generate_package_file(
     tool = "//packages/intl-supportedvaluesof/scripts:calendars",
 )
 
-copy_file(
-    name = "iana_etcetera",
-    src = "@iana_tzdata//:etcetera",
-    out = "iana-etcetera.txt",
-)
-
 generate_package_file(
     name = "cldr_sv_timezones",
     src = "timezones.ts",
-    args = ["--zone %s" % z for z in ZONES] + [
-        "--source",
-        "$(rootpath :iana_etcetera)",
-    ],
+    args = ["--zone %s" % z for z in ZONES],
     data = [
-        ":iana_etcetera",
         "//:node_modules/@formatjs_generated/tz",
     ],
     tags = ["cldr"],

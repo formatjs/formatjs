@@ -1,31 +1,31 @@
-import {readFileSync} from 'node:fs'
 import minimist from 'minimist'
 import {outputFileSync} from 'fs-extra/esm'
 import primary from '@formatjs_generated/tz/primary.js'
 
+// Location-based primary IANA time zones (associated with a region in zone.tab /
+// CLDR timezone.xml) all start with a continent or ocean prefix.
+// Per the Dec 10, 2026 ECMA-402 TG2 consensus on
+// tc39/proposal-intl-supported-time-zone-options, Intl.supportedValuesOf("timeZone")
+// returns location-based primary time zones plus "UTC" (excluding fixed-offset
+// Etc/GMT* zones and legacy POSIX zones like EST5EDT/CST6CDT/MST7MDT/PST8PDT).
+const LOCATION_TIMEZONE_RE =
+  /^(?:Africa|America|Antarctica|Arctic|Asia|Atlantic|Australia|Europe|Indian|Pacific)\//
+
 interface Args extends minimist.ParsedArgs {
   out: string
   zone: string[]
-  source: string
 }
 function main(args: Args) {
   const timezones = new Set<string>(([] as string[]).concat(args.zone || []))
-  // ECMA-402 §6.5.3 AvailablePrimaryTimeZoneIdentifiers, step 3.a.i:
-  // primary identifiers include non-continental zones. DateTimeFormat's
-  // transition-file list omits these fixed-offset Zone records from etcetera.
-  // https://tc39.es/ecma402/#sec-availableprimarytimezoneidentifiers
-  for (const line of readFileSync(args.source, 'utf8').split(/\r?\n/)) {
-    const [kind, name] = line.trim().split(/\s+/)
-    if (kind === 'Zone') timezones.add(name)
+  // DateTimeFormat preserves aliases; enumeration must contain only primary
+  // location-based identifiers plus UTC.
+  const primaries = new Set<string>(['UTC'])
+  for (const name of timezones) {
+    const canonical = primary[name as keyof typeof primary] ?? name
+    if (LOCATION_TIMEZONE_RE.test(canonical)) {
+      primaries.add(canonical)
+    }
   }
-  // IANA names both as Zones; ECMA-402 exposes only UTC as their primary ID.
-  timezones.delete('Etc/GMT')
-  timezones.delete('Etc/UTC')
-  timezones.add('UTC')
-  // DateTimeFormat preserves aliases; enumeration must still contain primaries.
-  const primaries = new Set(
-    [...timezones].map(name => primary[name as keyof typeof primary] ?? name)
-  )
   outputFileSync(
     args.out,
     `/* @generated */

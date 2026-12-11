@@ -63,7 +63,12 @@ installation; build and test work should still go through Bazel targets.
 
 - `packages/` contains npm packages: polyfills, parsers, framework integrations,
   CLIs, and developer tooling.
-- `crates/` contains Rust crates for the CLI and parser mirrors.
+- `crates/` contains Rust crates: Intl/Temporal implementations (`intl_*`,
+  `temporal`), parser/CLI mirrors, and PyO3 Python bindings (`*_python`).
+- `native/hermes/` contains the Hermes JSI/C++ native Intl and Temporal runtime
+  backed by the Rust crates.
+- `python/` contains Python packages (`intl`, `temporal`, `icu_*`) backed by
+  `crates/*_python`.
 - `tools/` contains Bazel macros and TypeScript build/generation helpers.
 - `docs/` is the static Vite/React/MDX documentation site.
 - `packages/generated/` and package-local generated-package targets feed
@@ -149,6 +154,12 @@ Shared expectations:
   numberformat, datetimeformat, and pluralrules also use `bigdecimal`.
 - Validate with focused unit tests plus conformance or generated-data tests when
   behavior or data changes.
+- Keep TypeScript (`packages/`), Rust (`crates/`), Python (`python/`), and
+  Hermes (`native/hermes/`) in parity whenever a spec, polyfill, parser, or
+  Temporal behavior changes. Regenerate checked-in Rust generated data (for
+  example `bazel run //crates/intl_supportedvaluesof:values`,
+  `bazel run //crates/intl_locale:data`), update unit/conformance tests across
+  every implementation exposing the API, and run their Bazel test targets.
 
 ## Rust And CLI
 
