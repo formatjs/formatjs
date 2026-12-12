@@ -3,6 +3,13 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [4.0.1](https://github.com/formatjs/formatjs/compare/@formatjs/intl-getcanonicallocales@4.0.0...@formatjs/intl-getcanonicallocales@4.0.1) (2026-12-12)
+
+
+### Bug Fixes
+
+* **@formatjs/intl-getcanonicallocales:** hold locale brand readers weakly ([#8422](https://github.com/formatjs/formatjs/issues/8422)) ([7123dfb](https://github.com/formatjs/formatjs/commit/7123dfb3e8b3286f124e141ce88eb763e3abd61c))
+
 ## [4.0.0](https://github.com/formatjs/formatjs/compare/@formatjs/intl-getcanonicallocales@3.4.2...@formatjs/intl-getcanonicallocales@4.0.0) (2026-12-05)
 
 

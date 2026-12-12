@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.0.2](https://github.com/formatjs/formatjs/compare/formatjs_intl_getcanonicallocales_v1.0.1...formatjs_intl_getcanonicallocales_v1.0.2) (2026-12-12)
+
+
+### Performance Improvements
+
+* **intl_getcanonicallocales:** deduplicate baked ICU4X canonicalizer tables across crates ([#8429](https://github.com/formatjs/formatjs/issues/8429)) ([c756ae7](https://github.com/formatjs/formatjs/commit/c756ae72572feb075644c539e5458b0f575f5762))
+
 ## [1.0.1](https://github.com/formatjs/formatjs/compare/formatjs_intl_getcanonicallocales_v1.0.0...formatjs_intl_getcanonicallocales_v1.0.1) (2026-11-26)
 
 

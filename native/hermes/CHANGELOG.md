@@ -1,5 +1,17 @@
 # Changelog
 
+## [2.3.3](https://github.com/formatjs/formatjs/compare/formatjs-hermes-intl_v2.3.2...formatjs-hermes-intl_v2.3.3) (2026-12-12)
+
+
+### Performance Improvements
+
+* **intl_collator,intl_durationformat,intl_listformat:** optimize Collator and DurationFormat hot paths ([#8430](https://github.com/formatjs/formatjs/issues/8430)) ([6520942](https://github.com/formatjs/formatjs/commit/6520942d6711501227e698348de19c91ae302f06))
+* **intl_datetimeformat:** speed up constructor, resolvedOptions, and formatRange ([#8405](https://github.com/formatjs/formatjs/issues/8405)) ([363d8d3](https://github.com/formatjs/formatjs/commit/363d8d32233dc2f9da33680cf90d32e79cdb0875))
+* **intl_hermes:** deduplicate JS wrappers and add DisplayNames/Segmenter/DurationFormat fast paths ([#8425](https://github.com/formatjs/formatjs/issues/8425)) ([16129cb](https://github.com/formatjs/formatjs/commit/16129cb5f9ecf55a9d8a55e757825cd669c214e7))
+* **intl_hermes:** pack DateTimeFormat construction, bind native format host function, and trim extension bundle ([#8393](https://github.com/formatjs/formatjs/issues/8393)) ([7a160e5](https://github.com/formatjs/formatjs/commit/7a160e5cc6747e9e32d3777d6965bc3272b20a90))
+* **intl_hermes:** speed up NumberFormat.resolvedOptions and Intl constructors on Hermes ([#8415](https://github.com/formatjs/formatjs/issues/8415)) ([7eacc42](https://github.com/formatjs/formatjs/commit/7eacc421d9803bb13a08adddabacbed8d66de43c))
+* **intl_numberformat:** optimize NumberFormat constructor, format, and resolvedOptions on Hermes ([#8406](https://github.com/formatjs/formatjs/issues/8406)) ([6b6d34f](https://github.com/formatjs/formatjs/commit/6b6d34fcde8a8d6ae414a56295b21daeed0837e5))
+
 ## [2.3.2](https://github.com/formatjs/formatjs/compare/formatjs-hermes-intl_v2.3.1...formatjs-hermes-intl_v2.3.2) (2026-12-07)
 
 

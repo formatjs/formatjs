@@ -1,6 +1,6 @@
 {
   "name": "@formatjs/unplugin",
-  "version": "2.0.0",
+  "version": "2.1.0",
   "description": "Universal build plugin for FormatJS — supports Vite, Webpack, Rollup, esbuild, Rspack, and Rsbuild",
   "keywords": [
     "esbuild-plugin",

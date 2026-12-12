@@ -3,6 +3,20 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [2.1.0](https://github.com/formatjs/formatjs/compare/@formatjs/unplugin@2.0.0...@formatjs/unplugin@2.1.0) (2026-12-12)
+
+
+### Features
+
+* **@formatjs/unplugin:** add sourceMap option to skip source map generation ([#8407](https://github.com/formatjs/formatjs/issues/8407)) ([a2bfa9b](https://github.com/formatjs/formatjs/commit/a2bfa9bdd32ef7d640cd44fef8fa5dff542fab97))
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @formatjs/cli-lib bumped to 10.6.4
+
 ## [2.0.0](https://github.com/formatjs/formatjs/compare/@formatjs/unplugin@1.3.3...@formatjs/unplugin@2.0.0) (2026-12-07)
 
 

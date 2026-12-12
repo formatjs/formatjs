@@ -1,5 +1,24 @@
 # Changelog
 
+## [0.3.5](https://github.com/formatjs/formatjs/compare/formatjs_intl_numberformat_v0.3.4...formatjs_intl_numberformat_v0.3.5) (2026-12-12)
+
+
+### Performance Improvements
+
+* **intl_collator,intl_numberformat:** cut 8-locale all-Intl RSS by 53% via lazy compiled data and compact Collator tables ([#8392](https://github.com/formatjs/formatjs/issues/8392)) ([007cd10](https://github.com/formatjs/formatjs/commit/007cd10dd7fae80688ecd6375abdf58df9642c4b))
+* **intl_data:** trim 8-locale Intl RSS with CompactStrMap, CompactMap, and lazy compact decimals ([#8416](https://github.com/formatjs/formatjs/issues/8416)) ([f27a108](https://github.com/formatjs/formatjs/commit/f27a108dbb4cd8fda493bf27f5a4479ac69a0e6d))
+* **intl_numberformat:** optimize NumberFormat constructor, format, and resolvedOptions on Hermes ([#8406](https://github.com/formatjs/formatjs/issues/8406)) ([6b6d34f](https://github.com/formatjs/formatjs/commit/6b6d34fcde8a8d6ae414a56295b21daeed0837e5))
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * formatjs_intl_data bumped from 0.2.4 to 0.2.5
+    * formatjs_intl_getcanonicallocales bumped from 1.0.1 to 1.0.2
+    * formatjs_intl_locale bumped from 1.0.2 to 1.1.0
+    * formatjs_intl_pluralrules bumped from 0.3.4 to 0.3.5
+
 ## [0.3.4](https://github.com/formatjs/formatjs/compare/formatjs_intl_numberformat_v0.3.3...formatjs_intl_numberformat_v0.3.4) (2026-12-07)
 
 

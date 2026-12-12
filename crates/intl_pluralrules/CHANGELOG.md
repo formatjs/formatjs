@@ -1,5 +1,20 @@
 # Changelog
 
+## [0.3.5](https://github.com/formatjs/formatjs/compare/formatjs_intl_pluralrules_v0.3.4...formatjs_intl_pluralrules_v0.3.5) (2026-12-12)
+
+
+### Performance Improvements
+
+* **intl_data:** trim 8-locale Intl RSS with CompactStrMap, CompactMap, and lazy compact decimals ([#8416](https://github.com/formatjs/formatjs/issues/8416)) ([f27a108](https://github.com/formatjs/formatjs/commit/f27a108dbb4cd8fda493bf27f5a4479ac69a0e6d))
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * formatjs_intl_data bumped from 0.2.4 to 0.2.5
+    * formatjs_intl_locale bumped from 1.0.2 to 1.1.0
+
 ## [0.3.4](https://github.com/formatjs/formatjs/compare/formatjs_intl_pluralrules_v0.3.3...formatjs_intl_pluralrules_v0.3.4) (2026-12-07)
 
 

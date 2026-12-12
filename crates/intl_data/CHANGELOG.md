@@ -1,5 +1,15 @@
 # Changelog
 
+## [0.2.5](https://github.com/formatjs/formatjs/compare/formatjs_intl_data_v0.2.4...formatjs_intl_data_v0.2.5) (2026-12-12)
+
+
+### Performance Improvements
+
+* **intl_data_build:** pool locale payloads, singleton sub-maps, and cross-locale deltas ([#8398](https://github.com/formatjs/formatjs/issues/8398)) ([06475a4](https://github.com/formatjs/formatjs/commit/06475a446c0a7254fc3f8c731dfce6ae531ff42e))
+* **intl_data,intl_data_build:** compress large compiled locale pool chunks with LZMA1 ([#8408](https://github.com/formatjs/formatjs/issues/8408)) ([c09b47b](https://github.com/formatjs/formatjs/commit/c09b47b58d9099aea0725aa3f5690cc1508c4bd7))
+* **intl_data:** trim 8-locale Intl RSS with CompactStrMap, CompactMap, and lazy compact decimals ([#8416](https://github.com/formatjs/formatjs/issues/8416)) ([f27a108](https://github.com/formatjs/formatjs/commit/f27a108dbb4cd8fda493bf27f5a4479ac69a0e6d))
+* **intl_datetimeformat:** compress compiled timezone table and chunk-compress DTF pool ([#8394](https://github.com/formatjs/formatjs/issues/8394)) ([cae27c1](https://github.com/formatjs/formatjs/commit/cae27c13f0e1aa9e3f4584b2205b2635c09e9fe7))
+
 ## [0.2.4](https://github.com/formatjs/formatjs/compare/formatjs_intl_data_v0.2.3...formatjs_intl_data_v0.2.4) (2026-12-07)
 
 
