@@ -3,6 +3,21 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [5.6.0](https://github.com/formatjs/formatjs/compare/@formatjs/intl-locale@5.5.3...@formatjs/intl-locale@5.6.0) (2026-12-12)
+
+
+### Features
+
+* **@formatjs/intl-supportedvaluesof:** align timeZone enumeration with Dec 2026 ECMA-402 consensus ([#8439](https://github.com/formatjs/formatjs/issues/8439)) ([fd659a2](https://github.com/formatjs/formatjs/commit/fd659a23edb82caa2b08a9400ccb029d96aec9de))
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @formatjs/intl-getcanonicallocales bumped to 4.0.1
+    * @formatjs/intl-supportedvaluesof bumped to 3.2.0
+
 ## [5.5.3](https://github.com/formatjs/formatjs/compare/@formatjs/intl-locale@5.5.2...@formatjs/intl-locale@5.5.3) (2026-12-05)
 
 

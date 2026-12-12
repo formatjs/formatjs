@@ -1,5 +1,25 @@
 # Changelog
 
+## [0.2.7](https://github.com/formatjs/formatjs/compare/formatjs_intl_data_build_v0.2.6...formatjs_intl_data_build_v0.2.7) (2026-12-12)
+
+
+### Performance Improvements
+
+* **intl_collator,intl_segmenter,intl_data_build:** compress collation, cjdict, and pool data ([#8412](https://github.com/formatjs/formatjs/issues/8412)) ([b58e43a](https://github.com/formatjs/formatjs/commit/b58e43a19296147bb1ba2647a5eabd7c1100f369))
+* **intl_data_build:** pool locale payloads, singleton sub-maps, and cross-locale deltas ([#8398](https://github.com/formatjs/formatjs/issues/8398)) ([06475a4](https://github.com/formatjs/formatjs/commit/06475a446c0a7254fc3f8c731dfce6ae531ff42e))
+* **intl_data,intl_data_build:** compress large compiled locale pool chunks with LZMA1 ([#8408](https://github.com/formatjs/formatjs/issues/8408)) ([c09b47b](https://github.com/formatjs/formatjs/commit/c09b47b58d9099aea0725aa3f5690cc1508c4bd7))
+* **intl_datetimeformat,intl_data_build:** factor compiled formats, dedup numbers, compress tz ([#8426](https://github.com/formatjs/formatjs/issues/8426)) ([d191fe2](https://github.com/formatjs/formatjs/commit/d191fe27692d88f1442982f2590b66fd97f480cd))
+* **intl_datetimeformat:** compress compiled timezone table and chunk-compress DTF pool ([#8394](https://github.com/formatjs/formatjs/issues/8394)) ([cae27c1](https://github.com/formatjs/formatjs/commit/cae27c13f0e1aa9e3f4584b2205b2635c09e9fe7))
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * formatjs_intl_locale bumped from 1.0.2 to 1.1.0
+    * formatjs_intl_getcanonicallocales bumped from 1.0.1 to 1.0.2
+    * formatjs_intl_data bumped from 0.2.4 to 0.2.5
+
 ## [0.2.6](https://github.com/formatjs/formatjs/compare/formatjs_intl_data_build_v0.2.5...formatjs_intl_data_build_v0.2.6) (2026-12-07)
 
 

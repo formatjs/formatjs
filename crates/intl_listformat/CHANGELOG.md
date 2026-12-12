@@ -1,5 +1,20 @@
 # Changelog
 
+## [1.0.5](https://github.com/formatjs/formatjs/compare/formatjs_intl_listformat_v1.0.4...formatjs_intl_listformat_v1.0.5) (2026-12-12)
+
+
+### Performance Improvements
+
+* **intl_collator,intl_durationformat,intl_listformat:** optimize Collator and DurationFormat hot paths ([#8430](https://github.com/formatjs/formatjs/issues/8430)) ([6520942](https://github.com/formatjs/formatjs/commit/6520942d6711501227e698348de19c91ae302f06))
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * formatjs_intl_data bumped from 0.2.4 to 0.2.5
+    * formatjs_intl_locale bumped from 1.0.2 to 1.1.0
+
 ## [1.0.4](https://github.com/formatjs/formatjs/compare/formatjs_intl_listformat_v1.0.3...formatjs_intl_listformat_v1.0.4) (2026-12-07)
 
 

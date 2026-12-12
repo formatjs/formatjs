@@ -3,6 +3,13 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [6.23.4](https://github.com/formatjs/formatjs/compare/@formatjs/cli@6.23.3...@formatjs/cli@6.23.4) (2026-12-12)
+
+
+### Bug Fixes
+
+* **deps:** update dependency @emnapi/core to v2.0.0-beta.4 ([#8302](https://github.com/formatjs/formatjs/issues/8302)) ([90a1546](https://github.com/formatjs/formatjs/commit/90a154653317cd16c0f9ce6f2d5f224976d345bb))
+
 ## [6.23.3](https://github.com/formatjs/formatjs/compare/@formatjs/cli@6.23.2...@formatjs/cli@6.23.3) (2026-12-07)
 
 

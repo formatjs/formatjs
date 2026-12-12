@@ -1,5 +1,23 @@
 # Changelog
 
+## [1.1.3](https://github.com/formatjs/formatjs/compare/formatjs_intl_durationformat_v1.1.2...formatjs_intl_durationformat_v1.1.3) (2026-12-12)
+
+
+### Performance Improvements
+
+* **intl_collator,intl_durationformat,intl_listformat:** optimize Collator and DurationFormat hot paths ([#8430](https://github.com/formatjs/formatjs/issues/8430)) ([6520942](https://github.com/formatjs/formatjs/commit/6520942d6711501227e698348de19c91ae302f06))
+* **intl_datetimeformat,intl_collator,intl_durationformat,intl_segmenter:** cut 8-locale compiled RSS by 4.3 MiB (-25% delta) ([#8400](https://github.com/formatjs/formatjs/issues/8400)) ([1caa651](https://github.com/formatjs/formatjs/commit/1caa65181c2786c64a68c1d6e666d651eacdb6c9))
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * formatjs_intl_getcanonicallocales bumped from 1.0.1 to 1.0.2
+    * formatjs_intl_locale bumped from 1.0.2 to 1.1.0
+    * formatjs_intl_numberformat bumped from 0.3.4 to 0.3.5
+    * formatjs_intl_listformat bumped from 1.0.4 to 1.0.5
+
 ## [1.1.2](https://github.com/formatjs/formatjs/compare/formatjs_intl_durationformat_v1.1.1...formatjs_intl_durationformat_v1.1.2) (2026-12-07)
 
 

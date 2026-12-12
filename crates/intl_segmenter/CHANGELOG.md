@@ -1,5 +1,22 @@
 # Changelog
 
+## [1.0.4](https://github.com/formatjs/formatjs/compare/formatjs_intl_segmenter_v1.0.3...formatjs_intl_segmenter_v1.0.4) (2026-12-12)
+
+
+### Performance Improvements
+
+* **intl_collator,intl_segmenter,intl_data_build:** compress collation, cjdict, and pool data ([#8412](https://github.com/formatjs/formatjs/issues/8412)) ([b58e43a](https://github.com/formatjs/formatjs/commit/b58e43a19296147bb1ba2647a5eabd7c1100f369))
+* **intl_datetimeformat,intl_collator,intl_durationformat,intl_segmenter:** cut 8-locale compiled RSS by 4.3 MiB (-25% delta) ([#8400](https://github.com/formatjs/formatjs/issues/8400)) ([1caa651](https://github.com/formatjs/formatjs/commit/1caa65181c2786c64a68c1d6e666d651eacdb6c9))
+* **intl_segmenter:** lazily load complex-script word segmenter data ([#8424](https://github.com/formatjs/formatjs/issues/8424)) ([4ccdbd3](https://github.com/formatjs/formatjs/commit/4ccdbd32d6f0130a583b9ce26ce90fc58e7c2009))
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * formatjs_intl_getcanonicallocales bumped from 1.0.1 to 1.0.2
+    * formatjs_intl_locale bumped from 1.0.2 to 1.1.0
+
 ## [1.0.3](https://github.com/formatjs/formatjs/compare/formatjs_intl_segmenter_v1.0.2...formatjs_intl_segmenter_v1.0.3) (2026-12-07)
 
 

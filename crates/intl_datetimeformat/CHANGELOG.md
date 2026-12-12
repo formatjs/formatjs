@@ -1,5 +1,26 @@
 # Changelog
 
+## [1.2.4](https://github.com/formatjs/formatjs/compare/formatjs_intl_datetimeformat_v1.2.3...formatjs_intl_datetimeformat_v1.2.4) (2026-12-12)
+
+
+### Performance Improvements
+
+* **intl_datetimeformat,intl_collator,intl_durationformat,intl_segmenter:** cut 8-locale compiled RSS by 4.3 MiB (-25% delta) ([#8400](https://github.com/formatjs/formatjs/issues/8400)) ([1caa651](https://github.com/formatjs/formatjs/commit/1caa65181c2786c64a68c1d6e666d651eacdb6c9))
+* **intl_datetimeformat,intl_data_build:** factor compiled formats, dedup numbers, compress tz ([#8426](https://github.com/formatjs/formatjs/issues/8426)) ([d191fe2](https://github.com/formatjs/formatjs/commit/d191fe27692d88f1442982f2590b66fd97f480cd))
+* **intl_datetimeformat:** compress compiled timezone table and chunk-compress DTF pool ([#8394](https://github.com/formatjs/formatjs/issues/8394)) ([cae27c1](https://github.com/formatjs/formatjs/commit/cae27c13f0e1aa9e3f4584b2205b2635c09e9fe7))
+* **intl_datetimeformat:** precompile patterns and optimize format hot path ([#8399](https://github.com/formatjs/formatjs/issues/8399)) ([f78dfbb](https://github.com/formatjs/formatjs/commit/f78dfbb53463555985ace0212fb8447d731cb590))
+* **intl_datetimeformat:** speed up constructor, resolvedOptions, and formatRange ([#8405](https://github.com/formatjs/formatjs/issues/8405)) ([363d8d3](https://github.com/formatjs/formatjs/commit/363d8d32233dc2f9da33680cf90d32e79cdb0875))
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * formatjs_intl_data bumped from 0.2.4 to 0.2.5
+    * formatjs_intl_numberformat bumped from 0.3.4 to 0.3.5
+    * formatjs_intl_getcanonicallocales bumped from 1.0.1 to 1.0.2
+    * formatjs_intl_locale bumped from 1.0.2 to 1.1.0
+
 ## [1.2.3](https://github.com/formatjs/formatjs/compare/formatjs_intl_datetimeformat_v1.2.2...formatjs_intl_datetimeformat_v1.2.3) (2026-12-07)
 
 
