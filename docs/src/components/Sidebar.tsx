@@ -1,17 +1,19 @@
 import * as React from 'react'
+import {useIntl} from 'react-intl'
 import {usePageContext} from '../utils/page-context'
 import {Separator} from './ui/separator'
 import {getNavigationTree} from '../utils/navigation'
 
 export default function Sidebar(): React.ReactNode {
+  const intl = useIntl()
   const pageContext = usePageContext()
   const location = pageContext.urlPathname
-  const navTree = getNavigationTree()
+  const navTree = getNavigationTree(intl)
 
   return (
     <div className="overflow-auto h-full bg-gradient-to-b from-background to-gray-950/50 backdrop-blur-sm">
       {navTree.map((section, index) => (
-        <React.Fragment key={section.title}>
+        <React.Fragment key={section.order ?? section.title}>
           <nav className="py-3">
             <h3 className="px-4 py-2 text-xs font-bold text-purple-400 uppercase tracking-wider">
               {section.title}

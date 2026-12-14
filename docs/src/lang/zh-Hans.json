@@ -1,0 +1,695 @@
+{
+  "+1id0Ppr6s": {
+    "defaultMessage": "面向 JavaScript 的行业标准国际化（i18n）库。FormatJS 提供模块化库，支持在 React、Vue 和原生 JS 中格式化数字、日期和字符串，基于 ICU Message 语法与 ECMA-402 标准构建。"
+  },
+  "+VAVlak2Se": {
+    "defaultMessage": "支持时区与日历的 Intl.DateTimeFormat"
+  },
+  "+cyeiotD//": {
+    "defaultMessage": "提问、缺陷反馈与建议"
+  },
+  "/KWgD7HqBn": {
+    "defaultMessage": "进阶用法"
+  },
+  "/bmVRssr2Y": {
+    "defaultMessage": "正在使用 Hermes？优先使用原生 Intl 与 Temporal"
+  },
+  "/mfV3aCdC+": {
+    "defaultMessage": "阅读 {group} 指南"
+  },
+  "/rD3IM2FZf": {
+    "defaultMessage": "第一步，在渲染位置声明消息。"
+  },
+  "/ymrHt4Id+": {
+    "defaultMessage": "面向 Hermes 的 12 个 Rust 驱动 Intl API 与 Temporal，内置预构建库与区域设置数据，无需安装 Rust 工具链。支持 React Native 0.76+ 新架构自动链接或直接通过 CMake 集成。"
+  },
+  "0vCAoR371T": {
+    "defaultMessage": "FormatJS - 为你的 Web 应用实现国际化"
+  },
+  "0vKXDvUo20": {
+    "defaultMessage": "FormatJS 是一套基于 ICU MessageFormat、Unicode CLDR 和 ECMA-402 Intl API 构建的 JavaScript 国际化库。"
+  },
+  "1Zy7OXQvIU": {
+    "defaultMessage": "ember-intl"
+  },
+  "1jJoWjvEuZ": {
+    "defaultMessage": "{count, plural, other {# 个包}}"
+  },
+  "1rTZv/82Yp": {
+    "defaultMessage": "Rust"
+  },
+  "2FSldaEK12": {
+    "defaultMessage": "CLDR 为阿拉伯语定义了六种复数类别，英语两种，日语一种。FormatJS 通过 <code>Intl.PluralRules</code> 选择对应分支，让每种翻译都遵循自身语言的语法来表达数量。"
+  },
+  "2FdATtgx16": {
+    "defaultMessage": "快速入门"
+  },
+  "2Jx00wHRKl": {
+    "defaultMessage": "遵循 ECMA-402 规范的区域设置协商"
+  },
+  "2r+58nmX+K": {
+    "defaultMessage": "面向消息语法、占位符与 ID 的 Lint 规则"
+  },
+  "39DJVreNBT": {
+    "defaultMessage": "面向全球发布，支持"
+  },
+  "3aTEijSN+W": {
+    "defaultMessage": "消息分发"
+  },
+  "3z0IcyvoOs": {
+    "defaultMessage": "{count, plural, other {过去 30 天下载 # 次（{dateRange}）}}"
+  },
+  "4mc9PnSr3X": {
+    "defaultMessage": "Intl.DisplayNames"
+  },
+  "57G78TvKSO": {
+    "defaultMessage": "支持字素、词语与句子切分的 Intl.Segmenter"
+  },
+  "5BGJ9vNB93": {
+    "defaultMessage": "react-intl"
+  },
+  "5o3D+azZPZ": {
+    "defaultMessage": "首页"
+  },
+  "5u+nAkz6C6": {
+    "defaultMessage": "近期更新"
+  },
+  "61B0OTZ2rN": {
+    "defaultMessage": "阿拉伯语复数类别"
+  },
+  "64B47ZEOzU": {
+    "defaultMessage": "Vue Intl"
+  },
+  "6q7vYn2G2r": {
+    "defaultMessage": "工具链"
+  },
+  "71KMYJy/NN": {
+    "defaultMessage": "从这里开始"
+  },
+  "74aY0Df+aQ": {
+    "defaultMessage": "工具链"
+  },
+  "7O2pVwdtRt": {
+    "defaultMessage": "Intl.Locale"
+  },
+  "7ojUgVi2Dy": {
+    "defaultMessage": "概览"
+  },
+  "7tM7LlK7FT": {
+    "defaultMessage": "Polyfill"
+  },
+  "7tmqg2Hvql": {
+    "defaultMessage": "搜索文档"
+  },
+  "82Ck7Tx42w": {
+    "defaultMessage": "复制"
+  },
+  "9RFAn6G6te": {
+    "defaultMessage": "输入 ICU 消息格式..."
+  },
+  "AOZfiFbfFQ": {
+    "defaultMessage": "TypeScript 指南"
+  },
+  "AXUfexJfF7": {
+    "defaultMessage": "信息"
+  },
+  "B8NYO3gaCU": {
+    "defaultMessage": "关"
+  },
+  "BVzyOdggkz": {
+    "defaultMessage": "FormatJS 首页"
+  },
+  "BxSacat8AA": {
+    "defaultMessage": "TypeScript 转换器"
+  },
+  "C4e1/VIu/g": {
+    "defaultMessage": "概览"
+  },
+  "Cf9FQJGB2u": {
+    "defaultMessage": "Intl 运行时"
+  },
+  "CiYWmAGQFU": {
+    "defaultMessage": "Intl.PluralRules"
+  },
+  "Csctyv+TB+": {
+    "defaultMessage": "基于 ICU4X 的 ICU MessageFormat 格式化"
+  },
+  "DCQDg1TrHi": {
+    "defaultMessage": "终端"
+  },
+  "FYvwDlvGJ6": {
+    "defaultMessage": "新版本"
+  },
+  "G3+3FmQOSX": {
+    "defaultMessage": "阅读文档"
+  },
+  "G4zIu7VTEL": {
+    "defaultMessage": "指南"
+  },
+  "GL55B+8dk4": {
+    "defaultMessage": "更多"
+  },
+  "H2oc4mPuRO": {
+    "defaultMessage": "Bazel"
+  },
+  "HEIYip4Tha": {
+    "defaultMessage": "3.x 升级指南"
+  },
+  "HNVLbGWI4h": {
+    "defaultMessage": "下载量 · 过去 30 天（{dateRange}）"
+  },
+  "HT7uP24rzi": {
+    "defaultMessage": "{count, plural, =0 {0 种语言} other {# 种语言}}"
+  },
+  "HTTf04NTbN": {
+    "defaultMessage": "面包屑导航"
+  },
+  "HU5dulEwx+": {
+    "defaultMessage": "Hermes Intl SDK"
+  },
+  "Hf029e5SVI": {
+    "defaultMessage": "一个插件即可支持 Vite、webpack、Rollup、esbuild、Rspack 和 Rsbuild"
+  },
+  "I2d1uuyFuu": {
+    "defaultMessage": "Intl.DurationFormat"
+  },
+  "I8O9rrF1/9": {
+    "defaultMessage": "Rust 与 Python"
+  },
+  "IOpn696/1L": {
+    "defaultMessage": "API"
+  },
+  "IhWYuZdvi7": {
+    "defaultMessage": "开发指南"
+  },
+  "JQb3/3PNdE": {
+    "defaultMessage": "参考"
+  },
+  "JxgGu/oQBB": {
+    "defaultMessage": "Intl.RelativeTimeFormat"
+  },
+  "K8P1ILncfy": {
+    "defaultMessage": "从组件到消息目录"
+  },
+  "KbXWc3O7ec": {
+    "defaultMessage": "注意"
+  },
+  "LQmqLH+S2W": {
+    "defaultMessage": "面向 Rust 运行时的 Python 绑定"
+  },
+  "Lxsw1Lfq6t": {
+    "defaultMessage": "从 i18next 迁移"
+  },
+  "MUb9sipma8": {
+    "defaultMessage": "支持单位、紧凑格式和货币的 Intl.NumberFormat"
+  },
+  "Mhwecd0jsS": {
+    "defaultMessage": "注入 ID 并预解析消息的 TypeScript 转换器"
+  },
+  "MlOgZFkWyG": {
+    "defaultMessage": "Intl.NumberFormat"
+  },
+  "Moh3tVccCL": {
+    "defaultMessage": "面向 JavaScript 的行业标准国际化库，基于 ICU Message 语法构建。"
+  },
+  "MsEVwJci+p": {
+    "defaultMessage": "在阿拉伯语中，{count, number} 属于 {category}"
+  },
+  "MwZKONH0I2": {
+    "defaultMessage": "库分组"
+  },
+  "MxDKiw/xrB": {
+    "defaultMessage": "本地化评审"
+  },
+  "MxSAomLpIV": {
+    "defaultMessage": "包"
+  },
+  "N6YYnE7Og1": {
+    "defaultMessage": "安装"
+  },
+  "N7Oit5Yd/8": {
+    "defaultMessage": "React Native + Hermes"
+  },
+  "NIioDTZ7Qj": {
+    "defaultMessage": "核心概念"
+  },
+  "NO/DCc2qi8": {
+    "defaultMessage": "提取、编译并校验消息目录"
+  },
+  "NfCsGVaGIp": {
+    "defaultMessage": "Temporal 1.0，提供 TypeScript 与 Rust 实现。"
+  },
+  "O682jgTP5/": {
+    "defaultMessage": "7.x 升级指南"
+  },
+  "OKbkKGww9M": {
+    "defaultMessage": "ICU 语法"
+  },
+  "OjWGuSP7HM": {
+    "defaultMessage": "Python"
+  },
+  "Oycxe4DOIk": {
+    "defaultMessage": "已复制"
+  },
+  "P4Gd18r+ph": {
+    "defaultMessage": "自 2014 年起开源，由同时参与编写 <ecma>ECMA-402</ecma> 规范的维护者团队持续维护。"
+  },
+  "PG2LJUE1ya": {
+    "defaultMessage": "12.x 升级指南"
+  },
+  "PNeC8dMU1l": {
+    "defaultMessage": "CLI"
+  },
+  "PxGlkpFbr9": {
+    "defaultMessage": "<link>开始使用原生 Intl 与 Temporal</link>。原生集成需要重新构建应用；如果无法添加原生代码，请使用 TypeScript Polyfill。"
+  },
+  "Q0/8tfIX4t": {
+    "defaultMessage": "解析 ICU 数字与日期骨架"
+  },
+  "Q4GbwbHy+o": {
+    "defaultMessage": "{name}：{note}。{count, plural, other {过去 30 天在 {registry} 上下载 # 次。}}"
+  },
+  "QfaEZ17wPw": {
+    "defaultMessage": "搜索文档..."
+  },
+  "Qrqu2j+pdC": {
+    "defaultMessage": "阅读文档"
+  },
+  "QuGhudq7L/": {
+    "defaultMessage": "区域设置：ar"
+  },
+  "RNdchk3xwd": {
+    "defaultMessage": "{count, plural, =0 {没有新消息} other {# 条新消息}}"
+  },
+  "RzIfYn9hRJ": {
+    "defaultMessage": "减少计数"
+  },
+  "SERABOsTT7": {
+    "defaultMessage": "危险"
+  },
+  "SNVYgXWC/K": {
+    "defaultMessage": "API"
+  },
+  "ScmBp/+5St": {
+    "defaultMessage": "未找到文档"
+  },
+  "T6JoYJrcAU": {
+    "defaultMessage": "ICU 消息编辑器"
+  },
+  "Tf3XuQqLA2": {
+    "defaultMessage": "显示消息"
+  },
+  "U2qtCIIij6": {
+    "defaultMessage": "其他 API"
+  },
+  "UA/kWs6FzC": {
+    "defaultMessage": "基于 CLDR 数据的 Intl.PluralRules"
+  },
+  "Ub///qtWtA": {
+    "defaultMessage": "BSD-3-Clause."
+  },
+  "Utjwh6denW": {
+    "defaultMessage": "从 Lingui 迁移"
+  },
+  "UxPYAmAwog": {
+    "defaultMessage": "消息提取"
+  },
+  "V1DgTwWWMw": {
+    "defaultMessage": "概览"
+  },
+  "V9uPvKBU4W": {
+    "defaultMessage": "GitHub Discussions"
+  },
+  "VDdO91gqv+": {
+    "defaultMessage": "Temporal"
+  },
+  "VI2mF1b8z1": {
+    "defaultMessage": "计数"
+  },
+  "VLdaj9+eyh": {
+    "defaultMessage": "{title} | FormatJS"
+  },
+  "VUCpnumqx4": {
+    "defaultMessage": "在路径 {path} 下未找到文档"
+  },
+  "VkiwsVioJ2": {
+    "defaultMessage": "ICU MessageFormat"
+  },
+  "VupiCyju/9": {
+    "defaultMessage": "Hermes Intl 指南"
+  },
+  "W52WSGxZxo": {
+    "defaultMessage": "@formatjs/svelte-intl"
+  },
+  "W6oMy/yVkK": {
+    "defaultMessage": "区域设置"
+  },
+  "WLXc9rLa2N": {
+    "defaultMessage": "Intl.DurationFormat"
+  },
+  "WOQEo5KfR0": {
+    "defaultMessage": "对于 Hermes 应用，我们推荐使用由 Rust 驱动的 Hermes SDK（{intlPkg} 和 {temporalPkg}），而非 TypeScript Polyfill。它会在应用 JavaScript 运行前安装 12 个 Intl API 和 {temporal}，并将区域设置、日历和时区数据编译内置于 SDK 中。"
+  },
+  "WijCNlawhp": {
+    "defaultMessage": "将 {command} 复制到剪贴板。后续步骤请参阅<guideLink>安装指南</guideLink>。"
+  },
+  "WmyDTuOmme": {
+    "defaultMessage": "选择你的技术栈。"
+  },
+  "Wp//wURE1o": {
+    "defaultMessage": "Hermes Intl & Temporal SDK"
+  },
+  "XEeNFM/saH": {
+    "defaultMessage": "强类型 Rust AST 解析器"
+  },
+  "XFMU+SUtXB": {
+    "defaultMessage": "关于 FormatJS"
+  },
+  "XOGqRdtRz7": {
+    "defaultMessage": "概览"
+  },
+  "XUFcGC51gp": {
+    "defaultMessage": "Intl.Collator"
+  },
+  "XYmyejl3ja": {
+    "defaultMessage": "使用 React Intl 进行测试"
+  },
+  "XaN4nk7YLn": {
+    "defaultMessage": "Intl.GetCanonicalLocales"
+  },
+  "YsRvd0rdmJ": {
+    "defaultMessage": "导航菜单"
+  },
+  "Z4BKTuHaBm": {
+    "defaultMessage": "ICU MessageFormat 解析器"
+  },
+  "ZBA4Et51Rj": {
+    "defaultMessage": "Intl.DateTimeFormat"
+  },
+  "ZBJ+NUHPh1": {
+    "defaultMessage": "国际化基本原则"
+  },
+  "b8PDU6DftY": {
+    "defaultMessage": "分发库"
+  },
+  "bNp3f4bx8i": {
+    "defaultMessage": "安装指南"
+  },
+  "bh1eP2XCgb": {
+    "defaultMessage": "文档"
+  },
+  "c+NDw0ndNg": {
+    "defaultMessage": "文档菜单"
+  },
+  "d2ctUC9Flu": {
+    "defaultMessage": "ICU MessageFormat 解析器"
+  },
+  "dGPrN9PT+t": {
+    "defaultMessage": "核心"
+  },
+  "dMq9Sn1Yrf": {
+    "defaultMessage": "FormatJS - 在客户端与服务端实现 Web 应用国际化"
+  },
+  "dcKazh+Vj1": {
+    "defaultMessage": "Apple Printf 解析器"
+  },
+  "diELPKJL/m": {
+    "defaultMessage": "{count, plural, other {# 条新消息}}"
+  },
+  "e21j1doPTA": {
+    "defaultMessage": "切换语言"
+  },
+  "ejnl7RH6Sb": {
+    "defaultMessage": "关闭"
+  },
+  "emyEb1zgd4": {
+    "defaultMessage": "已应用于生产环境"
+  },
+  "g0idwbwQaI": {
+    "defaultMessage": "格式化 ICU 消息：复数、选择、日期、数字与富文本"
+  },
+  "g6YBO+THox": {
+    "defaultMessage": "8.x 升级指南"
+  },
+  "gAko+U+7CM": {
+    "defaultMessage": "<code>formatjs extract</code> 会读取源代码并生成可供翻译工具打开的消息目录。CLI 为 macOS、Linux 和 Windows 提供原生二进制文件。"
+  },
+  "geBXL33QDe": {
+    "defaultMessage": "文档"
+  },
+  "geMrTqBtuv": {
+    "defaultMessage": "Vue 与 Svelte"
+  },
+  "gjkaxGy2Qt": {
+    "defaultMessage": "Rust 指南"
+  },
+  "h4C76ZAbCn": {
+    "defaultMessage": "将 ICU MessageFormat 解析为带类型的 AST"
+  },
+  "hMXpyZEnKt": {
+    "defaultMessage": "ESLint 插件"
+  },
+  "hwnOcCdPpA": {
+    "defaultMessage": "React Intl"
+  },
+  "i7KmfFxPdh": {
+    "defaultMessage": "结果"
+  },
+  "ieQYLrRNpw": {
+    "defaultMessage": "翻译"
+  },
+  "j5hWJBlZrp": {
+    "defaultMessage": "Intl MessageFormat"
+  },
+  "jC423brGNL": {
+    "defaultMessage": "ICU 骨架解析器"
+  },
+  "jJv587r7Qh": {
+    "defaultMessage": "Temporal"
+  },
+  "kGUc43Q+lP": {
+    "defaultMessage": "第二步，一条命令完成提取。"
+  },
+  "koyoQuTFA6": {
+    "defaultMessage": "6.x 升级指南"
+  },
+  "lFzNc3jPNI": {
+    "defaultMessage": "库"
+  },
+  "lZ8BgafTMM": {
+    "defaultMessage": "提示"
+  },
+  "lfSSDLtWQ6": {
+    "defaultMessage": "组件"
+  },
+  "lh05MVwdck": {
+    "defaultMessage": "5.x 升级指南"
+  },
+  "lkswp7JfPc": {
+    "defaultMessage": "Temporal 1.0"
+  },
+  "m+SDTVwYX2": {
+    "defaultMessage": "已复制 {command}。后续步骤请参阅<guideLink>安装指南</guideLink>。"
+  },
+  "m59gDRZ5A3": {
+    "defaultMessage": "原生 Hermes Intl & Temporal SDK。"
+  },
+  "mBnC4dhMl0": {
+    "defaultMessage": "JSON 格式的参数值"
+  },
+  "mIcIr3/wCP": {
+    "defaultMessage": "渲染结果，区域设置 fr"
+  },
+  "mNWW3CHD98": {
+    "defaultMessage": "Intl.supportedValuesOf"
+  },
+  "nBWMCcOg7O": {
+    "defaultMessage": "Polyfill"
+  },
+  "o3EPtK/Vdc": {
+    "defaultMessage": "ICU 消息语法"
+  },
+  "o56vcgtT7Y": {
+    "defaultMessage": "<code>formatjs compile --ast</code> 会预先解析每条翻译，使浏览器无需加载解析器即可格式化消息。"
+  },
+  "oP67yv0FjR": {
+    "defaultMessage": "Java Printf 解析器"
+  },
+  "ojkr3tMoCA": {
+    "defaultMessage": "Intl.LocaleMatcher"
+  },
+  "ouP4tydKd1": {
+    "defaultMessage": "React"
+  },
+  "pKyPhdcaKt": {
+    "defaultMessage": "ICU 消息"
+  },
+  "pLY3iTNsY1": {
+    "defaultMessage": "面向 Rust 后端的消息目录、区域设置协商与缓存"
+  },
+  "pP5vOpsmdr": {
+    "defaultMessage": "开"
+  },
+  "pXRUBVxWhS": {
+    "defaultMessage": "说明"
+  },
+  "pdtlx2zPAH": {
+    "defaultMessage": "文档"
+  },
+  "pgZPFBy8N/": {
+    "defaultMessage": "最后，编译并发布各语言版本。"
+  },
+  "pl/ZdDmQ73": {
+    "defaultMessage": "4.x 升级指南"
+  },
+  "potyRtKqTO": {
+    "defaultMessage": "面向 Vue 的 FormatJS 绑定"
+  },
+  "pqIVlA9kk5": {
+    "defaultMessage": "{count, plural, other {过去 30 天下载 # 次}}"
+  },
+  "q+O8tqQM+e": {
+    "defaultMessage": "警告"
+  },
+  "qSgqPNK3Pm": {
+    "defaultMessage": "Intl.Segmenter"
+  },
+  "qT4mC8REQ7": {
+    "defaultMessage": "消息声明"
+  },
+  "qT9qc8njW/": {
+    "defaultMessage": "输入关键词搜索文档"
+  },
+  "qjYEr9Ldog": {
+    "defaultMessage": "react-intl 所基于的框架无关核心"
+  },
+  "qxRzmHYKWs": {
+    "defaultMessage": "所需库一应俱全。"
+  },
+  "r8oxbeTL42": {
+    "defaultMessage": "ICU 消息格式有误"
+  },
+  "riJ7s13Aax": {
+    "defaultMessage": "区域设置"
+  },
+  "roX6ygTsis": {
+    "defaultMessage": "Intl.ListFormat"
+  },
+  "rxSpdm5HtF": {
+    "defaultMessage": "技能"
+  },
+  "rzneZLgrYh": {
+    "defaultMessage": "近期更新"
+  },
+  "svLSsnjJX6": {
+    "defaultMessage": "Babel 插件"
+  },
+  "svS/B2nBT8": {
+    "defaultMessage": "指南"
+  },
+  "t3HQHl47Nh": {
+    "defaultMessage": "CLI"
+  },
+  "t4eIkEqBb3": {
+    "defaultMessage": "SWC 插件"
+  },
+  "tDnaMBFLsi": {
+    "defaultMessage": "GitHub"
+  },
+  "tEc6K4PglE": {
+    "defaultMessage": "10.x 升级指南"
+  },
+  "tUKwriZdYQ": {
+    "defaultMessage": "Intl.Locale"
+  },
+  "tcYdEA5v4m": {
+    "defaultMessage": "带自动 ID 的包装组件"
+  },
+  "uWdVGxZMVq": {
+    "defaultMessage": "FormatJS - 在客户端与服务端实现 Web 应用国际化"
+  },
+  "umWCQynj3J": {
+    "defaultMessage": "日期、时间、日历与时区。可在 Web 或 Hermes 中使用 TypeScript Polyfill，或在原生应用中使用 Rust 核心。已通过 Test262 与独立 ICU 基准校验。"
+  },
+  "vDJsf1O3CP": {
+    "defaultMessage": "增加计数"
+  },
+  "vHdediTkDC": {
+    "defaultMessage": "2.x 升级指南"
+  },
+  "vXi674WK+E": {
+    "defaultMessage": "面向 React 和 React Native 的组件与 Hooks"
+  },
+  "vcU+hY7bv0": {
+    "defaultMessage": "<code>defineMessages</code> 将英文默认文案、译者备注与稳定 ID 保存在使用它的组件旁边。"
+  },
+  "vp/dk0ke5d": {
+    "defaultMessage": "概览"
+  },
+  "wJy1f9zv+p": {
+    "defaultMessage": "你的浏览器当前格式"
+  },
+  "wn7r/htw0k": {
+    "defaultMessage": "React Native 指南"
+  },
+  "wtw1m129yJ": {
+    "defaultMessage": "计数"
+  },
+  "xAmkHm8FWb": {
+    "defaultMessage": "@formatjs/intl"
+  },
+  "xIE4lpGMZm": {
+    "defaultMessage": "未找到与“{query}”相关的结果"
+  },
+  "xYwAX41geT": {
+    "defaultMessage": "面向 Svelte 的 FormatJS 绑定"
+  },
+  "xdpisgFzKW": {
+    "defaultMessage": "Polyfill"
+  },
+  "xiWpY1q8QT": {
+    "defaultMessage": "Next.js App Router + RSC"
+  },
+  "xr9kJ2olHj": {
+    "defaultMessage": "ICU 消息语法"
+  },
+  "yBN2TTt0Nc": {
+    "defaultMessage": "最佳实践"
+  },
+  "yDBBPTHoOq": {
+    "defaultMessage": "示例"
+  },
+  "yFc96JpQmV": {
+    "defaultMessage": "应用工作流"
+  },
+  "yOOKpAeAFI": {
+    "defaultMessage": "主导航"
+  },
+  "yUZz++MMsc": {
+    "defaultMessage": "运行时要求"
+  },
+  "yXR+VPQk1m": {
+    "defaultMessage": "适用于 Babel 的同等编译步骤"
+  },
+  "yqLo4FzdEb": {
+    "defaultMessage": "Unplugin"
+  },
+  "zFAVbgfup7": {
+    "defaultMessage": "Rust"
+  },
+  "zLBgDJ9RC0": {
+    "defaultMessage": "更新"
+  },
+  "zMKvBzmXPs": {
+    "defaultMessage": "性能调优"
+  },
+  "zZyh/6YrZP": {
+    "defaultMessage": "安装"
+  },
+  "zcHh0nKNry": {
+    "defaultMessage": "打包工具插件"
+  },
+  "zoHyzHMEbN": {
+    "defaultMessage": "关闭"
+  }
+}

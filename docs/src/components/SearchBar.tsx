@@ -1,9 +1,53 @@
 import * as React from 'react'
 import {useState, useEffect, useRef, useCallback} from 'react'
+import {defineMessages, FormattedMessage, useIntl} from 'react-intl'
 import {navigate} from '../utils/client-navigation'
 import {Search, Loader2} from 'lucide-react'
 import {Dialog, DialogContent} from './ui/dialog'
 import Typesense, {type Client} from 'typesense'
+
+const COMMAND_KEY = '⌘'
+const SEARCH_SHORTCUT_KEY = 'K'
+
+const messages = defineMessages({
+  searchButtonLabel: {
+    id: 'QfaEZ17wPw',
+    defaultMessage: 'Search docs...',
+    description: 'Button text and input placeholder for documentation search',
+  },
+  searchInputAria: {
+    id: '7tmqg2Hvql',
+    defaultMessage: 'Search docs',
+    description: 'Accessible label for the documentation search input',
+  },
+  docTypeGuide: {
+    id: 'G4zIu7VTEL',
+    defaultMessage: 'Guide',
+    description: 'Search result badge label for guide documentation pages',
+  },
+  docTypeApi: {
+    id: 'SNVYgXWC/K',
+    defaultMessage: 'API',
+    description: 'Search result badge label for API documentation pages',
+  },
+  docTypeReference: {
+    id: 'JQb3/3PNdE',
+    defaultMessage: 'Reference',
+    description: 'Search result badge label for reference documentation pages',
+  },
+  docTypeExample: {
+    id: 'yDBBPTHoOq',
+    defaultMessage: 'Example',
+    description: 'Search result badge label for example documentation pages',
+  },
+})
+
+const docTypeLabelMessages = {
+  guide: messages.docTypeGuide,
+  api: messages.docTypeApi,
+  reference: messages.docTypeReference,
+  example: messages.docTypeExample,
+} as const
 
 interface TypesenseResult {
   title: string
@@ -124,6 +168,7 @@ function extractSnippet(
 }
 
 export function SearchBar(): React.ReactNode {
+  const intl = useIntl()
   const [open, setOpen] = useState(false)
   const [inputValue, setInputValue] = useState('')
   const [options, setOptions] = useState<SearchResultWithSnippet[]>([])
@@ -275,9 +320,15 @@ export function SearchBar(): React.ReactNode {
         className="flex items-center gap-2 h-10 px-3 rounded-lg border border-border bg-popover text-sm text-muted-foreground hover:bg-accent hover:text-accent-foreground transition-colors"
       >
         <Search className="h-4 w-4" />
-        <span className="hidden sm:inline">Search docs...</span>
-        <kbd className="hidden sm:inline-flex items-center gap-1 rounded border border-border bg-muted px-1.5 text-[10px] font-medium text-muted-foreground">
-          <span className="text-xs">⌘</span>K
+        <span className="hidden sm:inline">
+          <FormattedMessage {...messages.searchButtonLabel} />
+        </span>
+        <kbd
+          aria-hidden="true"
+          className="hidden sm:inline-flex items-center gap-1 rounded border border-border bg-muted px-1.5 text-[10px] font-medium text-muted-foreground"
+        >
+          <span className="text-xs">{COMMAND_KEY}</span>
+          {SEARCH_SHORTCUT_KEY}
         </kbd>
       </button>
 
@@ -287,8 +338,8 @@ export function SearchBar(): React.ReactNode {
             <Search className="h-4 w-4 text-muted-foreground" />
             <input
               type="text"
-              aria-label="Search docs"
-              placeholder="Search docs..."
+              aria-label={intl.formatMessage(messages.searchInputAria)}
+              placeholder={intl.formatMessage(messages.searchButtonLabel)}
               value={inputValue}
               onChange={e => setInputValue(e.target.value)}
               className="flex h-12 w-full bg-transparent px-4 py-3 text-sm outline-none placeholder:text-muted-foreground disabled:cursor-not-allowed disabled:opacity-50"
@@ -302,16 +353,26 @@ export function SearchBar(): React.ReactNode {
           <div className="h-[400px] overflow-y-auto">
             {!inputValue ? (
               <div className="flex items-center justify-center h-full text-sm text-muted-foreground">
-                Start typing to search documentation
+                <FormattedMessage
+                  id="qT9qc8njW/"
+                  defaultMessage="Start typing to search documentation"
+                  description="Empty state prompt shown in the search dialog before a query is entered"
+                />
               </div>
             ) : options.length === 0 && !isSearching ? (
               <div className="flex items-center justify-center h-full text-sm text-muted-foreground">
-                No results found for "{inputValue}"
+                <FormattedMessage
+                  id="xIE4lpGMZm"
+                  defaultMessage='No results found for "{query}"'
+                  description="Empty state message shown when a documentation search returns no matches"
+                  values={{query: inputValue}}
+                />
               </div>
             ) : (
               <div className="p-2">
                 {options.map(option => {
                   const badge = getDocTypeBadge(option.doc_type)
+                  const docTypeMessage = docTypeLabelMessages[option.doc_type]
                   return (
                     <button
                       key={option.url}
@@ -327,7 +388,9 @@ export function SearchBar(): React.ReactNode {
                           <span
                             className={`text-[10px] px-1.5 py-0.5 rounded-full ${badge.bg} ${badge.text}`}
                           >
-                            {option.doc_type}
+                            {docTypeMessage
+                              ? intl.formatMessage(docTypeMessage)
+                              : option.doc_type}
                           </span>
                           <span className="text-[10px] text-muted-foreground px-1.5 py-0.5 rounded-full bg-muted">
                             {formatSection(option.section)}

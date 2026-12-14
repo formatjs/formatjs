@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - main # The branch where updates are made in the source repo
+  workflow_dispatch:
 
 jobs:
   deploy:

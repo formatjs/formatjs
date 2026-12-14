@@ -141,7 +141,8 @@
     "https://bcr.bazel.build/modules/hermetic_launcher/0.0.8/source.json": "8403718636114198fca6ea04b437fa001ac7167b4d485102defb0a6f7d11bc08",
     "https://bcr.bazel.build/modules/jq.bzl/0.1.0/MODULE.bazel": "2ce69b1af49952cd4121a9c3055faa679e748ce774c7f1fda9657f936cae902f",
     "https://bcr.bazel.build/modules/jq.bzl/0.4.0/MODULE.bazel": "a7b39b37589f2b0dad53fd6c1ccaabbdb290330caa920d7ef3e6aad068cd4ab2",
-    "https://bcr.bazel.build/modules/jq.bzl/0.4.0/source.json": "52ec7530c4618e03f634b30ff719814a68d7d39c235938b7aa2abbfe1eb1c52c",
+    "https://bcr.bazel.build/modules/jq.bzl/0.7.1/MODULE.bazel": "2dc4fd806df09b30aa7e0339f141a661f72df6af237f6db1fc4ca5c5045f1772",
+    "https://bcr.bazel.build/modules/jq.bzl/0.7.1/source.json": "0dbd7febb9361e34247c952e749f21f258b5123126248624c0d921c4592eac96",
     "https://bcr.bazel.build/modules/jsoncpp/1.9.5/MODULE.bazel": "31271aedc59e815656f5736f282bb7509a97c7ecb43e927ac1a37966e0578075",
     "https://bcr.bazel.build/modules/jsoncpp/1.9.6.bcr.1/MODULE.bazel": "be2a0db3289111ad410f91ca7e9a84da2dec4441a53a4026892cb29c92a60ca7",
     "https://bcr.bazel.build/modules/jsoncpp/1.9.6.bcr.1/source.json": "089bd0e9656760a0b872bb78d6e2694820170a76edd10adf368f08ab2d246360",
@@ -237,6 +238,8 @@
     "https://bcr.bazel.build/modules/rules_cc/0.2.8/MODULE.bazel": "f1df20f0bf22c28192a794f29b501ee2018fa37a3862a1a2132ae2940a23a642",
     "https://bcr.bazel.build/modules/rules_cc/0.2.9/MODULE.bazel": "34263f1dca62ea664265438cef714d7db124c03e1ed55ebb4f1dc860164308d1",
     "https://bcr.bazel.build/modules/rules_foreign_cc/0.9.0/MODULE.bazel": "c9e8c682bf75b0e7c704166d79b599f93b72cfca5ad7477df596947891feeef6",
+    "https://bcr.bazel.build/modules/rules_formatjs/0.13.0/MODULE.bazel": "d7a0d57dcd25e2d7306570d63517a6b3283d771b332c62e2860774f080bc68a7",
+    "https://bcr.bazel.build/modules/rules_formatjs/0.13.0/source.json": "45a7336968f5eb82e99c4a2bb4378ad03518a8c21fa0cd17ace39a0506af8838",
     "https://bcr.bazel.build/modules/rules_fuzzing/0.5.2/MODULE.bazel": "40c97d1144356f52905566c55811f13b299453a14ac7769dfba2ac38192337a8",
     "https://bcr.bazel.build/modules/rules_go/0.41.0/MODULE.bazel": "55861d8e8bb0e62cbd2896f60ff303f62ffcb0eddb74ecb0e5c0cbe36fc292c8",
     "https://bcr.bazel.build/modules/rules_go/0.42.0/MODULE.bazel": "8cfa875b9aa8c6fce2b2e5925e73c1388173ea3c32a0db4d2b4804b453c14270",
@@ -523,6 +526,88 @@
             "repoRuleId": "@@rules_android_ndk+//:rules.bzl%android_ndk_repository",
             "attributes": {}
           }
+        }
+      }
+    },
+    "@@rules_formatjs+//formatjs_cli:extensions.bzl%formatjs_cli": {
+      "general": {
+        "bzlTransitiveDigest": "8ygB6i3JkGOqu+lHsc8+l2gblrL/W9f6ia1R2u5Lxwc=",
+        "usagesDigest": "AgEOuA8zDguvcZaAjymORhgailAUTjM/fytzW1XPGJM=",
+        "recordedInputs": [],
+        "generatedRepoSpecs": {
+          "formatjs_cli_toolchains_darwin_arm64": {
+            "repoRuleId": "@@rules_formatjs+//formatjs_cli:repositories.bzl%_formatjs_cli_repo",
+            "attributes": {
+              "version": "1.10.0",
+              "platform": "darwin-arm64",
+              "exec_compatible_with": [
+                "@platforms//os:macos",
+                "@platforms//cpu:arm64"
+              ],
+              "target_compatible_with": []
+            }
+          },
+          "formatjs_cli_toolchains_darwin_x86_64": {
+            "repoRuleId": "@@rules_formatjs+//formatjs_cli:repositories.bzl%_formatjs_cli_placeholder_repo",
+            "attributes": {
+              "platform": "darwin-x86_64"
+            }
+          },
+          "formatjs_cli_toolchains_linux_x64": {
+            "repoRuleId": "@@rules_formatjs+//formatjs_cli:repositories.bzl%_formatjs_cli_repo",
+            "attributes": {
+              "version": "1.10.0",
+              "platform": "linux-x64",
+              "exec_compatible_with": [
+                "@platforms//os:linux",
+                "@platforms//cpu:x86_64"
+              ],
+              "target_compatible_with": []
+            }
+          },
+          "formatjs_cli_toolchains_linux_aarch64": {
+            "repoRuleId": "@@rules_formatjs+//formatjs_cli:repositories.bzl%_formatjs_cli_repo",
+            "attributes": {
+              "version": "1.10.0",
+              "platform": "linux-aarch64",
+              "exec_compatible_with": [
+                "@platforms//os:linux",
+                "@platforms//cpu:aarch64"
+              ],
+              "target_compatible_with": []
+            }
+          },
+          "formatjs_cli_toolchains_windows_x86_64": {
+            "repoRuleId": "@@rules_formatjs+//formatjs_cli:repositories.bzl%_formatjs_cli_repo",
+            "attributes": {
+              "version": "1.10.0",
+              "platform": "windows-x86_64",
+              "exec_compatible_with": [
+                "@platforms//os:windows",
+                "@platforms//cpu:x86_64"
+              ],
+              "target_compatible_with": []
+            }
+          },
+          "formatjs_cli_toolchains": {
+            "repoRuleId": "@@rules_formatjs+//formatjs_cli:repositories.bzl%_formatjs_cli_toolchains_repo",
+            "attributes": {
+              "user_repository_name": "formatjs_cli_toolchains"
+            }
+          }
+        },
+        "moduleExtensionMetadata": {
+          "explicitRootModuleDirectDeps": [
+            "formatjs_cli_toolchains",
+            "formatjs_cli_toolchains_darwin_arm64",
+            "formatjs_cli_toolchains_darwin_x86_64",
+            "formatjs_cli_toolchains_linux_x64",
+            "formatjs_cli_toolchains_linux_aarch64",
+            "formatjs_cli_toolchains_windows_x86_64"
+          ],
+          "explicitRootModuleDirectDevDeps": [],
+          "useAllRepos": "NO",
+          "reproducible": false
         }
       }
     },

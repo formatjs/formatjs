@@ -1,4 +1,5 @@
 import * as React from 'react'
+import {FormattedMessage} from 'react-intl'
 import {usePageContext} from '../utils/page-context'
 import {
   Breadcrumb,
@@ -24,14 +25,18 @@ export default function Breadcrumbs(): React.ReactNode {
   const pathParts = location.split('/').filter(Boolean)
 
   return (
-    <Breadcrumb className="mb-6 pb-4 border-b border-purple-500/10">
+    <Breadcrumb>
       <BreadcrumbList className="text-sm">
         <BreadcrumbItem>
           <BreadcrumbLink
             href="/"
             className="text-purple-400 hover:text-purple-300 transition-colors"
           >
-            Home
+            <FormattedMessage
+              id="5o3D+azZPZ"
+              defaultMessage="Home"
+              description="Root breadcrumb link to the homepage"
+            />
           </BreadcrumbLink>
         </BreadcrumbItem>
         {pathParts.map((part, index) => {

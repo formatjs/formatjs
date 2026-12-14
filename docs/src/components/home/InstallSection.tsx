@@ -1,4 +1,29 @@
 import * as React from 'react'
+import {defineMessages, FormattedMessage} from 'react-intl'
+
+const messages = defineMessages({
+  startWith: {
+    id: '71KMYJy/NN',
+    defaultMessage: 'Start with',
+    description:
+      'Heading prefix before the package selector in the install section',
+  },
+  packageLabel: {
+    id: 'MxSAomLpIV',
+    defaultMessage: 'Package',
+    description: 'Screen-reader label for the npm package selector',
+  },
+  copy: {
+    id: '82Ck7Tx42w',
+    defaultMessage: 'Copy',
+    description: 'Button label to copy the npm install command',
+  },
+  copied: {
+    id: 'Oycxe4DOIk',
+    defaultMessage: 'Copied',
+    description: 'Button label shown after the npm install command is copied',
+  },
+})
 
 const PACKAGES = [
   {value: 'react-intl', label: 'react-intl'},
@@ -38,10 +63,12 @@ export default function InstallSection(): React.ReactNode {
           id="cta-title"
           className="m-0 text-[10vw] leading-[0.92] font-bold tracking-[-0.03em] uppercase sm:text-[clamp(48px,6vw,108px)]"
         >
-          <span className="flex items-center gap-[.18em]">Start with</span>
+          <span className="flex items-center gap-[.18em]">
+            <FormattedMessage {...messages.startWith} />
+          </span>
           <span className="flex flex-wrap items-center gap-[.18em] gap-y-[.15em] sm:flex-nowrap">
             <label className="sr-only" htmlFor="pkg">
-              Package
+              <FormattedMessage {...messages.packageLabel} />
             </label>
             <select
               id="pkg"
@@ -59,19 +86,40 @@ export default function InstallSection(): React.ReactNode {
               type="submit"
               className={`${control} bg-primary text-white transition-[background-color,transform] hover:bg-brand-hover active:scale-[0.98]`}
             >
-              {copied ? 'Copied' : 'Copy'}
+              {copied ? (
+                <FormattedMessage {...messages.copied} />
+              ) : (
+                <FormattedMessage {...messages.copy} />
+              )}
             </button>
           </span>
         </h2>
         <p aria-live="polite" className="mt-8 mb-0 text-lg">
-          {copied ? 'Copied ' : 'Copies '}
-          <code>{command}</code>
-          {copied ? '. ' : ' to your clipboard. '}
-          The{' '}
-          <a href="/docs/getting-started/installation">
-            installation guide
-          </a>{' '}
-          takes it from there.
+          {copied ? (
+            <FormattedMessage
+              id="m+SDTVwYX2"
+              defaultMessage="Copied {command}. The <guideLink>installation guide</guideLink> takes it from there."
+              description="Status message shown after copying the npm install command"
+              values={{
+                command: <code>{command}</code>,
+                guideLink: chunks => (
+                  <a href="/docs/getting-started/installation">{chunks}</a>
+                ),
+              }}
+            />
+          ) : (
+            <FormattedMessage
+              id="WijCNlawhp"
+              defaultMessage="Copies {command} to your clipboard. The <guideLink>installation guide</guideLink> takes it from there."
+              description="Helper text explaining what the Copy button copies and linking to the installation guide"
+              values={{
+                command: <code>{command}</code>,
+                guideLink: chunks => (
+                  <a href="/docs/getting-started/installation">{chunks}</a>
+                ),
+              }}
+            />
+          )}
         </p>
       </form>
     </section>

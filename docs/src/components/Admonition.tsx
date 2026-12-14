@@ -1,4 +1,5 @@
 import * as React from 'react'
+import {defineMessages, useIntl} from 'react-intl'
 import {Alert, AlertDescription, AlertTitle} from './ui/alert'
 import {Info, Lightbulb, AlertTriangle, AlertCircle} from 'lucide-react'
 
@@ -8,14 +9,38 @@ interface AdmonitionProps {
   children: React.ReactNode
 }
 
-const typeToTitle = {
-  note: 'Note',
-  tip: 'Tip',
-  info: 'Info',
-  caution: 'Caution',
-  warning: 'Warning',
-  danger: 'Danger',
-} as const
+const typeToTitleMessages = defineMessages({
+  note: {
+    id: 'pXRUBVxWhS',
+    defaultMessage: 'Note',
+    description: 'Default heading for a note admonition callout',
+  },
+  tip: {
+    id: 'lZ8BgafTMM',
+    defaultMessage: 'Tip',
+    description: 'Default heading for a tip admonition callout',
+  },
+  info: {
+    id: 'AXUfexJfF7',
+    defaultMessage: 'Info',
+    description: 'Default heading for an info admonition callout',
+  },
+  caution: {
+    id: 'KbXWc3O7ec',
+    defaultMessage: 'Caution',
+    description: 'Default heading for a caution admonition callout',
+  },
+  warning: {
+    id: 'q+O8tqQM+e',
+    defaultMessage: 'Warning',
+    description: 'Default heading for a warning admonition callout',
+  },
+  danger: {
+    id: 'SERABOsTT7',
+    defaultMessage: 'Danger',
+    description: 'Default heading for a danger admonition callout',
+  },
+})
 
 const typeToIcon = {
   note: Info,
@@ -40,7 +65,8 @@ export default function Admonition({
   title,
   children,
 }: AdmonitionProps): React.ReactNode {
-  const defaultTitle = typeToTitle[type]
+  const intl = useIntl()
+  const defaultTitle = intl.formatMessage(typeToTitleMessages[type])
   const Icon = typeToIcon[type]
   const className = typeToClassName[type]
 

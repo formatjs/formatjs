@@ -1,7 +1,9 @@
 load("@bazel_lib//lib:copy_to_bin.bzl", "copy_to_bin")
 load("@npm//:defs.bzl", "npm_link_all_packages")
 load("@npm//:http-server/package_json.bzl", http_server_bin = "bin")
+load("@npm//:oxlint/package_json.bzl", oxlint_bin = "bin")
 load("@npm//:vite/package_json.bzl", vite_bin = "bin")
+load("@rules_formatjs//formatjs:defs.bzl", "formatjs_compile", "formatjs_extract", "formatjs_verify_test")
 load("//tools:compile.bzl", "formatjs_library")
 load("//tools:index.bzl", "generate_ide_tsconfig_json", "generate_src_file", "ts_binary", "ts_run_binary")
 load("//tools:tsconfig.bzl", "DOCS_TSCONFIG")
@@ -94,6 +96,136 @@ vitest(
         "tests/client-navigation.test.ts",
     ],
     dom = True,
+)
+
+oxlint_bin.oxlint_test(
+    name = "oxlint_test",
+    args = [
+        "--config",
+        ".oxlintrc.json",
+        "src",
+    ],
+    chdir = package_name(),
+    data = [
+        ".oxlintrc.json",
+        "//:oxlintrc",
+        ":srcs",
+        "//:node_modules/eslint-plugin-formatjs",
+    ],
+    node_options = [
+        "--experimental-vm-modules",
+    ],
+)
+
+formatjs_extract(
+    name = "extracted_messages",
+    srcs = glob([
+        "src/**/*.ts",
+        "src/**/*.tsx",
+    ]),
+    id_interpolation_pattern = "[sha512:contenthash:base64:10]",
+    out = "en.json",
+)
+
+TRANSLATED_LOCALES = [
+    "es",
+    "fr",
+    "de",
+    "ja",
+    "zh-Hans",
+    "pt-BR",
+    "ko",
+    "ar",
+]
+
+formatjs_compile(
+    name = "compiled_lang_en",
+    srcs = [":extracted_messages"],
+    ast = True,
+    out = "src/compiled-lang/en.json",
+)
+
+[
+    formatjs_compile(
+        name = "compiled_lang_" + locale.replace("-", "_"),
+        srcs = ["src/lang/%s.json" % locale],
+        ast = True,
+        out = "src/compiled-lang/%s.json" % locale,
+    )
+    for locale in TRANSLATED_LOCALES
+]
+
+filegroup(
+    name = "compiled_lang",
+    srcs = [":compiled_lang_en"] + [
+        ":compiled_lang_" + locale.replace("-", "_")
+        for locale in TRANSLATED_LOCALES
+    ],
+)
+
+formatjs_compile(
+    name = "verify_lang_en",
+    srcs = [":extracted_messages"],
+    ast = False,
+    out = "verify-lang/en.json",
+)
+
+[
+    formatjs_compile(
+        name = "verify_lang_" + locale.replace("-", "_"),
+        srcs = ["src/lang/%s.json" % locale],
+        ast = False,
+        out = "verify-lang/%s.json" % locale,
+    )
+    for locale in TRANSLATED_LOCALES
+]
+
+[
+    formatjs_verify_test(
+        name = "verify_translations_" + locale.replace("-", "_"),
+        check_extra_keys = True,
+        check_missing_keys = True,
+        check_structural_equality = True,
+        source_locale = "en",
+        translations = [
+            ":verify_lang_en",
+            ":verify_lang_" + locale.replace("-", "_"),
+        ],
+    )
+    for locale in TRANSLATED_LOCALES
+]
+
+test_suite(
+    name = "verify_translations",
+    tests = [
+        ":verify_translations_" + locale.replace("-", "_")
+        for locale in TRANSLATED_LOCALES
+    ],
+)
+
+ts_binary(
+    name = "translate_messages_tool",
+    data = [
+        "//:node_modules/@formatjs/icu-messageformat-parser",
+        "//:node_modules/@types/minimist",
+        "//:node_modules/@types/node",
+        "//:node_modules/minimist",
+    ],
+    entry_point = "scripts/translate-messages.ts",
+)
+
+vitest(
+    name = "translate_messages_test",
+    srcs = [
+        "scripts/translate-messages.ts",
+        "tests/translate-messages.test.ts",
+    ],
+    deps = [
+        "//:node_modules/@formatjs/icu-messageformat-parser",
+        "//:node_modules/@types/minimist",
+        "//:node_modules/@types/node",
+        "//:node_modules/minimist",
+    ],
 )
 
 # Build Typesense index tool
@@ -193,6 +325,7 @@ copy_to_bin(
 vite_bin.vite(
     name = "dist",
     srcs = [
+        ":compiled_lang",
         ":config_files",
         ":docs_metadata",
         ":index_html",
@@ -243,6 +376,7 @@ vite_bin.vite_binary(
     args = ["dev"],
     chdir = package_name(),
     data = [
+        ":compiled_lang",
         ":config_files",
         ":docs_metadata",
         ":index_html",

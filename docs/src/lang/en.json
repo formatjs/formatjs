@@ -1,0 +1,926 @@
+{
+  "+1id0Ppr6s": {
+    "defaultMessage": "Industry-standard i18n libraries for JavaScript. FormatJS provides modular libraries for formatting numbers, dates, and strings for React, Vue, and vanilla JS. Built on ICU Message syntax and ECMA-402.",
+    "description": "Homepage meta description for search engines"
+  },
+  "+VAVlak2Se": {
+    "defaultMessage": "Intl.DateTimeFormat with time zones and calendars",
+    "description": "Short description of the @formatjs/intl-datetimeformat package"
+  },
+  "+cyeiotD//": {
+    "defaultMessage": "Questions, bugs, proposals",
+    "description": "Label above the GitHub Discussions link in the footer"
+  },
+  "/KWgD7HqBn": {
+    "defaultMessage": "Advanced Usage",
+    "description": "Sidebar navigation item for the advanced usage guide"
+  },
+  "/bmVRssr2Y": {
+    "defaultMessage": "Using Hermes? Prefer native Intl & Temporal",
+    "description": "Title of the tip callout recommending native Hermes Intl and Temporal SDKs"
+  },
+  "/mfV3aCdC+": {
+    "defaultMessage": "Read the {group} guide",
+    "description": "Link to the documentation guide for the selected library group"
+  },
+  "/rD3IM2FZf": {
+    "defaultMessage": "First, declare messages where they render.",
+    "description": "First step headline in the FormatJS workflow section"
+  },
+  "/ymrHt4Id+": {
+    "defaultMessage": "Twelve Rust-backed Intl APIs and Temporal for Hermes, with prebuilt libraries and locale data—no Rust toolchain required. Autolinked for React Native 0.76+ New Architecture or direct CMake integration.",
+    "description": "Summary of the Hermes Intl and Temporal SDK release"
+  },
+  "0vCAoR371T": {
+    "defaultMessage": "FormatJS - Internationalize your web apps",
+    "description": "Homepage Open Graph and Twitter card title"
+  },
+  "0vKXDvUo20": {
+    "defaultMessage": "FormatJS is a set of JavaScript libraries for internationalization, built on ICU MessageFormat, Unicode CLDR and the ECMA-402 Intl APIs.",
+    "description": "Introductory tagline beneath the homepage hero headline"
+  },
+  "1Zy7OXQvIU": {
+    "defaultMessage": "ember-intl",
+    "description": "Sidebar navigation item for the ember-intl package; ember-intl is an npm package name"
+  },
+  "1jJoWjvEuZ": {
+    "defaultMessage": "{count, plural, one {# package} other {# packages}}",
+    "description": "Number of packages in a library group tab"
+  },
+  "1rTZv/82Yp": {
+    "defaultMessage": "Rust",
+    "description": "Sidebar navigation section heading for Rust crates and runtimes; Rust is a programming language name"
+  },
+  "2FSldaEK12": {
+    "defaultMessage": "CLDR gives Arabic six plural categories, English two and Japanese one. FormatJS selects the branch with <code>Intl.PluralRules</code>, so every translation says the number the way its own grammar does.",
+    "description": "Explanation of CLDR plural rules in the Arabic plural showcase"
+  },
+  "2FdATtgx16": {
+    "defaultMessage": "Getting Started",
+    "description": "Sidebar navigation section heading for getting started guides"
+  },
+  "2Jx00wHRKl": {
+    "defaultMessage": "Locale negotiation, as specified by ECMA-402",
+    "description": "Short description of the @formatjs/intl-localematcher package"
+  },
+  "2r+58nmX+K": {
+    "defaultMessage": "Lint rules for message syntax, placeholders and IDs",
+    "description": "Short description of the eslint-plugin-formatjs package"
+  },
+  "39DJVreNBT": {
+    "defaultMessage": "Ship in",
+    "description": "Homepage headline, first line"
+  },
+  "3aTEijSN+W": {
+    "defaultMessage": "Message Distribution",
+    "description": "Sidebar navigation item for the message distribution guide"
+  },
+  "3z0IcyvoOs": {
+    "defaultMessage": "{count, plural, one {# download in the last 30 days ({dateRange})} other {# downloads in the last 30 days ({dateRange})}}",
+    "description": "Tooltip showing exact 30-day download count and date range for a package"
+  },
+  "4mc9PnSr3X": {
+    "defaultMessage": "Intl.DisplayNames",
+    "description": "Sidebar navigation item for the Intl.DisplayNames polyfill; Intl.DisplayNames is a JavaScript API name"
+  },
+  "57G78TvKSO": {
+    "defaultMessage": "Intl.Segmenter for graphemes, words and sentences",
+    "description": "Short description of the @formatjs/intl-segmenter package"
+  },
+  "5BGJ9vNB93": {
+    "defaultMessage": "react-intl",
+    "description": "Footer documentation link to react-intl documentation"
+  },
+  "5o3D+azZPZ": {
+    "defaultMessage": "Home",
+    "description": "Root breadcrumb link to the homepage"
+  },
+  "5u+nAkz6C6": {
+    "defaultMessage": "Recent updates",
+    "description": "Heading for the recent updates section on the homepage"
+  },
+  "61B0OTZ2rN": {
+    "defaultMessage": "Arabic plural categories",
+    "description": "Accessible label for the list of Arabic CLDR plural categories"
+  },
+  "64B47ZEOzU": {
+    "defaultMessage": "Vue Intl",
+    "description": "Sidebar navigation item for the Vue Intl package; Vue Intl is a library name"
+  },
+  "6q7vYn2G2r": {
+    "defaultMessage": "Tooling",
+    "description": "Tab label for build and CLI tooling libraries"
+  },
+  "71KMYJy/NN": {
+    "defaultMessage": "Start with",
+    "description": "Heading prefix before the package selector in the install section"
+  },
+  "74aY0Df+aQ": {
+    "defaultMessage": "Tooling",
+    "description": "Sidebar navigation section heading for FormatJS CLI and bundler tooling"
+  },
+  "7O2pVwdtRt": {
+    "defaultMessage": "Intl.Locale",
+    "description": "Short description of the @formatjs/intl-locale package"
+  },
+  "7ojUgVi2Dy": {
+    "defaultMessage": "Overview",
+    "description": "Sidebar navigation item for the polyfills overview page"
+  },
+  "7tM7LlK7FT": {
+    "defaultMessage": "Polyfills",
+    "description": "Footer documentation link to polyfills documentation"
+  },
+  "7tmqg2Hvql": {
+    "defaultMessage": "Search docs",
+    "description": "Accessible label for the documentation search input"
+  },
+  "82Ck7Tx42w": {
+    "defaultMessage": "Copy",
+    "description": "Button label to copy the npm install command"
+  },
+  "9RFAn6G6te": {
+    "defaultMessage": "Enter ICU message format...",
+    "description": "Placeholder for the ICU message format input textarea"
+  },
+  "AOZfiFbfFQ": {
+    "defaultMessage": "TypeScript guide",
+    "description": "Link to the TypeScript Temporal polyfill guide"
+  },
+  "AXUfexJfF7": {
+    "defaultMessage": "Info",
+    "description": "Default heading for an info admonition callout"
+  },
+  "B8NYO3gaCU": {
+    "defaultMessage": "off",
+    "description": "State label when the Show message toggle is disabled"
+  },
+  "BVzyOdggkz": {
+    "defaultMessage": "FormatJS home",
+    "description": "Accessible label for the FormatJS logo link to the homepage"
+  },
+  "BxSacat8AA": {
+    "defaultMessage": "TypeScript Transformer",
+    "description": "Sidebar navigation item for the TypeScript transformer documentation"
+  },
+  "C4e1/VIu/g": {
+    "defaultMessage": "Overview",
+    "description": "Sidebar navigation item for the React Intl overview page"
+  },
+  "Cf9FQJGB2u": {
+    "defaultMessage": "Intl Runtime",
+    "description": "Sidebar navigation item for the Rust Intl Runtime documentation"
+  },
+  "CiYWmAGQFU": {
+    "defaultMessage": "Intl.PluralRules",
+    "description": "Sidebar navigation item for the Intl.PluralRules polyfill; Intl.PluralRules is a JavaScript API name"
+  },
+  "Csctyv+TB+": {
+    "defaultMessage": "ICU MessageFormat formatting on ICU4X",
+    "description": "Short description of the formatjs_icu_messageformat crate"
+  },
+  "DCQDg1TrHi": {
+    "defaultMessage": "Terminal",
+    "description": "Tab label for the terminal command view in the workflow code preview"
+  },
+  "FYvwDlvGJ6": {
+    "defaultMessage": "New release",
+    "description": "Badge label for a new release announcement"
+  },
+  "G3+3FmQOSX": {
+    "defaultMessage": "Read the docs",
+    "description": "Footer call-to-action link to documentation"
+  },
+  "G4zIu7VTEL": {
+    "defaultMessage": "Guide",
+    "description": "Search result badge label for guide documentation pages"
+  },
+  "GL55B+8dk4": {
+    "defaultMessage": "More",
+    "description": "Screen-reader label for collapsed breadcrumb items"
+  },
+  "H2oc4mPuRO": {
+    "defaultMessage": "Bazel",
+    "description": "Sidebar navigation item for the Bazel rules documentation; Bazel is a build tool name"
+  },
+  "HEIYip4Tha": {
+    "defaultMessage": "Upgrade Guide 3.x",
+    "description": "Sidebar navigation item for the React Intl 3.x upgrade guide"
+  },
+  "HNVLbGWI4h": {
+    "defaultMessage": "Downloads · last 30 days ({dateRange})",
+    "description": "Header showing the 30-day date range for package download counts"
+  },
+  "HT7uP24rzi": {
+    "defaultMessage": "{count, plural, =0 {no languages} one {# language} other {# languages}}",
+    "description": "Homepage headline, second line: number of languages"
+  },
+  "HTTf04NTbN": {
+    "defaultMessage": "Breadcrumb",
+    "description": "Accessible label for the breadcrumb navigation landmark"
+  },
+  "HU5dulEwx+": {
+    "defaultMessage": "Hermes Intl SDK",
+    "description": "Sidebar navigation item for the Hermes Intl SDK guide"
+  },
+  "Hf029e5SVI": {
+    "defaultMessage": "One plugin for Vite, webpack, Rollup, esbuild, Rspack and Rsbuild",
+    "description": "Short description of the @formatjs/unplugin package"
+  },
+  "I2d1uuyFuu": {
+    "defaultMessage": "Intl.DurationFormat",
+    "description": "Short description of the @formatjs/intl-durationformat package"
+  },
+  "I8O9rrF1/9": {
+    "defaultMessage": "Rust & Python",
+    "description": "Tab label for Rust and Python libraries"
+  },
+  "IOpn696/1L": {
+    "defaultMessage": "API",
+    "description": "Sidebar navigation item for the React Intl API reference"
+  },
+  "IhWYuZdvi7": {
+    "defaultMessage": "Development",
+    "description": "Sidebar navigation item for the contributor development guide"
+  },
+  "JQb3/3PNdE": {
+    "defaultMessage": "Reference",
+    "description": "Search result badge label for reference documentation pages"
+  },
+  "JxgGu/oQBB": {
+    "defaultMessage": "Intl.RelativeTimeFormat",
+    "description": "Sidebar navigation item for the Intl.RelativeTimeFormat polyfill; Intl.RelativeTimeFormat is a JavaScript API name"
+  },
+  "K8P1ILncfy": {
+    "defaultMessage": "From component to catalog",
+    "description": "Heading for the three-step workflow section on the homepage"
+  },
+  "KbXWc3O7ec": {
+    "defaultMessage": "Caution",
+    "description": "Default heading for a caution admonition callout"
+  },
+  "LQmqLH+S2W": {
+    "defaultMessage": "Python bindings to the Rust runtime",
+    "description": "Short description of the py_intl package"
+  },
+  "Lxsw1Lfq6t": {
+    "defaultMessage": "Migrate from i18next",
+    "description": "Sidebar navigation item for the migration from i18next guide"
+  },
+  "MUb9sipma8": {
+    "defaultMessage": "Intl.NumberFormat with units, compact and currency",
+    "description": "Short description of the @formatjs/intl-numberformat package"
+  },
+  "Mhwecd0jsS": {
+    "defaultMessage": "TypeScript transformer that injects IDs and pre-parses messages",
+    "description": "Short description of the @formatjs/ts-transformer package"
+  },
+  "MlOgZFkWyG": {
+    "defaultMessage": "Intl.NumberFormat",
+    "description": "Sidebar navigation item for the Intl.NumberFormat polyfill; Intl.NumberFormat is a JavaScript API name"
+  },
+  "Moh3tVccCL": {
+    "defaultMessage": "Industry-standard i18n libraries for JavaScript. Built on ICU Message syntax.",
+    "description": "Homepage Open Graph and Twitter card description"
+  },
+  "MsEVwJci+p": {
+    "defaultMessage": "In Arabic, {count, number} is {category}",
+    "description": "Heading showing the Arabic CLDR plural category for the selected number"
+  },
+  "MwZKONH0I2": {
+    "defaultMessage": "Library groups",
+    "description": "Accessible label for the library category tabs"
+  },
+  "MxDKiw/xrB": {
+    "defaultMessage": "Localization Review",
+    "description": "Sidebar navigation item for the localization review skill documentation"
+  },
+  "MxSAomLpIV": {
+    "defaultMessage": "Package",
+    "description": "Screen-reader label for the npm package selector"
+  },
+  "N6YYnE7Og1": {
+    "defaultMessage": "Installation",
+    "description": "Sidebar navigation item for the installation guide"
+  },
+  "N7Oit5Yd/8": {
+    "defaultMessage": "React Native + Hermes",
+    "description": "Sidebar navigation item for the React Native and Hermes guide"
+  },
+  "NIioDTZ7Qj": {
+    "defaultMessage": "Core Concepts",
+    "description": "Sidebar navigation section heading for core internationalization concepts"
+  },
+  "NO/DCc2qi8": {
+    "defaultMessage": "Extract, compile and verify message catalogs",
+    "description": "Short description of the @formatjs/cli package"
+  },
+  "NfCsGVaGIp": {
+    "defaultMessage": "Temporal 1.0, in TypeScript and Rust.",
+    "description": "Headline for the Temporal 1.0 release announcement"
+  },
+  "O682jgTP5/": {
+    "defaultMessage": "Upgrade Guide 7.x",
+    "description": "Sidebar navigation item for the React Intl 7.x upgrade guide"
+  },
+  "OKbkKGww9M": {
+    "defaultMessage": "ICU syntax",
+    "description": "Primary navigation link to ICU message syntax documentation"
+  },
+  "OjWGuSP7HM": {
+    "defaultMessage": "Python",
+    "description": "Sidebar navigation section heading for Python packages; Python is a programming language name"
+  },
+  "Oycxe4DOIk": {
+    "defaultMessage": "Copied",
+    "description": "Button label shown after the npm install command is copied"
+  },
+  "P4Gd18r+ph": {
+    "defaultMessage": "Open source since 2014 and maintained by people who also help write <ecma>ECMA-402</ecma>.",
+    "description": "Footer description of FormatJS open-source history and ECMA-402 involvement"
+  },
+  "PG2LJUE1ya": {
+    "defaultMessage": "Upgrade Guide 12.x",
+    "description": "Sidebar navigation item for the React Intl 12.x upgrade guide"
+  },
+  "PNeC8dMU1l": {
+    "defaultMessage": "CLI",
+    "description": "Footer documentation link to CLI documentation"
+  },
+  "PxGlkpFbr9": {
+    "defaultMessage": "<link>Get started with native Intl & Temporal</link>. Native integration requires rebuilding your app. Use TypeScript polyfills when you cannot add native code.",
+    "description": "Second paragraph of the Hermes recommendation callout with a link to the setup guide"
+  },
+  "Q0/8tfIX4t": {
+    "defaultMessage": "Parses ICU number and date skeletons",
+    "description": "Short description of the @formatjs/icu-skeleton-parser package"
+  },
+  "Q4GbwbHy+o": {
+    "defaultMessage": "{name}: {note}. {count, plural, one {# download in the last 30 days on {registry}.} other {# downloads in the last 30 days on {registry}.}}",
+    "description": "Accessible label for a library card with its description, 30-day download count, and package registry"
+  },
+  "QfaEZ17wPw": {
+    "defaultMessage": "Search docs...",
+    "description": "Button text and input placeholder for documentation search"
+  },
+  "Qrqu2j+pdC": {
+    "defaultMessage": "Read the docs",
+    "description": "Button linking to documentation from the libraries section"
+  },
+  "QuGhudq7L/": {
+    "defaultMessage": "locale: ar",
+    "description": "Badge indicating the Arabic locale in the plural showcase widget"
+  },
+  "RNdchk3xwd": {
+    "defaultMessage": "{count, plural, =0 {no new messages} one {# new message} other {# new messages}}",
+    "description": "Arabic plural showcase, count of new messages"
+  },
+  "RzIfYn9hRJ": {
+    "defaultMessage": "Decrease count",
+    "description": "Accessible label for the button that decreases the demo count"
+  },
+  "SERABOsTT7": {
+    "defaultMessage": "Danger",
+    "description": "Default heading for a danger admonition callout"
+  },
+  "SNVYgXWC/K": {
+    "defaultMessage": "API",
+    "description": "Search result badge label for API documentation pages"
+  },
+  "ScmBp/+5St": {
+    "defaultMessage": "Document not found",
+    "description": "Heading shown when a requested documentation path does not exist"
+  },
+  "T6JoYJrcAU": {
+    "defaultMessage": "ICU Message Editor",
+    "description": "Heading for the interactive ICU message editor"
+  },
+  "Tf3XuQqLA2": {
+    "defaultMessage": "Show message",
+    "description": "Label for the toggle switch that reveals the raw ICU message JSON"
+  },
+  "U2qtCIIij6": {
+    "defaultMessage": "Other APIs",
+    "description": "Sidebar navigation section heading for other FormatJS packages and framework integrations"
+  },
+  "UA/kWs6FzC": {
+    "defaultMessage": "Intl.PluralRules from CLDR data",
+    "description": "Short description of the @formatjs/intl-pluralrules package"
+  },
+  "Ub///qtWtA": {
+    "defaultMessage": "BSD-3-Clause.",
+    "description": "Software license notice in the homepage footer"
+  },
+  "Utjwh6denW": {
+    "defaultMessage": "Migrate from Lingui",
+    "description": "Sidebar navigation item for the migration from Lingui guide"
+  },
+  "UxPYAmAwog": {
+    "defaultMessage": "Message Extraction",
+    "description": "Sidebar navigation item for the message extraction guide"
+  },
+  "V1DgTwWWMw": {
+    "defaultMessage": "Overview",
+    "description": "Sidebar navigation item for the agent skills overview page"
+  },
+  "V9uPvKBU4W": {
+    "defaultMessage": "GitHub Discussions",
+    "description": "Footer link text to FormatJS GitHub Discussions"
+  },
+  "VDdO91gqv+": {
+    "defaultMessage": "Temporal",
+    "description": "Sidebar navigation item for the Temporal polyfill; Temporal is a JavaScript API name"
+  },
+  "VI2mF1b8z1": {
+    "defaultMessage": "count",
+    "description": "Label for the number counter in the Arabic plural showcase widget"
+  },
+  "VLdaj9+eyh": {
+    "defaultMessage": "{title} | FormatJS",
+    "description": "Document title template for documentation pages; FormatJS is a brand name"
+  },
+  "VUCpnumqx4": {
+    "defaultMessage": "Could not find document at path: {path}",
+    "description": "Body text shown when a requested documentation path does not exist"
+  },
+  "VkiwsVioJ2": {
+    "defaultMessage": "ICU MessageFormat",
+    "description": "Sidebar navigation item for the Rust ICU MessageFormat crate"
+  },
+  "VupiCyju/9": {
+    "defaultMessage": "Hermes Intl guide",
+    "description": "Link to the Hermes Intl documentation guide"
+  },
+  "W52WSGxZxo": {
+    "defaultMessage": "@formatjs/svelte-intl",
+    "description": "Sidebar navigation item for the @formatjs/svelte-intl package; @formatjs/svelte-intl is an npm package name"
+  },
+  "W6oMy/yVkK": {
+    "defaultMessage": "Locale",
+    "description": "Accessible label for the interactive locale selector in the hero demo"
+  },
+  "WLXc9rLa2N": {
+    "defaultMessage": "Intl.DurationFormat",
+    "description": "Sidebar navigation item for the Intl.DurationFormat polyfill; Intl.DurationFormat is a JavaScript API name"
+  },
+  "WOQEo5KfR0": {
+    "defaultMessage": "We recommend the Rust-backed Hermes SDK ({intlPkg} and {temporalPkg}) over TypeScript polyfills for Hermes apps. It installs twelve Intl APIs and {temporal} before your application JavaScript runs, with locale, calendar, and time-zone data compiled into the SDK.",
+    "description": "First paragraph of the Hermes native Intl and Temporal recommendation callout"
+  },
+  "WijCNlawhp": {
+    "defaultMessage": "Copies {command} to your clipboard. The <guideLink>installation guide</guideLink> takes it from there.",
+    "description": "Helper text explaining what the Copy button copies and linking to the installation guide"
+  },
+  "WmyDTuOmme": {
+    "defaultMessage": "Pick your stack.",
+    "description": "First line of the libraries showcase section heading on the homepage"
+  },
+  "Wp//wURE1o": {
+    "defaultMessage": "Hermes Intl & Temporal SDK",
+    "description": "Tab title for the Hermes Intl and Temporal SDK update"
+  },
+  "XEeNFM/saH": {
+    "defaultMessage": "The parser, as a strongly typed Rust AST",
+    "description": "Short description of the formatjs_icu_messageformat_parser crate"
+  },
+  "XFMU+SUtXB": {
+    "defaultMessage": "About FormatJS",
+    "description": "Screen-reader heading for the footer section"
+  },
+  "XOGqRdtRz7": {
+    "defaultMessage": "Overview",
+    "description": "Sidebar navigation item for the Rust crates overview page"
+  },
+  "XUFcGC51gp": {
+    "defaultMessage": "Intl.Collator",
+    "description": "Sidebar navigation item for the Intl.Collator polyfill; Intl.Collator is a JavaScript API name"
+  },
+  "XYmyejl3ja": {
+    "defaultMessage": "Testing with React Intl",
+    "description": "Sidebar navigation item for the testing with React Intl guide"
+  },
+  "XaN4nk7YLn": {
+    "defaultMessage": "Intl.GetCanonicalLocales",
+    "description": "Sidebar navigation item for the Intl.GetCanonicalLocales polyfill; Intl.GetCanonicalLocales is a JavaScript API name"
+  },
+  "YsRvd0rdmJ": {
+    "defaultMessage": "Navigation menu",
+    "description": "Accessible label for the mobile navigation menu button"
+  },
+  "Z4BKTuHaBm": {
+    "defaultMessage": "ICU MessageFormat Parser",
+    "description": "Sidebar navigation item for the ICU MessageFormat Parser package"
+  },
+  "ZBA4Et51Rj": {
+    "defaultMessage": "Intl.DateTimeFormat",
+    "description": "Sidebar navigation item for the Intl.DateTimeFormat polyfill; Intl.DateTimeFormat is a JavaScript API name"
+  },
+  "ZBJ+NUHPh1": {
+    "defaultMessage": "Basic Internationalization Principles",
+    "description": "Sidebar navigation item for basic internationalization principles"
+  },
+  "b8PDU6DftY": {
+    "defaultMessage": "Distribute Libraries",
+    "description": "Sidebar navigation item for the distribute libraries guide"
+  },
+  "bNp3f4bx8i": {
+    "defaultMessage": "Installation guide",
+    "description": "Header call-to-action link to the installation guide"
+  },
+  "bh1eP2XCgb": {
+    "defaultMessage": "Documentation",
+    "description": "Accessible label for the footer documentation links"
+  },
+  "c+NDw0ndNg": {
+    "defaultMessage": "Documentation menu",
+    "description": "Accessible label for the mobile documentation sidebar toggle button"
+  },
+  "d2ctUC9Flu": {
+    "defaultMessage": "ICU MessageFormat Parser",
+    "description": "Sidebar navigation item for the Rust ICU MessageFormat Parser crate"
+  },
+  "dGPrN9PT+t": {
+    "defaultMessage": "Core",
+    "description": "Tab label for core FormatJS libraries"
+  },
+  "dMq9Sn1Yrf": {
+    "defaultMessage": "FormatJS - Internationalize your web apps on the client & server",
+    "description": "Homepage HTML document title"
+  },
+  "dcKazh+Vj1": {
+    "defaultMessage": "Apple Printf Parser",
+    "description": "Sidebar navigation item for the Rust Apple Printf Parser crate"
+  },
+  "diELPKJL/m": {
+    "defaultMessage": "{count, plural, one {# new message} other {# new messages}}",
+    "description": "Inbox header, count of unread mail"
+  },
+  "e21j1doPTA": {
+    "defaultMessage": "Change language",
+    "description": "Accessible label for the language switcher dropdown button"
+  },
+  "ejnl7RH6Sb": {
+    "defaultMessage": "Close",
+    "description": "Screen-reader label for the dialog close button"
+  },
+  "emyEb1zgd4": {
+    "defaultMessage": "In production at",
+    "description": "Heading for the section listing companies using FormatJS in production"
+  },
+  "g0idwbwQaI": {
+    "defaultMessage": "Formats ICU messages: plurals, selects, dates, numbers, rich text",
+    "description": "Short description of the intl-messageformat package"
+  },
+  "g6YBO+THox": {
+    "defaultMessage": "Upgrade Guide 8.x",
+    "description": "Sidebar navigation item for the React Intl 8.x upgrade guide"
+  },
+  "gAko+U+7CM": {
+    "defaultMessage": "<code>formatjs extract</code> reads your source and writes a catalog your translation tool can open. The CLI ships native binaries for macOS, Linux and Windows.",
+    "description": "Second step description in the FormatJS workflow section"
+  },
+  "geBXL33QDe": {
+    "defaultMessage": "Docs",
+    "description": "Primary navigation link to documentation"
+  },
+  "geMrTqBtuv": {
+    "defaultMessage": "Vue & Svelte",
+    "description": "Tab label for Vue and Svelte libraries"
+  },
+  "gjkaxGy2Qt": {
+    "defaultMessage": "Rust guide",
+    "description": "Link to the Rust Temporal guide"
+  },
+  "h4C76ZAbCn": {
+    "defaultMessage": "Parses ICU MessageFormat into a typed AST",
+    "description": "Short description of the @formatjs/icu-messageformat-parser package"
+  },
+  "hMXpyZEnKt": {
+    "defaultMessage": "ESLint Plugin",
+    "description": "Sidebar navigation item for the ESLint plugin documentation"
+  },
+  "hwnOcCdPpA": {
+    "defaultMessage": "React Intl",
+    "description": "Sidebar navigation section heading for React Intl documentation; React Intl is a library name"
+  },
+  "i7KmfFxPdh": {
+    "defaultMessage": "Result",
+    "description": "Label for the formatted output in the ICU message editor"
+  },
+  "ieQYLrRNpw": {
+    "defaultMessage": "Translate",
+    "description": "Sidebar navigation item for the translate skill documentation"
+  },
+  "j5hWJBlZrp": {
+    "defaultMessage": "Intl MessageFormat",
+    "description": "Sidebar navigation item for the Intl MessageFormat package"
+  },
+  "jC423brGNL": {
+    "defaultMessage": "ICU Skeleton Parser",
+    "description": "Sidebar navigation item for the Rust ICU Skeleton Parser crate"
+  },
+  "jJv587r7Qh": {
+    "defaultMessage": "Temporal",
+    "description": "Sidebar navigation item for the Rust Temporal crate; Temporal is an API name"
+  },
+  "kGUc43Q+lP": {
+    "defaultMessage": "Then extract them with one command.",
+    "description": "Second step headline in the FormatJS workflow section"
+  },
+  "koyoQuTFA6": {
+    "defaultMessage": "Upgrade Guide 6.x",
+    "description": "Sidebar navigation item for the React Intl 6.x upgrade guide"
+  },
+  "lFzNc3jPNI": {
+    "defaultMessage": "Libraries",
+    "description": "Primary navigation link to libraries section"
+  },
+  "lZ8BgafTMM": {
+    "defaultMessage": "Tip",
+    "description": "Default heading for a tip admonition callout"
+  },
+  "lfSSDLtWQ6": {
+    "defaultMessage": "Components",
+    "description": "Sidebar navigation item for the React Intl components reference"
+  },
+  "lh05MVwdck": {
+    "defaultMessage": "Upgrade Guide 5.x",
+    "description": "Sidebar navigation item for the React Intl 5.x upgrade guide"
+  },
+  "lkswp7JfPc": {
+    "defaultMessage": "Temporal 1.0",
+    "description": "Tab title for the Temporal 1.0 update"
+  },
+  "m+SDTVwYX2": {
+    "defaultMessage": "Copied {command}. The <guideLink>installation guide</guideLink> takes it from there.",
+    "description": "Status message shown after copying the npm install command"
+  },
+  "m59gDRZ5A3": {
+    "defaultMessage": "Native Hermes Intl & Temporal SDK.",
+    "description": "Headline for the Hermes Intl and Temporal SDK release announcement"
+  },
+  "mBnC4dhMl0": {
+    "defaultMessage": "Values as JSON",
+    "description": "Label for the JSON values input in the ICU message editor"
+  },
+  "mIcIr3/wCP": {
+    "defaultMessage": "Rendered, locale fr",
+    "description": "Caption above the rendered French message preview in the workflow section"
+  },
+  "mNWW3CHD98": {
+    "defaultMessage": "Intl.supportedValuesOf",
+    "description": "Sidebar navigation item for the Intl.supportedValuesOf polyfill; Intl.supportedValuesOf is a JavaScript API name"
+  },
+  "nBWMCcOg7O": {
+    "defaultMessage": "Polyfills",
+    "description": "Sidebar navigation section heading for ECMA-402 Intl and Temporal polyfills"
+  },
+  "o3EPtK/Vdc": {
+    "defaultMessage": "ICU message syntax",
+    "description": "Footer documentation link to ICU message syntax guide"
+  },
+  "o56vcgtT7Y": {
+    "defaultMessage": "<code>formatjs compile --ast</code> pre-parses every translation, so the browser formats messages without loading the parser.",
+    "description": "Third step description in the FormatJS workflow section"
+  },
+  "oP67yv0FjR": {
+    "defaultMessage": "Java Printf Parser",
+    "description": "Sidebar navigation item for the Rust Java Printf Parser crate"
+  },
+  "ojkr3tMoCA": {
+    "defaultMessage": "Intl.LocaleMatcher",
+    "description": "Sidebar navigation item for the Intl.LocaleMatcher polyfill; Intl.LocaleMatcher is a JavaScript API name"
+  },
+  "ouP4tydKd1": {
+    "defaultMessage": "React",
+    "description": "Tab label for React libraries"
+  },
+  "pKyPhdcaKt": {
+    "defaultMessage": "ICU Message",
+    "description": "Label for the ICU message format input textarea"
+  },
+  "pLY3iTNsY1": {
+    "defaultMessage": "Catalogs, locale negotiation and caching for Rust backends",
+    "description": "Short description of the formatjs_intl crate"
+  },
+  "pP5vOpsmdr": {
+    "defaultMessage": "on",
+    "description": "State label when the Show message toggle is enabled"
+  },
+  "pXRUBVxWhS": {
+    "defaultMessage": "Note",
+    "description": "Default heading for a note admonition callout"
+  },
+  "pdtlx2zPAH": {
+    "defaultMessage": "Documentation",
+    "description": "Fallback document title when a documentation page has no title metadata"
+  },
+  "pgZPFBy8N/": {
+    "defaultMessage": "Finally, compile and ship each locale.",
+    "description": "Third step headline in the FormatJS workflow section"
+  },
+  "pl/ZdDmQ73": {
+    "defaultMessage": "Upgrade Guide 4.x",
+    "description": "Sidebar navigation item for the React Intl 4.x upgrade guide"
+  },
+  "potyRtKqTO": {
+    "defaultMessage": "FormatJS bindings for Vue",
+    "description": "Short description of the vue-intl package"
+  },
+  "pqIVlA9kk5": {
+    "defaultMessage": "{count, plural, one {# download in the last 30 days} other {# downloads in the last 30 days}}",
+    "description": "Screen-reader text for a package 30-day download count"
+  },
+  "q+O8tqQM+e": {
+    "defaultMessage": "Warning",
+    "description": "Default heading for a warning admonition callout"
+  },
+  "qSgqPNK3Pm": {
+    "defaultMessage": "Intl.Segmenter",
+    "description": "Sidebar navigation item for the Intl.Segmenter polyfill; Intl.Segmenter is a JavaScript API name"
+  },
+  "qT4mC8REQ7": {
+    "defaultMessage": "Message Declaration",
+    "description": "Sidebar navigation item for the message declaration guide"
+  },
+  "qT9qc8njW/": {
+    "defaultMessage": "Start typing to search documentation",
+    "description": "Empty state prompt shown in the search dialog before a query is entered"
+  },
+  "qjYEr9Ldog": {
+    "defaultMessage": "The framework-agnostic core that react-intl is built on",
+    "description": "Short description of the @formatjs/intl package"
+  },
+  "qxRzmHYKWs": {
+    "defaultMessage": "The libraries follow.",
+    "description": "Second line of the libraries showcase section heading on the homepage"
+  },
+  "r8oxbeTL42": {
+    "defaultMessage": "Error in ICU message format",
+    "description": "Error message shown when the entered ICU message has invalid syntax"
+  },
+  "riJ7s13Aax": {
+    "defaultMessage": "locale",
+    "description": "Visible label for the interactive locale selector in the hero demo"
+  },
+  "roX6ygTsis": {
+    "defaultMessage": "Intl.ListFormat",
+    "description": "Sidebar navigation item for the Intl.ListFormat polyfill; Intl.ListFormat is a JavaScript API name"
+  },
+  "rxSpdm5HtF": {
+    "defaultMessage": "Skills",
+    "description": "Sidebar navigation section heading for AI agent skills documentation"
+  },
+  "rzneZLgrYh": {
+    "defaultMessage": "Recent updates",
+    "description": "Accessible label for the recent updates tab list"
+  },
+  "svLSsnjJX6": {
+    "defaultMessage": "Babel Plugin",
+    "description": "Sidebar navigation item for the Babel plugin documentation"
+  },
+  "svS/B2nBT8": {
+    "defaultMessage": "Guides",
+    "description": "Sidebar navigation section heading for practical guides"
+  },
+  "t3HQHl47Nh": {
+    "defaultMessage": "CLI",
+    "description": "Sidebar navigation item for the FormatJS CLI documentation"
+  },
+  "t4eIkEqBb3": {
+    "defaultMessage": "SWC Plugin",
+    "description": "Sidebar navigation item for the SWC plugin documentation"
+  },
+  "tDnaMBFLsi": {
+    "defaultMessage": "GitHub",
+    "description": "Primary navigation link to the FormatJS GitHub repository"
+  },
+  "tEc6K4PglE": {
+    "defaultMessage": "Upgrade Guide 10.x",
+    "description": "Sidebar navigation item for the React Intl 10.x upgrade guide"
+  },
+  "tUKwriZdYQ": {
+    "defaultMessage": "Intl.Locale",
+    "description": "Sidebar navigation item for the Intl.Locale polyfill; Intl.Locale is a JavaScript API name"
+  },
+  "tcYdEA5v4m": {
+    "defaultMessage": "Wrapper Components with Auto ID",
+    "description": "Sidebar navigation item for the wrapper components with auto ID guide"
+  },
+  "uWdVGxZMVq": {
+    "defaultMessage": "FormatJS - Internationalize your web apps on the client & server",
+    "description": "Document title for the FormatJS homepage"
+  },
+  "umWCQynj3J": {
+    "defaultMessage": "Dates, times, calendars, and time zones. Use the TypeScript polyfill on the web or Hermes, or the Rust core in native apps. Checked with Test262 and independent ICU oracles.",
+    "description": "Summary of the Temporal 1.0 release"
+  },
+  "vDJsf1O3CP": {
+    "defaultMessage": "Increase count",
+    "description": "Accessible label for the button that increases the demo count"
+  },
+  "vHdediTkDC": {
+    "defaultMessage": "Upgrade Guide 2.x",
+    "description": "Sidebar navigation item for the React Intl 2.x upgrade guide"
+  },
+  "vXi674WK+E": {
+    "defaultMessage": "Components and hooks for React and React Native",
+    "description": "Short description of the react-intl package"
+  },
+  "vcU+hY7bv0": {
+    "defaultMessage": "<code>defineMessages</code> keeps the English default, a note for translators and a stable ID next to the component that uses it.",
+    "description": "First step description in the FormatJS workflow section"
+  },
+  "vp/dk0ke5d": {
+    "defaultMessage": "Overview",
+    "description": "Sidebar navigation item for the Python packages overview page"
+  },
+  "wJy1f9zv+p": {
+    "defaultMessage": "Your browser, formatted",
+    "description": "Caption above the live browser locale clock in the footer"
+  },
+  "wn7r/htw0k": {
+    "defaultMessage": "React Native guide",
+    "description": "Link to the React Native Hermes documentation guide"
+  },
+  "wtw1m129yJ": {
+    "defaultMessage": "count",
+    "description": "Label for the interactive plural count slider in the hero demo"
+  },
+  "xAmkHm8FWb": {
+    "defaultMessage": "@formatjs/intl",
+    "description": "Sidebar navigation item for the @formatjs/intl package; @formatjs/intl is an npm package name"
+  },
+  "xIE4lpGMZm": {
+    "defaultMessage": "No results found for \"{query}\"",
+    "description": "Empty state message shown when a documentation search returns no matches"
+  },
+  "xYwAX41geT": {
+    "defaultMessage": "FormatJS bindings for Svelte",
+    "description": "Short description of the @formatjs/svelte-intl package"
+  },
+  "xdpisgFzKW": {
+    "defaultMessage": "Polyfills",
+    "description": "Tab label for ECMA-402 polyfill libraries"
+  },
+  "xiWpY1q8QT": {
+    "defaultMessage": "Next.js App Router + RSC",
+    "description": "Sidebar navigation item for the Next.js App Router and React Server Components guide"
+  },
+  "xr9kJ2olHj": {
+    "defaultMessage": "ICU Message Syntax",
+    "description": "Sidebar navigation item for the ICU Message syntax documentation"
+  },
+  "yBN2TTt0Nc": {
+    "defaultMessage": "Best Practices",
+    "description": "Sidebar navigation item for the i18n best practices guide"
+  },
+  "yDBBPTHoOq": {
+    "defaultMessage": "Example",
+    "description": "Search result badge label for example documentation pages"
+  },
+  "yFc96JpQmV": {
+    "defaultMessage": "Application Workflow",
+    "description": "Sidebar navigation item for the application workflow guide"
+  },
+  "yOOKpAeAFI": {
+    "defaultMessage": "Primary",
+    "description": "Accessible label for the primary navigation landmark"
+  },
+  "yUZz++MMsc": {
+    "defaultMessage": "Runtime Requirements",
+    "description": "Sidebar navigation item for the runtime requirements guide"
+  },
+  "yXR+VPQk1m": {
+    "defaultMessage": "The same compile step for Babel",
+    "description": "Short description of the babel-plugin-formatjs package"
+  },
+  "yqLo4FzdEb": {
+    "defaultMessage": "Unplugin",
+    "description": "Sidebar navigation item for the Unplugin bundler integration documentation"
+  },
+  "zFAVbgfup7": {
+    "defaultMessage": "Rust",
+    "description": "Footer documentation link to Rust documentation"
+  },
+  "zLBgDJ9RC0": {
+    "defaultMessage": "Updates",
+    "description": "Primary navigation link to recent updates section"
+  },
+  "zMKvBzmXPs": {
+    "defaultMessage": "Performance Tuning",
+    "description": "Sidebar navigation item for the performance tuning guide"
+  },
+  "zZyh/6YrZP": {
+    "defaultMessage": "Installation",
+    "description": "Footer documentation link to installation guide"
+  },
+  "zcHh0nKNry": {
+    "defaultMessage": "Bundler Plugins",
+    "description": "Sidebar navigation item for the bundler plugins guide"
+  },
+  "zoHyzHMEbN": {
+    "defaultMessage": "Close",
+    "description": "Screen-reader label for the side sheet close button"
+  }
+}

@@ -8,6 +8,7 @@ import {
 } from './ui/accordion'
 import * as ReactIntl from 'react-intl'
 import IntlMessageFormat from 'intl-messageformat'
+import {useLocale} from '../utils/locale-context'
 
 // Scope available to live code blocks - matching website/src/theme/ReactLiveScope/index.js
 // Explicitly list React exports to avoid issues with spread
@@ -128,6 +129,7 @@ export function LiveCodeBlock({
   code,
   language = 'tsx',
 }: LiveCodeBlockProps): React.ReactNode {
+  const {locale} = useLocale()
   const trimmedCode = code.trim()
 
   const transformCode = React.useCallback((code: string) => {
@@ -174,7 +176,11 @@ return ${lastLine}}()}</>`
                     d="M10 20l4-16m4 4l4 4-4 4M6 16l-4-4 4-4"
                   />
                 </svg>
-                Live Editor
+                <ReactIntl.FormattedMessage
+                  id="sD79P3oMD9"
+                  defaultMessage="Live Editor"
+                  description="Accordion heading for the interactive code editor"
+                />
               </div>
             </AccordionTrigger>
             <AccordionContent className="p-0">
@@ -200,16 +206,16 @@ return ${lastLine}}()}</>`
                     d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"
                   />
                 </svg>
-                Result
+                <ReactIntl.FormattedMessage
+                  id="QRHDuDy9+c"
+                  defaultMessage="Result"
+                  description="Accordion heading for the interactive code preview output"
+                />
               </div>
             </AccordionTrigger>
             <AccordionContent className="px-5 py-4 bg-purple-900/10">
               <div className="text-gray-200">
-                <ReactIntl.IntlProvider
-                  locale={
-                    typeof navigator !== 'undefined' ? navigator.language : 'en'
-                  }
-                >
+                <ReactIntl.IntlProvider locale={locale}>
                   <LivePreview />
                 </ReactIntl.IntlProvider>
                 <LiveError

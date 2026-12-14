@@ -1,4 +1,5 @@
 import * as React from 'react'
+import {FormattedMessage} from 'react-intl'
 
 const LOGOS: {
   src: string
@@ -127,7 +128,11 @@ export default function TrustedBySection(): React.ReactNode {
         data-reveal
         className="m-0 text-lg font-medium whitespace-nowrap"
       >
-        In production at
+        <FormattedMessage
+          id="emyEb1zgd4"
+          defaultMessage="In production at"
+          description="Heading for the section listing companies using FormatJS in production"
+        />
       </h2>
       <ul
         data-reveal

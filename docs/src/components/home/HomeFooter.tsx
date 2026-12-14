@@ -1,16 +1,94 @@
 import * as React from 'react'
-import {FormattedDate, FormattedTime, IntlProvider} from 'react-intl'
+import {
+  defineMessages,
+  FormattedDate,
+  FormattedMessage,
+  FormattedTime,
+  IntlProvider,
+  useIntl,
+} from 'react-intl'
+
+const messages = defineMessages({
+  installation: {
+    id: 'zZyh/6YrZP',
+    defaultMessage: 'Installation',
+    description: 'Footer documentation link to installation guide',
+  },
+  icuSyntax: {
+    id: 'o3EPtK/Vdc',
+    defaultMessage: 'ICU message syntax',
+    description: 'Footer documentation link to ICU message syntax guide',
+  },
+  reactIntl: {
+    id: '5BGJ9vNB93',
+    defaultMessage: 'react-intl',
+    description: 'Footer documentation link to react-intl documentation',
+  },
+  polyfills: {
+    id: '7tM7LlK7FT',
+    defaultMessage: 'Polyfills',
+    description: 'Footer documentation link to polyfills documentation',
+  },
+  cli: {
+    id: 'PNeC8dMU1l',
+    defaultMessage: 'CLI',
+    description: 'Footer documentation link to CLI documentation',
+  },
+  rust: {
+    id: 'zFAVbgfup7',
+    defaultMessage: 'Rust',
+    description: 'Footer documentation link to Rust documentation',
+  },
+  browserFormatted: {
+    id: 'wJy1f9zv+p',
+    defaultMessage: 'Your browser, formatted',
+    description: 'Caption above the live browser locale clock in the footer',
+  },
+  aboutHeading: {
+    id: 'XFMU+SUtXB',
+    defaultMessage: 'About FormatJS',
+    description: 'Screen-reader heading for the footer section',
+  },
+  license: {
+    id: 'Ub///qtWtA',
+    defaultMessage: 'BSD-3-Clause.',
+    description: 'Software license notice in the homepage footer',
+  },
+  docsNavAriaLabel: {
+    id: 'bh1eP2XCgb',
+    defaultMessage: 'Documentation',
+    description: 'Accessible label for the footer documentation links',
+  },
+  discussionsLead: {
+    id: '+cyeiotD//',
+    defaultMessage: 'Questions, bugs, proposals',
+    description: 'Label above the GitHub Discussions link in the footer',
+  },
+  githubDiscussions: {
+    id: 'V9uPvKBU4W',
+    defaultMessage: 'GitHub Discussions',
+    description: 'Footer link text to FormatJS GitHub Discussions',
+  },
+  readTheDocs: {
+    id: 'G3+3FmQOSX',
+    defaultMessage: 'Read the docs',
+    description: 'Footer call-to-action link to documentation',
+  },
+})
 
 const DOCS = [
-  {href: '/docs/getting-started/installation', label: 'Installation'},
-  {href: '/docs/core-concepts/icu-syntax', label: 'ICU message syntax'},
-  {href: '/docs/react-intl', label: 'react-intl'},
-  {href: '/docs/polyfills', label: 'Polyfills'},
-  {href: '/docs/tooling/cli', label: 'CLI'},
-  {href: '/docs/rust', label: 'Rust'},
+  {href: '/docs/getting-started/installation', label: messages.installation},
+  {href: '/docs/core-concepts/icu-syntax', label: messages.icuSyntax},
+  {href: '/docs/react-intl', label: messages.reactIntl},
+  {href: '/docs/polyfills', label: messages.polyfills},
+  {href: '/docs/tooling/cli', label: messages.cli},
+  {href: '/docs/rust', label: messages.rust},
 ]
 
 const tile = 'flex flex-col bg-home-surface p-5 lg:min-h-[220px] lg:p-6'
+const BRAND_NAME = 'FormatJS'
+const NBSP = '\u00a0'
+const EM_DASH = '—'
 
 // Locale and time only exist in the browser, so render them after mount to
 // keep the prerendered HTML identical to the first client render.
@@ -26,39 +104,45 @@ function BrowserClock(): React.ReactNode {
   }, [])
 
   return (
-    <IntlProvider locale={locale} defaultLocale="en">
-      <p className="m-0 text-sm text-home-muted">Your browser, formatted</p>
-      <p className="m-0 text-2xl tabular-nums">{now ? locale : '\u00a0'}</p>
-      <p className="m-0 text-2xl tabular-nums">
-        {now ? (
-          <FormattedTime
-            value={now}
-            hour="numeric"
-            minute="2-digit"
-            second="2-digit"
-          />
-        ) : (
-          '—'
-        )}
+    <>
+      <p className="m-0 text-sm text-home-muted">
+        <FormattedMessage {...messages.browserFormatted} />
       </p>
-      <p className="m-0 mt-auto text-sm text-home-muted">
-        {now ? (
-          <FormattedDate
-            value={now}
-            weekday="long"
-            day="numeric"
-            month="long"
-            year="numeric"
-          />
-        ) : (
-          '—'
-        )}
-      </p>
-    </IntlProvider>
+      <IntlProvider locale={locale} defaultLocale="en">
+        <p className="m-0 text-2xl tabular-nums">{now ? locale : NBSP}</p>
+        <p className="m-0 text-2xl tabular-nums">
+          {now ? (
+            <FormattedTime
+              value={now}
+              hour="numeric"
+              minute="2-digit"
+              second="2-digit"
+            />
+          ) : (
+            EM_DASH
+          )}
+        </p>
+        <p className="m-0 mt-auto text-sm text-home-muted">
+          {now ? (
+            <FormattedDate
+              value={now}
+              weekday="long"
+              day="numeric"
+              month="long"
+              year="numeric"
+            />
+          ) : (
+            EM_DASH
+          )}
+        </p>
+      </IntlProvider>
+    </>
   )
 }
 
 export default function HomeFooter(): React.ReactNode {
+  const intl = useIntl()
+
   return (
     <footer
       aria-labelledby="foot-title"
@@ -69,25 +153,35 @@ export default function HomeFooter(): React.ReactNode {
         className={`${tile} order-6 col-span-2 justify-between gap-5 sm:order-none sm:col-span-6 lg:col-span-4`}
       >
         <h2 className="sr-only" id="foot-title">
-          About FormatJS
+          <FormattedMessage {...messages.aboutHeading} />
         </h2>
         <p className="m-0 text-2xl leading-[1.3]">
-          Open source since 2014 and maintained by people who also help write{' '}
-          <span className="whitespace-nowrap">ECMA-402</span>.
+          <FormattedMessage
+            id="P4Gd18r+ph"
+            defaultMessage="Open source since 2014 and maintained by people who also help write <ecma>ECMA-402</ecma>."
+            description="Footer description of FormatJS open-source history and ECMA-402 involvement"
+            values={{
+              ecma: chunks => (
+                <span className="whitespace-nowrap">{chunks}</span>
+              ),
+            }}
+          />
         </p>
-        <p className="m-0 text-sm text-home-muted">BSD-3-Clause.</p>
+        <p className="m-0 text-sm text-home-muted">
+          <FormattedMessage {...messages.license} />
+        </p>
       </div>
       <nav
         data-reveal
         style={{'--d': '60ms'} as React.CSSProperties}
-        aria-label="Documentation"
+        aria-label={intl.formatMessage(messages.docsNavAriaLabel)}
         className={`${tile} order-3 col-span-1 sm:order-none sm:col-span-6 lg:col-span-3`}
       >
         <ul className="m-0 grid list-none gap-1.5 p-0">
           {DOCS.map(link => (
             <li key={link.href}>
               <a href={link.href} className="no-underline hover:underline">
-                {link.label}
+                <FormattedMessage {...link.label} />
               </a>
             </li>
           ))}
@@ -106,25 +200,27 @@ export default function HomeFooter(): React.ReactNode {
         className={`${tile} order-4 col-span-1 justify-between gap-4 sm:order-none sm:col-span-6 lg:col-span-3`}
       >
         <p className="m-0 text-sm text-home-muted">
-          Questions, bugs, proposals
+          <FormattedMessage {...messages.discussionsLead} />
         </p>
         <a
           href="https://github.com/formatjs/formatjs/discussions"
           className="text-lg sm:text-2xl"
         >
-          GitHub Discussions
+          <FormattedMessage {...messages.githubDiscussions} />
         </a>
       </div>
       <div className="order-1 col-span-2 flex min-h-40 items-center justify-center overflow-hidden bg-home-ink text-home-bg sm:order-none sm:col-span-12 sm:min-h-[320px] lg:col-span-8">
         <span className="pt-[.06em] text-[15vw] leading-none font-bold tracking-[-0.04em] uppercase lg:text-[9vw]">
-          FormatJS
+          {BRAND_NAME}
         </span>
       </div>
       <a
         href="/docs/getting-started/installation"
         className="group order-2 col-span-2 flex min-h-40 flex-col justify-between bg-primary p-5 text-white no-underline transition-colors hover:bg-brand-hover sm:order-none sm:col-span-12 sm:min-h-[200px] lg:col-span-4 lg:min-h-[320px] lg:p-6"
       >
-        <span className="text-2xl font-medium">Read the docs</span>
+        <span className="text-2xl font-medium">
+          <FormattedMessage {...messages.readTheDocs} />
+        </span>
         <svg
           viewBox="0 0 64 64"
           width="64"

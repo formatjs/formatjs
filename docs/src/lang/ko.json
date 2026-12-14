@@ -1,0 +1,695 @@
+{
+  "+1id0Ppr6s": {
+    "defaultMessage": "JavaScript를 위한 업계 표준 i18n 라이브러리입니다. FormatJS는 React, Vue 및 바닐라 JS에서 숫자, 날짜, 문자열을 포맷할 수 있는 모듈형 라이브러리를 제공합니다. ICU Message 문법과 ECMA-402를 기반으로 구축되었습니다."
+  },
+  "+VAVlak2Se": {
+    "defaultMessage": "시간대와 달력을 지원하는 Intl.DateTimeFormat"
+  },
+  "+cyeiotD//": {
+    "defaultMessage": "질문, 버그 제보, 제안"
+  },
+  "/KWgD7HqBn": {
+    "defaultMessage": "고급 사용법"
+  },
+  "/bmVRssr2Y": {
+    "defaultMessage": "Hermes를 사용 중이신가요? 네이티브 Intl 및 Temporal을 권장합니다"
+  },
+  "/mfV3aCdC+": {
+    "defaultMessage": "{group} 가이드 읽기"
+  },
+  "/rD3IM2FZf": {
+    "defaultMessage": "먼저, 렌더링되는 위치에서 메시지를 선언합니다."
+  },
+  "/ymrHt4Id+": {
+    "defaultMessage": "Hermes용 Rust 기반 Intl API 12종과 Temporal입니다. 사전 빌드된 라이브러리와 로케일 데이터가 포함되어 있어 Rust 툴체인이 필요 없습니다. React Native 0.76+ New Architecture 자동 링크 또는 직접 CMake 통합을 지원합니다."
+  },
+  "0vCAoR371T": {
+    "defaultMessage": "FormatJS - 웹 앱 국제화"
+  },
+  "0vKXDvUo20": {
+    "defaultMessage": "FormatJS는 ICU MessageFormat, Unicode CLDR 및 ECMA-402 Intl API를 기반으로 구축된 JavaScript 국제화 라이브러리 모음입니다."
+  },
+  "1Zy7OXQvIU": {
+    "defaultMessage": "ember-intl"
+  },
+  "1jJoWjvEuZ": {
+    "defaultMessage": "{count, plural, other {패키지 #개}}"
+  },
+  "1rTZv/82Yp": {
+    "defaultMessage": "Rust"
+  },
+  "2FSldaEK12": {
+    "defaultMessage": "CLDR은 아랍어에 6개, 영어에 2개, 일본어에 1개의 복수형 범주를 정의합니다. FormatJS는 <code>Intl.PluralRules</code>로 분기를 선택하므로 모든 번역이 각 언어의 문법에 맞게 숫자를 표현합니다."
+  },
+  "2FdATtgx16": {
+    "defaultMessage": "시작하기"
+  },
+  "2Jx00wHRKl": {
+    "defaultMessage": "ECMA-402 사양에 따른 로케일 협상"
+  },
+  "2r+58nmX+K": {
+    "defaultMessage": "메시지 문법, 플레이스홀더, ID를 위한 Lint 규칙"
+  },
+  "39DJVreNBT": {
+    "defaultMessage": "전 세계로 출시하세요,"
+  },
+  "3aTEijSN+W": {
+    "defaultMessage": "메시지 배포"
+  },
+  "3z0IcyvoOs": {
+    "defaultMessage": "{count, plural, other {최근 30일간 다운로드 #회 ({dateRange})}}"
+  },
+  "4mc9PnSr3X": {
+    "defaultMessage": "Intl.DisplayNames"
+  },
+  "57G78TvKSO": {
+    "defaultMessage": "자소, 단어, 문장 분리를 지원하는 Intl.Segmenter"
+  },
+  "5BGJ9vNB93": {
+    "defaultMessage": "react-intl"
+  },
+  "5o3D+azZPZ": {
+    "defaultMessage": "홈"
+  },
+  "5u+nAkz6C6": {
+    "defaultMessage": "최근 업데이트"
+  },
+  "61B0OTZ2rN": {
+    "defaultMessage": "아랍어 복수형 범주"
+  },
+  "64B47ZEOzU": {
+    "defaultMessage": "Vue Intl"
+  },
+  "6q7vYn2G2r": {
+    "defaultMessage": "도구"
+  },
+  "71KMYJy/NN": {
+    "defaultMessage": "시작 패키지"
+  },
+  "74aY0Df+aQ": {
+    "defaultMessage": "도구"
+  },
+  "7O2pVwdtRt": {
+    "defaultMessage": "Intl.Locale"
+  },
+  "7ojUgVi2Dy": {
+    "defaultMessage": "개요"
+  },
+  "7tM7LlK7FT": {
+    "defaultMessage": "폴리필"
+  },
+  "7tmqg2Hvql": {
+    "defaultMessage": "문서 검색"
+  },
+  "82Ck7Tx42w": {
+    "defaultMessage": "복사"
+  },
+  "9RFAn6G6te": {
+    "defaultMessage": "ICU 메시지 형식을 입력하세요..."
+  },
+  "AOZfiFbfFQ": {
+    "defaultMessage": "TypeScript 가이드"
+  },
+  "AXUfexJfF7": {
+    "defaultMessage": "정보"
+  },
+  "B8NYO3gaCU": {
+    "defaultMessage": "꺼짐"
+  },
+  "BVzyOdggkz": {
+    "defaultMessage": "FormatJS 홈"
+  },
+  "BxSacat8AA": {
+    "defaultMessage": "TypeScript 트랜스포머"
+  },
+  "C4e1/VIu/g": {
+    "defaultMessage": "개요"
+  },
+  "Cf9FQJGB2u": {
+    "defaultMessage": "Intl 런타임"
+  },
+  "CiYWmAGQFU": {
+    "defaultMessage": "Intl.PluralRules"
+  },
+  "Csctyv+TB+": {
+    "defaultMessage": "ICU4X 기반 ICU MessageFormat 포맷팅"
+  },
+  "DCQDg1TrHi": {
+    "defaultMessage": "터미널"
+  },
+  "FYvwDlvGJ6": {
+    "defaultMessage": "새 릴리스"
+  },
+  "G3+3FmQOSX": {
+    "defaultMessage": "문서 읽기"
+  },
+  "G4zIu7VTEL": {
+    "defaultMessage": "가이드"
+  },
+  "GL55B+8dk4": {
+    "defaultMessage": "더 보기"
+  },
+  "H2oc4mPuRO": {
+    "defaultMessage": "Bazel"
+  },
+  "HEIYip4Tha": {
+    "defaultMessage": "3.x 업그레이드 가이드"
+  },
+  "HNVLbGWI4h": {
+    "defaultMessage": "다운로드 · 최근 30일 ({dateRange})"
+  },
+  "HT7uP24rzi": {
+    "defaultMessage": "{count, plural, =0 {언어 없음} other {#개 언어로}}"
+  },
+  "HTTf04NTbN": {
+    "defaultMessage": "이동 경로"
+  },
+  "HU5dulEwx+": {
+    "defaultMessage": "Hermes Intl SDK"
+  },
+  "Hf029e5SVI": {
+    "defaultMessage": "Vite, webpack, Rollup, esbuild, Rspack, Rsbuild를 지원하는 통합 플러그인"
+  },
+  "I2d1uuyFuu": {
+    "defaultMessage": "Intl.DurationFormat"
+  },
+  "I8O9rrF1/9": {
+    "defaultMessage": "Rust & Python"
+  },
+  "IOpn696/1L": {
+    "defaultMessage": "API"
+  },
+  "IhWYuZdvi7": {
+    "defaultMessage": "개발 가이드"
+  },
+  "JQb3/3PNdE": {
+    "defaultMessage": "레퍼런스"
+  },
+  "JxgGu/oQBB": {
+    "defaultMessage": "Intl.RelativeTimeFormat"
+  },
+  "K8P1ILncfy": {
+    "defaultMessage": "컴포넌트에서 카탈로그까지"
+  },
+  "KbXWc3O7ec": {
+    "defaultMessage": "주의"
+  },
+  "LQmqLH+S2W": {
+    "defaultMessage": "Rust 런타임을 위한 Python 바인딩"
+  },
+  "Lxsw1Lfq6t": {
+    "defaultMessage": "i18next에서 마이그레이션"
+  },
+  "MUb9sipma8": {
+    "defaultMessage": "단위, 축약 표기, 통화를 지원하는 Intl.NumberFormat"
+  },
+  "Mhwecd0jsS": {
+    "defaultMessage": "ID를 주입하고 메시지를 사전 파싱하는 TypeScript 트랜스포머"
+  },
+  "MlOgZFkWyG": {
+    "defaultMessage": "Intl.NumberFormat"
+  },
+  "Moh3tVccCL": {
+    "defaultMessage": "JavaScript를 위한 업계 표준 i18n 라이브러리. ICU Message 문법 기반."
+  },
+  "MsEVwJci+p": {
+    "defaultMessage": "아랍어에서 {count, number}은(는) {category} 범주입니다"
+  },
+  "MwZKONH0I2": {
+    "defaultMessage": "라이브러리 그룹"
+  },
+  "MxDKiw/xrB": {
+    "defaultMessage": "현지화 검토"
+  },
+  "MxSAomLpIV": {
+    "defaultMessage": "패키지"
+  },
+  "N6YYnE7Og1": {
+    "defaultMessage": "설치"
+  },
+  "N7Oit5Yd/8": {
+    "defaultMessage": "React Native + Hermes"
+  },
+  "NIioDTZ7Qj": {
+    "defaultMessage": "핵심 개념"
+  },
+  "NO/DCc2qi8": {
+    "defaultMessage": "메시지 카탈로그 추출, 컴파일 및 검증"
+  },
+  "NfCsGVaGIp": {
+    "defaultMessage": "TypeScript와 Rust로 만나는 Temporal 1.0."
+  },
+  "O682jgTP5/": {
+    "defaultMessage": "7.x 업그레이드 가이드"
+  },
+  "OKbkKGww9M": {
+    "defaultMessage": "ICU 문법"
+  },
+  "OjWGuSP7HM": {
+    "defaultMessage": "Python"
+  },
+  "Oycxe4DOIk": {
+    "defaultMessage": "복사됨"
+  },
+  "P4Gd18r+ph": {
+    "defaultMessage": "2014년부터 오픈소스로 운영되며 <ecma>ECMA-402</ecma> 표준 작성에 참여하는 메인테이너들이 관리합니다."
+  },
+  "PG2LJUE1ya": {
+    "defaultMessage": "12.x 업그레이드 가이드"
+  },
+  "PNeC8dMU1l": {
+    "defaultMessage": "CLI"
+  },
+  "PxGlkpFbr9": {
+    "defaultMessage": "<link>네이티브 Intl 및 Temporal 시작하기</link>. 네이티브 통합을 사용하려면 앱을 다시 빌드해야 합니다. 네이티브 코드를 추가할 수 없는 경우 TypeScript 폴리필을 사용하세요."
+  },
+  "Q0/8tfIX4t": {
+    "defaultMessage": "ICU 숫자 및 날짜 스켈레톤 파싱"
+  },
+  "Q4GbwbHy+o": {
+    "defaultMessage": "{name}: {note}. {count, plural, other {{registry}에서 최근 30일간 #회 다운로드.}}"
+  },
+  "QfaEZ17wPw": {
+    "defaultMessage": "문서 검색..."
+  },
+  "Qrqu2j+pdC": {
+    "defaultMessage": "문서 읽기"
+  },
+  "QuGhudq7L/": {
+    "defaultMessage": "로케일: ar"
+  },
+  "RNdchk3xwd": {
+    "defaultMessage": "{count, plural, =0 {새 메시지 없음} other {새 메시지 #개}}"
+  },
+  "RzIfYn9hRJ": {
+    "defaultMessage": "개수 줄이기"
+  },
+  "SERABOsTT7": {
+    "defaultMessage": "위험"
+  },
+  "SNVYgXWC/K": {
+    "defaultMessage": "API"
+  },
+  "ScmBp/+5St": {
+    "defaultMessage": "문서를 찾을 수 없습니다"
+  },
+  "T6JoYJrcAU": {
+    "defaultMessage": "ICU 메시지 편집기"
+  },
+  "Tf3XuQqLA2": {
+    "defaultMessage": "메시지 표시"
+  },
+  "U2qtCIIij6": {
+    "defaultMessage": "기타 API"
+  },
+  "UA/kWs6FzC": {
+    "defaultMessage": "CLDR 데이터 기반 Intl.PluralRules"
+  },
+  "Ub///qtWtA": {
+    "defaultMessage": "BSD-3-Clause."
+  },
+  "Utjwh6denW": {
+    "defaultMessage": "Lingui에서 마이그레이션"
+  },
+  "UxPYAmAwog": {
+    "defaultMessage": "메시지 추출"
+  },
+  "V1DgTwWWMw": {
+    "defaultMessage": "개요"
+  },
+  "V9uPvKBU4W": {
+    "defaultMessage": "GitHub Discussions"
+  },
+  "VDdO91gqv+": {
+    "defaultMessage": "Temporal"
+  },
+  "VI2mF1b8z1": {
+    "defaultMessage": "개수"
+  },
+  "VLdaj9+eyh": {
+    "defaultMessage": "{title} | FormatJS"
+  },
+  "VUCpnumqx4": {
+    "defaultMessage": "다음 경로에서 문서를 찾을 수 없습니다: {path}"
+  },
+  "VkiwsVioJ2": {
+    "defaultMessage": "ICU MessageFormat"
+  },
+  "VupiCyju/9": {
+    "defaultMessage": "Hermes Intl 가이드"
+  },
+  "W52WSGxZxo": {
+    "defaultMessage": "@formatjs/svelte-intl"
+  },
+  "W6oMy/yVkK": {
+    "defaultMessage": "로케일"
+  },
+  "WLXc9rLa2N": {
+    "defaultMessage": "Intl.DurationFormat"
+  },
+  "WOQEo5KfR0": {
+    "defaultMessage": "Hermes 앱에서는 TypeScript 폴리필보다 Rust 기반 Hermes SDK({intlPkg} 및 {temporalPkg})를 권장합니다. 로케일, 달력, 시간대 데이터가 SDK에 컴파일되어 포함되며, 앱의 JavaScript가 실행되기 전에 12개의 Intl API와 {temporal}을 설치합니다."
+  },
+  "WijCNlawhp": {
+    "defaultMessage": "{command} 명령을 클립보드에 복사합니다. 다음 단계는 <guideLink>설치 가이드</guideLink>를 참고하세요."
+  },
+  "WmyDTuOmme": {
+    "defaultMessage": "스택을 선택하세요."
+  },
+  "Wp//wURE1o": {
+    "defaultMessage": "Hermes Intl & Temporal SDK"
+  },
+  "XEeNFM/saH": {
+    "defaultMessage": "강력한 타입을 갖춘 Rust AST 파서"
+  },
+  "XFMU+SUtXB": {
+    "defaultMessage": "FormatJS 소개"
+  },
+  "XOGqRdtRz7": {
+    "defaultMessage": "개요"
+  },
+  "XUFcGC51gp": {
+    "defaultMessage": "Intl.Collator"
+  },
+  "XYmyejl3ja": {
+    "defaultMessage": "React Intl로 테스트하기"
+  },
+  "XaN4nk7YLn": {
+    "defaultMessage": "Intl.GetCanonicalLocales"
+  },
+  "YsRvd0rdmJ": {
+    "defaultMessage": "탐색 메뉴"
+  },
+  "Z4BKTuHaBm": {
+    "defaultMessage": "ICU MessageFormat 파서"
+  },
+  "ZBA4Et51Rj": {
+    "defaultMessage": "Intl.DateTimeFormat"
+  },
+  "ZBJ+NUHPh1": {
+    "defaultMessage": "국제화 기본 원칙"
+  },
+  "b8PDU6DftY": {
+    "defaultMessage": "라이브러리 배포"
+  },
+  "bNp3f4bx8i": {
+    "defaultMessage": "설치 가이드"
+  },
+  "bh1eP2XCgb": {
+    "defaultMessage": "문서"
+  },
+  "c+NDw0ndNg": {
+    "defaultMessage": "문서 메뉴"
+  },
+  "d2ctUC9Flu": {
+    "defaultMessage": "ICU MessageFormat 파서"
+  },
+  "dGPrN9PT+t": {
+    "defaultMessage": "코어"
+  },
+  "dMq9Sn1Yrf": {
+    "defaultMessage": "FormatJS - 클라이언트와 서버에서 웹 앱 국제화"
+  },
+  "dcKazh+Vj1": {
+    "defaultMessage": "Apple Printf 파서"
+  },
+  "diELPKJL/m": {
+    "defaultMessage": "{count, plural, other {새 메시지 #개}}"
+  },
+  "e21j1doPTA": {
+    "defaultMessage": "언어 변경"
+  },
+  "ejnl7RH6Sb": {
+    "defaultMessage": "닫기"
+  },
+  "emyEb1zgd4": {
+    "defaultMessage": "프로덕션 도입 기업"
+  },
+  "g0idwbwQaI": {
+    "defaultMessage": "복수형, 선택, 날짜, 숫자, 리치 텍스트 등 ICU 메시지 포맷팅"
+  },
+  "g6YBO+THox": {
+    "defaultMessage": "8.x 업그레이드 가이드"
+  },
+  "gAko+U+7CM": {
+    "defaultMessage": "<code>formatjs extract</code>가 소스를 읽어 번역 도구에서 열 수 있는 카탈로그를 생성합니다. CLI는 macOS, Linux, Windows용 네이티브 바이너리를 제공합니다."
+  },
+  "geBXL33QDe": {
+    "defaultMessage": "문서"
+  },
+  "geMrTqBtuv": {
+    "defaultMessage": "Vue & Svelte"
+  },
+  "gjkaxGy2Qt": {
+    "defaultMessage": "Rust 가이드"
+  },
+  "h4C76ZAbCn": {
+    "defaultMessage": "ICU MessageFormat을 타입이 지정된 AST로 파싱"
+  },
+  "hMXpyZEnKt": {
+    "defaultMessage": "ESLint 플러그인"
+  },
+  "hwnOcCdPpA": {
+    "defaultMessage": "React Intl"
+  },
+  "i7KmfFxPdh": {
+    "defaultMessage": "결과"
+  },
+  "ieQYLrRNpw": {
+    "defaultMessage": "번역"
+  },
+  "j5hWJBlZrp": {
+    "defaultMessage": "Intl MessageFormat"
+  },
+  "jC423brGNL": {
+    "defaultMessage": "ICU Skeleton 파서"
+  },
+  "jJv587r7Qh": {
+    "defaultMessage": "Temporal"
+  },
+  "kGUc43Q+lP": {
+    "defaultMessage": "다음으로, 명령어 하나로 추출합니다."
+  },
+  "koyoQuTFA6": {
+    "defaultMessage": "6.x 업그레이드 가이드"
+  },
+  "lFzNc3jPNI": {
+    "defaultMessage": "라이브러리"
+  },
+  "lZ8BgafTMM": {
+    "defaultMessage": "팁"
+  },
+  "lfSSDLtWQ6": {
+    "defaultMessage": "컴포넌트"
+  },
+  "lh05MVwdck": {
+    "defaultMessage": "5.x 업그레이드 가이드"
+  },
+  "lkswp7JfPc": {
+    "defaultMessage": "Temporal 1.0"
+  },
+  "m+SDTVwYX2": {
+    "defaultMessage": "{command} 복사 완료. 다음 단계는 <guideLink>설치 가이드</guideLink>를 참고하세요."
+  },
+  "m59gDRZ5A3": {
+    "defaultMessage": "네이티브 Hermes Intl & Temporal SDK."
+  },
+  "mBnC4dhMl0": {
+    "defaultMessage": "JSON 형식 값"
+  },
+  "mIcIr3/wCP": {
+    "defaultMessage": "렌더링 결과, 로케일 fr"
+  },
+  "mNWW3CHD98": {
+    "defaultMessage": "Intl.supportedValuesOf"
+  },
+  "nBWMCcOg7O": {
+    "defaultMessage": "폴리필"
+  },
+  "o3EPtK/Vdc": {
+    "defaultMessage": "ICU 메시지 문법"
+  },
+  "o56vcgtT7Y": {
+    "defaultMessage": "<code>formatjs compile --ast</code>가 모든 번역을 미리 파싱하므로 브라우저가 파서를 불러오지 않고도 메시지를 포맷할 수 있습니다."
+  },
+  "oP67yv0FjR": {
+    "defaultMessage": "Java Printf 파서"
+  },
+  "ojkr3tMoCA": {
+    "defaultMessage": "Intl.LocaleMatcher"
+  },
+  "ouP4tydKd1": {
+    "defaultMessage": "React"
+  },
+  "pKyPhdcaKt": {
+    "defaultMessage": "ICU 메시지"
+  },
+  "pLY3iTNsY1": {
+    "defaultMessage": "Rust 백엔드용 카탈로그, 로케일 협상 및 캐싱"
+  },
+  "pP5vOpsmdr": {
+    "defaultMessage": "켜짐"
+  },
+  "pXRUBVxWhS": {
+    "defaultMessage": "참고"
+  },
+  "pdtlx2zPAH": {
+    "defaultMessage": "문서"
+  },
+  "pgZPFBy8N/": {
+    "defaultMessage": "마지막으로, 컴파일하여 각 로케일을 배포합니다."
+  },
+  "pl/ZdDmQ73": {
+    "defaultMessage": "4.x 업그레이드 가이드"
+  },
+  "potyRtKqTO": {
+    "defaultMessage": "Vue용 FormatJS 바인딩"
+  },
+  "pqIVlA9kk5": {
+    "defaultMessage": "{count, plural, other {최근 30일간 다운로드 #회}}"
+  },
+  "q+O8tqQM+e": {
+    "defaultMessage": "경고"
+  },
+  "qSgqPNK3Pm": {
+    "defaultMessage": "Intl.Segmenter"
+  },
+  "qT4mC8REQ7": {
+    "defaultMessage": "메시지 선언"
+  },
+  "qT9qc8njW/": {
+    "defaultMessage": "문서를 검색하려면 입력하세요"
+  },
+  "qjYEr9Ldog": {
+    "defaultMessage": "react-intl의 기반이 되는 프레임워크 독립적 코어"
+  },
+  "qxRzmHYKWs": {
+    "defaultMessage": "알맞은 라이브러리가 준비되어 있습니다."
+  },
+  "r8oxbeTL42": {
+    "defaultMessage": "ICU 메시지 형식에 오류가 있습니다"
+  },
+  "riJ7s13Aax": {
+    "defaultMessage": "로케일"
+  },
+  "roX6ygTsis": {
+    "defaultMessage": "Intl.ListFormat"
+  },
+  "rxSpdm5HtF": {
+    "defaultMessage": "스킬"
+  },
+  "rzneZLgrYh": {
+    "defaultMessage": "최근 업데이트"
+  },
+  "svLSsnjJX6": {
+    "defaultMessage": "Babel 플러그인"
+  },
+  "svS/B2nBT8": {
+    "defaultMessage": "가이드"
+  },
+  "t3HQHl47Nh": {
+    "defaultMessage": "CLI"
+  },
+  "t4eIkEqBb3": {
+    "defaultMessage": "SWC 플러그인"
+  },
+  "tDnaMBFLsi": {
+    "defaultMessage": "GitHub"
+  },
+  "tEc6K4PglE": {
+    "defaultMessage": "10.x 업그레이드 가이드"
+  },
+  "tUKwriZdYQ": {
+    "defaultMessage": "Intl.Locale"
+  },
+  "tcYdEA5v4m": {
+    "defaultMessage": "자동 ID 래퍼 컴포넌트"
+  },
+  "uWdVGxZMVq": {
+    "defaultMessage": "FormatJS - 클라이언트와 서버에서 웹 앱 국제화"
+  },
+  "umWCQynj3J": {
+    "defaultMessage": "날짜, 시간, 달력, 시간대를 다룹니다. 웹이나 Hermes에서는 TypeScript 폴리필을, 네이티브 앱에서는 Rust 코어를 사용하세요. Test262 및 독립적인 ICU 오라클로 검증되었습니다."
+  },
+  "vDJsf1O3CP": {
+    "defaultMessage": "개수 늘리기"
+  },
+  "vHdediTkDC": {
+    "defaultMessage": "2.x 업그레이드 가이드"
+  },
+  "vXi674WK+E": {
+    "defaultMessage": "React 및 React Native용 컴포넌트와 훅"
+  },
+  "vcU+hY7bv0": {
+    "defaultMessage": "<code>defineMessages</code>는 영어 기본 문구, 번역자 참고 메모, 안정적인 ID를 사용하는 컴포넌트 바로 옆에 함께 유지합니다."
+  },
+  "vp/dk0ke5d": {
+    "defaultMessage": "개요"
+  },
+  "wJy1f9zv+p": {
+    "defaultMessage": "내 브라우저 형식"
+  },
+  "wn7r/htw0k": {
+    "defaultMessage": "React Native 가이드"
+  },
+  "wtw1m129yJ": {
+    "defaultMessage": "개수"
+  },
+  "xAmkHm8FWb": {
+    "defaultMessage": "@formatjs/intl"
+  },
+  "xIE4lpGMZm": {
+    "defaultMessage": "\"{query}\"에 대한 검색 결과가 없습니다"
+  },
+  "xYwAX41geT": {
+    "defaultMessage": "Svelte용 FormatJS 바인딩"
+  },
+  "xdpisgFzKW": {
+    "defaultMessage": "폴리필"
+  },
+  "xiWpY1q8QT": {
+    "defaultMessage": "Next.js App Router + RSC"
+  },
+  "xr9kJ2olHj": {
+    "defaultMessage": "ICU 메시지 문법"
+  },
+  "yBN2TTt0Nc": {
+    "defaultMessage": "모범 사례"
+  },
+  "yDBBPTHoOq": {
+    "defaultMessage": "예제"
+  },
+  "yFc96JpQmV": {
+    "defaultMessage": "애플리케이션 워크플로"
+  },
+  "yOOKpAeAFI": {
+    "defaultMessage": "기본 탐색"
+  },
+  "yUZz++MMsc": {
+    "defaultMessage": "런타임 요구 사항"
+  },
+  "yXR+VPQk1m": {
+    "defaultMessage": "Babel용 동일한 컴파일 단계"
+  },
+  "yqLo4FzdEb": {
+    "defaultMessage": "Unplugin"
+  },
+  "zFAVbgfup7": {
+    "defaultMessage": "Rust"
+  },
+  "zLBgDJ9RC0": {
+    "defaultMessage": "업데이트"
+  },
+  "zMKvBzmXPs": {
+    "defaultMessage": "성능 튜닝"
+  },
+  "zZyh/6YrZP": {
+    "defaultMessage": "설치"
+  },
+  "zcHh0nKNry": {
+    "defaultMessage": "번들러 플러그인"
+  },
+  "zoHyzHMEbN": {
+    "defaultMessage": "닫기"
+  }
+}

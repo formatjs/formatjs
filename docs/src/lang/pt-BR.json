@@ -1,0 +1,695 @@
+{
+  "+1id0Ppr6s": {
+    "defaultMessage": "Bibliotecas de i18n padrão da indústria para JavaScript. FormatJS oferece bibliotecas modulares para formatar números, datas e strings para React, Vue e JS puro. Baseado na sintaxe ICU Message e ECMA-402."
+  },
+  "+VAVlak2Se": {
+    "defaultMessage": "Intl.DateTimeFormat com fusos horários e calendários"
+  },
+  "+cyeiotD//": {
+    "defaultMessage": "Dúvidas, bugs, propostas"
+  },
+  "/KWgD7HqBn": {
+    "defaultMessage": "Uso avançado"
+  },
+  "/bmVRssr2Y": {
+    "defaultMessage": "Usando Hermes? Prefira Intl e Temporal nativos"
+  },
+  "/mfV3aCdC+": {
+    "defaultMessage": "Ler o guia de {group}"
+  },
+  "/rD3IM2FZf": {
+    "defaultMessage": "Primeiro, declare as mensagens onde elas são renderizadas."
+  },
+  "/ymrHt4Id+": {
+    "defaultMessage": "Doze APIs Intl com base em Rust e Temporal para Hermes, com bibliotecas pré-compiladas e dados de localidade — sem precisar da toolchain do Rust. Com autolink para a nova arquitetura do React Native 0.76+ ou integração direta com CMake."
+  },
+  "0vCAoR371T": {
+    "defaultMessage": "FormatJS - Internacionalize seus aplicativos web"
+  },
+  "0vKXDvUo20": {
+    "defaultMessage": "FormatJS é um conjunto de bibliotecas JavaScript para internacionalização, construído sobre ICU MessageFormat, Unicode CLDR e as APIs Intl do ECMA-402."
+  },
+  "1Zy7OXQvIU": {
+    "defaultMessage": "ember-intl"
+  },
+  "1jJoWjvEuZ": {
+    "defaultMessage": "{count, plural, one {# pacote} other {# pacotes}}"
+  },
+  "1rTZv/82Yp": {
+    "defaultMessage": "Rust"
+  },
+  "2FSldaEK12": {
+    "defaultMessage": "O CLDR define seis categorias de plural para o árabe, duas para o inglês e uma para o japonês. FormatJS seleciona a ramificação com <code>Intl.PluralRules</code>, para que cada tradução expresse o número conforme sua própria gramática."
+  },
+  "2FdATtgx16": {
+    "defaultMessage": "Primeiros passos"
+  },
+  "2Jx00wHRKl": {
+    "defaultMessage": "Negociação de localidade, conforme especificado pelo ECMA-402"
+  },
+  "2r+58nmX+K": {
+    "defaultMessage": "Regras de lint para sintaxe de mensagens, marcadores e IDs"
+  },
+  "39DJVreNBT": {
+    "defaultMessage": "Entregue em"
+  },
+  "3aTEijSN+W": {
+    "defaultMessage": "Distribuição de mensagens"
+  },
+  "3z0IcyvoOs": {
+    "defaultMessage": "{count, plural, one {# download nos últimos 30 dias ({dateRange})} other {# downloads nos últimos 30 dias ({dateRange})}}"
+  },
+  "4mc9PnSr3X": {
+    "defaultMessage": "Intl.DisplayNames"
+  },
+  "57G78TvKSO": {
+    "defaultMessage": "Intl.Segmenter para grafemas, palavras e frases"
+  },
+  "5BGJ9vNB93": {
+    "defaultMessage": "react-intl"
+  },
+  "5o3D+azZPZ": {
+    "defaultMessage": "Início"
+  },
+  "5u+nAkz6C6": {
+    "defaultMessage": "Atualizações recentes"
+  },
+  "61B0OTZ2rN": {
+    "defaultMessage": "Categorias de plural em árabe"
+  },
+  "64B47ZEOzU": {
+    "defaultMessage": "Vue Intl"
+  },
+  "6q7vYn2G2r": {
+    "defaultMessage": "Ferramentas"
+  },
+  "71KMYJy/NN": {
+    "defaultMessage": "Comece com"
+  },
+  "74aY0Df+aQ": {
+    "defaultMessage": "Ferramentas"
+  },
+  "7O2pVwdtRt": {
+    "defaultMessage": "Intl.Locale"
+  },
+  "7ojUgVi2Dy": {
+    "defaultMessage": "Visão geral"
+  },
+  "7tM7LlK7FT": {
+    "defaultMessage": "Polyfills"
+  },
+  "7tmqg2Hvql": {
+    "defaultMessage": "Pesquisar na documentação"
+  },
+  "82Ck7Tx42w": {
+    "defaultMessage": "Copiar"
+  },
+  "9RFAn6G6te": {
+    "defaultMessage": "Digite o formato de mensagem ICU..."
+  },
+  "AOZfiFbfFQ": {
+    "defaultMessage": "Guia de TypeScript"
+  },
+  "AXUfexJfF7": {
+    "defaultMessage": "Informação"
+  },
+  "B8NYO3gaCU": {
+    "defaultMessage": "desativado"
+  },
+  "BVzyOdggkz": {
+    "defaultMessage": "Página inicial do FormatJS"
+  },
+  "BxSacat8AA": {
+    "defaultMessage": "Transformador de TypeScript"
+  },
+  "C4e1/VIu/g": {
+    "defaultMessage": "Visão geral"
+  },
+  "Cf9FQJGB2u": {
+    "defaultMessage": "Runtime Intl"
+  },
+  "CiYWmAGQFU": {
+    "defaultMessage": "Intl.PluralRules"
+  },
+  "Csctyv+TB+": {
+    "defaultMessage": "Formatação ICU MessageFormat sobre ICU4X"
+  },
+  "DCQDg1TrHi": {
+    "defaultMessage": "Terminal"
+  },
+  "FYvwDlvGJ6": {
+    "defaultMessage": "Novo lançamento"
+  },
+  "G3+3FmQOSX": {
+    "defaultMessage": "Ler a documentação"
+  },
+  "G4zIu7VTEL": {
+    "defaultMessage": "Guia"
+  },
+  "GL55B+8dk4": {
+    "defaultMessage": "Mais"
+  },
+  "H2oc4mPuRO": {
+    "defaultMessage": "Bazel"
+  },
+  "HEIYip4Tha": {
+    "defaultMessage": "Guia de atualização 3.x"
+  },
+  "HNVLbGWI4h": {
+    "defaultMessage": "Downloads · últimos 30 dias ({dateRange})"
+  },
+  "HT7uP24rzi": {
+    "defaultMessage": "{count, plural, =0 {nenhum idioma} one {# idioma} other {# idiomas}}"
+  },
+  "HTTf04NTbN": {
+    "defaultMessage": "Trilha de navegação"
+  },
+  "HU5dulEwx+": {
+    "defaultMessage": "SDK Hermes Intl"
+  },
+  "Hf029e5SVI": {
+    "defaultMessage": "Um único plugin para Vite, webpack, Rollup, esbuild, Rspack e Rsbuild"
+  },
+  "I2d1uuyFuu": {
+    "defaultMessage": "Intl.DurationFormat"
+  },
+  "I8O9rrF1/9": {
+    "defaultMessage": "Rust e Python"
+  },
+  "IOpn696/1L": {
+    "defaultMessage": "API"
+  },
+  "IhWYuZdvi7": {
+    "defaultMessage": "Desenvolvimento"
+  },
+  "JQb3/3PNdE": {
+    "defaultMessage": "Referência"
+  },
+  "JxgGu/oQBB": {
+    "defaultMessage": "Intl.RelativeTimeFormat"
+  },
+  "K8P1ILncfy": {
+    "defaultMessage": "Do componente ao catálogo"
+  },
+  "KbXWc3O7ec": {
+    "defaultMessage": "Cuidado"
+  },
+  "LQmqLH+S2W": {
+    "defaultMessage": "Bindings Python para o runtime Rust"
+  },
+  "Lxsw1Lfq6t": {
+    "defaultMessage": "Migrar do i18next"
+  },
+  "MUb9sipma8": {
+    "defaultMessage": "Intl.NumberFormat com unidades, formato compacto e moedas"
+  },
+  "Mhwecd0jsS": {
+    "defaultMessage": "Transformador de TypeScript que injeta IDs e pré-analisa mensagens"
+  },
+  "MlOgZFkWyG": {
+    "defaultMessage": "Intl.NumberFormat"
+  },
+  "Moh3tVccCL": {
+    "defaultMessage": "Bibliotecas de i18n padrão da indústria para JavaScript. Baseado na sintaxe ICU Message."
+  },
+  "MsEVwJci+p": {
+    "defaultMessage": "Em árabe, {count, number} é {category}"
+  },
+  "MwZKONH0I2": {
+    "defaultMessage": "Grupos de bibliotecas"
+  },
+  "MxDKiw/xrB": {
+    "defaultMessage": "Revisão de localização"
+  },
+  "MxSAomLpIV": {
+    "defaultMessage": "Pacote"
+  },
+  "N6YYnE7Og1": {
+    "defaultMessage": "Instalação"
+  },
+  "N7Oit5Yd/8": {
+    "defaultMessage": "React Native + Hermes"
+  },
+  "NIioDTZ7Qj": {
+    "defaultMessage": "Conceitos básicos"
+  },
+  "NO/DCc2qi8": {
+    "defaultMessage": "Extraia, compile e verifique catálogos de mensagens"
+  },
+  "NfCsGVaGIp": {
+    "defaultMessage": "Temporal 1.0, em TypeScript e Rust."
+  },
+  "O682jgTP5/": {
+    "defaultMessage": "Guia de atualização 7.x"
+  },
+  "OKbkKGww9M": {
+    "defaultMessage": "Sintaxe ICU"
+  },
+  "OjWGuSP7HM": {
+    "defaultMessage": "Python"
+  },
+  "Oycxe4DOIk": {
+    "defaultMessage": "Copiado"
+  },
+  "P4Gd18r+ph": {
+    "defaultMessage": "Código aberto desde 2014 e mantido por pessoas que também ajudam a escrever a especificação <ecma>ECMA-402</ecma>."
+  },
+  "PG2LJUE1ya": {
+    "defaultMessage": "Guia de atualização 12.x"
+  },
+  "PNeC8dMU1l": {
+    "defaultMessage": "CLI"
+  },
+  "PxGlkpFbr9": {
+    "defaultMessage": "<link>Comece com Intl e Temporal nativos</link>. A integração nativa exige recompilar seu aplicativo. Use polyfills de TypeScript quando não puder adicionar código nativo."
+  },
+  "Q0/8tfIX4t": {
+    "defaultMessage": "Analisa esqueletos de números e datas ICU"
+  },
+  "Q4GbwbHy+o": {
+    "defaultMessage": "{name}: {note}. {count, plural, one {# download nos últimos 30 dias em {registry}.} other {# downloads nos últimos 30 dias em {registry}.}}"
+  },
+  "QfaEZ17wPw": {
+    "defaultMessage": "Pesquisar na documentação..."
+  },
+  "Qrqu2j+pdC": {
+    "defaultMessage": "Ler a documentação"
+  },
+  "QuGhudq7L/": {
+    "defaultMessage": "locale: ar"
+  },
+  "RNdchk3xwd": {
+    "defaultMessage": "{count, plural, =0 {nenhuma nova mensagem} one {# nova mensagem} other {# novas mensagens}}"
+  },
+  "RzIfYn9hRJ": {
+    "defaultMessage": "Diminuir contagem"
+  },
+  "SERABOsTT7": {
+    "defaultMessage": "Perigo"
+  },
+  "SNVYgXWC/K": {
+    "defaultMessage": "API"
+  },
+  "ScmBp/+5St": {
+    "defaultMessage": "Documento não encontrado"
+  },
+  "T6JoYJrcAU": {
+    "defaultMessage": "Editor de mensagens ICU"
+  },
+  "Tf3XuQqLA2": {
+    "defaultMessage": "Mostrar mensagem"
+  },
+  "U2qtCIIij6": {
+    "defaultMessage": "Outras APIs"
+  },
+  "UA/kWs6FzC": {
+    "defaultMessage": "Intl.PluralRules a partir de dados CLDR"
+  },
+  "Ub///qtWtA": {
+    "defaultMessage": "BSD-3-Clause."
+  },
+  "Utjwh6denW": {
+    "defaultMessage": "Migrar do Lingui"
+  },
+  "UxPYAmAwog": {
+    "defaultMessage": "Extração de mensagens"
+  },
+  "V1DgTwWWMw": {
+    "defaultMessage": "Visão geral"
+  },
+  "V9uPvKBU4W": {
+    "defaultMessage": "GitHub Discussions"
+  },
+  "VDdO91gqv+": {
+    "defaultMessage": "Temporal"
+  },
+  "VI2mF1b8z1": {
+    "defaultMessage": "contagem"
+  },
+  "VLdaj9+eyh": {
+    "defaultMessage": "{title} | FormatJS"
+  },
+  "VUCpnumqx4": {
+    "defaultMessage": "Não foi possível encontrar o documento no caminho: {path}"
+  },
+  "VkiwsVioJ2": {
+    "defaultMessage": "ICU MessageFormat"
+  },
+  "VupiCyju/9": {
+    "defaultMessage": "Guia do Hermes Intl"
+  },
+  "W52WSGxZxo": {
+    "defaultMessage": "@formatjs/svelte-intl"
+  },
+  "W6oMy/yVkK": {
+    "defaultMessage": "Localidade"
+  },
+  "WLXc9rLa2N": {
+    "defaultMessage": "Intl.DurationFormat"
+  },
+  "WOQEo5KfR0": {
+    "defaultMessage": "Recomendamos o SDK do Hermes com base em Rust ({intlPkg} e {temporalPkg}) em vez de polyfills de TypeScript para aplicativos Hermes. Ele instala doze APIs Intl e {temporal} antes da execução do JavaScript do seu aplicativo, com dados de localidade, calendário e fuso horário compilados no SDK."
+  },
+  "WijCNlawhp": {
+    "defaultMessage": "Copia {command} para a área de transferência. O <guideLink>guia de instalação</guideLink> continua a partir daí."
+  },
+  "WmyDTuOmme": {
+    "defaultMessage": "Escolha sua stack."
+  },
+  "Wp//wURE1o": {
+    "defaultMessage": "SDK Hermes Intl e Temporal"
+  },
+  "XEeNFM/saH": {
+    "defaultMessage": "O parser, como uma AST Rust fortemente tipada"
+  },
+  "XFMU+SUtXB": {
+    "defaultMessage": "Sobre o FormatJS"
+  },
+  "XOGqRdtRz7": {
+    "defaultMessage": "Visão geral"
+  },
+  "XUFcGC51gp": {
+    "defaultMessage": "Intl.Collator"
+  },
+  "XYmyejl3ja": {
+    "defaultMessage": "Testando com React Intl"
+  },
+  "XaN4nk7YLn": {
+    "defaultMessage": "Intl.GetCanonicalLocales"
+  },
+  "YsRvd0rdmJ": {
+    "defaultMessage": "Menu de navegação"
+  },
+  "Z4BKTuHaBm": {
+    "defaultMessage": "Parser ICU MessageFormat"
+  },
+  "ZBA4Et51Rj": {
+    "defaultMessage": "Intl.DateTimeFormat"
+  },
+  "ZBJ+NUHPh1": {
+    "defaultMessage": "Princípios básicos de internacionalização"
+  },
+  "b8PDU6DftY": {
+    "defaultMessage": "Distribuir bibliotecas"
+  },
+  "bNp3f4bx8i": {
+    "defaultMessage": "Guia de instalação"
+  },
+  "bh1eP2XCgb": {
+    "defaultMessage": "Documentação"
+  },
+  "c+NDw0ndNg": {
+    "defaultMessage": "Menu da documentação"
+  },
+  "d2ctUC9Flu": {
+    "defaultMessage": "Parser ICU MessageFormat"
+  },
+  "dGPrN9PT+t": {
+    "defaultMessage": "Núcleo"
+  },
+  "dMq9Sn1Yrf": {
+    "defaultMessage": "FormatJS - Internacionalize seus aplicativos web no cliente e no servidor"
+  },
+  "dcKazh+Vj1": {
+    "defaultMessage": "Parser Apple Printf"
+  },
+  "diELPKJL/m": {
+    "defaultMessage": "{count, plural, one {# nova mensagem} other {# novas mensagens}}"
+  },
+  "e21j1doPTA": {
+    "defaultMessage": "Alterar idioma"
+  },
+  "ejnl7RH6Sb": {
+    "defaultMessage": "Fechar"
+  },
+  "emyEb1zgd4": {
+    "defaultMessage": "Em produção em"
+  },
+  "g0idwbwQaI": {
+    "defaultMessage": "Formata mensagens ICU: plurais, seleções, datas, números e texto rico"
+  },
+  "g6YBO+THox": {
+    "defaultMessage": "Guia de atualização 8.x"
+  },
+  "gAko+U+7CM": {
+    "defaultMessage": "<code>formatjs extract</code> lê seu código-fonte e gera um catálogo que sua ferramenta de tradução pode abrir. A CLI oferece binários nativos para macOS, Linux e Windows."
+  },
+  "geBXL33QDe": {
+    "defaultMessage": "Docs"
+  },
+  "geMrTqBtuv": {
+    "defaultMessage": "Vue e Svelte"
+  },
+  "gjkaxGy2Qt": {
+    "defaultMessage": "Guia de Rust"
+  },
+  "h4C76ZAbCn": {
+    "defaultMessage": "Analisa ICU MessageFormat em uma AST tipada"
+  },
+  "hMXpyZEnKt": {
+    "defaultMessage": "Plugin ESLint"
+  },
+  "hwnOcCdPpA": {
+    "defaultMessage": "React Intl"
+  },
+  "i7KmfFxPdh": {
+    "defaultMessage": "Resultado"
+  },
+  "ieQYLrRNpw": {
+    "defaultMessage": "Traduzir"
+  },
+  "j5hWJBlZrp": {
+    "defaultMessage": "Intl MessageFormat"
+  },
+  "jC423brGNL": {
+    "defaultMessage": "Parser de esqueletos ICU"
+  },
+  "jJv587r7Qh": {
+    "defaultMessage": "Temporal"
+  },
+  "kGUc43Q+lP": {
+    "defaultMessage": "Depois, extraia todas com um único comando."
+  },
+  "koyoQuTFA6": {
+    "defaultMessage": "Guia de atualização 6.x"
+  },
+  "lFzNc3jPNI": {
+    "defaultMessage": "Bibliotecas"
+  },
+  "lZ8BgafTMM": {
+    "defaultMessage": "Dica"
+  },
+  "lfSSDLtWQ6": {
+    "defaultMessage": "Componentes"
+  },
+  "lh05MVwdck": {
+    "defaultMessage": "Guia de atualização 5.x"
+  },
+  "lkswp7JfPc": {
+    "defaultMessage": "Temporal 1.0"
+  },
+  "m+SDTVwYX2": {
+    "defaultMessage": "{command} copiado. O <guideLink>guia de instalação</guideLink> continua a partir daí."
+  },
+  "m59gDRZ5A3": {
+    "defaultMessage": "SDK nativo Hermes Intl e Temporal."
+  },
+  "mBnC4dhMl0": {
+    "defaultMessage": "Valores em JSON"
+  },
+  "mIcIr3/wCP": {
+    "defaultMessage": "Renderizado, locale fr"
+  },
+  "mNWW3CHD98": {
+    "defaultMessage": "Intl.supportedValuesOf"
+  },
+  "nBWMCcOg7O": {
+    "defaultMessage": "Polyfills"
+  },
+  "o3EPtK/Vdc": {
+    "defaultMessage": "Sintaxe de mensagens ICU"
+  },
+  "o56vcgtT7Y": {
+    "defaultMessage": "<code>formatjs compile --ast</code> pré-analisa cada tradução, para que o navegador formate as mensagens sem carregar o parser."
+  },
+  "oP67yv0FjR": {
+    "defaultMessage": "Parser Java Printf"
+  },
+  "ojkr3tMoCA": {
+    "defaultMessage": "Intl.LocaleMatcher"
+  },
+  "ouP4tydKd1": {
+    "defaultMessage": "React"
+  },
+  "pKyPhdcaKt": {
+    "defaultMessage": "Mensagem ICU"
+  },
+  "pLY3iTNsY1": {
+    "defaultMessage": "Catálogos, negociação de localidade e cache para backends em Rust"
+  },
+  "pP5vOpsmdr": {
+    "defaultMessage": "ativado"
+  },
+  "pXRUBVxWhS": {
+    "defaultMessage": "Observação"
+  },
+  "pdtlx2zPAH": {
+    "defaultMessage": "Documentação"
+  },
+  "pgZPFBy8N/": {
+    "defaultMessage": "Por fim, compile e publique cada localidade."
+  },
+  "pl/ZdDmQ73": {
+    "defaultMessage": "Guia de atualização 4.x"
+  },
+  "potyRtKqTO": {
+    "defaultMessage": "Bindings do FormatJS para Vue"
+  },
+  "pqIVlA9kk5": {
+    "defaultMessage": "{count, plural, one {# download nos últimos 30 dias} other {# downloads nos últimos 30 dias}}"
+  },
+  "q+O8tqQM+e": {
+    "defaultMessage": "Aviso"
+  },
+  "qSgqPNK3Pm": {
+    "defaultMessage": "Intl.Segmenter"
+  },
+  "qT4mC8REQ7": {
+    "defaultMessage": "Declaração de mensagens"
+  },
+  "qT9qc8njW/": {
+    "defaultMessage": "Comece a digitar para pesquisar na documentação"
+  },
+  "qjYEr9Ldog": {
+    "defaultMessage": "O núcleo independente de framework sobre o qual o react-intl foi construído"
+  },
+  "qxRzmHYKWs": {
+    "defaultMessage": "As bibliotecas acompanham."
+  },
+  "r8oxbeTL42": {
+    "defaultMessage": "Erro no formato de mensagem ICU"
+  },
+  "riJ7s13Aax": {
+    "defaultMessage": "locale"
+  },
+  "roX6ygTsis": {
+    "defaultMessage": "Intl.ListFormat"
+  },
+  "rxSpdm5HtF": {
+    "defaultMessage": "Skills"
+  },
+  "rzneZLgrYh": {
+    "defaultMessage": "Atualizações recentes"
+  },
+  "svLSsnjJX6": {
+    "defaultMessage": "Plugin Babel"
+  },
+  "svS/B2nBT8": {
+    "defaultMessage": "Guias"
+  },
+  "t3HQHl47Nh": {
+    "defaultMessage": "CLI"
+  },
+  "t4eIkEqBb3": {
+    "defaultMessage": "Plugin SWC"
+  },
+  "tDnaMBFLsi": {
+    "defaultMessage": "GitHub"
+  },
+  "tEc6K4PglE": {
+    "defaultMessage": "Guia de atualização 10.x"
+  },
+  "tUKwriZdYQ": {
+    "defaultMessage": "Intl.Locale"
+  },
+  "tcYdEA5v4m": {
+    "defaultMessage": "Componentes wrapper com ID automático"
+  },
+  "uWdVGxZMVq": {
+    "defaultMessage": "FormatJS - Internacionalize seus aplicativos web no cliente e no servidor"
+  },
+  "umWCQynj3J": {
+    "defaultMessage": "Datas, horas, calendários e fusos horários. Use o polyfill de TypeScript na web ou no Hermes, ou o núcleo em Rust em aplicativos nativos. Verificado com Test262 e oráculos ICU independentes."
+  },
+  "vDJsf1O3CP": {
+    "defaultMessage": "Aumentar contagem"
+  },
+  "vHdediTkDC": {
+    "defaultMessage": "Guia de atualização 2.x"
+  },
+  "vXi674WK+E": {
+    "defaultMessage": "Componentes e hooks para React e React Native"
+  },
+  "vcU+hY7bv0": {
+    "defaultMessage": "<code>defineMessages</code> mantém o padrão em inglês, uma nota para tradutores e um ID estável ao lado do componente que o utiliza."
+  },
+  "vp/dk0ke5d": {
+    "defaultMessage": "Visão geral"
+  },
+  "wJy1f9zv+p": {
+    "defaultMessage": "Seu navegador, formatado"
+  },
+  "wn7r/htw0k": {
+    "defaultMessage": "Guia de React Native"
+  },
+  "wtw1m129yJ": {
+    "defaultMessage": "contagem"
+  },
+  "xAmkHm8FWb": {
+    "defaultMessage": "@formatjs/intl"
+  },
+  "xIE4lpGMZm": {
+    "defaultMessage": "Nenhum resultado encontrado para \"{query}\""
+  },
+  "xYwAX41geT": {
+    "defaultMessage": "Bindings do FormatJS para Svelte"
+  },
+  "xdpisgFzKW": {
+    "defaultMessage": "Polyfills"
+  },
+  "xiWpY1q8QT": {
+    "defaultMessage": "Next.js App Router + RSC"
+  },
+  "xr9kJ2olHj": {
+    "defaultMessage": "Sintaxe ICU Message"
+  },
+  "yBN2TTt0Nc": {
+    "defaultMessage": "Boas práticas"
+  },
+  "yDBBPTHoOq": {
+    "defaultMessage": "Exemplo"
+  },
+  "yFc96JpQmV": {
+    "defaultMessage": "Fluxo de trabalho da aplicação"
+  },
+  "yOOKpAeAFI": {
+    "defaultMessage": "Principal"
+  },
+  "yUZz++MMsc": {
+    "defaultMessage": "Requisitos de runtime"
+  },
+  "yXR+VPQk1m": {
+    "defaultMessage": "A mesma etapa de compilação para Babel"
+  },
+  "yqLo4FzdEb": {
+    "defaultMessage": "Unplugin"
+  },
+  "zFAVbgfup7": {
+    "defaultMessage": "Rust"
+  },
+  "zLBgDJ9RC0": {
+    "defaultMessage": "Atualizações"
+  },
+  "zMKvBzmXPs": {
+    "defaultMessage": "Otimização de desempenho"
+  },
+  "zZyh/6YrZP": {
+    "defaultMessage": "Instalação"
+  },
+  "zcHh0nKNry": {
+    "defaultMessage": "Plugins de bundler"
+  },
+  "zoHyzHMEbN": {
+    "defaultMessage": "Fechar"
+  }
+}
