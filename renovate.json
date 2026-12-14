@@ -29,6 +29,12 @@
       "matchPackageNames": ["/^cldr-/"]
     },
     {
+      "description": "Group emnapi updates",
+      "groupName": "emnapi",
+      "matchManagers": ["npm"],
+      "matchPackageNames": ["@emnapi/core", "@emnapi/runtime"]
+    },
+    {
       "description": "Group NAPI-RS updates",
       "groupName": "NAPI-RS",
       "matchPackageNames": ["napi", "napi-derive"]
