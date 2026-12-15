@@ -197,6 +197,23 @@ pub struct EnforceMessageTypesOptions {
     pub generate_types: bool,
 }
 
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Default)]
+#[serde(rename_all = "camelCase")]
+pub struct AllowedAdjacency {
+    pub argument: String,
+    #[serde(default)]
+    pub prefix: Option<String>,
+    #[serde(default)]
+    pub suffix: Option<String>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Default)]
+#[serde(rename_all = "camelCase")]
+pub struct PreferFullSentenceOptions {
+    #[serde(default)]
+    pub allowlist: Vec<AllowedAdjacency>,
+}
+
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 pub struct RuleConfigs {
     pub blocklist_elements: RuleEntry<BlocklistElementsOptions>,
@@ -223,7 +240,7 @@ pub struct RuleConfigs {
     pub no_plural_one_without_count: RuleEntry,
     pub no_useless_message: RuleEntry,
     pub prefer_formatted_message: RuleEntry,
-    pub prefer_full_sentence: RuleEntry,
+    pub prefer_full_sentence: RuleEntry<PreferFullSentenceOptions>,
     pub prefer_pound_in_plural: RuleEntry,
 }
 
@@ -591,7 +608,12 @@ fn apply_rule_config(rules: &mut RuleConfigs, name: &str, severity: Severity, op
         "prefer-formatted-message" => {
             rules.prefer_formatted_message = RuleEntry::with(severity, ())
         }
-        "prefer-full-sentence" => rules.prefer_full_sentence = RuleEntry::with(severity, ()),
+        "prefer-full-sentence" => {
+            let options = opt
+                .and_then(|v| serde_json::from_value(v.clone()).ok())
+                .unwrap_or_default();
+            rules.prefer_full_sentence = RuleEntry::with(severity, options);
+        }
         "prefer-pound-in-plural" => rules.prefer_pound_in_plural = RuleEntry::with(severity, ()),
         _ => {}
     }

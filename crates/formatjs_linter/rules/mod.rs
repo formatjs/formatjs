@@ -42,7 +42,7 @@ impl<'a> LintContext<'a> {
         let target_span = info
             .default_message_prop
             .as_ref()
-            .map(|p| p.value_span)
+            .map(|p| p.prop_span)
             .unwrap_or(info.message_node_span);
 
         let parse_opts = ParserOptions {
