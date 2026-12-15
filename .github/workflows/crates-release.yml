@@ -42,6 +42,7 @@ on:
           - formatjs_intl_relativetimeformat
           - formatjs_intl_segmenter
           - formatjs_intl_supportedvaluesof
+          - formatjs_linter
           - formatjs_temporal
 
 concurrency:
@@ -109,6 +110,7 @@ jobs:
             formatjs_icu_messageformat
             formatjs_intl_macros
             formatjs_intl
+            formatjs_linter
             "${intl_crates[@]}"
           )
           contains_crate() {
@@ -146,6 +148,9 @@ jobs:
                   ;;
                 formatjs_intl_v*|crates/formatjs_intl_v*)
                   crates=(formatjs_intl)
+                  ;;
+                formatjs_linter_v*|crates/formatjs_linter_v*)
+                  crates=(formatjs_linter)
                   ;;
                 formatjs_temporal_v*|temporal_v*|crates/temporal_v*)
                   crates=(formatjs_temporal)
@@ -215,6 +220,7 @@ jobs:
             //crates/icu_messageformat_parser:icu_messageformat_parser_test
             //crates/icu_messageformat:icu_messageformat_test
             //crates/formatjs_intl:formatjs_intl_test
+            //crates/formatjs_linter:formatjs_linter_test
           )
 
           if [ "${{ steps.crates.outputs.has_intl }}" = true ]; then
