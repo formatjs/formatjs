@@ -98,6 +98,18 @@ vitest(
     dom = True,
 )
 
+vitest(
+    name = "mdx_loader_test",
+    srcs = [
+        "src/utils/mdx-loader.ts",
+        "tests/mdx-loader.test.ts",
+    ],
+    deps = [
+        "//:node_modules/@types/react",
+        "//:node_modules/react",
+    ],
+)
+
 oxlint_bin.oxlint_test(
     name = "oxlint_test",
     args = [
@@ -224,6 +236,33 @@ vitest(
         "//:node_modules/@formatjs/icu-messageformat-parser",
         "//:node_modules/@types/minimist",
         "//:node_modules/@types/node",
+        "//:node_modules/minimist",
+    ],
+)
+
+ts_binary(
+    name = "translate_mdx_tool",
+    data = [
+        "//:node_modules/@types/minimist",
+        "//:node_modules/@types/node",
+        "//:node_modules/fast-glob",
+        "//:node_modules/gray-matter",
+        "//:node_modules/minimist",
+    ],
+    entry_point = "scripts/translate-mdx.ts",
+)
+
+vitest(
+    name = "translate_mdx_test",
+    srcs = [
+        "scripts/translate-mdx.ts",
+        "tests/translate-mdx.test.ts",
+    ],
+    deps = [
+        "//:node_modules/@types/minimist",
+        "//:node_modules/@types/node",
+        "//:node_modules/fast-glob",
+        "//:node_modules/gray-matter",
         "//:node_modules/minimist",
     ],
 )

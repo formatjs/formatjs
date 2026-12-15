@@ -1,4 +1,4 @@
-name: Translate Docs Messages
+name: Translate Docs
 
 on:
   push:
@@ -7,13 +7,20 @@ on:
     paths:
       - 'docs/src/**/*.ts'
       - 'docs/src/**/*.tsx'
+      - 'docs/src/docs/**/*.mdx'
+      - '.agents/skills/**/SKILL.md'
   workflow_dispatch:
     inputs:
       force:
-        description: 'Re-translate all messages even if translations already exist'
+        description: 'Re-translate all messages and MDX docs even if translations already exist'
         required: false
         type: boolean
         default: false
+      max_mdx_files:
+        description: 'Optional max MDX files to translate per locale per run'
+        required: false
+        type: string
+        default: ''
 
 concurrency:
   group: translate-docs
@@ -38,13 +45,16 @@ jobs:
           disk-cache: ${{ github.workflow }}
           repository-cache: true
 
-      - name: Extract English Messages
+      - name: Extract English Messages and Build Generated Docs
         run: |
           bazel build \
             --config=ci \
             --remote_download_outputs=all \
             --remote_header=x-buildbuddy-api-key=${{ secrets.BUILDBUDDY_ORG_API_KEY }} \
-            //docs:extracted_messages
+            //docs:extracted_messages \
+            //docs:i18n_best_practices_doc \
+            //docs:localization_review_doc \
+            //docs:translate_skill_doc
 
       - name: Translate Message Catalogs
         run: |
@@ -59,6 +69,27 @@ jobs:
             --source "$(readlink -f bazel-bin)/docs/en.json" \
             --lang-dir "$PWD/docs/src/lang" \
             --sync-source \
+            "${EXTRA_ARGS[@]}"
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TRANSLATE_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+
+      - name: Translate MDX Documentation
+        run: |
+          EXTRA_ARGS=()
+          if [ "${{ inputs.force }}" = "true" ]; then
+            EXTRA_ARGS+=(--force)
+          fi
+          if [ -n "${{ inputs.max_mdx_files }}" ]; then
+            EXTRA_ARGS+=(--max-files "${{ inputs.max_mdx_files }}")
+          fi
+          bazel run \
+            --config=ci \
+            --remote_header=x-buildbuddy-api-key=${{ secrets.BUILDBUDDY_ORG_API_KEY }} \
+            //docs:translate_mdx_tool -- \
+            --docs-dir "$PWD/docs/src/docs" \
+            --generated-docs-dir "$(readlink -f bazel-bin)/docs/src/docs" \
+            --out-dir "$PWD/docs/src/docs-i18n" \
             "${EXTRA_ARGS[@]}"
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -79,7 +110,7 @@ jobs:
       - name: Check for Translation Changes
         id: changes
         run: |
-          if [ -n "$(git status --porcelain -- docs/src/lang)" ]; then
+          if [ -n "$(git status --porcelain -- docs/src/lang docs/src/docs-i18n)" ]; then
             echo "changed=true" >> "$GITHUB_OUTPUT"
           else
             echo "changed=false" >> "$GITHUB_OUTPUT"
@@ -94,7 +125,7 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git checkout -B "$BRANCH"
-          git add docs/src/lang
+          git add docs/src/lang docs/src/docs-i18n
           git commit -m "chore(docs): update translations"
           git push --force origin "$BRANCH"
 
@@ -104,7 +135,7 @@ jobs:
               --base main \
               --head "$BRANCH" \
               --title "chore(docs): update translations" \
-              --body "Automated update of docs UI message catalogs in \`docs/src/lang/\`."
+              --body "Automated update of docs UI message catalogs in \`docs/src/lang/\` and translated MDX docs in \`docs/src/docs-i18n/\`."
           else
             echo "Updated existing PR #$EXISTING_PR"
           fi

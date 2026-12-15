@@ -98,7 +98,10 @@ export const mdxComponents: MDXComponents = {
     }
 
     return (
-      <pre className="relative group p-5 mb-6 overflow-auto bg-gradient-to-br from-gray-900 to-gray-950 text-gray-200 rounded-lg border border-purple-500/20 shadow-xl hover:border-purple-500/40 transition-colors">
+      <pre
+        dir="ltr"
+        className="relative group p-5 mb-6 overflow-auto text-left bg-gradient-to-br from-gray-900 to-gray-950 text-gray-200 rounded-lg border border-purple-500/20 shadow-xl hover:border-purple-500/40 transition-colors"
+      >
         {props.children}
       </pre>
     )
@@ -128,12 +131,12 @@ export const mdxComponents: MDXComponents = {
     )
   },
   ul: (props: React.HTMLAttributes<HTMLUListElement>) => (
-    <ul className="pl-6 mb-4 list-disc marker:text-purple-400 space-y-2">
+    <ul className="ps-6 mb-4 list-disc marker:text-purple-400 space-y-2">
       {props.children}
     </ul>
   ),
   ol: (props: React.HTMLAttributes<HTMLOListElement>) => (
-    <ol className="pl-6 mb-4 list-decimal marker:text-purple-400 space-y-2">
+    <ol className="ps-6 mb-4 list-decimal marker:text-purple-400 space-y-2">
       {props.children}
     </ol>
   ),
@@ -141,7 +144,7 @@ export const mdxComponents: MDXComponents = {
     <li className="mb-2 text-gray-300">{props.children}</li>
   ),
   blockquote: (props: React.HTMLAttributes<HTMLQuoteElement>) => (
-    <blockquote className="border-l-4 border-purple-500 pl-6 py-3 my-6 bg-purple-900/20 rounded-r-lg backdrop-blur-sm">
+    <blockquote className="border-s-4 border-purple-500 ps-6 py-3 my-6 bg-purple-900/20 rounded-e-lg backdrop-blur-sm">
       {props.children}
     </blockquote>
   ),
