@@ -208,6 +208,15 @@ fn should_ignore(path: &Path, patterns: &[String]) -> bool {
         .any(|pattern| fast_glob::glob_match(pattern, path_str.as_ref()))
 }
 
+fn is_skipped_dir(entry: &walkdir::DirEntry) -> bool {
+    entry.depth() > 0
+        && entry.file_type().is_dir()
+        && entry
+            .file_name()
+            .to_str()
+            .is_some_and(|name| matches!(name, "node_modules" | ".git"))
+}
+
 fn resolve_lint_files(patterns: &[String], ignore: &[String]) -> Result<Vec<PathBuf>> {
     let mut matched = BTreeSet::new();
 
@@ -225,7 +234,11 @@ fn resolve_lint_files(patterns: &[String], ignore: &[String]) -> Result<Vec<Path
                 continue;
             }
             if meta.is_dir() {
-                for entry in WalkDir::new(path).follow_links(true) {
+                for entry in WalkDir::new(path)
+                    .follow_links(true)
+                    .into_iter()
+                    .filter_entry(|e| !is_skipped_dir(e))
+                {
                     let entry = entry.with_context(|| {
                         format!("Failed to traverse directory {}", path.display())
                     })?;
@@ -251,7 +264,11 @@ fn resolve_lint_files(patterns: &[String], ignore: &[String]) -> Result<Vec<Path
             continue;
         }
 
-        for entry in WalkDir::new(&base_dir).follow_links(true) {
+        for entry in WalkDir::new(&base_dir)
+            .follow_links(true)
+            .into_iter()
+            .filter_entry(|e| !is_skipped_dir(e))
+        {
             let entry = entry
                 .with_context(|| format!("Failed to traverse files for glob pattern {pattern}"))?;
             let entry_path = entry.path();

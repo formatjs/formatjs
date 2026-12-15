@@ -10,6 +10,8 @@ use oxc_ast::ast::{
 use oxc_span::{GetSpan, Span};
 use regex::{Regex, RegexBuilder};
 use serde_json::Value;
+use std::cell::RefCell;
+use std::collections::HashMap;
 
 const RULE_ENFORCE_DEFAULT_MESSAGE: &str = "enforce-default-message";
 const RULE_ENFORCE_DESCRIPTION: &str = "enforce-description";
@@ -544,14 +546,30 @@ fn check_literal_expression(
     }
 }
 
+thread_local! {
+    static GLOB_CACHE: RefCell<HashMap<String, Option<Regex>>> = RefCell::new(HashMap::new());
+}
+
 /// Match `text` against a picomatch-style glob pattern supporting:
 /// `*`, `?`, `{a,b,c}`, `(a|b)`, extglobs `*(...)`, `+(...)`, `?(...)`, `@(...)`,
 /// and character classes `[a-z]`.
 fn glob_matches(pattern: &str, text: &str) -> bool {
-    let Some(re) = compile_glob(pattern) else {
+    if pattern == "*" {
+        return true;
+    }
+    if !pattern.contains(|c| matches!(c, '*' | '?' | '{' | '(' | '[' | '\\')) {
         return pattern == text;
-    };
-    re.is_match(text)
+    }
+    GLOB_CACHE.with(|cache| {
+        let mut cache = cache.borrow_mut();
+        let entry = cache
+            .entry(pattern.to_string())
+            .or_insert_with(|| compile_glob(pattern));
+        match entry {
+            Some(re) => re.is_match(text),
+            None => pattern == text,
+        }
+    })
 }
 
 fn compile_glob(pattern: &str) -> Option<Regex> {
