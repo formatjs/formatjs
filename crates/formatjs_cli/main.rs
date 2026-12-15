@@ -1,6 +1,6 @@
 use anyhow::Result;
 use clap::{Parser, Subcommand, ValueEnum};
-use formatjs_cli::{compile, compile_folder, extract, formatters, verify};
+use formatjs_cli::{compile, compile_folder, extract, formatters, lint, verify};
 use std::path::PathBuf;
 
 #[derive(Parser)]
@@ -88,6 +88,36 @@ impl From<MessageSyntaxType> for verify::MessageSyntax {
             MessageSyntaxType::JavaPrintf => Self::JavaPrintf,
             MessageSyntaxType::ApplePrintf => Self::ApplePrintf,
             MessageSyntaxType::Android => Self::Android,
+        }
+    }
+}
+
+#[derive(Clone, Copy, Debug, ValueEnum)]
+enum LintPresetType {
+    Recommended,
+    Strict,
+}
+
+impl From<LintPresetType> for lint::LintPreset {
+    fn from(p: LintPresetType) -> Self {
+        match p {
+            LintPresetType::Recommended => Self::Recommended,
+            LintPresetType::Strict => Self::Strict,
+        }
+    }
+}
+
+#[derive(Clone, Copy, Debug, ValueEnum)]
+enum LintOutputFormatType {
+    Text,
+    Json,
+}
+
+impl From<LintOutputFormatType> for lint::LintOutputFormat {
+    fn from(f: LintOutputFormatType) -> Self {
+        match f {
+            LintOutputFormatType::Text => Self::Text,
+            LintOutputFormatType::Json => Self::Json,
         }
     }
 }
@@ -272,6 +302,45 @@ enum Commands {
         #[arg(long, default_value_t = true, action = clap::ArgAction::Set)]
         follow_links: bool,
     },
+
+    /// Lint JavaScript and TypeScript source files for FormatJS / ICU issues
+    Lint {
+        /// File paths, directories, or glob patterns to lint
+        #[arg(value_name = "FILES")]
+        files: Vec<String>,
+
+        /// Built-in rule preset to use when no --config is provided
+        #[arg(long, value_enum, default_value = "recommended")]
+        preset: LintPresetType,
+
+        /// Optional JSON lint configuration file (oxlintrc / ESLint format)
+        #[arg(long, value_name = "PATH")]
+        config: Option<PathBuf>,
+
+        /// Apply available autofixes in place
+        #[arg(long)]
+        fix: bool,
+
+        /// Output format for diagnostics
+        #[arg(long, value_enum, default_value = "text")]
+        format: LintOutputFormatType,
+
+        /// Glob patterns to ignore (repeatable)
+        #[arg(long, value_name = "GLOB")]
+        ignore: Vec<String>,
+
+        /// Additional component names to lint (comma-separated)
+        #[arg(long, value_name = "NAMES", value_delimiter = ',')]
+        additional_component_names: Vec<String>,
+
+        /// Additional function names to lint (comma-separated)
+        #[arg(long, value_name = "NAMES", value_delimiter = ',')]
+        additional_function_names: Vec<String>,
+
+        /// Treat HTML/XML tags as string literals when parsing ICU messages
+        #[arg(long)]
+        ignore_tag: bool,
+    },
 }
 
 fn main() -> Result<()> {
@@ -371,6 +440,29 @@ fn main() -> Result<()> {
                 *follow_links,
                 (*message_syntax).into(),
             )?;
+        }
+        Commands::Lint {
+            files,
+            preset,
+            config,
+            fix,
+            format,
+            ignore,
+            additional_component_names,
+            additional_function_names,
+            ignore_tag,
+        } => {
+            lint::lint(&lint::LintOptions {
+                files: files.clone(),
+                preset: (*preset).into(),
+                config: config.clone(),
+                fix: *fix,
+                format: (*format).into(),
+                ignore: ignore.clone(),
+                additional_component_names: additional_component_names.clone(),
+                additional_function_names: additional_function_names.clone(),
+                ignore_tag: *ignore_tag,
+            })?;
         }
     }
 

@@ -1,0 +1,62 @@
+load("@rules_rs//rs:rust_library.bzl", "rust_library")
+load("//tools:rust_test.bzl", "formatjs_rust_test")
+
+FORMATJS_LINTER_VERSION = "0.1.0"
+
+exports_files(
+    [
+        "Cargo.toml",
+        "lib.rs",
+    ],
+    visibility = ["//visibility:public"],
+)
+
+rust_library(
+    name = "formatjs_linter",
+    srcs = [
+        "config.rs",
+        "diagnostic.rs",
+        "id_generator.rs",
+        "lib.rs",
+        "rules/descriptor_literal.rs",
+        "rules/icu.rs",
+        "rules/message_types.rs",
+        "rules/mod.rs",
+        "rules/plural_placeholder.rs",
+        "util.rs",
+        "visitor.rs",
+    ],
+    crate_name = "formatjs_linter",
+    crate_root = "lib.rs",
+    edition = "2024",
+    version = FORMATJS_LINTER_VERSION,
+    visibility = ["//visibility:public"],
+    deps = [
+        "//crates/icu_messageformat_parser",
+        "@crates//:anyhow",
+        "@crates//:base64",
+        "@crates//:hex",
+        "@crates//:md-5",
+        "@crates//:once_cell",
+        "@crates//:oxc",
+        "@crates//:oxc_allocator",
+        "@crates//:oxc_ast",
+        "@crates//:oxc_data_structures",
+        "@crates//:oxc_parser",
+        "@crates//:oxc_span",
+        "@crates//:oxc_syntax",
+        "@crates//:regex",
+        "@crates//:serde",
+        "@crates//:serde_json",
+        "@crates//:sha1",
+        "@crates//:sha2",
+    ],
+)
+
+formatjs_rust_test(
+    name = "formatjs_linter_test",
+    crate = ":formatjs_linter",
+    deps = [
+        "@crates//:pretty_assertions",
+    ],
+)

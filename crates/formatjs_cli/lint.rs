@@ -1,0 +1,511 @@
+use anyhow::{Context, Result, bail};
+use formatjs_linter::{LintConfig, LintDiagnostic, Severity, apply_fixes, line_col, lint_source};
+use rayon::prelude::*;
+use serde::{Deserialize, Serialize};
+use std::collections::BTreeSet;
+use std::fs;
+use std::io::{self, Write};
+use std::path::{Path, PathBuf};
+use walkdir::WalkDir;
+
+use crate::extract::extract_base_dir;
+use crate::extractor::determine_source_type;
+
+const MAX_FIX_PASSES: usize = 10;
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum LintPreset {
+    #[default]
+    Recommended,
+    Strict,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum LintOutputFormat {
+    #[default]
+    Text,
+    Json,
+}
+
+#[derive(Debug, Clone, Default)]
+pub struct LintOptions {
+    pub files: Vec<String>,
+    pub preset: LintPreset,
+    pub config: Option<PathBuf>,
+    pub fix: bool,
+    pub format: LintOutputFormat,
+    pub ignore: Vec<String>,
+    pub additional_component_names: Vec<String>,
+    pub additional_function_names: Vec<String>,
+    pub ignore_tag: bool,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct FormattedDiagnostic {
+    pub file: String,
+    pub line: usize,
+    pub column: usize,
+    pub severity: Severity,
+    pub rule: String,
+    pub message: String,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct LintRunResult {
+    pub output: String,
+    pub diagnostics: Vec<FormattedDiagnostic>,
+    pub error_count: usize,
+    pub warning_count: usize,
+    pub fixed_files: usize,
+}
+
+/// Run the FormatJS linter on the given files/globs/directories, print results to stdout,
+/// and return `Err` (exit code 1) if any `Severity::Error` diagnostics remain.
+pub fn lint(options: &LintOptions) -> Result<()> {
+    let result = lint_to_output(options)?;
+    if !result.output.is_empty() {
+        let mut stdout = io::stdout();
+        stdout
+            .write_all(result.output.as_bytes())
+            .context("Failed to write lint output to stdout")?;
+        if !result.output.ends_with('\n') {
+            stdout
+                .write_all(b"\n")
+                .context("Failed to write trailing newline to stdout")?;
+        }
+    }
+
+    if result.error_count > 0 {
+        bail!(
+            "FormatJS lint failed with {} error(s) and {} warning(s)",
+            result.error_count,
+            result.warning_count
+        );
+    }
+
+    Ok(())
+}
+
+/// Run the FormatJS linter and return formatted output plus structured diagnostics.
+pub fn lint_to_output(options: &LintOptions) -> Result<LintRunResult> {
+    let config = build_lint_config(options)?;
+    let files = resolve_lint_files(&options.files, &options.ignore)?;
+
+    let per_file: Vec<(Vec<FormattedDiagnostic>, bool)> = files
+        .par_iter()
+        .map(|path| lint_single_file(path, &config, options.fix))
+        .collect::<Result<Vec<_>>>()?;
+
+    let mut diagnostics = Vec::new();
+    let mut fixed_files = 0usize;
+    for (file_diags, was_fixed) in per_file {
+        if was_fixed {
+            fixed_files += 1;
+        }
+        diagnostics.extend(file_diags);
+    }
+
+    let error_count = diagnostics
+        .iter()
+        .filter(|d| d.severity == Severity::Error)
+        .count();
+    let warning_count = diagnostics
+        .iter()
+        .filter(|d| d.severity == Severity::Warn)
+        .count();
+
+    let output = format_diagnostics(&diagnostics, options.format)?;
+
+    Ok(LintRunResult {
+        output,
+        diagnostics,
+        error_count,
+        warning_count,
+        fixed_files,
+    })
+}
+
+fn build_lint_config(options: &LintOptions) -> Result<LintConfig> {
+    let mut config = if let Some(config_path) = &options.config {
+        let raw = fs::read_to_string(config_path)
+            .with_context(|| format!("Failed to read lint config {}", config_path.display()))?;
+        LintConfig::from_oxlintrc_json(&raw)
+            .with_context(|| format!("Failed to parse lint config {}", config_path.display()))?
+    } else {
+        match options.preset {
+            LintPreset::Recommended => LintConfig::recommended(),
+            LintPreset::Strict => LintConfig::strict(),
+        }
+    };
+
+    for name in &options.additional_component_names {
+        if !config
+            .settings
+            .additional_component_names
+            .iter()
+            .any(|existing| existing == name)
+        {
+            config
+                .settings
+                .additional_component_names
+                .push(name.clone());
+        }
+    }
+    for name in &options.additional_function_names {
+        if !config
+            .settings
+            .additional_function_names
+            .iter()
+            .any(|existing| existing == name)
+        {
+            config.settings.additional_function_names.push(name.clone());
+        }
+    }
+    if options.ignore_tag {
+        config.settings.ignore_tag = true;
+    }
+
+    Ok(config)
+}
+
+fn is_supported_lint_file(path: &Path) -> bool {
+    path.extension()
+        .and_then(|ext| ext.to_str())
+        .is_some_and(|ext| {
+            matches!(
+                ext,
+                "js" | "jsx" | "ts" | "tsx" | "mjs" | "cjs" | "mts" | "cts"
+            )
+        })
+}
+
+fn should_ignore(path: &Path, patterns: &[String]) -> bool {
+    if patterns.is_empty() {
+        return false;
+    }
+    let path_str = path.to_string_lossy();
+    patterns
+        .iter()
+        .any(|pattern| fast_glob::glob_match(pattern, path_str.as_ref()))
+}
+
+fn resolve_lint_files(patterns: &[String], ignore: &[String]) -> Result<Vec<PathBuf>> {
+    let mut matched = BTreeSet::new();
+
+    for pattern in patterns {
+        let is_glob = pattern.contains(|c| matches!(c, '*' | '?' | '[' | '{'));
+        let path = Path::new(pattern);
+
+        if !is_glob {
+            let meta = fs::metadata(path)
+                .with_context(|| format!("Failed to access input path {}", path.display()))?;
+            if meta.is_file() {
+                if !should_ignore(path, ignore) && is_supported_lint_file(path) {
+                    matched.insert(path.to_path_buf());
+                }
+                continue;
+            }
+            if meta.is_dir() {
+                for entry in WalkDir::new(path).follow_links(true) {
+                    let entry = entry.with_context(|| {
+                        format!("Failed to traverse directory {}", path.display())
+                    })?;
+                    let entry_path = entry.path();
+                    if entry_path.is_file()
+                        && !should_ignore(entry_path, ignore)
+                        && is_supported_lint_file(entry_path)
+                    {
+                        matched.insert(entry_path.to_path_buf());
+                    }
+                }
+                continue;
+            }
+        }
+
+        let base_dir = extract_base_dir(pattern);
+        if !base_dir.try_exists().with_context(|| {
+            format!(
+                "Failed to access base directory {} for glob pattern {pattern}",
+                base_dir.display()
+            )
+        })? {
+            continue;
+        }
+
+        for entry in WalkDir::new(&base_dir).follow_links(true) {
+            let entry = entry
+                .with_context(|| format!("Failed to traverse files for glob pattern {pattern}"))?;
+            let entry_path = entry.path();
+            if !entry_path.is_file() {
+                continue;
+            }
+            let path_str = entry_path.to_string_lossy();
+            if !fast_glob::glob_match(pattern, path_str.as_ref()) {
+                continue;
+            }
+            if should_ignore(entry_path, ignore) {
+                continue;
+            }
+            if is_supported_lint_file(entry_path) {
+                matched.insert(entry_path.to_path_buf());
+            }
+        }
+    }
+
+    Ok(matched.into_iter().collect())
+}
+
+fn lint_single_file(
+    path: &Path,
+    config: &LintConfig,
+    fix: bool,
+) -> Result<(Vec<FormattedDiagnostic>, bool)> {
+    let mut source = fs::read_to_string(path)
+        .with_context(|| format!("Failed to read file {}", path.display()))?;
+    let source_type = determine_source_type(path)?;
+
+    let mut diagnostics = lint_source(&source, source_type, config);
+    let mut was_fixed = false;
+
+    if fix {
+        for _ in 0..MAX_FIX_PASSES {
+            let (updated, applied) = apply_fixes(&source, &diagnostics);
+            if applied == 0 || updated == source {
+                break;
+            }
+            source = updated;
+            was_fixed = true;
+            diagnostics = lint_source(&source, source_type, config);
+        }
+        if was_fixed {
+            fs::write(path, &source)
+                .with_context(|| format!("Failed to write fixed file {}", path.display()))?;
+        }
+    }
+
+    let file_display = path.to_string_lossy().into_owned();
+    let formatted = format_file_diagnostics(&file_display, &source, &diagnostics);
+    Ok((formatted, was_fixed))
+}
+
+fn format_file_diagnostics(
+    file: &str,
+    source: &str,
+    diagnostics: &[LintDiagnostic],
+) -> Vec<FormattedDiagnostic> {
+    diagnostics
+        .iter()
+        .filter(|d| d.severity.is_enabled())
+        .map(|d| {
+            let (line, column) = line_col(source, d.start);
+            FormattedDiagnostic {
+                file: file.to_string(),
+                line,
+                column,
+                severity: d.severity,
+                rule: format!("formatjs/{}", d.rule),
+                message: d.message.clone(),
+            }
+        })
+        .collect()
+}
+
+fn format_diagnostics(
+    diagnostics: &[FormattedDiagnostic],
+    format: LintOutputFormat,
+) -> Result<String> {
+    match format {
+        LintOutputFormat::Text => {
+            let lines: Vec<String> = diagnostics
+                .iter()
+                .map(|d| {
+                    let sev = match d.severity {
+                        Severity::Error => "error",
+                        Severity::Warn => "warn",
+                        Severity::Off => "off",
+                    };
+                    format!(
+                        "{}:{}:{} {} [{}] {}",
+                        d.file, d.line, d.column, sev, d.rule, d.message
+                    )
+                })
+                .collect();
+            Ok(lines.join("\n"))
+        }
+        LintOutputFormat::Json => {
+            serde_json::to_string_pretty(diagnostics).context("Failed to serialize lint JSON")
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use tempfile::tempdir;
+
+    #[test]
+    fn lint_clean_file_succeeds() {
+        let dir = tempdir().unwrap();
+        let file = dir.path().join("clean.tsx");
+        fs::write(
+            &file,
+            r#"
+            intl.formatMessage(
+                { id: "hello", defaultMessage: "Hello {count, number}", description: "greeting" },
+                { count: 42 }
+            );
+            "#,
+        )
+        .unwrap();
+
+        let opts = LintOptions {
+            files: vec![file.to_string_lossy().into_owned()],
+            ..Default::default()
+        };
+        let res = lint_to_output(&opts).unwrap();
+        assert_eq!(res.error_count, 0);
+        assert!(res.diagnostics.is_empty());
+        assert!(lint(&opts).is_ok());
+    }
+
+    #[test]
+    fn lint_reports_errors_and_fails() {
+        let dir = tempdir().unwrap();
+        let file = dir.path().join("bad.tsx");
+        fs::write(
+            &file,
+            r#"
+            intl.formatMessage(
+                { defaultMessage: "Count: {n, number}" },
+                { n: "not-a-number" }
+            );
+            "#,
+        )
+        .unwrap();
+
+        let config_path = dir.path().join(".oxlintrc.json");
+        fs::write(
+            &config_path,
+            r#"{ "rules": { "formatjs/enforce-message-types": "error" } }"#,
+        )
+        .unwrap();
+
+        let opts = LintOptions {
+            files: vec![file.to_string_lossy().into_owned()],
+            config: Some(config_path),
+            format: LintOutputFormat::Text,
+            ..Default::default()
+        };
+        let res = lint_to_output(&opts).unwrap();
+        assert_eq!(res.error_count, 1);
+        assert!(
+            res.output
+                .contains("error [formatjs/enforce-message-types]")
+        );
+        assert!(lint(&opts).is_err());
+    }
+
+    #[test]
+    fn lint_json_format_outputs_valid_json_array() {
+        let dir = tempdir().unwrap();
+        let file = dir.path().join("bad.ts");
+        fs::write(
+            &file,
+            r#"
+            intl.formatMessage(
+                { defaultMessage: "{gender, select, male {He} female {She} other {They}}" },
+                { gender: 123 }
+            );
+            "#,
+        )
+        .unwrap();
+
+        let config_path = dir.path().join("config.json");
+        fs::write(
+            &config_path,
+            r#"{ "rules": { "formatjs/enforce-message-types": "warn" } }"#,
+        )
+        .unwrap();
+
+        let opts = LintOptions {
+            files: vec![file.to_string_lossy().into_owned()],
+            config: Some(config_path),
+            format: LintOutputFormat::Json,
+            ..Default::default()
+        };
+        let res = lint_to_output(&opts).unwrap();
+        assert_eq!(res.error_count, 0);
+        assert_eq!(res.warning_count, 1);
+
+        let parsed: Vec<FormattedDiagnostic> = serde_json::from_str(&res.output).unwrap();
+        assert_eq!(parsed.len(), 1);
+        assert_eq!(parsed[0].severity, Severity::Warn);
+        assert_eq!(parsed[0].rule, "formatjs/enforce-message-types");
+        assert!(parsed[0].line >= 1);
+        assert!(parsed[0].column >= 1);
+        // Warnings alone should not cause lint() to return Err.
+        assert!(lint(&opts).is_ok());
+    }
+
+    #[test]
+    fn lint_config_and_ignore_and_directory_walk() {
+        let dir = tempdir().unwrap();
+        let sub = dir.path().join("src");
+        fs::create_dir_all(&sub).unwrap();
+
+        let kept = sub.join("kept.tsx");
+        let ignored = sub.join("ignored.tsx");
+        let non_js = sub.join("notes.txt");
+
+        let bad_src = r#"
+            intl.formatMessage(
+                { defaultMessage: "Hello <b>world</b>" },
+                { b: "not-a-fn" }
+            );
+        "#;
+        fs::write(&kept, bad_src).unwrap();
+        fs::write(&ignored, bad_src).unwrap();
+        fs::write(&non_js, bad_src).unwrap();
+
+        let config_path = dir.path().join("lint.json");
+        fs::write(
+            &config_path,
+            r#"{ "rules": { "formatjs/enforce-message-types": "error" } }"#,
+        )
+        .unwrap();
+
+        let opts = LintOptions {
+            files: vec![sub.to_string_lossy().into_owned()],
+            config: Some(config_path),
+            ignore: vec!["**/ignored.tsx".to_string()],
+            ..Default::default()
+        };
+        let res = lint_to_output(&opts).unwrap();
+        assert_eq!(res.error_count, 1);
+        assert_eq!(res.diagnostics.len(), 1);
+        assert!(res.diagnostics[0].file.ends_with("kept.tsx"));
+    }
+
+    #[test]
+    fn lint_fix_applies_autofixes_in_place() {
+        let dir = tempdir().unwrap();
+        let file = dir.path().join("fixable.tsx");
+        let initial = r#"intl.formatMessage({ id: "a", defaultMessage: "Hello   world", description: "desc" });"#;
+        fs::write(&file, initial).unwrap();
+
+        let opts = LintOptions {
+            files: vec![file.to_string_lossy().into_owned()],
+            preset: LintPreset::Recommended,
+            fix: true,
+            ..Default::default()
+        };
+        let res = lint_to_output(&opts).unwrap();
+        assert_eq!(res.fixed_files, 1);
+        assert_eq!(res.error_count, 0);
+        let after = fs::read_to_string(&file).unwrap();
+        assert!(
+            after.contains("Hello world"),
+            "expected fixed whitespace, got: {after}"
+        );
+    }
+}
