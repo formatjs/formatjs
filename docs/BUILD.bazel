@@ -108,9 +108,9 @@ oxlint_bin.oxlint_test(
     chdir = package_name(),
     data = [
         ".oxlintrc.json",
-        "//:oxlintrc",
         ":srcs",
         "//:node_modules/eslint-plugin-formatjs",
+        "//:oxlintrc",
     ],
     node_options = [
         "--experimental-vm-modules",
@@ -123,8 +123,8 @@ formatjs_extract(
         "src/**/*.ts",
         "src/**/*.tsx",
     ]),
-    id_interpolation_pattern = "[sha512:contenthash:base64:10]",
     out = "en.json",
+    id_interpolation_pattern = "[sha512:contenthash:base64:10]",
 )
 
 TRANSLATED_LOCALES = [
@@ -141,16 +141,16 @@ TRANSLATED_LOCALES = [
 formatjs_compile(
     name = "compiled_lang_en",
     srcs = [":extracted_messages"],
-    ast = True,
     out = "src/compiled-lang/en.json",
+    ast = True,
 )
 
 [
     formatjs_compile(
         name = "compiled_lang_" + locale.replace("-", "_"),
         srcs = ["src/lang/%s.json" % locale],
-        ast = True,
         out = "src/compiled-lang/%s.json" % locale,
+        ast = True,
     )
     for locale in TRANSLATED_LOCALES
 ]
@@ -166,16 +166,16 @@ filegroup(
 formatjs_compile(
     name = "verify_lang_en",
     srcs = [":extracted_messages"],
-    ast = False,
     out = "verify-lang/en.json",
+    ast = False,
 )
 
 [
     formatjs_compile(
         name = "verify_lang_" + locale.replace("-", "_"),
         srcs = ["src/lang/%s.json" % locale],
-        ast = False,
         out = "verify-lang/%s.json" % locale,
+        ast = False,
     )
     for locale in TRANSLATED_LOCALES
 ]
