@@ -168,14 +168,35 @@ The Rust crates mirror key TypeScript functionality:
 - `formatjs_icu_skeleton_parser` mirrors `@formatjs/icu-skeleton-parser`.
 - `formatjs_icu_messageformat_parser` mirrors
   `@formatjs/icu-messageformat-parser` and also has a WASM path.
+- `formatjs_linter` mirrors `eslint-plugin-formatjs`.
 - `formatjs_cli` is the Rust CLI implementation for extract, compile,
-  compile-folder, and verify.
+  compile-folder, verify, and lint.
+
+### Linter Parity (`eslint-plugin-formatjs` and `formatjs_linter`)
+
+`packages/eslint-plugin-formatjs` and `crates/formatjs_linter` are paired
+implementations of the same lint rule set. Whenever you add, remove, or modify
+lint rules, rule options, presets (`recommended` / `strict`), or
+message-extraction semantics in either implementation:
+
+- Update BOTH `packages/eslint-plugin-formatjs` and `crates/formatjs_linter`.
+- Update the shared cross-implementation conformance tests to cover the change.
+- Run the full parity test suite before finishing:
+
+```bash
+bazel test //crates/formatjs_linter/tests:conformance_test //crates/formatjs_linter:formatjs_linter_test //packages/eslint-plugin-formatjs/...
+```
+
+Keep `Cargo.lock` in sync whenever adding workspace crates or changing workspace
+dependencies; CI validates lockfile consistency with `cargo metadata --locked`.
 
 Use Bazel targets for Rust validation and release binaries. Useful focused
 targets include:
 
 ```bash
 bazel test //crates/formatjs_cli:formatjs_cli_test
+bazel test //crates/formatjs_linter:formatjs_linter_test
+bazel test //crates/formatjs_linter/tests:conformance_test
 bazel test //packages/cli/integration-tests:conformance_test
 bazel run -c opt //crates/icu_messageformat_parser:parser_bench -- --bench
 ```

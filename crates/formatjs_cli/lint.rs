@@ -1,5 +1,7 @@
 use anyhow::{Context, Result, bail};
-use formatjs_linter::{LintConfig, LintDiagnostic, Severity, apply_fixes, line_col, lint_source};
+use formatjs_linter::{
+    ALL_RULE_NAMES, LintConfig, LintDiagnostic, Severity, apply_fixes, line_col, lint_source,
+};
 use rayon::prelude::*;
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeSet;
@@ -38,6 +40,7 @@ pub struct LintOptions {
     pub additional_component_names: Vec<String>,
     pub additional_function_names: Vec<String>,
     pub ignore_tag: bool,
+    pub list_rules: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -88,6 +91,21 @@ pub fn lint(options: &LintOptions) -> Result<()> {
 
 /// Run the FormatJS linter and return formatted output plus structured diagnostics.
 pub fn lint_to_output(options: &LintOptions) -> Result<LintRunResult> {
+    if options.list_rules {
+        let output = match options.format {
+            LintOutputFormat::Text => ALL_RULE_NAMES.join("\n"),
+            LintOutputFormat::Json => serde_json::to_string_pretty(ALL_RULE_NAMES)
+                .context("Failed to serialize rule names JSON")?,
+        };
+        return Ok(LintRunResult {
+            output,
+            diagnostics: Vec::new(),
+            error_count: 0,
+            warning_count: 0,
+            fixed_files: 0,
+        });
+    }
+
     let config = build_lint_config(options)?;
     let files = resolve_lint_files(&options.files, &options.ignore)?;
 
@@ -507,5 +525,41 @@ mod tests {
             after.contains("Hello world"),
             "expected fixed whitespace, got: {after}"
         );
+    }
+
+    #[test]
+    fn lint_list_rules_outputs_all_26_rules_in_text_and_json() {
+        let text_opts = LintOptions {
+            list_rules: true,
+            format: LintOutputFormat::Text,
+            ..Default::default()
+        };
+        let text_res = lint_to_output(&text_opts).unwrap();
+        assert_eq!(text_res.error_count, 0);
+        let lines: Vec<&str> = text_res.output.lines().collect();
+        assert_eq!(lines.len(), 26);
+        assert!(lines.contains(&"no-literal-number-symbol"));
+        assert!(lines.contains(&"no-count-without-plural"));
+        assert!(lines.contains(&"no-literal-template-placeholder"));
+        assert!(lines.contains(&"no-plural-one-without-count"));
+        assert!(lint(&text_opts).is_ok());
+
+        let json_opts = LintOptions {
+            list_rules: true,
+            format: LintOutputFormat::Json,
+            ..Default::default()
+        };
+        let json_res = lint_to_output(&json_opts).unwrap();
+        assert_eq!(json_res.error_count, 0);
+        let parsed: Vec<String> = serde_json::from_str(&json_res.output).unwrap();
+        assert_eq!(parsed.len(), 26);
+        assert_eq!(
+            parsed,
+            ALL_RULE_NAMES
+                .iter()
+                .map(|s| (*s).to_string())
+                .collect::<Vec<_>>()
+        );
+        assert!(lint(&json_opts).is_ok());
     }
 }

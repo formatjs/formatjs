@@ -1055,7 +1055,7 @@ mod tests {
         assert_eq!(count, 1);
         assert_eq!(
             fixed,
-            r#"intl.formatMessage({ defaultMessage: '{count, plural, one {# item} other {# items}}' })"#
+            r#"intl.formatMessage({ defaultMessage: "{count, plural, one {# item} other {# items}}" })"#
         );
     }
 
@@ -1105,7 +1105,7 @@ mod tests {
         assert_eq!(n1, 1);
         assert_eq!(
             fixed1,
-            r#"defineMessage({ defaultMessage: 'I have {count, plural, one {# apple} other {# apples}}.' })"#
+            r#"defineMessage({ defaultMessage: "I have {count, plural, one {# apple} other {# apples}}." })"#
         );
 
         // Case 2: `{count}{count, plural, ...}` (no space)
@@ -1117,7 +1117,7 @@ mod tests {
         assert_eq!(n2, 1);
         assert_eq!(
             fixed2,
-            r#"defineMessage({ defaultMessage: '{count, plural, one {#st} other {#th}}' })"#
+            r#"defineMessage({ defaultMessage: "{count, plural, one {#st} other {#th}}" })"#
         );
 
         // Case 3: `{count, plural, one {{count} apple} other {{count, number} apples}}`
@@ -1128,7 +1128,7 @@ mod tests {
         assert_eq!(n3, 1);
         assert_eq!(
             fixed3,
-            r#"defineMessage({ defaultMessage: 'I have {count, plural, one {# apple} other {# apples}}.' })"#
+            r#"defineMessage({ defaultMessage: "I have {count, plural, one {# apple} other {# apples}}." })"#
         );
 
         // Case 4: Unicode characters before plural (verify char-offset to byte-offset mapping)
@@ -1139,7 +1139,7 @@ mod tests {
         assert_eq!(n4, 1);
         assert_eq!(
             fixed4,
-            r#"defineMessage({ defaultMessage: 'Café {count, plural, one {# tasse} other {# tasses}}' })"#
+            r#"defineMessage({ defaultMessage: "Café {count, plural, one {# tasse} other {# tasses}}" })"#
         );
     }
 

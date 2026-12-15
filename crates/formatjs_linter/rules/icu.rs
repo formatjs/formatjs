@@ -2,7 +2,9 @@ use crate::config::{BlocklistElementItem, LintConfig};
 use crate::diagnostic::LintDiagnostic;
 use crate::rules::{LintContext, walk_icu_elements};
 use crate::util::{MessageDescriptorNodeInfo, patch_message_fix};
-use formatjs_icu_messageformat_parser::types::{PluralType, ValidPluralRule};
+use formatjs_icu_messageformat_parser::types::{
+    NumberElement, NumberSkeletonOrStyle, PluralType, ValidPluralRule,
+};
 use formatjs_icu_messageformat_parser::{
     LiteralElement, MessageFormatElement, Parser as IcuParser, ParserOptions,
 };
@@ -88,6 +90,50 @@ pub fn check_icu_rules(
     // 9. blocklist-elements
     if ctx.config.rules.blocklist_elements.severity.is_enabled() {
         check_blocklist_elements(ctx, ast, target_span);
+    }
+
+    // 10. no-literal-number-symbol
+    if ctx
+        .config
+        .rules
+        .no_literal_number_symbol
+        .severity
+        .is_enabled()
+    {
+        check_no_literal_number_symbol(ctx, ast, target_span);
+    }
+
+    // 11. no-count-without-plural
+    if ctx
+        .config
+        .rules
+        .no_count_without_plural
+        .severity
+        .is_enabled()
+    {
+        check_no_count_without_plural(ctx, ast, target_span);
+    }
+
+    // 12. no-literal-template-placeholder
+    if ctx
+        .config
+        .rules
+        .no_literal_template_placeholder
+        .severity
+        .is_enabled()
+    {
+        check_no_literal_template_placeholder(ctx, ast, target_span);
+    }
+
+    // 13. no-plural-one-without-count
+    if ctx
+        .config
+        .rules
+        .no_plural_one_without_count
+        .severity
+        .is_enabled()
+    {
+        check_no_plural_one_without_count(ctx, ast, target_span);
     }
 }
 
@@ -1092,11 +1138,424 @@ fn check_blocklist_elements(
     }
 }
 
+// ---------------------------------------------------------------------------
+// 10. no-literal-number-symbol
+// ---------------------------------------------------------------------------
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum SymbolKind {
+    Percent,
+    Permille,
+    Sign,
+    Currency,
+    Degree,
+}
+
+static SUFFIX_PERCENT_RE: Lazy<Regex> =
+    Lazy::new(|| Regex::new(r"^[ \u{00a0}\u{202f}]?[%٪﹪％]").expect("valid percent suffix regex"));
+static SUFFIX_PERMILLE_RE: Lazy<Regex> =
+    Lazy::new(|| Regex::new(r"^[ \u{00a0}\u{202f}]?[‰؉]").expect("valid permille suffix regex"));
+static SUFFIX_DEGREE_RE: Lazy<Regex> =
+    Lazy::new(|| Regex::new(r"^[ \u{00a0}\u{202f}]?(?:°|℃|℉)").expect("valid degree suffix regex"));
+static SUFFIX_CURRENCY_RE: Lazy<Regex> =
+    Lazy::new(|| Regex::new(r"^[ \u{00a0}\u{202f}]?\p{Sc}").expect("valid currency suffix regex"));
+
+static PREFIX_PERCENT_RE: Lazy<Regex> =
+    Lazy::new(|| Regex::new(r"[%٪﹪％][ \u{00a0}\u{202f}]?$").expect("valid percent prefix regex"));
+static PREFIX_PERMILLE_RE: Lazy<Regex> =
+    Lazy::new(|| Regex::new(r"[‰؉][ \u{00a0}\u{202f}]?$").expect("valid permille prefix regex"));
+static PREFIX_CURRENCY_RE: Lazy<Regex> =
+    Lazy::new(|| Regex::new(r"\p{Sc}[ \u{00a0}\u{202f}]?$").expect("valid currency prefix regex"));
+
+static SIGN_PREFIX_RE: Lazy<Regex> =
+    Lazy::new(|| Regex::new(r"(^|[\s(\[])[+\-−＋－﹢﹣]$").expect("valid sign prefix regex"));
+
+fn satisfies_symbol_kind(element: &NumberElement, kind: SymbolKind) -> bool {
+    let Some(style) = element.style.as_ref() else {
+        return false;
+    };
+    match style {
+        NumberSkeletonOrStyle::String(s) => match kind {
+            SymbolKind::Percent => s == "percent",
+            SymbolKind::Currency => s == "currency",
+            _ => false,
+        },
+        NumberSkeletonOrStyle::Skeleton(skeleton) => skeleton.tokens.iter().any(|t| match kind {
+            SymbolKind::Percent => matches!(t.stem.as_str(), "percent" | "%"),
+            SymbolKind::Permille => t.stem == "permille",
+            SymbolKind::Sign => matches!(
+                t.stem.as_str(),
+                "sign-always"
+                    | "sign-except-zero"
+                    | "sign-accounting-always"
+                    | "sign-accounting-except-zero"
+                    | "+!"
+                    | "+?"
+                    | "()!"
+                    | "()?"
+            ),
+            SymbolKind::Currency => t.stem == "currency",
+            SymbolKind::Degree => matches!(t.stem.as_str(), "unit" | "measure-unit"),
+        }),
+    }
+}
+
+fn literal_at(ast: &[MessageFormatElement], index: usize) -> Option<&str> {
+    match ast.get(index) {
+        Some(MessageFormatElement::Literal(lit)) => Some(lit.value.as_str()),
+        _ => None,
+    }
+}
+
+fn push_unique_kind(kinds: &mut Vec<SymbolKind>, kind: SymbolKind) {
+    if !kinds.contains(&kind) {
+        kinds.push(kind);
+    }
+}
+
+fn symbols_next_to(ast: &[MessageFormatElement], index: usize) -> Vec<SymbolKind> {
+    let mut kinds = Vec::new();
+    if let Some(after) = literal_at(ast, index + 1) {
+        for (kind, re) in [
+            (SymbolKind::Percent, &*SUFFIX_PERCENT_RE),
+            (SymbolKind::Permille, &*SUFFIX_PERMILLE_RE),
+            (SymbolKind::Degree, &*SUFFIX_DEGREE_RE),
+            (SymbolKind::Currency, &*SUFFIX_CURRENCY_RE),
+        ] {
+            if re.is_match(after) {
+                push_unique_kind(&mut kinds, kind);
+            }
+        }
+    }
+    if index > 0
+        && let Some(before) = literal_at(ast, index - 1)
+    {
+        for (kind, re) in [
+            (SymbolKind::Percent, &*PREFIX_PERCENT_RE),
+            (SymbolKind::Permille, &*PREFIX_PERMILLE_RE),
+            (SymbolKind::Currency, &*PREFIX_CURRENCY_RE),
+        ] {
+            if re.is_match(before) {
+                push_unique_kind(&mut kinds, kind);
+            }
+        }
+        if let Some(caps) = SIGN_PREFIX_RE.captures(before) {
+            let leading = caps.get(1).map(|m| m.as_str()).unwrap_or("");
+            if !leading.is_empty() || index - 1 == 0 {
+                push_unique_kind(&mut kinds, SymbolKind::Sign);
+            }
+        }
+    }
+    kinds
+}
+
+fn collect_literal_number_symbol_errors(
+    ast: &[MessageFormatElement],
+    out: &mut Vec<(SymbolKind, String)>,
+) {
+    for (index, element) in ast.iter().enumerate() {
+        match element {
+            MessageFormatElement::Argument(a) => {
+                for kind in symbols_next_to(ast, index) {
+                    out.push((kind, a.value.clone()));
+                }
+            }
+            MessageFormatElement::Number(n) => {
+                for kind in symbols_next_to(ast, index) {
+                    if satisfies_symbol_kind(n, kind) {
+                        continue;
+                    }
+                    out.push((kind, n.value.clone()));
+                }
+            }
+            MessageFormatElement::Plural(p) => {
+                for opt in p.options.values() {
+                    collect_literal_number_symbol_errors(&opt.value, out);
+                }
+            }
+            MessageFormatElement::Select(s) => {
+                for opt in s.options.values() {
+                    collect_literal_number_symbol_errors(&opt.value, out);
+                }
+            }
+            MessageFormatElement::Tag(t) => {
+                collect_literal_number_symbol_errors(&t.children, out);
+            }
+            _ => {}
+        }
+    }
+}
+
+fn check_no_literal_number_symbol(
+    ctx: &mut LintContext<'_>,
+    ast: &[MessageFormatElement],
+    target_span: Span,
+) {
+    let sev = ctx.config.rules.no_literal_number_symbol.severity;
+    let mut errors = Vec::new();
+    collect_literal_number_symbol_errors(ast, &mut errors);
+    for (kind, argument) in errors {
+        let message = match kind {
+            SymbolKind::Percent => format!(
+                "Format `{argument}` with `::percent` and pass a ratio instead of writing a literal percent sign. Locales control the symbol, spacing and position."
+            ),
+            SymbolKind::Permille => format!(
+                "Format `{argument}` with `::permille` and pass a ratio instead of writing a literal per mille sign."
+            ),
+            SymbolKind::Sign => format!(
+                "Format `{argument}` with `::sign-always` (or `sign-except-zero`) instead of writing a literal plus or minus sign. Locales control the sign glyph and position."
+            ),
+            SymbolKind::Currency => format!(
+                "Format `{argument}` with `::currency/XXX` instead of writing a literal currency symbol. Locales control the symbol, spacing and position."
+            ),
+            SymbolKind::Degree => format!(
+                "Format `{argument}` with `::unit/celsius`, `::unit/fahrenheit` or `::unit/degree` instead of writing a literal degree sign."
+            ),
+        };
+        ctx.report(LintDiagnostic::new(
+            "no-literal-number-symbol",
+            sev,
+            message,
+            target_span,
+        ));
+    }
+}
+
+// ---------------------------------------------------------------------------
+// 11. no-count-without-plural
+// ---------------------------------------------------------------------------
+
+static DEFAULT_COUNT_PATTERN_RE: Lazy<Regex> = Lazy::new(|| {
+    Regex::new(r"^(?:count|n|num|total|quantity|qty|\w+Count|\w+Total)$")
+        .expect("valid default count pattern regex")
+});
+
+static PLURAL_NOUN_RE: Lazy<Regex> =
+    Lazy::new(|| Regex::new(r"^\s+(\p{L}*\p{Ll}s)\b").expect("valid plural noun regex"));
+
+const NOT_NOUNS: &[&str] = &[
+    "as", "has", "his", "is", "its", "plus", "this", "us", "was", "yes",
+];
+
+fn is_counted_noun(ast: &[MessageFormatElement], index: usize) -> bool {
+    let next = literal_at(ast, index + 1).unwrap_or("");
+    if let Some(caps) = PLURAL_NOUN_RE.captures(next)
+        && let Some(noun) = caps.get(1)
+    {
+        return !NOT_NOUNS.contains(&noun.as_str().to_lowercase().as_str());
+    }
+    next == " " && matches!(ast.get(index + 2), Some(MessageFormatElement::Argument(_)))
+}
+
+fn find_count<'a>(ast: &'a [MessageFormatElement], count_pattern: &Regex) -> Option<&'a str> {
+    for (index, element) in ast.iter().enumerate() {
+        match element {
+            MessageFormatElement::Argument(a) => {
+                if count_pattern.is_match(&a.value) && is_counted_noun(ast, index) {
+                    return Some(&a.value);
+                }
+            }
+            MessageFormatElement::Number(n) => {
+                if count_pattern.is_match(&n.value) && is_counted_noun(ast, index) {
+                    return Some(&n.value);
+                }
+            }
+            MessageFormatElement::Select(s) => {
+                for opt in s.options.values() {
+                    if let Some(found) = find_count(&opt.value, count_pattern) {
+                        return Some(found);
+                    }
+                }
+            }
+            MessageFormatElement::Tag(t) => {
+                if let Some(found) = find_count(&t.children, count_pattern) {
+                    return Some(found);
+                }
+            }
+            _ => {}
+        }
+    }
+    None
+}
+
+fn check_no_count_without_plural(
+    ctx: &mut LintContext<'_>,
+    ast: &[MessageFormatElement],
+    target_span: Span,
+) {
+    let entry = &ctx.config.rules.no_count_without_plural;
+    let custom_re = match entry.options.count_pattern.as_deref() {
+        Some(pattern) => match Regex::new(pattern) {
+            Ok(re) => Some(re),
+            Err(_) => return,
+        },
+        None => None,
+    };
+    let count_pattern = custom_re.as_ref().unwrap_or(&*DEFAULT_COUNT_PATTERN_RE);
+    if let Some(argument) = find_count(ast, count_pattern) {
+        ctx.report(LintDiagnostic::new(
+            "no-count-without-plural",
+            entry.severity,
+            format!(
+                "Put the noun after `{argument}` inside `{{{argument}, plural, one {{# …}} other {{# …}}}}`. Other locales inflect the noun for up to 6 plural categories; `{{{argument}, number}}` alone only localizes the digits."
+            ),
+            target_span,
+        ));
+    }
+}
+
+// ---------------------------------------------------------------------------
+// 12. no-literal-template-placeholder
+// ---------------------------------------------------------------------------
+
+static TEMPLATE_PLACEHOLDER_RE: Lazy<Regex> = Lazy::new(|| {
+    Regex::new(
+        r"\{\{\s*[\p{L}_$][\p{L}\p{N}_$.]*\s*\}\}|%(?:%|(?:\d+\$)?(?:\([\p{L}_][\p{L}\p{N}_]*\))?[sd@])",
+    )
+    .expect("valid template placeholder regex")
+});
+
+fn collect_template_tokens(ast: &[MessageFormatElement], tokens: &mut Vec<String>) {
+    for element in ast {
+        match element {
+            MessageFormatElement::Literal(lit) => {
+                for m in TEMPLATE_PLACEHOLDER_RE.find_iter(&lit.value) {
+                    let token = m.as_str();
+                    if token != "%%" && !tokens.iter().any(|existing| existing == token) {
+                        tokens.push(token.to_string());
+                    }
+                }
+            }
+            MessageFormatElement::Plural(p) => {
+                for opt in p.options.values() {
+                    collect_template_tokens(&opt.value, tokens);
+                }
+            }
+            MessageFormatElement::Select(s) => {
+                for opt in s.options.values() {
+                    collect_template_tokens(&opt.value, tokens);
+                }
+            }
+            MessageFormatElement::Tag(t) => {
+                collect_template_tokens(&t.children, tokens);
+            }
+            _ => {}
+        }
+    }
+}
+
+fn check_no_literal_template_placeholder(
+    ctx: &mut LintContext<'_>,
+    ast: &[MessageFormatElement],
+    target_span: Span,
+) {
+    let sev = ctx.config.rules.no_literal_template_placeholder.severity;
+    let mut tokens = Vec::new();
+    collect_template_tokens(ast, &mut tokens);
+    for token in tokens {
+        ctx.report(LintDiagnostic::new(
+            "no-literal-template-placeholder",
+            sev,
+            format!(
+                "`{token}` is literal text in ICU, not a placeholder. Use an ICU argument like `{{name}}` and pass the value when formatting, instead of replacing the token after translation."
+            ),
+            target_span,
+        ));
+    }
+}
+
+// ---------------------------------------------------------------------------
+// 13. no-plural-one-without-count
+// ---------------------------------------------------------------------------
+
+fn shows_count(ast: &[MessageFormatElement], argument: &str) -> bool {
+    ast.iter().any(|element| match element {
+        MessageFormatElement::Pound(_) => true,
+        MessageFormatElement::Argument(a) => a.value == argument,
+        MessageFormatElement::Number(n) => n.value == argument,
+        MessageFormatElement::Select(s) => s
+            .options
+            .values()
+            .any(|opt| has_argument(&opt.value, argument)),
+        MessageFormatElement::Plural(p) => p
+            .options
+            .values()
+            .any(|opt| has_argument(&opt.value, argument)),
+        MessageFormatElement::Tag(t) => shows_count(&t.children, argument),
+        _ => false,
+    })
+}
+
+fn has_argument(ast: &[MessageFormatElement], argument: &str) -> bool {
+    ast.iter().any(|element| match element {
+        MessageFormatElement::Argument(a) => a.value == argument,
+        MessageFormatElement::Number(n) => n.value == argument,
+        MessageFormatElement::Select(s) => s
+            .options
+            .values()
+            .any(|opt| has_argument(&opt.value, argument)),
+        MessageFormatElement::Plural(p) => p
+            .options
+            .values()
+            .any(|opt| has_argument(&opt.value, argument)),
+        MessageFormatElement::Tag(t) => has_argument(&t.children, argument),
+        _ => false,
+    })
+}
+
+fn collect_countless_one(ast: &[MessageFormatElement], found: &mut Vec<String>) {
+    for element in ast {
+        match element {
+            MessageFormatElement::Plural(p) => {
+                if let Some(one) = p.options.get(&ValidPluralRule::One)
+                    && !shows_count(&one.value, &p.value)
+                    && !found.iter().any(|existing| existing == &p.value)
+                {
+                    found.push(p.value.clone());
+                }
+                for opt in p.options.values() {
+                    collect_countless_one(&opt.value, found);
+                }
+            }
+            MessageFormatElement::Select(s) => {
+                for opt in s.options.values() {
+                    collect_countless_one(&opt.value, found);
+                }
+            }
+            MessageFormatElement::Tag(t) => {
+                collect_countless_one(&t.children, found);
+            }
+            _ => {}
+        }
+    }
+}
+
+fn check_no_plural_one_without_count(
+    ctx: &mut LintContext<'_>,
+    ast: &[MessageFormatElement],
+    target_span: Span,
+) {
+    let sev = ctx.config.rules.no_plural_one_without_count.severity;
+    let mut found = Vec::new();
+    collect_countless_one(ast, &mut found);
+    for argument in found {
+        ctx.report(LintDiagnostic::new(
+            "no-plural-one-without-count",
+            sev,
+            format!(
+                "The `one` branch of `{argument}` never shows the count, but `one` also matches 21, 31… in Russian and 0 in French. Show the number with `#`, and move wording meant only for exactly one into `=1 {{…}}`."
+            ),
+            target_span,
+        ));
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use crate::config::{
-        BlocklistElementItem, BlocklistElementsOptions, BlocklistSelectAllow, LintConfig,
-        NoComplexSelectorsOptions, NoEmojiOptions, RuleEntry,
+        ALL_RULE_NAMES, BlocklistElementItem, BlocklistElementsOptions, BlocklistSelectAllow,
+        LintConfig, NoComplexSelectorsOptions, NoCountWithoutPluralOptions, NoEmojiOptions,
+        RuleEntry,
     };
     use crate::diagnostic::{Severity, apply_fixes};
     use crate::lint_source;
@@ -1199,7 +1658,7 @@ mod tests {
         assert_eq!(count, 1);
         assert_eq!(
             fixed,
-            r#"defineMessage({ defaultMessage: 'a {placeHolder}' })"#
+            r#"defineMessage({ defaultMessage: "a {placeHolder}" })"#
         );
 
         // JSX attribute autofix
@@ -1413,5 +1872,401 @@ mod tests {
         let diags = lint(nested, &cfg);
         assert_eq!(diags.len(), 1);
         assert_eq!(diags[0].message, "select element is blocklisted");
+    }
+
+    // 10. no-literal-number-symbol
+    #[test]
+    fn no_literal_number_symbol_valid_and_invalid() {
+        let mut cfg = LintConfig::default();
+        cfg.rules.no_literal_number_symbol = RuleEntry::error();
+
+        for valid in [
+            r#"defineMessage({ defaultMessage: 'Price drops {ratio, number, ::percent .##}+' })"#,
+            r#"defineMessage({ defaultMessage: '{ratio, number, percent} done' })"#,
+            r#"defineMessage({ defaultMessage: '{ratio, number, ::permille}' })"#,
+            r#"defineMessage({ defaultMessage: 'Save 100% of your time' })"#,
+            r#"defineMessage({ defaultMessage: '{amount, number, ::currency/USD .00/w sign-always} bonus credits' })"#,
+            r#"defineMessage({ defaultMessage: '{delta, number, ::+! .0} today' })"#,
+            r#"defineMessage({ defaultMessage: '{price, number, currency}/mo' })"#,
+            r#"defineMessage({ defaultMessage: '{temp, number, ::unit/celsius}' })"#,
+            r#"defineMessage({ defaultMessage: '{count, plural, one {+# more} other {+# more}}' })"#,
+            r#"defineMessage({ defaultMessage: 'Pages {start}-{end}' })"#,
+            r#"defineMessage({ defaultMessage: '{a} + {b} = {sum}' })"#,
+            r#"defineMessage({ defaultMessage: '{count}+ sources' })"#,
+            r#"defineMessage({ defaultMessage: 'Step {step} - {title}' })"#,
+        ] {
+            assert!(lint(valid, &cfg).is_empty(), "should be valid: {valid}");
+        }
+
+        // Percent (suffix, space+suffix, prefix, compact-short, tag, select)
+        for (src, expected_substr) in [
+            (
+                r#"defineMessage({ defaultMessage: 'Price drops {ratio}%+' })"#,
+                "::percent",
+            ),
+            (
+                r#"defineMessage({ defaultMessage: 'target {weight, number} %' })"#,
+                "::percent",
+            ),
+            (
+                r#"defineMessage({ defaultMessage: 'Yüzde %{value}' })"#,
+                "::percent",
+            ),
+            (
+                r#"defineMessage({ defaultMessage: '{ratio, number, ::compact-short}%' })"#,
+                "::percent",
+            ),
+            (
+                r#"defineMessage({ defaultMessage: '<b>{value}%</b> done' })"#,
+                "::percent",
+            ),
+            (
+                r#"defineMessage({ defaultMessage: '{up, select, true {Up {delta}٪} other {Down}}' })"#,
+                "::percent",
+            ),
+            (
+                r#"defineMessage({ defaultMessage: '{rate}‰ of requests' })"#,
+                "::permille",
+            ),
+            (
+                r#"defineMessage({ defaultMessage: '+{amount} bonus credits' })"#,
+                "::sign-always",
+            ),
+            (
+                r#"defineMessage({ defaultMessage: 'Change: −{delta, number}' })"#,
+                "::sign-always",
+            ),
+            (
+                r#"defineMessage({ defaultMessage: '-{discount} off' })"#,
+                "::sign-always",
+            ),
+            (
+                r#"defineMessage({ defaultMessage: '({delta, number, ::percent} vs. -{prev})' })"#,
+                "::sign-always",
+            ),
+            (
+                r#"defineMessage({ defaultMessage: '${price}/mo' })"#,
+                "::currency/XXX",
+            ),
+            (
+                r#"defineMessage({ defaultMessage: '{price} €' })"#,
+                "::currency/XXX",
+            ),
+            (
+                r#"defineMessage({ defaultMessage: '{price, number, ::percent}¥' })"#,
+                "::currency/XXX",
+            ),
+            (
+                r#"defineMessage({ defaultMessage: '{temp}°C outside' })"#,
+                "::unit/celsius",
+            ),
+            (
+                r#"defineMessage({ defaultMessage: '{angle, number}°' })"#,
+                "::unit/celsius",
+            ),
+            (
+                r#"<FormattedMessage defaultMessage="{percent}% read" />"#,
+                "::percent",
+            ),
+        ] {
+            let diags = lint(src, &cfg);
+            assert_eq!(diags.len(), 1, "expected 1 diag for: {src}");
+            assert_eq!(diags[0].rule, "no-literal-number-symbol");
+            assert!(
+                diags[0].message.contains(expected_substr),
+                "unexpected message `{}` for `{src}`",
+                diags[0].message
+            );
+        }
+
+        // Both sign and percent on same argument
+        let both = lint(r#"defineMessage({ defaultMessage: '+{delta}%' })"#, &cfg);
+        assert_eq!(both.len(), 2);
+        assert!(both.iter().any(|d| d.message.contains("::percent")));
+        assert!(both.iter().any(|d| d.message.contains("::sign-always")));
+    }
+
+    // 11. no-count-without-plural
+    #[test]
+    fn no_count_without_plural_valid_and_invalid() {
+        let mut cfg = LintConfig::default();
+        cfg.rules.no_count_without_plural = RuleEntry::error();
+
+        for valid in [
+            r#"defineMessage({ defaultMessage: '{count, plural, one {# source} other {# sources}}' })"#,
+            r#"defineMessage({ defaultMessage: '{count, plural, one {{quantity} unit} other {{quantity} units}}' })"#,
+            r#"defineMessage({ defaultMessage: 'Showing {visibleCount, number} of {count, plural, one {# PR} other {# PRs}}' })"#,
+            r#"defineMessage({ defaultMessage: 'You get {amount} of free credits' })"#,
+            r#"defineMessage({ defaultMessage: 'Open issue #{number}' })"#,
+            r#"defineMessage({ defaultMessage: 'up to {maxCount, number} MB' })"#,
+            r#"defineMessage({ defaultMessage: '{count} is the limit' })"#,
+            r#"defineMessage({ defaultMessage: '{count, number}' })"#,
+        ] {
+            assert!(lint(valid, &cfg).is_empty(), "should be valid: {valid}");
+        }
+
+        for invalid in [
+            r#"defineMessage({ defaultMessage: '{count} sources' })"#,
+            r#"defineMessage({ defaultMessage: '{count} models selected' })"#,
+            r#"defineMessage({ defaultMessage: 'You can attach up to {maxCount, number} files.' })"#,
+            r#"defineMessage({ defaultMessage: 'Downloaded {succeeded} of {total} artifacts' })"#,
+            r#"defineMessage({ defaultMessage: '{count, number} {label}' })"#,
+            r#"defineMessage({ defaultMessage: '{kind, select, file {{fileCount} files} other {}}' })"#,
+            r#"<FormattedMessage defaultMessage="View diff ({count} lines changed)" />"#,
+        ] {
+            let diags = lint(invalid, &cfg);
+            assert_eq!(diags.len(), 1, "expected 1 diag for: {invalid}");
+            assert_eq!(diags[0].rule, "no-count-without-plural");
+            assert!(diags[0].message.contains("Put the noun after"));
+        }
+
+        // Custom countPattern option
+        let mut custom_cfg = LintConfig::default();
+        custom_cfg.rules.no_count_without_plural = RuleEntry::with(
+            Severity::Error,
+            NoCountWithoutPluralOptions {
+                count_pattern: Some("^seats$".to_string()),
+            },
+        );
+        assert!(
+            lint(
+                r#"defineMessage({ defaultMessage: '{count} sources' })"#,
+                &custom_cfg
+            )
+            .is_empty()
+        );
+        let diags = lint(
+            r#"defineMessage({ defaultMessage: '{seats} seats left' })"#,
+            &custom_cfg,
+        );
+        assert_eq!(diags.len(), 1);
+        assert_eq!(diags[0].rule, "no-count-without-plural");
+    }
+
+    // 12. no-literal-template-placeholder
+    #[test]
+    fn no_literal_template_placeholder_valid_and_invalid() {
+        let mut cfg = LintConfig::default();
+        cfg.rules.no_literal_template_placeholder = RuleEntry::error();
+
+        for valid in [
+            r#"defineMessage({ defaultMessage: 'Its recent {direction} to {price, number, ::currency/USD}' })"#,
+            r#"defineMessage({ defaultMessage: '{others, plural, =0 {{first}} other {{first} & # more}}' })"#,
+            r#"defineMessage({ defaultMessage: "Type '{' to open a block" })"#,
+            r#"defineMessage({ defaultMessage: '50% off, 100%' })"#,
+            r#"defineMessage({ defaultMessage: '{ratio, number, ::percent} of users' })"#,
+            r#"defineMessage({ defaultMessage: 'Use %PATH% on Windows' })"#,
+            r#"defineMessage({ defaultMessage: 'Escaped %%s, %%d, %%@ and %%%%s' })"#,
+        ] {
+            assert!(lint(valid, &cfg).is_empty(), "should be valid: {valid}");
+        }
+
+        let two_mustache = lint(
+            r#"defineMessage({ defaultMessage: "Its recent '{{direction}}' to '{{event_value}}'." })"#,
+            &cfg,
+        );
+        assert_eq!(two_mustache.len(), 2);
+        assert!(two_mustache[0].message.contains("`{{direction}}`"));
+        assert!(two_mustache[1].message.contains("`{{event_value}}`"));
+
+        let printf_pair = lint(
+            r#"defineMessage({ defaultMessage: 'Uploaded %s of %d files' })"#,
+            &cfg,
+        );
+        assert_eq!(printf_pair.len(), 2);
+        assert!(printf_pair[0].message.contains("`%s`"));
+        assert!(printf_pair[1].message.contains("`%d`"));
+
+        for (src, expected_token) in [
+            (
+                r#"defineMessage({ defaultMessage: "Hello '{{ user.name }}'" })"#,
+                "{{ user.name }}",
+            ),
+            (
+                r#"defineMessage({ defaultMessage: 'Hello %(name)s' })"#,
+                "%(name)s",
+            ),
+            (r#"defineMessage({ defaultMessage: 'Item %1$s' })"#, "%1$s"),
+            (
+                r#"defineMessage({ defaultMessage: '已上传%s个文件' })"#,
+                "%s",
+            ),
+            (r#"defineMessage({ defaultMessage: 'Ranked %dth' })"#, "%d"),
+            (r#"defineMessage({ defaultMessage: '%@님' })"#, "%@"),
+            (
+                r#"defineMessage({ defaultMessage: 'Escaped percent then placeholder: %%%s' })"#,
+                "%s",
+            ),
+            (
+                r#"defineMessage({ defaultMessage: "{count, plural, one {# alert for '{{symbol}}'} other {# alerts for '{{symbol}}'}}" })"#,
+                "{{symbol}}",
+            ),
+            (
+                r#"defineMessage({ defaultMessage: "<b>'{{name}}'</b> joined" })"#,
+                "{{name}}",
+            ),
+            (
+                r#"<FormattedMessage defaultMessage="Hi '{{name}}'" />"#,
+                "{{name}}",
+            ),
+        ] {
+            let diags = lint(src, &cfg);
+            assert_eq!(diags.len(), 1, "expected 1 diag for: {src}");
+            assert_eq!(diags[0].rule, "no-literal-template-placeholder");
+            assert!(
+                diags[0].message.contains(expected_token),
+                "expected `{expected_token}` in `{}`",
+                diags[0].message
+            );
+        }
+    }
+
+    // 13. no-plural-one-without-count
+    #[test]
+    fn no_plural_one_without_count_valid_and_invalid() {
+        let mut cfg = LintConfig::default();
+        cfg.rules.no_plural_one_without_count = RuleEntry::error();
+
+        for valid in [
+            r#"defineMessage({ defaultMessage: '{count, plural, =1 {Someone joined the channel} one {# member joined the channel} other {# members joined the channel}}' })"#,
+            r#"defineMessage({ defaultMessage: '{count, plural, =1 {Delete file} other {Delete files}}' })"#,
+            r#"defineMessage({ defaultMessage: '{count, plural, one {{count} file} other {{count} files}}' })"#,
+            r#"defineMessage({ defaultMessage: '{count, plural, one {{count, number} file} other {{count, number} files}}' })"#,
+            r#"defineMessage({ defaultMessage: '{count, plural, one {<b>#</b> file} other {<b>#</b> files}}' })"#,
+            r#"defineMessage({ defaultMessage: '{count, plural, one {{gender, select, female {She has {count} file} other {They have {count} file}}} other {# files}}' })"#,
+            r#"defineMessage({ defaultMessage: '{count, plural, one {{others, plural, =0 {{count} file} other {{count} file and # more}}} other {# files}}' })"#,
+            r#"defineMessage({ defaultMessage: '{place, selectordinal, one {#st} two {#nd} few {#rd} other {#th}}' })"#,
+            r#"defineMessage({ defaultMessage: '{count, plural, other {# files}}' })"#,
+        ] {
+            assert!(lint(valid, &cfg).is_empty(), "should be valid: {valid}");
+        }
+
+        for (src, expected_arg) in [
+            (
+                r#"defineMessage({ defaultMessage: '{count, plural, one {Someone joined the channel} other {# members joined the channel}}' })"#,
+                "count",
+            ),
+            (
+                r#"defineMessage({ defaultMessage: '{count, plural, one {Delete file} other {Delete files}}' })"#,
+                "count",
+            ),
+            (
+                r#"defineMessage({ defaultMessage: '{count, plural, =1 {Someone joined} one {Someone joined} other {# joined}}' })"#,
+                "count",
+            ),
+            (
+                r#"defineMessage({ defaultMessage: '{place, selectordinal, one {first} other {#th}}' })"#,
+                "place",
+            ),
+            (
+                r#"defineMessage({ defaultMessage: '{count, plural, one {{gender, select, female {She has # file} other {They have # file}}} other {# files}}' })"#,
+                "count",
+            ),
+            (
+                r#"defineMessage({ defaultMessage: '{files, plural, one {{folders, plural, one {# folder} other {# folders}}} other {# files}}' })"#,
+                "files",
+            ),
+            (
+                r#"defineMessage({ defaultMessage: '{gender, select, female {{count, plural, one {her file} other {her # files}}} other {{count, plural, one {# file} other {# files}}}}' })"#,
+                "count",
+            ),
+            (
+                r#"defineMessage({ defaultMessage: '<b>{count, plural, one {A new message} other {# new messages}}</b>' })"#,
+                "count",
+            ),
+        ] {
+            let diags = lint(src, &cfg);
+            assert_eq!(diags.len(), 1, "expected 1 diag for: {src}");
+            assert_eq!(diags[0].rule, "no-plural-one-without-count");
+            assert!(
+                diags[0]
+                    .message
+                    .contains(&format!("The `one` branch of `{expected_arg}`")),
+                "unexpected message `{}`",
+                diags[0].message
+            );
+        }
+
+        let two_plurals = lint(
+            r#"defineMessage({ defaultMessage: '{a, plural, one {An apple} other {# apples}} and {b, plural, one {a pear} other {# pears}}' })"#,
+            &cfg,
+        );
+        assert_eq!(two_plurals.len(), 2);
+        assert!(two_plurals[0].message.contains("`a`"));
+        assert!(two_plurals[1].message.contains("`b`"));
+    }
+
+    #[test]
+    fn all_rule_names_and_presets_match_eslint_plugin() {
+        assert_eq!(ALL_RULE_NAMES.len(), 26);
+
+        let rec = LintConfig::recommended();
+        assert_eq!(rec.rules.no_literal_string_in_jsx.severity, Severity::Warn);
+        assert_eq!(
+            rec.rules.no_literal_string_in_jsx.options.props.include,
+            vec![["*".to_string(), "{label,placeholder,title}".to_string()]]
+        );
+        assert_eq!(rec.rules.prefer_full_sentence.severity, Severity::Error);
+        assert_eq!(rec.rules.no_literal_number_symbol.severity, Severity::Off);
+
+        let strict = LintConfig::strict();
+        assert_eq!(
+            strict.rules.no_literal_string_in_jsx.severity,
+            Severity::Error
+        );
+        assert_eq!(strict.rules.prefer_full_sentence.severity, Severity::Error);
+        assert_eq!(
+            strict.rules.no_literal_number_symbol.severity,
+            Severity::Error
+        );
+        assert_eq!(
+            strict.rules.no_count_without_plural.severity,
+            Severity::Error
+        );
+        assert_eq!(
+            strict.rules.no_literal_template_placeholder.severity,
+            Severity::Error
+        );
+        assert_eq!(
+            strict.rules.no_plural_one_without_count.severity,
+            Severity::Error
+        );
+
+        let parsed = LintConfig::from_oxlintrc_json(
+            r#"{
+                "rules": {
+                    "formatjs/no-literal-number-symbol": "error",
+                    "formatjs/no-count-without-plural": ["warn", { "countPattern": "^items$" }],
+                    "formatjs/no-literal-template-placeholder": 2,
+                    "formatjs/no-plural-one-without-count": "error"
+                }
+            }"#,
+        )
+        .unwrap();
+        assert_eq!(
+            parsed.rules.no_literal_number_symbol.severity,
+            Severity::Error
+        );
+        assert_eq!(
+            parsed.rules.no_count_without_plural.severity,
+            Severity::Warn
+        );
+        assert_eq!(
+            parsed
+                .rules
+                .no_count_without_plural
+                .options
+                .count_pattern
+                .as_deref(),
+            Some("^items$")
+        );
+        assert_eq!(
+            parsed.rules.no_literal_template_placeholder.severity,
+            Severity::Error
+        );
+        assert_eq!(
+            parsed.rules.no_plural_one_without_count.severity,
+            Severity::Error
+        );
     }
 }

@@ -347,8 +347,17 @@ fn check_message_and_values(
         ignore_tag,
         ..ParserOptions::default()
     };
-    let Ok(ast) = IcuParser::new(default_msg, parse_opts).parse() else {
-        return;
+    let ast = match IcuParser::new(default_msg, parse_opts).parse() {
+        Ok(ast) => ast,
+        Err(err) => {
+            ctx.report(LintDiagnostic::new(
+                RULE,
+                severity,
+                format!("Failed to parse message string {:?}", err.kind),
+                default_msg_span,
+            ));
+            return;
+        }
     };
 
     let mut args = BTreeMap::new();
@@ -368,6 +377,49 @@ fn check_message_and_values(
                     default_msg_span,
                 ));
             }
+        }
+    }
+
+    // Mirror `checkPlaceholders` from `eslint-plugin-formatjs/rules/enforce-message-types.ts`:
+    // check for missing placeholders when values is absent or a static object without spread.
+    let has_spread = values_obj.is_some_and(|obj| {
+        obj.properties
+            .iter()
+            .any(|p| matches!(p, ObjectPropertyKind::SpreadProperty(_)))
+    });
+    if !has_spread && !expected_by_name.is_empty() {
+        let provided_keys: std::collections::BTreeSet<String> = values_obj
+            .map(|obj| {
+                obj.properties
+                    .iter()
+                    .filter_map(|p| match p {
+                        ObjectPropertyKind::ObjectProperty(prop) => {
+                            get_property_key_name(&prop.key, false)
+                        }
+                        ObjectPropertyKind::MethodProperty(m) => {
+                            get_property_key_name(&m.key, false)
+                        }
+                        ObjectPropertyKind::SpreadProperty(_) => None,
+                    })
+                    .collect()
+            })
+            .unwrap_or_default();
+
+        let missing: Vec<&str> = expected_by_name
+            .keys()
+            .filter(|k| !provided_keys.contains(k.as_str()))
+            .map(String::as_str)
+            .collect();
+        if !missing.is_empty() {
+            ctx.report(LintDiagnostic::new(
+                RULE,
+                severity,
+                format!(
+                    "Missing value(s) for the following placeholders: {}",
+                    missing.join(", ")
+                ),
+                default_msg_span,
+            ));
         }
     }
 

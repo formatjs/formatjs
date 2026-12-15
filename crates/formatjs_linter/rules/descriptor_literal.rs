@@ -242,7 +242,7 @@ fn check_no_id(ctx: &mut LintContext<'_>, info: &MessageDescriptorNodeInfo) {
     };
 
     let delete_span = if id_prop.is_jsx_attr {
-        compute_jsx_attr_delete_span(ctx.source, id_prop.prop_span)
+        id_prop.prop_span
     } else {
         compute_object_prop_delete_span(ctx.source, id_prop.prop_span)
     };
@@ -258,48 +258,6 @@ fn check_no_id(ctx: &mut LintContext<'_>, info: &MessageDescriptorNodeInfo) {
     ctx.report(diag);
 }
 
-fn compute_jsx_attr_delete_span(source: &str, prop_span: Span) -> Span {
-    let bytes = source.as_bytes();
-    let start = prop_span.start as usize;
-    let end = prop_span.end as usize;
-    if start >= end || end > bytes.len() {
-        return prop_span;
-    }
-
-    // Scan backwards over horizontal whitespace on the same line.
-    let mut ws_start = start;
-    while ws_start > 0 && matches!(bytes[ws_start - 1], b' ' | b'\t') {
-        ws_start -= 1;
-    }
-
-    // Scan forwards over horizontal whitespace on the same line.
-    let mut ws_end = end;
-    while ws_end < bytes.len() && matches!(bytes[ws_end], b' ' | b'\t') {
-        ws_end += 1;
-    }
-
-    // If the attribute occupies its own line, delete the whole line including its newline.
-    let preceded_by_newline = ws_start == 0 || bytes[ws_start - 1] == b'\n';
-    if preceded_by_newline && ws_end < bytes.len() && matches!(bytes[ws_end], b'\n' | b'\r') {
-        let mut line_end = ws_end;
-        if bytes[line_end] == b'\r' && line_end + 1 < bytes.len() && bytes[line_end + 1] == b'\n' {
-            line_end += 2;
-        } else {
-            line_end += 1;
-        }
-        return Span::new(ws_start as u32, line_end as u32);
-    }
-
-    // Inline attribute: prefer removing leading horizontal whitespace so surrounding spacing stays clean.
-    if ws_start < start {
-        return Span::new(ws_start as u32, end as u32);
-    }
-    if ws_end > end {
-        return Span::new(start as u32, ws_end as u32);
-    }
-    prop_span
-}
-
 fn compute_object_prop_delete_span(source: &str, prop_span: Span) -> Span {
     let bytes = source.as_bytes();
     let start = prop_span.start as usize;
@@ -308,52 +266,14 @@ fn compute_object_prop_delete_span(source: &str, prop_span: Span) -> Span {
         return prop_span;
     }
 
-    // Look ahead past whitespace for a trailing comma.
+    // Match `eslint-plugin-formatjs/rules/no-id.ts`: remove `idPropNode` and an immediately
+    // following comma token if present, without consuming surrounding whitespace.
     let mut after = end;
     while after < bytes.len() && bytes[after].is_ascii_whitespace() {
         after += 1;
     }
-
     if after < bytes.len() && bytes[after] == b',' {
-        let comma_end = after + 1;
-
-        // Check if this property + trailing comma occupies its own line.
-        let mut ws_start = start;
-        while ws_start > 0 && matches!(bytes[ws_start - 1], b' ' | b'\t') {
-            ws_start -= 1;
-        }
-        let mut ws_after_comma = comma_end;
-        while ws_after_comma < bytes.len() && matches!(bytes[ws_after_comma], b' ' | b'\t') {
-            ws_after_comma += 1;
-        }
-        let preceded_by_newline = ws_start == 0 || bytes[ws_start - 1] == b'\n';
-        if preceded_by_newline
-            && ws_after_comma < bytes.len()
-            && matches!(bytes[ws_after_comma], b'\n' | b'\r')
-        {
-            let mut line_end = ws_after_comma;
-            if bytes[line_end] == b'\r'
-                && line_end + 1 < bytes.len()
-                && bytes[line_end + 1] == b'\n'
-            {
-                line_end += 2;
-            } else {
-                line_end += 1;
-            }
-            return Span::new(ws_start as u32, line_end as u32);
-        }
-
-        // Inline property with trailing comma: also consume horizontal whitespace after the comma.
-        return Span::new(start as u32, ws_after_comma as u32);
-    }
-
-    // No trailing comma: look backwards past whitespace for a leading comma.
-    let mut before = start;
-    while before > 0 && bytes[before - 1].is_ascii_whitespace() {
-        before -= 1;
-    }
-    if before > 0 && bytes[before - 1] == b',' {
-        return Span::new((before - 1) as u32, end as u32);
+        return Span::new(start as u32, (after + 1) as u32);
     }
 
     prop_span
@@ -1050,13 +970,13 @@ mod tests {
         assert_eq!(diags.len(), 1);
         assert_eq!(diags[0].rule, RULE_NO_ID);
         let (fixed, _) = apply_fixes(src, &diags);
-        assert_eq!(fixed, "intl.formatMessage({ defaultMessage: 'hello' })");
+        assert_eq!(fixed, "intl.formatMessage({  defaultMessage: 'hello' })");
 
         // Object: trailing id with leading comma (no trailing comma)
         let src = "intl.formatMessage({ defaultMessage: 'hello', id: 'foo' })";
         let diags = lint_tsx(src, &cfg);
         let (fixed, _) = apply_fixes(src, &diags);
-        assert_eq!(fixed, "intl.formatMessage({ defaultMessage: 'hello' })");
+        assert_eq!(fixed, "intl.formatMessage({ defaultMessage: 'hello',  })");
 
         // Object: multiline id on its own line
         let src = "intl.formatMessage({\n  id: 'foo',\n  defaultMessage: 'hello',\n})";
@@ -1064,7 +984,7 @@ mod tests {
         let (fixed, _) = apply_fixes(src, &diags);
         assert_eq!(
             fixed,
-            "intl.formatMessage({\n  defaultMessage: 'hello',\n})"
+            "intl.formatMessage({\n  \n  defaultMessage: 'hello',\n})"
         );
 
         // JSX: inline attribute
@@ -1074,7 +994,7 @@ mod tests {
         let (fixed, _) = apply_fixes(src, &diags);
         assert_eq!(
             fixed,
-            r#"const x = <FormattedMessage defaultMessage="hello" />;"#
+            r#"const x = <FormattedMessage  defaultMessage="hello" />;"#
         );
 
         // JSX: multiline attribute on its own line
@@ -1083,7 +1003,7 @@ mod tests {
         let (fixed, _) = apply_fixes(src, &diags);
         assert_eq!(
             fixed,
-            "const x = <FormattedMessage\n  defaultMessage=\"hello\"\n/>;"
+            "const x = <FormattedMessage\n  \n  defaultMessage=\"hello\"\n/>;"
         );
     }
 

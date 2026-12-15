@@ -418,7 +418,8 @@ pub fn extract_message_from_jsx_opening(
 }
 
 /// Build a `Fix` that replaces a string/template literal value span with a new message string,
-/// preserving the original quote delimiter (`'`, `"`, or `` ` ``).
+/// matching `patchMessage` in `eslint-plugin-formatjs`: double quotes (`"`) for string literals
+/// and backticks (`` ` ``) for template literals.
 pub fn patch_message_fix(source: &str, value_span: Span, new_message: &str) -> Option<Fix> {
     let start = value_span.start as usize;
     let end = value_span.end as usize;
@@ -430,15 +431,17 @@ pub fn patch_message_fix(source: &str, value_span: Span, new_message: &str) -> O
         return None;
     }
     let raw = &source[start..end];
-    let quote = raw.chars().next()?;
-    if quote != '\'' && quote != '"' && quote != '`' {
-        return None;
-    }
-    let escaped = escape_for_quote(new_message, quote);
+    let orig_quote = raw.chars().next()?;
+    let out_quote = match orig_quote {
+        '\'' | '"' => '"',
+        '`' => '`',
+        _ => return None,
+    };
+    let escaped = escape_for_quote(new_message, out_quote);
     Some(Fix {
         edits: vec![TextEdit::new(
             value_span,
-            format!("{quote}{escaped}{quote}"),
+            format!("{out_quote}{escaped}{out_quote}"),
         )],
     })
 }

@@ -44,7 +44,6 @@ rust_library(
         "@crates//:oxc_data_structures",
         "@crates//:oxc_parser",
         "@crates//:oxc_span",
-        "@crates//:oxc_syntax",
         "@crates//:regex",
         "@crates//:serde",
         "@crates//:serde_json",

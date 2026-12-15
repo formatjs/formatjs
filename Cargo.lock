@@ -628,6 +628,7 @@ dependencies = [
  "formatjs_icu_messageformat_parser",
  "formatjs_icu_skeleton_parser",
  "formatjs_java_printf_parser",
+ "formatjs_linter",
  "hex",
  "md-5",
  "oxc",
@@ -938,6 +939,31 @@ dependencies = [
 [[package]]
 name = "formatjs_java_printf_parser"
 version = "0.2.0"
+
+[[package]]
+name = "formatjs_linter"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "base64",
+ "formatjs_icu_messageformat_parser",
+ "hex",
+ "md-5",
+ "once_cell",
+ "oxc",
+ "oxc_allocator",
+ "oxc_ast",
+ "oxc_data_structures",
+ "oxc_parser",
+ "oxc_span",
+ "oxc_syntax",
+ "pretty_assertions",
+ "regex",
+ "serde",
+ "serde_json",
+ "sha1",
+ "sha2",
+]
 
 [[package]]
 name = "formatjs_temporal"

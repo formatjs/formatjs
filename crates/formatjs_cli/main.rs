@@ -340,6 +340,10 @@ enum Commands {
         /// Treat HTML/XML tags as string literals when parsing ICU messages
         #[arg(long)]
         ignore_tag: bool,
+
+        /// Print all supported lint rule names and exit
+        #[arg(long)]
+        list_rules: bool,
     },
 }
 
@@ -451,6 +455,7 @@ fn main() -> Result<()> {
             additional_component_names,
             additional_function_names,
             ignore_tag,
+            list_rules,
         } => {
             lint::lint(&lint::LintOptions {
                 files: files.clone(),
@@ -462,6 +467,7 @@ fn main() -> Result<()> {
                 additional_component_names: additional_component_names.clone(),
                 additional_function_names: additional_function_names.clone(),
                 ignore_tag: *ignore_tag,
+                list_rules: *list_rules,
             })?;
         }
     }

@@ -3,6 +3,36 @@ use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use std::collections::HashMap;
 
+/// All 26 lint rule names supported by `formatjs_linter` (matching `eslint-plugin-formatjs`).
+pub const ALL_RULE_NAMES: &[&str] = &[
+    "blocklist-elements",
+    "enforce-default-message",
+    "enforce-description",
+    "enforce-id",
+    "enforce-message-types",
+    "enforce-placeholders",
+    "enforce-plural-rules",
+    "no-camel-case",
+    "no-complex-selectors",
+    "no-count-without-plural",
+    "no-emoji",
+    "no-id",
+    "no-invalid-icu",
+    "no-literal-number-symbol",
+    "no-literal-string-in-jsx",
+    "no-literal-string-in-object",
+    "no-literal-template-placeholder",
+    "no-missing-icu-plural-one-placeholders",
+    "no-multiple-plurals",
+    "no-multiple-whitespaces",
+    "no-offset",
+    "no-plural-one-without-count",
+    "no-useless-message",
+    "prefer-formatted-message",
+    "prefer-full-sentence",
+    "prefer-pound-in-plural",
+];
+
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Settings {
@@ -156,6 +186,12 @@ pub struct NoLiteralStringInObjectOptions {
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Default)]
 #[serde(rename_all = "camelCase")]
+pub struct NoCountWithoutPluralOptions {
+    pub count_pattern: Option<String>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Default)]
+#[serde(rename_all = "camelCase")]
 pub struct EnforceMessageTypesOptions {
     #[serde(default)]
     pub generate_types: bool,
@@ -172,15 +208,19 @@ pub struct RuleConfigs {
     pub enforce_plural_rules: RuleEntry<EnforcePluralRulesOptions>,
     pub no_camel_case: RuleEntry,
     pub no_complex_selectors: RuleEntry<NoComplexSelectorsOptions>,
+    pub no_count_without_plural: RuleEntry<NoCountWithoutPluralOptions>,
     pub no_emoji: RuleEntry<NoEmojiOptions>,
     pub no_id: RuleEntry,
     pub no_invalid_icu: RuleEntry,
+    pub no_literal_number_symbol: RuleEntry,
     pub no_literal_string_in_jsx: RuleEntry<NoLiteralStringInJsxOptions>,
     pub no_literal_string_in_object: RuleEntry<NoLiteralStringInObjectOptions>,
+    pub no_literal_template_placeholder: RuleEntry,
     pub no_missing_icu_plural_one_placeholders: RuleEntry,
     pub no_multiple_plurals: RuleEntry,
     pub no_multiple_whitespaces: RuleEntry,
     pub no_offset: RuleEntry,
+    pub no_plural_one_without_count: RuleEntry,
     pub no_useless_message: RuleEntry,
     pub prefer_formatted_message: RuleEntry,
     pub prefer_full_sentence: RuleEntry,
@@ -219,6 +259,16 @@ impl LintConfig {
                 ..Default::default()
             },
         );
+        cfg.rules.no_literal_string_in_jsx = RuleEntry::with(
+            Severity::Warn,
+            NoLiteralStringInJsxOptions {
+                props: PropPatterns {
+                    include: vec![["*".to_string(), "{label,placeholder,title}".to_string()]],
+                    exclude: Vec::new(),
+                },
+                children: IncludeExcludePatterns::default(),
+            },
+        );
         cfg.rules.blocklist_elements = RuleEntry::with(
             Severity::Error,
             BlocklistElementsOptions {
@@ -238,6 +288,7 @@ impl LintConfig {
                 ],
             },
         );
+        cfg.rules.prefer_full_sentence = RuleEntry::error();
         cfg
     }
 
@@ -261,7 +312,10 @@ impl LintConfig {
                 children: IncludeExcludePatterns::default(),
             },
         );
-        cfg.rules.prefer_full_sentence = RuleEntry::error();
+        cfg.rules.no_literal_number_symbol = RuleEntry::error();
+        cfg.rules.no_count_without_plural = RuleEntry::error();
+        cfg.rules.no_literal_template_placeholder = RuleEntry::error();
+        cfg.rules.no_plural_one_without_count = RuleEntry::error();
         cfg
     }
 
@@ -374,6 +428,12 @@ fn apply_rule_config(rules: &mut RuleConfigs, name: &str, severity: Severity, op
                 .unwrap_or_default();
             rules.no_complex_selectors = RuleEntry::with(severity, opts);
         }
+        "no-count-without-plural" => {
+            let opts = opt
+                .and_then(|v| serde_json::from_value::<NoCountWithoutPluralOptions>(v.clone()).ok())
+                .unwrap_or_default();
+            rules.no_count_without_plural = RuleEntry::with(severity, opts);
+        }
         "no-emoji" => {
             let opts = opt
                 .and_then(|v| serde_json::from_value::<NoEmojiOptions>(v.clone()).ok())
@@ -382,6 +442,9 @@ fn apply_rule_config(rules: &mut RuleConfigs, name: &str, severity: Severity, op
         }
         "no-id" => rules.no_id = RuleEntry::with(severity, ()),
         "no-invalid-icu" => rules.no_invalid_icu = RuleEntry::with(severity, ()),
+        "no-literal-number-symbol" => {
+            rules.no_literal_number_symbol = RuleEntry::with(severity, ())
+        }
         "no-literal-string-in-jsx" => {
             let opts = opt
                 .and_then(|v| serde_json::from_value::<NoLiteralStringInJsxOptions>(v.clone()).ok())
@@ -396,12 +459,18 @@ fn apply_rule_config(rules: &mut RuleConfigs, name: &str, severity: Severity, op
                 .unwrap_or_default();
             rules.no_literal_string_in_object = RuleEntry::with(severity, opts);
         }
+        "no-literal-template-placeholder" => {
+            rules.no_literal_template_placeholder = RuleEntry::with(severity, ())
+        }
         "no-missing-icu-plural-one-placeholders" => {
             rules.no_missing_icu_plural_one_placeholders = RuleEntry::with(severity, ())
         }
         "no-multiple-plurals" => rules.no_multiple_plurals = RuleEntry::with(severity, ()),
         "no-multiple-whitespaces" => rules.no_multiple_whitespaces = RuleEntry::with(severity, ()),
         "no-offset" => rules.no_offset = RuleEntry::with(severity, ()),
+        "no-plural-one-without-count" => {
+            rules.no_plural_one_without_count = RuleEntry::with(severity, ())
+        }
         "no-useless-message" => rules.no_useless_message = RuleEntry::with(severity, ()),
         "prefer-formatted-message" => {
             rules.prefer_formatted_message = RuleEntry::with(severity, ())
