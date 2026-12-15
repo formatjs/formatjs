@@ -3,6 +3,28 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [10.6.5](https://github.com/formatjs/formatjs/compare/@formatjs/cli-lib@10.6.4...@formatjs/cli-lib@10.6.5) (2026-12-15)
+
+
+### Bug Fixes
+
+* **deps:** update @emnapi/core, @emnapi/runtime, and emnapi_wasi to 2.0.0-beta.6 ([#8449](https://github.com/formatjs/formatjs/issues/8449)) ([679b770](https://github.com/formatjs/formatjs/commit/679b7707d45636734f1f682247de21e9cccd8ffe))
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * optionalDependencies
+    * @formatjs/cli-native-darwin-arm64 bumped to 1.1.43
+    * @formatjs/cli-native-darwin-x64 bumped to 1.1.11
+    * @formatjs/cli-native-freebsd-x64 bumped to 1.1.4
+    * @formatjs/cli-native-linux-arm64 bumped to 1.2.43
+    * @formatjs/cli-native-linux-arm64-musl bumped to 1.0.41
+    * @formatjs/cli-native-linux-x64 bumped to 1.1.43
+    * @formatjs/cli-native-linux-x64-musl bumped to 1.0.41
+    * @formatjs/cli-native-win32-arm64 bumped to 1.1.11
+    * @formatjs/cli-native-win32-x64 bumped to 1.1.44
+
 ## [10.6.4](https://github.com/formatjs/formatjs/compare/@formatjs/cli-lib@10.6.3...@formatjs/cli-lib@10.6.4) (2026-12-12)
 
 

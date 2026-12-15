@@ -1,6 +1,6 @@
 [package]
 name = "formatjs_linter"
-version = "0.1.0"
+version = "0.2.0"
 edition = "2024"
 authors = ["Long Ho <long@formatjs.io>"]
 description = "Native Rust linter for FormatJS / react-intl built on OXC AST visitors"

@@ -1,5 +1,25 @@
 # Changelog
 
+## [1.14.0](https://github.com/formatjs/formatjs/compare/formatjs_cli_v1.13.3...formatjs_cli_v1.14.0) (2026-12-15)
+
+
+### Features
+
+* **formatjs_linter:** add native Rust linter crate and formatjs lint subcommand ([#8468](https://github.com/formatjs/formatjs/issues/8468)) ([453cd9a](https://github.com/formatjs/formatjs/commit/453cd9a2e15a110dd5124633604d0e4efe35d7f7))
+* **formatjs_linter:** support oxlintrc overrides, ignorePatterns, and inline disable directives ([#8472](https://github.com/formatjs/formatjs/issues/8472)) ([85aeb60](https://github.com/formatjs/formatjs/commit/85aeb6081c0ba04dcbbbdea295ee712ae11d2c3d))
+
+
+### Bug Fixes
+
+* **deps:** update oxc to 0.162 ([#8458](https://github.com/formatjs/formatjs/issues/8458)) ([24e2eba](https://github.com/formatjs/formatjs/commit/24e2eba33b50e64e59080eb764ba5adedf3bb897))
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * formatjs_linter bumped from 0.1.0 to 0.2.0
+
 ## [1.13.3](https://github.com/formatjs/formatjs/compare/formatjs_cli_v1.13.2...formatjs_cli_v1.13.3) (2026-12-07)
 
 

@@ -3,6 +3,13 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [8.6.0](https://github.com/formatjs/formatjs/compare/eslint-plugin-formatjs@8.5.0...eslint-plugin-formatjs@8.6.0) (2026-12-15)
+
+
+### Features
+
+* **formatjs_linter:** add native Rust linter crate and formatjs lint subcommand ([#8468](https://github.com/formatjs/formatjs/issues/8468)) ([453cd9a](https://github.com/formatjs/formatjs/commit/453cd9a2e15a110dd5124633604d0e4efe35d7f7))
+
 ## [8.5.0](https://github.com/formatjs/formatjs/compare/eslint-plugin-formatjs@8.4.1...eslint-plugin-formatjs@8.5.0) (2026-12-01)
 
 
