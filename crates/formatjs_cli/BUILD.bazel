@@ -24,6 +24,7 @@ exports_files(
         "extractor.rs",
         "compile.rs",
         "compile_folder.rs",
+        "lint.rs",
         "verify.rs",
         "id_generator.rs",
         "formatters/mod.rs",
@@ -57,6 +58,7 @@ rust_library(
         "id_generator.rs",
         "java_printf.rs",
         "lib.rs",
+        "lint.rs",
         "plural_categories.rs",
         "plural_categories_data.rs",
         "printf_validation.rs",
@@ -73,6 +75,7 @@ rust_library(
     visibility = ["//visibility:public"],
     deps = [
         "//crates/apple_printf_parser",
+        "//crates/formatjs_linter",
         "//crates/icu_messageformat_parser",
         "//crates/java_printf_parser",
         "@crates//:anyhow",
@@ -178,6 +181,15 @@ formatjs_rust_test(
         "@crates//:oxc_span",
         "@crates//:ruff_python_ast",
         "@crates//:serde_json",
+        "@crates//:tempfile",
+    ],
+)
+
+formatjs_rust_test(
+    name = "formatjs_cli_unit_test",
+    size = "small",
+    crate = ":formatjs_cli_lib",
+    deps = [
         "@crates//:tempfile",
     ],
 )

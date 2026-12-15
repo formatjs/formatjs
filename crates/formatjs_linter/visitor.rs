@@ -1,0 +1,169 @@
+use crate::config::LintConfig;
+use crate::diagnostic::LintDiagnostic;
+use crate::rules::{LintContext, descriptor_literal, message_types, plural_placeholder};
+use crate::util::{extract_message_from_jsx_opening, extract_messages_from_call};
+use oxc::ast_visit::{Visit, walk};
+use oxc_allocator::Allocator;
+use oxc_ast::ast::{
+    CallExpression, JSXElement, JSXExpressionContainer, JSXOpeningElement, ObjectExpression,
+    Program,
+};
+use oxc_parser::Parser;
+use oxc_span::{SourceType, Span};
+use std::collections::HashSet;
+
+/// Pure `oxc_ast` visitor implementing all FormatJS lint rules.
+///
+/// Designed to be reused directly inside:
+/// - `formatjs lint` CLI (`crates/formatjs_cli`)
+/// - custom `oxlint` binaries or any `oxc`-based linter via `Visit<'a>`
+pub struct FormatJsVisitor<'a> {
+    ctx: LintContext<'a>,
+    /// Depth inside JSX expression containers (used by `prefer-formatted-message`).
+    jsx_expr_depth: usize,
+    /// Object spans already recognized as FormatJS message descriptors so
+    /// `no-literal-string-in-object` does not double-flag them.
+    message_descriptor_spans: HashSet<Span>,
+}
+
+impl<'a> FormatJsVisitor<'a> {
+    pub fn new(source: &'a str, config: &'a LintConfig) -> Self {
+        Self {
+            ctx: LintContext::new(source, config),
+            jsx_expr_depth: 0,
+            message_descriptor_spans: HashSet::new(),
+        }
+    }
+
+    /// Consume the visitor and return all collected diagnostics sorted by source span.
+    pub fn into_diagnostics(mut self) -> Vec<LintDiagnostic> {
+        self.ctx
+            .diagnostics
+            .sort_by_key(|d| (d.start, d.end, d.rule));
+        self.ctx.diagnostics
+    }
+
+    /// Borrow collected diagnostics so far (useful when embedding inside another visitor).
+    pub fn diagnostics(&self) -> &[LintDiagnostic] {
+        &self.ctx.diagnostics
+    }
+
+    /// Mutable access to diagnostics.
+    pub fn diagnostics_mut(&mut self) -> &mut Vec<LintDiagnostic> {
+        &mut self.ctx.diagnostics
+    }
+}
+
+impl<'a> Visit<'a> for FormatJsVisitor<'a> {
+    fn visit_call_expression(&mut self, call: &CallExpression<'a>) {
+        let messages = extract_messages_from_call(call, &self.ctx.config.settings);
+        for info in &messages {
+            self.message_descriptor_spans.insert(info.message_node_span);
+            self.ctx.check_message_descriptor(info);
+        }
+
+        if self
+            .ctx
+            .config
+            .rules
+            .prefer_formatted_message
+            .severity
+            .is_enabled()
+        {
+            plural_placeholder::check_prefer_formatted_message(
+                &mut self.ctx,
+                call,
+                self.jsx_expr_depth > 0,
+            );
+        }
+
+        if self
+            .ctx
+            .config
+            .rules
+            .enforce_message_types
+            .severity
+            .is_enabled()
+        {
+            message_types::check_call_message_types(&mut self.ctx, call);
+        }
+
+        walk::walk_call_expression(self, call);
+    }
+
+    fn visit_jsx_opening_element(&mut self, opening: &JSXOpeningElement<'a>) {
+        if let Some(info) = extract_message_from_jsx_opening(opening, &self.ctx.config.settings) {
+            self.ctx.check_message_descriptor(&info);
+        }
+
+        if self
+            .ctx
+            .config
+            .rules
+            .enforce_message_types
+            .severity
+            .is_enabled()
+        {
+            message_types::check_jsx_message_types(&mut self.ctx, opening);
+        }
+
+        walk::walk_jsx_opening_element(self, opening);
+    }
+
+    fn visit_jsx_element(&mut self, el: &JSXElement<'a>) {
+        if self
+            .ctx
+            .config
+            .rules
+            .no_literal_string_in_jsx
+            .severity
+            .is_enabled()
+        {
+            descriptor_literal::check_no_literal_string_in_jsx(&mut self.ctx, el);
+        }
+        walk::walk_jsx_element(self, el);
+    }
+
+    fn visit_jsx_expression_container(&mut self, container: &JSXExpressionContainer<'a>) {
+        self.jsx_expr_depth += 1;
+        walk::walk_jsx_expression_container(self, container);
+        self.jsx_expr_depth -= 1;
+    }
+
+    fn visit_object_expression(&mut self, obj: &ObjectExpression<'a>) {
+        if self
+            .ctx
+            .config
+            .rules
+            .no_literal_string_in_object
+            .severity
+            .is_enabled()
+        {
+            let is_desc = self.message_descriptor_spans.contains(&obj.span);
+            descriptor_literal::check_no_literal_string_in_object(&mut self.ctx, obj, is_desc);
+        }
+        walk::walk_object_expression(self, obj);
+    }
+}
+
+/// Lint an already-parsed `oxc_ast::ast::Program` using `FormatJsVisitor`.
+pub fn lint_program<'a>(
+    program: &Program<'a>,
+    source: &'a str,
+    config: &'a LintConfig,
+) -> Vec<LintDiagnostic> {
+    let mut visitor = FormatJsVisitor::new(source, config);
+    visitor.visit_program(program);
+    visitor.into_diagnostics()
+}
+
+/// Parse `source` with `oxc_parser` and run all enabled FormatJS lint rules.
+pub fn lint_source(
+    source: &str,
+    source_type: SourceType,
+    config: &LintConfig,
+) -> Vec<LintDiagnostic> {
+    let allocator = Allocator::default();
+    let ret = Parser::new(&allocator, source, source_type).parse();
+    lint_program(&ret.program, source, config)
+}

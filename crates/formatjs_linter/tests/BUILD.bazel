@@ -1,0 +1,19 @@
+load("//tools:test.bzl", "formatjs_test")
+
+formatjs_test(
+    name = "conformance_test",
+    size = "medium",
+    srcs = ["conformance.test.ts"],
+    data = [
+        "//crates/formatjs_cli",
+    ],
+    no_copy_to_bin = ["//:package.json"],
+    tsconfig_types = ["node"],
+    deps = [
+        "//:node_modules/@bazel/runfiles",
+        "//:node_modules/@types/node",
+        "//:node_modules/eslint",
+        "//:node_modules/eslint-plugin-formatjs",
+        "//:node_modules/vitest",
+    ],
+)

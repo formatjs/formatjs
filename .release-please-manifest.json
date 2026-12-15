@@ -47,6 +47,7 @@
   "crates/icu_messageformat": "0.3.4",
   "crates/formatjs_intl_macros": "1.1.4",
   "crates/formatjs_intl": "2.2.4",
+  "crates/formatjs_linter": "0.1.0",
   "crates/formatjs_cli": "1.13.3",
   "crates/formatjs_cli_napi": "0.0.15",
   "python/icu_skeleton_parser": "0.2.0",

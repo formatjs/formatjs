@@ -30,6 +30,7 @@ members = [
   "crates/temporal_python",
   "crates/formatjs_intl_macros",
   "crates/formatjs_intl",
+  "crates/formatjs_linter",
   "crates/formatjs_cli",
   "crates/formatjs_cli_napi",
   "packages/icu-messageformat-parser/integration-tests",
