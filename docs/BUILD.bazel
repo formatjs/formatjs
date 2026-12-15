@@ -215,58 +215,6 @@ test_suite(
     ],
 )
 
-ts_binary(
-    name = "translate_messages_tool",
-    data = [
-        "//:node_modules/@formatjs/icu-messageformat-parser",
-        "//:node_modules/@types/minimist",
-        "//:node_modules/@types/node",
-        "//:node_modules/minimist",
-    ],
-    entry_point = "scripts/translate-messages.ts",
-)
-
-vitest(
-    name = "translate_messages_test",
-    srcs = [
-        "scripts/translate-messages.ts",
-        "tests/translate-messages.test.ts",
-    ],
-    deps = [
-        "//:node_modules/@formatjs/icu-messageformat-parser",
-        "//:node_modules/@types/minimist",
-        "//:node_modules/@types/node",
-        "//:node_modules/minimist",
-    ],
-)
-
-ts_binary(
-    name = "translate_mdx_tool",
-    data = [
-        "//:node_modules/@types/minimist",
-        "//:node_modules/@types/node",
-        "//:node_modules/fast-glob",
-        "//:node_modules/gray-matter",
-        "//:node_modules/minimist",
-    ],
-    entry_point = "scripts/translate-mdx.ts",
-)
-
-vitest(
-    name = "translate_mdx_test",
-    srcs = [
-        "scripts/translate-mdx.ts",
-        "tests/translate-mdx.test.ts",
-    ],
-    deps = [
-        "//:node_modules/@types/minimist",
-        "//:node_modules/@types/node",
-        "//:node_modules/fast-glob",
-        "//:node_modules/gray-matter",
-        "//:node_modules/minimist",
-    ],
-)
-
 # Build Typesense index tool
 ts_binary(
     name = "build_typesense_index_tool",

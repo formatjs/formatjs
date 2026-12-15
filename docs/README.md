@@ -395,3 +395,41 @@ For issues with:
 
 - **This integration**: Open an issue in the [FormatJS repository](https://github.com/formatjs/formatjs/issues)
 - **Typesense itself**: Check the [Typesense documentation](https://typesense.org/docs/) or [community forum](https://github.com/typesense/typesense/discussions)
+
+## Translations (Out-of-Band)
+
+Documentation translations are produced out-of-band (there is no LLM translation job in GitHub Actions). Once translated files are committed, `//docs:dist` and `.github/workflows/website.yml` automatically compile and serve them.
+
+Supported target locales: `es`, `fr`, `de`, `ja`, `zh-Hans`, `pt-BR`, `ko`, `ar` (source locale: `en`).
+
+### 1. UI strings (`docs/src/lang/<locale>.json`)
+
+1. Extract English UI messages:
+   ```bash
+   bazel build //docs:extracted_messages
+   ```
+   The extracted source catalog is written to `bazel-bin/docs/en.json` (checked in at `docs/src/lang/en.json`), keyed by `[sha512:contenthash:base64:10]`.
+2. Drop translated catalogs at `docs/src/lang/<locale>.json` (for example `docs/src/lang/fr.json`) using:
+   ```json
+   {
+     "<message-id>": {
+       "defaultMessage": "<translated ICU message>"
+     }
+   }
+   ```
+3. Verify missing/extra keys and ICU structural equality across all 8 locales:
+   ```bash
+   bazel test //docs:verify_translations
+   ```
+
+### 2. MDX documentation pages (`docs/src/docs-i18n/<locale>/<doc-path>.mdx`)
+
+1. Drop translated `.mdx` files under `docs/src/docs-i18n/<locale>/` mirroring the relative path under `docs/src/docs/`. For example:
+   - Source: `docs/src/docs/getting-started/application-workflow.mdx`
+   - French: `docs/src/docs-i18n/fr/getting-started/application-workflow.mdx`
+   - Arabic: `docs/src/docs-i18n/ar/getting-started/application-workflow.mdx`
+2. Any locale or page without a file under `docs/src/docs-i18n/<locale>/` automatically falls back to the English source under `docs/src/docs/`.
+3. Verify all docs tests and the production Vite build:
+   ```bash
+   bazel test //docs:all && bazel build //docs:dist
+   ```
