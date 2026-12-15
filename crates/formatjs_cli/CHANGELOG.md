@@ -1,5 +1,19 @@
 # Changelog
 
+## [1.14.1](https://github.com/formatjs/formatjs/compare/formatjs_cli_v1.14.0...formatjs_cli_v1.14.1) (2026-12-15)
+
+
+### Bug Fixes
+
+* **formatjs_linter:** cache compiled glob regexes and skip node_modules/.git ([#8475](https://github.com/formatjs/formatjs/issues/8475)) ([6c13327](https://github.com/formatjs/formatjs/commit/6c13327105c31bd2061ea2bf986e8e964203f9a7))
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * formatjs_linter bumped from 0.2.0 to 0.2.1
+
 ## [1.14.0](https://github.com/formatjs/formatjs/compare/formatjs_cli_v1.13.3...formatjs_cli_v1.14.0) (2026-12-15)
 
 

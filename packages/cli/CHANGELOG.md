@@ -3,6 +3,23 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [6.23.6](https://github.com/formatjs/formatjs/compare/@formatjs/cli@6.23.5...@formatjs/cli@6.23.6) (2026-12-15)
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * optionalDependencies
+    * @formatjs/cli-native-darwin-arm64 bumped to 1.1.44
+    * @formatjs/cli-native-darwin-x64 bumped to 1.1.12
+    * @formatjs/cli-native-freebsd-x64 bumped to 1.1.5
+    * @formatjs/cli-native-linux-arm64 bumped to 1.2.44
+    * @formatjs/cli-native-linux-arm64-musl bumped to 1.0.42
+    * @formatjs/cli-native-linux-x64 bumped to 1.1.44
+    * @formatjs/cli-native-linux-x64-musl bumped to 1.0.42
+    * @formatjs/cli-native-win32-arm64 bumped to 1.1.12
+    * @formatjs/cli-native-win32-x64 bumped to 1.1.45
+
 ## [6.23.5](https://github.com/formatjs/formatjs/compare/@formatjs/cli@6.23.4...@formatjs/cli@6.23.5) (2026-12-15)
 
 

@@ -618,7 +618,7 @@ version = "0.2.0"
 
 [[package]]
 name = "formatjs_cli"
-version = "1.14.0"
+version = "1.14.1"
 dependencies = [
  "anyhow",
  "base64",
@@ -942,7 +942,7 @@ version = "0.2.0"
 
 [[package]]
 name = "formatjs_linter"
-version = "0.2.0"
+version = "0.2.1"
 dependencies = [
  "anyhow",
  "base64",

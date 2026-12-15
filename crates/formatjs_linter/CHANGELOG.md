@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.2.1](https://github.com/formatjs/formatjs/compare/formatjs_linter_v0.2.0...formatjs_linter_v0.2.1) (2026-12-15)
+
+
+### Bug Fixes
+
+* **formatjs_linter:** cache compiled glob regexes and skip node_modules/.git ([#8475](https://github.com/formatjs/formatjs/issues/8475)) ([6c13327](https://github.com/formatjs/formatjs/commit/6c13327105c31bd2061ea2bf986e8e964203f9a7))
+* **formatjs_linter:** declare oxc ast_visit and oxc_data_structures rope features ([#8473](https://github.com/formatjs/formatjs/issues/8473)) ([a854a57](https://github.com/formatjs/formatjs/commit/a854a577604224e59d42bc2134717d6eedfd8939))
+
 ## [0.2.0](https://github.com/formatjs/formatjs/compare/formatjs_linter_v0.1.0...formatjs_linter_v0.2.0) (2026-12-15)
 
 
