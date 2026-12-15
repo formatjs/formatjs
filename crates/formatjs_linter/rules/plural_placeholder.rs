@@ -58,25 +58,6 @@ pub fn check_plural_placeholder_rules(
 // 1. enforce-placeholders
 // ============================================================================
 
-fn is_from_define_message_decl(source: &str, msg_span: Span) -> bool {
-    let start = msg_span.start as usize;
-    if start > source.len() || !source.is_char_boundary(start) {
-        return false;
-    }
-    let prefix = source[..start].trim_end();
-    // `defineMessages({ key: { ... } })`: descriptor object is preceded by `:`
-    if prefix.ends_with(':') {
-        return true;
-    }
-    // `defineMessage({ ... })` or `intl.defineMessage({ ... })`
-    let before_parens = prefix.trim_end_matches(|c: char| c == '(' || c.is_whitespace());
-    let ident_start = before_parens
-        .rfind(|c: char| !(c.is_ascii_alphanumeric() || c == '_' || c == '$'))
-        .map(|idx| idx + 1)
-        .unwrap_or(0);
-    &before_parens[ident_start..] == "defineMessage"
-}
-
 fn record_placeholder(name: &str, out: &mut Vec<String>, seen: &mut HashSet<String>) {
     if seen.insert(name.to_string()) {
         out.push(name.to_string());
@@ -122,7 +103,7 @@ fn check_enforce_placeholders(
     target_span: Span,
 ) {
     // Matches `excludeMessageDeclCalls: true` in TS `placeholder-checks.ts`.
-    if !info.is_jsx && is_from_define_message_decl(ctx.source, info.message_node_span) {
+    if info.is_define_message {
         return;
     }
 

@@ -43,6 +43,8 @@ pub struct MessageDescriptorNodeInfo {
     pub description_prop: Option<PropertyInfo>,
     /// Whether this descriptor came from a JSX element (`<FormattedMessage ...>`).
     pub is_jsx: bool,
+    /// Whether this descriptor came from a `defineMessage` / `defineMessages` declaration call.
+    pub is_define_message: bool,
     /// Span of the `values` expression (2nd argument of `formatMessage(msg, values)` or `values={...}` JSX attr),
     /// along with any statically known keys if it is an object expression.
     pub values_info: Option<ValuesInfo>,
@@ -218,6 +220,7 @@ fn extract_values_info(expr: &Expression<'_>) -> ValuesInfo {
 pub fn extract_message_from_object(
     obj: &ObjectExpression<'_>,
     values_expr: Option<&Expression<'_>>,
+    is_define_message: bool,
 ) -> MessageDescriptorNodeInfo {
     let mut info = MessageDescriptorNodeInfo {
         message: MessageDescriptor::default(),
@@ -226,6 +229,7 @@ pub fn extract_message_from_object(
         default_message_prop: None,
         description_prop: None,
         is_jsx: false,
+        is_define_message,
         values_info: values_expr.map(extract_values_info),
     };
 
@@ -283,7 +287,7 @@ pub fn extract_messages_from_call(
             return Vec::new();
         };
         let values_expr = call.arguments.get(1).and_then(|a| a.as_expression());
-        return vec![extract_message_from_object(obj, values_expr)];
+        return vec![extract_message_from_object(obj, values_expr, false)];
     }
 
     if settings.exclude_message_decl_calls {
@@ -297,7 +301,7 @@ pub fn extract_messages_from_call(
         let Expression::ObjectExpression(obj) = first_arg.without_parentheses() else {
             return Vec::new();
         };
-        return vec![extract_message_from_object(obj, None)];
+        return vec![extract_message_from_object(obj, None, true)];
     }
 
     if is_define_messages_call(call) {
@@ -313,7 +317,7 @@ pub fn extract_messages_from_call(
                 continue;
             };
             if let Expression::ObjectExpression(inner) = p.value.without_parentheses() {
-                results.push(extract_message_from_object(inner, None));
+                results.push(extract_message_from_object(inner, None, true));
             }
         }
         return results;
@@ -338,6 +342,7 @@ pub fn extract_message_from_jsx_opening(
         default_message_prop: None,
         description_prop: None,
         is_jsx: true,
+        is_define_message: false,
         values_info: None,
     };
 

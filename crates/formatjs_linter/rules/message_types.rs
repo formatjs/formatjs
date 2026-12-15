@@ -336,6 +336,7 @@ fn check_message_and_values(
     default_msg: &str,
     default_msg_span: Span,
     ignore_tag: bool,
+    values_present: bool,
     values_obj: Option<&ObjectExpression<'_>>,
 ) {
     let severity = ctx.config.rules.enforce_message_types.severity;
@@ -382,12 +383,14 @@ fn check_message_and_values(
 
     // Mirror `checkPlaceholders` from `eslint-plugin-formatjs/rules/enforce-message-types.ts`:
     // check for missing placeholders when values is absent or a static object without spread.
+    // If a non-object dynamic values expression (e.g. an identifier) was passed, skip missing check.
+    let has_dynamic_values = values_present && values_obj.is_none();
     let has_spread = values_obj.is_some_and(|obj| {
         obj.properties
             .iter()
             .any(|p| matches!(p, ObjectPropertyKind::SpreadProperty(_)))
     });
-    if !has_spread && !expected_by_name.is_empty() {
+    if !has_dynamic_values && !has_spread && !expected_by_name.is_empty() {
         let provided_keys: std::collections::BTreeSet<String> = values_obj
             .map(|obj| {
                 obj.properties
@@ -520,16 +523,21 @@ pub fn check_call_message_types(ctx: &mut LintContext<'_>, call: &CallExpression
         })
         .unwrap_or(ctx.config.settings.ignore_tag);
 
-    let values_obj = call
-        .arguments
-        .get(1)
-        .and_then(|a| a.as_expression())
-        .and_then(|e| match unwrap_ts_and_parens(e) {
-            Expression::ObjectExpression(obj) => Some(obj.as_ref()),
-            _ => None,
-        });
+    let values_arg = call.arguments.get(1).and_then(|a| a.as_expression());
+    let values_present = values_arg.is_some();
+    let values_obj = values_arg.and_then(|e| match unwrap_ts_and_parens(e) {
+        Expression::ObjectExpression(obj) => Some(obj.as_ref()),
+        _ => None,
+    });
 
-    check_message_and_values(ctx, &default_msg, default_msg_span, ignore_tag, values_obj);
+    check_message_and_values(
+        ctx,
+        &default_msg,
+        default_msg_span,
+        ignore_tag,
+        values_present,
+        values_obj,
+    );
 }
 
 pub fn check_jsx_message_types(ctx: &mut LintContext<'_>, opening: &JSXOpeningElement<'_>) {
@@ -541,11 +549,14 @@ pub fn check_jsx_message_types(ctx: &mut LintContext<'_>, opening: &JSXOpeningEl
     }
 
     let mut default_msg: Option<(String, Span)> = None;
+    let mut values_present = false;
     let mut values_obj: Option<&ObjectExpression<'_>> = None;
     let mut ignore_tag: Option<bool> = None;
 
     for attr_item in &opening.attributes {
         let JSXAttributeItem::Attribute(attr) = attr_item else {
+            // Spread attribute (`{...props}`) may supply `values`.
+            values_present = true;
             continue;
         };
         let JSXAttributeName::Identifier(ident) = &attr.name else {
@@ -568,6 +579,7 @@ pub fn check_jsx_message_types(ctx: &mut LintContext<'_>, opening: &JSXOpeningEl
                 _ => {}
             },
             "values" => {
+                values_present = true;
                 if let Some(JSXAttributeValue::ExpressionContainer(ec)) = &attr.value
                     && let Some(expr) = ec.expression.as_expression()
                     && let Expression::ObjectExpression(obj) = unwrap_ts_and_parens(expr)
@@ -599,6 +611,7 @@ pub fn check_jsx_message_types(ctx: &mut LintContext<'_>, opening: &JSXOpeningEl
         &default_msg,
         default_msg_span,
         ignore_tag.unwrap_or(ctx.config.settings.ignore_tag),
+        values_present,
         values_obj,
     );
 }
