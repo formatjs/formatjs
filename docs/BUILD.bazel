@@ -98,6 +98,18 @@ vitest(
     dom = True,
 )
 
+vitest(
+    name = "mdx_loader_test",
+    srcs = [
+        "src/utils/mdx-loader.ts",
+        "tests/mdx-loader.test.ts",
+    ],
+    deps = [
+        "//:node_modules/@types/react",
+        "//:node_modules/react",
+    ],
+)
+
 oxlint_bin.oxlint_test(
     name = "oxlint_test",
     args = [
@@ -200,31 +212,6 @@ test_suite(
     tests = [
         ":verify_translations_" + locale.replace("-", "_")
         for locale in TRANSLATED_LOCALES
-    ],
-)
-
-ts_binary(
-    name = "translate_messages_tool",
-    data = [
-        "//:node_modules/@formatjs/icu-messageformat-parser",
-        "//:node_modules/@types/minimist",
-        "//:node_modules/@types/node",
-        "//:node_modules/minimist",
-    ],
-    entry_point = "scripts/translate-messages.ts",
-)
-
-vitest(
-    name = "translate_messages_test",
-    srcs = [
-        "scripts/translate-messages.ts",
-        "tests/translate-messages.test.ts",
-    ],
-    deps = [
-        "//:node_modules/@formatjs/icu-messageformat-parser",
-        "//:node_modules/@types/minimist",
-        "//:node_modules/@types/node",
-        "//:node_modules/minimist",
     ],
 )
 

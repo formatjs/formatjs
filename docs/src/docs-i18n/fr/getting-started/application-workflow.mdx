@@ -1,0 +1,75 @@
+Si notre guide d'[Installation](/docs/getting-started/installation) vous aide à démarrer, ce guide vous donne un aperçu de ce à quoi peut ressembler votre workflow de traduction au quotidien.
+
+Il existe 2 types d'outils et de services de traduction :
+
+- Des outils qui fonctionnent localement sur votre ordinateur, tout comme votre IDE.
+- Des services de traduction dans le cloud qui nécessitent de téléverser vos fichiers de traduction. Ceux-ci demandent un pipeline de traduction avec un workflow complexe.
+
+Ce guide vous donnera une idée de la manière de travailler avec ces deux types d'outils.
+
+## Workflow d'application simple avec un outil de traduction local
+
+```
+projectRoot
+|-- src
+|   |-- App.js
+|-- extracted
+|   |-- en.json
+|-- lang
+|   |-- fr.json
+|   |-- de.json
+|-- package.json
+|-- .eslintrc.js
+```
+
+Les fichiers de traduction extraits se trouvent dans le dossier `extracted`, car ils ont une structure interne différente (par exemple, ils contiennent des informations supplémentaires telles que des commentaires). Les fichiers de traduction produits pendant le processus de traduction sont stockés dans le dossier `lang`.
+
+### Le workflow
+
+Le workflow ressemble à ceci :
+
+![Pipeline de traduction](/img/simple-workflow.svg)
+
+1. **Extraction** : cette étape regroupe tous les `defaultMessage` de votre application dans un seul fichier JSON accompagné de `description`, prêt à être traduit.
+2. **Édition** : modifiez les traductions et enregistrez une fois terminé.
+3. Les modifications apparaissent immédiatement dans votre build.
+
+## Workflow d'application complexe avec un service de traduction dans le cloud
+
+### Structure du projet
+
+Un projet minimal adapté à l'i18n peut avoir la structure suivante :
+
+```
+projectRoot
+|-- src
+|   |-- App.js
+|-- lang
+|   |-- en-US.json
+|   |-- fr.json
+|-- package.json
+|-- .eslintrc.js
+```
+
+où le dossier `lang` contient le fichier de chaînes regroupées de votre application. L'intégration avec un prestataire de traduction tiers peut consommer le fichier `en-US.json` et produire `fr.json` ou d'autres fichiers de locale en conséquence.
+
+### Pipeline
+
+Un pipeline de traduction générique ressemble à ceci :
+
+![Pipeline de traduction](/img/workflow.svg)
+
+1. **Extraction** : cette étape regroupe tous les `defaultMessage` de votre application dans un seul fichier JSON accompagné de `description`, prêt à être traduit.
+2. **Envoi des messages** : cette étape téléverse le fichier JSON vers votre prestataire de traduction.
+3. **Téléchargement des traductions** : cette étape interroge périodiquement votre prestataire de traduction ou s'y connecte via un webhook pour télécharger les messages traduits dans l'ensemble des locales que vous avez configurées.
+4. **Commit** : cette étape enregistre les messages traduits dans le dépôt de code.
+
+## Le rôle de formatjs
+
+L'objectif de ce projet n'est pas de fournir une solution pour l'ensemble du pipeline, mais plutôt de se concentrer sur l'expérience développeur grâce à des outils et de bonnes pratiques afin de sensibiliser les développeurs à l'i18n. Cela comprend :
+
+1. La déclaration de messages adaptés à l'i18n
+2. Un linter qui fait respecter ces règles de messages
+3. Une CLI pour l'extraction et la compilation
+4. Des polyfills pour des environnements d'exécution i18n stables
+5. Un plugin de bundler pour compiler TypeScript/JavaScript

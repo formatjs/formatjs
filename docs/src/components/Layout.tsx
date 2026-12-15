@@ -37,7 +37,7 @@ export default function Layout({children}: LayoutProps): React.ReactNode {
               variant="default"
               size="icon"
               aria-label={intl.formatMessage(messages.docsMenuAria)}
-              className="fixed top-[84px] sm:top-[96px] left-2.5 z-[1200] md:hidden bg-gradient-to-r from-purple-600 to-indigo-600 hover:from-purple-700 hover:to-indigo-700 shadow-lg"
+              className="fixed top-[84px] sm:top-[96px] start-2.5 z-[1200] md:hidden bg-gradient-to-r from-purple-600 to-indigo-600 hover:from-purple-700 hover:to-indigo-700 shadow-lg"
             >
               <Menu className="h-5 w-5" />
             </Button>
@@ -51,11 +51,11 @@ export default function Layout({children}: LayoutProps): React.ReactNode {
         </Sheet>
 
         {/* Permanent Sidebar for Desktop */}
-        <aside className="hidden md:block w-[280px] shrink-0 border-r border-purple-500/20 top-[88px] h-[calc(100%-88px)] fixed overflow-auto z-[1000]">
+        <aside className="hidden md:block w-[280px] shrink-0 border-e border-purple-500/20 top-[88px] start-0 h-[calc(100%-88px)] fixed overflow-auto z-[1000]">
           <Sidebar />
         </aside>
 
-        <main className="flex-grow p-6 pt-16 md:p-8 lg:p-10 md:ml-[280px] overflow-auto">
+        <main className="flex-grow p-6 pt-16 md:p-8 lg:p-10 md:ms-[280px] overflow-auto">
           <div className="max-w-4xl mx-auto">
             <Breadcrumbs />
             <div className="prose prose-invert max-w-none">{children}</div>

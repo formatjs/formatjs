@@ -4,6 +4,13 @@ import * as React from 'react'
 import {MDXProvider} from '@mdx-js/react'
 import {defineMessages, FormattedMessage, useIntl} from 'react-intl'
 import {usePageContext} from '../../../utils/page-context'
+import {useLocale} from '../../../utils/locale-context'
+import {
+  createMdxCache,
+  getLocalizedMdxKey,
+  resolveLocalizedMdxLoader,
+  type MdxModule,
+} from '../../../utils/mdx-loader'
 import Layout from '../../../components/Layout'
 import Admonition from '../../../components/Admonition'
 import {mdxComponents} from '../../../components/MDXComponents'
@@ -21,19 +28,65 @@ const messages = defineMessages({
   },
 })
 
-// Eagerly import all MDX files for static page generation.
-const modules = import.meta.glob<{default: React.ComponentType}>(
-  '../../../docs/**/*.mdx',
-  {eager: true}
+// Eagerly import English MDX files for static page generation and fallback.
+const englishModules = import.meta.glob<MdxModule>('../../../docs/**/*.mdx', {
+  eager: true,
+})
+
+// Lazily import translated MDX files so Vite code-splits each locale/doc chunk.
+const localizedLoaders = import.meta.glob<MdxModule>(
+  '../../../docs-i18n/**/*.mdx'
 )
+
+const localizedMdxCache = createMdxCache()
 
 function Page(): React.ReactNode {
   const intl = useIntl()
+  const {locale} = useLocale()
   const pageContext = usePageContext()
   const path = (pageContext.routeParams as {path?: string})?.path
 
+  const localizedKey = path ? getLocalizedMdxKey(locale, path) : null
+  const cachedComponent =
+    path && locale !== 'en' ? localizedMdxCache.get(locale, path) : undefined
+  const localizedLoader = path
+    ? resolveLocalizedMdxLoader(locale, path, localizedLoaders)
+    : undefined
+
+  const [loadedMdx, setLoadedMdx] = React.useState<{
+    key: string
+    Component: React.ComponentType
+  } | null>(null)
+
+  React.useEffect(() => {
+    if (!path || !localizedKey || !localizedLoader) {
+      return
+    }
+
+    if (localizedMdxCache.has(locale, path)) {
+      return
+    }
+
+    let cancelled = false
+
+    localizedLoader()
+      .then(mod => {
+        localizedMdxCache.set(locale, path, mod.default)
+        if (!cancelled) {
+          setLoadedMdx({key: localizedKey, Component: mod.default})
+        }
+      })
+      .catch(() => {
+        // Fall back to English content when localized MDX fails to load.
+      })
+
+    return () => {
+      cancelled = true
+    }
+  }, [locale, path, localizedKey, localizedLoader])
+
   const modulePath = `../../../docs/${path}.mdx`
-  const module = modules[modulePath]
+  const module = englishModules[modulePath]
 
   if (!module) {
     return (
@@ -59,7 +112,12 @@ function Page(): React.ReactNode {
     )
   }
 
-  const MDXContent = module.default
+  const LocalizedMDXContent =
+    cachedComponent ??
+    (loadedMdx && loadedMdx.key === localizedKey
+      ? loadedMdx.Component
+      : undefined)
+  const MDXContent = LocalizedMDXContent ?? module.default
   const recommendNativeHermes =
     path === 'polyfills' ||
     path?.startsWith('polyfills/intl-') ||
@@ -109,7 +167,7 @@ function Page(): React.ReactNode {
               </p>
             </Admonition>
           )}
-          <MDXContent />
+          {React.createElement(MDXContent)}
         </article>
       </MDXProvider>
     </Layout>

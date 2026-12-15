@@ -1,0 +1,75 @@
+Während Ihnen unsere [Installationsanleitung](/docs/getting-started/installation) beim Einstieg hilft, gibt Ihnen dieser Leitfaden einen Überblick darüber, wie Ihr täglicher Übersetzungs-Workflow aussehen kann.
+
+Es gibt 2 Arten von Übersetzungstools und -diensten:
+
+- Tools, die lokal auf Ihrem Computer laufen – genau wie Ihre IDE.
+- Cloudbasierte Übersetzungsdienste, bei denen Sie Ihre Übersetzungsdateien hochladen müssen. Diese erfordern eine Übersetzungs-Pipeline mit einem komplexen Workflow.
+
+Dieser Leitfaden vermittelt Ihnen eine Vorstellung davon, wie Sie mit beiden Arten von Tools arbeiten können.
+
+## Einfacher Anwendungs-Workflow mit einem lokalen Übersetzungstool
+
+```
+projectRoot
+|-- src
+|   |-- App.js
+|-- extracted
+|   |-- en.json
+|-- lang
+|   |-- fr.json
+|   |-- de.json
+|-- package.json
+|-- .eslintrc.js
+```
+
+Die extrahierten Übersetzungsdateien befinden sich im Ordner `extracted`, da sie eine andere interne Struktur haben (sie enthalten zum Beispiel zusätzliche Informationen wie Kommentare). Die während des Übersetzungsprozesses erzeugten Übersetzungsdateien werden im Ordner `lang` gespeichert.
+
+### Der Workflow
+
+Der Workflow sieht wie folgt aus:
+
+![Pipeline](/img/simple-workflow.svg)
+
+1. **Extraktion**: Dieser Schritt fasst alle `defaultMessage`-Einträge Ihrer Anwendung zusammen mit `description` in einer einzigen JSON-Datei zusammen, die bereit zur Übersetzung ist.
+2. **Bearbeitung**: Bearbeiten Sie die Übersetzungen und speichern Sie, wenn Sie fertig sind.
+3. Die Änderungen erscheinen sofort in Ihrem Build.
+
+## Komplexer Anwendungs-Workflow mit einem cloudbasierten Übersetzungsdienst
+
+### Projektstruktur
+
+Ein minimales i18n-freundliches Projekt kann die folgende Struktur haben:
+
+```
+projectRoot
+|-- src
+|   |-- App.js
+|-- lang
+|   |-- en-US.json
+|   |-- fr.json
+|-- package.json
+|-- .eslintrc.js
+```
+
+Dabei ist der Ordner `lang` der Speicherort für die zusammengefasste Textdatei Ihrer Anwendung. Eine Integration mit einem externen Übersetzungsanbieter kann die Datei `en-US.json` verarbeiten und entsprechend `fr.json` oder weitere Gebietsschema-Dateien erzeugen.
+
+### Pipeline
+
+Eine allgemeine Übersetzungs-Pipeline sieht ungefähr so aus:
+
+![Pipeline](/img/workflow.svg)
+
+1. **Extraktion**: Dieser Schritt fasst alle `defaultMessage`-Einträge Ihrer Anwendung zusammen mit `description` in einer einzigen JSON-Datei zusammen, die bereit zur Übersetzung ist.
+2. **Nachrichten hochladen**: Dieser Schritt lädt die JSON-Datei zu Ihrem Übersetzungsanbieter hoch.
+3. **Übersetzungen herunterladen**: Dieser Schritt fragt Ihren Übersetzungsanbieter entweder regelmäßig ab oder bindet sich über Hooks an Ihren Anbieter an, um die übersetzten Nachrichten für die von Ihnen konfigurierten Gebietsschemata herunterzuladen.
+4. **Commit**: Dieser Schritt überträgt die übersetzten Nachrichten zurück in die Codebasis.
+
+## Wo formatjs ins Spiel kommt
+
+Das Ziel dieses Projekts besteht nicht darin, eine Lösung für die gesamte Pipeline bereitzustellen, sondern die Developer Experience durch Tools und Best Practices zu verbessern, sodass Entwickler i18n von Anfang an mitdenken. Dazu gehören:
+
+1. Deklarieren von i18n-freundlichen Nachrichten
+2. Ein Linter, der solche Nachrichten durchsetzt
+3. Eine CLI für Extraktion und Kompilierung
+4. Polyfills für stabile i18n-Laufzeitumgebungen
+5. Ein Bundler-Plugin zum Kompilieren von TypeScript/JavaScript
