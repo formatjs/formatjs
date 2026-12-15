@@ -2,6 +2,9 @@
   "+1id0Ppr6s": {
     "defaultMessage": "Bibliotecas de i18n padrão da indústria para JavaScript. FormatJS oferece bibliotecas modulares para formatar números, datas e strings para React, Vue e JS puro. Baseado na sintaxe ICU Message e ECMA-402."
   },
+  "+8DnsaV84O": {
+    "defaultMessage": "Todas as 26 regras de lint do FormatJS com correção automática em um crate Rust independente e comando de CLI. Desenvolvido com OXC e compatível com configurações JSON do ESLint e oxlintrc — sem necessidade de runtime Node.js."
+  },
   "+VAVlak2Se": {
     "defaultMessage": "Intl.DateTimeFormat com fusos horários e calendários"
   },
@@ -269,6 +272,9 @@
   "Q4GbwbHy+o": {
     "defaultMessage": "{name}: {note}. {count, plural, one {# download nos últimos 30 dias em {registry}.} other {# downloads nos últimos 30 dias em {registry}.}}"
   },
+  "QREy98wMSb": {
+    "defaultMessage": "Linter"
+  },
   "QfaEZ17wPw": {
     "defaultMessage": "Pesquisar na documentação..."
   },
@@ -313,6 +319,9 @@
   },
   "UxPYAmAwog": {
     "defaultMessage": "Extração de mensagens"
+  },
+  "UxVOhsqg5g": {
+    "defaultMessage": "Guia do crate Rust"
   },
   "V1DgTwWWMw": {
     "defaultMessage": "Visão geral"
@@ -410,6 +419,9 @@
   "dMq9Sn1Yrf": {
     "defaultMessage": "FormatJS - Internacionalize seus aplicativos web no cliente e no servidor"
   },
+  "dVYKdToLA/": {
+    "defaultMessage": "Linter nativo em Rust e formatjs lint."
+  },
   "dcKazh+Vj1": {
     "defaultMessage": "Parser Apple Printf"
   },
@@ -424,6 +436,9 @@
   },
   "emyEb1zgd4": {
     "defaultMessage": "Em produção em"
+  },
+  "f0eDsMUo/9": {
+    "defaultMessage": "Guia do lint na CLI"
   },
   "g0idwbwQaI": {
     "defaultMessage": "Formata mensagens ICU: plurais, seleções, datas, números e texto rico"
@@ -487,6 +502,9 @@
   },
   "lkswp7JfPc": {
     "defaultMessage": "Temporal 1.0"
+  },
+  "lwl31lUffq": {
+    "defaultMessage": "Linter nativo em Rust"
   },
   "m+SDTVwYX2": {
     "defaultMessage": "{command} copiado. O <guideLink>guia de instalação</guideLink> continua a partir daí."

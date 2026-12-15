@@ -254,6 +254,11 @@ const navMessages = defineMessages({
     defaultMessage: 'ICU MessageFormat',
     description: 'Sidebar navigation item for the Rust ICU MessageFormat crate',
   },
+  itemRustLinter: {
+    id: 'QREy98wMSb',
+    defaultMessage: 'Linter',
+    description: 'Sidebar navigation item for the Rust Linter crate',
+  },
   itemRustJavaPrintfParser: {
     id: 'oP67yv0FjR',
     defaultMessage: 'Java Printf Parser',
@@ -662,6 +667,10 @@ export function getNavigationTree(intl: IntlShape): NavSection[] {
         {
           title: intl.formatMessage(navMessages.itemRustIcuMessageFormat),
           path: 'rust/icu-messageformat',
+        },
+        {
+          title: intl.formatMessage(navMessages.itemRustLinter),
+          path: 'rust/linter',
         },
         {
           title: intl.formatMessage(navMessages.itemRustJavaPrintfParser),

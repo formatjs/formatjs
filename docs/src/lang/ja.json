@@ -2,6 +2,9 @@
   "+1id0Ppr6s": {
     "defaultMessage": "JavaScript 向けの業界標準 i18n ライブラリ。FormatJS は React、Vue、バニラ JS 向けに数値・日付・文字列をフォーマットするモジュラーライブラリを提供します。ICU Message 構文と ECMA-402 に準拠しています。"
   },
+  "+8DnsaV84O": {
+    "defaultMessage": "FormatJS の全 26 件の lint ルールと自動修正を、単体の Rust クレートと CLI コマンドで提供します。OXC をベースに ESLint および oxlintrc の JSON 設定と互換性があり、Node.js ランタイムは不要です。"
+  },
   "+VAVlak2Se": {
     "defaultMessage": "タイムゾーンとカレンダーに対応した Intl.DateTimeFormat"
   },
@@ -269,6 +272,9 @@
   "Q4GbwbHy+o": {
     "defaultMessage": "{name}: {note}。{count, plural, other {{registry} で過去 30 日間に # 回ダウンロード。}}"
   },
+  "QREy98wMSb": {
+    "defaultMessage": "Linter"
+  },
   "QfaEZ17wPw": {
     "defaultMessage": "ドキュメントを検索..."
   },
@@ -313,6 +319,9 @@
   },
   "UxPYAmAwog": {
     "defaultMessage": "メッセージの抽出"
+  },
+  "UxVOhsqg5g": {
+    "defaultMessage": "Rust クレートガイド"
   },
   "V1DgTwWWMw": {
     "defaultMessage": "概要"
@@ -410,6 +419,9 @@
   "dMq9Sn1Yrf": {
     "defaultMessage": "FormatJS - クライアントとサーバーで Web アプリを国際化"
   },
+  "dVYKdToLA/": {
+    "defaultMessage": "ネイティブ Rust Linter と formatjs lint。"
+  },
   "dcKazh+Vj1": {
     "defaultMessage": "Apple Printf パーサー"
   },
@@ -424,6 +436,9 @@
   },
   "emyEb1zgd4": {
     "defaultMessage": "採用企業"
+  },
+  "f0eDsMUo/9": {
+    "defaultMessage": "CLI lint ガイド"
   },
   "g0idwbwQaI": {
     "defaultMessage": "複数形・選択・日付・数値・リッチテキストを含む ICU メッセージをフォーマット"
@@ -487,6 +502,9 @@
   },
   "lkswp7JfPc": {
     "defaultMessage": "Temporal 1.0"
+  },
+  "lwl31lUffq": {
+    "defaultMessage": "ネイティブ Rust Linter"
   },
   "m+SDTVwYX2": {
     "defaultMessage": "{command} をコピーしました。続きは<guideLink>インストールガイド</guideLink>をご覧ください。"

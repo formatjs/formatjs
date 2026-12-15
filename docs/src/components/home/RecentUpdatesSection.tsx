@@ -23,6 +23,32 @@ const messages = defineMessages({
     defaultMessage: 'New release',
     description: 'Badge label for a new release announcement',
   },
+  linterNavTitle: {
+    id: 'lwl31lUffq',
+    defaultMessage: 'Native Rust Linter',
+    description: 'Tab title for the native Rust linter update',
+  },
+  linterTitle: {
+    id: 'dVYKdToLA/',
+    defaultMessage: 'Native Rust Linter and formatjs lint.',
+    description: 'Headline for the native Rust linter release announcement',
+  },
+  linterDescription: {
+    id: '+8DnsaV84O',
+    defaultMessage:
+      'All 26 FormatJS lint rules with autofix in a standalone Rust crate and CLI command. Powered by OXC with ESLint and oxlintrc JSON config compatibility—no Node.js runtime required.',
+    description: 'Summary of the native Rust linter release',
+  },
+  cliLintGuideLink: {
+    id: 'f0eDsMUo/9',
+    defaultMessage: 'CLI lint guide',
+    description: 'Link to the formatjs lint CLI documentation',
+  },
+  rustLinterGuideLink: {
+    id: 'UxVOhsqg5g',
+    defaultMessage: 'Rust crate guide',
+    description: 'Link to the Rust formatjs_linter crate documentation',
+  },
   hermesNavTitle: {
     id: 'Wp//wURE1o',
     defaultMessage: 'Hermes Intl & Temporal SDK',
@@ -95,6 +121,19 @@ interface UpdateEntry {
 }
 
 const UPDATES: UpdateEntry[] = [
+  {
+    id: 'formatjs-linter',
+    badge: messages.newReleaseBadge,
+    dateTime: '2026-12-15',
+    date: new Date('2026-12-15T00:00:00Z'),
+    navTitle: messages.linterNavTitle,
+    title: messages.linterTitle,
+    description: messages.linterDescription,
+    links: [
+      {label: messages.cliLintGuideLink, href: '/docs/tooling/cli#linting'},
+      {label: messages.rustLinterGuideLink, href: '/docs/rust/linter'},
+    ],
+  },
   {
     id: 'hermes-intl',
     badge: messages.newReleaseBadge,

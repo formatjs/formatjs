@@ -2,6 +2,9 @@
   "+1id0Ppr6s": {
     "defaultMessage": "面向 JavaScript 的行业标准国际化（i18n）库。FormatJS 提供模块化库，支持在 React、Vue 和原生 JS 中格式化数字、日期和字符串，基于 ICU Message 语法与 ECMA-402 标准构建。"
   },
+  "+8DnsaV84O": {
+    "defaultMessage": "在独立的 Rust crate 和 CLI 命令中提供全部 26 条 FormatJS lint 规则与自动修复。基于 OXC 构建，兼容 ESLint 和 oxlintrc JSON 配置，无需 Node.js 运行时。"
+  },
   "+VAVlak2Se": {
     "defaultMessage": "支持时区与日历的 Intl.DateTimeFormat"
   },
@@ -269,6 +272,9 @@
   "Q4GbwbHy+o": {
     "defaultMessage": "{name}：{note}。{count, plural, other {过去 30 天在 {registry} 上下载 # 次。}}"
   },
+  "QREy98wMSb": {
+    "defaultMessage": "Linter"
+  },
   "QfaEZ17wPw": {
     "defaultMessage": "搜索文档..."
   },
@@ -313,6 +319,9 @@
   },
   "UxPYAmAwog": {
     "defaultMessage": "消息提取"
+  },
+  "UxVOhsqg5g": {
+    "defaultMessage": "Rust crate 指南"
   },
   "V1DgTwWWMw": {
     "defaultMessage": "概览"
@@ -410,6 +419,9 @@
   "dMq9Sn1Yrf": {
     "defaultMessage": "FormatJS - 在客户端与服务端实现 Web 应用国际化"
   },
+  "dVYKdToLA/": {
+    "defaultMessage": "原生 Rust Linter 与 formatjs lint。"
+  },
   "dcKazh+Vj1": {
     "defaultMessage": "Apple Printf 解析器"
   },
@@ -424,6 +436,9 @@
   },
   "emyEb1zgd4": {
     "defaultMessage": "已应用于生产环境"
+  },
+  "f0eDsMUo/9": {
+    "defaultMessage": "CLI lint 指南"
   },
   "g0idwbwQaI": {
     "defaultMessage": "格式化 ICU 消息：复数、选择、日期、数字与富文本"
@@ -487,6 +502,9 @@
   },
   "lkswp7JfPc": {
     "defaultMessage": "Temporal 1.0"
+  },
+  "lwl31lUffq": {
+    "defaultMessage": "原生 Rust Linter"
   },
   "m+SDTVwYX2": {
     "defaultMessage": "已复制 {command}。后续步骤请参阅<guideLink>安装指南</guideLink>。"

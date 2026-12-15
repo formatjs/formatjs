@@ -2,6 +2,9 @@
   "+1id0Ppr6s": {
     "defaultMessage": "JavaScript를 위한 업계 표준 i18n 라이브러리입니다. FormatJS는 React, Vue 및 바닐라 JS에서 숫자, 날짜, 문자열을 포맷할 수 있는 모듈형 라이브러리를 제공합니다. ICU Message 문법과 ECMA-402를 기반으로 구축되었습니다."
   },
+  "+8DnsaV84O": {
+    "defaultMessage": "자동 수정을 포함한 FormatJS의 26개 lint 규칙 전체를 독립형 Rust 크레이트와 CLI 명령으로 제공합니다. OXC 기반으로 ESLint 및 oxlintrc JSON 설정과 호환되며 Node.js 런타임이 필요하지 않습니다."
+  },
   "+VAVlak2Se": {
     "defaultMessage": "시간대와 달력을 지원하는 Intl.DateTimeFormat"
   },
@@ -269,6 +272,9 @@
   "Q4GbwbHy+o": {
     "defaultMessage": "{name}: {note}. {count, plural, other {{registry}에서 최근 30일간 #회 다운로드.}}"
   },
+  "QREy98wMSb": {
+    "defaultMessage": "Linter"
+  },
   "QfaEZ17wPw": {
     "defaultMessage": "문서 검색..."
   },
@@ -313,6 +319,9 @@
   },
   "UxPYAmAwog": {
     "defaultMessage": "메시지 추출"
+  },
+  "UxVOhsqg5g": {
+    "defaultMessage": "Rust 크레이트 가이드"
   },
   "V1DgTwWWMw": {
     "defaultMessage": "개요"
@@ -410,6 +419,9 @@
   "dMq9Sn1Yrf": {
     "defaultMessage": "FormatJS - 클라이언트와 서버에서 웹 앱 국제화"
   },
+  "dVYKdToLA/": {
+    "defaultMessage": "네이티브 Rust Linter 및 formatjs lint."
+  },
   "dcKazh+Vj1": {
     "defaultMessage": "Apple Printf 파서"
   },
@@ -424,6 +436,9 @@
   },
   "emyEb1zgd4": {
     "defaultMessage": "프로덕션 도입 기업"
+  },
+  "f0eDsMUo/9": {
+    "defaultMessage": "CLI lint 가이드"
   },
   "g0idwbwQaI": {
     "defaultMessage": "복수형, 선택, 날짜, 숫자, 리치 텍스트 등 ICU 메시지 포맷팅"
@@ -487,6 +502,9 @@
   },
   "lkswp7JfPc": {
     "defaultMessage": "Temporal 1.0"
+  },
+  "lwl31lUffq": {
+    "defaultMessage": "네이티브 Rust Linter"
   },
   "m+SDTVwYX2": {
     "defaultMessage": "{command} 복사 완료. 다음 단계는 <guideLink>설치 가이드</guideLink>를 참고하세요."

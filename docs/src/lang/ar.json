@@ -2,6 +2,9 @@
   "+1id0Ppr6s": {
     "defaultMessage": "مكتبات التدويل (i18n) المعيارية لـ JavaScript. توفر FormatJS مكتبات معيارية لتنسيق الأرقام والتواريخ والنصوص لـ React وVue وJavaScript الخالصة، مبنية على صيغة رسائل ICU ومعيار ECMA-402."
   },
+  "+8DnsaV84O": {
+    "defaultMessage": "جميع قواعد فحص FormatJS البالغ عددها 26 قاعدة مع الإصلاح التلقائي في حزمة Rust مستقلة وأمر CLI. مبنية على OXC ومتوافقة مع ملفات إعداد JSON الخاصة بـ ESLint وoxlintrc، دون الحاجة إلى بيئة تشغيل Node.js."
+  },
   "+VAVlak2Se": {
     "defaultMessage": "Intl.DateTimeFormat مع دعم المناطق الزمنية والتقاويم"
   },
@@ -269,6 +272,9 @@
   "Q4GbwbHy+o": {
     "defaultMessage": "{name}: {note}. {count, plural, zero {لا توجد تنزيلات خلال آخر 30 يومًا على {registry}.} one {تنزيل واحد خلال آخر 30 يومًا على {registry}.} two {تنزيلان خلال آخر 30 يومًا على {registry}.} few {# تنزيلات خلال آخر 30 يومًا على {registry}.} many {# تنزيلًا خلال آخر 30 يومًا على {registry}.} other {# تنزيل خلال آخر 30 يومًا على {registry}.}}"
   },
+  "QREy98wMSb": {
+    "defaultMessage": "Linter"
+  },
   "QfaEZ17wPw": {
     "defaultMessage": "ابحث في التوثيق..."
   },
@@ -313,6 +319,9 @@
   },
   "UxPYAmAwog": {
     "defaultMessage": "استخراج الرسائل"
+  },
+  "UxVOhsqg5g": {
+    "defaultMessage": "دليل حزمة Rust"
   },
   "V1DgTwWWMw": {
     "defaultMessage": "نظرة عامة"
@@ -410,6 +419,9 @@
   "dMq9Sn1Yrf": {
     "defaultMessage": "FormatJS - دوِّل تطبيقات الويب على العميل والخادم"
   },
+  "dVYKdToLA/": {
+    "defaultMessage": "أداة فحص Rust الأصلية وأمر formatjs lint."
+  },
   "dcKazh+Vj1": {
     "defaultMessage": "محلّل Apple Printf"
   },
@@ -424,6 +436,9 @@
   },
   "emyEb1zgd4": {
     "defaultMessage": "مستخدمة في بيئات الإنتاج لدى"
+  },
+  "f0eDsMUo/9": {
+    "defaultMessage": "دليل CLI lint"
   },
   "g0idwbwQaI": {
     "defaultMessage": "تنسيق رسائل ICU: الجمع والاختيار والتواريخ والأرقام والنصوص المنسّقة"
@@ -487,6 +502,9 @@
   },
   "lkswp7JfPc": {
     "defaultMessage": "Temporal 1.0"
+  },
+  "lwl31lUffq": {
+    "defaultMessage": "أداة فحص Rust الأصلية"
   },
   "m+SDTVwYX2": {
     "defaultMessage": "تم نسخ {command}. يوضّح <guideLink>دليل التثبيت</guideLink> الخطوات التالية."
