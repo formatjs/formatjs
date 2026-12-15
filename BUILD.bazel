@@ -293,6 +293,12 @@ copy_to_bin(
     visibility = ["//visibility:public"],
 )
 
+copy_to_bin(
+    name = "oxlintrc",
+    srcs = [".oxlintrc.json"],
+    visibility = ["//visibility:public"],
+)
+
 oxfmt.oxfmt_binary(
     name = "oxfmt",
     data = [

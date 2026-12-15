@@ -1,0 +1,695 @@
+{
+  "+1id0Ppr6s": {
+    "defaultMessage": "JavaScript 向けの業界標準 i18n ライブラリ。FormatJS は React、Vue、バニラ JS 向けに数値・日付・文字列をフォーマットするモジュラーライブラリを提供します。ICU Message 構文と ECMA-402 に準拠しています。"
+  },
+  "+VAVlak2Se": {
+    "defaultMessage": "タイムゾーンとカレンダーに対応した Intl.DateTimeFormat"
+  },
+  "+cyeiotD//": {
+    "defaultMessage": "質問・バグ報告・提案"
+  },
+  "/KWgD7HqBn": {
+    "defaultMessage": "応用的な使い方"
+  },
+  "/bmVRssr2Y": {
+    "defaultMessage": "Hermes をお使いですか？ネイティブ Intl & Temporal を推奨します"
+  },
+  "/mfV3aCdC+": {
+    "defaultMessage": "{group} ガイドを読む"
+  },
+  "/rD3IM2FZf": {
+    "defaultMessage": "まず、レンダリングする場所でメッセージを宣言します。"
+  },
+  "/ymrHt4Id+": {
+    "defaultMessage": "Hermes 向けの Rust 製 Intl API 12種と Temporal。ビルド済みライブラリとロケールデータを同梱し、Rust ツールチェーンは不要です。React Native 0.76+ New Architecture の自動リンクや直接の CMake 統合に対応しています。"
+  },
+  "0vCAoR371T": {
+    "defaultMessage": "FormatJS - Web アプリを国際化"
+  },
+  "0vKXDvUo20": {
+    "defaultMessage": "FormatJS は、ICU MessageFormat、Unicode CLDR、ECMA-402 Intl API に基づく JavaScript 国際化ライブラリ群です。"
+  },
+  "1Zy7OXQvIU": {
+    "defaultMessage": "ember-intl"
+  },
+  "1jJoWjvEuZ": {
+    "defaultMessage": "{count, plural, other {# パッケージ}}"
+  },
+  "1rTZv/82Yp": {
+    "defaultMessage": "Rust"
+  },
+  "2FSldaEK12": {
+    "defaultMessage": "CLDR ではアラビア語に 6 つ、英語に 2 つ、日本語に 1 つの複数形カテゴリが定義されています。FormatJS は <code>Intl.PluralRules</code> で分岐を選択するため、どの翻訳でもその言語の文法どおりに数を表現できます。"
+  },
+  "2FdATtgx16": {
+    "defaultMessage": "はじめに"
+  },
+  "2Jx00wHRKl": {
+    "defaultMessage": "ECMA-402 仕様に準拠したロケールネゴシエーション"
+  },
+  "2r+58nmX+K": {
+    "defaultMessage": "メッセージ構文・プレースホルダー・ID の Lint ルール"
+  },
+  "39DJVreNBT": {
+    "defaultMessage": "グローバルに展開、"
+  },
+  "3aTEijSN+W": {
+    "defaultMessage": "メッセージの配信"
+  },
+  "3z0IcyvoOs": {
+    "defaultMessage": "{count, plural, other {過去 30 日間のダウンロード数: # 回（{dateRange}）}}"
+  },
+  "4mc9PnSr3X": {
+    "defaultMessage": "Intl.DisplayNames"
+  },
+  "57G78TvKSO": {
+    "defaultMessage": "書記素・単語・文を分割する Intl.Segmenter"
+  },
+  "5BGJ9vNB93": {
+    "defaultMessage": "react-intl"
+  },
+  "5o3D+azZPZ": {
+    "defaultMessage": "ホーム"
+  },
+  "5u+nAkz6C6": {
+    "defaultMessage": "最新アップデート"
+  },
+  "61B0OTZ2rN": {
+    "defaultMessage": "アラビア語の複数形カテゴリ"
+  },
+  "64B47ZEOzU": {
+    "defaultMessage": "Vue Intl"
+  },
+  "6q7vYn2G2r": {
+    "defaultMessage": "ツール"
+  },
+  "71KMYJy/NN": {
+    "defaultMessage": "まずはここから"
+  },
+  "74aY0Df+aQ": {
+    "defaultMessage": "ツール"
+  },
+  "7O2pVwdtRt": {
+    "defaultMessage": "Intl.Locale"
+  },
+  "7ojUgVi2Dy": {
+    "defaultMessage": "概要"
+  },
+  "7tM7LlK7FT": {
+    "defaultMessage": "ポリフィル"
+  },
+  "7tmqg2Hvql": {
+    "defaultMessage": "ドキュメントを検索"
+  },
+  "82Ck7Tx42w": {
+    "defaultMessage": "コピー"
+  },
+  "9RFAn6G6te": {
+    "defaultMessage": "ICU メッセージ形式を入力..."
+  },
+  "AOZfiFbfFQ": {
+    "defaultMessage": "TypeScript ガイド"
+  },
+  "AXUfexJfF7": {
+    "defaultMessage": "情報"
+  },
+  "B8NYO3gaCU": {
+    "defaultMessage": "オフ"
+  },
+  "BVzyOdggkz": {
+    "defaultMessage": "FormatJS ホーム"
+  },
+  "BxSacat8AA": {
+    "defaultMessage": "TypeScript トランスフォーマー"
+  },
+  "C4e1/VIu/g": {
+    "defaultMessage": "概要"
+  },
+  "Cf9FQJGB2u": {
+    "defaultMessage": "Intl ランタイム"
+  },
+  "CiYWmAGQFU": {
+    "defaultMessage": "Intl.PluralRules"
+  },
+  "Csctyv+TB+": {
+    "defaultMessage": "ICU4X 上での ICU MessageFormat フォーマット処理"
+  },
+  "DCQDg1TrHi": {
+    "defaultMessage": "ターミナル"
+  },
+  "FYvwDlvGJ6": {
+    "defaultMessage": "新リリース"
+  },
+  "G3+3FmQOSX": {
+    "defaultMessage": "ドキュメントを読む"
+  },
+  "G4zIu7VTEL": {
+    "defaultMessage": "ガイド"
+  },
+  "GL55B+8dk4": {
+    "defaultMessage": "その他"
+  },
+  "H2oc4mPuRO": {
+    "defaultMessage": "Bazel"
+  },
+  "HEIYip4Tha": {
+    "defaultMessage": "アップグレードガイド 3.x"
+  },
+  "HNVLbGWI4h": {
+    "defaultMessage": "ダウンロード数 · 過去 30 日間（{dateRange}）"
+  },
+  "HT7uP24rzi": {
+    "defaultMessage": "{count, plural, =0 {0 言語に対応} other {# 言語に対応}}"
+  },
+  "HTTf04NTbN": {
+    "defaultMessage": "パンくずリスト"
+  },
+  "HU5dulEwx+": {
+    "defaultMessage": "Hermes Intl SDK"
+  },
+  "Hf029e5SVI": {
+    "defaultMessage": "Vite、webpack、Rollup、esbuild、Rspack、Rsbuild に対応する統合プラグイン"
+  },
+  "I2d1uuyFuu": {
+    "defaultMessage": "Intl.DurationFormat"
+  },
+  "I8O9rrF1/9": {
+    "defaultMessage": "Rust & Python"
+  },
+  "IOpn696/1L": {
+    "defaultMessage": "API"
+  },
+  "IhWYuZdvi7": {
+    "defaultMessage": "開発ガイド"
+  },
+  "JQb3/3PNdE": {
+    "defaultMessage": "リファレンス"
+  },
+  "JxgGu/oQBB": {
+    "defaultMessage": "Intl.RelativeTimeFormat"
+  },
+  "K8P1ILncfy": {
+    "defaultMessage": "コンポーネントからカタログまで"
+  },
+  "KbXWc3O7ec": {
+    "defaultMessage": "注意"
+  },
+  "LQmqLH+S2W": {
+    "defaultMessage": "Rust ランタイム向け Python バインディング"
+  },
+  "Lxsw1Lfq6t": {
+    "defaultMessage": "i18next からの移行"
+  },
+  "MUb9sipma8": {
+    "defaultMessage": "単位・短縮表記・通貨に対応した Intl.NumberFormat"
+  },
+  "Mhwecd0jsS": {
+    "defaultMessage": "ID 注入とメッセージの事前パースを行う TypeScript トランスフォーマー"
+  },
+  "MlOgZFkWyG": {
+    "defaultMessage": "Intl.NumberFormat"
+  },
+  "Moh3tVccCL": {
+    "defaultMessage": "JavaScript 向けの業界標準 i18n ライブラリ。ICU Message 構文に準拠。"
+  },
+  "MsEVwJci+p": {
+    "defaultMessage": "アラビア語では {count, number} は {category}"
+  },
+  "MwZKONH0I2": {
+    "defaultMessage": "ライブラリグループ"
+  },
+  "MxDKiw/xrB": {
+    "defaultMessage": "ローカリゼーションレビュー"
+  },
+  "MxSAomLpIV": {
+    "defaultMessage": "パッケージ"
+  },
+  "N6YYnE7Og1": {
+    "defaultMessage": "インストール"
+  },
+  "N7Oit5Yd/8": {
+    "defaultMessage": "React Native + Hermes"
+  },
+  "NIioDTZ7Qj": {
+    "defaultMessage": "基本概念"
+  },
+  "NO/DCc2qi8": {
+    "defaultMessage": "メッセージカタログの抽出・コンパイル・検証"
+  },
+  "NfCsGVaGIp": {
+    "defaultMessage": "Temporal 1.0、TypeScript と Rust で登場。"
+  },
+  "O682jgTP5/": {
+    "defaultMessage": "アップグレードガイド 7.x"
+  },
+  "OKbkKGww9M": {
+    "defaultMessage": "ICU 構文"
+  },
+  "OjWGuSP7HM": {
+    "defaultMessage": "Python"
+  },
+  "Oycxe4DOIk": {
+    "defaultMessage": "コピーしました"
+  },
+  "P4Gd18r+ph": {
+    "defaultMessage": "2014 年からオープンソースで公開され、<ecma>ECMA-402</ecma> の策定にも携わるメンバーによってメンテナンスされています。"
+  },
+  "PG2LJUE1ya": {
+    "defaultMessage": "アップグレードガイド 12.x"
+  },
+  "PNeC8dMU1l": {
+    "defaultMessage": "CLI"
+  },
+  "PxGlkpFbr9": {
+    "defaultMessage": "<link>ネイティブ Intl & Temporal を始める</link>。ネイティブ統合にはアプリの再ビルドが必要です。ネイティブコードを追加できない場合は TypeScript ポリフィルをご利用ください。"
+  },
+  "Q0/8tfIX4t": {
+    "defaultMessage": "ICU の数値・日付スケルトンをパース"
+  },
+  "Q4GbwbHy+o": {
+    "defaultMessage": "{name}: {note}。{count, plural, other {{registry} で過去 30 日間に # 回ダウンロード。}}"
+  },
+  "QfaEZ17wPw": {
+    "defaultMessage": "ドキュメントを検索..."
+  },
+  "Qrqu2j+pdC": {
+    "defaultMessage": "ドキュメントを読む"
+  },
+  "QuGhudq7L/": {
+    "defaultMessage": "ロケール: ar"
+  },
+  "RNdchk3xwd": {
+    "defaultMessage": "{count, plural, =0 {新着メッセージなし} other {新着メッセージ # 件}}"
+  },
+  "RzIfYn9hRJ": {
+    "defaultMessage": "カウントを減らす"
+  },
+  "SERABOsTT7": {
+    "defaultMessage": "危険"
+  },
+  "SNVYgXWC/K": {
+    "defaultMessage": "API"
+  },
+  "ScmBp/+5St": {
+    "defaultMessage": "ドキュメントが見つかりません"
+  },
+  "T6JoYJrcAU": {
+    "defaultMessage": "ICU メッセージエディター"
+  },
+  "Tf3XuQqLA2": {
+    "defaultMessage": "メッセージを表示"
+  },
+  "U2qtCIIij6": {
+    "defaultMessage": "その他の API"
+  },
+  "UA/kWs6FzC": {
+    "defaultMessage": "CLDR データに基づく Intl.PluralRules"
+  },
+  "Ub///qtWtA": {
+    "defaultMessage": "BSD-3-Clause."
+  },
+  "Utjwh6denW": {
+    "defaultMessage": "Lingui からの移行"
+  },
+  "UxPYAmAwog": {
+    "defaultMessage": "メッセージの抽出"
+  },
+  "V1DgTwWWMw": {
+    "defaultMessage": "概要"
+  },
+  "V9uPvKBU4W": {
+    "defaultMessage": "GitHub Discussions"
+  },
+  "VDdO91gqv+": {
+    "defaultMessage": "Temporal"
+  },
+  "VI2mF1b8z1": {
+    "defaultMessage": "カウント"
+  },
+  "VLdaj9+eyh": {
+    "defaultMessage": "{title} | FormatJS"
+  },
+  "VUCpnumqx4": {
+    "defaultMessage": "次のパスにドキュメントが見つかりませんでした: {path}"
+  },
+  "VkiwsVioJ2": {
+    "defaultMessage": "ICU MessageFormat"
+  },
+  "VupiCyju/9": {
+    "defaultMessage": "Hermes Intl ガイド"
+  },
+  "W52WSGxZxo": {
+    "defaultMessage": "@formatjs/svelte-intl"
+  },
+  "W6oMy/yVkK": {
+    "defaultMessage": "ロケール"
+  },
+  "WLXc9rLa2N": {
+    "defaultMessage": "Intl.DurationFormat"
+  },
+  "WOQEo5KfR0": {
+    "defaultMessage": "Hermes アプリでは、TypeScript ポリフィルよりも Rust 製の Hermes SDK（{intlPkg} および {temporalPkg}）をおすすめします。ロケール・カレンダー・タイムゾーンデータが SDK に組み込まれており、アプリの JavaScript 実行前に 12 種類の Intl API と {temporal} をインストールします。"
+  },
+  "WijCNlawhp": {
+    "defaultMessage": "{command} をクリップボードにコピーします。続きは<guideLink>インストールガイド</guideLink>をご覧ください。"
+  },
+  "WmyDTuOmme": {
+    "defaultMessage": "スタックを選ぼう。"
+  },
+  "Wp//wURE1o": {
+    "defaultMessage": "Hermes Intl & Temporal SDK"
+  },
+  "XEeNFM/saH": {
+    "defaultMessage": "厳密に型付けされた Rust AST としてのパーサー"
+  },
+  "XFMU+SUtXB": {
+    "defaultMessage": "FormatJS について"
+  },
+  "XOGqRdtRz7": {
+    "defaultMessage": "概要"
+  },
+  "XUFcGC51gp": {
+    "defaultMessage": "Intl.Collator"
+  },
+  "XYmyejl3ja": {
+    "defaultMessage": "React Intl でのテスト"
+  },
+  "XaN4nk7YLn": {
+    "defaultMessage": "Intl.GetCanonicalLocales"
+  },
+  "YsRvd0rdmJ": {
+    "defaultMessage": "ナビゲーションメニュー"
+  },
+  "Z4BKTuHaBm": {
+    "defaultMessage": "ICU MessageFormat パーサー"
+  },
+  "ZBA4Et51Rj": {
+    "defaultMessage": "Intl.DateTimeFormat"
+  },
+  "ZBJ+NUHPh1": {
+    "defaultMessage": "国際化の基本原則"
+  },
+  "b8PDU6DftY": {
+    "defaultMessage": "ライブラリの配布"
+  },
+  "bNp3f4bx8i": {
+    "defaultMessage": "インストールガイド"
+  },
+  "bh1eP2XCgb": {
+    "defaultMessage": "ドキュメント"
+  },
+  "c+NDw0ndNg": {
+    "defaultMessage": "ドキュメントメニュー"
+  },
+  "d2ctUC9Flu": {
+    "defaultMessage": "ICU MessageFormat パーサー"
+  },
+  "dGPrN9PT+t": {
+    "defaultMessage": "コア"
+  },
+  "dMq9Sn1Yrf": {
+    "defaultMessage": "FormatJS - クライアントとサーバーで Web アプリを国際化"
+  },
+  "dcKazh+Vj1": {
+    "defaultMessage": "Apple Printf パーサー"
+  },
+  "diELPKJL/m": {
+    "defaultMessage": "{count, plural, other {新着メッセージ # 件}}"
+  },
+  "e21j1doPTA": {
+    "defaultMessage": "言語を変更"
+  },
+  "ejnl7RH6Sb": {
+    "defaultMessage": "閉じる"
+  },
+  "emyEb1zgd4": {
+    "defaultMessage": "採用企業"
+  },
+  "g0idwbwQaI": {
+    "defaultMessage": "複数形・選択・日付・数値・リッチテキストを含む ICU メッセージをフォーマット"
+  },
+  "g6YBO+THox": {
+    "defaultMessage": "アップグレードガイド 8.x"
+  },
+  "gAko+U+7CM": {
+    "defaultMessage": "<code>formatjs extract</code> がソースを読み取り、翻訳ツールで開けるカタログを出力します。CLI は macOS、Linux、Windows 向けのネイティブバイナリを提供しています。"
+  },
+  "geBXL33QDe": {
+    "defaultMessage": "ドキュメント"
+  },
+  "geMrTqBtuv": {
+    "defaultMessage": "Vue & Svelte"
+  },
+  "gjkaxGy2Qt": {
+    "defaultMessage": "Rust ガイド"
+  },
+  "h4C76ZAbCn": {
+    "defaultMessage": "ICU MessageFormat を型付き AST にパース"
+  },
+  "hMXpyZEnKt": {
+    "defaultMessage": "ESLint プラグイン"
+  },
+  "hwnOcCdPpA": {
+    "defaultMessage": "React Intl"
+  },
+  "i7KmfFxPdh": {
+    "defaultMessage": "結果"
+  },
+  "ieQYLrRNpw": {
+    "defaultMessage": "翻訳"
+  },
+  "j5hWJBlZrp": {
+    "defaultMessage": "Intl MessageFormat"
+  },
+  "jC423brGNL": {
+    "defaultMessage": "ICU Skeleton パーサー"
+  },
+  "jJv587r7Qh": {
+    "defaultMessage": "Temporal"
+  },
+  "kGUc43Q+lP": {
+    "defaultMessage": "次に、1 コマンドで抽出します。"
+  },
+  "koyoQuTFA6": {
+    "defaultMessage": "アップグレードガイド 6.x"
+  },
+  "lFzNc3jPNI": {
+    "defaultMessage": "ライブラリ"
+  },
+  "lZ8BgafTMM": {
+    "defaultMessage": "ヒント"
+  },
+  "lfSSDLtWQ6": {
+    "defaultMessage": "コンポーネント"
+  },
+  "lh05MVwdck": {
+    "defaultMessage": "アップグレードガイド 5.x"
+  },
+  "lkswp7JfPc": {
+    "defaultMessage": "Temporal 1.0"
+  },
+  "m+SDTVwYX2": {
+    "defaultMessage": "{command} をコピーしました。続きは<guideLink>インストールガイド</guideLink>をご覧ください。"
+  },
+  "m59gDRZ5A3": {
+    "defaultMessage": "ネイティブ Hermes Intl & Temporal SDK。"
+  },
+  "mBnC4dhMl0": {
+    "defaultMessage": "JSON 形式の値"
+  },
+  "mIcIr3/wCP": {
+    "defaultMessage": "レンダリング結果（ロケール: fr）"
+  },
+  "mNWW3CHD98": {
+    "defaultMessage": "Intl.supportedValuesOf"
+  },
+  "nBWMCcOg7O": {
+    "defaultMessage": "ポリフィル"
+  },
+  "o3EPtK/Vdc": {
+    "defaultMessage": "ICU メッセージ構文"
+  },
+  "o56vcgtT7Y": {
+    "defaultMessage": "<code>formatjs compile --ast</code> がすべての翻訳を事前パースするため、ブラウザーはパーサーを読み込まずにメッセージをフォーマットできます。"
+  },
+  "oP67yv0FjR": {
+    "defaultMessage": "Java Printf パーサー"
+  },
+  "ojkr3tMoCA": {
+    "defaultMessage": "Intl.LocaleMatcher"
+  },
+  "ouP4tydKd1": {
+    "defaultMessage": "React"
+  },
+  "pKyPhdcaKt": {
+    "defaultMessage": "ICU メッセージ"
+  },
+  "pLY3iTNsY1": {
+    "defaultMessage": "Rust バックエンド向けのカタログ・ロケールネゴシエーション・キャッシング"
+  },
+  "pP5vOpsmdr": {
+    "defaultMessage": "オン"
+  },
+  "pXRUBVxWhS": {
+    "defaultMessage": "注記"
+  },
+  "pdtlx2zPAH": {
+    "defaultMessage": "ドキュメント"
+  },
+  "pgZPFBy8N/": {
+    "defaultMessage": "最後に、コンパイルして各ロケールを配信します。"
+  },
+  "pl/ZdDmQ73": {
+    "defaultMessage": "アップグレードガイド 4.x"
+  },
+  "potyRtKqTO": {
+    "defaultMessage": "Vue 向け FormatJS バインディング"
+  },
+  "pqIVlA9kk5": {
+    "defaultMessage": "{count, plural, other {過去 30 日間のダウンロード数: # 回}}"
+  },
+  "q+O8tqQM+e": {
+    "defaultMessage": "警告"
+  },
+  "qSgqPNK3Pm": {
+    "defaultMessage": "Intl.Segmenter"
+  },
+  "qT4mC8REQ7": {
+    "defaultMessage": "メッセージの宣言"
+  },
+  "qT9qc8njW/": {
+    "defaultMessage": "入力してドキュメントを検索"
+  },
+  "qjYEr9Ldog": {
+    "defaultMessage": "react-intl の基盤となるフレームワーク非依存のコア"
+  },
+  "qxRzmHYKWs": {
+    "defaultMessage": "最適なライブラリがそろっています。"
+  },
+  "r8oxbeTL42": {
+    "defaultMessage": "ICU メッセージ形式にエラーがあります"
+  },
+  "riJ7s13Aax": {
+    "defaultMessage": "ロケール"
+  },
+  "roX6ygTsis": {
+    "defaultMessage": "Intl.ListFormat"
+  },
+  "rxSpdm5HtF": {
+    "defaultMessage": "スキル"
+  },
+  "rzneZLgrYh": {
+    "defaultMessage": "最新アップデート"
+  },
+  "svLSsnjJX6": {
+    "defaultMessage": "Babel プラグイン"
+  },
+  "svS/B2nBT8": {
+    "defaultMessage": "ガイド"
+  },
+  "t3HQHl47Nh": {
+    "defaultMessage": "CLI"
+  },
+  "t4eIkEqBb3": {
+    "defaultMessage": "SWC プラグイン"
+  },
+  "tDnaMBFLsi": {
+    "defaultMessage": "GitHub"
+  },
+  "tEc6K4PglE": {
+    "defaultMessage": "アップグレードガイド 10.x"
+  },
+  "tUKwriZdYQ": {
+    "defaultMessage": "Intl.Locale"
+  },
+  "tcYdEA5v4m": {
+    "defaultMessage": "自動 ID 付きラッパーコンポーネント"
+  },
+  "uWdVGxZMVq": {
+    "defaultMessage": "FormatJS - クライアントとサーバーで Web アプリを国際化"
+  },
+  "umWCQynj3J": {
+    "defaultMessage": "日付、時刻、カレンダー、タイムゾーンを扱えます。Web や Hermes では TypeScript ポリフィルを、ネイティブアプリでは Rust コアを利用可能。Test262 と独立した ICU オラクルで検証済みです。"
+  },
+  "vDJsf1O3CP": {
+    "defaultMessage": "カウントを増やす"
+  },
+  "vHdediTkDC": {
+    "defaultMessage": "アップグレードガイド 2.x"
+  },
+  "vXi674WK+E": {
+    "defaultMessage": "React および React Native 向けコンポーネントとフック"
+  },
+  "vcU+hY7bv0": {
+    "defaultMessage": "<code>defineMessages</code> は英語のデフォルト文言、翻訳者向けの注釈、安定した ID を、それを使うコンポーネントのすぐそばに保持します。"
+  },
+  "vp/dk0ke5d": {
+    "defaultMessage": "概要"
+  },
+  "wJy1f9zv+p": {
+    "defaultMessage": "お使いのブラウザーのフォーマット"
+  },
+  "wn7r/htw0k": {
+    "defaultMessage": "React Native ガイド"
+  },
+  "wtw1m129yJ": {
+    "defaultMessage": "カウント"
+  },
+  "xAmkHm8FWb": {
+    "defaultMessage": "@formatjs/intl"
+  },
+  "xIE4lpGMZm": {
+    "defaultMessage": "「{query}」に一致する結果は見つかりませんでした"
+  },
+  "xYwAX41geT": {
+    "defaultMessage": "Svelte 向け FormatJS バインディング"
+  },
+  "xdpisgFzKW": {
+    "defaultMessage": "ポリフィル"
+  },
+  "xiWpY1q8QT": {
+    "defaultMessage": "Next.js App Router + RSC"
+  },
+  "xr9kJ2olHj": {
+    "defaultMessage": "ICU メッセージ構文"
+  },
+  "yBN2TTt0Nc": {
+    "defaultMessage": "ベストプラクティス"
+  },
+  "yDBBPTHoOq": {
+    "defaultMessage": "サンプル"
+  },
+  "yFc96JpQmV": {
+    "defaultMessage": "アプリケーションワークフロー"
+  },
+  "yOOKpAeAFI": {
+    "defaultMessage": "メインナビゲーション"
+  },
+  "yUZz++MMsc": {
+    "defaultMessage": "ランタイム要件"
+  },
+  "yXR+VPQk1m": {
+    "defaultMessage": "Babel 向けの同等のコンパイルステップ"
+  },
+  "yqLo4FzdEb": {
+    "defaultMessage": "Unplugin"
+  },
+  "zFAVbgfup7": {
+    "defaultMessage": "Rust"
+  },
+  "zLBgDJ9RC0": {
+    "defaultMessage": "アップデート"
+  },
+  "zMKvBzmXPs": {
+    "defaultMessage": "パフォーマンスチューニング"
+  },
+  "zZyh/6YrZP": {
+    "defaultMessage": "インストール"
+  },
+  "zcHh0nKNry": {
+    "defaultMessage": "バンドラープラグイン"
+  },
+  "zoHyzHMEbN": {
+    "defaultMessage": "閉じる"
+  }
+}

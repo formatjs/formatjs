@@ -1,7 +1,23 @@
 import * as React from 'react'
 import {useEffect, useState} from 'react'
+import {defineMessages, FormattedMessage, useIntl} from 'react-intl'
 import {Input} from './ui/input'
 import IntlMessageFormat from 'intl-messageformat'
+
+const JSON_OBJECT_PLACEHOLDER = '{}'
+
+const messages = defineMessages({
+  icuMessageLabel: {
+    id: 'pKyPhdcaKt',
+    defaultMessage: 'ICU Message',
+    description: 'Label for the ICU message format input textarea',
+  },
+  icuMessagePlaceholder: {
+    id: '9RFAn6G6te',
+    defaultMessage: 'Enter ICU message format...',
+    description: 'Placeholder for the ICU message format input textarea',
+  },
+})
 
 export interface IcuEditorProps {
   defaultMessage?: string
@@ -12,6 +28,7 @@ export function IcuEditor({
   defaultMessage,
   defaultValues,
 }: IcuEditorProps): React.ReactNode {
+  const intl = useIntl()
   const [message, setMessage] = useState<string>(defaultMessage || '')
   const [values, setValues] = useState<string>(defaultValues || '{}')
   const [error, setError] = useState<string>('')
@@ -54,7 +71,11 @@ export function IcuEditor({
           />
         </svg>
         <h3 className="text-lg font-semibold text-purple-300">
-          ICU Message Editor
+          <FormattedMessage
+            id="T6JoYJrcAU"
+            defaultMessage="ICU Message Editor"
+            description="Heading for the interactive ICU message editor"
+          />
         </h3>
       </div>
       <form className="flex flex-col gap-4">
@@ -63,15 +84,15 @@ export function IcuEditor({
             htmlFor="icu-message-input"
             className="block text-sm font-semibold mb-2 text-purple-300"
           >
-            ICU Message
+            <FormattedMessage {...messages.icuMessageLabel} />
           </label>
           <textarea
             id="icu-message-input"
-            aria-label="ICU Message"
+            aria-label={intl.formatMessage(messages.icuMessageLabel)}
             className="flex w-full rounded-md border border-purple-500/30 bg-gray-950/50 px-4 py-3 text-base shadow-sm placeholder:text-gray-500 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-purple-500 focus-visible:border-purple-500 disabled:cursor-not-allowed disabled:opacity-50 md:text-sm min-h-[80px] text-gray-200 font-mono transition-all"
             value={message}
             onChange={e => setMessage(e.target.value)}
-            placeholder="Enter ICU message format..."
+            placeholder={intl.formatMessage(messages.icuMessagePlaceholder)}
             rows={3}
           />
         </div>
@@ -81,13 +102,17 @@ export function IcuEditor({
             htmlFor="values-input"
             className="block text-sm font-semibold mb-2 text-purple-300"
           >
-            Values as JSON
+            <FormattedMessage
+              id="mBnC4dhMl0"
+              defaultMessage="Values as JSON"
+              description="Label for the JSON values input in the ICU message editor"
+            />
           </label>
           <Input
             id="values-input"
             value={values}
             onChange={e => setValues(e.target.value)}
-            placeholder="{}"
+            placeholder={JSON_OBJECT_PLACEHOLDER}
             className="border-purple-500/30 bg-gray-950/50 text-gray-200 font-mono focus-visible:ring-2 focus-visible:ring-purple-500 focus-visible:border-purple-500 transition-all"
           />
         </div>
@@ -97,7 +122,11 @@ export function IcuEditor({
             htmlFor="result-input"
             className="block text-sm font-semibold mb-2 text-purple-300"
           >
-            Result
+            <FormattedMessage
+              id="i7KmfFxPdh"
+              defaultMessage="Result"
+              description="Label for the formatted output in the ICU message editor"
+            />
           </label>
           <Input
             id="result-input"
@@ -123,7 +152,11 @@ export function IcuEditor({
                     d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"
                   />
                 </svg>
-                Error in ICU message format
+                <FormattedMessage
+                  id="r8oxbeTL42"
+                  defaultMessage="Error in ICU message format"
+                  description="Error message shown when the entered ICU message has invalid syntax"
+                />
               </p>
             </div>
           )}

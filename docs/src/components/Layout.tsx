@@ -1,17 +1,28 @@
 import * as React from 'react'
 import {useState} from 'react'
 import {Menu} from 'lucide-react'
+import {defineMessages, useIntl} from 'react-intl'
 import {Button} from './ui/button'
 import {Sheet, SheetContent, SheetTrigger} from './ui/sheet'
 import HomeHeader from './home/HomeHeader'
 import Sidebar from './Sidebar'
 import Breadcrumbs from './Breadcrumbs'
 
+const messages = defineMessages({
+  docsMenuAria: {
+    id: 'c+NDw0ndNg',
+    defaultMessage: 'Documentation menu',
+    description:
+      'Accessible label for the mobile documentation sidebar toggle button',
+  },
+})
+
 interface LayoutProps {
   children: React.ReactNode
 }
 
 export default function Layout({children}: LayoutProps): React.ReactNode {
+  const intl = useIntl()
   const [mobileOpen, setMobileOpen] = useState(false)
 
   return (
@@ -25,7 +36,7 @@ export default function Layout({children}: LayoutProps): React.ReactNode {
             <Button
               variant="default"
               size="icon"
-              aria-label="Documentation menu"
+              aria-label={intl.formatMessage(messages.docsMenuAria)}
               className="fixed top-[84px] sm:top-[96px] left-2.5 z-[1200] md:hidden bg-gradient-to-r from-purple-600 to-indigo-600 hover:from-purple-700 hover:to-indigo-700 shadow-lg"
             >
               <Menu className="h-5 w-5" />

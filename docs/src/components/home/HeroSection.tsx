@@ -5,6 +5,7 @@ import {
   FormattedNumber,
   IntlProvider,
   type NoMessageValues,
+  useIntl,
 } from 'react-intl'
 
 // The headline is an ICU message. Its arguments, count and locale, are the
@@ -14,15 +15,58 @@ const messages = defineMessages<{
   readonly count: {readonly count: number | bigint}
 }>({
   ship: {
-    id: 'hero.ship',
+    id: '39DJVreNBT',
     defaultMessage: 'Ship in',
     description: 'Homepage headline, first line',
   },
   count: {
-    id: 'hero.count',
+    id: 'HT7uP24rzi',
     defaultMessage:
       '{count, plural, =0 {no languages} one {# language} other {# languages}}',
     description: 'Homepage headline, second line: number of languages',
+  },
+})
+
+const uiMessages = defineMessages({
+  countLabel: {
+    id: 'wtw1m129yJ',
+    defaultMessage: 'count',
+    description:
+      'Label for the interactive plural count slider in the hero demo',
+  },
+  localeAriaLabel: {
+    id: 'W6oMy/yVkK',
+    defaultMessage: 'Locale',
+    description:
+      'Accessible label for the interactive locale selector in the hero demo',
+  },
+  localeLabel: {
+    id: 'riJ7s13Aax',
+    defaultMessage: 'locale',
+    description:
+      'Visible label for the interactive locale selector in the hero demo',
+  },
+  tagline: {
+    id: '0vKXDvUo20',
+    defaultMessage:
+      'FormatJS is a set of JavaScript libraries for internationalization, built on ICU MessageFormat, Unicode CLDR and the ECMA-402 Intl APIs.',
+    description: 'Introductory tagline beneath the homepage hero headline',
+  },
+  showMessage: {
+    id: 'Tf3XuQqLA2',
+    defaultMessage: 'Show message',
+    description:
+      'Label for the toggle switch that reveals the raw ICU message JSON',
+  },
+  toggleOn: {
+    id: 'pP5vOpsmdr',
+    defaultMessage: 'on',
+    description: 'State label when the Show message toggle is enabled',
+  },
+  toggleOff: {
+    id: 'B8NYO3gaCU',
+    defaultMessage: 'off',
+    description: 'State label when the Show message toggle is disabled',
   },
 })
 
@@ -96,7 +140,12 @@ function selectedBranch(locale: string, count: number): string {
 const chip =
   'home-chip-in inline-flex min-h-14 items-center gap-2.5 rounded-lg bg-home-raised px-3 py-2.5 text-sm sm:min-h-16 sm:gap-3.5 sm:px-[18px] sm:py-3'
 
+const JSON_OPEN = '{\n'
+const JSON_CLOSE = '}"\n}'
+const SPACE = ' '
+
 export default function HeroSection(): React.ReactNode {
+  const intl = useIntl()
   const [count, setCount] = React.useState(42)
   const [locale, setLocale] = React.useState('en')
   const [showSource, setShowSource] = React.useState(true)
@@ -132,43 +181,50 @@ export default function HeroSection(): React.ReactNode {
     ? `count = ${count} → exact match ${branch}`
     : `Intl.PluralRules('${locale}').select(${count}) → ${new Intl.PluralRules(locale).select(count)}`
 
-  return (
-    <IntlProvider
-      locale={locale}
-      defaultLocale="en"
-      messages={{
-        [messages.ship.id]: hero.ship,
-        [messages.count.id]: toMessage(hero.branches),
-      }}
-    >
-      <section
-        aria-labelledby="hero-title"
-        className="grid px-[clamp(20px,2.2vw,32px)] pt-16 pb-14 sm:pt-20"
-      >
-        <div className="mx-auto grid w-full min-w-0 max-w-[1320px] grid-cols-[minmax(0,1fr)] content-center justify-items-center gap-5 sm:gap-7">
-          <div
-            className={`${chip} justify-between justify-self-stretch sm:justify-self-center sm:-rotate-3 lg:ml-[9%] lg:justify-self-start`}
-          >
-            <label className="text-home-muted" htmlFor="hero-count">
-              count
-            </label>
-            <input
-              id="hero-count"
-              type="range"
-              min={0}
-              max={120}
-              value={count}
-              onChange={e => setCount(Number(e.target.value))}
-              className="home-range w-auto min-w-0 flex-1 sm:w-[180px] sm:flex-none"
-            />
-            <output
-              htmlFor="hero-count"
-              className="min-w-[2.5ch] text-right font-medium tabular-nums"
-            >
-              <FormattedNumber value={count} />
-            </output>
-          </div>
+  const filePath = `lang/${locale}.json`
+  const shipLine = `  "${messages.ship.id}": "${hero.ship}",\n`
+  const countPrefix = `  "${messages.count.id}": "{count, plural, `
+  const demoMessages = {
+    [messages.ship.id]: hero.ship,
+    [messages.count.id]: toMessage(hero.branches),
+  }
 
+  return (
+    <section
+      aria-labelledby="hero-title"
+      className="grid px-[clamp(20px,2.2vw,32px)] pt-16 pb-14 sm:pt-20"
+    >
+      <div className="mx-auto grid w-full min-w-0 max-w-[1320px] grid-cols-[minmax(0,1fr)] content-center justify-items-center gap-5 sm:gap-7">
+        <div
+          className={`${chip} justify-between justify-self-stretch sm:justify-self-center sm:-rotate-3 lg:ml-[9%] lg:justify-self-start`}
+        >
+          <label className="text-home-muted" htmlFor="hero-count">
+            <FormattedMessage {...uiMessages.countLabel} />
+          </label>
+          <input
+            id="hero-count"
+            type="range"
+            min={0}
+            max={120}
+            value={count}
+            onChange={e => setCount(Number(e.target.value))}
+            className="home-range w-auto min-w-0 flex-1 sm:w-[180px] sm:flex-none"
+          />
+          <output
+            htmlFor="hero-count"
+            className="min-w-[2.5ch] text-right font-medium tabular-nums"
+          >
+            <IntlProvider locale={locale} defaultLocale="en">
+              <FormattedNumber value={count} />
+            </IntlProvider>
+          </output>
+        </div>
+
+        <IntlProvider
+          locale={locale}
+          defaultLocale="en"
+          messages={demoMessages}
+        >
           <h1
             ref={headline}
             id="hero-title"
@@ -187,74 +243,81 @@ export default function HeroSection(): React.ReactNode {
               </span>
             </span>
           </h1>
+        </IntlProvider>
 
-          <div className="grid w-full grid-cols-1 items-center gap-3.5 sm:grid-cols-2 sm:gap-8 lg:grid-cols-[1fr_minmax(0,40ch)_1fr]">
-            <fieldset
-              aria-label="Locale"
-              className={`${chip} m-0 border-0 flex-col items-start gap-1.5 justify-self-stretch sm:flex-row sm:items-center sm:justify-self-start sm:rotate-2`}
-            >
-              <span className="text-home-muted">locale</span>
-              <div className="flex w-full justify-between gap-0.5 rounded-md bg-[#333] p-[3px] sm:inline-flex sm:w-auto">
-                {LOCALE_CODES.map(code => (
-                  <button
-                    key={code}
-                    type="button"
-                    aria-pressed={code === locale}
-                    onClick={() => setLocale(code)}
-                    className="min-h-11 min-w-0 flex-1 cursor-pointer rounded px-2 font-medium transition-[background-color,transform] duration-150 hover:bg-[#3d3d3d] active:scale-95 aria-pressed:bg-home-ink aria-pressed:text-home-bg sm:min-h-[38px] sm:min-w-10 sm:flex-none"
-                  >
-                    {code}
-                  </button>
-                ))}
-              </div>
-            </fieldset>
-            <p
-              className="home-load order-3 m-0 max-w-[40ch] justify-self-center text-center sm:order-none sm:col-span-2 sm:row-start-2 lg:col-span-1 lg:row-start-auto"
-              style={{'--d': '420ms'} as React.CSSProperties}
-            >
-              FormatJS is a set of JavaScript libraries for
-              internationalization, built on ICU MessageFormat, Unicode CLDR and
-              the ECMA-402 Intl APIs.
-            </p>
-            <div
-              className={`${chip} justify-between justify-self-stretch sm:justify-self-end sm:-rotate-2`}
-            >
-              <span className="text-home-muted" id="hero-source-label">
-                Show message
-              </span>
-              <button
-                type="button"
-                role="switch"
-                aria-checked={showSource}
-                aria-labelledby="hero-source-label"
-                onClick={() => setShowSource(on => !on)}
-                className="group relative h-[30px] w-[52px] cursor-pointer rounded-full bg-[#444] transition-colors aria-checked:bg-primary"
-              >
-                <span className="absolute top-[3px] left-[3px] size-6 rounded-full bg-home-ink transition-transform duration-300 group-aria-checked:translate-x-[22px]" />
-              </button>
-              <span className="min-w-[2.5ch] text-right font-medium">
-                {showSource ? 'on' : 'off'}
-              </span>
-            </div>
-          </div>
-
-          <div
-            aria-live="polite"
-            aria-hidden={!showSource}
-            className={`w-full max-w-[860px] min-w-0 overflow-hidden rounded-lg bg-home-surface text-sm transition-[opacity,transform] duration-300 ${showSource ? '' : 'pointer-events-none invisible translate-y-2 opacity-0'}`}
+        <div className="grid w-full grid-cols-1 items-center gap-3.5 sm:grid-cols-2 sm:gap-8 lg:grid-cols-[1fr_minmax(0,40ch)_1fr]">
+          <fieldset
+            aria-label={intl.formatMessage(uiMessages.localeAriaLabel)}
+            className={`${chip} m-0 border-0 flex-col items-start gap-1.5 justify-self-stretch sm:flex-row sm:items-center sm:justify-self-start sm:rotate-2`}
           >
-            <div className="flex flex-col justify-between gap-1 bg-home-raised px-[18px] py-3 text-home-muted sm:flex-row sm:gap-4">
-              <span>lang/{locale}.json</span>
-              <code className="text-home-ink">{ruleText}</code>
+            <span className="text-home-muted">
+              <FormattedMessage {...uiMessages.localeLabel} />
+            </span>
+            <div className="flex w-full justify-between gap-0.5 rounded-md bg-[#333] p-[3px] sm:inline-flex sm:w-auto">
+              {LOCALE_CODES.map(code => (
+                <button
+                  key={code}
+                  type="button"
+                  aria-pressed={code === locale}
+                  onClick={() => setLocale(code)}
+                  className="min-h-11 min-w-0 flex-1 cursor-pointer rounded px-2 font-medium transition-[background-color,transform] duration-150 hover:bg-[#3d3d3d] active:scale-95 aria-pressed:bg-home-ink aria-pressed:text-home-bg sm:min-h-[38px] sm:min-w-10 sm:flex-none"
+                >
+                  {code}
+                </button>
+              ))}
             </div>
-            <pre className="m-0 overflow-x-auto px-[18px] pt-4 pb-[18px] text-[13px] leading-[1.65] break-words whitespace-pre-wrap sm:text-sm">
-              <code>
-                {'{\n'}
-                {`  "${messages.ship.id}": "${hero.ship}",\n`}
-                {`  "${messages.count.id}": "{count, plural, `}
-                {hero.branches.map(([selector, text], i) => (
+          </fieldset>
+          <p
+            className="home-load order-3 m-0 max-w-[40ch] justify-self-center text-center sm:order-none sm:col-span-2 sm:row-start-2 lg:col-span-1 lg:row-start-auto"
+            style={{'--d': '420ms'} as React.CSSProperties}
+          >
+            <FormattedMessage {...uiMessages.tagline} />
+          </p>
+          <div
+            className={`${chip} justify-between justify-self-stretch sm:justify-self-end sm:-rotate-2`}
+          >
+            <span className="text-home-muted" id="hero-source-label">
+              <FormattedMessage {...uiMessages.showMessage} />
+            </span>
+            <button
+              type="button"
+              role="switch"
+              aria-checked={showSource}
+              aria-labelledby="hero-source-label"
+              onClick={() => setShowSource(on => !on)}
+              className="group relative h-[30px] w-[52px] cursor-pointer rounded-full bg-[#444] transition-colors aria-checked:bg-primary"
+            >
+              <span className="absolute top-[3px] left-[3px] size-6 rounded-full bg-home-ink transition-transform duration-300 group-aria-checked:translate-x-[22px]" />
+            </button>
+            <span className="min-w-[2.5ch] text-right font-medium">
+              {showSource ? (
+                <FormattedMessage {...uiMessages.toggleOn} />
+              ) : (
+                <FormattedMessage {...uiMessages.toggleOff} />
+              )}
+            </span>
+          </div>
+        </div>
+
+        <div
+          aria-live="polite"
+          aria-hidden={!showSource}
+          className={`w-full max-w-[860px] min-w-0 overflow-hidden rounded-lg bg-home-surface text-sm transition-[opacity,transform] duration-300 ${showSource ? '' : 'pointer-events-none invisible translate-y-2 opacity-0'}`}
+        >
+          <div className="flex flex-col justify-between gap-1 bg-home-raised px-[18px] py-3 text-home-muted sm:flex-row sm:gap-4">
+            <span>{filePath}</span>
+            <code className="text-home-ink">{ruleText}</code>
+          </div>
+          <pre className="m-0 overflow-x-auto px-[18px] pt-4 pb-[18px] text-[13px] leading-[1.65] break-words whitespace-pre-wrap sm:text-sm">
+            <code>
+              {JSON_OPEN}
+              {shipLine}
+              {countPrefix}
+              {hero.branches.map(([selector, text], i) => {
+                const token = `${selector} {${text}}`
+                return (
                   <React.Fragment key={selector}>
-                    {i > 0 && ' '}
+                    {i > 0 && SPACE}
                     <span
                       className={
                         selector === branch
@@ -262,16 +325,16 @@ export default function HeroSection(): React.ReactNode {
                           : 'text-home-muted'
                       }
                     >
-                      {selector} {`{${text}}`}
+                      {token}
                     </span>
                   </React.Fragment>
-                ))}
-                {'}"\n}'}
-              </code>
-            </pre>
-          </div>
+                )
+              })}
+              {JSON_CLOSE}
+            </code>
+          </pre>
         </div>
-      </section>
-    </IntlProvider>
+      </div>
+    </section>
   )
 }

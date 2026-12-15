@@ -1,9 +1,11 @@
 import * as React from 'react'
+import {defineMessages, useIntl} from 'react-intl'
 import * as docsMetadata from './docs-metadata.generated.json'
 import {
   handleNavigationClick,
   NAVIGATION_EVENT,
 } from './utils/client-navigation'
+import {LocaleProvider} from './utils/locale-context'
 import {PageContextProvider} from './utils/page-context'
 import {Page as DocsPage} from './pages/docs/@path/+Page'
 import Home from './pages/Home'
@@ -15,11 +17,27 @@ const metadata = (docsMetadata as any).default as Record<
   {title: string; description: string}
 >
 
-export function App({
+const messages = defineMessages({
+  homeTitle: {
+    id: 'uWdVGxZMVq',
+    defaultMessage:
+      'FormatJS - Internationalize your web apps on the client & server',
+    description: 'Document title for the FormatJS homepage',
+  },
+  defaultDocTitle: {
+    id: 'pdtlx2zPAH',
+    defaultMessage: 'Documentation',
+    description:
+      'Fallback document title when a documentation page has no title metadata',
+  },
+})
+
+function AppContent({
   pathname: initialPathname,
 }: {
   pathname: string
 }): React.ReactNode {
+  const intl = useIntl()
   const [pathname, setPathname] = React.useState(initialPathname)
 
   React.useEffect(() => {
@@ -40,15 +58,25 @@ export function App({
 
   React.useEffect(() => {
     if (pathname === '/') {
-      document.title =
-        'FormatJS - Internationalize your web apps on the client & server'
+      document.title = intl.formatMessage(messages.homeTitle)
       return
     }
 
     const path = pathname.replace(/^\/docs\//, '').replace(/\/$/, '')
     const docMetadata = metadata[path]
 
-    document.title = `${docMetadata?.title || 'Documentation'} | FormatJS`
+    document.title = intl.formatMessage(
+      {
+        id: 'VLdaj9+eyh',
+        defaultMessage: '{title} | FormatJS',
+        description:
+          'Document title template for documentation pages; FormatJS is a brand name',
+      },
+      {
+        title:
+          docMetadata?.title || intl.formatMessage(messages.defaultDocTitle),
+      }
+    )
 
     if (docMetadata) {
       document
@@ -59,11 +87,23 @@ export function App({
     document
       .querySelector('link[rel="canonical"]')
       ?.setAttribute('href', `https://formatjs.io/docs/${path}`)
-  }, [pathname])
+  }, [pathname, intl])
 
   return (
     <PageContextProvider pathname={pathname}>
       {pathname === '/' ? <Home /> : <DocsPage />}
     </PageContextProvider>
+  )
+}
+
+export function App({
+  pathname: initialPathname,
+}: {
+  pathname: string
+}): React.ReactNode {
+  return (
+    <LocaleProvider>
+      <AppContent pathname={initialPathname} />
+    </LocaleProvider>
   )
 }

@@ -1,0 +1,110 @@
+name: Translate Docs Messages
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - 'docs/src/**/*.ts'
+      - 'docs/src/**/*.tsx'
+  workflow_dispatch:
+    inputs:
+      force:
+        description: 'Re-translate all messages even if translations already exist'
+        required: false
+        type: boolean
+        default: false
+
+concurrency:
+  group: translate-docs
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+  pull-requests: write
+  models: read
+
+jobs:
+  translate:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v7
+
+      - uses: bazel-contrib/setup-bazel@0.19.2
+        with:
+          bazelisk-cache: true
+          disk-cache: ${{ github.workflow }}
+          repository-cache: true
+
+      - name: Extract English Messages
+        run: |
+          bazel build \
+            --config=ci \
+            --remote_download_outputs=all \
+            --remote_header=x-buildbuddy-api-key=${{ secrets.BUILDBUDDY_ORG_API_KEY }} \
+            //docs:extracted_messages
+
+      - name: Translate Message Catalogs
+        run: |
+          EXTRA_ARGS=()
+          if [ "${{ inputs.force }}" = "true" ]; then
+            EXTRA_ARGS+=(--force)
+          fi
+          bazel run \
+            --config=ci \
+            --remote_header=x-buildbuddy-api-key=${{ secrets.BUILDBUDDY_ORG_API_KEY }} \
+            //docs:translate_messages_tool -- \
+            --source "$(readlink -f bazel-bin)/docs/en.json" \
+            --lang-dir "$PWD/docs/src/lang" \
+            --sync-source \
+            "${EXTRA_ARGS[@]}"
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TRANSLATE_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+
+      - name: Verify Translations and Build Docs
+        run: |
+          bazel test \
+            --config=ci \
+            --remote_header=x-buildbuddy-api-key=${{ secrets.BUILDBUDDY_ORG_API_KEY }} \
+            //docs:verify_translations \
+            //docs:oxlint_test
+          bazel build \
+            --config=ci \
+            --remote_header=x-buildbuddy-api-key=${{ secrets.BUILDBUDDY_ORG_API_KEY }} \
+            //docs:dist
+
+      - name: Check for Translation Changes
+        id: changes
+        run: |
+          if [ -n "$(git status --porcelain -- docs/src/lang)" ]; then
+            echo "changed=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Create or Update Translations PR
+        if: steps.changes.outputs.changed == 'true'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          BRANCH="chore/docs-translations"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git checkout -B "$BRANCH"
+          git add docs/src/lang
+          git commit -m "chore(docs): update translations"
+          git push --force origin "$BRANCH"
+
+          EXISTING_PR=$(gh pr list --base main --head "$BRANCH" --state open --json number --jq '.[0].number')
+          if [ -z "$EXISTING_PR" ]; then
+            gh pr create \
+              --base main \
+              --head "$BRANCH" \
+              --title "chore(docs): update translations" \
+              --body "Automated update of docs UI message catalogs in \`docs/src/lang/\`."
+          else
+            echo "Updated existing PR #$EXISTING_PR"
+          fi

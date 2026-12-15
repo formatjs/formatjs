@@ -4,16 +4,50 @@ import {
   FormattedMessage,
   FormattedNumber,
   IntlProvider,
+  useIntl,
 } from 'react-intl'
 
 const messages = defineMessages<{
   readonly newMessages: {readonly count: number | bigint}
 }>({
   newMessages: {
-    id: 'showcase.newMessages',
+    id: 'RNdchk3xwd',
     defaultMessage:
       '{count, plural, =0 {no new messages} one {# new message} other {# new messages}}',
     description: 'Arabic plural showcase, count of new messages',
+  },
+})
+
+const uiMessages = defineMessages({
+  countLabel: {
+    id: 'VI2mF1b8z1',
+    defaultMessage: 'count',
+    description:
+      'Label for the number counter in the Arabic plural showcase widget',
+  },
+  localeLabel: {
+    id: 'QuGhudq7L/',
+    defaultMessage: 'locale: ar',
+    description:
+      'Badge indicating the Arabic locale in the plural showcase widget',
+  },
+  decreaseAriaLabel: {
+    id: 'RzIfYn9hRJ',
+    defaultMessage: 'Decrease count',
+    description:
+      'Accessible label for the button that decreases the demo count',
+  },
+  increaseAriaLabel: {
+    id: 'vDJsf1O3CP',
+    defaultMessage: 'Increase count',
+    description:
+      'Accessible label for the button that increases the demo count',
+  },
+  categoriesAriaLabel: {
+    id: '61B0OTZ2rN',
+    defaultMessage: 'Arabic plural categories',
+    description:
+      'Accessible label for the list of Arabic CLDR plural categories',
   },
 })
 
@@ -41,6 +75,7 @@ const STEPS = [
 const arabicRules = new Intl.PluralRules('ar')
 
 export default function PluralShowcase(): React.ReactNode {
+  const intl = useIntl()
   const [index, setIndex] = React.useState(3)
   const count = STEPS[index]
   const category = arabicRules.select(count)
@@ -58,6 +93,12 @@ export default function PluralShowcase(): React.ReactNode {
   const step = (delta: number): void =>
     setIndex(i => Math.max(0, Math.min(STEPS.length - 1, i + delta)))
 
+  const countLabel = intl.formatMessage(uiMessages.countLabel)
+  const localeLabel = intl.formatMessage(uiMessages.localeLabel)
+  const decreaseAriaLabel = intl.formatMessage(uiMessages.decreaseAriaLabel)
+  const increaseAriaLabel = intl.formatMessage(uiMessages.increaseAriaLabel)
+  const categoriesAriaLabel = intl.formatMessage(uiMessages.categoriesAriaLabel)
+
   return (
     <section
       aria-labelledby="plural-title"
@@ -68,13 +109,22 @@ export default function PluralShowcase(): React.ReactNode {
           id="plural-title"
           className="m-0 mb-4 text-[26px] leading-[1.1] font-bold tracking-[-0.02em] sm:text-[clamp(28px,2.6vw,40px)]"
         >
-          In Arabic, {count} is {category}
+          <FormattedMessage
+            id="MsEVwJci+p"
+            defaultMessage="In Arabic, {count, number} is {category}"
+            description="Heading showing the Arabic CLDR plural category for the selected number"
+            values={{count, category}}
+          />
         </h2>
         <p className="m-0 max-w-[46ch]">
-          CLDR gives Arabic six plural categories, English two and Japanese one.
-          FormatJS selects the branch with{' '}
-          <code className="bg-black/20!">Intl.PluralRules</code>, so every
-          translation says the number the way its own grammar does.
+          <FormattedMessage
+            id="2FSldaEK12"
+            defaultMessage="CLDR gives Arabic six plural categories, English two and Japanese one. FormatJS selects the branch with <code>Intl.PluralRules</code>, so every translation says the number the way its own grammar does."
+            description="Explanation of CLDR plural rules in the Arabic plural showcase"
+            values={{
+              code: chunks => <code className="bg-black/20!">{chunks}</code>,
+            }}
+          />
         </p>
       </div>
 
@@ -89,13 +139,13 @@ export default function PluralShowcase(): React.ReactNode {
             className="w-[25em] rounded-t-[0.5em] bg-[#151515] px-[1.3em] pt-[1.1em] pb-[1.4em] text-home-ink"
           >
             <div className="flex justify-between text-[0.8em] text-home-muted">
-              <span>count</span>
-              <span>locale: ar</span>
+              <span>{countLabel}</span>
+              <span>{localeLabel}</span>
             </div>
             <div className="mt-[0.5em] mb-[0.6em] flex items-center gap-[0.5em]">
               {[
-                {label: 'Decrease count', symbol: '−', delta: -1},
-                {label: 'Increase count', symbol: '+', delta: 1},
+                {label: decreaseAriaLabel, symbol: '−', delta: -1},
+                {label: increaseAriaLabel, symbol: '+', delta: 1},
               ].map(button => (
                 <button
                   key={button.delta}
@@ -116,7 +166,7 @@ export default function PluralShowcase(): React.ReactNode {
               </output>
             </div>
             <ul
-              aria-label="Arabic plural categories"
+              aria-label={categoriesAriaLabel}
               className="m-0 grid list-none grid-cols-6 gap-[0.25em] rounded-[0.35em] bg-[#232323] p-[0.25em]"
             >
               {CATEGORIES.map(c => (

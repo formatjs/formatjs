@@ -1,7 +1,16 @@
 import * as React from 'react'
 import {Slot} from '@radix-ui/react-slot'
+import {defineMessages, FormattedMessage, useIntl} from 'react-intl'
 
 import {cn} from '../../lib/utils'
+
+const messages = defineMessages({
+  breadcrumbAria: {
+    id: 'HTTf04NTbN',
+    defaultMessage: 'Breadcrumb',
+    description: 'Accessible label for the breadcrumb navigation landmark',
+  },
+})
 
 const Breadcrumb: React.ForwardRefExoticComponent<
   React.ComponentPropsWithoutRef<'nav'> & {
@@ -12,7 +21,16 @@ const Breadcrumb: React.ForwardRefExoticComponent<
   React.ComponentPropsWithoutRef<'nav'> & {
     separator?: React.ReactNode
   }
->(({...props}, ref) => <nav ref={ref} aria-label="breadcrumb" {...props} />)
+>(({...props}, ref) => {
+  const intl = useIntl()
+  return (
+    <nav
+      ref={ref}
+      aria-label={intl.formatMessage(messages.breadcrumbAria)}
+      {...props}
+    />
+  )
+})
 Breadcrumb.displayName = 'Breadcrumb'
 
 const BreadcrumbList: React.ForwardRefExoticComponent<
@@ -149,7 +167,13 @@ const BreadcrumbEllipsis: BreadcrumbEllipsisComponent = Object.assign(
         <circle cx="19" cy="12" r="1" />
         <circle cx="5" cy="12" r="1" />
       </svg>
-      <span className="sr-only">More</span>
+      <span className="sr-only">
+        <FormattedMessage
+          id="GL55B+8dk4"
+          defaultMessage="More"
+          description="Screen-reader label for collapsed breadcrumb items"
+        />
+      </span>
     </span>
   ),
   {displayName: 'BreadcrumbEllipsis'}

@@ -1,0 +1,695 @@
+{
+  "+1id0Ppr6s": {
+    "defaultMessage": "مكتبات التدويل (i18n) المعيارية لـ JavaScript. توفر FormatJS مكتبات معيارية لتنسيق الأرقام والتواريخ والنصوص لـ React وVue وJavaScript الخالصة، مبنية على صيغة رسائل ICU ومعيار ECMA-402."
+  },
+  "+VAVlak2Se": {
+    "defaultMessage": "Intl.DateTimeFormat مع دعم المناطق الزمنية والتقاويم"
+  },
+  "+cyeiotD//": {
+    "defaultMessage": "الأسئلة والأخطاء والمقترحات"
+  },
+  "/KWgD7HqBn": {
+    "defaultMessage": "الاستخدام المتقدم"
+  },
+  "/bmVRssr2Y": {
+    "defaultMessage": "هل تستخدم Hermes؟ يُفضَّل استخدام Intl وTemporal الأصليين"
+  },
+  "/mfV3aCdC+": {
+    "defaultMessage": "اقرأ دليل {group}"
+  },
+  "/rD3IM2FZf": {
+    "defaultMessage": "أولًا، صرّح عن الرسائل في موضع عرضها."
+  },
+  "/ymrHt4Id+": {
+    "defaultMessage": "اثنتا عشرة واجهة برمجة Intl مدعومة بـ Rust إلى جانب Temporal لمحرّك Hermes، مع مكتبات مبنية مسبقًا وبيانات اللغات المحلية دون الحاجة إلى سلسلة أدوات Rust. تدعم الربط التلقائي لبنية React Native 0.76+ الجديدة أو التكامل المباشر عبر CMake."
+  },
+  "0vCAoR371T": {
+    "defaultMessage": "FormatJS - دوِّل تطبيقات الويب الخاصة بك"
+  },
+  "0vKXDvUo20": {
+    "defaultMessage": "FormatJS هي مجموعة من مكتبات JavaScript للتدويل، مبنية على ICU MessageFormat وUnicode CLDR وواجهات ECMA-402 Intl."
+  },
+  "1Zy7OXQvIU": {
+    "defaultMessage": "ember-intl"
+  },
+  "1jJoWjvEuZ": {
+    "defaultMessage": "{count, plural, zero {لا توجد حزم} one {حزمة واحدة} two {حزمتان} few {# حزم} many {# حزمة} other {# حزمة}}"
+  },
+  "1rTZv/82Yp": {
+    "defaultMessage": "Rust"
+  },
+  "2FSldaEK12": {
+    "defaultMessage": "يمنح معيار CLDR اللغة العربية ست فئات للجمع، والإنجليزية فئتين، واليابانية فئة واحدة. تختار FormatJS الفرع المناسب باستخدام <code>Intl.PluralRules</code>، بحيث تعبّر كل ترجمة عن العدد وفق قواعد لغتها الخاصة."
+  },
+  "2FdATtgx16": {
+    "defaultMessage": "البدء السريع"
+  },
+  "2Jx00wHRKl": {
+    "defaultMessage": "تفاوض اللغات المحلية وفق مواصفات ECMA-402"
+  },
+  "2r+58nmX+K": {
+    "defaultMessage": "قواعد Lint لصيغة الرسائل والمتغيرات والمعرّفات"
+  },
+  "39DJVreNBT": {
+    "defaultMessage": "انطلق عالميًا"
+  },
+  "3aTEijSN+W": {
+    "defaultMessage": "توزيع الرسائل"
+  },
+  "3z0IcyvoOs": {
+    "defaultMessage": "{count, plural, zero {لا توجد تنزيلات خلال آخر 30 يومًا ({dateRange})} one {تنزيل واحد خلال آخر 30 يومًا ({dateRange})} two {تنزيلان خلال آخر 30 يومًا ({dateRange})} few {# تنزيلات خلال آخر 30 يومًا ({dateRange})} many {# تنزيلًا خلال آخر 30 يومًا ({dateRange})} other {# تنزيل خلال آخر 30 يومًا ({dateRange})}}"
+  },
+  "4mc9PnSr3X": {
+    "defaultMessage": "Intl.DisplayNames"
+  },
+  "57G78TvKSO": {
+    "defaultMessage": "Intl.Segmenter لتقسيم الحروف والكلمات والجمل"
+  },
+  "5BGJ9vNB93": {
+    "defaultMessage": "react-intl"
+  },
+  "5o3D+azZPZ": {
+    "defaultMessage": "الرئيسية"
+  },
+  "5u+nAkz6C6": {
+    "defaultMessage": "أحدث التحديثات"
+  },
+  "61B0OTZ2rN": {
+    "defaultMessage": "فئات الجمع في العربية"
+  },
+  "64B47ZEOzU": {
+    "defaultMessage": "Vue Intl"
+  },
+  "6q7vYn2G2r": {
+    "defaultMessage": "الأدوات"
+  },
+  "71KMYJy/NN": {
+    "defaultMessage": "ابدأ بـ"
+  },
+  "74aY0Df+aQ": {
+    "defaultMessage": "الأدوات"
+  },
+  "7O2pVwdtRt": {
+    "defaultMessage": "Intl.Locale"
+  },
+  "7ojUgVi2Dy": {
+    "defaultMessage": "نظرة عامة"
+  },
+  "7tM7LlK7FT": {
+    "defaultMessage": "المكتبات التكميلية (Polyfills)"
+  },
+  "7tmqg2Hvql": {
+    "defaultMessage": "البحث في التوثيق"
+  },
+  "82Ck7Tx42w": {
+    "defaultMessage": "نسخ"
+  },
+  "9RFAn6G6te": {
+    "defaultMessage": "أدخل صيغة رسالة ICU..."
+  },
+  "AOZfiFbfFQ": {
+    "defaultMessage": "دليل TypeScript"
+  },
+  "AXUfexJfF7": {
+    "defaultMessage": "معلومة"
+  },
+  "B8NYO3gaCU": {
+    "defaultMessage": "إيقاف"
+  },
+  "BVzyOdggkz": {
+    "defaultMessage": "الصفحة الرئيسية لـ FormatJS"
+  },
+  "BxSacat8AA": {
+    "defaultMessage": "محوّل TypeScript"
+  },
+  "C4e1/VIu/g": {
+    "defaultMessage": "نظرة عامة"
+  },
+  "Cf9FQJGB2u": {
+    "defaultMessage": "بيئة تشغيل Intl"
+  },
+  "CiYWmAGQFU": {
+    "defaultMessage": "Intl.PluralRules"
+  },
+  "Csctyv+TB+": {
+    "defaultMessage": "تنسيق ICU MessageFormat المبني على ICU4X"
+  },
+  "DCQDg1TrHi": {
+    "defaultMessage": "الطرفية"
+  },
+  "FYvwDlvGJ6": {
+    "defaultMessage": "إصدار جديد"
+  },
+  "G3+3FmQOSX": {
+    "defaultMessage": "اقرأ التوثيق"
+  },
+  "G4zIu7VTEL": {
+    "defaultMessage": "دليل"
+  },
+  "GL55B+8dk4": {
+    "defaultMessage": "المزيد"
+  },
+  "H2oc4mPuRO": {
+    "defaultMessage": "Bazel"
+  },
+  "HEIYip4Tha": {
+    "defaultMessage": "دليل الترقية 3.x"
+  },
+  "HNVLbGWI4h": {
+    "defaultMessage": "التنزيلات · آخر 30 يومًا ({dateRange})"
+  },
+  "HT7uP24rzi": {
+    "defaultMessage": "{count, plural, =0 {لا توجد لغات} zero {لا توجد لغات} one {لغة واحدة} two {لغتان} few {# لغات} many {# لغة} other {# لغة}}"
+  },
+  "HTTf04NTbN": {
+    "defaultMessage": "مسار التنقل"
+  },
+  "HU5dulEwx+": {
+    "defaultMessage": "Hermes Intl SDK"
+  },
+  "Hf029e5SVI": {
+    "defaultMessage": "إضافة واحدة لكل من Vite وwebpack وRollup وesbuild وRspack وRsbuild"
+  },
+  "I2d1uuyFuu": {
+    "defaultMessage": "Intl.DurationFormat"
+  },
+  "I8O9rrF1/9": {
+    "defaultMessage": "Rust وPython"
+  },
+  "IOpn696/1L": {
+    "defaultMessage": "واجهة البرمجة (API)"
+  },
+  "IhWYuZdvi7": {
+    "defaultMessage": "التطوير"
+  },
+  "JQb3/3PNdE": {
+    "defaultMessage": "مرجع"
+  },
+  "JxgGu/oQBB": {
+    "defaultMessage": "Intl.RelativeTimeFormat"
+  },
+  "K8P1ILncfy": {
+    "defaultMessage": "من المكوّن إلى فهرس الترجمات"
+  },
+  "KbXWc3O7ec": {
+    "defaultMessage": "تنبيه"
+  },
+  "LQmqLH+S2W": {
+    "defaultMessage": "روابط Python لبيئة تشغيل Rust"
+  },
+  "Lxsw1Lfq6t": {
+    "defaultMessage": "الانتقال من i18next"
+  },
+  "MUb9sipma8": {
+    "defaultMessage": "Intl.NumberFormat مع الوحدات والتنسيق المختصر والعملات"
+  },
+  "Mhwecd0jsS": {
+    "defaultMessage": "محوّل TypeScript لحقن المعرّفات وتحليل الرسائل مسبقًا"
+  },
+  "MlOgZFkWyG": {
+    "defaultMessage": "Intl.NumberFormat"
+  },
+  "Moh3tVccCL": {
+    "defaultMessage": "مكتبات التدويل المعيارية لـ JavaScript، مبنية على صيغة رسائل ICU."
+  },
+  "MsEVwJci+p": {
+    "defaultMessage": "في العربية، العدد {count, number} ينتمي إلى فئة {category}"
+  },
+  "MwZKONH0I2": {
+    "defaultMessage": "مجموعات المكتبات"
+  },
+  "MxDKiw/xrB": {
+    "defaultMessage": "مراجعة التوطين"
+  },
+  "MxSAomLpIV": {
+    "defaultMessage": "الحزمة"
+  },
+  "N6YYnE7Og1": {
+    "defaultMessage": "التثبيت"
+  },
+  "N7Oit5Yd/8": {
+    "defaultMessage": "React Native + Hermes"
+  },
+  "NIioDTZ7Qj": {
+    "defaultMessage": "المفاهيم الأساسية"
+  },
+  "NO/DCc2qi8": {
+    "defaultMessage": "استخراج فهارس الرسائل وترجمتها البرمجية والتحقق منها"
+  },
+  "NfCsGVaGIp": {
+    "defaultMessage": "Temporal 1.0، بلغة TypeScript وRust."
+  },
+  "O682jgTP5/": {
+    "defaultMessage": "دليل الترقية 7.x"
+  },
+  "OKbkKGww9M": {
+    "defaultMessage": "صيغة ICU"
+  },
+  "OjWGuSP7HM": {
+    "defaultMessage": "Python"
+  },
+  "Oycxe4DOIk": {
+    "defaultMessage": "تم النسخ"
+  },
+  "P4Gd18r+ph": {
+    "defaultMessage": "مفتوحة المصدر منذ عام 2014، ويشرف على صيانتها مساهمون يشاركون أيضًا في صياغة معيار <ecma>ECMA-402</ecma>."
+  },
+  "PG2LJUE1ya": {
+    "defaultMessage": "دليل الترقية 12.x"
+  },
+  "PNeC8dMU1l": {
+    "defaultMessage": "CLI"
+  },
+  "PxGlkpFbr9": {
+    "defaultMessage": "<link>ابدأ باستخدام Intl وTemporal الأصليين</link>. يتطلب التكامل الأصلي إعادة بناء تطبيقك. استخدم المكتبات التكميلية لـ TypeScript عندما لا يمكنك إضافة شيفرة أصلية."
+  },
+  "Q0/8tfIX4t": {
+    "defaultMessage": "تحليل هياكل أرقام وتواريخ ICU"
+  },
+  "Q4GbwbHy+o": {
+    "defaultMessage": "{name}: {note}. {count, plural, zero {لا توجد تنزيلات خلال آخر 30 يومًا على {registry}.} one {تنزيل واحد خلال آخر 30 يومًا على {registry}.} two {تنزيلان خلال آخر 30 يومًا على {registry}.} few {# تنزيلات خلال آخر 30 يومًا على {registry}.} many {# تنزيلًا خلال آخر 30 يومًا على {registry}.} other {# تنزيل خلال آخر 30 يومًا على {registry}.}}"
+  },
+  "QfaEZ17wPw": {
+    "defaultMessage": "ابحث في التوثيق..."
+  },
+  "Qrqu2j+pdC": {
+    "defaultMessage": "اقرأ التوثيق"
+  },
+  "QuGhudq7L/": {
+    "defaultMessage": "اللغة المحلية: ar"
+  },
+  "RNdchk3xwd": {
+    "defaultMessage": "{count, plural, =0 {لا توجد رسائل جديدة} zero {لا توجد رسائل جديدة} one {رسالة جديدة واحدة} two {رسالتان جديدتان} few {# رسائل جديدة} many {# رسالة جديدة} other {# رسالة جديدة}}"
+  },
+  "RzIfYn9hRJ": {
+    "defaultMessage": "إنقاص العدد"
+  },
+  "SERABOsTT7": {
+    "defaultMessage": "خطر"
+  },
+  "SNVYgXWC/K": {
+    "defaultMessage": "API"
+  },
+  "ScmBp/+5St": {
+    "defaultMessage": "المستند غير موجود"
+  },
+  "T6JoYJrcAU": {
+    "defaultMessage": "محرّر رسائل ICU"
+  },
+  "Tf3XuQqLA2": {
+    "defaultMessage": "إظهار الرسالة"
+  },
+  "U2qtCIIij6": {
+    "defaultMessage": "واجهات برمجة أخرى"
+  },
+  "UA/kWs6FzC": {
+    "defaultMessage": "Intl.PluralRules استنادًا إلى بيانات CLDR"
+  },
+  "Ub///qtWtA": {
+    "defaultMessage": "BSD-3-Clause."
+  },
+  "Utjwh6denW": {
+    "defaultMessage": "الانتقال من Lingui"
+  },
+  "UxPYAmAwog": {
+    "defaultMessage": "استخراج الرسائل"
+  },
+  "V1DgTwWWMw": {
+    "defaultMessage": "نظرة عامة"
+  },
+  "V9uPvKBU4W": {
+    "defaultMessage": "GitHub Discussions"
+  },
+  "VDdO91gqv+": {
+    "defaultMessage": "Temporal"
+  },
+  "VI2mF1b8z1": {
+    "defaultMessage": "العدد"
+  },
+  "VLdaj9+eyh": {
+    "defaultMessage": "{title} | FormatJS"
+  },
+  "VUCpnumqx4": {
+    "defaultMessage": "تعذّر العثور على المستند في المسار: {path}"
+  },
+  "VkiwsVioJ2": {
+    "defaultMessage": "ICU MessageFormat"
+  },
+  "VupiCyju/9": {
+    "defaultMessage": "دليل Hermes Intl"
+  },
+  "W52WSGxZxo": {
+    "defaultMessage": "@formatjs/svelte-intl"
+  },
+  "W6oMy/yVkK": {
+    "defaultMessage": "اللغة المحلية"
+  },
+  "WLXc9rLa2N": {
+    "defaultMessage": "Intl.DurationFormat"
+  },
+  "WOQEo5KfR0": {
+    "defaultMessage": "نوصي باستخدام Hermes SDK المدعومة بـ Rust ({intlPkg} و{temporalPkg}) بدلًا من المكتبات التكميلية لـ TypeScript في تطبيقات Hermes. فهي تثبّت اثنتي عشرة واجهة Intl و{temporal} قبل تشغيل شيفرة JavaScript لتطبيقك، مع تضمين بيانات اللغات المحلية والتقاويم والمناطق الزمنية داخل الحزمة."
+  },
+  "WijCNlawhp": {
+    "defaultMessage": "ينسخ {command} إلى الحافظة. يوضّح <guideLink>دليل التثبيت</guideLink> الخطوات التالية."
+  },
+  "WmyDTuOmme": {
+    "defaultMessage": "اختر تقنياتك."
+  },
+  "Wp//wURE1o": {
+    "defaultMessage": "Hermes Intl & Temporal SDK"
+  },
+  "XEeNFM/saH": {
+    "defaultMessage": "المحلّل اللغوي في صورة شجرة AST صارمة الأنواع بلغة Rust"
+  },
+  "XFMU+SUtXB": {
+    "defaultMessage": "حول FormatJS"
+  },
+  "XOGqRdtRz7": {
+    "defaultMessage": "نظرة عامة"
+  },
+  "XUFcGC51gp": {
+    "defaultMessage": "Intl.Collator"
+  },
+  "XYmyejl3ja": {
+    "defaultMessage": "الاختبار مع React Intl"
+  },
+  "XaN4nk7YLn": {
+    "defaultMessage": "Intl.GetCanonicalLocales"
+  },
+  "YsRvd0rdmJ": {
+    "defaultMessage": "قائمة التنقل"
+  },
+  "Z4BKTuHaBm": {
+    "defaultMessage": "محلّل ICU MessageFormat"
+  },
+  "ZBA4Et51Rj": {
+    "defaultMessage": "Intl.DateTimeFormat"
+  },
+  "ZBJ+NUHPh1": {
+    "defaultMessage": "مبادئ التدويل الأساسية"
+  },
+  "b8PDU6DftY": {
+    "defaultMessage": "توزيع المكتبات"
+  },
+  "bNp3f4bx8i": {
+    "defaultMessage": "دليل التثبيت"
+  },
+  "bh1eP2XCgb": {
+    "defaultMessage": "التوثيق"
+  },
+  "c+NDw0ndNg": {
+    "defaultMessage": "قائمة التوثيق"
+  },
+  "d2ctUC9Flu": {
+    "defaultMessage": "محلّل ICU MessageFormat"
+  },
+  "dGPrN9PT+t": {
+    "defaultMessage": "الأساسية"
+  },
+  "dMq9Sn1Yrf": {
+    "defaultMessage": "FormatJS - دوِّل تطبيقات الويب على العميل والخادم"
+  },
+  "dcKazh+Vj1": {
+    "defaultMessage": "محلّل Apple Printf"
+  },
+  "diELPKJL/m": {
+    "defaultMessage": "{count, plural, zero {لا توجد رسائل جديدة} one {رسالة جديدة واحدة} two {رسالتان جديدتان} few {# رسائل جديدة} many {# رسالة جديدة} other {# رسالة جديدة}}"
+  },
+  "e21j1doPTA": {
+    "defaultMessage": "تغيير اللغة"
+  },
+  "ejnl7RH6Sb": {
+    "defaultMessage": "إغلاق"
+  },
+  "emyEb1zgd4": {
+    "defaultMessage": "مستخدمة في بيئات الإنتاج لدى"
+  },
+  "g0idwbwQaI": {
+    "defaultMessage": "تنسيق رسائل ICU: الجمع والاختيار والتواريخ والأرقام والنصوص المنسّقة"
+  },
+  "g6YBO+THox": {
+    "defaultMessage": "دليل الترقية 8.x"
+  },
+  "gAko+U+7CM": {
+    "defaultMessage": "يقرأ الأمر <code>formatjs extract</code> الشيفرة المصدرية ويُنشئ فهرس رسائل يمكن لأداة الترجمة فتحه. توفر أداة CLI ملفات تنفيذية أصلية لأنظمة macOS وLinux وWindows."
+  },
+  "geBXL33QDe": {
+    "defaultMessage": "التوثيق"
+  },
+  "geMrTqBtuv": {
+    "defaultMessage": "Vue وSvelte"
+  },
+  "gjkaxGy2Qt": {
+    "defaultMessage": "دليل Rust"
+  },
+  "h4C76ZAbCn": {
+    "defaultMessage": "تحليل ICU MessageFormat إلى شجرة AST ذات أنواع محدّدة"
+  },
+  "hMXpyZEnKt": {
+    "defaultMessage": "إضافة ESLint"
+  },
+  "hwnOcCdPpA": {
+    "defaultMessage": "React Intl"
+  },
+  "i7KmfFxPdh": {
+    "defaultMessage": "النتيجة"
+  },
+  "ieQYLrRNpw": {
+    "defaultMessage": "الترجمة"
+  },
+  "j5hWJBlZrp": {
+    "defaultMessage": "Intl MessageFormat"
+  },
+  "jC423brGNL": {
+    "defaultMessage": "محلّل هياكل ICU"
+  },
+  "jJv587r7Qh": {
+    "defaultMessage": "Temporal"
+  },
+  "kGUc43Q+lP": {
+    "defaultMessage": "ثم استخرجها بأمر واحد."
+  },
+  "koyoQuTFA6": {
+    "defaultMessage": "دليل الترقية 6.x"
+  },
+  "lFzNc3jPNI": {
+    "defaultMessage": "المكتبات"
+  },
+  "lZ8BgafTMM": {
+    "defaultMessage": "نصيحة"
+  },
+  "lfSSDLtWQ6": {
+    "defaultMessage": "المكوّنات"
+  },
+  "lh05MVwdck": {
+    "defaultMessage": "دليل الترقية 5.x"
+  },
+  "lkswp7JfPc": {
+    "defaultMessage": "Temporal 1.0"
+  },
+  "m+SDTVwYX2": {
+    "defaultMessage": "تم نسخ {command}. يوضّح <guideLink>دليل التثبيت</guideLink> الخطوات التالية."
+  },
+  "m59gDRZ5A3": {
+    "defaultMessage": "حزمة Hermes Intl & Temporal SDK الأصلية."
+  },
+  "mBnC4dhMl0": {
+    "defaultMessage": "القيم بصيغة JSON"
+  },
+  "mIcIr3/wCP": {
+    "defaultMessage": "النتيجة المعروضة، اللغة المحلية fr"
+  },
+  "mNWW3CHD98": {
+    "defaultMessage": "Intl.supportedValuesOf"
+  },
+  "nBWMCcOg7O": {
+    "defaultMessage": "المكتبات التكميلية (Polyfills)"
+  },
+  "o3EPtK/Vdc": {
+    "defaultMessage": "صيغة رسائل ICU"
+  },
+  "o56vcgtT7Y": {
+    "defaultMessage": "يحلّل الأمر <code>formatjs compile --ast</code> كل ترجمة مسبقًا، مما يتيح للمتصفح تنسيق الرسائل دون تحميل المحلّل."
+  },
+  "oP67yv0FjR": {
+    "defaultMessage": "محلّل Java Printf"
+  },
+  "ojkr3tMoCA": {
+    "defaultMessage": "Intl.LocaleMatcher"
+  },
+  "ouP4tydKd1": {
+    "defaultMessage": "React"
+  },
+  "pKyPhdcaKt": {
+    "defaultMessage": "رسالة ICU"
+  },
+  "pLY3iTNsY1": {
+    "defaultMessage": "فهارس الرسائل وتفاوض اللغات المحلية والتخزين المؤقت للخدمات الخلفية بلغة Rust"
+  },
+  "pP5vOpsmdr": {
+    "defaultMessage": "تشغيل"
+  },
+  "pXRUBVxWhS": {
+    "defaultMessage": "ملاحظة"
+  },
+  "pdtlx2zPAH": {
+    "defaultMessage": "التوثيق"
+  },
+  "pgZPFBy8N/": {
+    "defaultMessage": "أخيرًا، قم بالترجمة البرمجية ونشر كل لغة محلية."
+  },
+  "pl/ZdDmQ73": {
+    "defaultMessage": "دليل الترقية 4.x"
+  },
+  "potyRtKqTO": {
+    "defaultMessage": "روابط FormatJS لإطار Vue"
+  },
+  "pqIVlA9kk5": {
+    "defaultMessage": "{count, plural, zero {لا توجد تنزيلات خلال آخر 30 يومًا} one {تنزيل واحد خلال آخر 30 يومًا} two {تنزيلان خلال آخر 30 يومًا} few {# تنزيلات خلال آخر 30 يومًا} many {# تنزيلًا خلال آخر 30 يومًا} other {# تنزيل خلال آخر 30 يومًا}}"
+  },
+  "q+O8tqQM+e": {
+    "defaultMessage": "تحذير"
+  },
+  "qSgqPNK3Pm": {
+    "defaultMessage": "Intl.Segmenter"
+  },
+  "qT4mC8REQ7": {
+    "defaultMessage": "التصريح عن الرسائل"
+  },
+  "qT9qc8njW/": {
+    "defaultMessage": "ابدأ بالكتابة للبحث في التوثيق"
+  },
+  "qjYEr9Ldog": {
+    "defaultMessage": "النواة المستقلة عن الأطر التي بُنيت عليها react-intl"
+  },
+  "qxRzmHYKWs": {
+    "defaultMessage": "والمكتبات المناسبة جاهزة لك."
+  },
+  "r8oxbeTL42": {
+    "defaultMessage": "خطأ في صيغة رسالة ICU"
+  },
+  "riJ7s13Aax": {
+    "defaultMessage": "اللغة المحلية"
+  },
+  "roX6ygTsis": {
+    "defaultMessage": "Intl.ListFormat"
+  },
+  "rxSpdm5HtF": {
+    "defaultMessage": "المهارات"
+  },
+  "rzneZLgrYh": {
+    "defaultMessage": "أحدث التحديثات"
+  },
+  "svLSsnjJX6": {
+    "defaultMessage": "إضافة Babel"
+  },
+  "svS/B2nBT8": {
+    "defaultMessage": "الأدلة"
+  },
+  "t3HQHl47Nh": {
+    "defaultMessage": "CLI"
+  },
+  "t4eIkEqBb3": {
+    "defaultMessage": "إضافة SWC"
+  },
+  "tDnaMBFLsi": {
+    "defaultMessage": "GitHub"
+  },
+  "tEc6K4PglE": {
+    "defaultMessage": "دليل الترقية 10.x"
+  },
+  "tUKwriZdYQ": {
+    "defaultMessage": "Intl.Locale"
+  },
+  "tcYdEA5v4m": {
+    "defaultMessage": "مكوّنات التغليف ذات المعرّف التلقائي"
+  },
+  "uWdVGxZMVq": {
+    "defaultMessage": "FormatJS - دوِّل تطبيقات الويب على العميل والخادم"
+  },
+  "umWCQynj3J": {
+    "defaultMessage": "التواريخ والأوقات والتقاويم والمناطق الزمنية. استخدم المكتبة التكميلية لـ TypeScript على الويب أو Hermes، أو النواة المكتوبة بـ Rust في التطبيقات الأصلية. مُتحقَّق منها باستخدام Test262 ومراجع ICU مستقلة."
+  },
+  "vDJsf1O3CP": {
+    "defaultMessage": "زيادة العدد"
+  },
+  "vHdediTkDC": {
+    "defaultMessage": "دليل الترقية 2.x"
+  },
+  "vXi674WK+E": {
+    "defaultMessage": "مكوّنات وخطافات (Hooks) لـ React وReact Native"
+  },
+  "vcU+hY7bv0": {
+    "defaultMessage": "تحفظ الدالة <code>defineMessages</code> النص الإنجليزي الافتراضي وملاحظة للمترجمين ومعرّفًا ثابتًا بجوار المكوّن الذي يستخدمها."
+  },
+  "vp/dk0ke5d": {
+    "defaultMessage": "نظرة عامة"
+  },
+  "wJy1f9zv+p": {
+    "defaultMessage": "متصفحك بالتنسيق المحلي"
+  },
+  "wn7r/htw0k": {
+    "defaultMessage": "دليل React Native"
+  },
+  "wtw1m129yJ": {
+    "defaultMessage": "العدد"
+  },
+  "xAmkHm8FWb": {
+    "defaultMessage": "@formatjs/intl"
+  },
+  "xIE4lpGMZm": {
+    "defaultMessage": "لم يتم العثور على نتائج لـ \"{query}\""
+  },
+  "xYwAX41geT": {
+    "defaultMessage": "روابط FormatJS لإطار Svelte"
+  },
+  "xdpisgFzKW": {
+    "defaultMessage": "المكتبات التكميلية"
+  },
+  "xiWpY1q8QT": {
+    "defaultMessage": "Next.js App Router + RSC"
+  },
+  "xr9kJ2olHj": {
+    "defaultMessage": "صيغة رسائل ICU"
+  },
+  "yBN2TTt0Nc": {
+    "defaultMessage": "أفضل الممارسات"
+  },
+  "yDBBPTHoOq": {
+    "defaultMessage": "مثال"
+  },
+  "yFc96JpQmV": {
+    "defaultMessage": "سير عمل التطبيق"
+  },
+  "yOOKpAeAFI": {
+    "defaultMessage": "التنقل الرئيسي"
+  },
+  "yUZz++MMsc": {
+    "defaultMessage": "متطلبات بيئة التشغيل"
+  },
+  "yXR+VPQk1m": {
+    "defaultMessage": "خطوة الترجمة البرمجية نفسها لـ Babel"
+  },
+  "yqLo4FzdEb": {
+    "defaultMessage": "Unplugin"
+  },
+  "zFAVbgfup7": {
+    "defaultMessage": "Rust"
+  },
+  "zLBgDJ9RC0": {
+    "defaultMessage": "التحديثات"
+  },
+  "zMKvBzmXPs": {
+    "defaultMessage": "تحسين الأداء"
+  },
+  "zZyh/6YrZP": {
+    "defaultMessage": "التثبيت"
+  },
+  "zcHh0nKNry": {
+    "defaultMessage": "إضافات أدوات التجميع"
+  },
+  "zoHyzHMEbN": {
+    "defaultMessage": "إغلاق"
+  }
+}
