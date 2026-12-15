@@ -1,3 +1,4 @@
+use crate::config::AllowedAdjacency;
 use crate::diagnostic::LintDiagnostic;
 use crate::rules::LintContext;
 use crate::util::{MessageDescriptorNodeInfo, is_intl_format_message_call, patch_message_fix};
@@ -14,6 +15,10 @@ use std::collections::HashSet;
 static WORD_BOUNDARY_ONE: Lazy<Regex> = Lazy::new(|| Regex::new(r"\b1\b").unwrap());
 static ENDS_WITH_LETTER: Lazy<Regex> = Lazy::new(|| Regex::new(r"\p{L}$").unwrap());
 static STARTS_WITH_LETTER: Lazy<Regex> = Lazy::new(|| Regex::new(r"^\p{L}").unwrap());
+static WORD_START: Lazy<Regex> =
+    Lazy::new(|| Regex::new(r"^[\p{L}\p{M}\p{N}\p{Pc}\u{200C}\u{200D}]+").unwrap());
+static WORD_END: Lazy<Regex> =
+    Lazy::new(|| Regex::new(r"[\p{L}\p{M}\p{N}\p{Pc}\u{200C}\u{200D}]+$").unwrap());
 
 pub fn check_plural_placeholder_rules(
     ctx: &mut LintContext<'_>,
@@ -57,25 +62,6 @@ pub fn check_plural_placeholder_rules(
 // ============================================================================
 // 1. enforce-placeholders
 // ============================================================================
-
-fn is_from_define_message_decl(source: &str, msg_span: Span) -> bool {
-    let start = msg_span.start as usize;
-    if start > source.len() || !source.is_char_boundary(start) {
-        return false;
-    }
-    let prefix = source[..start].trim_end();
-    // `defineMessages({ key: { ... } })`: descriptor object is preceded by `:`
-    if prefix.ends_with(':') {
-        return true;
-    }
-    // `defineMessage({ ... })` or `intl.defineMessage({ ... })`
-    let before_parens = prefix.trim_end_matches(|c: char| c == '(' || c.is_whitespace());
-    let ident_start = before_parens
-        .rfind(|c: char| !(c.is_ascii_alphanumeric() || c == '_' || c == '$'))
-        .map(|idx| idx + 1)
-        .unwrap_or(0);
-    &before_parens[ident_start..] == "defineMessage"
-}
 
 fn record_placeholder(name: &str, out: &mut Vec<String>, seen: &mut HashSet<String>) {
     if seen.insert(name.to_string()) {
@@ -122,7 +108,7 @@ fn check_enforce_placeholders(
     target_span: Span,
 ) {
     // Matches `excludeMessageDeclCalls: true` in TS `placeholder-checks.ts`.
-    if !info.is_jsx && is_from_define_message_decl(ctx.source, info.message_node_span) {
+    if info.is_define_message {
         return;
     }
 
@@ -348,8 +334,13 @@ fn check_no_missing_icu_plural_one_placeholders(
         target_span,
     );
 
+    let value_span = info
+        .default_message_prop
+        .as_ref()
+        .map(|p| p.value_span)
+        .unwrap_or(target_span);
     if let Some(patched) = apply_message_patches(default_msg, &patches)
-        && let Some(fix) = patch_message_fix(ctx.source, target_span, &patched)
+        && let Some(fix) = patch_message_fix(ctx.source, value_span, &patched)
     {
         diag = diag.with_fix(fix);
     }
@@ -428,8 +419,13 @@ fn check_prefer_pound_in_plural(
         target_span,
     );
 
+    let value_span = info
+        .default_message_prop
+        .as_ref()
+        .map(|p| p.value_span)
+        .unwrap_or(target_span);
     if let Some(patched) = apply_message_patches(default_msg, &patches)
-        && let Some(fix) = patch_message_fix(ctx.source, target_span, &patched)
+        && let Some(fix) = patch_message_fix(ctx.source, value_span, &patched)
     {
         diag = diag.with_fix(fix);
     }
@@ -631,8 +627,41 @@ fn is_placeholder_for_sentence(el: &MessageFormatElement, ordinal: bool) -> bool
     ) && !(ordinal && matches!(el, MessageFormatElement::Pound(_)))
 }
 
+fn is_allowed_adjacency(
+    el: &MessageFormatElement,
+    literal: &str,
+    is_prefix: bool,
+    allowlist: &[AllowedAdjacency],
+) -> bool {
+    if allowlist.is_empty() {
+        return false;
+    }
+    let arg_name = match el {
+        MessageFormatElement::Argument(a) => a.value.as_str(),
+        MessageFormatElement::Number(n) => n.value.as_str(),
+        _ => return false,
+    };
+    let word = if is_prefix {
+        WORD_END.find(literal).map(|m| m.as_str())
+    } else {
+        WORD_START.find(literal).map(|m| m.as_str())
+    };
+    let Some(word) = word else {
+        return false;
+    };
+    allowlist.iter().any(|allowed| {
+        allowed.argument == arg_name
+            && if is_prefix {
+                allowed.prefix.as_deref() == Some(word)
+            } else {
+                allowed.suffix.as_deref() == Some(word)
+            }
+    })
+}
+
 fn find_sentence_issues(
     ast: &[MessageFormatElement],
+    allowlist: &[AllowedAdjacency],
     ordinal: bool,
     issues: &mut Vec<SentenceIssue>,
 ) {
@@ -671,12 +700,14 @@ fn find_sentence_issues(
         if let MessageFormatElement::Literal(lit) = current
             && ENDS_WITH_LETTER.is_match(&lit.value)
             && is_placeholder_for_sentence(next, ordinal)
+            && !is_allowed_adjacency(next, &lit.value, true, allowlist)
         {
             issues.push(SentenceIssue::PlaceholderAdjacentToWord);
         }
         if is_placeholder_for_sentence(current, ordinal)
             && let MessageFormatElement::Literal(lit) = next
             && STARTS_WITH_LETTER.is_match(&lit.value)
+            && !is_allowed_adjacency(current, &lit.value, false, allowlist)
         {
             issues.push(SentenceIssue::PlaceholderAdjacentToWord);
         }
@@ -687,16 +718,16 @@ fn find_sentence_issues(
             MessageFormatElement::Plural(p) => {
                 let is_ordinal = p.plural_type == PluralType::Ordinal;
                 for opt in p.options.values() {
-                    find_sentence_issues(&opt.value, is_ordinal, issues);
+                    find_sentence_issues(&opt.value, allowlist, is_ordinal, issues);
                 }
             }
             MessageFormatElement::Select(s) => {
                 for opt in s.options.values() {
-                    find_sentence_issues(&opt.value, ordinal, issues);
+                    find_sentence_issues(&opt.value, allowlist, ordinal, issues);
                 }
             }
             MessageFormatElement::Tag(t) => {
-                find_sentence_issues(&t.children, ordinal, issues);
+                find_sentence_issues(&t.children, allowlist, ordinal, issues);
             }
             _ => {}
         }
@@ -709,7 +740,8 @@ fn check_prefer_full_sentence(
     target_span: Span,
 ) {
     let mut issues = Vec::new();
-    find_sentence_issues(ast, false, &mut issues);
+    let allowlist = &ctx.config.rules.prefer_full_sentence.options.allowlist;
+    find_sentence_issues(ast, allowlist, false, &mut issues);
 
     let severity = ctx.config.rules.prefer_full_sentence.severity;
     let mut seen = HashSet::new();

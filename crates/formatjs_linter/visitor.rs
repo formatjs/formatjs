@@ -1,11 +1,12 @@
 use crate::config::LintConfig;
 use crate::diagnostic::LintDiagnostic;
+use crate::directives::DisableDirectives;
 use crate::rules::{LintContext, descriptor_literal, message_types, plural_placeholder};
 use crate::util::{extract_message_from_jsx_opening, extract_messages_from_call};
 use oxc::ast_visit::{Visit, walk};
 use oxc_allocator::Allocator;
 use oxc_ast::ast::{
-    CallExpression, JSXElement, JSXExpressionContainer, JSXOpeningElement, ObjectExpression,
+    CallExpression, JSXAttribute, JSXChild, JSXElement, JSXOpeningElement, ObjectExpression,
     Program,
 };
 use oxc_parser::Parser;
@@ -124,10 +125,23 @@ impl<'a> Visit<'a> for FormatJsVisitor<'a> {
         walk::walk_jsx_element(self, el);
     }
 
-    fn visit_jsx_expression_container(&mut self, container: &JSXExpressionContainer<'a>) {
-        self.jsx_expr_depth += 1;
-        walk::walk_jsx_expression_container(self, container);
-        self.jsx_expr_depth -= 1;
+    fn visit_jsx_attribute(&mut self, attr: &JSXAttribute<'a>) {
+        // Expressions inside JSX attributes (e.g. `aria-label={intl.formatMessage(...)}`)
+        // are NOT JSX children; reset depth while walking the attribute value.
+        let prev = self.jsx_expr_depth;
+        self.jsx_expr_depth = 0;
+        walk::walk_jsx_attribute(self, attr);
+        self.jsx_expr_depth = prev;
+    }
+
+    fn visit_jsx_child(&mut self, child: &JSXChild<'a>) {
+        if matches!(child, JSXChild::ExpressionContainer(_)) {
+            self.jsx_expr_depth += 1;
+            walk::walk_jsx_child(self, child);
+            self.jsx_expr_depth -= 1;
+        } else {
+            walk::walk_jsx_child(self, child);
+        }
     }
 
     fn visit_object_expression(&mut self, obj: &ObjectExpression<'a>) {
@@ -154,7 +168,12 @@ pub fn lint_program<'a>(
 ) -> Vec<LintDiagnostic> {
     let mut visitor = FormatJsVisitor::new(source, config);
     visitor.visit_program(program);
-    visitor.into_diagnostics()
+    let mut diagnostics = visitor.into_diagnostics();
+    if !diagnostics.is_empty() && !program.comments.is_empty() {
+        let directives = DisableDirectives::from_comments(source, &program.comments);
+        diagnostics.retain(|d| !directives.is_disabled(source, d.start, d.end, d.rule));
+    }
+    diagnostics
 }
 
 /// Parse `source` with `oxc_parser` and run all enabled FormatJS lint rules.

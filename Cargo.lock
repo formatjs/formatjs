@@ -946,6 +946,7 @@ version = "0.1.0"
 dependencies = [
  "anyhow",
  "base64",
+ "fast-glob",
  "formatjs_icu_messageformat_parser",
  "hex",
  "md-5",

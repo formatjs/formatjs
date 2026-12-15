@@ -197,6 +197,23 @@ pub struct EnforceMessageTypesOptions {
     pub generate_types: bool,
 }
 
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Default)]
+#[serde(rename_all = "camelCase")]
+pub struct AllowedAdjacency {
+    pub argument: String,
+    #[serde(default)]
+    pub prefix: Option<String>,
+    #[serde(default)]
+    pub suffix: Option<String>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Default)]
+#[serde(rename_all = "camelCase")]
+pub struct PreferFullSentenceOptions {
+    #[serde(default)]
+    pub allowlist: Vec<AllowedAdjacency>,
+}
+
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 pub struct RuleConfigs {
     pub blocklist_elements: RuleEntry<BlocklistElementsOptions>,
@@ -223,8 +240,16 @@ pub struct RuleConfigs {
     pub no_plural_one_without_count: RuleEntry,
     pub no_useless_message: RuleEntry,
     pub prefer_formatted_message: RuleEntry,
-    pub prefer_full_sentence: RuleEntry,
+    pub prefer_full_sentence: RuleEntry<PreferFullSentenceOptions>,
     pub prefer_pound_in_plural: RuleEntry,
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+pub struct ConfigOverride {
+    #[serde(default)]
+    pub files: Vec<String>,
+    #[serde(default)]
+    pub rules: HashMap<String, Value>,
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
@@ -233,6 +258,10 @@ pub struct LintConfig {
     pub settings: Settings,
     #[serde(default)]
     pub rules: RuleConfigs,
+    #[serde(default, rename = "ignorePatterns")]
+    pub ignore_patterns: Vec<String>,
+    #[serde(default)]
+    pub overrides: Vec<ConfigOverride>,
 }
 
 impl LintConfig {
@@ -320,7 +349,8 @@ impl LintConfig {
     }
 
     /// Parse an ESLint / `.oxlintrc.json`-style JSON config containing `rules`
-    /// (with `"formatjs/<rule>"` keys) and optional `settings.formatjs`.
+    /// (with `"formatjs/<rule>"` keys), optional `settings.formatjs`,
+    /// `ignorePatterns`, and per-path `overrides`.
     pub fn from_oxlintrc_json(raw: &str) -> anyhow::Result<Self> {
         let root: Value = serde_json::from_str(raw)?;
         let mut cfg = Self::default();
@@ -332,22 +362,125 @@ impl LintConfig {
             }
         }
 
-        if let Some(rules_map) = root
-            .get("rules")
-            .and_then(|v| v.as_object())
-            .cloned()
-            .map(|m| m.into_iter().collect::<HashMap<String, Value>>())
-        {
-            for (k, v) in rules_map {
-                let Some(rule_name) = k.strip_prefix("formatjs/") else {
+        if let Some(rules_map) = root.get("rules").and_then(|v| v.as_object()) {
+            apply_formatjs_rules_map(&mut cfg.rules, rules_map);
+        }
+
+        if let Some(ignores) = root.get("ignorePatterns").and_then(|v| v.as_array()) {
+            for item in ignores {
+                if let Some(pat) = item.as_str() {
+                    cfg.ignore_patterns.push(pat.to_string());
+                }
+            }
+        }
+
+        if let Some(overrides) = root.get("overrides").and_then(|v| v.as_array()) {
+            for ov in overrides {
+                let Some(obj) = ov.as_object() else {
                     continue;
                 };
-                let (sev, opt_val) = parse_rule_value(&v);
-                apply_rule_config(&mut cfg.rules, rule_name, sev, opt_val);
+                let files: Vec<String> = obj
+                    .get("files")
+                    .and_then(|v| v.as_array())
+                    .map(|arr| {
+                        arr.iter()
+                            .filter_map(|v| v.as_str().map(String::from))
+                            .collect()
+                    })
+                    .unwrap_or_default();
+                let rules: HashMap<String, Value> = obj
+                    .get("rules")
+                    .and_then(|v| v.as_object())
+                    .map(|m| {
+                        m.iter()
+                            .filter(|(k, _)| k.starts_with("formatjs/"))
+                            .map(|(k, v)| (k.clone(), v.clone()))
+                            .collect()
+                    })
+                    .unwrap_or_default();
+                if !files.is_empty() && !rules.is_empty() {
+                    cfg.overrides.push(ConfigOverride { files, rules });
+                }
             }
         }
 
         Ok(cfg)
+    }
+
+    /// Returns `true` if `rel_path` matches any entry in `ignore_patterns`.
+    pub fn is_ignored(&self, rel_path: &str) -> bool {
+        if self.ignore_patterns.is_empty() {
+            return false;
+        }
+        let norm = normalize_rel_path(rel_path);
+        self.ignore_patterns
+            .iter()
+            .any(|pat| matches_oxlint_pattern(pat, &norm))
+    }
+
+    /// Resolve the effective `LintConfig` for `rel_path` by applying all matching
+    /// `overrides` in declaration order.
+    pub fn for_file(&self, rel_path: &str) -> Self {
+        if self.overrides.is_empty() {
+            return self.clone();
+        }
+        let norm = normalize_rel_path(rel_path);
+        let mut resolved = Self {
+            settings: self.settings.clone(),
+            rules: self.rules.clone(),
+            ignore_patterns: Vec::new(),
+            overrides: Vec::new(),
+        };
+        for ov in &self.overrides {
+            if ov
+                .files
+                .iter()
+                .any(|pat| matches_oxlint_pattern(pat, &norm))
+            {
+                for (k, v) in &ov.rules {
+                    if let Some(rule_name) = k.strip_prefix("formatjs/") {
+                        let (sev, opt_val) = parse_rule_value(v);
+                        apply_rule_config(&mut resolved.rules, rule_name, sev, opt_val);
+                    }
+                }
+            }
+        }
+        resolved
+    }
+}
+
+fn normalize_rel_path(path: &str) -> String {
+    let s = path.replace('\\', "/");
+    s.trim_start_matches("./").to_string()
+}
+
+fn matches_oxlint_pattern(pattern: &str, norm_path: &str) -> bool {
+    let pat = pattern.replace('\\', "/");
+    let pat = pat.trim_start_matches("./");
+    if fast_glob::glob_match(pat, norm_path) {
+        return true;
+    }
+    // Support directory-style ignore patterns like `dist/` or `node_modules`.
+    if !pat.contains(['*', '?', '[', '{']) {
+        let trimmed = pat.trim_end_matches('/');
+        if norm_path == trimmed || norm_path.starts_with(&format!("{trimmed}/")) {
+            return true;
+        }
+    }
+    // Support basename-style globs like `*.generated.ts` matching nested paths.
+    if !pat.contains('/') && fast_glob::glob_match(&format!("**/{pat}"), norm_path) {
+        return true;
+    }
+    false
+}
+
+fn apply_formatjs_rules_map(rules: &mut RuleConfigs, rules_map: &serde_json::Map<String, Value>) {
+    for (k, v) in rules_map {
+        let Some(rule_name) = k.strip_prefix("formatjs/") else {
+            continue;
+        };
+        let (sev, opt_val) = parse_rule_value(v);
+        apply_rule_config(rules, rule_name, sev, opt_val);
     }
 }
 
@@ -475,7 +608,12 @@ fn apply_rule_config(rules: &mut RuleConfigs, name: &str, severity: Severity, op
         "prefer-formatted-message" => {
             rules.prefer_formatted_message = RuleEntry::with(severity, ())
         }
-        "prefer-full-sentence" => rules.prefer_full_sentence = RuleEntry::with(severity, ()),
+        "prefer-full-sentence" => {
+            let options = opt
+                .and_then(|v| serde_json::from_value(v.clone()).ok())
+                .unwrap_or_default();
+            rules.prefer_full_sentence = RuleEntry::with(severity, options);
+        }
         "prefer-pound-in-plural" => rules.prefer_pound_in_plural = RuleEntry::with(severity, ()),
         _ => {}
     }

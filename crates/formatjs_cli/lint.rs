@@ -107,11 +107,12 @@ pub fn lint_to_output(options: &LintOptions) -> Result<LintRunResult> {
     }
 
     let config = build_lint_config(options)?;
+    let config_root = resolve_config_root(options.config.as_deref());
     let files = resolve_lint_files(&options.files, &options.ignore)?;
 
     let per_file: Vec<(Vec<FormattedDiagnostic>, bool)> = files
         .par_iter()
-        .map(|path| lint_single_file(path, &config, options.fix))
+        .map(|path| lint_single_file(path, &config_root, &config, options.fix))
         .collect::<Result<Vec<_>>>()?;
 
     let mut diagnostics = Vec::new();
@@ -273,16 +274,43 @@ fn resolve_lint_files(patterns: &[String], ignore: &[String]) -> Result<Vec<Path
     Ok(matched.into_iter().collect())
 }
 
+fn resolve_config_root(config_path: Option<&Path>) -> PathBuf {
+    if let Some(p) = config_path {
+        let abs = fs::canonicalize(p).unwrap_or_else(|_| p.to_path_buf());
+        if let Some(parent) = abs.parent() {
+            return parent.to_path_buf();
+        }
+    }
+    std::env::current_dir().unwrap_or_else(|_| PathBuf::from("."))
+}
+
+fn relative_to_root(path: &Path, root: &Path) -> String {
+    let candidate = if path.is_absolute() {
+        path.to_path_buf()
+    } else {
+        fs::canonicalize(path).unwrap_or_else(|_| path.to_path_buf())
+    };
+    let rel = candidate.strip_prefix(root).unwrap_or(path);
+    rel.to_string_lossy().replace('\\', "/")
+}
+
 fn lint_single_file(
     path: &Path,
+    config_root: &Path,
     config: &LintConfig,
     fix: bool,
 ) -> Result<(Vec<FormattedDiagnostic>, bool)> {
+    let rel_path = relative_to_root(path, config_root);
+    if config.is_ignored(&rel_path) {
+        return Ok((Vec::new(), false));
+    }
+    let file_config = config.for_file(&rel_path);
+
     let mut source = fs::read_to_string(path)
         .with_context(|| format!("Failed to read file {}", path.display()))?;
     let source_type = determine_source_type(path)?;
 
-    let mut diagnostics = lint_source(&source, source_type, config);
+    let mut diagnostics = lint_source(&source, source_type, &file_config);
     let mut was_fixed = false;
 
     if fix {
@@ -293,7 +321,7 @@ fn lint_single_file(
             }
             source = updated;
             was_fixed = true;
-            diagnostics = lint_source(&source, source_type, config);
+            diagnostics = lint_source(&source, source_type, &file_config);
         }
         if was_fixed {
             fs::write(path, &source)

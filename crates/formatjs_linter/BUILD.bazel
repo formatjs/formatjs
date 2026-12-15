@@ -16,6 +16,7 @@ rust_library(
     srcs = [
         "config.rs",
         "diagnostic.rs",
+        "directives.rs",
         "id_generator.rs",
         "lib.rs",
         "rules/descriptor_literal.rs",
@@ -35,6 +36,7 @@ rust_library(
         "//crates/icu_messageformat_parser",
         "@crates//:anyhow",
         "@crates//:base64",
+        "@crates//:fast-glob",
         "@crates//:hex",
         "@crates//:md-5",
         "@crates//:once_cell",
