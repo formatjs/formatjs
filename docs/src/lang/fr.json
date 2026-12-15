@@ -2,6 +2,9 @@
   "+1id0Ppr6s": {
     "defaultMessage": "Bibliothèques i18n de référence pour JavaScript. FormatJS fournit des bibliothèques modulaires pour formater les nombres, les dates et les chaînes pour React, Vue et JavaScript natif. Basé sur la syntaxe ICU Message et ECMA-402."
   },
+  "+8DnsaV84O": {
+    "defaultMessage": "Les 26 règles de lint FormatJS avec correction automatique dans un crate Rust autonome et une commande CLI. Propulsé par OXC et compatible avec les configurations JSON ESLint et oxlintrc, sans runtime Node.js requis."
+  },
   "+VAVlak2Se": {
     "defaultMessage": "Intl.DateTimeFormat avec fuseaux horaires et calendriers"
   },
@@ -269,6 +272,9 @@
   "Q4GbwbHy+o": {
     "defaultMessage": "{name} : {note}. {count, plural, one {# téléchargement au cours des 30 derniers jours sur {registry}.} other {# téléchargements au cours des 30 derniers jours sur {registry}.}}"
   },
+  "QREy98wMSb": {
+    "defaultMessage": "Linter"
+  },
   "QfaEZ17wPw": {
     "defaultMessage": "Rechercher dans la documentation..."
   },
@@ -313,6 +319,9 @@
   },
   "UxPYAmAwog": {
     "defaultMessage": "Extraction des messages"
+  },
+  "UxVOhsqg5g": {
+    "defaultMessage": "Guide du crate Rust"
   },
   "V1DgTwWWMw": {
     "defaultMessage": "Vue d'ensemble"
@@ -410,6 +419,9 @@
   "dMq9Sn1Yrf": {
     "defaultMessage": "FormatJS - Internationalisez vos applications web côté client et serveur"
   },
+  "dVYKdToLA/": {
+    "defaultMessage": "Linter Rust natif et formatjs lint."
+  },
   "dcKazh+Vj1": {
     "defaultMessage": "Analyseur Apple Printf"
   },
@@ -424,6 +436,9 @@
   },
   "emyEb1zgd4": {
     "defaultMessage": "En production chez"
+  },
+  "f0eDsMUo/9": {
+    "defaultMessage": "Guide CLI lint"
   },
   "g0idwbwQaI": {
     "defaultMessage": "Formate les messages ICU : pluriels, sélections, dates, nombres, texte enrichi"
@@ -487,6 +502,9 @@
   },
   "lkswp7JfPc": {
     "defaultMessage": "Temporal 1.0"
+  },
+  "lwl31lUffq": {
+    "defaultMessage": "Linter Rust natif"
   },
   "m+SDTVwYX2": {
     "defaultMessage": "{command} copié. Le <guideLink>guide d'installation</guideLink> prend le relais."

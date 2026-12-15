@@ -2,6 +2,9 @@
   "+1id0Ppr6s": {
     "defaultMessage": "Branchenübliche i18n-Bibliotheken für JavaScript. FormatJS bietet modulare Bibliotheken zum Formatieren von Zahlen, Daten und Zeichenketten für React, Vue und Vanilla JS. Basiert auf der ICU-Message-Syntax und ECMA-402."
   },
+  "+8DnsaV84O": {
+    "defaultMessage": "Alle 26 FormatJS-Lint-Regeln mit Autofix in einem eigenständigen Rust-Crate und CLI-Befehl. Auf Basis von OXC mit ESLint- und oxlintrc-JSON-Konfigurationskompatibilität – ohne Node.js-Laufzeitumgebung."
+  },
   "+VAVlak2Se": {
     "defaultMessage": "Intl.DateTimeFormat mit Zeitzonen und Kalendern"
   },
@@ -269,6 +272,9 @@
   "Q4GbwbHy+o": {
     "defaultMessage": "{name}: {note}. {count, plural, one {# Download in den letzten 30 Tagen auf {registry}.} other {# Downloads in den letzten 30 Tagen auf {registry}.}}"
   },
+  "QREy98wMSb": {
+    "defaultMessage": "Linter"
+  },
   "QfaEZ17wPw": {
     "defaultMessage": "Dokumentation durchsuchen..."
   },
@@ -313,6 +319,9 @@
   },
   "UxPYAmAwog": {
     "defaultMessage": "Nachrichtenextraktion"
+  },
+  "UxVOhsqg5g": {
+    "defaultMessage": "Rust-Crate-Leitfaden"
   },
   "V1DgTwWWMw": {
     "defaultMessage": "Übersicht"
@@ -410,6 +419,9 @@
   "dMq9Sn1Yrf": {
     "defaultMessage": "FormatJS - Internationalisiere deine Web-Apps auf Client & Server"
   },
+  "dVYKdToLA/": {
+    "defaultMessage": "Nativer Rust-Linter und formatjs lint."
+  },
   "dcKazh+Vj1": {
     "defaultMessage": "Apple Printf Parser"
   },
@@ -424,6 +436,9 @@
   },
   "emyEb1zgd4": {
     "defaultMessage": "Im Produktiveinsatz bei"
+  },
+  "f0eDsMUo/9": {
+    "defaultMessage": "CLI-Lint-Leitfaden"
   },
   "g0idwbwQaI": {
     "defaultMessage": "Formatiert ICU-Nachrichten: Plurale, Auswahlen, Daten, Zahlen, Rich Text"
@@ -487,6 +502,9 @@
   },
   "lkswp7JfPc": {
     "defaultMessage": "Temporal 1.0"
+  },
+  "lwl31lUffq": {
+    "defaultMessage": "Nativer Rust-Linter"
   },
   "m+SDTVwYX2": {
     "defaultMessage": "{command} kopiert. Der <guideLink>Installationsleitfaden</guideLink> führt ab dort weiter."

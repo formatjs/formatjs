@@ -2,6 +2,9 @@
   "+1id0Ppr6s": {
     "defaultMessage": "Bibliotecas de i18n estándar de la industria para JavaScript. FormatJS ofrece bibliotecas modulares para dar formato a números, fechas y cadenas en React, Vue y JS puro. Basado en la sintaxis de mensajes ICU y ECMA-402."
   },
+  "+8DnsaV84O": {
+    "defaultMessage": "Las 26 reglas de lint de FormatJS con corrección automática en un crate de Rust independiente y un comando CLI. Basado en OXC y compatible con archivos JSON de ESLint y oxlintrc, sin necesidad de entorno de ejecución de Node.js."
+  },
   "+VAVlak2Se": {
     "defaultMessage": "Intl.DateTimeFormat con zonas horarias y calendarios"
   },
@@ -269,6 +272,9 @@
   "Q4GbwbHy+o": {
     "defaultMessage": "{name}: {note}. {count, plural, one {# descarga en los últimos 30 días en {registry}.} other {# descargas en los últimos 30 días en {registry}.}}"
   },
+  "QREy98wMSb": {
+    "defaultMessage": "Linter"
+  },
   "QfaEZ17wPw": {
     "defaultMessage": "Buscar en la documentación..."
   },
@@ -313,6 +319,9 @@
   },
   "UxPYAmAwog": {
     "defaultMessage": "Extracción de mensajes"
+  },
+  "UxVOhsqg5g": {
+    "defaultMessage": "Guía del crate de Rust"
   },
   "V1DgTwWWMw": {
     "defaultMessage": "Descripción general"
@@ -410,6 +419,9 @@
   "dMq9Sn1Yrf": {
     "defaultMessage": "FormatJS - Internacionaliza tus aplicaciones web en el cliente y el servidor"
   },
+  "dVYKdToLA/": {
+    "defaultMessage": "Linter nativo en Rust y formatjs lint."
+  },
   "dcKazh+Vj1": {
     "defaultMessage": "Analizador Apple Printf"
   },
@@ -424,6 +436,9 @@
   },
   "emyEb1zgd4": {
     "defaultMessage": "En producción en"
+  },
+  "f0eDsMUo/9": {
+    "defaultMessage": "Guía de lint en CLI"
   },
   "g0idwbwQaI": {
     "defaultMessage": "Da formato a mensajes ICU: plurales, selecciones, fechas, números y texto enriquecido"
@@ -487,6 +502,9 @@
   },
   "lkswp7JfPc": {
     "defaultMessage": "Temporal 1.0"
+  },
+  "lwl31lUffq": {
+    "defaultMessage": "Linter nativo en Rust"
   },
   "m+SDTVwYX2": {
     "defaultMessage": "Se copió {command}. La <guideLink>guía de instalación</guideLink> continúa desde ahí."

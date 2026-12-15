@@ -227,6 +227,10 @@
     "title": "Intl",
     "description": "---"
   },
+  "rust/linter": {
+    "title": "Linter",
+    "description": "---"
+  },
   "rust/temporal": {
     "title": "Temporal",
     "description": "formatjstemporal is an allocation-free nostd Temporal core. It provides"

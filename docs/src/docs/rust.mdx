@@ -3,7 +3,7 @@ title: Rust
 ---
 
 FormatJS provides Rust crates for message formatting, locale negotiation,
-message extraction, ICU parsers, Java Formatter parsing, and Temporal date/time operations.
+message extraction, linting, ICU parsers, Java Formatter parsing, and Temporal date/time operations.
 
 ## Choose a crate
 
@@ -15,7 +15,8 @@ message extraction, ICU parsers, Java Formatter parsing, and Temporal date/time 
 | [`formatjs_intl_macros`](https://crates.io/crates/formatjs_intl_macros)                           | Procedural macro used by `formatjs_intl::message_descriptor!`; applications normally depend on `formatjs_intl` instead |
 | [`formatjs_icu_messageformat_parser`](https://crates.io/crates/formatjs_icu_messageformat_parser) | Parsing ICU MessageFormat into a strongly typed AST                                                                    |
 | [`formatjs_icu_skeleton_parser`](https://crates.io/crates/formatjs_icu_skeleton_parser)           | Parsing ICU number and date/time skeletons                                                                             |
-| [`formatjs_cli`](https://crates.io/crates/formatjs_cli)                                           | Extracting, compiling, and verifying messages from the `formatjs` command                                              |
+| [`formatjs_linter`](/docs/rust/linter)                                                            | OXC-based native Rust linter with all 26 FormatJS rules and autofix                                                    |
+| [`formatjs_cli`](https://crates.io/crates/formatjs_cli)                                           | Extracting, compiling, verifying, and linting messages from the `formatjs` command                                     |
 
 Use [`formatjs_intl`](/docs/rust/intl) for a Rust backend with translation
 catalogs. Use
@@ -73,4 +74,5 @@ uses semantic IDs.
 - [`formatjs_icu_messageformat`](https://docs.rs/formatjs_icu_messageformat)
 - [`formatjs_icu_messageformat_parser`](https://docs.rs/formatjs_icu_messageformat_parser)
 - [`formatjs_icu_skeleton_parser`](https://docs.rs/formatjs_icu_skeleton_parser)
+- [`formatjs_linter`](https://docs.rs/formatjs_linter)
 - [`formatjs_cli`](https://docs.rs/formatjs_cli)
