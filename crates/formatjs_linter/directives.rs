@@ -107,9 +107,11 @@ impl DisableDirectives {
                                 if let Some(s) = open_rules.remove(&rule) {
                                     let mut set = HashSet::new();
                                     set.insert(rule);
-                                    directives
-                                        .block_disables
-                                        .push((s, pos, RuleFilter::Rules(set)));
+                                    directives.block_disables.push((
+                                        s,
+                                        pos,
+                                        RuleFilter::Rules(set),
+                                    ));
                                 }
                             }
                         }
