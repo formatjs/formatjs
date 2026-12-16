@@ -1,0 +1,213 @@
+[ECMAScript 公式適合性テストスイート](https://github.com/tc39/test262)でテスト済みの Intl.ListFormat ポリフィルです。
+
+[![npm Version](https://img.shields.io/npm/v/@formatjs/intl-listformat.svg?style=flat-square)](https://www.npmjs.org/package/@formatjs/intl-listformat)
+![size](https://badgen.net/bundlephobia/minzip/@formatjs/intl-listformat)
+
+## ECMA-402 仕様への準拠
+
+このパッケージは `Intl.ListFormat` を実装しています。テスト範囲と既知の制限については、[適合性レポート](https://github.com/formatjs/formatjs/blob/main/knowledge-base/014-test262-conformance.md)を参照してください。
+
+内部のロケールパターンの解析は [ECMA-402 §9.2.15](https://tc39.es/ecma402/#sec-partitionpattern) に従い、あらかじめ取得した文字列操作を使います。フォーマッター全体の適合状況は引き続き上記のレポートで追跡しています。
+
+### ✅ 実装済みの機能
+
+#### 主要なメソッド
+
+- **`format(list)`** - 文字列のリストをローカライズされた文字列にフォーマットします
+- **`formatToParts(list)`** - リストをフォーマットして各部分の配列を返します
+- **`resolvedOptions()`** - 解決済みのフォーマットオプションを返します
+- **`supportedLocalesOf(locales)`** - 対応するロケールを返します
+
+#### リストの種類
+
+- **`'conjunction'`**（デフォルト）- 「かつ」を表すリスト（例: "A, B, and C"）
+- **`'disjunction'`** - 「または」を表すリスト（例: "A, B, or C"）
+- **`'unit'`** - 単位のリスト（例: "5 pounds, 12 ounces"）
+
+#### リストのスタイル
+
+- **`'long'`**（デフォルト）- 完全な形式（例: "A, B, and C"）
+- **`'short'`** - 省略形（例: "A, B, & C"）
+- **`'narrow'`** - 最も短い形式（例: "A, B, C"）
+
+### 使用例
+
+#### グローバルインポート
+
+```js
+import '@formatjs/intl-listformat/polyfill.js'
+
+// Conjunction (and)
+const conjunctionFormatter = new Intl.ListFormat('en', {
+  style: 'long',
+  type: 'conjunction',
+})
+conjunctionFormatter.format(['Apple', 'Banana', 'Orange'])
+// "Apple, Banana, and Orange"
+
+// Disjunction (or)
+const disjunctionFormatter = new Intl.ListFormat('en', {
+  type: 'disjunction',
+})
+disjunctionFormatter.format(['Red', 'Green', 'Blue'])
+// "Red, Green, or Blue"
+
+// Unit lists
+const unitFormatter = new Intl.ListFormat('en', {
+  style: 'short',
+  type: 'unit',
+})
+unitFormatter.format(['5 lb', '12 oz'])
+// "5 lb, 12 oz"
+
+// formatToParts
+const parts = conjunctionFormatter.formatToParts(['A', 'B', 'C'])
+// [
+//   {type: "element", value: "A"},
+//   {type: "literal", value: ", "},
+//   {type: "element", value: "B"},
+//   {type: "literal", value: ", and "},
+//   {type: "element", value: "C"}
+// ]
+```
+
+<Admonition type="info">
+    グローバルインポートには TypeScript の型宣言が含まれていません。TypeScript プロジェクトでは、代わりに ES モジュールのインポートを推奨します。
+
+    グローバルインポートを使う場合、型エラーを防ぐため、対応する型宣言ファイル（.d.ts）をプロジェクトに手動で追加する必要があります。
+
+</Admonition>
+
+#### ES モジュール
+
+```js
+import {ListFormat} from '@formatjs/intl-listformat'
+
+// Conjunction (and)
+const conjunctionFormatter = new ListFormat('en', {
+  style: 'long',
+  type: 'conjunction',
+})
+conjunctionFormatter.format(['Apple', 'Banana', 'Orange'])
+// "Apple, Banana, and Orange"
+```
+
+## インストール
+
+<Tabs
+groupId="npm"
+defaultValue="npm"
+values={[
+{label: 'npm', value: 'npm'},
+{label: 'yarn', value: 'yarn'},
+{label: 'pnpm', value: 'pnpm'},
+]}>
+<TabItem value="npm">
+
+```sh
+npm i @formatjs/intl-listformat
+```
+
+</TabItem>
+<TabItem value="yarn">
+
+```sh
+yarn add @formatjs/intl-listformat
+```
+
+</TabItem>
+<TabItem value="pnpm">
+
+```sh
+pnpm add @formatjs/intl-listformat
+```
+
+</TabItem>
+</Tabs>
+
+## 要件
+
+- [`Intl.getCanonicalLocales`](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Intl/getCanonicalLocales) または [ポリフィル](intl-getcanonicallocales)
+- [`Intl.Locale`](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Intl/Locale) または [ポリフィル](intl-locale).
+
+## 使い方
+
+### polyfill-fastly.io 経由
+
+[polyfill-fastly.io URL Builder](https://polyfill-fastly.io/) を使うと、`Intl.ListFormat` 用のポリフィルの script タグを作成できます。デフォルトでは、生成された URL にロケールデータは含まれません。ロケールデータを追加するには、機能のリストに `Intl.ListFormat.~locale.<locale>` を追加します。例を示します。
+
+```html
+<!-- Polyfill Intl.ListFormat, its dependencies & `en` locale data -->
+<script src="https://polyfill-fastly.io/v3/polyfill.min.js?features=Intl.ListFormat,Intl.ListFormat.~locale.en"></script>
+```
+
+### 基本的な使い方
+
+```tsx
+import '@formatjs/intl-listformat/polyfill.js'
+import '@formatjs/intl-listformat/locale-data/en.js' // locale-data for en
+```
+
+### 動的インポートと機能検出
+
+`shouldPolyfill()` はホストのロケール照会機能がない場合や例外が発生した場合にフォールバックします。
+
+```tsx
+async function polyfill(locale: string) {
+  const unsupportedLocale = shouldPolyfill(locale)
+  // This locale is supported
+  if (!unsupportedLocale) {
+    return
+  }
+  // Load the polyfill 1st BEFORE loading data
+  await import('@formatjs/intl-listformat/polyfill-force.js')
+  await import(`@formatjs/intl-listformat/locale-data/${unsupportedLocale}.js`)
+}
+```
+
+## テスト
+
+Bazel の `:test262` ターゲットでは、レビュー済みの失敗のベースラインを基準に上流のテストスイートを実行します。ベースラインのチェックに合格しても、すべてのテストに合格したとは限りません。[適合性レポート](https://github.com/formatjs/formatjs/blob/main/knowledge-base/014-test262-conformance.md)を参照してください。失敗が 0 件であることを確認するには `bazel test //packages/intl-listformat:test262-strict` を実行します。
+
+## 反復可能な入力
+
+`format` と `formatToParts` は、文字列を個々のコードポイントとして反復する場合も含め、文字列のイテラブルを受け付けます。`undefined` は空のリストになります。反復できない値や文字列以外の要素があると `TypeError` が発生し、無効な要素の場合はイテレーターも閉じます。
+
+`und` のロケールデータを読み込んでも既存の英語データは維持されます。登録順にかかわらず、ルートパターンと言語固有のパターンは別々に保持されます。
+
+ロケールを読み込むと、対応する CLDR のデフォルトコンテンツ変異形も登録されます。たとえば英語のデータは `en-US` に対応します。明示的に読み込んだ地域データは、読み込み順にかかわらず、対応する言語データとは別に保持されます。パックを再読み込みすると、新たに作成するフォーマッター用に、推定されたエイリアスと親ロケールが更新されます。
+
+## Hermes 上の Rust
+
+[Hermes Intl SDK](/docs/guides/hermes-intl) には Rust 製の ListFormat と、ソースおよびバイトコード用のインストーラーが含まれます。ロケールデータはアーカイブにコンパイルして組み込まれます。独自のセットを選ぶにはビルド時のロケールフラグを使ってください。個別に利用する場合は `:listformat` をリンクし、正規化の後に `formatjs::installListFormat(runtime)` を呼び出せます。
+
+## 計測されたパフォーマンス
+
+### TypeScript とネイティブ JavaScript
+
+2026-10-31 に Apple M4 Max、macOS arm64、Node 24.14.0 / ICU 78.2 で計測。ソースは `56d15e997`。ウォームアップ済みの 7 ラウンドの中央値です。
+
+| 操作                        |  TS ops/s | TS フルヘルパーops/s | ネイティブ JS ops/s |
+| --------------------------- | --------: | -------------------: | ------------------: |
+| format                      | 3,400,324 |            3,216,479 |           2,220,136 |
+| formatToParts               | 3,097,416 |            3,041,058 |             972,724 |
+| construct + resolvedOptions |   917,700 |              826,297 |             823,913 |
+
+TS はホストの Intl ヘルパーを使用し、TS フルヘルパーは FormatJS のすべての Intl API をインストールします。
+モジュールの読み込みとデータの登録は除外されています。構築の行には
+`resolvedOptions()` が含まれます。これらはデスクトップでのマイクロベンチマークであり、ネイティブのロケールデータは
+異なる場合があります。† はノイズの大きい行（ラウンドの最大/最小 > 1.5）を示します。[ワークロード、コマンド、生の結果](https://github.com/formatjs/formatjs/tree/main/benchmarks/polyfills)をご覧ください。
+
+### Rust コア
+
+| Rust コアの操作             | µs/call | Rust core ops/s |
+| --------------------------- | ------: | --------------: |
+| format                      |   0.038 |      26,195,586 |
+| formatToParts               |   0.159 |       6,294,216 |
+| construct + resolvedOptions |   0.045 |      22,265,695 |
+
+同じマシンとソースリビジョン、最適化された Rust ビルド、ウォームアップ済みの 7 ラウンドで計測。
+Rust コアの計測値には Hermes/JSI と JS の境界での処理は含まれず、入力は事前に用意した
+Rust の文字列/UTF-16 です。データや API 境界の違いがあるため、TS/ネイティブ JS に対して
+直接的な高速化を主張することはできません。† はラウンドの最大/最小 > 1.5 を示します。
+[ワークロードの詳細と生の結果](https://github.com/formatjs/formatjs/tree/main/benchmarks/polyfills#rust-core-suite)。

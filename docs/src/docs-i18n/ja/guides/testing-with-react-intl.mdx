@@ -1,0 +1,321 @@
+## `Intl` API の要件
+
+React Intl は、JavaScript の組み込み [`Intl` API](https://mdn.io/intl) を使用します。お使いの環境が [`Intl` API の要件](/docs/guides/runtime-requirements)に記載されている要件を満たしていることを確認してください。
+
+### Mocha
+
+テストランナーとして [Mocha](https://mochajs.org/) を使用し、古い JavaScript ランタイムでテストしている場合は、CLI 経由で、またはブラウザーで `<script>` を追加して Intl ポリフィルを読み込めます。
+
+#### コマンドライン
+
+`mocha` を実行し、必要に応じてランタイムを自動的にポリフィルします。
+
+```
+$ mocha --recursive test/
+```
+
+#### ブラウザー
+
+ブラウザーで `node_modules` からポリフィルを読み込むか、Financial Times が提供する [polyfill-fastly.io](https://polyfill-fastly.io/v2/docs/) サービスを利用できます。
+
+```html
+<script src="https://polyfill-fastly.io/v2/polyfill.min.js?features=Intl,Intl.~locale.en-US"></script>
+```
+
+## シャローレンダリング
+
+React の `react-addons-test-utils` パッケージには、アプリの React コンポーネントのテストに使える[シャローレンダリング](http://facebook.github.io/react/docs/test-utils.html#shallow-rendering)機能が含まれています。`ReactShallowRenderer` でテストしようとしているコンポーネントが React Intl（具体的には `useIntl()` や `<Formatted*>` コンポーネント）を使用している場合は、React Intl のコンポーネントが `<IntlProvider>` の内側にネストされていることを前提としているため、追加のセットアップが必要です。
+
+### React Intl を使用するコンポーネントのテスト例
+
+以下の例では、テストフレームワークとして `mocha`、`expect`、`expect-jsx` を使用することを前提としています。
+
+#### ShortDate（基本）
+
+```tsx
+const ShortDate = props => (
+  <FormattedDate
+    value={props.date}
+    year="numeric"
+    month="short"
+    day="2-digit"
+  />
+)
+
+export default ShortDate
+```
+
+`<ShortDate>` のサンプルコンポーネントのテストは、React のシャローレンダリングを使ってアプリ内の他の基本的なコンポーネントをテストする場合と変わりません。
+
+```tsx
+expect.extend(expectJSX)
+
+describe('<ShortDate>', function () {
+  it('renders', function () {
+    const renderer = createRenderer()
+    const date = new Date()
+
+    renderer.render(<ShortDate date={date} />)
+    expect(renderer.getRenderOutput()).toEqualJSX(
+      <FormattedDate value={date} year="numeric" month="short" day="2-digit" />
+    )
+  })
+})
+```
+
+## DOM レンダリング
+
+テストで DOM を使用する場合は、コンポジションによってコンポーネントに `IntlProvider` のコンテキストを提供する必要があります。
+
+```tsx
+let element = ReactTestUtils.renderIntoDocument(
+  <IntlProvider>
+    <MyComponent />
+  </IntlProvider>
+)
+```
+
+ただし、この場合 `element` の参照はコンポーネントではなく `IntlProvider` を指すことになります。よりシンプルにテストするには、以下に示すように `@testing-library/react` を使用することをおすすめします。
+
+## @testing-library/react
+
+React コンポーネントのテストには [`@testing-library/react`](https://testing-library.com/docs/react-testing-library/intro) の使用をおすすめします。以下は、テスト用にコンポーネントを `IntlProvider` でラップするヘルパー関数です。
+
+### ヘルパー関数
+
+```tsx
+// test-utils.tsx
+
+interface RenderOptions {
+  locale?: string
+  messages?: Record<string, string>
+  [key: string]: any
+}
+
+function render(
+  ui: React.ReactElement,
+  {
+    locale = 'en',
+    messages: customMessages,
+    ...renderOptions
+  }: RenderOptions = {}
+) {
+  function Wrapper({children}: {children: React.ReactNode}) {
+    return (
+      <IntlProvider locale={locale} messages={customMessages || messages}>
+        {children}
+      </IntlProvider>
+    )
+  }
+  return rtlRender(ui, {wrapper: Wrapper, ...renderOptions})
+}
+
+// re-export everything
+export * from '@testing-library/react'
+
+// override render method
+export {render}
+```
+
+### 使い方
+
+上記のヘルパーを `test-utils.tsx` などのファイルに作成し、テストで必要なメソッドをインポートします。
+
+```tsx
+const Greeting = ({name}: {name: string}) => (
+  <div data-testid="greeting">
+    <FormattedMessage
+      id="greeting"
+      defaultMessage="Hello {name}!"
+      values={{name}}
+    />
+  </div>
+)
+
+test('it should render FormattedMessage with the name', () => {
+  render(<Greeting name="World" />)
+  expect(screen.getByTestId('greeting')).toHaveTextContent('Hello World!')
+})
+```
+
+## Jest
+
+Jest を使ったテストは、スナップショットテストと DOM テストの 2 つのアプローチに分けられます。スナップショットテストは比較的新しい機能で、設定なしですぐに使えます。DOM テストを行いたい場合は、上記の `@testing-library/react` か React の TestUtils を使用できます。
+
+### スナップショットテスト
+
+スナップショットテストは Jest の新しい機能で、コンポーネントのテキストスナップショットを自動的に生成してディスクに保存します。これにより、UI の出力が変わったときに、コンポーネントの出力に対するアサーションを手動で書かなくても通知を受け取れます。以下で説明するヘルパー関数かモックのいずれかを使用してください。
+
+#### ヘルパー関数
+
+```tsx
+const createComponentWithIntl = (children, props = {locale: 'en'}) => {
+  return renderer.create(<IntlProvider {...props}>{children}</IntlProvider>)
+}
+
+export default createComponentWithIntl
+```
+
+#### 使い方
+
+```tsx
+test('app main should be rendered', () => {
+  const component = createComponentWithIntl(<AppMain />)
+
+  let tree = component.toJSON()
+
+  expect(tree).toMatchSnapshot()
+
+  tree.props.onClick()
+
+  tree = component.toJSON()
+
+  expect(tree).toMatchSnapshot()
+})
+```
+
+実行可能なサンプルは[こちら](https://github.com/formatjs/formatjs/tree/master/packages/react-intl/examples/jest-snapshot-testing)、Jest の詳細は[こちら](http://facebook.github.io/jest/)をご覧ください。
+
+### DOM テスト
+
+Jest で DOM テストを行いたい場合は、上記の `@testing-library/react` のセクションを参照するか、Jest の公式[ドキュメント](http://facebook.github.io/jest/docs/tutorial-react.html#dom-testing)をご確認ください。
+
+## Vitest
+
+[Vitest](https://vitest.dev/) は、Vite を基盤とする非常に高速なユニットテストフレームワークです。Vitest で `react-intl` を使用する React コンポーネントをテストする方法は Jest とほぼ同じで、同じ `@testing-library/react` のヘルパー関数を使用できます。
+
+### セットアップ
+
+まず、必要な依存関係がそろっていることを確認します。
+
+```bash
+npm install -D vitest @testing-library/react @testing-library/jest-dom happy-dom
+```
+
+### 設定
+
+プロジェクトに `vitest.config.ts` ファイルを追加します。
+
+```typescript
+export default defineConfig({
+  plugins: [react()],
+  test: {
+    environment: 'happy-dom',
+    setupFiles: ['./vitest.setup.ts'],
+  },
+})
+```
+
+グローバルなテストユーティリティを追加するために、`vitest.setup.ts` ファイルを作成します。
+
+```typescript
+import '@testing-library/jest-dom/vitest'
+```
+
+### Vitest でのテスト
+
+`@testing-library/react` のセクションと同じテストヘルパー関数を使用できます。完全な例を次に示します。
+
+```tsx
+// test-utils.tsx
+
+interface RenderOptions {
+  locale?: string
+  messages?: Record<string, string>
+  [key: string]: any
+}
+
+function render(
+  ui: React.ReactElement,
+  {
+    locale = 'en',
+    messages: customMessages,
+    ...renderOptions
+  }: RenderOptions = {}
+) {
+  function Wrapper({children}: {children: React.ReactNode}) {
+    return (
+      <IntlProvider locale={locale} messages={customMessages || messages}>
+        {children}
+      </IntlProvider>
+    )
+  }
+  return rtlRender(ui, {wrapper: Wrapper, ...renderOptions})
+}
+
+// re-export everything
+export * from '@testing-library/react'
+
+// override render method
+export {render}
+```
+
+```tsx
+// MyComponent.test.tsx
+
+const PriceDisplay = ({amount}: {amount: number}) => (
+  <div>
+    <FormattedMessage id="price.label" defaultMessage="Price:" />{' '}
+    <FormattedNumber value={amount} style="currency" currency="USD" />
+  </div>
+)
+
+describe('PriceDisplay', () => {
+  it('should render price with formatted currency', () => {
+    render(<PriceDisplay amount={99.99} />)
+    expect(screen.getByText(/Price:/i)).toBeInTheDocument()
+    expect(screen.getByText(/\$99\.99/)).toBeInTheDocument()
+  })
+
+  it('should support different locales', () => {
+    render(<PriceDisplay amount={99.99} />, {locale: 'de-DE'})
+    // German locale formatting
+    expect(screen.getByText(/99,99/)).toBeInTheDocument()
+  })
+})
+```
+
+### Vitest でのスナップショットテスト
+
+Vitest も Jest と同様のスナップショットテストをサポートしています。
+
+```tsx
+const DateDisplay = ({date}: {date: Date}) => (
+  <FormattedDate value={date} year="numeric" month="long" day="numeric" />
+)
+
+describe('DateDisplay', () => {
+  it('should match snapshot', () => {
+    const {container} = render(<DateDisplay date={new Date('2024-01-15')} />)
+    expect(container).toMatchSnapshot()
+  })
+})
+```
+
+### テストの実行
+
+`package.json` にテストスクリプトを追加します。
+
+```json
+{
+  "scripts": {
+    "test": "vitest",
+    "test:ui": "vitest --ui",
+    "test:coverage": "vitest --coverage"
+  }
+}
+```
+
+次に、テストを実行します。
+
+```bash
+npm run test
+```
+
+詳しくは [Vitest のドキュメント](https://vitest.dev/)をご覧ください。
+
+## Storybook
+
+### Intl
+
+[Storybook](https://storybooks.js.org) の中で `react-intl` を使用したい場合は、[`storybook-addon-intl`](https://github.com/truffls/storybook-addon-intl) を利用できます。これは `react-intl` 用の使いやすいラッパーで、ロケール切り替え機能も備えているため、提供しているすべての言語でコンポーネントをテストできます。

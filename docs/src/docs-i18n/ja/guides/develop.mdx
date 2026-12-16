@@ -1,0 +1,174 @@
+`formatjs` は、i18n の本番パイプラインを支援することに重点を置いているだけでなく、[eslint-plugin-formatjs](/docs/tooling/linter) によって i18n の開発者体験（DevEx）を向上させることも目指しています。
+
+## リンターのインストール
+
+<Tabs
+groupId="npm"
+defaultValue="npm"
+values={[
+{label: 'npm', value: 'npm'},
+{label: 'yarn', value: 'yarn'},
+{label: 'pnpm', value: 'pnpm'},
+]}>
+<TabItem value="npm">
+
+```sh
+npm i -D eslint-plugin-formatjs eslint
+```
+
+</TabItem>
+<TabItem value="yarn">
+
+```sh
+yarn add -D eslint-plugin-formatjs eslint
+```
+
+</TabItem>
+<TabItem value="pnpm">
+
+```sh
+pnpm add -D eslint-plugin-formatjs eslint
+```
+
+</TabItem>
+</Tabs>
+
+次に、eslint の設定に以下を追加します。
+
+```json
+{
+  "plugins": ["formatjs"],
+  "rules": {
+    "formatjs/no-offset": "error"
+  }
+}
+```
+
+ルールの詳細については [eslint-plugin-formatjs](/docs/tooling/linter) をご覧ください。
+
+## ソースマップ
+
+公開されている JavaScript バンドルには、ソースコンテンツが埋め込まれたソースマップが含まれています。
+`sources/` 以下のパスは元のワークスペースファイルや依存関係のファイルを示しており、個別の
+TypeScript ソースファイルは必要ありません。バンドラーは、インストールされたパッケージの外にあるパスを
+解決することなく、これらのソースマップを連結できます。
+
+## エラーコード
+
+`react-intl` は、設定に問題がある場合にはすぐに失敗し、翻訳に問題がある場合には `defaultLocale` にフォールバックするように設計されています。以下は、テスト中に捕捉できるエラーの一覧です。
+
+### `FORMAT_ERROR`
+
+文をフォーマットしようとした際に、一部のプレースホルダーの値が不正な場合（`Date` に `string` を渡した場合など）に発生します。
+
+### `UNSUPPORTED_FORMATTER`
+
+カスタムフォーマットが宣言されているにもかかわらず、それに対応するフォーマッターが存在しない場合にこのエラーが発生します。たとえば、次のようなコードで、
+
+```tsx
+intl.formatMessage({
+  defaultMessage: 'the price is {p, number, customCurrency}',
+})
+```
+
+`customCurrency` のフォーマッターが存在しない場合です。
+
+### `INVALID_CONFIG`
+
+`locale` が指定されていないなど、一部の設定値が誤っている場合に発生します。
+
+### `MISSING_DATA`
+
+一部のネイティブ Intl API が特定のロケールをサポートしていない場合や、ポリフィルを設定しているのに `locale-data` が不足している場合に発生します。これは通常、古いブラウザーや Node で実行している場合や、新しい API をまだサポートしていないブラウザーでその API を使おうとした場合に起こります。
+
+### `MISSING_TRANSLATION`
+
+指定された `id` の翻訳済みメッセージを `messages` から検索しようとしたときに、それが見つからず、かつその `id` に対するフォールバック用の `defaultMessage` もない場合に発生します。
+
+<Admonition type="caution" title="ログの量">
+  このエラーは翻訳のないメッセージごとに発生するため、非常に頻繁にトリガーされます。
+  そのため、リモートにログを送信する場合は スロットリングを設けてください。
+</Admonition>
+
+### `MISSING_OTHER_CLAUSE`
+
+このエラーは、メッセージのコンパイル時に、`plural` または `select` 引数に必須の `other` 節がない場合に発生します。ICU MessageFormat の仕様では、plural 引数と select 引数には、フォールバックとして常に `other` オプションを含める必要があります。
+
+たとえば、次のメッセージではこのエラーが発生します。
+
+```tsx
+intl.formatMessage({
+  defaultMessage: '{count, plural, one {# item} few {# items}}',
+})
+```
+
+修正するには、`other` 節を追加します。
+
+```tsx
+intl.formatMessage({
+  defaultMessage: '{count, plural, one {# item} few {# items} other {# items}}',
+})
+```
+
+## Test262 によるポリフィルのカバレッジ
+
+各 Intl ポリフィルには 3 つの Bazel ターゲットがあります。
+
+- `:test262` は、固定されたスイート全体を、レビュー済みの失敗ベースラインに照らして実行します。
+- `:test262-strict` は、すべての実行が成功することを要求します。
+- `:test262-native` は、同じスイートをポリフィルなしで、固定された Node ランタイムに対して実行します。
+
+ベースラインチェックは失敗を個別に報告し、新たな失敗、診断内容の変化、
+実行の欠落、想定外の成功を拒否します。ベースラインチェックが成功しても、
+完全に準拠していることを意味するわけではありません。子レルムにもポリフィルが適用されます。
+すべてのハーネスモードでは、安定版の Temporal をサポートする Node 26.8.1 に固定して使用します。ビルドツールは
+引き続き Node 24.14.0 を使用します。複数のポリフィルを組み合わせたインストールのカバレッジは、別途対応する予定です。
+
+Test262 の strict/native ターゲットは、rules_js が生成するハーネステストルールを使用します。
+ベースラインテストは生成されたハーネスバイナリを呼び出し、同じテストの中でその JSON と
+終了コードを検証します。レポートはテストの出力です。ハーネスを再実行するには
+`--nocache_test_results` を使用してください。レルムのプレリュードは引き続き
+生成された入力として扱われます。
+
+## npm リリースのリカバリー
+
+Release Please は実行後に、現在公開されているすべてのパッケージのバージョンを npm と
+照合します。以前に失敗したリリースで欠落しているバージョンは、最新のコミットで
+変更されていなくても対象に含まれます。リカバリー時にはレジストリのメタデータを再検証し、存在しないバージョンは再試行されますが、
+レジストリのエラーが発生した場合はリカバリーが停止します。
+
+リリースワークフローは選択されたパッケージのアーティファクトのみをビルドし、ワークスペースの
+依存関係を先に公開して、依存する側のパッケージを公開する前にそれらの
+バージョンが npm 上にあることを確認します。既存のバージョンはスキップされるため、
+メンテナーは公開の失敗を解決したあと、該当する `npm_paths` を指定して `release.yml` を
+再試行できます。
+
+## Rust リリースのリカバリー
+
+クレートのリリースイベントでは、欠落しているローカル依存関係を、それに依存するクレートより先に公開します。
+公開済みのバージョンはスキップされます。各アップロードは、公開を続行する前に crates.io のインデックスに
+表示される必要があります。レジストリのエラーが発生すると実行は停止します。
+
+失敗したリリースは、該当するクレートを選択して `crates-release.yml` から
+再試行してください。アップロードせずに欠落しているクレートを検証するには `dry_run` を有効にしたままにし、
+公開する場合は無効にします。生成されるデータは引き続き Bazel のパッケージアセンブリから取得されます。
+
+## Rust の BUILD のメンテナンス
+
+Rust のモジュールやインポートを変更したら、次のコマンドで BUILD ファイルを再生成します。
+
+```sh
+bazel run //:gazelle -- -strict
+bazel run //:gazelle -- -strict -mode=diff
+bazel test //crates/... //packages/icu-messageformat-parser/integration-tests:integration_tests
+```
+
+Rust のクレートルート（`lib.rs`、`main.rs`）は BUILD ファイルと同じ場所に置いてください。テストは
+独立した `*.test.rs` ファイルに記述し、公開ライブラリ API をインポートします。Gazelle は
+それらのファイルを検出し、テストマクロはターゲットごとに 1 つの集約された main を生成します。テストの
+ヘルパーは隣接するテストモジュールに置き、テスト専用の公開 API は追加しないでください。
+
+内部のインポートはクレート名で解決されます。ルートの Cargo の依存関係宣言と
+ロックファイルによって、外部の短縮エイリアスが選択されます。フィーチャーフラグ、ネイティブリンカーの
+設定、リリースターゲット、テストデータは BUILD ファイルに記述してください。Cargo マニフェストは引き続き
+公開されるクレートを記述しますが、リポジトリのビルドとテストは Bazel が担います。

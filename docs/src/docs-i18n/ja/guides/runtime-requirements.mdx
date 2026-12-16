@@ -1,0 +1,43 @@
+## ブラウザー
+
+<Admonition type="info" title="ブラウザーのサポート">
+  **IE11** と **Edge、Chrome、Firefox、Safari の最新 2
+  バージョン**に対応しています。古いブラウザーにも対応する必要がある場合は、[polyfill-library](https://github.com/Financial-Times/polyfill-library)
+  をご覧ください。こちらも `formatjs` を使用しており、FormatJS
+  で使う他のポリフィルもあらかじめバンドルしています。
+</Admonition>
+
+React Intl は次の `Intl` API に依存しています。
+
+- [Intl.NumberFormat](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/NumberFormat): IE11 以降で利用可能
+- [Intl.DateTimeFormat](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/DateTimeFormat): IE11 以降で利用可能
+- [Intl.PluralRules](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/PluralRules): [このパッケージ](/docs/polyfills/intl-pluralrules)でポリフィルを利用できます。
+- （オプション）[Intl.RelativeTimeFormat](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/RelativeTimeFormat): [`formatRelativeTime`](/docs/react-intl/api#formatrelativetime) または [`FormattedRelativeTime`](/docs/react-intl/components#formattedrelativetime) を使う場合に必要です。[このパッケージ](/docs/polyfills/intl-relativetimeformat)でポリフィルを利用できます。
+- （オプション）[Intl.DisplayNames](https://tc39.es/proposal-intl-displaynames/): [`formatDisplayName`](/docs/react-intl/api#formatdisplayname) または [`FormattedDisplayName`](/docs/react-intl/components#formatteddisplayname) を使う場合に必要です。[このパッケージ](/docs/polyfills/intl-displaynames)でポリフィルを利用できます。
+
+- （オプション）`Intl.DurationFormat`: [`formatDuration`](/docs/react-intl/api#formatduration)、`formatDurationToParts`、[`FormattedDuration`](/docs/react-intl/components#formattedduration)、`FormattedDurationParts` に必要です。[`@formatjs/intl-durationformat`](/docs/polyfills/intl-durationformat) でポリフィルを利用できます。
+
+IE11 と Edge、Chrome、Firefox の最新 2 バージョンを公式にサポートしています。
+
+## Node.js
+
+React Intl には、デフォルトで完全な国際化機能を備えた **Node.js 16 以降**が必要です。お使いの Node.js バージョンに上記の `Intl` API が不足している場合は、対応するポリフィルで補ってください。
+
+## React Native
+
+Hermes アプリにはネイティブの [Hermes Intl SDK](/docs/guides/hermes-intl) を推奨します（New Architecture を使う React Native 0.76 以降では、そのまま導入できる `@formatjs/react-native-hermes-intl` パッケージと、必要に応じて `@formatjs/react-native-hermes-temporal` パッケージを使います）。エントリーポイントの先頭で `react-intl` より前にインポートしてください。ネイティブコードを追加できない場合やアプリを再ビルドできない場合は、[TypeScript ポリフィルへのフォールバック](/docs/guides/react-native-hermes)を利用してください。
+
+その他の React Native ランタイムでは、[JSC の国際化対応版](https://github.com/react-native-community/jsc-android-buildscripts#international-variant)のように `Intl` を標準でサポートしていることを確認してください。詳しくは次の Issue を参照してください。
+
+- https://github.com/formatjs/formatjs/issues/1356
+- https://github.com/formatjs/formatjs/issues/992
+
+### iOS で Hermes を使わずに React Native を実行する場合
+
+JSC の Intl 対応版を使えない場合（iOS など）は、[ポリフィル](/docs/polyfills)の手順に従って次の API のポリフィルを記載順に適用してください。
+
+1. [Intl.getCanonicalLocales](/docs/polyfills/intl-getcanonicallocales)
+1. [Intl.Locale](/docs/polyfills/intl-locale)
+1. [Intl.PluralRules](/docs/polyfills/intl-pluralrules)
+1. [Intl.NumberFormat](/docs/polyfills/intl-numberformat)
+1. [Intl.DateTimeFormat](/docs/polyfills/intl-datetimeformat)

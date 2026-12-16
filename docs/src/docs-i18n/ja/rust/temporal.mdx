@@ -1,0 +1,83 @@
+# Rust 向け Temporal
+
+`formatjs_temporal` は、アロケーションを行わない `no_std` の Temporal のコアです。
+型付きの日付、時刻、期間、カレンダー、タイムゾーン、`Now` を提供します。
+
+## インストール
+
+```sh
+cargo add formatjs_temporal --features compiled_data
+```
+
+公開されているクレートには、生成済みのカレンダーとタイムゾーンのデータ、および
+Cargo のビルドスクリプトが含まれています。
+
+## タイムゾーン付きの日付と時刻を解析する
+
+```rust
+use formatjs_temporal::{TemporalContext, ZonedParseOptions};
+
+fn main() -> Result<(), formatjs_temporal::Error> {
+    let context = TemporalContext::compiled()?;
+    let meeting = context.parse_zoned(
+        "2020-03-07T12:00-05:00[America/New_York]",
+        ZonedParseOptions::default(),
+    )?;
+
+    println!("{}", meeting.instant());
+    // 2020-03-07T17:00:00Z
+    Ok(())
+}
+```
+
+コンテキストは呼び出し間で再利用してください。解析された値は、それぞれのカレンダーと
+タイムゾーンのプロバイダーを保持します。
+
+## データの提供方法を選ぶ
+
+| フィーチャー          | 含まれるデータまたは統合                                  |
+| --------------------- | --------------------------------------------------------- |
+| デフォルト            | 算術的なカレンダー、UTC、固定オフセット                   |
+| `compiled_calendars`  | 中国暦、檀紀（Dangi）、ウンム・アル＝クラー暦のテーブル   |
+| `compiled_time_zones` | IANA の履歴と、将来に繰り返されるルール                   |
+| `compiled_data`       | 両方のテーブル                                            |
+| `ffi`                 | JavaScript のバックエンド向けの、省略可能な JSON ブリッジ |
+
+算術的なカレンダーと、UTC または固定オフセットを使う場合は、空のデータ
+レジストリから始めます。
+
+```rust
+use formatjs_temporal::{CalendarRegistry, TemporalContext, TimeZoneRegistry};
+
+let context = TemporalContext::new(
+    CalendarRegistry::arithmetic(),
+    TimeZoneRegistry::empty(),
+);
+let date = context.parse_date("2026-11-17")?;
+```
+
+独自のデータを使うには、`CalendarRegistry` と `TimeZoneRegistry` を
+`TemporalContext::new` に渡します。レジストリは、基になるテーブルと
+遷移レコードを借用します。値がそれを使用している間は、そのストレージを維持してください。
+タイムゾーンのレコードは、重複のない状態でプライマリ識別子の順にソートされている必要があります。
+データの読み込みとデコードは呼び出し側の責任です。
+
+テーブルが欠けている場合は、`MissingCalendarData` または `MissingTimeZoneData` が返されます。
+不明なゾーンはエラーを返します。ホストのデフォルトを検索する場合、
+`TimeZoneRegistry::system` は、名前がないか解決できないときに UTC にフォールバックします。
+Rust の `Now` は、組み込み先のアプリケーションからクロックとタイムゾーンのプロバイダーを受け取ります。
+
+カレンダー単位の合計では、補間の両端が検証されます。正確な結果や、
+タイムゾーン付きのゼロの合計は、日付の上限付近で失敗することがあります。プレーンなゼロの合計はゼロを返します。
+
+## JavaScript と Hermes
+
+[TypeScript のポリフィル](/docs/polyfills/temporal)は、JavaScript の Temporal を公開します。
+[ネイティブ Hermes SDK](/docs/guides/hermes-intl#temporal) は、型付きの
+操作を Rust に委譲し、JavaScript 側で型変換、オプションの順序、ブランドを処理します。
+
+## 検証
+
+[実装ガイド](https://github.com/formatjs/formatjs/blob/main/knowledge-base/015-temporal.md)には、
+現在の適合性テストと、カレンダーの典拠となる範囲へのリンクがあります。
+型とメソッドについては、[Rust API リファレンス](https://docs.rs/formatjs_temporal)をご覧ください。

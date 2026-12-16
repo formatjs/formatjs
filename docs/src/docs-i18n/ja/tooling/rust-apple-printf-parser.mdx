@@ -1,0 +1,72 @@
+---
+title: Apple Printf Parser (Rust)
+---
+
+`formatjs_apple_printf_parser` は、iOS/macOS の `NSString`、`CFString`、Swift の `String(format:)` で使われる
+Apple Foundation のフォーマット文字列を解析します。ランタイムの依存関係はなく、
+Rust 1.90 以降が必要です。
+
+```toml
+[dependencies]
+formatjs_apple_printf_parser = "0.1"
+```
+
+```rust
+use formatjs_apple_printf_parser::{parse, Element};
+
+let elements = parse("Hello %2$@, %1$ld %%").unwrap();
+let indices: Vec<_> = elements.iter().filter_map(|element| match element {
+    Element::Specifier(specifier) => specifier.argument.map(|argument| argument.index),
+    Element::Literal(_) => None,
+}).collect();
+assert_eq!(indices, [2, 1]);
+```
+
+借用されたリテラルと指定子は、UTF-8 のバイト範囲を保持します。指定子は、生の
+テキスト、フラグ、固定/動的な幅と精度、長さ、変換の種類、元の
+変換文字、解決された 1 始まりの値の引数を公開します。動的な `%*.*f` は、
+幅、精度、値の順に引数を消費します。位置引数は並べ替えと
+再利用をサポートします。インデックスの混在、欠番、ゼロのインデックス、オーバーフローは構造化されたエラーになります。
+CoreFoundation では、明示的なインデックスは 127 までに制限されています。
+`parse_specifier(input, first_argument)` は、カタログの断片向けに先頭の 1 つのトークンを解析します。
+通常のインデックスは、指定された引数から始まります。囲んでいるカタログ側で解決できるように、
+位置引数の欠番は許可されます。
+
+Foundation での意味が適用されます。`%@` はオブジェクト、`%C` は UTF-16 のコードユニット、`%S` は UTF-16 の
+文字列、`%s` はバイト文字列、`%D/%U/%O` は 32 ビット整数のエイリアスです。整数の長さ
+`hh h l ll q j z t` と浮動小数点数の長さ `l L` がサポートされています。これらの意味は
+libc とは異なり、`%lc/%ls` は UTF-16 に対応付けられません。
+
+このパーサーは、ドキュメント化された厳密なサブセットを実装しています。`%n`、名前付きの
+`.stringsdict` の参照（`%#@name@`）、ログのプライバシー注釈、アポストロフィによる
+桁区切り、オブジェクト/ポインター/文字列/文字の変換に対する長さを拒否します。
+不正な変換に対する Foundation のリテラルへのフォールバックはエミュレートしません。ランタイムの値、
+ABI の違い、plist のデコード、複数形の展開は、引き続き呼び出し側の責任です。
+
+## 翻訳カタログを検証する
+
+```sh
+formatjs verify "Resources/**/*.xcstrings" \
+  --message-syntax apple-printf --structural-equality
+```
+
+Apple モードでは、ネストされたデバイス/複数形のバリアントと名前付きの置換を含む、`.xcstrings` カタログのみを
+受け付けます。ソース言語は `sourceLanguage` から取得されます。
+ソースのローカライズがない場合、ソースの値は文字列のキーにフォールバックします。
+`%#@name@` と `%arg` は、`argNum` と `formatSpecifier` のメタデータを通じて解決されます。
+複数形カテゴリはロケールによって異なっていてもよく、分岐ではセレクターの値を省略できます。
+各分岐は、対応するソースのケース、またはソースの `other` のフォールバックの要件を保持します。
+引数の型/長さと、動的な幅/精度の役割は一貫したままです。ソースのカタログでは、すべての引数の位置について型を識別できる必要があります。
+
+カタログには、フォーマットの有無を示す明示的なフラグはありません。検証では、ソースの引数指定子や
+置換のメタデータからフォーマットされるメッセージを推定し、単なるパーセント記号のテキストは
+リテラルのままです。パーセント記号の後にスペースが続く場合は曖昧であり、それだけでは
+ソースがフォーマットされるものとはみなされません。ランタイムでのフォーマットの意図を常に推定できるわけではありません。
+複数の数値引数を持つ曖昧なルートの複数形と、ネストされた名前付きの
+置換は、明示的に失敗します。従来の `.strings`/`.stringsdict` とフラットな JSON の
+カタログは、Apple モードではサポートされていません。[CLI の検証](/docs/tooling/cli#--message-syntax-syntax)を参照してください。
+
+参考資料: [Apple のフォーマット指定子](https://developer.apple.com/library/archive/documentation/Cocoa/Conceptual/Strings/Articles/formatSpecifiers.html)、
+[Apple の printf の文法](https://developer.apple.com/library/archive/documentation/System/Conceptual/ManPages_iPhoneOS/man3/printf.3.html)。
+テストはこれらの資料と CoreFoundation のパーサーに基づいています。Linux でのテストは、
+Darwin のランタイムへの準拠を主張するものではありません。

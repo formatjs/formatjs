@@ -1,0 +1,289 @@
+Hermes を使う React Native アプリには、ネイティブの Hermes Intl SDK を推奨します。
+
+## ネイティブの Hermes SDK（推奨）
+
+New Architecture と Hermes を使用する React Native 0.76 以降のアプリでは、Rust 製の Intl API 12 種と、必要に応じて Rust 製の `Temporal` を使えるよう、自動リンク対応のラッパーパッケージをインストールしてください。
+
+<Tabs
+groupId="npm"
+defaultValue="npm"
+values={[
+{label: 'npm', value: 'npm'},
+{label: 'yarn', value: 'yarn'},
+{label: 'pnpm', value: 'pnpm'},
+]}>
+<TabItem value="npm">
+
+```sh
+npm install @formatjs/react-native-hermes-intl @formatjs/react-native-hermes-temporal
+cd ios && pod install
+```
+
+</TabItem>
+<TabItem value="yarn">
+
+```sh
+yarn add @formatjs/react-native-hermes-intl @formatjs/react-native-hermes-temporal
+cd ios && pod install
+```
+
+</TabItem>
+<TabItem value="pnpm">
+
+```sh
+pnpm add @formatjs/react-native-hermes-intl @formatjs/react-native-hermes-temporal
+cd ios && pod install
+```
+
+</TabItem>
+</Tabs>
+
+`@formatjs/react-native-hermes-temporal` は `Intl` だけが必要な場合は省略してください。アプリのエントリーポイント（`index.js` / `index.ts`）の先頭で、アプリケーションコードや `react-intl` より前に、Intl、Temporal の順にインポートします。
+
+```ts
+import '@formatjs/react-native-hermes-intl'
+import '@formatjs/react-native-hermes-temporal'
+```
+
+Gradle と CocoaPods が、使用中のプラットフォームに対応するビルド済み SDK アーカイブを自動的にダウンロードし、SHA-256 で検証してキャッシュします。Temporal ラッパーはデバイスの現在の IANA タイムゾーンを自動的に読み取り（iOS/macOS では `CFTimeZoneCopySystem`、Android では `persist.sys.timezone`）、`globalThis.Temporal` と `Date.prototype.toTemporalInstant` をインストールします。
+
+ロケールの一部だけを選んで使う方法、`FORMATJS_HERMES_SDK` による上書き、CMake での直接統合については、[Hermes Intl SDK ガイド](/docs/guides/hermes-intl)を参照してください。[React Native の例](https://github.com/formatjs/hermes-intl)では、Android と iOS でのネイティブ統合とレンダリング結果のテストを紹介しています。
+
+以降のセクションでは、ネイティブコードを追加できない場合やアプリを再ビルドできない場合のフォールバックとして、TypeScript ポリフィルについて説明します。
+
+## Hermes の Intl 対応状況
+
+Hermes は一部の Intl API を標準でサポートしていますが、すべてではありません。次の表に、ネイティブで使える API とポリフィルが必要な API を示します。
+
+| API                        | Hermes の対応状況 | ポリフィルパッケージ                                       |
+| -------------------------- | ----------------- | ---------------------------------------------------------- |
+| `Intl.NumberFormat`        | 一部（基本機能）  | `@formatjs/intl-numberformat`                              |
+| `Intl.DateTimeFormat`      | 一部（基本機能）  | `@formatjs/intl-datetimeformat`                            |
+| `Intl.PluralRules`         | 対応              | `@formatjs/intl-pluralrules`（旧版の Hermes 向け）         |
+| `Intl.Locale`              | 対応              | `@formatjs/intl-locale`（旧版の Hermes 向け）              |
+| `Intl.RelativeTimeFormat`  | 未対応            | `@formatjs/intl-relativetimeformat`                        |
+| `Intl.ListFormat`          | 未対応            | `@formatjs/intl-listformat`                                |
+| `Intl.DisplayNames`        | 未対応            | `@formatjs/intl-displaynames`                              |
+| `Intl.DurationFormat`      | 未対応            | `@formatjs/intl-durationformat`                            |
+| `Intl.Segmenter`           | 未対応            | `@formatjs/intl-segmenter`                                 |
+| `Intl.getCanonicalLocales` | 対応              | `@formatjs/intl-getcanonicallocales`（旧版の Hermes 向け） |
+| `Temporal`                 | 未対応            | `@formatjs/temporal`                                       |
+
+<Admonition type="info" title="Hermes のバージョンを確認してください">
+  Hermes の Intl 対応状況はバージョンによって変わります。各パッケージの
+  `shouldPolyfill`
+  関数を使って、実行時にポリフィルが本当に必要かどうかを判定してください。
+</Admonition>
+
+## ポリフィルのインストール
+
+アプリに必要なポリフィルだけをインストールします。
+
+<Tabs
+groupId="npm"
+defaultValue="npm"
+values={[
+{label: 'npm', value: 'npm'},
+{label: 'yarn', value: 'yarn'},
+{label: 'pnpm', value: 'pnpm'},
+]}>
+<TabItem value="npm">
+
+```sh
+npm i @formatjs/intl-locale @formatjs/intl-pluralrules @formatjs/intl-numberformat @formatjs/intl-datetimeformat @formatjs/intl-relativetimeformat @formatjs/intl-getcanonicallocales react-intl
+```
+
+</TabItem>
+<TabItem value="yarn">
+
+```sh
+yarn add @formatjs/intl-locale @formatjs/intl-pluralrules @formatjs/intl-numberformat @formatjs/intl-datetimeformat @formatjs/intl-relativetimeformat @formatjs/intl-getcanonicallocales react-intl
+```
+
+</TabItem>
+<TabItem value="pnpm">
+
+```sh
+pnpm add @formatjs/intl-locale @formatjs/intl-pluralrules @formatjs/intl-numberformat @formatjs/intl-datetimeformat @formatjs/intl-relativetimeformat @formatjs/intl-getcanonicallocales react-intl
+```
+
+</TabItem>
+</Tabs>
+
+## ポリフィルの読み込み順序
+
+ポリフィルは依存関係の順に読み込む必要があります。他のポリフィルが先に読み込まれていることを前提とするものがあるためです。アプリのエントリーポイントで、フォーマット処理のコードを実行する**前に**読み込んでください。
+
+**polyfills.ts**
+
+```ts
+import {shouldPolyfill as shouldPolyfillGetCanonicalLocales} from '@formatjs/intl-getcanonicallocales/should-polyfill'
+import {shouldPolyfill as shouldPolyfillLocale} from '@formatjs/intl-locale/should-polyfill'
+import {shouldPolyfill as shouldPolyfillPluralRules} from '@formatjs/intl-pluralrules/should-polyfill'
+import {shouldPolyfill as shouldPolyfillNumberFormat} from '@formatjs/intl-numberformat/should-polyfill'
+import {shouldPolyfill as shouldPolyfillDateTimeFormat} from '@formatjs/intl-datetimeformat/should-polyfill'
+import {shouldPolyfill as shouldPolyfillRelativeTimeFormat} from '@formatjs/intl-relativetimeformat/should-polyfill'
+
+export async function loadPolyfills(locale: string) {
+  // 1. getCanonicalLocales — no deps
+  if (shouldPolyfillGetCanonicalLocales()) {
+    await import('@formatjs/intl-getcanonicallocales/polyfill')
+  }
+
+  // 2. Locale — depends on getCanonicalLocales
+  if (shouldPolyfillLocale()) {
+    await import('@formatjs/intl-locale/polyfill')
+  }
+
+  // 3. PluralRules — depends on Locale
+  if (shouldPolyfillPluralRules(locale)) {
+    await import('@formatjs/intl-pluralrules/polyfill-force')
+    await import(`@formatjs/intl-pluralrules/locale-data/${locale}`)
+  }
+
+  // 4. NumberFormat — depends on PluralRules, Locale
+  if (shouldPolyfillNumberFormat(locale)) {
+    await import('@formatjs/intl-numberformat/polyfill-force')
+    await import(`@formatjs/intl-numberformat/locale-data/${locale}`)
+  }
+
+  // 5. DateTimeFormat — depends on Locale
+  if (shouldPolyfillDateTimeFormat(locale)) {
+    await import('@formatjs/intl-datetimeformat/polyfill-force')
+    await import(`@formatjs/intl-datetimeformat/locale-data/${locale}`)
+    // Add timezone data if needed
+    await import('@formatjs/intl-datetimeformat/add-all-tz')
+  }
+
+  // 6. RelativeTimeFormat — depends on PluralRules, Locale
+  if (shouldPolyfillRelativeTimeFormat(locale)) {
+    await import('@formatjs/intl-relativetimeformat/polyfill-force')
+    await import(`@formatjs/intl-relativetimeformat/locale-data/${locale}`)
+  }
+}
+```
+
+<Admonition type="caution" title="読み込み順序が重要です">
+  `Intl.NumberFormat` は `Intl.PluralRules` に依存し、後者は `Intl.Locale`
+  に、さらにそれは `Intl.getCanonicalLocales`
+  に依存しています。順序を誤るとエラーが発生します。
+</Admonition>
+
+## ロケールデータの選択的な読み込み
+
+各ポリフィルには 700 以上のロケールのデータが含まれています。React Native では、**インポートしたすべてのロケールデータファイルがバンドルされます**。ファイル単位のツリーシェイキングは行われません。
+
+アプリが対応するロケールだけをインポートします。
+
+```ts
+// Good — only 3 locales
+import '@formatjs/intl-numberformat/locale-data/en'
+import '@formatjs/intl-numberformat/locale-data/fr'
+import '@formatjs/intl-numberformat/locale-data/de'
+```
+
+多くのロケールに対応するアプリでは、動的 `import()` を使って必要に応じて読み込みます（上記の polyfills.ts の例を参照）。
+
+`@formatjs/intl-datetimeformat` では、タイムゾーンデータもかなりの容量を占めます。必要なタイムゾーンが少数なら、`add-all-tz` を使わず、必要なものだけをインポートしてください。
+
+```ts
+import '@formatjs/intl-datetimeformat/add-golden-tz'
+```
+
+## ロケールマッチングのパフォーマンス
+
+React Native では、一部のポリフィルが対応する全ロケールを自動登録します。`@formatjs/intl-localematcher` が利用可能な 700 以上のロケールを対象にロケールマッチングを行う際、単純なアルゴリズムでは非常に時間がかかっていました（Hermes で約 610 ミリ秒）。
+
+`@formatjs/intl-localematcher` では、次の 3 段階の最適化により、これを約 1.4 ミリ秒に短縮しました（439 倍の高速化）。
+
+1. **O(1) の完全一致判定** — Set 検索でロケール文字列の完全一致を判定
+2. **サブタグによるフォールバック** — ロケールを最大化し、サブタグを段階的に削除
+3. **CLDR 距離** — メモ化を使った完全な UTS #35 アルゴリズム（まれにしか実行されません）
+
+この最適化は自動で行われ、設定は不要です。詳しくは[パフォーマンスチューニング](/docs/guides/performance)ガイドを参照してください。
+
+## Metro バンドラーの設定
+
+React Native は Metro を使います。メッセージを AST に事前コンパイルし、エイリアスでパーサーを除外するには（[パフォーマンスチューニング](/docs/guides/performance)を参照）、Metro のリゾルバーを設定します。
+
+**metro.config.js**
+
+```js
+const {getDefaultConfig, mergeConfig} = require('@react-native/metro-config')
+
+const config = {
+  resolver: {
+    // Alias the parser to the no-parser build
+    resolveRequest(context, moduleName, platform) {
+      if (moduleName === '@formatjs/icu-messageformat-parser') {
+        return context.resolveRequest(
+          context,
+          '@formatjs/icu-messageformat-parser/no-parser',
+          platform
+        )
+      }
+      return context.resolveRequest(context, moduleName, platform)
+    },
+  },
+}
+
+module.exports = mergeConfig(getDefaultConfig(__dirname), config)
+```
+
+## react-intl の使用
+
+ポリフィルを読み込むと、`react-intl` は Web と同じように動作します。
+
+**App.tsx**
+
+```tsx
+import {IntlProvider, FormattedMessage, useIntl} from 'react-intl'
+import {Text, View} from 'react-native'
+import {useEffect, useState} from 'react'
+import {loadPolyfills} from './polyfills'
+
+const messages = {
+  greeting: 'Hello, {name}!',
+  itemCount: 'You have {count, plural, one {# item} other {# items}}.',
+}
+
+function HomeScreen() {
+  const intl = useIntl()
+  return (
+    <View>
+      <Text>{intl.formatMessage({id: 'greeting'}, {name: 'World'})}</Text>
+      <Text>{intl.formatMessage({id: 'itemCount'}, {count: 5})}</Text>
+    </View>
+  )
+}
+
+export default function App() {
+  const [ready, setReady] = useState(false)
+
+  useEffect(() => {
+    loadPolyfills('en').then(() => setReady(true))
+  }, [])
+
+  if (!ready) return null
+
+  return (
+    <IntlProvider locale="en" messages={messages}>
+      <HomeScreen />
+    </IntlProvider>
+  )
+}
+```
+
+## トラブルシューティング
+
+### 起動時の `RangeError: invalid locale`
+
+ポリフィルの依存関係が不足しています。読み込み順序を調べ、`@formatjs/intl-getcanonicallocales` と `@formatjs/intl-locale` が最初に読み込まれていることを確認してください。
+
+### 初回レンダリングが遅い
+
+アプリが多数のロケールを最初にまとめて読み込む場合、ロケールマッチャーが負荷の高い CLDR 距離計算を行っている可能性があります。`@formatjs/intl-localematcher` は v0.5.10 以降、この処理を自動的に最適化するので、新しいバージョンを使っているか確認してください。
+
+### タイムゾーンデータがない
+
+`@formatjs/intl-datetimeformat` ではタイムゾーンデータを明示的にインポートする必要があります。タイムゾーンの動作が正しくない場合は、`@formatjs/intl-datetimeformat/add-all-tz` を追加するか、必要なタイムゾーンだけをインポートしてください。

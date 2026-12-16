@@ -1,0 +1,147 @@
+`Intl.getCanonicalLocales` のポリフィル/ポニーフィルです。[公式の ECMAScript 適合性テストスイート](https://github.com/tc39/test262)でテストされています。
+
+[![npm Version](https://img.shields.io/npm/v/@formatjs/intl-getcanonicallocales.svg?style=flat-square)](https://www.npmjs.org/package/@formatjs/intl-getcanonicallocales)
+![size](https://badgen.net/bundlephobia/minzip/@formatjs/intl-getcanonicallocales)
+
+## インストール
+
+<Tabs
+groupId="npm"
+defaultValue="npm"
+values={[
+{label: 'npm', value: 'npm'},
+{label: 'yarn', value: 'yarn'},
+{label: 'pnpm', value: 'pnpm'},
+]}>
+<TabItem value="npm">
+
+```sh
+npm i @formatjs/intl-getcanonicallocales
+```
+
+</TabItem>
+<TabItem value="yarn">
+
+```sh
+yarn add @formatjs/intl-getcanonicallocales
+```
+
+</TabItem>
+<TabItem value="pnpm">
+
+```sh
+pnpm add @formatjs/intl-getcanonicallocales
+```
+
+</TabItem>
+</Tabs>
+
+## 使い方
+
+配列のようなロケールリストでは、`length` の読み取りと型変換が 1 回だけ行われます。Locale ではないオブジェクトの要素には、
+`document.all` のようなホストオブジェクトを含め、文字列への型変換ヒントが使われます。BigInt や
+Symbol の length は `TypeError` をスローし、NaN や負の length は空のリストになります。
+
+### polyfill-fastly.io を使う
+
+[polyfill-fastly.io の URL ビルダー](https://polyfill-fastly.io/)を使うと、`Intl.GetCanonicalLocales` 用のポリフィルの script タグを作成できます。例:
+
+```html
+<!-- Polyfill Intl.GetCanonicalLocales & its dependencies -->
+<script src="https://polyfill-fastly.io/v3/polyfill.min.js?features=Intl.GetCanonicalLocales"></script>
+```
+
+### シンプルな使い方
+
+```tsx
+import '@formatjs/intl-getcanonicallocales/polyfill.js'
+```
+
+### 動的インポートと機能検出
+
+`shouldPolyfill()` は、実装の欠如と既知の正規化の
+バグを検出します。通常のインストールでは、無関係なキーから `yes` を取り除いてしまう実装（`en-u-aa-yes`）や、
+真偽値のエイリアスを正規化できない実装（`en-u-kn-yes` から `en-u-kn`）が置き換えられます。
+
+```tsx
+import {shouldPolyfill} from '@formatjs/intl-getcanonicallocales/should-polyfill.js'
+
+async function polyfill() {
+  if (shouldPolyfill()) {
+    await import('@formatjs/intl-getcanonicallocales/polyfill.js')
+  }
+  // Alternatively, force the polyfill regardless of support
+  await import('@formatjs/intl-getcanonicallocales/polyfill-force.js')
+}
+```
+
+## ネイティブ Hermes SDK
+
+Hermes を組み込むアプリケーションでは、JSI を通じて Rust ベースの実装を使用できます。
+[Hermes Intl SDK](/docs/guides/hermes-intl) では、ビルド済みのデスクトップ/Android
+アーカイブ、1 回の呼び出しによるインストール、コンパイル済みのロケールデータについて説明しています。個別のコンシューマーは
+引き続き `formatjs::installCanonicalLocales(runtime)` を呼び出すこともできます。
+
+## テスト
+
+Bazel の `:test262` ターゲットは、レビュー済みの失敗ベースラインに対してアップストリームのスイートを実行します。ベースラインのチェックが成功しても、すべてのテストに合格したことを意味するわけではありません。[適合性レポート](https://github.com/formatjs/formatjs/blob/main/knowledge-base/014-test262-conformance.md)をご覧ください。失敗をゼロにすることを要求するには、`bazel test //packages/intl-getcanonicallocales:test262-strict` を実行します。
+
+## ロケールリストの型変換
+
+`getCanonicalLocales` は `null` を拒否し、配列のようなオブジェクトの length を
+`ToLength` で 1 回だけ型変換し、文字列に変換可能なオブジェクトの要素を受け付けます。ネイティブの Locale の値
+と、インストール済みの Locale ポリフィルの値には、それぞれ固有のロケールタグが使われ、
+オーバーライドされたインスタンスのプロパティは無視されます。ブランドの読み取り処理はパッケージの初期化時に接続され、
+別々にバンドルされた FormatJS のコピー間でも機能します。
+後から `Intl.Locale` やそのプロトタイプのメソッドを置き換えても、
+これらのブランドチェックは変わりません。`language`
+と `baseName` を公開しているだけのオブジェクトは、通常の配列のような入力として扱われます。
+
+ロケール識別子の大文字小文字は、CLDR のエイリアス検索の前に正規化されます。これには
+言語、用字、地域、バリアントのサブタグが含まれます。
+
+Unicode 拡張と変換拡張には CLDR の BCP 47 エイリアスが使われます。変換
+拡張は、言語、フィールド、またはその両方を受け付け、`true` のフィールド値を保持します。
+
+Unicode キーの `rg` と `sd` は、CLDR の下位区分のエイリアスを解決します。地域の
+置き換えには必須の `zzzz` サフィックスが付き、置き換え候補が複数ある場合は最初のものが使われます。
+
+CLDR の複合エイリアスは、一致したサブタグを削除し、無関係なフィールドを保持し、
+最も具体的なルールから先に適用します。これには言語に依存しないバリアントも含まれます。
+
+正規化では、オーバーライドされた
+`Array.prototype.push` を呼び出すことなくリストの要素を直接作成します。これは拡張の解析中や出力中も同様です。
+
+ロケールの解析では ASCII のサブタグを直接チェックし、従来の RegExp の静的プロパティを保持します。
+拡張のシングルトンの照合は、重複の検出も含めて大文字小文字を区別しません。
+
+他の拡張がソートされる場合も、私用シーケンスは末尾に残ります。たとえば、
+`en-z-foo-u-kn-x-private` は `en-u-kn-z-foo-x-private` になります。私用の
+ペイロードは、大文字小文字を除いて変更されません。
+
+## 計測されたパフォーマンス
+
+### TypeScript とネイティブ JavaScript
+
+2026-10-31 に Apple M4 Max、macOS arm64、Node 24.14.0 / ICU 78.2 で計測。ソースは `56d15e997`。ウォームアップ済みの 7 ラウンドの中央値です。
+
+| 操作                  | TS ops/s | TS フルヘルパー ops/s | ネイティブ JS ops/s |
+| --------------------- | -------: | --------------------: | ------------------: |
+| エイリアス + 重複排除 |   49,249 |                49,423 |             200,113 |
+
+TS はホストの Intl ヘルパーを使用し、TS フルヘルパーは FormatJS のすべての Intl API をインストールします。
+モジュールの読み込みとデータの登録は除外されています。構築の行には
+`resolvedOptions()` が含まれます。これらはデスクトップでのマイクロベンチマークであり、ネイティブのロケールデータは
+異なる場合があります。† はノイズの大きい行（ラウンドの最大/最小 > 1.5）を示します。[ワークロード、コマンド、生の結果](https://github.com/formatjs/formatjs/tree/main/benchmarks/polyfills)をご覧ください。
+
+### Rust コア
+
+| Rust コアの操作 | µs/call | Rust コア ops/s |
+| --------------- | ------: | --------------: |
+| エイリアス      |   0.758 |       1,319,086 |
+
+同じマシンとソースリビジョン、最適化された Rust ビルド、ウォームアップ済みの 7 ラウンドで計測。
+Rust コアの計測値には Hermes/JSI と JS の境界での処理は含まれず、入力は事前に用意した
+Rust の文字列/UTF-16 です。データや API 境界の違いがあるため、TS/ネイティブ JS に対して
+直接的な高速化を主張することはできません。† はラウンドの最大/最小 > 1.5 を示します。
+[ワークロードの詳細と生の結果](https://github.com/formatjs/formatjs/tree/main/benchmarks/polyfills#rust-core-suite)。

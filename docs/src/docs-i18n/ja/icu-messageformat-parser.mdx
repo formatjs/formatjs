@@ -1,0 +1,118 @@
+JavaScript で [ICU メッセージ文字列](https://unicode-org.github.io/icu/userguide/format_parse/messages)を AST にパースします。
+
+[![npm Version](https://badgen.net/npm/v/@formatjs/icu-messageformat-parser)](https://www.npmjs.com/package/@formatjs/icu-messageformat-parser)
+[![size](https://badgen.net/bundlephobia/minzip/@formatjs/icu-messageformat-parser)](https://bundlephobia.com/result?p=@formatjs/icu-messageformat-parser)
+
+## 概要
+
+このパッケージは、国際化に使われる業界標準の [ICU メッセージ文字列](https://unicode-org.github.io/icu/userguide/format_parse/messages)を AST にパースするパーサーを JavaScript で実装したものです。生成された AST は、[`intl-messageformat`](/docs/intl-messageformat) などのコンパイラーで使用して、ユーザーに表示するためのローカライズされたフォーマット済み文字列を生成できます。
+
+パーサーは起動時に Unicode プロパティエスケープのサポートを検出し、利用できない場合は
+生成済みの文字範囲にフォールバックします。識別子のパースに正規表現のポリフィルは
+必要ありません。
+
+リッチテキストのタグと ICU の引数は、MicrosoftAjax が `String.prototype.startsWith` を
+上書きする ASP.NET ScriptManager のページでも動作します。
+
+## 使い方
+
+```ts
+const ast = parse(`this is {count, plural,
+  one{# dog}
+  other{# dogs}
+}`)
+```
+
+### エスケープの保持
+
+出力や変換の対象となるメッセージをパースする場合は、`captureEscapes: true` を使用します。
+リテラルノードはデコード済みの `value` を保持し、さらに元の ICU 表記を含む `rawValue` 文字列が
+追加されます。
+
+```ts
+import {parse} from '@formatjs/icu-messageformat-parser'
+import {printAST} from '@formatjs/icu-messageformat-parser/printer.js'
+
+const message = "a''''{name}"
+const ast = parse(message, {captureEscapes: true})
+printAST(ast) // "a''''{name}"
+```
+
+`rawValue` は JSON シリアライズ後も保持されます。フォーマットには引き続きデコード済みの値が使われます。
+プリンターは `rawValue` を再利用する前に、現在の値とコンテキストに照らして検証します。
+古くなった表記や適さない表記は改めてエスケープされます。リテラルを別のコンテキストに移動すると、
+異なるクォートが必要になる場合があります。セレクターの順序と引数のフォーマットは正規化されたままです。
+`rawValue` がない場合、プリンターはソースの表記を保持せず、等価な正規のエスケープを
+出力します。
+
+ランタイムの AST をコンパクトに保つため、キャプチャはデフォルトで無効になっています。Babel プラグイン、
+TypeScript トランスフォーマー、unplugin、Rust CLI は、メッセージをフラット化する際にこれを有効にします。
+Rust から呼び出す場合は `ParserOptions { capture_escapes: true, ..Default::default() }` を使用します。
+
+セレクターの巻き上げでは、plural の `#` のスコープとオフセットが保持されます。オフセットで
+調整された `#` を移動すると意味が変わってしまう場合、フラット化の際にメッセージのその部分は
+元の plural スコープ内に残されます。
+
+### 例
+
+```tsx live
+<pre>
+  {JSON.stringify(
+    IcuMessageFormatParser.parse(
+      `On {takenDate, date, short} <bold>{name}</bold> took {numPhotos, plural,
+          =0 {no photos.}
+          =1 {one photo.}
+          other {# photos.}
+        }`
+    ),
+    undefined,
+    2
+  )}
+</pre>
+```
+
+## サポートされている DateTime スケルトン
+
+ICU では、日時のフォーマットをカスタマイズするための[幅広いパターン](https://www.unicode.org/reports/tr35/tr35-dates.html#Date_Field_Symbol_Table)が提供されています。しかし、そのすべてが ECMA402 の Intl API で利用できるわけではありません。そのため、このパーサーは次のパターンのみをサポートしています。
+
+| 記号 | 意味                   | 備考                              |
+| ---- | ---------------------- | --------------------------------- |
+| G    | 紀元                   |
+| y    | 年                     |
+| M    | 月                     |
+| L    | 単独形の月             |
+| d    | 日                     |
+| E    | 曜日                   |
+| e    | ローカルの曜日         | `e..eee` はサポートされていません |
+| c    | 単独形のローカルの曜日 | `c..ccc` はサポートされていません |
+| a    | 午前/午後の表示        |
+| h    | 時 [1-12]              |
+| H    | 時 [0-23]              |
+| K    | 時 [0-11]              |
+| k    | 時 [1-24]              |
+| m    | 分                     |
+| s    | 秒                     |
+| z    | タイムゾーン           |
+
+パースオプションで `locale` を指定すると、`j` はそのロケールで優先される時間サイクルを使用します。明示的な `hourCycle` オプションや `u-hc` 拡張が指定されている場合は、そちらが優先されます。パーサーは `Intl.Locale.getHourCycles()` と従来の `hourCycles` プロパティの両方をサポートしています。
+
+## 構造の比較
+
+`@formatjs/icu-messageformat-parser/manipulator.js` の `isStructurallySame` は、
+`Resets {resetDate, date, ::EEE} at {resetDate, time, short}.` のように
+日付と時刻で共有される引数を受け付けます。
+翻訳ではこれらのフォーマットの順序を入れ替えてもかまいませんが、両方の役割を残す必要があります。
+
+## ベンチマーク
+
+```
+complex_msg AST length 10861
+normal_msg AST length 1665
+simple_msg AST length 364
+string_msg AST length 131
+
+complex_msg x 29,940 ops/sec ±1.23% (89 runs sampled)
+normal_msg x 253,612 ops/sec ±1.01% (92 runs sampled)
+simple_msg x 1,805,642 ops/sec ±0.70% (94 runs sampled)
+string_msg x 2,694,133 ops/sec ±1.05% (95 runs sampled)
+```

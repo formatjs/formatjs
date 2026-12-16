@@ -1,0 +1,120 @@
+---
+title: ICU MessageFormat (Rust)
+---
+
+`formatjs_icu_messageformat` は、ICU
+MessageFormat のための低レベルの Rust ランタイムです。各メッセージを 1 回だけ解析し、
+フォーマットの呼び出しごとにロケールを受け付けるため、コンパイル済みの 1 つのメッセージで多くのロケールのリクエストに対応できます。
+
+## インストール
+
+```toml
+[dependencies]
+formatjs_icu_messageformat = "0.1"
+```
+
+## メッセージをフォーマットする
+
+```rust
+use formatjs_icu_messageformat::{IcuMessageFormat, Value, Values};
+use std::collections::HashMap;
+
+fn main() -> Result<(), formatjs_icu_messageformat::Error> {
+    let message = IcuMessageFormat::try_new(
+        "Hello, {name}. You have {count, plural, one {# task} other {# tasks}}.",
+    )?;
+    let values: Values = HashMap::from([
+        ("name".to_owned(), Value::from("Ada")),
+        ("count".to_owned(), Value::from(2_i64)),
+    ]);
+
+    assert_eq!(
+        message.format_to_string("en-US", &values)?,
+        "Hello, Ada. You have 2 tasks."
+    );
+    Ok(())
+}
+```
+
+## リクエストごとにロケールを指定する
+
+ロケールは `IcuMessageFormat::try_new` の一部ではありません。コンパイル済みのメッセージを
+アプリケーションの共有状態に保持し、リクエストのロケールを `format`、
+`format_to_parts`、`format_to_string` に渡します。
+
+```rust
+let english = message.format_to_string("en-US", &values)?;
+let french = message.format_to_string("fr-FR", &values)?;
+```
+
+`IcuMessageFormat` は `Send + Sync` なので、複数のリクエストを処理するサーバーでは
+`Arc` を通じて共有できます。
+
+## サポートされているメッセージの機能
+
+- 引数、`select`、`plural`、`selectordinal`、複数形のオフセット、`#`
+- ICU4X によるロケールに応じた数値、日付、時刻、複数形ルール
+- 名前付きの数値、日付、時刻のフォーマット
+- ICU の数値と日付/時刻のスケルトン
+- `Value::Tag` によるリッチテキストのタグ
+- `IcuMessageFormat::from_ast` による解析済みの AST
+
+テキストのみを出力する場合は `format_to_string` を使用してください。フォーマット後もリッチな値を保持する必要がある場合は、`format` または
+`format_to_parts` を使用してください。
+
+## カスタムフォーマッター
+
+`Options::formatters` には、`Formatters` トレイトの実装を指定できます。
+アプリケーション固有の数値や日付/時刻の動作が必要な場合に使用してください。
+現在、ICU4X は通貨、単位、
+タイムゾーンのフォーマットについて、ECMA-402 と完全に同等の機能を提供していません。
+
+完全な [`formatjs_icu_messageformat` API](https://docs.rs/formatjs_icu_messageformat) をご覧ください。
+
+曜日のみのスケルトン（`EEE`、`EEEE`、`EEEEE`）は、日付のフィールドを追加せずに、単独形の省略名、
+完全名、狭い名前をレンダリングします。Python のバインディングもこの
+動作を共有しています。日付と時刻が混在するスケルトンの照合は、引き続き既存の
+ICU4X のフィールドセットに限定されます。
+
+## 外部の ICU データ
+
+デフォルトの `compiled_data` フィーチャーでは、既存のコンストラクターがそのまま維持されます。ICU4X のデータを自分で提供するには、
+このフィーチャーを無効にします。
+
+```toml
+[dependencies]
+formatjs_icu_messageformat = { version = "0.2", default-features = false }
+icu_provider_blob = { version = "2.1", features = ["alloc"] }
+```
+
+```rust
+use formatjs_icu_messageformat::{IcuMessageFormat, Options, ProviderFormatters};
+use icu_provider_blob::BlobDataProvider;
+use std::sync::Arc;
+
+let provider = BlobDataProvider::try_new_from_blob(bytes.into_boxed_slice())?;
+let options = Options::with_formatters(Arc::new(ProviderFormatters::new(provider)));
+let message = IcuMessageFormat::try_new_with_options("{count, number}", options)?;
+```
+
+事前コンパイル済みのメッセージには、同じオプションを `from_ast_with_options` で使用してください。
+`Options::default_parser_options()` は、これらのオプションが使用するパーサーの設定を返します。
+フォーマッターを構築せずにメッセージを解析または事前コンパイルする場合に使えます。
+互換性のある blob は ICU4X の `icu4x-datagen` で生成してください。その際、数値、基数/序数の複数形、カレンダー、日付、時刻に必要な
+ロケールとマーカーを含めます。
+プロバイダーは、要求されたロケールをサポートするか、ロケールのフォールバックを実装する必要があります
+（たとえば ICU4X の `LocaleFallbackProvider` を使用します）。データが欠けている場合は
+フォーマッターのエラーが返され、暗黙のうちにコンパイル済みのデータが使われることはありません。デシリアライズのサポートは
+バッファーの形式と一致している必要があります。`icu_provider_blob` は Postcard のサポートを有効にします。
+
+データのエラーにはフォーマッターとロケールの名前が含まれ、ICU4X のエラーは
+`source()` として保持されます。起動時に、フォーマットに使う各ロケールについて `Formatters::check_locale` を呼び出してください。
+このメソッドはすべてのフォーマッターを構築し、最初に発生したそのようなエラーを返します。
+`LocaleFallbackProvider` を使う場合、プロバイダーにないロケールはルート
+（`und`）のデータに解決されるため、このチェックを通過します。`formatjs_intl` の
+`IntlContext::check_catalog` は、そのケースも拒否します。
+
+`compiled_data` がない場合、`DefaultFormatters`、`Options::default()`、および
+デフォルトのオプションを使うコンストラクターは利用できません。オプションを明示的に指定する API は
+引き続き利用できます。他の依存関係が Cargo のフィーチャーの統合によって ICU のコンパイル済みデータを再び有効にする場合があるため、
+最終的なアプリケーションの依存関係グラフを確認してください。

@@ -1,0 +1,42 @@
+---
+title: Java Printf Parser (Rust)
+---
+
+`formatjs_java_printf_parser` は、Android の printf 形式のプレースホルダーを含む [Java SE 17 Formatter](https://docs.oracle.com/en/java/javase/17/docs/api/java.base/java/util/Formatter.html) 構文を解析します。実行時の依存関係はなく、Rust 1.90 以降が必要です。
+
+```toml
+[dependencies]
+formatjs_java_printf_parser = "0.1"
+```
+
+```rust
+use formatjs_java_printf_parser::{parse, Element};
+
+let elements = parse("Hello %2$s, %s %<s %%").unwrap();
+let indices: Vec<_> = elements.iter().filter_map(|element| match element {
+    Element::Specifier(specifier) => specifier.argument.map(|argument| argument.index),
+    Element::Literal(_) => None,
+}).collect();
+assert_eq!(indices, [2, 1, 1]);
+```
+
+`parse(&str)` は借用した `Element::Literal` ノードと `Element::Specifier` ノードを返します。各ノードは元の入力内の UTF-8 バイトオフセットを保持します。書式指定子には元のテキスト、元のフラグ順序、明示的なインデックス、解決済みの 1 始まりの引数参照、幅、精度、変換の種類、大文字モードが保持されます。`ParseError` は構造化された `ErrorKind` とバイト範囲を保持します。
+
+明示的なインデックス（`%2$s`）は通常のカウンター（`%s`）を進めません。相対インデックス（`%<s`）は直前に消費した引数を再利用します。パーセント（`%%`）と改行（`%n`）の変換は引数を消費せず、どちらのカウンターも変更しません。日時の変換では、接尾辞の大文字・小文字を `t` / `T` 接頭辞とは別に保持します。
+
+パーサーは Java の文法と引数に依存しない書式上の制約を検証します。実行時の型と値は呼び出し側の責任です。たとえば `%#s` には Java の `Formattable` が必要です。解析時には原文と翻訳の引数要件を比較しません。
+
+Android ではまずリソース XML をデコードし、`formatted="false"` の指定に従ってください。フォーマット対象の文字列ごとに引数のインデックスがリセットされるため、複数形や配列の各項目は個別に解析します。XML マークアップ、バックスラッシュによるエスケープ、波括弧はリテラルテキストのままです。C の printf の長さ修飾子や iOS の `%@` は別の方言です。
+
+Java Formatter を正解の基準とするテストでは、変換とフラグの組み合わせや引数の選択を検証します。Java が必要なのはテスト時のみで、利用側に JVM は不要です。このクレートは Release Please とクレートのリリースワークフローに登録されています。
+
+## 翻訳カタログの検証
+
+npm 版と Rust 版の CLI で Java printf の引数要件を比較できます。
+
+```sh
+formatjs verify "lang/*.json" --source-locale en \
+  --message-syntax java-printf --structural-equality
+```
+
+パーサー自体はこのポリシーから独立しています。CLI の検証では、解決済みの引数インデックスと変換要件の集合を比較します。参照の並べ替えや繰り返しを許容し、構文エラーや引数の不足、余分な引数、互換性のない引数を報告します。入力と互換性のルールは [CLI での検証](/docs/tooling/cli#--message-syntax-syntax)を参照してください。

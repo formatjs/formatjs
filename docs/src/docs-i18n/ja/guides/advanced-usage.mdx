@@ -1,0 +1,75 @@
+`react-intl` は、ランタイムでのレンダリングとコンパイル時のレンダリングの両方に最適化されています。パフォーマンス予算が厳しい場合に従うとよいガイドラインをいくつか紹介します。
+
+## メッセージの事前コンパイル
+
+[`@formatjs/cli`](/docs/tooling/cli) の `compile` コマンドを使ってすべてのメッセージを事前に `AST` へコンパイルし、それを `IntlProvider` に渡すこともできます。`string` を `AST` にパースする時間を省けるため、特に高速です。このサポートのユースケースは次のとおりです。
+
+1. サーバーサイドレンダリングや事前コンパイルで、AST をキャッシュでき、コンパイルコストを何度も支払う必要がない場合。
+2. Electron や CEF を使ったデスクトップアプリで、ランタイムより前に事前読み込みや事前コンパイルを行える場合。
+
+<Admonition type="caution" title="キャッシュ">
+  この方法では `AST` をデータソースとして使用するため、
+  `@formatjs/icu-messageformat-parser` の `AST`
+  に変更があった場合はキャッシュの無効化が必要になります。
+</Admonition>
+<Admonition type="caution" title="アセットサイズ">
+  `AST` は通常の `string` メッセージよりもサイズがやや大きくなりますが、
+  効率よく圧縮できます。
+</Admonition>
+
+## パーサーなしの `react-intl`
+
+事前コンパイルするとランタイムでのパースは省略されますが、バンドルからパーサーが取り除かれるわけではありません。すべてのメッセージと `defaultMessage` を事前コンパイルしたら、`@formatjs/icu-messageformat-parser` を `@formatjs/icu-messageformat-parser/no-parser.js` にエイリアスします。これにより AST のフォーマットはそのまま機能し、パースが必要になった場合は例外がスローされます。
+
+### vite.config.js
+
+```js
+export default {
+  resolve: {
+    alias: {
+      '@formatjs/icu-messageformat-parser':
+        '@formatjs/icu-messageformat-parser/no-parser.js',
+    },
+  },
+}
+```
+
+### webpack.config.js
+
+```js
+module.exports = {
+  //...
+  resolve: {
+    alias: {
+      '@formatjs/icu-messageformat-parser':
+        '@formatjs/icu-messageformat-parser/no-parser.js',
+    },
+  },
+}
+```
+
+### rollup.config.js
+
+```js
+module.exports = {
+  //...
+  plugins: [
+    alias({
+      entries: {
+        '@formatjs/icu-messageformat-parser':
+          '@formatjs/icu-messageformat-parser/no-parser.js',
+      },
+    }),
+  ],
+}
+```
+
+将来的には、これをデフォルトの動作にしていく予定です。
+
+## 命令型 API
+
+命令型 API（`formatMessage` など）は、余分な `ReactElement` ノードを生成しないため、一般に `Formatted` コンポーネントよりも高速です。機能は `Formatted` コンポーネントとまったく同じです。
+
+## その他のサンプル
+
+ライブラリの使い方を示すその他のサンプルは、https://github.com/formatjs/formatjs/tree/main/packages/react-intl/examples をご覧ください。

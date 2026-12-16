@@ -1,0 +1,498 @@
+formatjs は、React を使っているかどうかにかかわらず、あらゆるプロジェクトに国際化の仕組みを導入できるライブラリ群です。
+
+## インストール
+
+<Tabs
+groupId="npm"
+defaultValue="npm"
+values={[
+{label: 'npm', value: 'npm'},
+{label: 'yarn', value: 'yarn'},
+{label: 'pnpm', value: 'pnpm'},
+]}>
+<TabItem value="npm">
+
+```sh
+npm i -S react react-intl
+```
+
+</TabItem>
+<TabItem value="yarn">
+
+```sh
+yarn add react react-intl
+```
+
+</TabItem>
+<TabItem value="pnpm">
+
+```sh
+pnpm add react react-intl
+```
+
+</TabItem>
+</Tabs>
+
+## 最小構成のアプリケーション
+
+上記の手順を終えたら、次のような最小構成のアプリケーションを実行できます。
+
+<Tabs
+groupId="engine"
+defaultValue="react"
+values={[
+{label: 'Ember', value: 'ember'},
+{label: 'Node', value: 'node'},
+{label: 'React', value: 'react'},
+{label: 'Vue3', value: 'vue'},
+]}>
+
+<TabItem value="ember">
+
+```json
+/* translations/fr.json */
+{
+  "myMessage": "Aujourd'hui, nous sommes le {ts, date, ::yyyyMMdd}"
+}
+```
+
+```ts
+/* vite.config.mts */
+import {loadTranslations} from '@ember-intl/vite'
+import {defineConfig} from 'vite'
+
+export default defineConfig({
+  plugins: [
+    // ...
+    loadTranslations(),
+  ],
+})
+```
+
+```ts
+/* app/routes/application.ts */
+import Route from '@ember/routing/route'
+import {type Registry as Services, service} from '@ember/service'
+import translationsForFr from 'virtual:ember-intl/translations/fr'
+
+export default class ApplicationRoute extends Route {
+  @service declare intl: Services['intl']
+
+  beforeModel(): void {
+    this.setupIntl()
+  }
+
+  private setupIntl(): void {
+    this.intl.addTranslations('fr', translationsForFr)
+    this.intl.setLocale(['fr'])
+  }
+}
+```
+
+```gts
+/* app/templates/application.gts */
+import { formatMessage, formatNumber } from 'ember-intl';
+
+const descriptor = {
+  defaultMessage: 'Today is {ts, date, ::yyyyMMdd}',
+  id: 'myMessage',
+};
+
+const today = Date.now();
+
+<template>
+  <p>
+    {{formatMessage descriptor ts=today}}
+    <br />
+    {{formatNumber 19 currency="EUR" style="currency"}}
+  </p>
+</template>
+```
+
+出力
+
+```html
+<p>
+  Aujourd'hui, nous sommes le 23/07/2020
+  <br />
+  19,00&nbsp;€
+</p>
+```
+
+</TabItem>
+
+<TabItem value="node">
+
+```tsx
+// Translated messages in French with matching IDs to what you declared
+const messagesInFrench = {
+  myMessage: "Aujourd'hui, nous sommes le {ts, date, ::yyyyMMdd}",
+}
+
+// This is optional but highly recommended
+// since it prevents memory leak
+const cache = createIntlCache()
+
+// Create the `intl` object
+const intl = createIntl(
+  {
+    // Locale of the application
+    locale: 'fr',
+    // Locale of the fallback defaultMessage
+    defaultLocale: 'en',
+    messages: messagesInFrench,
+  },
+  cache
+)
+
+// Aujourd'hui, nous sommes le 23/07/2020
+console.log(
+  intl.formatMessage(
+    {
+      // Matching ID as above
+      id: 'myMessage',
+      // Default Message in English
+      defaultMessage: 'Today is {ts, date, ::yyyyMMdd}',
+    },
+    {ts: Date.now()}
+  )
+)
+
+// 19,00 €
+console.log(intl.formatNumber(19, {style: 'currency', currency: 'EUR'}))
+```
+
+</TabItem>
+
+<TabItem value="react">
+
+```tsx
+// Translated messages in French with matching IDs to what you declared
+const messagesInFrench = {
+  myMessage: "Aujourd'hui, nous sommes le {ts, date, ::yyyyMMdd}",
+}
+
+export default function App() {
+  return (
+    <IntlProvider messages={messagesInFrench} locale="fr" defaultLocale="en">
+      <p>
+        <FormattedMessage
+          id="myMessage"
+          defaultMessage="Today is {ts, date, ::yyyyMMdd}"
+          values={{ts: Date.now()}}
+        />
+        <br />
+        <FormattedNumber value={19} style="currency" currency="EUR" />
+      </p>
+    </IntlProvider>
+  )
+}
+```
+
+出力
+
+```html
+<p>
+  Aujourd'hui, nous sommes le 23/07/2020
+  <br />
+  19,00 €
+</p>
+```
+
+</TabItem>
+
+<TabItem value="vue">
+
+```tsx
+const app = createApp(App)
+app.use(VueIntl, {
+  locale: 'fr',
+  defaultLocale: 'en',
+  messages: {
+    myMessage: "Aujourd'hui, nous sommes le {ts, date, ::yyyyMMdd}",
+  },
+})
+```
+
+```vue
+<template>
+  <p>
+    {{
+      $formatMessage(
+        {id: 'myMessage', defaultMessage: 'Today is {ts, date, ::yyyyMMdd}'},
+        {ts: Date.now()}
+      )
+    }}
+    <br />
+    {{ $formatNumber(19, {style: 'currency', currency: 'EUR'}) }}
+  </p>
+</template>
+```
+
+出力
+
+```html
+<p>
+  Aujourd'hui, nous sommes le 23/07/2020
+  <br />
+  19,00 €
+</p>
+```
+
+</TabItem>
+</Tabs>
+
+## コンパイル用の babel-plugin または TypeScript トランスフォーマーの追加
+
+FormatJS のツールは、`babel`、`ts-loader`、`ts-jest`、`rollup-plugin-typescript2`、`ts-patch` でのメッセージのコンパイルに対応しています。
+
+### Babel
+
+`babel` を使う場合は、依存関係に `babel-plugin-formatjs` を追加してください。
+
+<Tabs
+groupId="npm"
+defaultValue="npm"
+values={[
+{label: 'npm', value: 'npm'},
+{label: 'yarn', value: 'yarn'},
+{label: 'pnpm', value: 'pnpm'},
+]}>
+<TabItem value="npm">
+
+```sh
+npm i -D babel-plugin-formatjs
+```
+
+</TabItem>
+<TabItem value="yarn">
+
+```sh
+yarn add -D babel-plugin-formatjs
+```
+
+</TabItem>
+<TabItem value="pnpm">
+
+```sh
+pnpm add -D babel-plugin-formatjs
+```
+
+</TabItem>
+</Tabs>
+
+続いて `babel.config.js` または `.babelrc` に追加します。
+
+```json
+{
+  "plugins": [
+    [
+      "formatjs",
+      {
+        "idInterpolationPattern": "[sha512:contenthash:base64:6]",
+        "ast": true
+      }
+    ]
+  ]
+}
+```
+
+### `ts-loader`
+
+<Tabs
+groupId="npm"
+defaultValue="npm"
+values={[
+{label: 'npm', value: 'npm'},
+{label: 'yarn', value: 'yarn'},
+{label: 'pnpm', value: 'pnpm'},
+]}>
+<TabItem value="npm">
+
+```sh
+npm i -D @formatjs/ts-transformer
+```
+
+</TabItem>
+<TabItem value="yarn">
+
+```sh
+yarn add -D @formatjs/ts-transformer
+```
+
+</TabItem>
+<TabItem value="pnpm">
+
+```sh
+pnpm add -D @formatjs/ts-transformer
+```
+
+</TabItem>
+</Tabs>
+
+```tsx
+module.exports = {
+  ...otherConfigs,
+  module: {
+    rules: [
+      {
+        test: /\.tsx?$/,
+        use: [
+          {
+            loader: 'ts-loader',
+            options: {
+              getCustomTransformers() {
+                return {
+                  before: [
+                    transform({
+                      overrideIdFn: '[sha512:contenthash:base64:6]',
+                    }),
+                  ],
+                }
+              },
+            },
+          },
+        ],
+      },
+    ],
+  },
+}
+```
+
+### `ts-jest` の設定（`jest.config.js`）
+
+<Tabs
+groupId="npm"
+defaultValue="npm"
+values={[
+{label: 'npm', value: 'npm'},
+{label: 'yarn', value: 'yarn'},
+{label: 'pnpm', value: 'pnpm'},
+]}>
+<TabItem value="npm">
+
+```sh
+npm i -D @formatjs/ts-transformer
+```
+
+</TabItem>
+<TabItem value="yarn">
+
+```sh
+yarn add -D @formatjs/ts-transformer
+```
+
+</TabItem>
+<TabItem value="pnpm">
+
+```sh
+pnpm add -D @formatjs/ts-transformer
+```
+
+</TabItem>
+</Tabs>
+
+カスタム AST トランスフォーマーの組み込み方については、[`ts-jest` ガイド](https://kulshekhar.github.io/ts-jest/docs/getting-started/options/astTransformers)を参照してください。
+
+### `ts-patch`
+
+<Tabs
+groupId="npm"
+defaultValue="npm"
+values={[
+{label: 'npm', value: 'npm'},
+{label: 'yarn', value: 'yarn'},
+{label: 'pnpm', value: 'pnpm'},
+]}>
+<TabItem value="npm">
+
+```sh
+npm i -D @formatjs/ts-transformer
+```
+
+</TabItem>
+<TabItem value="yarn">
+
+```sh
+yarn add -D @formatjs/ts-transformer
+```
+
+</TabItem>
+<TabItem value="pnpm">
+
+```sh
+pnpm add -D @formatjs/ts-transformer
+```
+
+</TabItem>
+</Tabs>
+
+```json
+{
+  "compilerOptions": {
+    "plugins": [
+      {
+        "transform": "@formatjs/ts-transformer",
+        "import": "transform",
+        "type": "config",
+        "overrideIdFn": "[sha512:contenthash:base64:6]",
+        "ast": true
+      }
+    ]
+  }
+}
+```
+
+### `rollup-plugin-typescript2`
+
+<Tabs
+groupId="npm"
+defaultValue="npm"
+values={[
+{label: 'npm', value: 'npm'},
+{label: 'yarn', value: 'yarn'},
+{label: 'pnpm', value: 'pnpm'},
+]}>
+<TabItem value="npm">
+
+```sh
+npm i -D @formatjs/ts-transformer
+```
+
+</TabItem>
+<TabItem value="yarn">
+
+```sh
+yarn add -D @formatjs/ts-transformer
+```
+
+</TabItem>
+<TabItem value="pnpm">
+
+```sh
+pnpm add -D @formatjs/ts-transformer
+```
+
+</TabItem>
+</Tabs>
+
+```ts
+// rollup.config.js
+
+export default {
+  input: './main.ts',
+
+  plugins: [
+    typescript({
+      transformers: () => ({
+        before: [
+          transform({
+            overrideIdFn: '[sha512:contenthash:base64:6]',
+            ast: true,
+          }),
+        ],
+      }),
+    }),
+  ],
+}
+```

@@ -1,0 +1,257 @@
+## React 0.14 または 15 を使用する
+
+React Intl v2 は `react@^0.14.0 || ^15.0.0-0` をピア依存関係として指定し、React 0.14 の機能と変更点を活用するようになりました。React 15 でも動作します。
+
+## ロケールデータの追加方法を更新する
+
+React Intl v2 ではロケールデータモジュールをリファクタリングし、React Intl 内部のロケールデータレジストリを変更するのではなく、データを _提供_ するようにしました。また、`react-intl/locale-data/*` ファイルはグローバル変数 `ReactIntl` から切り離され、代わりに新しいグローバル変数 `ReactIntlLocaleData` を持つ UMD モジュールを提供します。この変更に伴い、アプリがブラウザーで必要なロケールデータを登録する方法を更新する必要があります。
+
+### ブラウザーで `addLocaleData()` の呼び出しを追加する
+
+新しく追加された [`addLocaleData()`](/docs/react-intl/api#addlocaledata) 関数に読み込み済みのロケールデータを渡して呼び出す必要があります。クライアントの JavaScript のメインエントリーポイントで次のように記述できます。
+
+リクエストに基づいてロケールデータの `<script>` を追加することを前提としています。たとえばフランス語を使うユーザーの場合は次のようになります。
+
+```html
+<script src="react-intl/locale-data/fr.js"></script>
+```
+
+**`<script src="react-intl/dist/react-intl.js>` を使う場合**
+
+```tsx
+if ('ReactIntl' in window && 'ReactIntlLocaleData' in window) {
+  Object.keys(ReactIntlLocaleData).forEach(lang => {
+    ReactIntl.addLocaleData(ReactIntlLocaleData[lang])
+  })
+}
+```
+
+**Browserify/Webpack で React Intl を読み込む場合**
+
+```tsx
+if ('ReactIntlLocaleData' in window) {
+  Object.keys(ReactIntlLocaleData).forEach(lang => {
+    addLocaleData(ReactIntlLocaleData[lang])
+  })
+}
+```
+
+<Admonition type="info">
+ライブラリとロケールデータを分離したことで、`<script async>` でファイルを読み込めるようになりました。非同期スクリプトを使う場合、上記のコードを含め、クライアントの起動処理は `load` イベントを待つ必要があります。
+</Admonition>
+
+## Intl Mixin を削除する
+
+**React Intl v2 では `IntlMixin` が削除されました。** このミックスインには、`locales`、`formats`、`messages` をアプリの階層全体に自動的に伝播させることと、`format*()` 関数を介して命令型 API を提供することの 2 つの役割がありました。現在はそれぞれ [`<IntlProvider>`](/docs/react-intl/components#intlprovider) と [`injectIntl()`](/docs/react-intl/api#injection-api) が担います。
+
+### `IntlProvider` に移行する
+
+React Intl v1 では `IntlMixin` をルートコンポーネント（`<App>` など）に追加していました。`IntlMixin` を削除し、代わりにルートコンポーネントを [`<IntlProvider>`](/docs/react-intl/components#intlprovider) で囲んでください。
+
+```tsx
+ReactDOM.render(
+  <IntlProvider locale="en">
+    <App />
+  </IntlProvider>,
+  document.getElementById('container')
+)
+```
+
+<Admonition type="info">
+  `locale`
+  プロパティは**単数形**で、必須であり、文字列値のみを受け付けます。複数形の
+  `locales` プロパティを `IntlMixin` で使っていた仕組みを簡素化したものです。
+</Admonition>
+
+### `injectIntl()` に移行する
+
+`IntlMixin` は、カスタムコンポーネントで `format*()` メソッドを使うための命令型 API も提供していました。たとえば `formatDate()` でフォーマット済みの文字列を取得し、`title` や `aria` 属性などで使えました。`IntlMixin` を削除し、代わりに高階コンポーネント（HOC）のファクトリー関数 [`injectIntl()`](/docs/react-intl/api#injectintl) で `props` を介して命令型 API を注入します。
+
+カスタムのステートレスコンポーネント `<RelativeTime>` で、`injectIntl()` と命令型 API の [`formatDate()`](/docs/react-intl/api#formatdate) を使う例を示します。
+
+```tsx
+const to2Digits = num => `${num < 10 ? `0${num}` : num}`
+
+const RelativeTime = ({date, intl}) => {
+  date = new Date(date)
+
+  let year = date.getFullYear()
+  let month = date.getMonth() + 1
+  let day = date.getDate()
+
+  let formattedDate = intl.formatDate(date, {
+    year: 'long',
+    month: 'numeric',
+    day: 'numeric',
+  })
+
+  return (
+    <time
+      dateTime={`${year}-${to2Digits(month)}-${to2Digits(day)}`}
+      title={formattedDate}
+    >
+      <FormattedRelative value={date} />
+    </time>
+  )
+}
+
+export default injectIntl(RelativeTime)
+```
+
+`injectIntl()` は、Flux フレームワークでコンポーネントをストアに接続するために使われる `connect()` のような HOC ファクトリー関数に似ています。
+
+## メッセージのフォーマット方法を変更する
+
+**React Intl v2 では文字列メッセージのフォーマット方法が大きく変わりました。** v1 から v2 にアップグレードする際に最も影響の大きな一連の変更ですが、これによって便利な新機能が数多く使えるようになります。
+
+React Intl v2 では、アプリのデフォルトの文字列メッセージを定義するために、[**メッセージディスクリプター**](/docs/react-intl/api#メッセージディスクリプター)という新しい概念を導入しました。メッセージディスクリプターは次のプロパティを持つオブジェクトで、必須なのは `id` だけです。
+
+- **`id`**: メッセージの一意で安定した識別子
+- **`description`**: UI での使い方を翻訳者に伝えるための文脈情報
+- **`defaultMessage`**: デフォルトメッセージ（通常は英語）
+
+<Admonition type="info">
+  このアップグレードガイドでは、`id`
+  プロパティだけを持つメッセージディスクリプターの使い方を中心に説明します。
+</Admonition>
+
+### `messages` オブジェクトをフラットにする
+
+React Intl v2 はネストされた `messages` オブジェクトに対応しなくなりました。代わりに、翻訳済み文字列メッセージの集合を [`<IntlProvider>`](/docs/react-intl/components#intlprovider) に渡す際はフラットな構造にする必要があります。シンプルさと柔軟性を両立するための意図的な設計です。React Intl v2 は `"namespaced.string_id"` など、ドットを含む文字列に特別な意味を持たせません。
+
+ネストされた `messages` オブジェクトを使うアプリでは、次の関数で React Intl v1 の解釈に従ってオブジェクトをフラットにできます。
+
+```tsx
+function flattenMessages(nestedMessages, prefix = '') {
+  return Object.keys(nestedMessages).reduce((messages, key) => {
+    let value = nestedMessages[key]
+    let prefixedKey = prefix ? `${prefix}.${key}` : key
+
+    if (typeof value === 'string') {
+      messages[prefixedKey] = value
+    } else {
+      Object.assign(messages, flattenMessages(value, prefixedKey))
+    }
+
+    return messages
+  }, {})
+}
+
+let messages = flattenMessages(nestedMessages)
+```
+
+<Admonition type="info">
+  メッセージ ID には引き続き `"."` を含められるため、ID
+  自体はそのままです。変更が必要なのは `messages` オブジェクトの構造だけです。
+</Admonition>
+
+### `getIntlMessage()` の呼び出しをメッセージディスクリプターに置き換える
+
+`getIntlMessage()` メソッドは `IntlMixin` が提供していたもので、React Intl v2 で削除されました。このメソッドは、`"."` を含むメッセージ ID 文字列を解釈し、ネストされた `messages` オブジェクトから翻訳済みメッセージを検索するだけのヘルパーでした。`IntlMixin` の削除と `messages` オブジェクトのフラット化に伴い、このメソッドも削除されました。
+
+`getIntlMessage()` の呼び出しはすべてメッセージディスクリプターに置き換える必要があります。
+
+**置き換え前:**
+
+```tsx
+this.getIntlMessage('some.message.id')
+```
+
+**置き換え後:**
+
+```tsx
+{
+  id: 'some.message.id'
+}
+```
+
+### `formatMessage()` の呼び出しを更新する
+
+`formatMessage()` の呼び出しでは、`getIntlMessage()` の呼び出しをネストするのが一般的です。このパターンは簡単に更新できます。
+
+**1.0:**
+
+```tsx
+let message = this.formatMessage(this.getIntlMessage('some.message.id'), values)
+```
+
+**2.0:**
+
+```tsx
+let message = this.props.intl.formatMessage({id: 'some.message.id'}, values)
+```
+
+<Admonition type="info">
+  React Intl v2 では、[`formatMessage()`](/docs/react-intl/api#formatmessage)
+  関数は [`injectIntl()`](/docs/react-intl/api#injectintl)
+  を介して注入されます。
+</Admonition>
+
+### `FormattedMessage` と `FormattedHTMLMessage` のインスタンスを更新する
+
+React Intl v2 では、この 2 つのコンポーネントの props が全面的に変わりました。以前は `message` プロパティを受け取り、他のすべての props をメッセージのプレースホルダーを埋める値として扱っていました。現在の [`<FormattedMessage>`](/docs/react-intl/components#formattedmessage) と [`<FormattedHTMLMessage>`](/docs/react-intl/components#formattedhtmlmessage) は、メッセージディスクリプターと同じ props に加え、新しい `values` プロパティを受け取ります。
+
+新しい `values` プロパティは、メッセージのすべてのプレースホルダーの値を 1 つのオブジェクトにまとめます。
+
+次の例では、`<FormattedMessage>` インスタンスを新しい props を使うように更新し、`getIntlMessage()` の呼び出しを削除します。
+
+**1.0:**
+
+```tsx
+<FormattedMessage message={this.getIntlMessage('greeting')} name="Eric" />
+```
+
+**2.0:**
+
+```tsx
+<FormattedMessage id="greeting" values={{name: 'Eric'}} />
+```
+
+## 相対時間のフォーマット方法を更新する
+
+React Intl v2 では、相対時間をフォーマットする際に基準となる「現在」時刻の指定方法が少し変わりました。テストコード以外でこの値を指定することはまれなので、お使いのアプリにはないかもしれません。
+
+### `FormattedRelative` の `now` プロパティを `initialNow` に改名する
+
+React Intl v2 の [`<FormattedRelative>`](/docs/react-intl/components#formattedrelative) インスタンスには、時間の経過に合わせて表示を更新する機能が加わりました。時間が進むのに `now` という名前のプロパティがあるのは紛らわしいため、`initialNow` に改名しました。`<FormattedRelative>` のインスタンスで `now` を使っている場合は、プロパティ名を `initialNow` に更新してください。
+
+**1.0:**
+
+```tsx
+<FormattedRelative value={date} now={otherDate} />
+```
+
+**2.0:**
+
+```tsx
+<FormattedRelative value={date} initialNow={otherDate} />
+```
+
+<Admonition type="info">
+[`<IntlProvider>`](/docs/react-intl/components#intlprovider) コンポーネントにも `initialNow` プロパティがあります。値を設定すると、_すべての_ [`<FormattedRelative>`](/docs/react-intl/components#formattedrelative) インスタンスで基準となる「現在」時刻を固定できます。ユニバーサルアプリやアイソモーフィックアプリで、サーバーとクライアントの初回レンダリング時の React のチェックサムを一致させるのに便利です。
+</Admonition>
+
+### `formatRelative()` の第 2 引数と第 3 引数を統合する
+
+`formatRelative()` 関数のシグネチャを他の `format*()` 関数に合わせたため、React Intl v2 では `value` と `options` の 2 つの引数だけを受け付けます。基準となる「現在」時刻を指定するには、`options` 引数に追加し、第 3 引数の `formatOptions` を削除します。
+
+**1.0:**
+
+```tsx
+let relative = this.formatRelative(date, {units: 'hour'}, {now: otherDate})
+```
+
+**2.0:**
+
+```tsx
+let relative = this.props.intl.formatRelative(date, {
+  units: 'hour',
+  now: otherDate,
+})
+```
+
+<Admonition type="info">
+  React Intl v2 では、[`formatRelative()`](/docs/react-intl/api#formatrelative)
+  関数は [`injectIntl()`](/docs/react-intl/api#injectintl)
+  を介して注入されます。
+</Admonition>

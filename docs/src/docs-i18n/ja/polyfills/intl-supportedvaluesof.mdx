@@ -1,0 +1,181 @@
+`Intl.supportedValuesOf` のポリフィル/ポニーフィルです。
+
+[![npm Version](https://img.shields.io/npm/v/@formatjs/intl-supportedvaluesof.svg?style=flat-square)](https://www.npmjs.org/package/@formatjs/intl-supportedvaluesof)
+![size](https://badgen.net/bundlephobia/minzip/@formatjs/intl-supportedvaluesof)
+
+## インストール
+
+<Tabs
+groupId="npm"
+defaultValue="npm"
+values={[
+{label: 'npm', value: 'npm'},
+{label: 'yarn', value: 'yarn'},
+{label: 'pnpm', value: 'pnpm'},
+]}>
+<TabItem value="npm">
+
+```sh
+npm i @formatjs/intl-supportedvaluesof
+```
+
+</TabItem>
+<TabItem value="yarn">
+
+```sh
+yarn add @formatjs/intl-supportedvaluesof
+```
+
+</TabItem>
+<TabItem value="pnpm">
+
+```sh
+pnpm add @formatjs/intl-supportedvaluesof
+```
+
+</TabItem>
+</Tabs>
+
+## 要件
+
+- [`Intl.Collator`](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Intl/Collator)
+- [`Intl.DateTimeFormat`](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Intl/DateTimeFormat) または[ポリフィル](intl-datetimeformat)
+- [`Intl.NumberFormat`](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Intl/NumberFormat) または[ポリフィル](intl-numberformat)。
+
+## 使い方
+
+タイムゾーンの列挙には、固定バージョンの IANA/CLDR のプライマリ ID が使われます。これには `Africa/Accra` のような
+国固有の ID も含まれます。`America/Yellowknife` のようなエイリアスは除外されます。
+リストには常に `UTC` が含まれます。FormatJS の DateTimeFormat を使う場合は、
+読み込まれたタイムゾーンのパックと、組み込みの固定 IANA ゾーンも反映されます。タイムゾーンの列挙は、
+ロケールデータの読み込み前でも機能します。古いホストでは、プライマリ ID が古い
+表記に解決される場合があります。
+
+### シンプルな使い方
+
+```tsx
+import '@formatjs/intl-supportedvaluesof/polyfill.js'
+```
+
+### 動的インポートと機能検出
+
+```tsx
+import {shouldPolyfill} from '@formatjs/intl-supportedvaluesof/should-polyfill.js'
+
+async function polyfill() {
+  if (shouldPolyfill()) {
+    await import('@formatjs/intl-supportedvaluesof/polyfill-force.js')
+  }
+}
+```
+
+## ネイティブ Hermes SDK
+
+[共有の Hermes SDK](intl-getcanonicallocales#ネイティブ-hermes-sdk) は
+`Intl.supportedValuesOf` も提供しています。Linux でビルドして展開し、コンシューマー側で
+`@formatjs_intl_getcanonicallocales_hermes//:supported_values` をリンクしてください。
+ビルド済みの Rust アーカイブが含まれているため、コンシューマーに必要なのは Hermes と C++ ツールチェーンで、
+Rust コンパイラーは不要です。デスクトップ
+と Android のパッケージ、および 12 個すべての API のインストールについては、[SDK ガイド](/docs/guides/hermes-intl)をご覧ください。
+
+まず、信頼できる `Intl.DateTimeFormat`、`Intl.NumberFormat`、`Intl.Collator` の
+実装をインストールしてください。Rust は、CLDR/IANA の候補をそれらの
+フォーマッターの実際の機能に照らして絞り込みます。インストーラーは、`UTC`、`iso8601`、
+および必須の単位と記数法を、フォーマッターに依存せずに提供します。
+
+```cpp
+#include <formatjs/hermes/supported_values.h>
+
+formatjs::installSupportedValuesOf(*runtime);
+```
+
+バイトコードのみで拡張を起動する場合は、SDK の `js/extensions.js` を
+対応する `hermesc` でコンパイルし、評価して `extensions` を取得してから、次のように呼び出します。
+
+```cpp
+formatjs::installSupportedValuesOf(*runtime, extensions);
+```
+
+Hermes の core/contrib に登録する場合は、`js/31-IntlSupportedValuesOf.js` を
+拡張のソースリストに追加し、その C++ のディスパッチャーから同じ 2 引数のインストーラーを呼び出してください。
+[SDK の手順](https://github.com/formatjs/formatjs/blob/main/native/hermes/package/README.md)
+と[独立したコンシューマー](https://github.com/formatjs/formatjs/tree/main/examples/hermes-intl)をご覧ください。
+
+## テスト
+
+Bazel の `:test262` ターゲットは、レビュー済みの失敗ベースラインに対してアップストリームのスイートを実行します。ベースラインのチェックが成功しても、すべてのテストに合格したことを意味するわけではありません。[適合性レポート](https://github.com/formatjs/formatjs/blob/main/knowledge-base/014-test262-conformance.md)をご覧ください。失敗をゼロにすることを要求するには、`bazel test //packages/intl-supportedvaluesof:test262-strict` を実行します。
+
+`//packages/intl-supportedvaluesof:rust_conformance_test` は、実際のホストのフォーマッターでの観測結果を使って、Rust の
+すべての出力リストを TypeScript と比較します。
+`//native/hermes/tests:supported_values_conformance_test` は、同じ比較を
+Hermes 内で実際の TS のフォーマッターを使って繰り返し、型変換、例外の同一性、
+関数のディスクリプター、新しい結果の配列をチェックします。Linux の BuildBuddy では
+SDK のビルドとテストを行い、独立したコンシューマーをクロスコンパイルします。macOS では、
+ダウンロードした実行ファイルとバイトコードの実行のみを行います。
+
+## キーの型変換
+
+`Intl.supportedValuesOf` は、カテゴリを検証する前にキーを文字列に変換します。
+String のラッパーオブジェクトは受け付けられ、Symbol は `TypeError` をスローします。
+
+`Intl.supportedValuesOf` は呼び出し可能ですが、コンストラクターとして使用することはできません。
+
+FormatJS の DateTimeFormat を使う場合、カレンダーの結果には、すべてのロケールにわたって読み込まれた
+カレンダーデータが反映され、正規の識別子が使われます。
+
+`unit` カテゴリは、フォーマッターのサポートとは関係なく、認められたすべての単位を返します。
+[ECMA-402 §6.6.3](https://tc39.es/ecma402/#sec-availablecanonicalunits)
+
+`numberingSystem` カテゴリには、Table 30 のすべての記数法が含まれます。それ以外の
+記数法には、NumberFormat、DateTimeFormat、RelativeTimeFormat でのサポートが必要です。
+ポリフィルは、英語と、CLDR でその記数法に関連付けられたロケールをチェックします。
+[ECMA-402 §6.7.1](https://tc39.es/ecma402/#sec-availablecanonicalnumberingsystems)
+
+通貨コードは、NumberFormat と、インストールされている場合は
+DisplayNames に照らしてチェックされます。CLDR に英語の名前がない場合、ポリフィルは他の CLDR のロケールを検査します。
+FormatJS は、`XAD` に対して登録済みの英語名も提供します。
+[ECMA-402 §6.4](https://tc39.es/ecma402/#sec-availablecanonicalcurrencies)
+[ISO 4217 amendment 179](https://www.six-group.com/dam/download/financial-information/data-center/iso-currrency/amendments/dl-currency-iso-amendment-179.pdf)
+
+FormatJS の DateTimeFormat は、読み込まれたカレンダーのリストを直接提供します。その他の
+フォーマッターでは、英語と、CLDR で各カレンダーに関連付けられたロケールでカレンダーの検査を
+行います。[ECMA-402 §6.9.1](https://tc39.es/ecma402/#sec-availablecalendars)
+
+タイムゾーンの候補には、大陸の移行ゾーンに加えて、固定バージョンの IANA の `etcetera` の Zone レコードと `UTC` が
+含まれます。ランタイムでの絞り込みでは、プライマリの
+識別子が保持され、`Etc/UTC` のようなエイリアスは除外されます。
+
+照合順序の列挙では、種類ごとに CLDR から導出された候補のロケールを検査します。これには
+ドイツ語の `phonebk` やスペイン語の `trad` のようなロケール固有の照合順序も含まれます。
+インストールされている Collator が受け付ける照合順序のみが返されます。
+
+## 計測されたパフォーマンス
+
+### TypeScript とネイティブ JavaScript
+
+2026-10-31 に Apple M4 Max、macOS arm64、Node 24.14.0 / ICU 78.2 で計測。ソースは `56d15e997`。ウォームアップ済みの 7 ラウンドの中央値です。
+
+| 操作     | TS ops/s | TS フルヘルパー ops/s | ネイティブ JS ops/s |
+| -------- | -------: | --------------------: | ------------------: |
+| calendar |   29,875 |                45,964 |            319,540† |
+| timeZone |    1,193 |                 1,702 |              16,757 |
+| unit     |   10,122 |                39,207 |             519,946 |
+
+TS はホストの Intl ヘルパーを使用し、TS フルヘルパーは FormatJS のすべての Intl API をインストールします。
+モジュールの読み込みとデータの登録は除外されています。構築の行には
+`resolvedOptions()` が含まれます。これらはデスクトップでのマイクロベンチマークであり、ネイティブのロケールデータは
+異なる場合があります。† はノイズの大きい行（ラウンドの最大/最小 > 1.5）を示します。[ワークロード、コマンド、生の結果](https://github.com/formatjs/formatjs/tree/main/benchmarks/polyfills)をご覧ください。
+
+### Rust コア
+
+| Rust コアの操作 |   µs/call | Rust コア ops/s |
+| --------------- | --------: | --------------: |
+| calendar        |   878.891 |           1,138 |
+| timeZone        | 20653.490 |              48 |
+| unit            |    60.491 |          16,531 |
+
+同じマシンとソースリビジョン、最適化された Rust ビルド、ウォームアップ済みの 7 ラウンドで計測。
+Rust コアの計測値には Hermes/JSI と JS の境界での処理は含まれず、入力は事前に用意した
+Rust の文字列/UTF-16 です。データや API 境界の違いがあるため、TS/ネイティブ JS に対して
+直接的な高速化を主張することはできません。† はラウンドの最大/最小 > 1.5 を示します。
+[ワークロードの詳細と生の結果](https://github.com/formatjs/formatjs/tree/main/benchmarks/polyfills#rust-core-suite)。

@@ -1,0 +1,29 @@
+## API の破壊的変更
+
+### React 18 の型の修正
+
+`react-intl` v6 では React 18 との型互換性の問題を修正しました。TypeScript で以前の誤った型に依存していた場合、新たな型エラーが発生することがあります。
+
+### `@formatjs/cli` を単一ファイルにパッケージ化
+
+`@formatjs/cli` は 1 つのファイルにまとめて配布されるようになりました。`@vue/compiler-core` が `peerDependencies` に移ったので、Vue を使う場合は手動でインストールする必要があります。
+
+```bash
+npm install @vue/compiler-core
+```
+
+## 新機能
+
+### `onWarn` コールバック
+
+`IntlProvider` は警告メッセージを処理する `onWarn` プロパティを受け付けるようになりました（5.25.0 で追加、6.x から利用可能）。
+
+```tsx
+<IntlProvider locale="en" onWarn={msg => console.warn(msg)}>
+  {children}
+</IntlProvider>
+```
+
+### グローバルコンテキストのメモ化
+
+6.3.0 以降、`IntlContext` はグローバル変数（`window.__REACT_INTL_CONTEXT__`）にメモ化され、バンドル内に `react-intl` が複数存在する場合にも対応できます。マウント前に `window.__REACT_INTL_BYPASS_GLOBAL_CONTEXT__ = true` を設定すると、この動作を無効にできます。

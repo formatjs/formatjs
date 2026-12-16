@@ -1,0 +1,251 @@
+FormatJS の汎用ビルドプラグインです。単一のコードベースで **Vite**、**Webpack**、**Rollup**、**esbuild**、**Rspack**、**Rsbuild** に対応します。
+
+react-intl を使うモジュールから翻訳対象の文字列メッセージを取得し、具体的には次の処理を行います。
+
+- メッセージを解析し、構文エラーがなく ICU に準拠していることを検証します。
+- 実行時に使わない `description` をメッセージディスクリプターから削除してサイズを削減します。
+- 実行時に使わない `defaultMessage` をメッセージディスクリプターから削除してサイズを削減するオプションがあります。
+- 指定したパターンに基づいてメッセージ ID を自動的に挿入します。
+
+このプラグインは、Babel や TypeScript のカスタムトランスフォーマーを必要とせず、[babel-plugin-formatjs](/docs/tooling/babel-plugin) や [@formatjs/ts-transformer](/docs/tooling/ts-transformer) と同じ変換を行います。`oxc-parser` と `magic-string` を使い、コンパイラーに依存しない高速なビルドを実現します。
+
+## インストール
+
+<Tabs
+groupId="npm"
+defaultValue="npm"
+values={[
+{label: 'npm', value: 'npm'},
+{label: 'yarn', value: 'yarn'},
+{label: 'pnpm', value: 'pnpm'},
+]}>
+<TabItem value="npm">
+
+```sh
+npm i -D @formatjs/unplugin
+```
+
+</TabItem>
+<TabItem value="yarn">
+
+```sh
+yarn add -D @formatjs/unplugin
+```
+
+</TabItem>
+<TabItem value="pnpm">
+
+```sh
+pnpm add -D @formatjs/unplugin
+```
+
+</TabItem>
+</Tabs>
+
+`unplugin` 3.4.0 以降が必要で、依存関係として自動的にインストールされます。
+
+## 使い方
+
+このプラグインは、`defineMessages()`、`defineMessage()`、`intl.formatMessage`、`$t`、`$formatMessage`、`<FormattedMessage>` のメッセージディスクリプターを処理します。
+
+呼び出しは、レシーバーにかかわらず関数名またはメソッド名で照合します。名前空間付きの宣言や設定済みの `additionalFunctionNames` も対象です。インラインのディスクリプター、`as` のマップ、個々のエントリーを囲む括弧や TypeScript のラッパー（`satisfies`、`defineMessages`、非 null アサーション、山括弧による型アサーション）は、入れ子で組み合わせた場合も透過的に扱われます。変換後もこれらのラッパーは保持されます。
+
+### Vite
+
+```ts
+// vite.config.ts
+import {defineConfig} from 'vite'
+import formatjs from '@formatjs/unplugin/vite'
+
+export default defineConfig({
+  plugins: [
+    formatjs({
+      idInterpolationPattern: '[sha512:contenthash:base64:6]',
+      ast: true,
+    }),
+  ],
+})
+```
+
+### Webpack
+
+```js
+// webpack.config.js
+const formatjs = require('@formatjs/unplugin/webpack').default
+
+module.exports = {
+  plugins: [
+    formatjs({
+      idInterpolationPattern: '[sha512:contenthash:base64:6]',
+      ast: true,
+    }),
+  ],
+}
+```
+
+### Rollup
+
+```js
+// rollup.config.js
+import formatjs from '@formatjs/unplugin/rollup'
+
+export default {
+  plugins: [
+    formatjs({
+      idInterpolationPattern: '[sha512:contenthash:base64:6]',
+      ast: true,
+    }),
+  ],
+}
+```
+
+### esbuild
+
+```js
+import esbuild from 'esbuild'
+import formatjs from '@formatjs/unplugin/esbuild'
+
+esbuild.build({
+  plugins: [
+    formatjs({
+      idInterpolationPattern: '[sha512:contenthash:base64:6]',
+      ast: true,
+    }),
+  ],
+})
+```
+
+### Rspack
+
+```js
+// rspack.config.js
+const formatjs = require('@formatjs/unplugin/rspack').default
+
+module.exports = {
+  plugins: [
+    formatjs({
+      idInterpolationPattern: '[sha512:contenthash:base64:6]',
+      ast: true,
+    }),
+  ],
+}
+```
+
+### Rsbuild
+
+```ts
+// rsbuild.config.ts
+import {defineConfig} from '@rsbuild/core'
+import formatjs from '@formatjs/unplugin/rsbuild'
+
+export default defineConfig({
+  plugins: [
+    formatjs({
+      idInterpolationPattern: '[sha512:contenthash:base64:6]',
+      ast: true,
+    }),
+  ],
+})
+```
+
+たとえば、次のコンポーネントがあるとします。
+
+```tsx
+<FormattedMessage
+  description="A message"
+  defaultMessage="My name is {name}"
+  values={{
+    name: userName,
+  }}
+/>
+```
+
+プラグインは次のコードを生成します。
+
+```js
+React.createElement(FormattedMessage, {
+  id: '179jda',
+  defaultMessage: 'My name is {name}',
+  values: {
+    name: userName,
+  },
+})
+```
+
+<Admonition type="info" title="説明">
+  `description`
+  はエンドユーザーではなく翻訳者向けの情報なので、プラグインはこれも削除します。
+</Admonition>
+
+## babel-plugin-formatjs からの移行
+
+Babel プラグインの設定を、お使いのバンドラーに対応する `@formatjs/unplugin` からのインポートに置き換えます。オプションは同じです。
+
+## 静的なメッセージの値
+
+FreeBSD x64 では、静的評価にオプションの `@formatjs/cli-native-freebsd-x64` パッケージを使います。
+
+メッセージのフィールドからは、エイリアス、テンプレート、文字列連結、定数の条件式を含むローカルの `const` 文字列を参照できます。OXC が `@formatjs/cli-lib` を介してネイティブのスコープ解析と静的評価を行います。定数は参照する前に初期化しておく必要があります。JSX とメッセージディスクリプターでは、レキシカルスコープとシャドーイングが考慮されます。
+
+```tsx
+function Greeting() {
+  const greeting = 'Hello'
+  return <FormattedMessage defaultMessage={greeting} />
+}
+```
+
+インポートした値、変更可能な束縛、分割代入による束縛、実行時の式は解決されません。こうしたメッセージフィールドで ID の生成や AST への事前コンパイルが必要な場合は、インラインで記述してください。
+
+ネイティブの式評価は macOS arm64、Linux x64/arm64（glibc と musl）、Windows x64 に対応しています。
+
+## オプション
+
+### **`overrideIdFn`**
+
+`(id: string, defaultMessage: string, description: string, filePath: string) => string` というシグネチャの関数で、抽出した JavaScript とメッセージの両方で ID を上書きできます。
+
+### **`idInterpolationPattern`**
+
+ID のないメッセージディスクリプターには、この `pattern` を使って ID が自動生成されます。デフォルトは `[sha512:contenthash:base64:6]` です。ハッシュアルゴリズムについては [Node.js の crypto.createHash](https://nodejs.org/api/crypto.html#crypto_crypto_createhash_algorithm_options) を、ダイジェストのエンコーディングについては [Node.js の Buffer ドキュメント](https://nodejs.org/api/buffer.html#buffer_buffers_and_character_encodings)を参照してください。
+
+### **`removeDefaultMessage`**
+
+抽出後に生成される JS から `defaultMessage` フィールドを削除します。
+
+### **`additionalComponentNames`**
+
+メッセージの抽出対象に追加するコンポーネント名です。例: `['FormattedFooBarMessage']`。
+
+```ts
+formatjs({
+  idInterpolationPattern: '[sha512:contenthash:base64:6]',
+  additionalComponentNames: ['CustomButton'],
+})
+```
+
+### **`additionalFunctionNames`**
+
+メッセージの抽出対象に追加する関数名です。例: `['$formatMessage']`。
+
+```ts
+formatjs({
+  idInterpolationPattern: '[sha512:contenthash:base64:6]',
+  additionalFunctionNames: ['t', '$formatMessage'],
+})
+```
+
+### **`ast`**
+
+実行時のパフォーマンスを向上させるため、`defaultMessage` を事前に解析して AST に変換します。`removeDefaultMessage` が `true` の場合、このフラグは何もしません。
+
+### **`preserveWhitespace`**
+
+true に設定すると、メッセージの前後の空白を削除しません。
+
+### **`flatten`**
+
+ID の生成前にセレクターを上位に移動して文をできるだけフラットにするかどうかを指定します。デフォルトは `false` で、`formatjs extract`、`babel-plugin-formatjs`、`@formatjs/ts-transformer` と同じです。`flatten: true` は `formatjs extract --flatten` を使う場合に設定し、生成される ID が一致するようにしてください。
+
+### **`sourceMap`**
+
+変換したファイルのソースマップを生成するかどうかを指定します。デフォルトは `true` です。ビルドでソースマップを破棄する場合は `sourceMap: false` を設定して `MagicString.generateMap()` をスキップします。

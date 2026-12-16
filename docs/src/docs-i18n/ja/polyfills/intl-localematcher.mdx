@@ -1,0 +1,126 @@
+[Intl.LocaleMatcher](https://github.com/tc39/proposal-intl-localematcher) の仕様に準拠したポニーフィルです。この提案はまだ Stage 1 にすぎないため、このパッケージはポリフィルではなくポニーフィルとして提供されています。
+
+[![npm Version](https://img.shields.io/npm/v/@formatjs/intl-localematcher.svg?style=flat-square)](https://www.npmjs.org/package/@formatjs/intl-localematcher)
+![size](https://badgen.net/bundlephobia/minzip/@formatjs/intl-localematcher)
+
+## インストール
+
+<Tabs
+groupId="npm"
+defaultValue="npm"
+values={[
+{label: 'npm', value: 'npm'},
+{label: 'yarn', value: 'yarn'},
+{label: 'pnpm', value: 'pnpm'},
+]}>
+<TabItem value="npm">
+
+```sh
+npm i @formatjs/intl-localematcher
+```
+
+</TabItem>
+<TabItem value="yarn">
+
+```sh
+yarn add @formatjs/intl-localematcher
+```
+
+</TabItem>
+<TabItem value="pnpm">
+
+```sh
+pnpm add @formatjs/intl-localematcher
+```
+
+</TabItem>
+</Tabs>
+
+## 要件
+
+- [`Intl.getCanonicalLocales`](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Intl/getCanonicalLocales) または[ポリフィル](intl-getcanonicallocales)
+- [`Intl.Locale`](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Intl/Locale) または[ポリフィル](intl-locale)
+
+## 使い方
+
+### シンプルな使い方
+
+```tsx
+match(['fr-XX', 'en'], ['fr', 'en'], 'en') // 'fr'
+
+match(['zh'], ['fr', 'en'], 'en') // 'en'
+```
+
+### サポートされているロケールの絞り込み
+
+`LookupSupportedLocales(availableLocales, requestedLocales)` は、要求されたタグのうちサポートされているものを
+元の順序で返します。照合が親ロケールにフォールバックした場合でも、地域のサブタグと Unicode
+拡張は保持されます。
+
+```tsx
+LookupSupportedLocales(['de'], ['de-AT-u-co-phonebk']) // ['de-AT-u-co-phonebk']
+```
+
+`FilterLocales(availableLocales, requestedLocales, matcher)` は正規の
+ロケールタグを受け取り、`'lookup'` または `'best fit'` を受け付けます。一致した要求タグを
+順序どおりに返します。フォーマッターの `supportedLocalesOf` は、デフォルトで best fit を使用します。
+
+ロケールの解決には、`Object.prototype` 上の継承された拡張キーの
+セッターから隔離された内部レコードが使われます。
+
+ロケールの照合では、Unicode の `u` 拡張のみを抽出します。私用サブタグは、
+`u-co-phonebk` に似たテキストを含む場合でもそのまま残ります。後続の拡張は
+Unicode キーワードとは別に保持されます。
+
+### best fit による照合
+
+best fit は、生成された CLDR の言語間距離を用いて ICU4C/J のデフォルトに従います。
+要求されたロケールの優先順位、方向性のある言語フォールバック、地域の
+クラスター、尤度の高いサブタグ（likely subtags）による同点の扱いを考慮します。許容できない一致の場合は `defaultLocale` を返します。
+lookup による照合も、引き続き `{algorithm: 'lookup'}` で利用できます。
+
+```tsx
+match(['br'], ['de', 'fr'], 'de') // 'fr': Breton can fall back to French
+match(['fr'], ['de', 'br'], 'de') // 'de': reverse fallback is not allowed
+match(['en-GB', 'sv'], ['en', 'sv'], 'en') // 'en': earlier regional match wins
+```
+
+照合では、サポートされているリストと繰り返される要求がキャッシュされます。可能な場合は、サポートされているロケールの配列を再利用してください。
+配列や Set の内容が変更されると、関連するキャッシュは無効になります。
+正規化と尤度の高いサブタグは、ホストまたはポリフィルの `Intl.Locale` が提供します。
+
+## 計測されたパフォーマンス
+
+### TypeScript とネイティブ JavaScript
+
+2026-10-31 に Apple M4 Max、macOS arm64、Node 24.14.0 / ICU 78.2 で計測。ソースは `56d15e997`。ウォームアップ済みの 7 ラウンドの中央値です。
+
+| 操作                | TS ops/s | TS フルヘルパー ops/s | ネイティブ JS ops/s |
+| ------------------- | -------: | --------------------: | ------------------: |
+| best fit en         | 917,471† |               62,277† |                   — |
+| best fit en-US      |  470,600 |                72,354 |                   — |
+| best fit zh-TW      |  455,547 |                71,873 |                   — |
+| best fit sr-Latn-BA |  391,251 |                71,347 |                   — |
+| best fit en-XZ      |  456,567 |                72,177 |                   — |
+| 新しい配列          |   38,101 |                25,985 |                   — |
+
+TS はホストの Intl ヘルパーを使用し、TS フルヘルパーは FormatJS のすべての Intl API をインストールします。
+モジュールの読み込みとデータの登録は除外されています。構築の行には
+`resolvedOptions()` が含まれます。これらはデスクトップでのマイクロベンチマークであり、ネイティブのロケールデータは
+異なる場合があります。† はノイズの大きい行（ラウンドの最大/最小 > 1.5）を示します。[ワークロード、コマンド、生の結果](https://github.com/formatjs/formatjs/tree/main/benchmarks/polyfills)をご覧ください。
+
+### Rust コア
+
+| Rust コアの操作     | µs/call | Rust コア ops/s |
+| ------------------- | ------: | --------------: |
+| best fit en         |   0.213 |       4,701,052 |
+| best fit en-US      |   0.307 |       3,252,047 |
+| best fit zh-TW      |   0.302 |       3,313,115 |
+| best fit sr-Latn-BA |   0.289 |       3,461,826 |
+| best fit en-XZ      |   0.294 |       3,396,469 |
+
+同じマシンとソースリビジョン、最適化された Rust ビルド、ウォームアップ済みの 7 ラウンドで計測。
+Rust コアの計測値には Hermes/JSI と JS の境界での処理は含まれず、入力は事前に用意した
+Rust の文字列/UTF-16 です。データや API 境界の違いがあるため、TS/ネイティブ JS に対して
+直接的な高速化を主張することはできません。† はラウンドの最大/最小 > 1.5 を示します。
+[ワークロードの詳細と生の結果](https://github.com/formatjs/formatjs/tree/main/benchmarks/polyfills#rust-core-suite)。

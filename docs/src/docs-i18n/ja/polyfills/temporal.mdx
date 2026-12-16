@@ -1,0 +1,74 @@
+# Temporal
+
+`@formatjs/temporal` は Temporal の 8 種類の値型、`Now`、16 種類のカレンダーを JavaScript で提供します。
+
+## インストール
+
+```sh
+npm install @formatjs/temporal
+```
+
+Hermes を使う React Native アプリ（New Architecture を使用する 0.76 以降）では、代わりに Rust 製のネイティブラッパー `@formatjs/react-native-hermes-temporal` を使ってください。[Hermes Intl と Temporal のガイド](/docs/guides/hermes-intl#temporal)を参照してください。
+
+グローバル環境を変更せずに名前空間をインポートします。
+
+```ts
+import {Temporal} from '@formatjs/temporal'
+
+const meeting = Temporal.ZonedDateTime.from(
+  '2020-03-07T12:00-05:00[America/New_York]'
+)
+meeting.add({days: 1}).toString()
+// '2020-03-08T12:00:00-04:00[America/New_York]'
+
+meeting.add({hours: 24}).toString()
+// '2020-03-08T13:00:00-04:00[America/New_York]'
+```
+
+オフセットが変わると、暦上の 1 日が 24 時間にならないことがあります。
+
+## エントリーポイントの選択
+
+| エントリーポイント                     | 用途                                                               |
+| -------------------------------------- | ------------------------------------------------------------------ |
+| `@formatjs/temporal`                   | インストール済みの Intl データを使う独立した名前空間               |
+| `@formatjs/temporal/polyfill.js`       | ホストの Temporal API がないか不完全な場合のグローバルインストール |
+| `@formatjs/temporal/polyfill-force.js` | 無条件のグローバルインストール                                     |
+| `@formatjs/temporal/standalone.js`     | 同梱のカレンダーとタイムゾーンのデータを使う独立した名前空間       |
+
+インストール用のエントリーポイントは `Date.prototype.toTemporalInstant` も提供します。
+
+## カレンダーとタイムゾーンのデータ
+
+Intl のポリフィルとそのデータは **Temporal のインポート前**に読み込んでください。デフォルトのエントリーポイントは、名前付きタイムゾーンとウンム・アルクラー暦のデータを利用するため、インストール済みの DateTimeFormat を取得して保持します。UTC と数値のオフセットは Intl なしでも動作します。
+
+ネイティブの Intl が提供するのはオフセットなので、デフォルトのエントリーポイントではオフセットをサンプリングして切り替わる時点を特定します。サンプリング区間の両端のオフセットが同じ場合、短期間に連続した変更を検出できないことがあります。同梱の IANA の履歴データや 2100 年より先の繰り返しルールを使うには、スタンドアロン版を使ってください。ルールが変わったらパッケージを更新してください。
+
+中国暦と檀紀では 1900～2102 年にはコンパクトな ICU4X データを使い、範囲外では算術的な近似を使います。デフォルトのエントリーポイントでは、ヒジュラ暦 1300～1600 年にはホストのウンム・アルクラー暦データを使い、範囲外では民用暦の計算法を使います。
+
+`Temporal.Now` はシステムのタイムゾーンを使います。DateTimeFormat がなければ、`Date` から現在のオフセットを取得します。検索に失敗した場合や識別子が使えない場合は UTC にフォールバックします。設定した時計が例外をスローすると、Now はランタイムの実時間時計を使います。無効なタイムゾーンを引数で明示的に指定すると、引き続き例外が発生します。
+
+Duration の合計を暦の単位で求める際は、補間区間の両端を検証します。扱える日付の限界付近では、結果が正確に求まる場合やタイムゾーンを考慮した合計がゼロの場合でも `RangeError` が発生することがあります。
+
+## ロケールに応じたフォーマット
+
+```ts
+import '@formatjs/temporal/polyfill.js'
+
+Temporal.PlainDate.from('2026-11-17').toLocaleString('en', {
+  dateStyle: 'long',
+})
+// 'November 17, 2026'
+```
+
+日付と時刻の値には [DateTimeFormat](/docs/polyfills/intl-datetimeformat) を、Duration には [DurationFormat](/docs/polyfills/intl-durationformat) を使います。フォーマッターが利用できない場合、`toLocaleString()` は ISO 形式の表現を返します。
+
+フォーマッターは Temporal をグローバルにインストールした後で作成します。独立した名前空間を FormatJS のフォーマッターで使うには、使用する FormatJS クラスの `DateTimeFormat.__addTemporalNamespace(Temporal)` または `DurationFormat.__addTemporalNamespace(Temporal)` で登録します。
+
+## Hermes と Rust
+
+Hermes 上で TypeScript を使うか、Rust 製の Temporal を利用するために[ネイティブの Hermes SDK](/docs/guides/hermes-intl#temporal) でアプリを再ビルドしてください。Rust のネイティブアプリケーションについては、[Rust 向け Temporal](/docs/rust/temporal) を参照してください。
+
+## 適合性と検証
+
+Test262 で Node.js と Hermes 上の JavaScript の動作を検証します。独立した ICU フィクスチャで暦の計算、オフセット、切り替わり、丸め、フォーマットを検証します。カレンダーのフィクスチャでは、個別の典拠が有効な範囲を検証します。[実装ガイド](https://github.com/formatjs/formatjs/blob/main/knowledge-base/015-temporal.md)には、テストプロファイル、データのバージョンによる除外事項の文書、プロバイダーの制限へのリンクがあります。

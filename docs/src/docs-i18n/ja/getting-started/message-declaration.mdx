@@ -1,0 +1,80 @@
+`id` だけでもメッセージを宣言できますが、次の理由から、メッセージを使う場所で `defaultMessage` をインラインで宣言することを強く推奨します。
+
+1. メッセージを使用箇所に置くと、使用箇所の変更や削除に伴ってメッセージも変更・削除されるので、別途管理する必要がありません。
+2. メッセージは文脈に大きく左右されます。開発者が特定の文法を前提にメッセージを書く例を数多く見てきました。ボタンや行動を促す文言とラベルとでは、翻訳の仕方も異なります。
+3. テキストのスタイルもメッセージ自体に依存します。省略表示や大文字の使い方などは、メッセージそのものに影響します。
+4. ツールチェーンと連携しやすくなります。ほとんどのツールチェーンでは、ファイルをまたぐ参照をたどって構文や使い方を検証することはできません。
+
+完結したメッセージ、ロケールに応じたフォーマット、ブランド名、用語の扱いについては、[国際化のベストプラクティス](/docs/guides/best-practices)を参照してください。
+
+大まかに言うと、formatjs のメッセージは [ICU 構文](/docs/core-concepts/icu-syntax)に、[Fluent](https://github.com/projectfluent/fluent.js/) など他のメッセージ形式でも一般的な拡張をいくつか加えたものです。このセクションでは、メッセージを抽出できるようにするために、`formatjs` API のどのような呼び出し方がサポートされているかを具体的に説明します。
+
+## 命令型 API `intl.formatMessage` の使用
+
+```tsx
+// Method must be exactly `intl.formatMessage`
+intl.formatMessage(
+  {
+    description: 'A message', // Description should be a string literal
+    defaultMessage: 'My name is {name}', // Message should be a string literal
+  },
+  {
+    name: userName,
+  } // Values should be an object literal, but not necessarily every value inside
+)
+```
+
+## React API `<FormattedMessage/>` の使用
+
+```tsx
+<FormattedMessage
+  description="A message" // Description should be a string literal
+  defaultMessage="My name is {name}" // Message should be a string literal
+  values={
+    {
+      name: userName,
+    } // Values should be an object literal, but not necessarily every value inside
+  }
+/>
+```
+
+## Vue API と `$formatMessage` などのテンプレートメソッドの使用
+
+```vue
+<template>
+  <p>{{ $formatNumber(3, {style: 'currency', currency: 'USD'}) }}</p>
+</template>
+```
+
+## 後で使うために `defineMessage` で事前に宣言する方法（あまり推奨しません）
+
+```tsx
+const message = defineMessage({
+  description: 'A message', // Description should be a string literal
+  defaultMessage: 'My name is {name}', // Message should be a string literal
+})
+
+intl.formatMessage(message, {name: 'John'}) // My name is John
+
+<FormattedMessage
+  {...message}
+  values={{
+    name: 'John',
+  }}
+/> // My name is John
+```
+
+<Admonition type="caution">
+  コードベースからのメッセージ抽出には AST を使います。必ず
+  `intl.formatMessage()` を呼び出すか、組み込みの React コンポーネントまたは Vue
+  メソッドを使うか、`--additionalFunctionNames` または
+  `--additionalComponentNames` を [CLI](/docs/tooling/cli)
+  で適切に設定してください。
+</Admonition>
+
+<Admonition type="caution">
+  `defineMessage`
+  でメッセージを宣言すると、すぐにフォーマットしなくても抽出ツールで抽出できます。ただし、リンターの
+  [enforce-placeholders](/docs/tooling/linter#enforce-placeholders)
+  ルールでは解析できなくなります。
+</Admonition>

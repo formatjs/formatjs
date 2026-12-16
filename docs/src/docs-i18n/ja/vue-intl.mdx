@@ -1,0 +1,184 @@
+このライブラリには、Vue 向けのプラグインが含まれています。
+
+## インストール
+
+<Tabs
+groupId="npm"
+defaultValue="npm"
+values={[
+{label: 'npm', value: 'npm'},
+{label: 'yarn', value: 'yarn'},
+{label: 'pnpm', value: 'pnpm'},
+]}>
+<TabItem value="npm">
+
+```sh
+npm i -S vue-intl
+```
+
+</TabItem>
+<TabItem value="yarn">
+
+```sh
+yarn add vue-intl
+```
+
+</TabItem>
+<TabItem value="pnpm">
+
+```sh
+pnpm add vue-intl
+```
+
+</TabItem>
+</Tabs>
+
+## 使い方
+
+[@formatjs/intl](/docs/intl#intlshape) に記載されているものと同じ `IntlConfig` を使って、`VueIntl` プラグインを初期化します。
+
+```tsx
+const app = createApp(App)
+app.use(
+  createIntl({
+    locale: 'en',
+    defaultLocale: 'en',
+    messages: {
+      foo: 'bar',
+    },
+  })
+)
+```
+
+その後、API は 2 通りの方法で使用できます。
+
+### inject
+
+`inject: {intl: intlKey}` を指定すると、[@formatjs/intl](/docs/intl#intlshape) に記載されている `IntlFormatters` API をすべて使用できます。
+
+注: `intlKey` は `vue-intl` からインポートする必要があります。
+
+### Composition API
+
+`provideIntl` と `useIntl` による Vue の [Composition API](https://composition-api.vuejs.org/) もサポートしています。
+
+```ts
+const Ancestor = {
+  setup() {
+    provideIntl(
+      createIntl({
+        locale: 'en',
+        defaultLocale: 'en',
+        messages: {
+          foo: 'Composed',
+        },
+      })
+    )
+  },
+  render() {
+    return h(Descendant)
+  },
+}
+
+const Descendant = {
+  setup() {
+    const intl = useIntl()
+    return () =>
+      h(
+        'p',
+        {},
+        intl.formatMessage({
+          id: 'foo',
+          defaultMessage: 'Hello',
+        })
+      )
+  },
+}
+```
+
+### メソッド
+
+次のように `$` を先頭に付けることで、Vue のテンプレート内でもフォーマッターを使用できます。
+
+```vue
+<template>
+  <p>{{ $formatNumber(3, {style: 'currency', currency: 'USD'}) }}</p>
+</template>
+```
+
+現在サポートしているのは次のとおりです。
+
+- `$formatMessage`
+- `$formatDate`
+- `$formatTime`
+- `$formatRelativeTime`
+- `$formatTimeRange`
+- `$formatDisplayName`
+- `$formatList`
+
+API シグネチャの一覧については、[@formatjs/intl](/docs/intl) を参照してください。
+
+## ツール
+
+`formatjs` のツールチェーンは `vue` を完全にサポートしています。
+
+- [eslint-plugin-formatjs](/docs/tooling/linter): `.vue` と JS/TS を完全にサポートしています。
+- [@formatjs/cli](/docs/tooling/cli): `.vue` の SFC ファイルからのメッセージの抽出をサポートしました。
+- [babel-plugin-formatjs](/docs/tooling/babel-plugin): `babel` でのバンドル時にメッセージをコンパイルします。
+- [@formatjs/ts-transformer](/docs/tooling/ts-transformer): `TypeScript` でのバンドル時にメッセージをコンパイルします。
+
+## 注意事項
+
+### Vue SFC で ICU を使う
+
+`}}` と `{{` は `.vue` の `<template>` における特殊なトークンであるため、ICU MessageFormat の構文と競合する可能性があります。例:
+
+```html
+<template>
+  <p>
+    {{ $formatMessage({ defaultMessage: '{count, selectordinal, offset:1 one {#}
+    other {# more}}', }) }}
+  </p>
+</template>
+```
+
+`{# more}}` が `}}` で終わっていることに注目してください。これにより、`vue` のテンプレートで解析の問題が発生します。この問題を回避するには、スペースを使って `}}` を `} }` にすることをおすすめします。
+
+```vue
+<template>
+  <p>
+    {{
+      $formatMessage({
+        defaultMessage:
+          '{count, selectordinal, offset:1 one {#} other {# more} }',
+      })
+    }}
+  </p>
+</template>
+```
+
+## 型付きメッセージと移行
+
+バージョン 8 では TypeScript 5.4 以降が必要です。メッセージのヘルパーは、
+`@formatjs/intl` のコントラクトを共有するようになりました。返されるディスクリプターとカタログのエントリーは読み取り専用です。
+ディスクリプターを変更するのではなく、新しいディスクリプターを作成してください。
+
+```ts
+import {defineMessage} from 'vue-intl'
+
+const message = defineMessage<{readonly count: number}>(
+  {id: 'items', defaultMessage: '{count, number} items'},
+  {typed: true}
+)
+// intl.formatMessage(message, {count: 3})
+```
+
+`defineMessages<Contracts>(catalog, {typed: true})` は、カタログの各エントリーに個別の値の
+コントラクトを付与します。ヘルパーは実行時には元のオブジェクトを返します。
+ジェネリクスはコントラクトを宣言するだけで、ICU のリテラルを解析するわけではありません。
+
+`formatMessage` と `$t` では、1 つ目のジェネリクスが値のコントラクトで、
+2 つ目がリッチな出力の型です。既存の出力のジェネリクスは 2 つ目の
+位置に移動してください。ジェネリクスがない場合でも、型付きのディスクリプターはチェックを維持します。登録されていない通常の
+ディスクリプターは引き続き制約が緩いままです。Vue は設定された VNode の出力を使用し、
+Svelte は文字列を使用します。

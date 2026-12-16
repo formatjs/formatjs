@@ -1,0 +1,128 @@
+---
+title: Linter (Rust)
+---
+
+`formatjs_linter` は、[OXC](https://oxc.rs) の AST ビジターをベースにした、FormatJS と `react-intl` 向けの
+ネイティブ Rust リンターです。
+[`eslint-plugin-formatjs`](/docs/tooling/linter) の全 26 件のルールを実装しており、自動修正、インラインの
+無効化ディレクティブ、ESLint / `.oxlintrc.json` の設定との互換性をサポートしています。
+
+[`formatjs lint`](/docs/tooling/cli#lint) CLI コマンドの基盤となっており、
+独自の Rust ツールや OXC ベースのリンターに直接組み込むこともできます。
+
+## インストール
+
+`Cargo.toml` に `formatjs_linter` を追加します。
+
+```toml
+[dependencies]
+formatjs_linter = "0.2"
+oxc_span = "0.125"
+```
+
+## クイックスタート
+
+`lint_source` を使うと、組み込みのプリセット（`LintConfig::recommended()` または `LintConfig::strict()`）で
+JavaScript や TypeScript のファイルを解析して lint できます。
+
+```rust
+use formatjs_linter::{LintConfig, apply_fixes, line_col, lint_source};
+use oxc_span::SourceType;
+
+fn main() {
+    let source = r#"
+        import {FormattedMessage} from 'react-intl';
+        export const Greeting = () => (
+            <FormattedMessage defaultMessage="Hello  world" />
+        );
+    "#;
+
+    let config = LintConfig::recommended();
+    let diagnostics = lint_source(source, SourceType::tsx(), &config);
+
+    for diag in &diagnostics {
+        let (line, col) = line_col(source, diag.start);
+        println!("{line}:{col} [{}] {}", diag.rule, diag.message);
+    }
+
+    // Apply all non-overlapping autofixes
+    if let Some(fixed) = apply_fixes(source, &diagnostics) {
+        println!("{fixed}");
+    }
+}
+```
+
+## OXC のビジターに組み込む
+
+ツールがすでに `oxc_parser` でファイルを解析している場合は、解析済みの `Program` を
+`lint_program` に直接渡すか（または `oxc::ast_visit::Visit` を通じて `FormatJsVisitor` を組み込み）、
+二重の解析を避けてください。
+
+```rust
+use formatjs_linter::{FormatJsVisitor, LintConfig, lint_program};
+use oxc::ast_visit::Visit;
+use oxc_allocator::Allocator;
+use oxc_parser::Parser;
+use oxc_span::SourceType;
+
+fn lint_existing_ast(source: &str, config: &LintConfig) {
+    let allocator = Allocator::default();
+    let ret = Parser::new(&allocator, source, SourceType::tsx()).parse();
+
+    // Runs FormatJsVisitor and applies inline disable directives
+    let diagnostics = lint_program(&ret.program, source, config);
+    println!("Found {} diagnostic(s)", diagnostics.len());
+
+    // Or drive FormatJsVisitor directly inside a composite AST walk
+    let mut visitor = FormatJsVisitor::new(source, config);
+    visitor.visit_program(&ret.program);
+    let raw_diagnostics = visitor.into_diagnostics();
+    println!("Raw diagnostics before directives: {}", raw_diagnostics.len());
+}
+```
+
+## 設定
+
+`LintConfig::from_oxlintrc_json` は、`rules`（`"formatjs/<rule>"` のキー）、`settings.formatjs`、
+`ignorePatterns`、パスごとの `overrides` を含む、ESLint / `.oxlintrc.json` 形式の JSON
+ファイルを読み込みます。
+
+```rust
+use formatjs_linter::{LintConfig, lint_source};
+use oxc_span::SourceType;
+
+fn lint_with_config(raw_json: &str, rel_path: &str, source: &str) -> anyhow::Result<()> {
+    let root_config = LintConfig::from_oxlintrc_json(raw_json)?;
+    if root_config.is_ignored(rel_path) {
+        return Ok(());
+    }
+
+    let file_config = root_config.for_file(rel_path);
+    let diagnostics = lint_source(source, SourceType::tsx(), &file_config);
+    println!("{rel_path}: {} diagnostic(s)", diagnostics.len());
+    Ok(())
+}
+```
+
+## インラインの無効化ディレクティブ
+
+`lint_source` と `lint_program` は、JS、TS、
+JSX 内のインラインの抑制コメントに従います。
+
+- `// formatjs-disable-next-line [rule, ...]`
+- `// formatjs-disable-line [rule, ...]`
+- `/* formatjs-disable [rule, ...] */` と `/* formatjs-enable [rule, ...] */`
+
+ESLint や Oxlint からそのまま移行できるように、`formatjs/<rule>` を対象とする `oxlint-disable*` と
+`eslint-disable*` のディレクティブも認識されます。
+
+## ルールの同等性
+
+`ALL_RULE_NAMES` の全 26 件のルールは [`eslint-plugin-formatjs`](/docs/tooling/linter#利用可能なルール) と一致しており、
+ルール名、診断、自動修正、`recommended` / `strict` のプリセットを対象とした、両者を並べて比較する適合性テストスイートでチェックされています。
+
+## API ドキュメント
+
+- [docs.rs の `formatjs_linter`](https://docs.rs/formatjs_linter)
+- [crates.io の `formatjs_linter`](https://crates.io/crates/formatjs_linter)
+- [`formatjs lint` CLI リファレンス](/docs/tooling/cli#lint)

@@ -1,0 +1,287 @@
+このガイドでは、Next.js App Router と React Server Components（RSC）で `react-intl` を使用する方法を説明します。最大の課題は、`react-intl` のメインエントリーポイントに `'use client'` が指定されているため、Server Components では別のインポートパスを使う必要があることです。
+
+## アーキテクチャの概要
+
+| レイヤー          | インポート          | ユースケース                                          |
+| ----------------- | ------------------- | ----------------------------------------------------- |
+| Client Components | `react-intl`        | `<IntlProvider>`、`<FormattedMessage>`、`useIntl()`   |
+| Server Components | `react-intl/server` | `createIntl()`、`defineMessage()`、`defineMessages()` |
+
+## プロジェクトのセットアップ
+
+### 1. 依存関係をインストールする
+
+<Tabs
+groupId="npm"
+defaultValue="npm"
+values={[
+{label: 'npm', value: 'npm'},
+{label: 'yarn', value: 'yarn'},
+{label: 'pnpm', value: 'pnpm'},
+]}>
+<TabItem value="npm">
+
+```sh
+npm i react-intl
+npm i -D @swc/plugin-formatjs @formatjs/cli
+```
+
+</TabItem>
+<TabItem value="yarn">
+
+```sh
+yarn add react-intl
+yarn add -D @swc/plugin-formatjs @formatjs/cli
+```
+
+</TabItem>
+<TabItem value="pnpm">
+
+```sh
+pnpm add react-intl
+pnpm add -D @swc/plugin-formatjs @formatjs/cli
+```
+
+</TabItem>
+</Tabs>
+
+### 2. SWC プラグインを設定する
+
+ID の自動生成と AST の事前コンパイルを行うために、Next.js の設定に [SWC プラグイン](/docs/tooling/swc-plugin)を追加します。
+
+**next.config.js**
+
+```js
+module.exports = {
+  experimental: {
+    swcPlugins: [
+      [
+        '@swc/plugin-formatjs',
+        {
+          idInterpolationPattern: '[sha512:contenthash:base64:6]',
+          ast: true,
+        },
+      ],
+    ],
+  },
+}
+```
+
+### 3. メッセージを整理する
+
+プロジェクトのルートに `messages/` ディレクトリを作成します。
+
+```
+messages/
+  en.json
+  fr.json
+  de.json
+```
+
+**messages/en.json**
+
+```json
+{
+  "home.title": "Welcome to our app",
+  "home.description": "The best internationalized app"
+}
+```
+
+本番環境向けに、[`@formatjs/cli`](/docs/tooling/cli) を使ってメッセージを事前コンパイルします。
+
+```sh
+formatjs compile messages/en.json --ast --out-file compiled-messages/en.json
+```
+
+AST の事前コンパイルについて詳しくは、[パフォーマンスチューニングガイド](/docs/guides/performance)をご覧ください。
+
+## ロケールごとのメッセージの読み込み
+
+指定したロケールのメッセージを読み込むヘルパーを作成します。
+
+**lib/i18n.ts**
+
+```ts
+export async function getMessages(locale: string) {
+  return (await import(`../messages/${locale}.json`)).default
+}
+
+export const locales = ['en', 'fr', 'de'] as const
+export const defaultLocale = 'en'
+```
+
+## ロケール検出ミドルウェア
+
+Next.js のミドルウェアを使って、ユーザーのロケールを検出してリダイレクトします。
+
+**middleware.ts**
+
+```ts
+import {match} from '@formatjs/intl-localematcher'
+import Negotiator from 'negotiator'
+import {type NextRequest, NextResponse} from 'next/server'
+import {defaultLocale, locales} from './lib/i18n'
+
+function getLocale(request: NextRequest): string {
+  const headers = {
+    'accept-language': request.headers.get('accept-language') ?? '',
+  }
+  const languages = new Negotiator({headers}).languages()
+  return match(languages, locales as unknown as string[], defaultLocale)
+}
+
+export function middleware(request: NextRequest) {
+  const {pathname} = request.nextUrl
+  const hasLocale = locales.some(
+    locale => pathname.startsWith(`/${locale}/`) || pathname === `/${locale}`
+  )
+  if (hasLocale) return
+
+  const locale = getLocale(request)
+  request.nextUrl.pathname = `/${locale}${pathname}`
+  return NextResponse.redirect(request.nextUrl)
+}
+
+export const config = {
+  matcher: ['/((?!_next|api|favicon.ico).*)'],
+}
+```
+
+## IntlProvider を使ったレイアウト（クライアント境界）
+
+`IntlProvider` はクライアントコンポーネントなので、薄いクライアント境界でラップします。
+
+**app/[locale]/providers.tsx**
+
+```tsx
+'use client'
+
+import {IntlProvider} from 'react-intl'
+
+export default function Providers({
+  locale,
+  messages,
+  children,
+}: {
+  locale: string
+  messages: Record<string, string>
+  children: React.ReactNode
+}) {
+  return (
+    <IntlProvider locale={locale} messages={messages}>
+      {children}
+    </IntlProvider>
+  )
+}
+```
+
+**app/[locale]/layout.tsx**
+
+```tsx
+import {getMessages} from '@/lib/i18n'
+import Providers from './providers'
+
+export default async function LocaleLayout({
+  children,
+  params,
+}: {
+  children: React.ReactNode
+  params: Promise<{locale: string}>
+}) {
+  const {locale} = await params
+  const messages = await getMessages(locale)
+
+  return (
+    <html lang={locale}>
+      <body>
+        <Providers locale={locale} messages={messages}>
+          {children}
+        </Providers>
+      </body>
+    </html>
+  )
+}
+```
+
+## Client Components
+
+Client Components では、`useIntl()` や `<FormattedMessage>` を通じて通常どおり `react-intl` を使用します。
+
+**app/[locale]/client-example.tsx**
+
+```tsx
+'use client'
+
+import {FormattedMessage, useIntl} from 'react-intl'
+
+export default function ClientExample() {
+  const intl = useIntl()
+  const title = intl.formatMessage({defaultMessage: 'Hello'})
+
+  return (
+    <div>
+      <h1>{title}</h1>
+      <p>
+        <FormattedMessage defaultMessage="This is a client component" />
+      </p>
+    </div>
+  )
+}
+```
+
+## Server Components
+
+Server Components は React コンテキストを使用できないため、`IntlProvider` にアクセスできません。代わりに、`react-intl/server` の `createIntl` を使用します。
+
+**app/[locale]/page.tsx**
+
+```tsx
+import {createIntl, createIntlCache} from 'react-intl/server'
+import {getMessages} from '@/lib/i18n'
+import ClientExample from './client-example'
+
+const cache = createIntlCache()
+
+export default async function Home({
+  params,
+}: {
+  params: Promise<{locale: string}>
+}) {
+  const {locale} = await params
+  const messages = await getMessages(locale)
+  const intl = createIntl({locale, messages}, cache)
+
+  return (
+    <main>
+      <h1>{intl.formatMessage({defaultMessage: 'Welcome'})}</h1>
+      <p>
+        {intl.formatMessage(
+          {defaultMessage: 'Today is {date, date, long}'},
+          {date: new Date()}
+        )}
+      </p>
+      <ClientExample />
+    </main>
+  )
+}
+```
+
+<Admonition type="info" title="react-intl/server">
+  `react-intl/server` エクスポートは `createIntl`、`createIntlCache`、
+  `defineMessage`、`defineMessages` を提供します。`'use client'`
+  ディレクティブなしで
+  命令型のフォーマットを行うために必要なものがすべてそろっています。
+</Admonition>
+
+## エントリーポイントが 2 つあるのはなぜか
+
+メインの `react-intl` エントリーポイントは React のフックとコンテキストプロバイダーをエクスポートするため、`'use client'` が指定されています。これを Server Component でインポートすると、コンポーネントツリー全体が強制的にクライアント境界になってしまいます。
+
+`react-intl/server` は React 以外の部分（`createIntl`、`createIntlCache`、`defineMessage`、`defineMessages`）のみを再エクスポートするため、クライアントバンドルを引き起こすことなく Server Components で安全に使用できます。
+
+## パフォーマンスのヒント
+
+- `babel-plugin-formatjs` の代わりに、`ast: true` を指定した [SWC プラグイン](/docs/tooling/swc-plugin)を使用してください。より高速で、Next.js でネイティブにサポートされています。
+- メッセージを事前コンパイルし、パーサーなしのビルドをエイリアスすると、バンドルが約 40% 小さくなります。[パフォーマンスチューニングガイド](/docs/guides/performance)をご覧ください。
+- 動的 `import()` を使ってロケールごとにメッセージを読み込み、各ページのバンドルにはアクティブなロケールのメッセージだけが含まれるようにします。
+- `createIntlCache()` を使用して、Server Components 内の複数の `createIntl` 呼び出し間で Intl のフォーマットキャッシュを共有します。
