@@ -8,7 +8,7 @@ Laufzeitabhängigkeiten. Erforderlich ist Rust 1.90 oder neuer.
 
 ```toml
 [dependencies]
-formatjs_apple_printf_parser = "0.1"
+formatjs_apple_printf_parser = "0.2"
 ```
 
 ```rust
@@ -52,7 +52,7 @@ formatjs verify "Resources/**/*.xcstrings" \
   --message-syntax apple-printf --structural-equality
 ```
 
-Der Apple-Modus akzeptiert nur `.xcstrings`-Kataloge, einschließlich verschachtelter Geräte- und
+Der Apple-Modus akzeptiert `.xcstrings`-Kataloge, einschließlich verschachtelter Geräte- und
 Pluralvarianten sowie benannter Ersetzungen. Die Ausgangssprache stammt aus `sourceLanguage`.
 Fehlt eine Lokalisierung in der Ausgangssprache, dienen die Zeichenkettenschlüssel als
 Ausgangswerte. `%#@name@` und `%arg` werden über die Metadaten `argNum` und `formatSpecifier`
@@ -68,8 +68,8 @@ Text mit Prozentzeichen bleibt wörtlich erhalten. Ein Prozentzeichen mit nachfo
 Leerzeichen ist mehrdeutig und kennzeichnet einen Ausgangstext allein noch nicht als formatiert.
 Ob zur Laufzeit eine Formatierung vorgesehen ist, lässt sich nicht immer ableiten. Mehrdeutige
 Pluralausdrücke auf oberster Ebene mit mehreren numerischen Argumenten und verschachtelten
-benannten Ersetzungen führen ausdrücklich zu einem Fehler. Die älteren Formate `.strings` und
-`.stringsdict` sowie flache JSON-Kataloge werden im Apple-Modus nicht unterstützt. Siehe
+benannten Ersetzungen führen ausdrücklich zu einem Fehler. Native `.strings`- und
+`.stringsdict`-Ressourcen werden ebenfalls unterstützt, flache JSON-Kataloge dagegen nicht. Siehe
 [CLI-Überprüfung](/docs/tooling/cli#--message-syntax-syntax).
 
 Referenzen:

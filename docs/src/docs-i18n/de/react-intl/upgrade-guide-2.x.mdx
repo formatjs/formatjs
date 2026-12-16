@@ -16,7 +16,7 @@ Dabei wird angenommen, dass abhängig von der Anfrage ein `<script>` für Gebiet
 <script src="react-intl/locale-data/fr.js"></script>
 ```
 
-**Mit `<script src="react-intl/dist/react-intl.js>`**
+**Mit `<script src="react-intl/dist/react-intl.js">`**
 
 ```tsx
 if ('ReactIntl' in window && 'ReactIntlLocaleData' in window) {
@@ -214,7 +214,7 @@ Es wurden kleinere Änderungen daran vorgenommen, wie die Referenzzeit „jetzt�
 
 ### Die `now`-Prop von `FormattedRelative` in `initialNow` umbenennen
 
-Instanzen von [`<FormattedRelative>`](/docs/react-intl/components#formattedrelative) haben in React Intl v2 eine neue Funktion erhalten: Sie „ticken“ nun weiter und bleiben aktuell. Da die Zeit fortschreitet, war der Prop-Name `now` irreführend und wurde daher in `initialNow` umbenannt. Alle `<FormattedRelative>`-Instanzen, die `now` verwenden, sollten den Prop-Namen auf `initialNow` ändern:
+Instanzen von [`<FormattedRelative>`](/docs/react-intl/components#formattedrelativetime) haben in React Intl v2 eine neue Funktion erhalten: Sie „ticken“ nun weiter und bleiben aktuell. Da die Zeit fortschreitet, war der Prop-Name `now` irreführend und wurde daher in `initialNow` umbenannt. Alle `<FormattedRelative>`-Instanzen, die `now` verwenden, sollten den Prop-Namen auf `initialNow` ändern:
 
 **1.0:**
 
@@ -229,7 +229,7 @@ Instanzen von [`<FormattedRelative>`](/docs/react-intl/components#formattedrelat
 ```
 
 <Admonition type="info">
-Die Komponente [`<IntlProvider>`](/docs/react-intl/components#intlprovider) verfügt ebenfalls über eine `initialNow`-Prop, der ein Wert zugewiesen werden kann, um die Referenzzeit „jetzt“ für _alle_ [`<FormattedRelative>`](/docs/react-intl/components#formattedrelative)-Instanzen zu stabilisieren. Dies ist bei universellen/isomorphen Anwendungen nützlich, damit beim initialen Rendern zwischen Server und Client konsistente React-Prüfsummen entstehen.
+Die Komponente [`<IntlProvider>`](/docs/react-intl/components#intlprovider) verfügt ebenfalls über eine `initialNow`-Prop, der ein Wert zugewiesen werden kann, um die Referenzzeit „jetzt“ für _alle_ [`<FormattedRelative>`](/docs/react-intl/components#formattedrelativetime)-Instanzen zu stabilisieren. Dies ist bei universellen/isomorphen Anwendungen nützlich, damit beim initialen Rendern zwischen Server und Client konsistente React-Prüfsummen entstehen.
 </Admonition>
 
 ### Das zweite und dritte Argument von `formatRelative()` zusammenführen
@@ -253,6 +253,6 @@ let relative = this.props.intl.formatRelative(date, {
 
 <Admonition type="info">
   In React Intl v2 wird die Funktion
-  [`formatRelative()`](/docs/react-intl/api#formatrelative) über
+  [`formatRelative()`](/docs/react-intl/api#formatrelativetime) über
   [`injectIntl()`](/docs/react-intl/api#injectintl) injiziert.
 </Admonition>

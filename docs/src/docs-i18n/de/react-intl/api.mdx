@@ -147,7 +147,7 @@ interface IntlFormatters {
 type IntlShape = IntlConfig & IntlFormatters
 ```
 
-Dieses Interface wird vom Paket `react-intl` exportiert und repräsentiert das `intl`-Objekt, das vom Hook [`useIntl`](#useintl) oder von [`createIntl`](#createintl) zurückgegeben wird.
+Dieses Interface wird vom Paket `react-intl` exportiert und repräsentiert das `intl`-Objekt, das vom Hook [`useIntl`](#useintl-hook) oder von [`createIntl`](#createintl) zurückgegeben wird.
 
 Es besteht aus zwei Teilen:
 
@@ -336,7 +336,7 @@ intl.formatNumber(1000, {style: 'currency', currency: 'USD'})
 
 Derzeit ist dies Teil von ES2020 [NumberFormat](https://tc39.es/ecma402/#numberformat-objects).
 Wir stellen [hier](/docs/polyfills/intl-numberformat) ein Polyfill bereit, und die Typen von `react-intl` erlauben die Übergabe
-einer [zugelassenen Einheit](/docs/polyfills/intl-numberformat#SupportedUnits):
+einer [zugelassenen Einheit](/docs/polyfills/intl-numberformat#unterstützte-einheiten):
 
 ```tsx live
 intl.formatNumber(1000, {
@@ -376,11 +376,11 @@ intl.formatPlural(1)
 ```
 
 ```tsx live
-intl.formatPlural(3, {style: 'ordinal'})
+intl.formatPlural(3, {type: 'ordinal'})
 ```
 
 ```tsx live
-intl.formatPlural(4, {style: 'ordinal'})
+intl.formatPlural(4, {type: 'ordinal'})
 ```
 
 <Admonition type="danger" title="Unterstützung mehrerer Sprachen">
@@ -618,7 +618,7 @@ const messages = defineMessages({
 intl.formatMessage(messages.greeting, {name: 'Eric', bold: str => <b>{str}</b>})
 ```
 
-Die Nachricht haben wir mit [`defineMessages`](#definemessages) definiert, um die Extraktion über `babel-plugin-formatjs` zu unterstützen; dies ist jedoch nicht zwingend erforderlich, wenn Sie das Babel-Plugin nicht verwenden.
+Die Nachricht haben wir mit [`defineMessages`](#definemessagesdefinemessage) definiert, um die Extraktion über `babel-plugin-formatjs` zu unterstützen; dies ist jedoch nicht zwingend erforderlich, wenn Sie das Babel-Plugin nicht verwenden.
 
 <Admonition type="info" title="Einfache Nachricht">
   Nachrichten können einfache Zeichenketten _ohne_ Platzhalter sein, und das ist

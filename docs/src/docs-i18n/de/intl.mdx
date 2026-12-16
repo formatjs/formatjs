@@ -274,7 +274,7 @@ intl.formatNumber(1000, {style: 'currency', currency: 'USD'})
 Diese Funktion ist derzeit Teil von [NumberFormat](https://tc39.es/ecma402/#numberformat-objects)
 in ES2020. Wir stellen [hier ein Polyfill](/docs/polyfills/intl-numberformat) bereit. Mit den
 Typen von `@formatjs/intl` können Sie eine
-[zugelassene Einheit](/docs/polyfills/intl-numberformat#SupportedUnits) übergeben:
+[zugelassene Einheit](/docs/polyfills/intl-numberformat#unterstützte-einheiten) übergeben:
 
 ```tsx live
 intl.formatNumber(1000, {
@@ -314,11 +314,11 @@ intl.formatPlural(1)
 ```
 
 ```tsx live
-intl.formatPlural(3, {style: 'ordinal'})
+intl.formatPlural(3, {type: 'ordinal'})
 ```
 
 ```tsx live
-intl.formatPlural(4, {style: 'ordinal'})
+intl.formatPlural(4, {type: 'ordinal'})
 ```
 
 <Admonition type="danger" title="Unterstützung mehrerer Sprachen">
@@ -530,7 +530,7 @@ function () {
 }
 ```
 
-Wir haben die Nachricht mit [`defineMessages`](#definemessages) definiert, damit `babel-plugin-formatjs` sie extrahieren kann. Wenn Sie das Babel-Plugin nicht verwenden, ist das nicht erforderlich.
+Wir haben die Nachricht mit [`defineMessages`](#definemessagesdefinemessage) definiert, damit `babel-plugin-formatjs` sie extrahieren kann. Wenn Sie das Babel-Plugin nicht verwenden, ist das nicht erforderlich.
 
 <Admonition type="info" title="Einfache Nachricht">
   Nachrichten können einfache Zeichenketten _ohne_ Platzhalter sein. Das ist

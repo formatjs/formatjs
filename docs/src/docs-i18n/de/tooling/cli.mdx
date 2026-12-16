@@ -447,10 +447,6 @@ Legt fest, ob Leerraum und Zeilenumbrüche in der Ausgabe erhalten bleiben. Norm
 
 Legt fest, ob Selektoren vorgezogen und Verschachtelungen in Sätzen so weit wie möglich aufgelöst werden. Beispiel:
 
-Der Gültigkeitsbereich von `#` in Pluralausdrücken und die Offsets bleiben erhalten. Manche
-Selektoren bleiben verschachtelt, wenn sich durch das Vorziehen die von `#` ausgegebene Zahl
-ändern würde.
-
 ```
 I have {count, plural, one{a dog} other{many dogs}}
 ```
@@ -460,6 +456,10 @@ wird zu
 ```
 {count, plural, one{I have a dog} other{I have many dogs}}
 ```
+
+Der Gültigkeitsbereich von `#` in Pluralausdrücken und die Offsets bleiben erhalten. Manche
+Selektoren bleiben verschachtelt, wenn sich durch das Vorziehen die von `#` ausgegebene Zahl
+ändern würde.
 
 Ziel ist es, möglichst viele vollständige Sätze bereitzustellen, da sich Satzfragmente schlecht
 übersetzen lassen.
@@ -510,7 +510,7 @@ Legt fest, ob die Nachrichten des Ausgangs- und Zielgebietsschemas auf strukture
 
 ### `--message-syntax <syntax>`
 
-Wählen Sie `icu` (Standard), `java-printf` oder `apple-printf` für `--structural-equality`. Die
+Wählen Sie `icu` (Standard), `java-printf`, `apple-printf` oder `android` für `--structural-equality`. Die
 npm-CLI und die Rust-Binärdatei verwenden dieselben printf-Validatoren in Rust.
 
 ```sh
