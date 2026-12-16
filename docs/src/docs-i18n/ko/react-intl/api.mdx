@@ -1,0 +1,711 @@
+React Intl은 여러 API 계층을 기반으로 하며, 이 계층들을 개발자에게 제공합니다. React Intl을 사용할 때는 이 문서에서 설명하는 API와 React [컴포넌트](/docs/react-intl/components)를 사용합니다.
+
+## 명령형 API가 필요한 이유
+
+[컴포넌트](/docs/react-intl/components)를 사용하면 React와 자연스럽게 통합할 수 있지만, 다음과 같은 경우에는 명령형 API 사용을 권장하며 때로는 반드시 사용해야 합니다.
+
+- React 컴포넌트를 사용할 수 없는 곳에서 `title`, `aria-label` 등의 텍스트 속성을 설정하는 경우(예: `<img title/>`)
+- Node, 서버 API, Redux 스토어, 테스트 환경 등 React를 사용하지 않는 환경에서 텍스트나 날짜 및 시간을 포맷하는 경우
+- 주식 포트폴리오나 셀이 많은 가상화 테이블을 렌더링할 때처럼 높은 성능이 필요하지만 렌더링하는 React 컴포넌트 수가 병목이 되는 경우
+
+## `intl` 객체
+
+`react-intl`의 핵심은 `intl` 객체([`IntlShape`](#intlshape) 타입)입니다. 이 인스턴스는 모든 `Intl.*` API와 설정, 컴파일된 메시지 등을 캐시에 저장합니다. `intl` 객체의 수명 주기는 일반적으로 객체에 포함된 `locale`과 `messages` 목록에 따라 결정되므로 `locale`을 전환할 때는 이 객체를 다시 생성해야 합니다.
+
+<Admonition type="tip">
+  성능을 위해 `intl` 객체를 최대한 재사용하는 것이 좋습니다.
+</Admonition>
+
+`intl` 객체에 접근하는 방법은 다음과 같습니다.
+
+- `useIntl` 훅: `IntlProvider`를 선언한 후 React 함수 컴포넌트에서 이 훅을 호출하면 `intl` 객체에 접근할 수 있습니다.
+- `createIntl`: React를 사용하지 않는 환경(Node, vue, angular, 테스트 환경 등)에서는 `IntlProvider`와 동일한 설정으로 이 함수를 호출하여 `intl` 객체를 직접 생성할 수 있습니다.
+
+## useIntl 훅
+
+컴포넌트를 함수 컴포넌트로 작성할 수 있다면 `useIntl` 훅을 사용하면 편리합니다. `useIntl` 훅을 호출할 때는 인수로 옵션을 전달하지 않습니다. 일반적인 사용법은 다음과 같습니다.
+
+```tsx
+const FunctionComponent: React.FC<{date: number | Date}> = ({date}) => {
+  const intl = useIntl()
+  return (
+    <span title={intl.formatDate(date)}>
+      <FormattedDate value={date} />
+    </span>
+  )
+}
+
+export default FunctionComponent
+```
+
+API를 간결하고 단순하게 유지하기 위해 패키지에서는 `useIntl` 훅만 제공합니다. 필요하면 이 내장 훅을 감싸서 `useFormatMessage`와 같은 사용자 정의 훅을 쉽게 만들 수 있습니다. 훅에 대한 전반적인 설명은 React 공식 웹사이트의 [React 훅 소개](https://reactjs.org/docs/hooks-intro.html)를 참고하세요.
+
+## createIntl
+
+`Provider` 없이 `IntlShape` 객체를 생성할 수 있습니다. 이렇게 하면 동일한 `intl` 객체를 재사용하면서 React 수명 주기 밖에서도 값을 포맷할 수 있습니다. 예를 들면 다음과 같습니다.
+
+```tsx
+
+// This is optional but highly recommended
+// since it prevents memory leak
+const cache = createIntlCache()
+
+const intl = createIntl({
+  locale: 'fr-FR',
+  messages: {}
+}, cache)
+
+// Call imperatively
+intl.formatNumber(20)
+
+// Pass it to IntlProvider
+<RawIntlProvider value={intl}>{foo}</RawIntlProvider>
+```
+
+## createIntlCache
+
+모든 로케일에서 전역으로 사용할 캐시 인스턴스를 생성합니다. 이 캐시는 성능을 위해 이전에 생성한 `Intl.*` 생성자를 메모이제이션하며 메모리에만 유지됩니다.
+
+## IntlShape
+
+```ts
+interface IntlConfig {
+  locale: string
+  timeZone?: string
+  formats: CustomFormats
+  textComponent?: React.ComponentType | keyof React.JSX.IntrinsicElements
+  messages: Record<string, string> | Record<string, MessageFormatElement[]>
+  defaultLocale: string
+  defaultFormats: CustomFormats
+  onError(err: string): void
+  onWarn(warning: string): void
+}
+
+interface IntlFormatters {
+  formatDuration(
+    value: Parameters<Intl.DurationFormat['format']>[0],
+    opts?: FormatDurationOptions
+  ): string
+  formatDurationToParts(
+    value: Parameters<Intl.DurationFormat['format']>[0],
+    opts?: FormatDurationOptions
+  ): ReturnType<Intl.DurationFormat['formatToParts']>
+  formatDate(
+    value: Parameters<Intl.DateTimeFormat['format']>[0] | string,
+    opts?: FormatDateOptions
+  ): string
+  formatTime(
+    value: Parameters<Intl.DateTimeFormat['format']>[0] | string,
+    opts?: FormatDateOptions
+  ): string
+  formatDateToParts(
+    value: Parameters<Intl.DateTimeFormat['formatToParts']>[0] | string,
+    opts?: FormatDateOptions
+  ): Intl.DateTimeFormatPart[]
+  formatTimeToParts(
+    value: Parameters<Intl.DateTimeFormat['formatToParts']>[0] | string,
+    opts?: FormatDateOptions
+  ): Intl.DateTimeFormatPart[]
+  formatRelativeTime(
+    value: number,
+    unit?: FormattableUnit,
+    opts?: FormatRelativeTimeOptions
+  ): string
+  formatNumber(value: number, opts?: FormatNumberOptions): string
+  formatNumberToParts(
+    value: number,
+    opts?: FormatNumberOptions
+  ): Intl.NumberFormatPart[]
+  formatPlural(
+    value: number | string,
+    opts?: FormatPluralOptions
+  ): ReturnType<Intl.PluralRules['select']>
+  formatMessage(
+    descriptor: MessageDescriptor,
+    values?: Record<string, PrimitiveType | FormatXMLElementFn<string, string>>
+  ): string
+  formatMessage(
+    descriptor: MessageDescriptor,
+    values?: Record<string, PrimitiveType | T | FormatXMLElementFn<T, R>>
+  ): R
+  formatList(values: Iterable<string>, opts?: FormatListOptions): string
+  formatList(
+    values: Iterable<string | T>,
+    opts?: FormatListOptions
+  ): T | string | Array<string | T>
+  formatListToParts(
+    values: Iterable<string | T>,
+    opts?: FormatListOptions
+  ): Part[]
+  formatDisplayName(
+    value: string,
+    opts?: FormatDisplayNameOptions
+  ): string | undefined
+}
+
+type IntlShape = IntlConfig & IntlFormatters
+```
+
+`react-intl` 패키지에서 내보내는 이 인터페이스는 `intl` 객체를 나타냅니다. 이 객체는 [`useIntl`](#useintl) 훅이나 [`createIntl`](#createintl)이 반환합니다.
+
+이 인터페이스는 두 부분으로 구성됩니다.
+
+- **`IntlConfig`:** 상위 `<IntlProvider>`에 props로 전달한 국제화 메타데이터입니다.
+- **`IntlFormatters`:** 아래에서 설명하는 명령형 포맷팅 API입니다.
+
+### locale, formats, messages
+
+사용자의 현재 로케일과 앱을 렌더링할 때 사용할 형식 및 메시지를 지정합니다. 반면 `defaultLocale`과 `defaultFormats`는 앱의 기본값으로, 폴백이 필요할 때나 개발 중에 사용합니다. `defaultMessages`가 없는 이유는 각 [메시지 설명자](#메시지-설명자)가 `defaultMessage`를 제공하기 때문입니다.
+
+### defaultLocale 및 defaultFormats
+
+메시지가 번역되지 않은 경우(`messages`에 없는 경우)에 사용할 기본 로케일과 형식입니다. 한 문장 전체에 동일한 로케일을 적용하려면 `defaultLocale`을 `defaultMessage`를 작성한 로케일로 설정해야 합니다. `defaultLocale`을 지정하지 않거나 잘못 설정하면 문장은 영어로 표시되는데 문장 안의 날짜나 시간은 스페인어로 표시될 수 있습니다.
+
+### textComponent
+
+React Intl의 `<Formatted*>` 컴포넌트에 사용할 기본 래퍼를 설정합니다. 지정하지 않으면 [`<React.Fragment>`](https://reactjs.org/docs/fragments.html)을 사용합니다. V3 이전에는 `span`을 사용했습니다. 자세한 내용은 [마이그레이션 가이드](upgrade-guide-3.x)를 참고하세요.
+
+### onError
+
+사용자 정의 오류 핸들러를 지정할 수 있습니다. 기본적으로 `NODE_ENV`가 `production`으로 설정되어 있지 않으면 `console.error`를 사용해 오류 메시지를 기록합니다.
+
+### wrapRichTextChunksInFragment
+
+리치 텍스트 메시지를 포맷하면 결과가 `Array<string | React.ReactElement>` 타입이므로 key 오류가 발생합니다. 이 옵션은 결과를 하나의 `React.Fragment`로 감싸서 오류가 표시되지 않도록 합니다.
+
+### defaultRichTextElements
+
+태그를 리치 텍스트 포맷팅 함수에 연결하는 맵입니다. `<b>`, `<p>` 등 자주 사용하는 태그의 포맷팅을 한곳에서 관리하거나 코드베이스 전반에 특정 디자인 시스템을 적용하는 데 사용합니다(예: 표준화된 `<a>` 또는 `<button>` 사용). 자세한 배경은 https://github.com/formatjs/formatjs/issues/1752 를 참고하세요.
+
+### Temporal 입력값
+
+TypeScript 6.0+에는 Temporal 타입 선언이 기본으로 포함되어 있습니다. 날짜 및 시간 API와 컴포넌트의 입력 타입에 이 선언을 포함하려면 `esnext.temporal`을 `tsconfig.json`의 `lib` 목록에 추가하거나 `esnext`를 사용하세요.
+
+날짜 및 시간 API는 개별 부분이나 범위를 다루는 API를 포함해 `Temporal.PlainDate`, `PlainDateTime`, `PlainTime`, `PlainYearMonth`, `PlainMonthDay`, `Instant`를 받습니다. 이는 `useIntl()`, 클라이언트와 서버의 `createIntl()`, 이에 대응하는 `FormattedDate`, `FormattedTime` 및 개별 부분과 범위를 렌더링하는 컴포넌트에도 적용됩니다.
+
+런타임의 `Intl.DateTimeFormat`이 Temporal을 지원해야 합니다. 지원하지 않으면 [DateTimeFormat 폴리필](/docs/polyfills/intl-datetimeformat#temporal-입력)을 사용하세요. React Intl은 Temporal 객체를 `Date`로 변환하지 않고 그대로 전달합니다. Plain 타입의 값은 현지 시각을 나타내는 필드를 그대로 유지하며, 특정 시점을 나타내는 값에는 포매터의 시간대를 적용합니다.
+
+옵션으로 지정하는 필드 중 적어도 하나는 해당 Temporal 타입에 있어야 합니다. `formatTime`은 기본적으로 시와 분을 사용하므로 기본 옵션을 사용할 때는 `PlainTime`, `PlainDateTime` 또는 `Instant`를 사용하세요. `PlainYearMonth`와 `PlainMonthDay`의 경우 `calendar` 옵션이 달력과 정확히 일치해야 하며, `iso8601`도 예외가 아닙니다. 범위의 시작값과 끝값은 Temporal 타입이 같아야 합니다. `ZonedDateTime`은 지원하지 않으므로 먼저 `Instant`나 Plain 타입으로 변환하세요.
+
+```tsx
+<FormattedDate value={Temporal.PlainDate.from('2026-11-17')} />
+<FormattedTime value={Temporal.PlainTime.from('12:30')} />
+```
+
+기간 API와 컴포넌트는 `Temporal.Duration` 객체와 ISO 기간 문자열을 받습니다. 단, 런타임의 `Intl.DurationFormat`이 Temporal 연동을 지원해야 합니다.
+
+## formatDate
+
+```tsx
+function formatDate(
+  value: Parameters<Intl.DateTimeFormat['format']>[0] | string,
+  options?: Intl.DateTimeFormatOptions & {format?: string}
+): string
+```
+
+이 함수는 포맷된 날짜 문자열을 반환합니다. 타임스탬프, `Date`, 날짜 문자열 또는 [지원되는 Temporal 객체](#temporal-입력값)를 받으며, `DateTimeFormatOptions`에 맞는 `options`를 전달할 수 있습니다.
+
+```tsx live
+intl.formatDate(Date.now(), {
+  year: 'numeric',
+  month: 'numeric',
+  day: 'numeric',
+})
+```
+
+## formatTime
+
+```tsx
+function formatTime(
+  value: Parameters<Intl.DateTimeFormat['format']>[0] | string,
+  options?: Intl.DateTimeFormatOptions & {format?: string}
+): string
+```
+
+이 함수는 포맷된 날짜 문자열을 반환하지만 [`formatDate`](#formatdate)와 달리 다음 옵션을 기본값으로 사용합니다.
+
+```tsx
+{
+    hour: 'numeric',
+    minute: 'numeric',
+}
+```
+
+타임스탬프, `Date`, 날짜 문자열 또는 [지원되는 Temporal 객체](#temporal-입력값)를 받으며, `DateTimeFormatOptions`에 맞는 `options`를 전달할 수 있습니다.
+
+```tsx live
+intl.formatTime(Date.now())
+```
+
+## formatDateTimeRange
+
+<Admonition type="caution" title="브라우저 지원">
+  이 기능에는
+  [Intl.DateTimeFormat.prototype.formatRange](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Intl/DateTimeFormat/formatRange)
+  API가 필요하지만 일부 브라우저에서만 지원합니다. 이 API를 지원하지 않는
+  브라우저에서도 사용하려면 [폴리필](/docs/polyfills/intl-datetimeformat)을
+  사용하세요.
+</Admonition>
+
+```tsx
+function formatDateTimeRange(
+  from: Parameters<Intl.DateTimeFormat['formatRange']>[0] | string,
+  to: Parameters<Intl.DateTimeFormat['formatRange']>[1] | string,
+  options?: Intl.DateTimeFormatOptions & {format?: string}
+): string
+```
+
+이 함수는 포맷된 날짜 및 시간 범위 문자열을 반환합니다. `from`과 `to` 모두 타임스탬프, `Date` 값, 날짜 문자열 또는 [지원되는 Temporal 객체](#temporal-입력값)를 받습니다.
+
+두 값(시작 날짜 `from`과 종료 날짜 `to`)이 필요하며, `DateTimeFormatOptions`에 맞는 `options`를 전달할 수 있습니다.
+
+```tsx live
+intl.formatDateTimeRange(new Date('2020-1-1'), new Date('2020-1-15'))
+```
+
+## formatRelativeTime
+
+<Admonition type="caution" title="브라우저 지원">
+  이 기능에는
+  [Intl.RelativeTimeFormat](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Intl/RelativeTimeFormat)
+  API가 필요하지만 일부 브라우저에서만 지원합니다. 이 API를 지원하지 않는
+  브라우저에서도 사용하려면 [폴리필](/docs/polyfills/intl-relativetimeformat)을
+  사용하세요.
+</Admonition>
+
+```tsx
+type Unit =
+  'second' | 'minute' | 'hour' | 'day' | 'week' | 'month' | 'quarter' | 'year'
+
+type RelativeTimeFormatOptions = {
+  numeric?: 'always' | 'auto'
+  style?: 'long' | 'short' | 'narrow'
+}
+
+function formatRelativeTime(
+  value: number,
+  unit: Unit,
+  options?: Intl.RelativeTimeFormatOptions & {
+    format?: string
+  }
+): string
+```
+
+이 함수는 포맷된 상대 시간 문자열(예: “1시간 전”)을 반환합니다. 숫자인 `value`, 단위를 나타내는 `unit`, 그리고 `Intl.RelativeTimeFormatOptions`에 맞는 `options`를 받습니다.
+
+```tsx live
+intl.formatRelativeTime(0)
+```
+
+```tsx live
+intl.formatRelativeTime(-24, 'hour', {style: 'narrow'})
+```
+
+## formatNumber
+
+이 함수는 [`Intl.NumberFormat`](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/NumberFormat) 옵션을 사용합니다.
+
+```ts
+function formatNumber(
+  value: number,
+  options?: Intl.NumberFormatOptions & {format?: string}
+): string
+```
+
+이 함수는 포맷된 숫자 문자열을 반환합니다. 숫자로 파싱할 수 있는 `value`가 필요하며, `NumberFormatOptions`에 맞는 `options`를 전달할 수 있습니다.
+
+```tsx live
+intl.formatNumber(1000, {style: 'currency', currency: 'USD'})
+```
+
+**`unit`을 사용한 숫자 포맷팅**
+
+이 기능은 현재 ES2020 [NumberFormat](https://tc39.es/ecma402/#numberformat-objects) 표준에 포함되어 있습니다. [여기](/docs/polyfills/intl-numberformat)에서 폴리필을 제공하며, `react-intl` 타입은 [표준에서 허용하는 단위](/docs/polyfills/intl-numberformat#SupportedUnits)를 전달할 수 있도록 정의되어 있습니다.
+
+```tsx live
+intl.formatNumber(1000, {
+  style: 'unit',
+  unit: 'kilobyte',
+  unitDisplay: 'narrow',
+})
+```
+
+```tsx live
+intl.formatNumber(1000, {
+  unit: 'fahrenheit',
+  unitDisplay: 'long',
+  style: 'unit',
+})
+```
+
+## formatPlural
+
+```ts
+type PluralFormatOptions = {
+  type?: 'cardinal' | 'ordinal' = 'cardinal'
+}
+
+function formatPlural(
+  value: number,
+  options?: Intl.PluralFormatOptions
+): 'zero' | 'one' | 'two' | 'few' | 'many' | 'other'
+```
+
+이 함수는 복수형 범주를 나타내는 문자열 `"zero"`, `"one"`, `"two"`, `"few"`, `"many"`, `"other"` 중 하나를 반환합니다. 숫자로 파싱할 수 있는 `value`가 필요하며, `PluralFormatOptions`에 맞는 `options`를 전달할 수 있습니다.
+
+이 하위 수준 유틸리티의 반환값을 `switch` 문에 전달하여 표시할 문자열을 선택할 수 있습니다.
+
+```tsx live
+intl.formatPlural(1)
+```
+
+```tsx live
+intl.formatPlural(3, {style: 'ordinal'})
+```
+
+```tsx live
+intl.formatPlural(4, {style: 'ordinal'})
+```
+
+<Admonition type="danger" title="다국어 지원">
+  이 함수는 한 언어만 지원하면 되는 앱에서만 사용해야 합니다. 여러 언어를
+  지원하는 앱에서는 대신 [`formatMessage`](#formatmessage)를 사용하세요.
+</Admonition>
+
+## formatList
+
+<Admonition type="caution" title="브라우저 지원">
+  이 기능에는
+  [Intl.ListFormat](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Intl/ListFormat)
+  API가 필요하지만 일부 브라우저에서만 지원합니다. 이 API를 지원하지 않는
+  브라우저에서도 사용하려면 [폴리필](/docs/polyfills/intl-listformat)을
+  사용하세요.
+</Admonition>
+
+```ts
+type ListFormatOptions = {
+  type?: 'disjunction' | 'conjunction' | 'unit'
+  style?: 'long' | 'short' | 'narrow'
+}
+
+function formatList(
+  elements: (string | React.ReactNode)[],
+  options?: Intl.ListFormatOptions
+): string | React.ReactNode[]
+```
+
+이 함수는 로케일별 표기 규칙에 맞게 목록의 항목을 연결합니다. 예를 들어 로케일이 `en`인 경우는 다음과 같습니다.
+
+```tsx live
+intl.formatList(['Me', 'myself', 'I'], {type: 'conjunction'})
+```
+
+```tsx live
+intl.formatList(['5 hours', '3 minutes'], {type: 'unit'})
+```
+
+## formatDisplayName
+
+<Admonition type="caution" title="브라우저 지원">
+  이 기능에는
+  [Intl.DisplayNames](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Intl/DisplayNames)
+  API가 필요하지만 일부 브라우저에서만 지원합니다. 이 API를 지원하지 않는
+  브라우저에서도 사용하려면 [폴리필](/docs/polyfills/intl-displaynames)을
+  사용하세요.
+</Admonition>
+
+```ts
+type FormatDisplayNameOptions = {
+  style?: 'narrow' | 'short' | 'long'
+  type?: 'language' | 'region' | 'script' | 'currency'
+  fallback?: 'code' | 'none'
+}
+
+function formatDisplayName(
+  value: string | number | Record<string, unknown>,
+  options?: FormatDisplayNameOptions
+): string | undefined
+```
+
+사용 예시는 다음과 같습니다.
+
+```tsx live
+intl.formatDisplayName('zh-Hans-SG', {type: 'language'})
+```
+
+```tsx live
+intl.formatDisplayName('Deva', {type: 'script'})
+```
+
+```tsx live
+intl.formatDisplayName('CNY', {type: 'currency'})
+```
+
+```tsx live
+intl.formatDisplayName('UN', {type: 'region'})
+```
+
+## formatMessage
+
+### 메시지 문법
+
+문자열과 메시지 포맷팅은 React Intl의 핵심 기능입니다. 이 기능은 [ICU 메시지 포맷팅](https://unicode-org.github.io/icu/userguide/format_parse/messages)을 기반으로 하며 [ICU 메시지 문법](/docs/core-concepts/icu-syntax)을 사용합니다. 이 문법으로 간단한 메시지부터 복잡한 메시지까지 정의하고 번역한 다음 런타임에 포맷할 수 있습니다.
+
+**간단한 메시지:**
+
+```
+Hello, {name}
+```
+
+**복잡한 메시지:**
+
+```
+Hello, {name}, you have {itemCount, plural,
+    =0 {no items}
+    one {# item}
+    other {# items}
+}.
+```
+
+**참고:** [메시지 문법 가이드](/docs/core-concepts/icu-syntax)를 참고하세요.
+
+### 메시지 설명자
+
+React Intl에서는 메시지 설명자로 앱의 기본 메시지와 문자열을 정의하고 이를 `formatMessage`에 전달합니다. 메시지 설명자는 문자열과 메시지 번역에 필요한 데이터를 제공하는 데 적합하며 다음 속성을 포함합니다.
+
+- **`id`:** 메시지를 고유하게 식별하는 변하지 않는 식별자
+- **`description`:** 번역가가 메시지의 UI 사용 맥락을 이해할 수 있도록 제공하는 설명
+- **`defaultMessage`:** 기본 메시지(일반적으로 영어)
+
+```tsx
+type MessageDescriptor = {
+  id: string
+  defaultMessage?: string
+  description?: string | object
+}
+```
+
+<Admonition type="info" title="메시지 설명자 추출">
+  [FormatJS CLI](/docs/getting-started/message-extraction)를 사용하면 소스
+  파일에 인라인으로 선언된 메시지를 추출할 수 있습니다.
+</Admonition>
+
+### 메시지 포맷팅 폴백
+
+메시지 포맷팅 API는 포맷팅에 실패하는 일반적인 상황에서도 적어도 빈 문자열이 아닌 값을 항상 반환할 수 있도록 여러 단계의 폴백을 제공합니다. 메시지 포맷팅 폴백 알고리즘은 다음과 같습니다.
+
+1. `id`에 해당하는 번역 메시지를 `<IntlProvider>`에 전달된 메시지에서 찾아 포맷합니다.
+2. 실패하면 `defaultMessage`를 포맷합니다.
+3. 실패하면 `id`에 해당하는 번역 메시지의 원문을 사용합니다.
+4. 실패하면 `defaultMessage`의 원문을 사용합니다.
+5. 마지막으로 메시지 `id`를 문자 그대로 사용합니다.
+
+여기서 ‘원문’은 값을 대입하지 않은 템플릿 자체를 의미합니다.
+
+### 타입이 지정된 메시지 인수
+
+`formatMessage<Values, RichOutput>`와 그 별칭인 `$t<Values, RichOutput>`는 첫 번째 제네릭 타입 인수로 ICU 인수 타입을 받습니다. 선택 사항인 두 번째 제네릭 타입 인수의 기본값은 `React.ReactNode`입니다. 일반적인 React 리치 텍스트 출력에는 이 인수를 생략하세요.
+
+`$t`는 `formatMessage`의 모든 오버로드를 공유합니다. 제네릭을 지정하지 않고 호출할 때 리치 텍스트 콜백의 타입을 문맥에서 추론하는 기능도 포함됩니다.
+
+```tsx
+import {type MessageTag, type MessageValue} from 'react-intl'
+
+intl.$t<{name: MessageValue; b: MessageTag}, React.ReactNode>(
+  {defaultMessage: '<b>{name}</b>'},
+  {name: 'Ada', b: chunks => <b>{chunks}</b>}
+)
+```
+
+`MessageValue`는 포맷이 지정되지 않은 플레이스홀더를, `MessageTag`는 태그 콜백을 나타냅니다. 숫자 인수에는 `number | bigint`와 같은 구체적인 타입을 사용하세요.
+
+제네릭을 지정하지 않으면 일반 설명자에는 엄격한 제한이 적용되지 않습니다. TypeScript는 ICU 문자열을 파싱하여 인수를 필수로 지정하거나 각 플레이스홀더의 타입을 검사하지 않습니다. 예를 들어 `intl.$t({defaultMessage: '{count, number}'})`는 여전히 컴파일되지만, 값이 없으면 런타임에 포맷팅 오류가 발생할 수 있습니다.
+
+`defineMessage<Values>(descriptor)` 또는 `defineMessages<Contracts>(messages)`가 반환하는 설명자는 제네릭을 지정하지 않은 호출에도 자체 인수 규약을 적용합니다. 제네릭을 지정하지 않은 헬퍼는 빈 규약을 적용하므로 이후 포맷팅 호출에서 추가 값을 허용하지 않습니다. `TypedMessageDescriptor`도 기본적으로 같은 빈 규약을 사용합니다. 인수가 있는 메시지에는 규약을 지정하거나 `formatjs/enforce-message-types` 규칙을 `generateTypes: true`로 설정하여 활성화하세요. 직접 작성한 규약은 메시지와 일치해야 하며, TypeScript는 일치 여부를 검사하지 않습니다. 런타임 포맷팅 동작은 바뀌지 않습니다. `react-intl/server`의 포매터와 타입이 지정된 헬퍼에도 같은 규칙이 적용됩니다.
+
+이전 제네릭 인수 순서에서 마이그레이션하는 방법은 [12.x 업그레이드 가이드](/docs/react-intl/upgrade-guide-12.x)를 참고하세요.
+
+### 사용법
+
+```ts
+type MessageFormatPrimitiveValue = string | number | boolean | null | undefined
+function formatMessage(
+  descriptor: MessageDescriptor,
+  values?: Record<string, MessageFormatPrimitiveValue>
+): string
+function formatMessage(
+  descriptor: MessageDescriptor,
+  values?: Record<
+    string,
+    MessageFormatPrimitiveValue | React.ReactElement | FormatXMLElementFn
+  >
+): string | React.ReactNode[]
+```
+
+이 함수는 포맷된 메시지 문자열을 반환합니다. 최소한 `id` 속성이 있는 `MessageDescriptor`가 필요하며, 메시지의 플레이스홀더에 대입할 값을 담은 중첩 없는 `values` 객체를 전달할 수 있습니다.
+
+해당 `id`의 번역 메시지가 `<IntlProvider>`의 `messages` prop으로 전달되었다면 그 메시지를 포맷합니다. 그렇지 않으면 `defaultMessage`를 포맷하는 방식으로 폴백합니다. 자세한 내용은 [메시지 포맷팅 폴백](#메시지-포맷팅-폴백)을 참고하세요.
+
+```tsx live
+const messages = defineMessages({
+  greeting: {
+    id: 'app.greeting',
+    defaultMessage: 'Hello, {name}!',
+    description: 'Greeting to welcome the user to the app',
+  },
+})
+
+intl.formatMessage(messages.greeting, {name: 'Eric'})
+```
+
+`ReactElement`를 사용하는 경우
+
+```tsx live
+const messages = defineMessages({
+  greeting: {
+    id: 'app.greeting',
+    defaultMessage: 'Hello, {name}!',
+    description: 'Greeting to welcome the user to the app',
+  },
+})
+
+intl.formatMessage(messages.greeting, {name: <b>Eric</b>})
+```
+
+리치 텍스트 포맷팅을 사용하는 경우
+
+```tsx live
+const messages = defineMessages({
+  greeting: {
+    id: 'app.greeting',
+    defaultMessage: 'Hello, <bold>{name}</bold>!',
+    description: 'Greeting to welcome the user to the app',
+  },
+})
+
+intl.formatMessage(messages.greeting, {name: 'Eric', bold: str => <b>{str}</b>})
+```
+
+위 예시에서는 [`defineMessages`](#definemessages)를 사용해 메시지를 정의하여 `babel-plugin-formatjs`로 추출할 수 있도록 했습니다. Babel 플러그인을 사용하지 않는다면 이렇게 정의할 필요가 없습니다.
+
+<Admonition type="info" title="간단한 메시지">
+  메시지는 플레이스홀더가 _없는_ 간단한 문자열일 수도 있습니다. 이 형태가 가장
+  일반적입니다.
+</Admonition>
+
+## defineMessages/defineMessage
+
+```ts
+interface MessageDescriptor {
+  id?: string
+  description?: string | object
+  defaultMessage?: string
+}
+
+function defineMessages(
+  messageDescriptors: Record<string, MessageDescriptor>
+): Record<string, MessageDescriptor>
+
+function defineMessage(messageDescriptor: MessageDescriptor): MessageDescriptor
+```
+
+`react-intl` 패키지에서 내보내는 이 함수들은 CLI와 Babel/TS 플러그인이 JavaScript 소스 파일에 정의된 기본 메시지를 컴파일할 때 사용하는 _훅_ 역할만 합니다. 함수는 전달받은 메시지 설명자 맵 객체를 그대로 반환합니다.
+
+```ts
+const messages = defineMessages({
+  greeting: {
+    id: 'app.home.greeting',
+    description: 'Message to greet the user.',
+    defaultMessage: 'Hello, {name}!',
+  },
+})
+
+const msg = defineMessage({
+  id: 'single',
+  defaultMessage: 'single message',
+  description: 'header',
+})
+```
+
+## formatDuration
+
+프로바이더의 로케일에 맞게 기간 객체를 포맷합니다. `Intl.DurationFormatOptions`에서 `localeMatcher`를 제외한 옵션과 `format` 이름을 받습니다. 이름은 `formats.duration`에 정의된 것 중에서 선택합니다. 명시적으로 지정한 옵션이 이름으로 선택한 형식보다 우선합니다.
+
+```tsx
+const intl = useIntl()
+intl.formatDuration({minutes: 3, seconds: 42}, {style: 'long'})
+// English: "3 minutes, 42 seconds"
+```
+
+타임스탬프나 총 밀리초 대신 기간을 단위별로 나타낸 객체를 전달하세요. 이 API를 사용하려면 런타임이 `Intl.DurationFormat`을 기본으로 지원하거나 [`@formatjs/intl-durationformat` 폴리필](/docs/polyfills/intl-durationformat)이 필요합니다. `createIntl`을 통해서도 사용할 수 있으며, `react-intl/server`에서도 마찬가지입니다. 포맷팅에 실패하면 오류가 `onError`에 전달되고 빈 문자열이 반환됩니다.
+
+## formatDurationToParts
+
+`formatDuration`과 같은 인수를 받으며, 숫자 부분의 단위 메타데이터를 포함한 `Intl.DurationFormat.prototype.formatToParts()`의 결과를 반환합니다. 포맷된 결과의 각 부분을 개별적으로 조정할 때 사용하세요. 포맷팅에 실패하면 오류가 `onError`에 전달되고 빈 배열이 반환됩니다.
+
+```tsx
+intl.formatDurationToParts({minutes: 3, seconds: 42}, {style: 'long'})
+```
+
+## 등록된 메시지 인수
+
+애플리케이션에서 `FormatjsIntl.MessageArguments`를 확장하면 ID만으로 인수를 검사하는 기능을 활성화할 수 있습니다. `formatMessage`와 `$t`는 모두 `@formatjs/intl`과 React Intl에서 이 맵을 사용합니다.
+
+```tsx
+declare global {
+  namespace FormatjsIntl {
+    interface MessageArguments {
+      'cart.total': {readonly count: number | bigint}
+      'cart.empty': {}
+    }
+  }
+}
+
+intl.$t({id: 'cart.total'}, {count: 2})
+intl.$t({id: 'cart.empty'})
+// Type error: count is required.
+intl.$t({id: 'cart.total'})
+```
+
+등록된 리터럴 ID의 경우 필수 인수, 빈 규약, 리치 텍스트 콜백을 검사합니다. 유니온 타입의 ID에는 해당할 수 있는 모든 등록 메시지에 유효한 값을 전달해야 합니다. 동적 문자열과 미등록 ID는 기존 방식으로 처리합니다. 이 맵은 별도로 적용되는 `FormatjsIntl.Message.ids` 제한을 대체하지 않습니다. 명시적으로 지정한 인수 제네릭과 타입이 지정된 설명자는 자체 규약을 유지합니다. 런타임에는 ICU 파싱, 등록, 객체 동결이 이루어지지 않습니다.
+
+이미 생성된 규약이 포함된 카탈로그에는 두 패키지 중 하나에서 제공하는 `MessageArgumentsFromCatalog<typeof messages>`을 사용하세요.
+
+```ts
+import type {MessageArgumentsFromCatalog} from 'react-intl'
+import type {messages} from './messages'
+
+type AppMessageArguments = MessageArgumentsFromCatalog<typeof messages>
+
+declare global {
+  namespace FormatjsIntl {
+    interface MessageArguments extends AppMessageArguments {}
+  }
+}
+```
+
+카탈로그 항목은 리터럴 ID를 유지해야 합니다. 필요하면 헬퍼의 설명자 메타데이터 제네릭을 명시적으로 지정하세요. 타입이 `string`으로 확장된 ID는 제외됩니다. ID는 고유해야 합니다. 카탈로그에서 ID가 중복되면 해당 규약들이 결합됩니다. 이 API는 이미 타입이 지정된 카탈로그나 애플리케이션 선언을 사용하며, CLI에 선언 생성기를 추가하지는 않습니다.
+
+### 텍스트 전용 포매터 공유
+
+코어 포매터나 React 포매터를 받아 페이지 제목이나 메타데이터 같은 텍스트를 생성하는 헬퍼에는 `TextMessageFormatter`를 사용하세요. 이 타입은 `@formatjs/intl`, `react-intl`, `react-intl/server`에서 내보냅니다.
+
+```ts
+import type {TextMessageFormatter} from '@formatjs/intl'
+
+function pageTitle(format: TextMessageFormatter, count: number): string {
+  return format<{count: number}>(
+    {id: 'page.items', defaultMessage: '{count, number} items'},
+    {count}
+  )
+}
+
+pageTitle(coreIntl.formatMessage, 2)
+pageTitle(reactIntl.$t, 2)
+```
+
+이 타입은 명시적인 인수 규약, 타입이 지정된 설명자, 등록된 메시지 ID를 유지합니다. 리치 텍스트 콜백은 `string[]`를 받고 반드시 문자열을 반환해야 합니다. React 요소는 허용되지 않습니다. 런타임 래퍼를 추가하지 않으며 리치 콘텐츠 렌더링에 사용하는 전체 포매터 타입도 변경하지 않습니다.
+
+### 브랜드 타입이 적용된 메시지 텍스트
+
+[메시지 텍스트에 브랜드 타입 적용](/docs/intl#브랜드-메시지-텍스트) 기능을 활성화하면 텍스트 전용 호출의 결과로 `FormattedText`를 받을 수 있습니다. 이 기능은 `formatMessage`, `$t`, `TextMessageFormatter`에 적용됩니다. 두 React 진입점 모두 이 타입과 `MessageTextOutput`을 내보냅니다. 리치 텍스트와 `<FormattedMessage>`는 변경되지 않습니다.

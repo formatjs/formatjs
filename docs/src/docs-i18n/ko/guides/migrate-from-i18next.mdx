@@ -1,0 +1,228 @@
+이 가이드는 [i18next](https://www.i18next.com/) / [react-i18next](https://react.i18next.com/)에서 FormatJS / `react-intl`로 마이그레이션하는 방법을 안내합니다. 두 라이브러리는 같은 문제를 해결하지만 문법, API, 파일 규칙이 서로 다릅니다.
+
+## 개념 대응표
+
+| i18next                                       | FormatJS                                               | 비고                                  |
+| --------------------------------------------- | ------------------------------------------------------ | ------------------------------------- |
+| `i18next.init()`                              | `<IntlProvider>`                                       | FormatJS는 React 컨텍스트를 사용      |
+| `t('key')`                                    | `intl.formatMessage({id: 'key'})`                      | 명령형 API                            |
+| `<Trans>`                                     | `<FormattedMessage>`                                   | 선언형 컴포넌트                       |
+| `useTranslation()`                            | `useIntl()`                                            | React 훅                              |
+| `i18next-http-backend`                        | 동적 `import()`                                        | 플러그인 불필요                       |
+| `i18next-browser-languagedetector`            | `@formatjs/intl-localematcher` + `navigator.languages` | 또는 미들웨어 사용(Next.js)           |
+| 네임스페이스 파일(`common.json`, `home.json`) | 로케일당 단일 파일(`en.json`)                          | 수동으로 분할 가능                    |
+| `interpolation.escapeValue`                   | 기본 제공 XSS 안전성                                   | FormatJS는 기본적으로 이스케이프 처리 |
+| 플러그인 / 백엔드                             | 번들러 플러그인                                        | SWC, Babel, Vite, TS 트랜스포머       |
+
+## 문법 차이
+
+### 보간
+
+```
+# i18next
+Hello, {{name}}!
+
+# FormatJS (ICU MessageFormat)
+Hello, {name}!
+```
+
+ICU MessageFormat은 단일 중괄호를 사용합니다. 별도의 이스케이프 설정이 필요하지 않습니다.
+
+### 복수형
+
+```
+# i18next (separate keys)
+"item": "{{count}} item"
+"item_plural": "{{count}} items"
+"item_zero": "No items"        # optional
+
+# FormatJS (ICU MessageFormat — single key)
+"item": "{count, plural, zero {No items} one {# item} other {# items}}"
+```
+
+ICU 복수형 문법은 모든 변형을 하나의 문자열에 담기 때문에 번역가가 전체 맥락을 파악하기 쉽습니다. `#` 기호는 포맷된 숫자로 대체됩니다.
+
+### 서수
+
+```
+# i18next (suffix keys)
+"rank_ordinal_one": "{{count}}st"
+"rank_ordinal_two": "{{count}}nd"
+"rank_ordinal_few": "{{count}}rd"
+"rank_ordinal_other": "{{count}}th"
+
+# FormatJS (ICU MessageFormat)
+"rank": "{count, selectordinal, one {#st} two {#nd} few {#rd} other {#th}}"
+```
+
+### Select(성별 / 열거형)
+
+```
+# i18next (context)
+"greeting_male": "He left"
+"greeting_female": "She left"
+
+# FormatJS (ICU MessageFormat)
+"greeting": "{gender, select, male {He left} female {She left} other {They left}}"
+```
+
+### 리치 텍스트 / HTML
+
+```tsx
+// i18next — uses <Trans> with indexed or named components
+<Trans i18nKey="welcome" components={{bold: <strong />, link: <a href="/terms" />}}>
+  Welcome! Read our <bold>terms</bold> and <link>conditions</link>.
+</Trans>
+
+// FormatJS — uses XML-like tags in the ICU message
+<FormattedMessage
+  defaultMessage="Welcome! Read our <bold>terms</bold> and <link>conditions</link>."
+  values={{
+    bold: chunks => <strong>{chunks}</strong>,
+    link: chunks => <a href="/terms">{chunks}</a>,
+  }}
+/>
+```
+
+## 번역 파일 형식
+
+### i18next(중첩 JSON)
+
+```json
+{
+  "home": {
+    "title": "Welcome",
+    "description": "The best app"
+  },
+  "nav": {
+    "about": "About us"
+  }
+}
+```
+
+### FormatJS(평면 JSON)
+
+```json
+{
+  "home.title": "Welcome",
+  "home.description": "The best app",
+  "nav.about": "About us"
+}
+```
+
+FormatJS는 기본적으로 평면 키-값 쌍을 사용합니다. 원한다면 [`@formatjs/cli`](/docs/tooling/cli)의 `--format` 옵션을 사용해 추출과 컴파일 과정에서 중첩 구조를 다룰 수 있지만, 런타임은 항상 평면 맵을 기대합니다.
+
+## 단계별 마이그레이션
+
+### 1. FormatJS 설치
+
+<Tabs
+groupId="npm"
+defaultValue="npm"
+values={[
+{label: 'npm', value: 'npm'},
+{label: 'yarn', value: 'yarn'},
+{label: 'pnpm', value: 'pnpm'},
+]}>
+<TabItem value="npm">
+
+```sh
+npm i react-intl
+npm i -D @formatjs/cli
+```
+
+</TabItem>
+<TabItem value="yarn">
+
+```sh
+yarn add react-intl
+yarn add -D @formatjs/cli
+```
+
+</TabItem>
+<TabItem value="pnpm">
+
+```sh
+pnpm add react-intl
+pnpm add -D @formatjs/cli
+```
+
+</TabItem>
+</Tabs>
+
+### 2. 번역 파일 변환
+
+i18next JSON 파일을 FormatJS 형식으로 변환합니다. 주요 변경 사항은 다음과 같습니다.
+
+- 중첩된 키를 점 구분자로 평탄화합니다(예: `home.title` → `"home.title"`).
+- `{{variable}}`을 `{variable}`로 변환합니다.
+- 복수형 접미사 키(`_one`, `_other`, `_zero`)를 ICU 복수형 문법으로 병합합니다.
+- 컨텍스트 접미사 키(`_male`, `_female`)를 ICU select 문법으로 병합합니다.
+
+### 3. 프로바이더 교체
+
+```diff
+- import {I18nextProvider} from 'react-i18next'
+- import i18n from './i18n'
++ import {IntlProvider} from 'react-intl'
++ import messages from './messages/en.json'
+
+  function App() {
+    return (
+-     <I18nextProvider i18n={i18n}>
++     <IntlProvider locale="en" messages={messages}>
+        <MyApp />
+-     </I18nextProvider>
++     </IntlProvider>
+    )
+  }
+```
+
+### 4. 훅과 컴포넌트 교체
+
+```diff
+- import {useTranslation} from 'react-i18next'
++ import {useIntl, FormattedMessage} from 'react-intl'
+
+  function MyComponent() {
+-   const {t} = useTranslation()
++   const intl = useIntl()
+
+    return (
+      <div>
+-       <h1>{t('home.title')}</h1>
++       <h1>{intl.formatMessage({id: 'home.title'})}</h1>
+-       <Trans i18nKey="home.welcome" components={{bold: <strong />}}>
+-         Welcome <bold>friend</bold>
+-       </Trans>
++       <FormattedMessage
++         id="home.welcome"
++         defaultMessage="Welcome <bold>friend</bold>"
++         values={{bold: chunks => <strong>{chunks}</strong>}}
++       />
+      </div>
+    )
+  }
+```
+
+### 5. 메시지 추출 설정
+
+기존 i18next 스캐너를 [`@formatjs/cli extract`](/docs/tooling/cli)로 교체합니다.
+
+```sh
+formatjs extract 'src/**/*.{ts,tsx}' --out-file messages/en.json --id-interpolation-pattern '[sha512:contenthash:base64:6]'
+```
+
+### 6. 점진적 마이그레이션
+
+마이그레이션하는 동안 두 라이브러리를 함께 실행할 수 있습니다.
+
+1. `i18next`와 `react-intl`을 함께 설치해 둡니다.
+2. 한 번에 하나의 페이지/컴포넌트씩 마이그레이션합니다.
+3. 두 프로바이더는 컴포넌트 트리에서 공존할 수 있습니다.
+4. 모든 컴포넌트를 마이그레이션한 후 `i18next`, `react-i18next` 및 모든 플러그인을 제거합니다.
+
+<Admonition type="info" title="번들러 플러그인">
+  마이그레이션 초기에 [번들러 플러그인](/docs/guides/bundler-plugins)을 설정하면
+  처음부터 자동 ID 주입과 AST 사전 컴파일의 이점을 누릴 수 있습니다.
+</Admonition>

@@ -1,0 +1,44 @@
+## 브라우저
+
+<Admonition type="info" title="브라우저 지원">
+  지원 대상은 **IE11** 및 **Edge, Chrome, Firefox, Safari의 최신 두 버전**
+  입니다. 이전 버전의 브라우저도 지원해야 한다면
+  [polyfill-library](https://github.com/Financial-Times/polyfill-library)를
+  살펴보세요. 이 라이브러리도 `formatjs`를 사용하며 FormatJS에서 사용하는 다른
+  폴리필도 미리 번들로 묶어 제공합니다.
+</Admonition>
+
+React Intl은 다음 `Intl` API에 의존합니다.
+
+- [Intl.NumberFormat](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/NumberFormat): IE11 이상에서 사용할 수 있습니다.
+- [Intl.DateTimeFormat](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/DateTimeFormat): IE11 이상에서 사용할 수 있습니다.
+- [Intl.PluralRules](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/PluralRules): [이 패키지](/docs/polyfills/intl-pluralrules)로 폴리필을 적용할 수 있습니다.
+- (선택 사항) [Intl.RelativeTimeFormat](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/RelativeTimeFormat): [`formatRelativeTime`](/docs/react-intl/api#formatrelativetime) 또는 [`FormattedRelativeTime`](/docs/react-intl/components#formattedrelativetime)을 사용할 때 필요합니다. [이 패키지](/docs/polyfills/intl-relativetimeformat)로 폴리필을 적용할 수 있습니다.
+- (선택 사항) [Intl.DisplayNames](https://tc39.es/proposal-intl-displaynames/): [`formatDisplayName`](/docs/react-intl/api#formatdisplayname) 또는 [`FormattedDisplayName`](/docs/react-intl/components#formatteddisplayname)을 사용할 때 필요합니다. [이 패키지](/docs/polyfills/intl-displaynames)로 폴리필을 적용할 수 있습니다.
+
+- (선택 사항) `Intl.DurationFormat`: [`formatDuration`](/docs/react-intl/api#formatduration), `formatDurationToParts`, [`FormattedDuration`](/docs/react-intl/components#formattedduration), `FormattedDurationParts`를 사용할 때 필요합니다. [`@formatjs/intl-durationformat`](/docs/polyfills/intl-durationformat)으로 폴리필을 적용할 수 있습니다.
+
+공식 지원 대상은 IE11과 Edge, Chrome, Firefox의 최신 두 버전입니다.
+
+## Node.js
+
+React Intl을 사용하려면 **Node.js 16 이상** 버전이 필요합니다. 이 버전에서는 모든 국제화 기능을 기본으로 지원합니다. 사용 중인 Node.js 버전에 위의 `Intl` API 중 일부가 없다면 해당 API에 폴리필을 적용해야 합니다.
+
+## React Native
+
+Hermes 앱에는 네이티브 [Hermes Intl SDK](/docs/guides/hermes-intl)를 권장합니다(New Architecture를 사용하는 React Native 0.76+용으로 바로 적용할 수 있는 `@formatjs/react-native-hermes-intl` 패키지와 선택 사항인 `@formatjs/react-native-hermes-temporal` 패키지 제공). 진입점 맨 위에서 `react-intl`보다 먼저 이 패키지들을 가져옵니다. 네이티브 코드를 추가하거나 앱을 다시 빌드할 수 없다면 [TypeScript 폴리필 폴백](/docs/guides/react-native-hermes)을 사용합니다.
+
+다른 React Native 런타임을 사용한다면 [JSC 국제화 버전](https://github.com/react-native-community/jsc-android-buildscripts#international-variant)처럼 런타임에서 `Intl`을 기본으로 지원하는지 확인하세요. 자세한 내용은 다음 이슈를 참고하세요.
+
+- https://github.com/formatjs/formatjs/issues/1356
+- https://github.com/formatjs/formatjs/issues/992
+
+### Hermes 없이 iOS에서 React Native 사용
+
+iOS 등에서 JSC의 Intl 버전을 사용할 수 없다면 [폴리필](/docs/polyfills) 문서의 안내에 따라 다음 API에 나열된 순서대로 폴리필을 적용합니다.
+
+1. [Intl.getCanonicalLocales](/docs/polyfills/intl-getcanonicallocales)
+1. [Intl.Locale](/docs/polyfills/intl-locale)
+1. [Intl.PluralRules](/docs/polyfills/intl-pluralrules)
+1. [Intl.NumberFormat](/docs/polyfills/intl-numberformat)
+1. [Intl.DateTimeFormat](/docs/polyfills/intl-datetimeformat)

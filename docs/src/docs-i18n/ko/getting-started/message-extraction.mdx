@@ -1,0 +1,313 @@
+이제 메시지를 몇 개 선언했으니 추출해 보겠습니다.
+
+## 설치
+
+<Tabs
+groupId="npm"
+defaultValue="npm"
+values={[
+{label: 'npm', value: 'npm'},
+{label: 'yarn', value: 'yarn'},
+{label: 'pnpm', value: 'pnpm'},
+]}>
+<TabItem value="npm">
+
+```sh
+npm i -D @formatjs/cli
+```
+
+</TabItem>
+<TabItem value="yarn">
+
+```sh
+yarn add -D @formatjs/cli
+```
+
+</TabItem>
+<TabItem value="pnpm">
+
+```sh
+pnpm add -D @formatjs/cli
+```
+
+</TabItem>
+</Tabs>
+
+## 추출
+
+`package.json`의 `scripts`에 다음 명령을 추가하세요.
+
+```json
+{
+  "scripts": {
+    "extract": "formatjs extract"
+  }
+}
+```
+
+그런 다음 `npm`으로 실행하세요.
+
+<Tabs
+groupId="npm"
+defaultValue="npm"
+values={[
+{label: 'npm', value: 'npm'},
+{label: 'yarn', value: 'yarn'},
+{label: 'pnpm', value: 'pnpm'},
+]}>
+<TabItem value="npm">
+
+```sh
+npm run extract -- 'src/**/*.ts*' --ignore='**/*.d.ts' --out-file lang/en.json --id-interpolation-pattern '[sha512:contenthash:base64:6]'
+```
+
+</TabItem>
+<TabItem value="yarn">
+
+```sh
+yarn extract 'src/**/*.ts*' --ignore='**/*.d.ts' --out-file lang/en.json --id-interpolation-pattern '[sha512:contenthash:base64:6]'
+```
+
+</TabItem>
+</Tabs>
+
+<Admonition type="caution" title="ID 보간 패턴">
+  이 패턴은 `idInterpolationPattern`과 반드시 일치해야 합니다.
+  `babel-plugin-formatjs` 또는 `@formatjs/ts-transformer`를 사용하는 경우
+  [번들러 플러그인](https://formatjs.github.io/docs/guides/bundler-plugins)의
+  설명에 따라 설정하세요. 패턴이 일치하지 않으면 `MISSING_TRANSLATION` 오류가
+  발생합니다.
+</Admonition>
+
+다음 메시지가 포함된 파일이 있다고 가정해 보겠습니다.
+
+<Tabs
+groupId="engine"
+defaultValue="react"
+values={[
+{label: 'React', value: 'react'},
+{label: 'Vue3', value: 'vue'},
+]}>
+
+<TabItem value="react">
+
+```tsx
+function PasswordChange() {
+  const intl = useIntl()
+  return (
+    <li>
+      <input
+        placeholder={intl.formatMessage({
+          defaultMessage: 'New Password',
+          description: 'placeholder text',
+        })}
+      />
+      <input
+        placeholder={intl.formatMessage({
+          id: 'explicit-id',
+          defaultMessage: 'Confirm Password',
+          description: 'placeholder text',
+        })}
+      />
+    </li>
+  )
+}
+
+export function List(props) {
+  const intl = useIntl()
+  return (
+    <section>
+      <header>
+        <FormattedMessage
+          defaultMessage="Control Panel"
+          description="title of control panel section"
+        />
+      </header>
+      <ul>
+        <li>
+          <button>
+            <FormattedMessage
+              defaultMessage="Delete user {name}"
+              description="Delete button"
+              values={{
+                name: props.name,
+              }}
+            />
+          </button>
+        </li>
+        <PasswordChange />
+      </ul>
+    </section>
+  )
+}
+```
+
+</TabItem>
+
+<TabItem value="vue">
+
+```vue
+<template>
+  <section>
+    <header>
+      {{
+        $formatMessage({
+          defaultMessage: 'Control Panel',
+          description: 'title of control panel section',
+        })
+      }}
+    </header>
+    <ul>
+      <li>
+        <button>
+          {{
+            $formatMessage(
+              {
+                defaultMessage: 'Delete user {name}',
+                description: 'Delete button',
+              },
+              {
+                name: props.name,
+              }
+            )
+          }}
+        </button>
+      </li>
+      <li>
+        <input :placeholder="newPwdPlaceholder" />
+        <input :placeholder="confirmPwdPlaceholder" />
+      </li>
+    </ul>
+  </section>
+</template>
+
+<script>
+export default {
+  inject: ['intl'],
+  props: ['name'],
+  data() {
+    return {
+      name: this.name,
+      newPwdPlaceholder: intl.formatMessage({
+        defaultMessage: 'New Password',
+        description: 'placeholder text',
+      }),
+      confirmPwdPlaceholder: intl.formatMessage({
+        id: 'explicit-id',
+        defaultMessage: 'Confirm Password',
+        description: 'placeholder text',
+      }),
+    }
+  },
+}
+</script>
+```
+
+</TabItem>
+</Tabs>
+
+위 명령을 실행하면 다음과 같은 `lang/en.json` 파일이 생성됩니다.
+
+```json
+{
+  "hak27d": {
+    "defaultMessage": "Control Panel",
+    "description": "title of control panel section"
+  },
+  "haqsd": {
+    "defaultMessage": "Delete user {name}",
+    "description": "delete button"
+  },
+  "19hjs": {
+    "defaultMessage": "New Password",
+    "description": "placeholder text"
+  },
+  "explicit-id": {
+    "defaultMessage": "Confirm Password",
+    "description": "placeholder text"
+  }
+}
+```
+
+<Admonition type="info" title="메시지 ID">
+  추출 시 명시적으로 선언한 ID는 그대로 유지하고 ID가 없는 메시지에는 해시를
+  ID로 삽입합니다. ID를 직접 지정하면 충돌이 발생할 수 있으므로 권장하지
+  않습니다.
+</Admonition>
+
+## ID 자동 생성
+
+ID를 직접 지정하는 방식은 권장하지 않으므로, 트랜스파일된 코드에 메시지 ID를 자동으로 삽입하는 `babel` 플러그인과 `TypeScript` AST 트랜스포머를 제공합니다. 자세한 내용은 [번들러 플러그인](https://formatjs.github.io/docs/guides/bundler-plugins)을 참고하세요.
+
+## 번역 관리 시스템(TMS) 연동
+
+`@formatjs/cli`가 생성하는 기본 형식이 사용 중인 TMS나 번역 벤더와 호환되지 않을 수 있습니다. `--format <formatFile>`로 사용자 지정 포매터를 지정하면 기본 형식을 해당 TMS에 맞는 형식으로 변환할 수 있습니다. 다음 예제를 살펴보겠습니다.
+
+번역 벤더가 다음과 같은 형식을 지원한다고 가정해 보겠습니다.
+
+```json
+{
+  "[id]": {
+    "string": "[message]",
+    "comment": "[description]"
+  }
+}
+```
+
+이 경우 다음 명령을 실행할 수 있습니다.
+
+<Tabs
+groupId="npm"
+defaultValue="npm"
+values={[
+{label: 'npm', value: 'npm'},
+{label: 'yarn', value: 'yarn'},
+{label: 'pnpm', value: 'pnpm'},
+]}>
+<TabItem value="npm">
+
+```sh
+npm run extract -- "src/**/*.{ts,tsx,vue}" --out-file lang/en.json --id-interpolation-pattern '[sha512:contenthash:base64:6]' --format formatter.js
+```
+
+</TabItem>
+<TabItem value="yarn">
+
+```sh
+yarn extract "src/**/*.{ts,tsx,vue}" --out-file lang/en.json --id-interpolation-pattern '[sha512:contenthash:base64:6]' --format formatter.js
+```
+
+</TabItem>
+</Tabs>
+
+여기서 `formatter.js`의 내용은 다음과 같습니다.
+
+```js
+export function format(msgs) {
+  const results = {}
+  for (const [id, msg] of Object.entries(msgs)) {
+    results[id] = {
+      string: msg.defaultMessage,
+      comment: msg.description,
+    }
+  }
+  return results
+}
+```
+
+서드파티 TMS와 연동할 수 있도록 여러 [내장 포매터](/docs/tooling/cli#내장-포매터)도 제공합니다. 다른 포매터를 추가하는 PR도 언제든지 환영합니다.
+
+| TMS                                                                                                           | `--format`  |
+| ------------------------------------------------------------------------------------------------------------- | ----------- |
+| [BabelEdit](https://www.codeandweb.com/babeledit/format-js)                                                   | `simple`    |
+| [Crowdin Chrome JSON](https://support.crowdin.com/file-formats/chrome-json/)                                  | `crowdin`   |
+| [Lingohub](https://lingohub.com/developers/resource-files/json-localization/)                                 | `simple`    |
+| [Localize의 Simple JSON](https://developers.localizejs.com/docs/simple-json-import-export)                    | `simple`    |
+| [Localizely](https://localizely.com/flat-json-file/?tab=react-intl)                                           | `simple`    |
+| [locize](https://docs.locize.com/integration/supported-formats#json-nested)                                   | `simple`    |
+| [Lokalise Structured JSON](https://docs.lokalise.com/en/articles/3229161-structured-json)                     | `lokalise`  |
+| [Phrase Strings](https://support.phrase.com/hc/en-us/articles/6111390065948--JSON-React-Intl-Simple-Strings-) | `simple`    |
+| [POEditor Key-Value JSON](https://poeditor.com/localization/files/key-value-json)                             | `simple`    |
+| [SimpleLocalize JSON](https://simplelocalize.io/docs/file-formats/simplelocalize-json/)                       | `simple`    |
+| [Smartling ICU JSON](https://help.smartling.com/hc/en-us/articles/360008000733-JSON)                          | `smartling` |
+| [Transifex의 Structured JSON](https://docs.transifex.com/formats/json/structured-json)                        | `transifex` |

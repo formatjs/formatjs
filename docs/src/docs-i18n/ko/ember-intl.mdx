@@ -1,0 +1,191 @@
+`ember-intl`은 Ember 앱과 애드온의 국제화를 도와줍니다.
+
+## 설치
+
+이 페이지에서는 ‘v2 앱’(Vite로 빌드한 Ember 앱)에 필요한 최소한의 설정을 설명합니다.
+
+<Tabs
+groupId="npm"
+defaultValue="npm"
+values={[
+{label: 'npm', value: 'npm'},
+{label: 'yarn', value: 'yarn'},
+{label: 'pnpm', value: 'pnpm'},
+]}>
+<TabItem value="npm">
+
+```sh
+npm i -S ember-intl @ember-intl/vite
+```
+
+</TabItem>
+<TabItem value="yarn">
+
+```sh
+yarn add ember-intl @ember-intl/vite
+```
+
+</TabItem>
+<TabItem value="pnpm">
+
+```sh
+pnpm add ember-intl @ember-intl/vite
+```
+
+</TabItem>
+</Tabs>
+
+번역을 정의하려면 `translations` 폴더에 JSON 또는 YAML 파일을 만드세요.
+
+```json
+/* translations/en-us.json */
+{
+  "hello.message": "Hello, {name}!"
+}
+```
+
+그런 다음 사용하는 Vite 플러그인 목록에 `loadTranslations()`를 추가하세요.
+
+```ts
+/* vite.config.mts */
+import {loadTranslations} from '@ember-intl/vite'
+import {defineConfig} from 'vite'
+
+export default defineConfig({
+  plugins: [
+    // ...
+    loadTranslations(),
+  ],
+})
+```
+
+앱을 시작하면 `@ember-intl/vite`가 번역을 자동으로 불러오지만, 번역 데이터의 기준이 되는 `intl` 서비스에 전달하지는 않습니다. 필요한 번역을 직접 가져온 다음 `addTranslations`를 호출하여 `intl` 서비스에 전달해야 합니다.
+
+```ts
+/* app/routes/application.ts */
+import Route from '@ember/routing/route'
+import {type Registry as Services, service} from '@ember/service'
+import translationsForEnUs from 'virtual:ember-intl/translations/en-us'
+
+export default class ApplicationRoute extends Route {
+  @service declare intl: Services['intl']
+
+  beforeModel(): void {
+    this.setupIntl()
+  }
+
+  private setupIntl(): void {
+    this.intl.addTranslations('en-us', translationsForEnUs)
+    this.intl.setLocale(['en-us'])
+  }
+}
+```
+
+Vite에서는 `virtual:`로 시작하는 파일 경로를 ‘가상 모듈’이라고 합니다. 이 모듈은 디스크에 실제로 존재하지 않습니다. TypeScript를 사용한다면 `@ember-intl/vite/virtual` 경로를 `compilerOptions.types`에 추가하세요. 이 설정은 `tsconfig.json`에 있으며, 경로를 추가하면 TypeScript가 `ember-intl`의 가상 모듈을 인식할 수 있습니다.
+
+```json
+/* tsconfig.json */
+{
+  "compilerOptions": {
+    "types": [
+      /* ... */
+      "@ember-intl/vite/virtual"
+    ]
+  }
+}
+```
+
+자세한 내용은 [빠른 시작](https://ember-intl.github.io/ember-intl/docs/quickstart)과 [번역 지연 로딩](https://ember-intl.github.io/ember-intl/docs/advanced/lazy-loading-translations)을 참고하세요.
+
+## 사용법
+
+### 서비스
+
+`ember-intl`은 로케일을 인식하는 `intl` 서비스를 제공합니다. 이 서비스를 통해 컴포넌트, 라우트는 물론 _네이티브_ 클래스를 비롯한 모든 클래스에서 `ember-intl` API를 사용할 수 있습니다.
+
+```gts
+/* app/components/hello.gts */
+import {type Registry as Services, service} from '@ember/service'
+import Component from '@glimmer/component'
+
+interface HelloSignature {
+  Args: {
+    name: string
+  }
+}
+
+export default class Hello extends Component<HelloSignature> {
+  @service declare intl: Services['intl']
+
+  get message(): string {
+    const { name } = this.args
+
+    return this.intl.t('hello.message', { name })
+  }
+
+  <template>{{this.message}}</template>
+}
+```
+
+```gts
+/* app/templates/application.gts */
+import Hello from '#app/components/hello'
+
+<template>
+  <Hello @name="Zoey" />
+</template>
+```
+
+자세한 내용은 [서비스](https://ember-intl.github.io/ember-intl/docs/services/introduction)를 참고하세요.
+
+### 헬퍼
+
+`ember-intl`은 번역, 숫자, 날짜 등을 표시할 수 있도록 로케일을 인식하는 여러 헬퍼를 제공합니다. 헬퍼는 템플릿에서 `intl` 서비스의 메서드를 간편하게 호출하는 수단입니다.
+
+```gts
+/* app/components/hello.gts */
+import type {TOC} from '@ember/component/template-only'
+import {t} from 'ember-intl'
+
+interface HelloSignature {
+  Args: {
+    name: string
+  }
+}
+
+<template>
+  {{t "hello.message" name=@name}}
+</template> satisfies TOC<HelloSignature>
+```
+
+자세한 내용은 [헬퍼](https://ember-intl.github.io/ember-intl/docs/helpers/introduction)를 참고하세요.
+
+### 테스트 헬퍼
+
+`ember-intl`은 로케일에 따라 동작이 달라지는 코드를 테스트할 수 있도록 테스트 헬퍼를 제공합니다.
+
+```ts
+/* tests/integration/components/hello-test.gts */
+import Hello from '#app/components/hello'
+import {render} from '@ember/test-helpers'
+import {setupIntl} from 'ember-intl/test-support'
+import {setupRenderingTest} from 'ember-qunit'
+import {module, test} from 'qunit'
+
+module('Integration | Component | hello', function (hooks) {
+  setupRenderingTest(hooks)
+  setupIntl(hooks, 'en-us')
+
+  test('it renders', async function (assert) {
+    await render(
+      <template>
+        <Hello @name="Zoey" />
+      </template>
+    )
+
+    assert.dom().hasText('Hello, Zoey!')
+  })
+})
+```
+
+자세한 내용은 [테스트 헬퍼](https://ember-intl.github.io/ember-intl/docs/test-helpers/introduction)를 참고하세요.

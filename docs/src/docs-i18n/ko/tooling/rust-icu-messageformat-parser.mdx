@@ -1,0 +1,227 @@
+---
+title: ICU MessageFormat Parser (Rust)
+---
+
+## 개요
+
+ICU MessageFormat 파서를 Rust로 구현한 고성능 라이브러리로, Rust 애플리케이션에서 네이티브 파싱 기능을 제공합니다.
+
+## 주요 기능
+
+- **🚀 높은 성능**: 최적화 빌드에서 JavaScript 파서보다 2.3~3.5배 빠른 파싱 속도
+- **🌐 ICU MessageFormat 완전 지원**: 복수형, 선택, 포맷팅을 비롯한 전체 문법 지원
+- **🔒 타입 안전성**: 강력한 타입을 갖춘 AST와 포괄적인 오류 처리
+- **🎯 제로 카피 파싱**: 메모리 할당을 가능한 한 줄여 효율적으로 파싱
+- **🧪 철저한 테스트**: 포괄적인 테스트 모음으로 정확성 검증
+
+## 설치
+
+`Cargo.toml`에 다음 내용을 추가합니다.
+
+```toml
+[dependencies]
+formatjs_icu_messageformat_parser = "0.2"
+```
+
+## 사용법
+
+```rust
+use formatjs_icu_messageformat_parser::{Parser, ParserOptions};
+
+fn main() {
+    let message = "Hello {name}! You have {count, plural, one{# message} other{# messages}}.";
+    let options = ParserOptions::default();
+    let parser = Parser::new(message, options);
+
+    match parser.parse() {
+        Ok(ast) => {
+            println!("Parsed AST: {:?}", ast);
+        }
+        Err(e) => {
+            eprintln!("Parse error: {}", e);
+        }
+    }
+}
+```
+
+## API 레퍼런스
+
+### `Parser::new(message: &str, options: ParserOptions) -> Parser`
+
+새 파서 인스턴스를 생성합니다.
+
+**매개변수:**
+
+- `message`: 파싱할 ICU MessageFormat 문자열
+- `options`: 파서 설정 옵션
+
+### `Parser::parse(&self) -> Result<Vec<MessageFormatElement>, ParserError>`
+
+메시지를 파싱하여 AST를 반환합니다.
+
+**반환값:**
+
+- `Ok(Vec<MessageFormatElement>)`: 성공 시 파싱된 AST
+- `Err(ParserError)`: 실패 시 상세 오류 정보
+
+### `ParserOptions`
+
+파서 설정 옵션은 다음과 같습니다.
+
+```rust
+pub struct ParserOptions {
+    pub ignore_tag: bool,           // Treat HTML-like tags as literals
+    pub should_parse_skeletons: bool, // Parse number/date skeletons
+    pub capture_location: bool,      // Include location info in AST
+}
+```
+
+### AST 타입
+
+파서는 다음 요소 타입으로 구성된 강타입 AST를 생성합니다.
+
+- `LiteralElement`: 일반 텍스트
+- `ArgumentElement`: 단순 변수 참조 `{name}`
+- `NumberElement`: 숫자 포맷팅 `{price, number, ::currency/USD}`
+- `DateElement`: 날짜 포맷팅 `{today, date, short}`
+- `TimeElement`: 시간 포맷팅 `{now, time, short}`
+- `PluralElement`: 복수형 규칙 `{count, plural, one{#} other{#}}`
+- `SelectElement`: 선택 분기 `{gender, select, male{he} female{she}}`
+- `TagElement`: HTML과 유사한 태그 `<b>text</b>`
+- `PoundElement`: 우물 정자 `#`(복수형 규칙의 플레이스홀더)
+
+## 유틸리티 함수
+
+### AST 조작
+
+```rust
+use formatjs_icu_messageformat_parser::{hoist_selectors, is_structurally_same};
+
+// Hoist nested selectors to top level
+let hoisted_ast = hoist_selectors(ast);
+
+// Compare two ASTs for structural equivalence
+let are_same = is_structurally_same(
+    &source_ast,
+    &target_ast,
+    "message.id".to_string()
+);
+```
+
+`is_structurally_same`은 다음 예시처럼 날짜와 시간에 같은 인수를 사용하는 메시지를 허용합니다.
+`Resets {resetDate, date, ::EEE} at {resetDate, time, short}.`
+번역할 때 두 형식의 순서는 바꿀 수 있지만 날짜와 시간의 역할은 모두 유지해야 합니다.
+
+### AST 출력
+
+```rust
+use formatjs_icu_messageformat_parser::print_ast;
+
+// Convert AST back to ICU MessageFormat string
+let message = print_ast(&ast);
+println!("{}", message);
+```
+
+## 예제
+
+### 복수형 파싱
+
+```rust
+use formatjs_icu_messageformat_parser::{Parser, ParserOptions, MessageFormatElement};
+
+let message = "I have {count, plural, one{# dog} other{# dogs}}.";
+let parser = Parser::new(message, ParserOptions::default());
+let ast = parser.parse().unwrap();
+
+// Process plural element
+if let MessageFormatElement::Plural(plural) = &ast[1] {
+    println!("Variable: {}", plural.value);
+    println!("Options: {:?}", plural.options.keys());
+}
+```
+
+### 스켈레톤을 사용한 파싱
+
+로케일에 따라 달라지는 `j` 스켈레톤은 `u-hc`로 재정의한 설정과 언어 및 지역별 기본 시간 표기법을 따릅니다. 예를 들어 `fr-CA`에서는 24시간제를 사용합니다.
+
+```rust
+use formatjs_icu_messageformat_parser::{Parser, ParserOptions};
+
+let message = "Price: {price, number, ::currency/USD}";
+let options = ParserOptions {
+    should_parse_skeletons: true,
+    ..Default::default()
+};
+let parser = Parser::new(message, options);
+let ast = parser.parse().unwrap();
+```
+
+### 오류 처리
+
+```rust
+use formatjs_icu_messageformat_parser::{Parser, ParserOptions, ErrorKind};
+
+let invalid_message = "{unclosed";
+let parser = Parser::new(invalid_message, ParserOptions::default());
+
+match parser.parse() {
+    Ok(_) => println!("Parsed successfully"),
+    Err(e) => {
+        println!("Error: {}", e);
+        println!("Location: {:?}", e.location);
+        match e.kind {
+            ErrorKind::Expect(expected) => {
+                println!("Expected: {}", expected);
+            }
+            _ => {}
+        }
+    }
+}
+```
+
+## 성능
+
+Rust 파서의 최적화 빌드는 JavaScript 구현보다 성능이 훨씬 뛰어납니다.
+
+### 벤치마크 결과
+
+실행 명령: `bazel run -c opt //crates/icu_messageformat_parser:parser_bench -- --bench --output-format bencher`
+
+| 메시지 유형 | Rust 파서 | JavaScript | 속도 향상       | SWC 파서 | SWC 대비    |
+| ----------- | --------- | ---------- | --------------- | -------- | ----------- |
+| complex_msg | 9.43 µs   | 21.39 µs   | **2.27배 빠름** | 10.3 µs  | 1.09배 빠름 |
+| normal_msg  | 1.18 µs   | 3.10 µs    | **2.63배 빠름** | 1.25 µs  | 1.06배 빠름 |
+| simple_msg  | 153 ns    | 543 ns     | **3.55배 빠름** | 184 ns   | 1.20배 빠름 |
+| string_msg  | 59 ns     | 146 ns     | **2.47배 빠름** | 126 ns   | 2.14배 빠름 |
+
+### 주요 성능 특성
+
+- **파싱 속도**: 저장소에 포함된 벤치마크 기준으로 JavaScript 파서보다 2.3~3.5배 빠릅니다.
+- **메모리 사용량**: 메모리를 효율적으로 할당하여 사용량을 줄입니다.
+- **최적화 기법**: 분기 예측 힌트, 사전 할당된 벡터, 제로 카피 파싱을 사용합니다.
+- **참고**: 릴리스 빌드에서는 항상 `-c opt`를 사용하여 최적화를 활성화합니다.
+
+## 소스에서 빌드
+
+```bash
+# Run tests
+bazel test //crates/icu_messageformat_parser:icu_messageformat_parser_test
+
+# Run benchmarks (always use -c opt for accurate results)
+bazel run -c opt //crates/icu_messageformat_parser:parser_bench
+
+# Run the parser benchmark with Criterion output
+bazel run -c opt //crates/icu_messageformat_parser:parser_bench -- --bench --output-format bencher
+```
+
+## 문서
+
+- [Rust API 문서](https://docs.rs/formatjs_icu_messageformat_parser)
+- [소스 코드](https://github.com/formatjs/formatjs/tree/main/crates/icu_messageformat_parser)
+- [ICU MessageFormat 문법](https://unicode-org.github.io/icu/userguide/format_parse/messages/)
+
+## 관련 패키지
+
+- [`formatjs_cli`](/docs/tooling/cli#네이티브-cli-rust) - 지원되는 추출, 컴파일 및 검증 워크플로를 위한 네이티브 Rust CLI
+- [`formatjs_icu_skeleton_parser`](/docs/tooling/rust-icu-skeleton-parser) - 숫자 및 날짜 스켈레톤 파서
+- [`@formatjs/icu-messageformat-parser`](https://www.npmjs.com/package/@formatjs/icu-messageformat-parser) - JavaScript 구현

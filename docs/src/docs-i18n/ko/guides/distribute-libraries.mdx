@@ -1,0 +1,173 @@
+대규모 애플리케이션이나 모노레포에서는 컴포넌트나 라이브러리가 여러 저장소나 프로젝트에 나뉘어 있고 배포 방식도 서로 다를 수 있습니다. 이 문제를 해결하는 방법은 여러 가지입니다. 이 가이드에서는 대규모 엔지니어링 조직에서 특히 효과적이었던 방법을 소개합니다.
+
+## 기본 개념
+
+번역된 문자열은 CSS, 정적 설정, 이미지와 마찬가지로 애셋입니다. 전체 구조는 일반적으로 다음과 같이 여러 계층으로 구성됩니다.
+
+- 번역된 문자열을 포함하며 서로 중첩할 수 있는 재사용 가능한 컴포넌트와 라이브러리
+- 이러한 컴포넌트와 라이브러리를 사용하는 상위 애플리케이션
+
+![배포 계층 구조](/img/distribute-libs.svg)
+
+각 기능이나 라이브러리는 다음 작업을 담당합니다.
+
+- 자체 [메시지를 선언합니다](/docs/getting-started/message-declaration).
+- [번역 파이프라인](/docs/getting-started/application-workflow)과 연동합니다.
+- [package.json과 같은 매니페스트](https://docs.npmjs.com/files/package.json)나 규칙(항상 특정 위치에 출력)을 사용하거나 두 가지를 함께 사용해 번역 후 취합한 문자열을 선언합니다.
+
+## package.json에 선언하는 방법
+
+`style` 속성으로 CSS를 선언하는 방식과 비슷합니다. 다음과 같이 선언할 수 있습니다.
+
+```json
+{
+  "name": "my-library",
+  "version": "1.0.0",
+  "lang": "my-strings",
+  "supportedLocales": ["en", "en-GB", "ja"]
+}
+```
+
+여기서 `my-strings`는 `supportedLocales`에 지정한 로케일별로 번역된 문자열을 담는 폴더입니다.
+
+```
+my-strings
+|- en.json
+|- en-GB.json
+|- ja.json
+```
+
+라이브러리를 사용하는 애플리케이션에서는 `node_modules`를 순회하면서 이 필드가 있는 `package.json` 파일을 찾고 문자열을 하나 이상의 번들로 취합한 뒤 원하는 방식으로 JSON을 제공할 수 있습니다.
+
+이 방식은 `package.json`에 선언하기만 하면 원하는 위치에 번역을 출력할 수 있어 유연합니다. 하지만 애플리케이션에서 추가 처리 비용이 발생하고 출력 위치가 제각각이 되기 쉽습니다.
+
+## 규칙에 따라 선언하는 방법
+
+[package.json에 선언하는 방법](#packagejson에-선언하는-방법)과 비슷하지만 번역을 항상 `lang/{locale}.json`에 출력한다는 점이 다릅니다. 상위 애플리케이션에서는 다음 명령을 실행할 수 있습니다.
+
+```sh
+formatjs compile "node_modules/**/lang/en.json" --ast --out-file lang/en.json
+```
+
+이 명령은 애플리케이션에서 사용하는 모든 라이브러리의 번역된 문자열을 취합합니다.
+
+```
+my-lib
+|- src
+|- lang
+    |- en.json
+    |- en-GB.json
+    |- ja.json
+|- node_modules
+    |- library1
+        |- lang
+            |- en.json
+            |- en-GB.json
+            |- ja.json
+    |- library2
+        |- lang
+            |- en.json
+            |- en-GB.json
+            |- ja.json
+```
+
+이 방식은 일관성을 유지하고 서로 다른 매니페스트 파일을 처리하는 비용을 최소화하지만 유연성은 떨어집니다.
+
+<Admonition type="info">
+  경험상 대규모 엔지니어링 조직에서는 규칙과 구조를 일관되게 적용할 수 있는
+  `convention` 방식이 더 효과적이었고, 개방적인 환경에서는 `manifest` 방식이
+  효과적이었습니다.
+</Admonition>
+
+## 하위 컴포넌트에 `intl` 객체 전달
+
+i18n 애플리케이션의 핵심인 `intl` 객체에는 미리 컴파일한 메시지, 로케일 설정, 포맷 설정, 캐시가 들어 있습니다. 따라서 이 객체는 애플리케이션의 최상위 계층에서만 초기화해야 합니다.
+
+컴포넌트 라이브러리에서는 `intl: IntlShape`를 prop으로 선언한 후 다음과 같이 하위 컴포넌트에 직접 전달할 수 있습니다.
+
+<Tabs
+groupId="engine"
+defaultValue="react"
+values={[
+{label: 'React', value: 'react'},
+{label: 'Vue3', value: 'vue'},
+]}>
+
+<TabItem value="react">
+
+```tsx
+interface Props {
+  intl: IntlShape
+}
+
+function MyFeature(props: Props) {
+  return (
+    <div>
+      <MyButton intl={props.intl} />
+      <MyForm intl={props.intl} />
+    </div>
+  )
+}
+```
+
+또는 `context`를 통해 전달할 수 있습니다. 이때 `RawIntlProvider`를 사용합니다.
+
+```tsx
+interface Props {
+  intl: IntlShape
+}
+
+function MyFeature(props: Props) {
+  return (
+    <RawIntlProvider value={props.intl}>
+      <MyButton />
+      <MyForm />
+    </RawIntlProvider>
+  )
+}
+```
+
+</TabItem>
+
+<TabItem value="vue">
+
+```ts
+const MyFeature = {
+  setup() {
+    const intl = useIntl()
+    return () =>
+      h(
+        'p',
+        {},
+        intl.formatMessage({
+          id: 'foo',
+          defaultMessage: 'Hello',
+        })
+      )
+  },
+}
+```
+
+또는 `provideIntl`을 통해 하위 컴포넌트에 전달할 수 있습니다.
+
+```ts
+const Ancestor = {
+  setup() {
+    provideIntl(
+      createIntl({
+        locale: 'en',
+        defaultLocale: 'en',
+        messages: {
+          foo: 'Composed',
+        },
+      })
+    )
+  },
+  render() {
+    return h(MyFeature)
+  },
+}
+```
+
+</TabItem>
+</Tabs>

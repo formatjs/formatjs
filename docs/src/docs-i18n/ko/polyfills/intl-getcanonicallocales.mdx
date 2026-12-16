@@ -1,0 +1,147 @@
+[공식 ECMAScript 적합성 테스트 스위트](https://github.com/tc39/test262)로 테스트된 `Intl.getCanonicalLocales`의 폴리필/포니필입니다.
+
+[![npm Version](https://img.shields.io/npm/v/@formatjs/intl-getcanonicallocales.svg?style=flat-square)](https://www.npmjs.org/package/@formatjs/intl-getcanonicallocales)
+![size](https://badgen.net/bundlephobia/minzip/@formatjs/intl-getcanonicallocales)
+
+## 설치
+
+<Tabs
+groupId="npm"
+defaultValue="npm"
+values={[
+{label: 'npm', value: 'npm'},
+{label: 'yarn', value: 'yarn'},
+{label: 'pnpm', value: 'pnpm'},
+]}>
+<TabItem value="npm">
+
+```sh
+npm i @formatjs/intl-getcanonicallocales
+```
+
+</TabItem>
+<TabItem value="yarn">
+
+```sh
+yarn add @formatjs/intl-getcanonicallocales
+```
+
+</TabItem>
+<TabItem value="pnpm">
+
+```sh
+pnpm add @formatjs/intl-getcanonicallocales
+```
+
+</TabItem>
+</Tabs>
+
+## 사용법
+
+유사 배열 로케일 목록은 `length`를 한 번만 읽고 강제 변환합니다. Locale이 아닌 객체 항목은
+`document.all` 스타일의 호스트 객체를 포함하여 문자열 강제 변환 힌트를 사용합니다. BigInt나
+Symbol인 length는 `TypeError`를 발생시키며, NaN이나 음수 length는 빈 목록을 생성합니다.
+
+### polyfill-fastly.io 사용
+
+[polyfill-fastly.io URL Builder](https://polyfill-fastly.io/)를 사용하여 `Intl.GetCanonicalLocales`용 폴리필 script 태그를 만들 수 있습니다. 예를 들면 다음과 같습니다.
+
+```html
+<!-- Polyfill Intl.GetCanonicalLocales & its dependencies -->
+<script src="https://polyfill-fastly.io/v3/polyfill.min.js?features=Intl.GetCanonicalLocales"></script>
+```
+
+### 간단한 사용법
+
+```tsx
+import '@formatjs/intl-getcanonicallocales/polyfill.js'
+```
+
+### 동적 import + 기능 감지
+
+`shouldPolyfill()`은 누락된 구현과 알려진 정규화
+버그를 감지합니다. 일반 설치 시에는 관련 없는 키에서 `yes`를 제거하거나(`en-u-aa-yes`)
+불리언 별칭을 정규화하지 못하는(`en-u-kn-yes`를 `en-u-kn`으로) 구현을 대체합니다.
+
+```tsx
+import {shouldPolyfill} from '@formatjs/intl-getcanonicallocales/should-polyfill.js'
+
+async function polyfill() {
+  if (shouldPolyfill()) {
+    await import('@formatjs/intl-getcanonicallocales/polyfill.js')
+  }
+  // Alternatively, force the polyfill regardless of support
+  await import('@formatjs/intl-getcanonicallocales/polyfill-force.js')
+}
+```
+
+## 네이티브 Hermes SDK
+
+Hermes 임베더는 JSI를 통해 Rust 기반 구현을 사용할 수 있습니다.
+[Hermes Intl SDK](/docs/guides/hermes-intl)에서는 사전 빌드된 데스크톱/Android
+아카이브, 한 번의 호출로 끝나는 설치, 컴파일된 로케일 데이터를 다룹니다. 개별 소비자는
+여전히 `formatjs::installCanonicalLocales(runtime)`을 호출할 수 있습니다.
+
+## 테스트
+
+Bazel `:test262` 타깃은 검토된 실패 베이스라인을 기준으로 업스트림 스위트를 실행합니다. 베이스라인 검사가 통과했다고 해서 모든 테스트가 통과했다는 의미는 아닙니다. [적합성 보고서](https://github.com/formatjs/formatjs/blob/main/knowledge-base/014-test262-conformance.md)를 참고하고, 실패가 하나도 없어야 하는 검사를 하려면 `bazel test //packages/intl-getcanonicallocales:test262-strict`를 실행하세요.
+
+## 로케일 목록 강제 변환
+
+`getCanonicalLocales`는 `null`을 거부하고, 유사 배열의 length를 `ToLength`로
+한 번만 강제 변환하며, 문자열로 강제 변환할 수 있는 객체 항목을 받습니다. 네이티브 Locale 값과
+설치된 Locale 폴리필의 값은 재정의된 인스턴스 속성을 무시하고
+내장 로케일 태그를 사용합니다. 브랜드 판독기는 별도로 번들된 FormatJS 사본 간을 포함하여
+패키지 초기화 중에 연결됩니다.
+이후에 `Intl.Locale`이나 그 프로토타입 메서드를 교체해도
+이러한 브랜드 검사는 바뀌지 않습니다. `language`와
+`baseName`만 노출하는 객체는 일반적인 유사 배열 입력으로 취급됩니다.
+
+로케일 식별자의 대소문자는 CLDR 별칭 조회 전에 정규화되며, 여기에는
+언어, 문자 체계, 지역, 변형 하위 태그가 포함됩니다.
+
+Unicode 확장과 변환 확장은 CLDR BCP 47 별칭을 사용합니다. 변환
+확장은 언어, 필드 또는 둘 다를 받으며, `true` 필드 값을 유지합니다.
+
+`rg` 및 `sd` Unicode 키는 CLDR 하위 행정 구역 별칭을 해석합니다. 지역
+대체 값에는 필수 접미사 `zzzz`가 붙으며, 대체 값이 여러 개이면 첫 번째를 사용합니다.
+
+CLDR 복합 별칭은 일치한 하위 태그를 제거하고, 관련 없는 필드를 보존하며,
+언어와 무관한 변형을 포함하여 가장 구체적인 규칙을 먼저 적용합니다.
+
+정규화는 확장을 파싱하고 출력하는 동안을 포함하여, 재정의된
+`Array.prototype.push`를 호출하지 않고 목록 요소를 직접 생성합니다.
+
+로케일 파싱은 ASCII 하위 태그를 직접 검사하며 레거시 RegExp 정적 속성을 보존합니다.
+확장 싱글턴 매칭은 중복 감지를 포함하여 대소문자를 구분하지 않습니다.
+
+다른 확장을 정렬할 때도 비공개 사용 시퀀스는 맨 마지막에 유지됩니다. 예를 들어
+`en-z-foo-u-kn-x-private`는 `en-u-kn-z-foo-x-private`가 되며, 비공개 사용
+페이로드는 대소문자 외에는 변경되지 않습니다.
+
+## 측정된 성능
+
+### TypeScript 및 네이티브 JavaScript
+
+2026-10-31에 Apple M4 Max, macOS arm64, Node 24.14.0 / ICU 78.2 환경에서 측정했으며, 소스는 `56d15e997`입니다. 워밍업한 7회 라운드의 중앙값입니다.
+
+| 작업             | TS ops/s | TS 전체 헬퍼 ops/s | 네이티브 JS ops/s |
+| ---------------- | -------: | -----------------: | ----------------: |
+| 별칭 + 중복 제거 |   49,249 |             49,423 |           200,113 |
+
+TS는 호스트 Intl 헬퍼를 사용하며, TS 전체 헬퍼는 모든 FormatJS Intl API를 설치합니다.
+모듈 로딩과 데이터 등록은 제외됩니다. 생성 행에는
+`resolvedOptions()`가 포함됩니다. 이 결과는 데스크톱 마이크로벤치마크이며, 네이티브 로케일 데이터는
+다를 수 있습니다. †는 편차가 큰 행(라운드 최대/최소 > 1.5)을 표시합니다. [워크로드, 명령, 원시 결과](https://github.com/formatjs/formatjs/tree/main/benchmarks/polyfills)를 참고하세요.
+
+### Rust 코어
+
+| Rust 코어 작업 | µs/호출 | Rust 코어 ops/s |
+| -------------- | ------: | --------------: |
+| 별칭           |   0.758 |       1,319,086 |
+
+동일한 머신과 소스 리비전, 최적화된 Rust 빌드, 워밍업한 7회 라운드입니다.
+Rust 코어 측정 시간에는 Hermes/JSI 및 JS 경계 작업이 제외되며, 입력은 미리 준비된
+Rust 문자열/UTF-16입니다. 데이터와 API 경계의 차이로 인해 TS/네이티브 JS와 직접 비교한
+속도 향상 수치를 제시할 수는 없습니다. †는 라운드 최대/최소 > 1.5를 표시합니다.
+[워크로드 세부 정보와 원시 결과](https://github.com/formatjs/formatjs/tree/main/benchmarks/polyfills#rust-core-suite).

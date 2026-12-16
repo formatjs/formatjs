@@ -1,0 +1,75 @@
+`react-intl`은 런타임 렌더링과 컴파일 타임 렌더링 모두에 최적화되어 있습니다. 성능 예산이 엄격하다면 아래 가이드라인을 참고하세요.
+
+## 메시지 사전 컴파일
+
+[`@formatjs/cli`](/docs/tooling/cli)의 `compile` 명령으로 모든 메시지를 `AST`로 미리 컴파일한 뒤 `IntlProvider`에 전달할 수도 있습니다. `string`을 `AST`로 파싱하는 시간을 절약할 수 있으므로 특히 더 빠릅니다. 이 기능은 다음과 같은 경우에 유용합니다.
+
+1. AST를 캐시해 두고 컴파일 비용을 여러 번 치르지 않아도 되는 서버 사이드 렌더링 또는 사전 컴파일 환경
+2. 런타임 이전에 미리 로드하거나 사전 컴파일할 수 있는 Electron 또는 CEF 기반 데스크톱 앱
+
+<Admonition type="caution" title="캐싱">
+  이 방식은 `AST`를 데이터 소스로 사용하므로
+  `@formatjs/icu-messageformat-parser`의 `AST`가 변경되면 캐시를 무효화해야
+  합니다.
+</Admonition>
+<Admonition type="caution" title="에셋 크기">
+  `AST`는 일반 `string` 메시지보다 크기가 약간 더 크지만 효율적으로 압축할 수
+  있습니다.
+</Admonition>
+
+## 파서 없이 `react-intl` 사용하기
+
+사전 컴파일하면 런타임 파싱을 건너뛰지만 번들에서 파서가 제거되지는 않습니다. 모든 메시지와 `defaultMessage`를 사전 컴파일한 후 `@formatjs/icu-messageformat-parser`를 `@formatjs/icu-messageformat-parser/no-parser.js`의 별칭으로 지정하세요. 이렇게 하면 AST 포맷팅은 그대로 유지되며, 파싱이 필요한 경우에는 오류가 발생합니다.
+
+### vite.config.js
+
+```js
+export default {
+  resolve: {
+    alias: {
+      '@formatjs/icu-messageformat-parser':
+        '@formatjs/icu-messageformat-parser/no-parser.js',
+    },
+  },
+}
+```
+
+### webpack.config.js
+
+```js
+module.exports = {
+  //...
+  resolve: {
+    alias: {
+      '@formatjs/icu-messageformat-parser':
+        '@formatjs/icu-messageformat-parser/no-parser.js',
+    },
+  },
+}
+```
+
+### rollup.config.js
+
+```js
+module.exports = {
+  //...
+  plugins: [
+    alias({
+      entries: {
+        '@formatjs/icu-messageformat-parser':
+          '@formatjs/icu-messageformat-parser/no-parser.js',
+      },
+    }),
+  ],
+}
+```
+
+향후에는 이 방식을 기본 동작으로 만드는 방향으로 나아갈 예정입니다.
+
+## 명령형 API
+
+명령형 API(예: `formatMessage`...)는 추가 `ReactElement` 노드를 생성하지 않으므로 일반적으로 `Formatted` 컴포넌트보다 빠릅니다. 기능은 `Formatted` 컴포넌트와 완전히 동일합니다.
+
+## 더 많은 예제
+
+라이브러리 사용 방법에 대한 더 많은 예제는 https://github.com/formatjs/formatjs/tree/main/packages/react-intl/examples 에서 확인하세요.

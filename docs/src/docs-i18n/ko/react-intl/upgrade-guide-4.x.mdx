@@ -1,0 +1,39 @@
+## 호환성이 깨지는 API 변경 사항
+
+- 지정된 모든 태그에는 대응하는 값이 있어야 하며, 값이 없으면 오류가 발생합니다. 예:
+
+```tsx
+new IntlMessageFormat('a<b>strong</b>').format({
+  b: (...chunks) => <strong>{chunks}</strong>,
+})
+```
+
+- 셀프 클로징 태그는 이미 ICU `{placeholder}` 문법을 사용하고 있으므로 포맷팅을 허용하지 않습니다.
+- XML/HTML 태그는 다른 ICU 구문과 마찬가지로 아포스트로피를 사용하여 이스케이프합니다.
+- DOMParser에 대한 의존성과 `<link>` 같은 void 요소에 대한 제약을 제거했습니다. 이제 사실상 Node에서 DOMParser를 폴리필할 필요가 없습니다.
+- 이제 `FormattedMessage`가 내장 HTML 태그를 완전히 지원하므로 `FormattedHTMLMessage`와 `intl.formatHTMLMessage`가 제거되었습니다.
+
+## 이렇게 변경하는 이유
+
+- `FormattedHTMLMessage`와 `intl.formatHTMLMessage`는 React가 비교적 새로웠던 시기에 처음 만들어졌습니다. 이 컴포넌트들은 원시 HTML에서 JSX로의 마이그레이션을 쉽게 해 주었습니다. 현재 React의 인기와 `FormattedMessage`가 내장 HTML 태그 렌더링을 허용한다는 점을 고려하면 더 이상 필요하지 않습니다.
+- 내장 HTML 지원의 첫 번째 버전에서는 대응하는 포매터가 없는 모든 태그를 원시 HTML로 렌더링하도록 허용했습니다. 그런데 내장 HTML 태그를 새니타이즈 없이 그대로 렌더링하도록 허용하는 것은 XSS 보안 위험이라는 피드백을 내부적으로 받았습니다. 따라서 원시 HTML 태그를 허용하려면 아포스트로피로 이스케이프하여 명시적으로 옵트인해야 합니다. 이 부분도 검사하도록 linter를 업데이트할 예정입니다.
+
+## 메시지에서 내장 HTML 사용 중단하기
+
+`FormattedHTMLMessage`와 `intl.formatHTMLMessage`의 이전 동작을 복원하려면 아래와 같이 리치 텍스트 포맷 기능을 사용하는 것을 권장합니다.
+
+이전 방식:
+
+```ts
+intl.formatHTMLMessage('This is a <a href="foo">link</a>')
+```
+
+새 방식:
+
+```tsx
+intl.formatMessage('This is a <a>link</a>', {
+  a: (...chunks) => sanitizeHTML(`<a href="foo">${chunks.join('')}</a>`),
+})
+```
+
+이 방식은 개발자가 렌더링되는 HTML과 청크를 항상 새니타이즈하도록 하므로 XSS를 최소화합니다.

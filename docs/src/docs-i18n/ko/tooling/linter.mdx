@@ -1,0 +1,1299 @@
+이 ESLint 플러그인을 사용하면 ICU 메시지에 특정 규칙을 적용할 수 있습니다.
+
+<Admonition type="tip" title="네이티브 Rust Linter">
+  Node.js 런타임 없이 더 빠르게 lint 검사를 실행하고 싶으신가요? 네이티브 Rust
+  CLI에 포함된 [`formatjs lint`](/docs/tooling/cli#린팅) 명령은 OXC 기반의
+  [`formatjs_linter`](/docs/rust/linter) 크레이트를 사용합니다. 자동 수정 기능을
+  갖춘 26개 규칙을 모두 구현했으며 ESLint 및 `.oxlintrc.json` 설정 파일을
+  지원합니다.
+</Admonition>
+
+## 사용법
+
+<Tabs
+groupId="npm"
+defaultValue="npm"
+values={[
+{label: 'npm', value: 'npm'},
+{label: 'yarn', value: 'yarn'},
+{label: 'pnpm', value: 'pnpm'},
+]}>
+<TabItem value="npm">
+
+```sh
+npm i -D eslint-plugin-formatjs
+```
+
+</TabItem>
+<TabItem value="yarn">
+
+```sh
+yarn add -D eslint-plugin-formatjs
+```
+
+</TabItem>
+<TabItem value="pnpm">
+
+```sh
+pnpm add -D eslint-plugin-formatjs
+```
+
+</TabItem>
+</Tabs>
+
+그런 다음 ESLint를 다음과 같이 설정합니다.
+
+```js
+export default [
+  // other configs...
+  {
+    plugins: {
+      formatjs,
+    },
+    rules: {
+      'formatjs/no-offset': 'error',
+    },
+  },
+]
+```
+
+### React
+
+플러그인은 `formatMessage`, `$formatMessage`, `$t`, `defineMessage`, `defineMessages` 및 `<FormattedMessage>`의 메시지를 검사합니다. `@formatjs/unplugin`과 마찬가지로 함수 호출을 이름으로 식별하며, 어떤 객체의 메서드든 검사 대상에 포함합니다. 예를 들어 import나 호출 대상 객체의 타입을 분석하지 않고도 `wrappedIntl.formatMessage(...)`와 `messages.defineMessages(...)`를 검사합니다.
+
+```tsx
+const messages = defineMessages({
+  foo: {
+    defaultMessage: 'foo',
+    description: 'bar',
+  },
+})
+
+defineMessage({
+  defaultMessage: 'single message',
+})
+```
+
+```tsx
+<FormattedMessage defaultMessage="foo" description="bar" />
+```
+
+```tsx
+function foo() {
+  intl.formatMessage({
+    defaultMessage: 'foo',
+  })
+}
+```
+
+TypeScript 래퍼(`as`, `satisfies`, null 아님 단언, `.ts` 파일의 꺾쇠괄호 타입 단언)로 감싼 인라인 설명자도 검사합니다. `defineMessages` 맵과 각 항목에도 동일하게 적용됩니다. 자동 수정 시 설명자를 감싼 래퍼는 그대로 유지합니다.
+
+```tsx
+const wrappedIntl = useIntl()
+wrappedIntl.formatMessage({defaultMessage: 'Hello'} as const)
+
+messages.defineMessages({
+  greeting: {defaultMessage: 'Hello'} satisfies MessageDescriptor,
+} as const)
+```
+
+### Vue
+
+JS/TS 파일과 단일 파일 컴포넌트(SFC)에서 `intl.formatMessage` 및 `$formatMessage` 함수 호출을 검사합니다. 다음은 `.vue` 파일의 예입니다.
+
+```vue
+<template>
+  <p>
+    {{
+      $formatMessage({
+        defaultMessage: 'today is {now, date}',
+      })
+    }}
+  </p>
+</template>
+```
+
+## 공통 설정
+
+이 설정을 지정하면 모든 formatjs 규칙에 전역으로 적용됩니다. 자세한 설정 방법은 [공통 설정](https://eslint.org/docs/user-guide/configuring/configuration-files#adding-shared-settings)을 참고하세요.
+
+### `formatjs.additionalFunctionNames`
+
+[babel-plugin-formatjs](/docs/tooling/babel-plugin#additionalfunctionnames) 및 [@formatjs/ts-transformer](/docs/tooling/ts-transformer#additionalfunctionnames)와 마찬가지로 `formatMessage`, `$formatMessage`, `$t` 외에 검사할 함수 이름을 추가로 지정할 수 있습니다. 이 이름은 메서드에도 적용됩니다. 예를 들어 `customMessage`를 지정하면 `customMessage(...)`와 `helpers.customMessage(...)`를 모두 검사합니다.
+
+### `formatjs.additionalComponentNames`
+
+[babel-plugin-formatjs](/docs/tooling/babel-plugin#additionalcomponentnames) 및 [@formatjs/ts-transformer](/docs/tooling/ts-transformer#additionalcomponentnames)와 마찬가지로 `FormattedMessage` 외에 검사할 컴포넌트 이름을 추가로 지정할 수 있습니다.
+
+## 공유 가능한 설정
+
+플러그인은 다음 두 가지 공유 가능한 설정을 제공합니다.
+
+1. `recommended`
+1. `strict`
+
+이 설정을 사용하면 프로젝트의 품질 기준에 맞는 규칙을 적용하면서도 설정을 간소화할 수 있습니다.
+
+### 예제
+
+```js
+export default [
+  formatjs.configs.recommended,
+  // Other configs...
+]
+```
+
+## 사용 가능한 규칙
+
+### `blocklist-elements`
+
+ICU 메시지에서 특정 요소의 사용을 금지합니다.
+
+#### 도입 이유
+
+- 일부 번역 업체는 `selectordinal`과 같은 요소를 처리하지 못합니다.
+
+#### 지정 가능한 요소
+
+```tsx
+enum Element {
+  // literal text, like `defaultMessage: 'some text'`
+  literal = 'literal',
+  // placeholder, like `defaultMessage: '{placeholder} var'`
+  argument = 'argument',
+  // number, like `defaultMessage: '{placeholder, number} var'`
+  number = 'number',
+  // date, like `defaultMessage: '{placeholder, date} var'`
+  date = 'date',
+  // time, like `defaultMessage: '{placeholder, time} var'`
+  time = 'time',
+  // select, like `defaultMessage: '{var, select, foo{one} bar{two}} var'`
+  select = 'select',
+  // selectordinal, like `defaultMessage: '{var, selectordinal, one{one} other{two}} var'`
+  selectordinal = 'selectordinal',
+  // plural, like `defaultMessage: '{var, plural, one{one} other{two}} var'`
+  plural = 'plural',
+}
+```
+
+#### 예제
+
+```js
+export default [
+  {
+    plugins: {
+      formatjs,
+    },
+    rules: {
+      'formatjs/blocklist-elements': [
+        2,
+        [
+          'selectordinal',
+          {
+            type: 'select',
+            allow: {
+              variable: 'gender',
+              options: ['male', 'female', 'other'],
+            },
+          },
+        ],
+      ],
+    },
+  },
+]
+```
+
+문자열 항목은 해당 타입의 모든 요소를 차단합니다. 객체 항목은 지정한 이름의 변수에 예외를 허용합니다. `options`가 있으면 선택자의 옵션이 해당 목록과 정확히 일치해야 합니다. `recommended`와 `strict` 모두 `selectordinal`을 차단하고, `select`는 `gender` 변수에 `male`, `female`, `other` 옵션을 사용하는 경우에만 허용합니다.
+
+### `enforce-description`
+
+메시지 설명자에 `description`을 반드시 지정하도록 합니다.
+
+#### 도입 이유
+
+- 설명은 번역가가 메시지의 맥락을 이해하는 데 도움이 됩니다.
+
+```tsx
+const messages = defineMessages({
+  // WORKS
+  foo: {
+    defaultMessage: 'foo',
+    description: 'bar',
+  },
+  // FAILS
+  bar: {
+    defaultMessage: 'bar',
+  },
+})
+```
+
+#### 옵션
+
+이 규칙에는 문자열 또는 객체 형식의 옵션 하나를 지정할 수 있습니다.
+
+**문자열 옵션:**
+
+```js
+export default [
+  {
+    plugins: {
+      formatjs,
+    },
+    rules: {
+      'formatjs/enforce-description': ['error', 'literal'],
+    },
+  },
+]
+```
+
+`literal`을 설정하면 `description`에 함수 호출이나 변수 대신 항상 문자열 리터럴을 사용해야 합니다. `description`이 항상 리터럴이어야 하는 추출 도구에 유용합니다.
+
+**객체 옵션:**
+
+```js
+export default [
+  {
+    plugins: {
+      formatjs,
+    },
+    rules: {
+      'formatjs/enforce-description': [
+        'error',
+        {minLength: 10, mode: 'literal'},
+      ],
+    },
+  },
+]
+```
+
+| 속성        | 타입      | 필수 여부 | 설명                                                                           |
+| ----------- | --------- | --------- | ------------------------------------------------------------------------------ |
+| `minLength` | `integer` | 아니요    | `description` 문자열의 최소 글자 수입니다.                                     |
+| `mode`      | `string`  | 아니요    | `'literal'`로 설정하면 `description`에 반드시 문자열 리터럴을 사용해야 합니다. |
+
+### `enforce-default-message`
+
+메시지 설명자에 `defaultMessage`를 반드시 지정하도록 합니다.
+
+#### 도입 이유
+
+- 소스 코드에서 번역할 메시지를 추출할 때 유용합니다. 개발자가 defaultMessage를 빠뜨리지 않도록 할 수 있습니다.
+
+```tsx
+const messages = defineMessages({
+  // WORKS
+  foo: {
+    defaultMessage: 'This is default message',
+    description: 'bar',
+  },
+  // FAILS
+  bar: {
+    description: 'bar',
+  },
+})
+```
+
+#### 옵션
+
+```js
+export default [
+  {
+    plugins: {
+      formatjs,
+    },
+    rules: {
+      'formatjs/enforce-default-message': ['error', 'literal'],
+    },
+  },
+]
+```
+
+`literal`을 설정하면 `defaultMessage`에 함수 호출이나 변수 대신 항상 문자열 리터럴을 사용해야 합니다. `defaultMessage`가 항상 리터럴이어야 하는 추출 도구에 유용합니다.
+
+`anything`을 사용하면 `defaultMessage`를 필수로 지정하면서도 변수와 함수 호출을 허용할 수 있습니다.
+
+```js
+export default [
+  formatjs.configs.recommended,
+  {
+    rules: {
+      'formatjs/enforce-default-message': ['error', 'anything'],
+    },
+  },
+]
+```
+
+옵션을 지정하지 않으면 `defaultMessage`가 있는지만 검사합니다. `recommended`와 `strict` 모두 `literal`을 설정합니다. ESLint는 심각도만 재정의하면 상속된 옵션을 유지하므로 `'error'` 또는 `['error']`만으로는 `literal` 설정이 해제되지 않습니다. 이 설정을 재정의하려면 프리셋 뒤에 `anything`을 지정합니다. `off`로 설정하면 필수 항목 검사까지 포함해 규칙 전체가 비활성화됩니다.
+
+### `enforce-placeholders`
+
+JavaScript 프로젝트나 인라인 플레이스홀더 검사만 필요한 프로젝트에서는 이 규칙을 계속 사용하세요. 누락된 값과 사용하지 않는 값에 대한 검사, `ignoreList` 및 파서 설정은 [`enforce-message-types`](#enforce-message-types)와 동일합니다. 두 규칙 모두 지원이 중단되지 않았습니다. 진단이 중복되지 않도록 파일마다 규칙 하나만 선택합니다.
+
+메시지에 플레이스홀더(number/date/time/plural/select/selectordinal)가 있으면 모든 값이 전달되었는지 확인합니다. 이 검사를 수행하려면 값을 변수가 아닌 객체 리터럴로 전달해야 합니다.
+
+```tsx
+// WORKS, no error
+<FormattedMessage
+  defaultMessage="this is a {placeholder}"
+  values={{placeholder: 'dog'}}
+/>
+
+// WORKS, no error
+intl.formatMessage({
+  defaultMessage: 'this is a {placeholder}'
+}, {placeholder: 'dog'})
+
+// WORKS, error bc no values were provided
+<FormattedMessage
+  defaultMessage="this is a {placeholder}"
+/>
+
+// WORKS, error bc no values were provided
+intl.formatMessage({
+  defaultMessage: 'this is a {placeholder}'
+})
+
+// WORKS, error bc `placeholder` is not passed in
+<FormattedMessage
+  defaultMessage="this is a {placeholder}"
+  values={{foo: 1}}
+/>
+
+// WORKS, error bc `placeholder` is not passed in
+intl.formatMessage({
+  defaultMessage: 'this is a {placeholder}'
+}, {foo: 1})
+
+// DOESN'T WORK
+<FormattedMessage
+  defaultMessage="this is a {placeholder}"
+  values={someVar}
+/>
+
+// DOESN'T WORK
+intl.formatMessage({
+  defaultMessage: 'this is a {placeholder}'
+}, values)
+```
+
+#### 옵션
+
+```js
+export default [
+  {
+    plugins: {
+      formatjs,
+    },
+    rules: {
+      'formatjs/enforce-placeholders': [
+        'error',
+        {
+          ignoreList: ['foo'],
+        },
+      ],
+    },
+  },
+]
+```
+
+- `ignoreList`: 무시할 플레이스홀더 이름 목록입니다. `defaultRichTextElements`를 `react-intl`에서 사용할 때 전역으로 정의된 태그 포맷팅을 오류로 잘못 보고하지 않도록 합니다.
+
+### `enforce-plural-rules`
+
+메시지에서 특정 복수형 규칙을 반드시 지정하도록 하거나 사용하지 못하도록 합니다.
+
+#### 도입 이유
+
+- 메시지에 항상 `other`를 폴백으로 지정하는 것이 좋습니다.
+- 일부 번역 업체는 특정 규칙만 허용합니다.
+
+#### 지정 가능한 규칙
+
+```tsx
+enum LDML {
+  zero = 'zero',
+  one = 'one',
+  two = 'two',
+  few = 'few',
+  many = 'many',
+  other = 'other',
+}
+```
+
+#### 예제
+
+```js
+export default [
+  {
+    plugins: {
+      formatjs,
+    },
+    rules: {
+      'formatjs/enforce-plural-rules': [
+        2,
+        {
+          one: true,
+          other: true,
+          zero: false,
+        },
+      ],
+    },
+  },
+]
+```
+
+### `no-camel-case`
+
+플레이스홀더 이름에 카멜 케이스를 사용하지 않도록 합니다.
+
+#### 도입 이유
+
+- 일부 번역 업체에서 대소문자 구분으로 인해 발생하는 문제를 방지합니다.
+
+```tsx
+const messages = defineMessages({
+  // WORKS
+  foo: {
+    defaultMessage: 'foo {snake_case} {nothing}',
+  },
+  // FAILS
+  bar: {
+    defaultMessage: 'foo {camelCase}',
+  },
+})
+```
+
+### `no-missing-icu-plural-one-placeholders`
+
+`{thing, plural, one {1 thing} other {# things}}`와 같은 메시지는 `{thing, plural, one {# thing} other {# things}}`와 같이 변경해야 합니다.
+
+#### 도입 이유
+
+- one은 문법적으로 1처럼 취급되는 모든 수를 가리키는 범주입니다. 예를 들어 우크라이나어, 러시아어, 세르비아어에서는 1로 끝나되(예: 1, 21, 151) 11로 끝나지 않는 수가 one에 속합니다. 따라서 11, 111, 10311 등은 제외됩니다. [자세히 알아보기](https://formatjs.github.io/docs/core-concepts/icu-syntax/#plural-format)
+
+### `no-count-without-plural`
+
+개수를 나타내는 인수 뒤에 명사가 오면 반드시 ICU 복수형을 사용해야 합니다. strict 설정에 포함됩니다.
+
+#### 도입 이유
+
+- `{count, number} files`는 숫자만 현지화합니다. 다른 로케일에서는 최대 6개의 복수형 범주에 따라 명사와 그 주변 단어의 형태가 달라집니다.
+- 명사를 별도의 플레이스홀더(`{count, number} {label}`)로 전달하면 어떤 로케일에서도 개수에 맞게 명사의 형태를 조정할 수 없습니다.
+
+인수 이름으로 개수를 나타내는지 판단합니다. 기본 패턴은 `^(?:count|n|num|total|quantity|qty|\w+Count|\w+Total)$`이며, `{amount}`는 대개 금액을, `{number}`는 대개 식별자를 나타내므로 검사에서 제외합니다. 이미 복수형 분기에 있는 개수 인수도 제외합니다.
+
+```tsx
+const messages = defineMessages({
+  // WORKS
+  foo: {
+    defaultMessage: '{count, plural, one {# file} other {# files}}',
+  },
+  // FAILS
+  bar: {
+    defaultMessage: '{count} files',
+  },
+  // FAILS
+  baz: {
+    defaultMessage: '{count, number} {label}',
+  },
+})
+```
+
+#### 옵션
+
+```json
+{
+  "rules": {
+    "formatjs/no-count-without-plural": [
+      "error",
+      {"countPattern": "^(?:count|\\w+Count)$"}
+    ]
+  }
+}
+```
+
+### `no-emoji`
+
+이모지 감지 기능은 `@unicode/unicode-17.0.0` 2.x에서 제공하는 ESM 데이터 파일을 지원합니다.
+
+메시지에 이모지를 사용하지 못하도록 합니다. 특정 Unicode 버전 이후에 추가된 이모지만 금지할 수도 있습니다.
+
+```js
+export default [
+  {
+    plugins: {
+      formatjs,
+    },
+    rules: {
+      'formatjs/no-emoji': ['error'],
+    },
+  },
+
+  // OR
+  {
+    plugins: {
+      formatjs,
+    },
+    rules: {
+      'formatjs/no-emoji': ['error', {versionAbove: '12.0'}],
+    },
+  },
+]
+```
+
+#### 도입 이유
+
+- 일부 번역 업체는 이모지를 처리하지 못합니다.
+- 플랫폼 간에 이모지 인코딩 문제가 발생합니다.
+
+```tsx
+const messages = defineMessages({
+  // WORKS
+  foo: {
+    defaultMessage: 'Smileys & People',
+  },
+  // WORKS with option {versionAbove: '12.0'}
+  foo_bar: {
+    defaultMessage: '😃 Smileys & People',
+  },
+  // FAILS
+  bar: {
+    defaultMessage: '😃 Smileys & People',
+  },
+  // FAILS with option {versionAbove: '12.0'}
+  bar_foo: {
+    defaultMessage: '🥹 Smileys & People',
+  },
+})
+```
+
+### `no-literal-number-symbol`
+
+숫자 인수 옆에 백분율, 천분율, 양수·음수, 통화 또는 각도 기호를 직접 쓰지 마세요. 로케일에 맞게 기호가 표시되도록 해당 ICU 스켈레톤으로 숫자를 포맷합니다. strict 설정에 포함됩니다.
+
+| 리터럴                  | 대체 표현                                            |
+| ----------------------- | ---------------------------------------------------- |
+| `{x}%`, `%{x}`, `{x} %` | 비율 값에 `{x, number, ::percent}` 사용              |
+| `{x}‰`                  | 비율 값에 `{x, number, ::permille}` 사용             |
+| `+{x}`, `-{x}`, `−{x}`  | `{x, number, ::sign-always}` 또는 `sign-except-zero` |
+| `${x}`, `{x} €`         | `{x, number, ::currency/USD}`                        |
+| `{x}°C`, `{x}°`         | `{x, number, ::unit/celsius}`, `::unit/degree`       |
+
+#### 도입 이유
+
+- 로케일에 따라 기호, 띄어쓰기, 위치가 달라집니다. 예를 들어 프랑스어에서는 `50 %`, 터키어에서는 `%50`, 아랍어에서는 `٪٥٠`로 표시하며, 통화 표기도 `10 €`와 `€10`처럼 달라집니다.
+- 부호를 직접 쓰면 모양과 위치가 고정됩니다. 이미 부호가 붙은 문자열에는 복수형 규칙을 적용하거나 포맷팅을 수행할 수 없습니다.
+- `{x, number, ::compact-short}%`처럼 스켈레톤 자체가 기호를 표시하지 않는 경우에도 검사에 실패합니다.
+
+범위(`{start}-{end}`), 산술식(`{a} + {b}`), ‘이상’ 표기(`{count}+`)에 쓰인 기호는 부호로 간주하지 않습니다.
+
+```tsx
+const messages = defineMessages({
+  // WORKS
+  foo: {
+    defaultMessage:
+      '{amount, number, ::currency/USD sign-always} bonus credits, {ratio, number, ::percent} off',
+  },
+  // FAILS
+  bar: {
+    defaultMessage: '+{amount} bonus credits',
+  },
+  // FAILS
+  baz: {
+    defaultMessage: '{ratio}% off',
+  },
+})
+```
+
+### `no-literal-string-in-jsx`
+
+JSX에 번역되지 않은 문자열이 들어가지 않도록 합니다.
+
+#### 도입 이유
+
+- JSX 텍스트를 번역 함수나 컴포넌트로 감싸는 작업을 잊기 쉽습니다.
+- 특정 접근성 속성(예: `aria-label`)을 번역 함수로 감싸는 작업도 잊기 쉽습니다.
+
+```tsx
+// WORKS
+<Button>
+  <FormattedMessage defaultMessage="Submit" />
+</Button>
+// WORKS
+<Button>
+  {customTranslateFn("Submit")}
+</Button>
+// WORKS
+<input aria-label={intl.formatMessage({defaultMessage: "Label"})} />
+// WORKS
+<img
+  src="/example.png"
+  alt={intl.formatMessage({defaultMessage: "Image description"})}
+/>
+// FAILS
+<Button>Submit</Button>
+// FAILS
+<Button>{'Submit'}</Button>
+// FAILS
+<Button>{`Te` + 's' + t}</Button>
+// FAILS
+<input aria-label="Untranslated label" />
+// FAILS
+<img src="/example.png" alt="Image description" />
+// FAILS
+<input aria-label={`Untranslated label`} />
+```
+
+이 린터는 JSX 자식 요소에서 텍스트 리터럴이나 문자열 연결식을 포함한 문자열 표현식을 발견하면 보고합니다. 특정 JSX 속성도 검사하며, 검사할 속성을 직접 지정할 수 있습니다.
+
+#### 예제
+
+```js
+export default [
+  {
+    plugins: {
+      formatjs,
+    },
+    rules: {
+      'formatjs/no-literal-string-in-jsx': [
+        2,
+        {
+          // Include or exclude additional prop checks (merged with the default checks)
+          props: {
+            include: [
+              // picomatch style glob pattern for tag name and prop name.
+              // check `name` prop of `UI.Button` tag.
+              ['UI.Button', 'name'],
+              // check `message` of any component.
+              ['*', 'message'],
+            ],
+            // Exclude will always override include.
+            exclude: [
+              // do not check `message` of the `Foo` tag.
+              ['Foo', 'message'],
+              // do not check aria-label and aria-description of `Bar` tag.
+              ['Bar', 'aria-{label,description}'],
+            ],
+          },
+        },
+      ],
+    },
+  },
+]
+```
+
+기본 검사 대상 prop은 다음과 같습니다.
+
+```js
+{
+  include: [
+    // check aria attributes that the screen reader announces.
+    ['*', 'aria-{label,description,details,errormessage}'],
+    // check placeholder and title attribute of all native DOM elements.
+    ['[a-z]*([a-z0-9])', '(placeholder|title)'],
+    // check alt attribute of the img tag.
+    ['img', 'alt'],
+  ],
+  exclude: []
+}
+```
+
+### `no-literal-string-in-object`
+
+지정한 객체 속성에 번역되지 않은 문자열이 들어가지 않도록 합니다.
+
+#### 도입 이유
+
+- `{label: "Untranslated label"}`처럼 객체 필드에 문자열 리터럴을 정의하면 번역 함수로 감싸는 작업을 잊기 쉽습니다.
+
+```tsx
+const options = () => [
+  // FAILS
+  {value: 'chocolate', label: 'Chocolate'},
+  // WORKS
+  {
+    value: 'strawberry',
+    label: intl.formatMessage({defaultMessage: 'Strawberry'}),
+  },
+  // WORKS, custom translation function
+  {
+    value: 'mint',
+    label: customTranslateFn('Mint'),
+  },
+  // FAILS, string concatenation
+  {
+    value: 'coconut',
+    label: 'Coconut' + intl.formatMessage({defaultMessage: 'Ice Cream'}),
+  },
+  // FAILS, template literal
+  {
+    value: 'mango',
+    label: `Mango ${intl.formatMessage({defaultMessage: 'Ice Cream'})}`,
+  },
+  // FAILS, conditional rendering
+  {
+    value: 'recommended',
+    label: feelLikeSour
+      ? intl.formatMessage({defaultMessage: 'Lime'})
+      : 'Vanilla',
+  },
+]
+
+const MyComponent = () => <Select options={options()} />
+```
+
+이 린터는 지정한 객체 속성에서 텍스트 리터럴이나 문자열 연결식을 포함한 문자열 표현식을 발견하면 보고합니다. 검사할 속성은 직접 지정할 수 있습니다.
+
+#### 예제
+
+```js
+export default [
+  {
+    plugins: {
+      formatjs,
+    },
+    rules: {
+      'formatjs/no-literal-string-in-object': [
+        'warn',
+        {
+          // The object properties to check for untranslated literal strings, default: ['label']
+          include: ['label'],
+        },
+      ],
+    },
+  },
+]
+```
+
+### `no-multiple-whitespaces`
+
+메시지에서 공백을 여러 개 연속으로 사용하지 못하도록 합니다.
+
+#### 도입 이유
+
+- 연속된 공백을 처리하는 방식은 로케일마다 다릅니다.
+- JS 문자열에서 `\`로 줄을 바꿀 때 어색한 공백이 생기는 문제를 방지합니다.
+
+```tsx
+const messages = defineMessages({
+  // WORKS
+  foo: {
+    defaultMessage: 'Smileys & People',
+  },
+  // FAILS
+  bar: {
+    defaultMessage: 'Smileys &   People',
+  },
+  // FAILS
+  baz: {
+    defaultMessage:
+      'this message is too long \
+    so I wanna line break it.',
+  },
+})
+```
+
+### `no-literal-template-placeholder`
+
+메시지 본문에 다른 템플릿 문법의 플레이스홀더를 넣지 마세요. 예를 들어 `{{name}}`(Mustache, Handlebars, i18next)나 printf의 `%s`, `%d`, `%1$s`, `%(name)s`가 이에 해당합니다. strict 설정에 포함됩니다.
+
+printf 플레이스홀더는 한중일 문자 등 다른 텍스트에 붙어 있어도 감지됩니다.
+이스케이프한 퍼센트 기호 쌍(`%%`)은 리터럴로 유지됩니다.
+
+#### 도입 이유
+
+- ICU는 이러한 플레이스홀더를 리터럴 텍스트로만 파싱합니다. 보통 따옴표로 감싸기 때문에(`'{{name}}'`) 번역가에게는 그대로 두거나 번역해야 할 단어처럼 보입니다.
+- 번역 후 `.replace()`로 값을 채우는 코드는 번역가가 어순을 바꾸거나 토큰 주변의 단어를 번역하면 제대로 작동하지 않습니다.
+- ICU 인수를 사용하면 `{price, number, ::currency/USD}`처럼 로케일에 맞게 값을 포맷할 수 있습니다.
+
+```tsx
+const messages = defineMessages({
+  // WORKS
+  foo: {
+    defaultMessage: 'Its recent {direction} to {price, number, ::currency/USD}',
+  },
+  // FAILS
+  bar: {
+    defaultMessage: "Its recent '{{direction}}' to '{{event_value}}'",
+  },
+  // FAILS
+  baz: {
+    defaultMessage: 'Uploaded %s files',
+  },
+})
+```
+
+### `no-multiple-plurals`
+
+한 메시지에 복수형을 여러 개 지정하지 못하도록 합니다.
+
+#### 도입 이유
+
+- 중첩된 복수형은 다른 언어로 번역하기 어려워 일부 번역 업체에서는 허용하지 않습니다.
+
+```tsx
+
+const messages = defineMessages({
+    // WORKS
+    foo: {
+        defaultMessage: '{p1, plural, one{one}}',
+    },
+    // FAILS
+    bar: {
+        defaultMessage: '{p1, plural, one{one}} {p2, plural, one{two}}',
+    }
+    // ALSO FAILS
+    bar2: {
+        defaultMessage: '{p1, plural, one{{p2, plural, one{two}}}}',
+    }
+})
+```
+
+### `no-offset`
+
+메시지의 복수형 규칙에 오프셋을 지정하지 못하도록 합니다.
+
+#### 도입 이유
+
+- 오프셋을 사용하면 처리 로직이 복잡해지므로 일부 번역 업체에서는 허용하지 않습니다.
+
+```tsx
+const messages = defineMessages({
+  // PASS
+  foo: {
+    defaultMessage: '{var, plural, one{one} other{other}}',
+  },
+  // FAILS
+  bar: {
+    defaultMessage: '{var, plural, offset:1 one{one} other{other}}',
+  },
+})
+```
+
+### `no-plural-one-without-count`
+
+`one` 분기가 `plural` 또는 `selectordinal`에 속하면 `#` 또는 해당 복수형의 인수 자체로 개수를 표시해야 합니다. “누군가”나 “파일 삭제”처럼 정확히 하나일 때만 적합한 표현은 `=1 {…}`에 넣고, 개수 표기가 필요한 로케일을 위해 `one` 분기에는 개수를 유지합니다(strict 설정의 `enforce-plural-rules`는 `one`을 필수로 지정합니다). 이 규칙은 strict 설정에 포함됩니다.
+
+중첩된 복수형 안의 `#`는 해당 복수형의 개수를 나타내므로 바깥쪽 복수형의 조건을 충족하지 않습니다.
+
+#### 도입 이유
+
+- `one`은 ‘정확히 1’을 뜻하지 않습니다. 러시아어와 우크라이나어에서는 21, 31, 101에도, 프랑스어에서는 0과 1.5에도 이 범주를 사용합니다. 번역에서 분기 구조를 그대로 유지하면 21명이 참여해도 “누군가 참여했습니다”라고 표시됩니다.
+- [`no-missing-icu-plural-one-placeholders`](#no-missing-icu-plural-one-placeholders)는 `one {1 thing}`을 감지합니다. 이 규칙은 `one` 분기에 숫자가 전혀 없는 경우를 감지합니다.
+
+```tsx
+const messages = defineMessages({
+  // WORKS
+  foo: {
+    defaultMessage:
+      '{count, plural, =1 {Someone joined} one {# member joined} other {# members joined}}',
+  },
+  // WORKS
+  bar: {
+    defaultMessage:
+      '{count, plural, =1 {Delete file} one {Delete # file} other {Delete # files}}',
+  },
+  // FAILS
+  baz: {
+    defaultMessage:
+      '{count, plural, one {Someone joined} other {# members joined}}',
+  },
+})
+```
+
+### `enforce-id`
+
+`MessageDescriptor`에 생성된 ID를 반드시 설정하도록 합니다.
+
+#### 도입 이유
+
+파이프라인에서 린터를 통해 자동 또는 수동 ID 생성 방식을 강제할 수 있습니다. 이 규칙은 자동 수정으로 자동 생성된 ID를 삽입하여 지정한 방식을 따르도록 합니다.
+
+```tsx
+
+const messages = defineMessages({
+  // PASS
+  foo: {
+    id: '19shaf'
+    defaultMessage: '{var, plural, one{one} other{other}}',
+  },
+  // FAILS
+  bar: {
+    id: 'something',
+    defaultMessage: '{var, plural, offset:1 one{one} other{other}}',
+  },
+  // FAILS
+  bar: {
+    defaultMessage: '{var, plural, offset:1 one{one} other{other}}',
+  },
+});
+```
+
+#### 옵션
+
+```js
+export default [
+  {
+    plugins: {
+      formatjs,
+    },
+    rules: {
+      'formatjs/enforce-id': [
+        'error',
+        {
+          idInterpolationPattern: '[sha512:contenthash:base64:6]',
+        },
+      ],
+    },
+  },
+]
+```
+
+- `idInterpolationPattern`: ID를 검증할 때 사용할 패턴입니다.
+- `idWhitelist`: 정규 표현식을 담은 문자열 배열입니다. 이 배열로 메시지에 허용할 사용자 정의 ID를 지정합니다. 예를 들어 '`\\.`'는 점이 포함된 모든 ID를 허용하고, `'^payment_.*'`는 `payment_`로 시작하는 모든 사용자 정의 ID를 허용합니다. 문자열로 전달하는 백슬래시 \는 반드시 백슬래시를 하나 더 붙여 이스케이프해야 합니다.
+
+### `no-invalid-icu`
+
+`defaultMessage`에 문법적으로 잘못된 문자열을 사용하지 못하도록 합니다.
+
+#### 도입 이유
+
+개발자가 보기에는 올바르지만 실제로는 ICU 문법에 맞지 않는 문자열을 놓치기 쉽습니다. 예를 들어 다음 코드는 ESLint 오류를 발생시킵니다.
+
+```typescript
+formatMessage(
+  {
+    defaultMessage: '{count, plural one {#} other {# more}}', //Missing a comma!
+  },
+  {
+    count: 1,
+  }
+)
+```
+
+#### 옵션
+
+`requiresOtherClause`를 설정하여 `select`, `plural`, `selectordinal` 인수에 `other` 절을 필수로 포함할지 지정할 수 있습니다(ICU MessageFormat과 마찬가지로 기본값은 모두 `true`입니다). 세 인수 타입에 한꺼번에 적용하려면 불리언을 전달하고, 특정 인수 타입에 대해서만 비활성화하려면 객체를 전달합니다.
+
+```js
+export default [
+  {
+    plugins: {
+      formatjs,
+    },
+    rules: {
+      'formatjs/no-invalid-icu': [
+        'error',
+        {
+          requiresOtherClause: {
+            select: false,
+            plural: true,
+            selectordinal: true,
+          },
+        },
+      ],
+    },
+  },
+]
+```
+
+### `no-id`
+
+`MessageDescriptor`에 ID를 명시적으로 지정하지 못하도록 합니다.
+
+#### 도입 이유
+
+일반적으로 [다음과 같은 이유](https://formatjs.github.io/docs/getting-started/message-declaration)로 ID 자동 생성을 권장합니다. 이 규칙은 ID를 명시적으로 설정하지 않도록 합니다.
+
+### `no-complex-selectors`
+
+문장이 지나치게 복잡하지 않은지 확인합니다.
+복잡도는 문장의 선택자를 기준으로 모든 경우를 펼쳤을 때 생성되는 문자열 수로 결정합니다. 예를 들어 다음 문장을 살펴보겠습니다.
+
+```
+I have {count, plural, one{a dog} other{many dogs}}
+```
+
+복수형 선택자를 펼치면 `I have a dog`와 `I have many dogs`라는 문장 2개가 생성되므로 복잡도는 2입니다.
+기본 복잡도 제한은 20입니다([Smartling 기준 참고](https://help.smartling.com/hc/en-us/articles/360008030994-ICU-MessageFormat)).
+
+#### 옵션
+
+```js
+export default [
+  {
+    plugins: {
+      formatjs,
+    },
+    rules: {
+      'formatjs/no-complex-selectors': [
+        'error',
+        {
+          limit: 3,
+        },
+      ],
+    },
+  },
+]
+```
+
+### `no-useless-message`
+
+번역이 필요 없는 메시지를 사용하지 못하도록 합니다.
+
+#### 도입 이유
+
+`{test}`와 같은 메시지에는 번역가가 번역할 내용이 없습니다. 코드에서 `test`를 직접 참조해야 합니다.
+
+### `prefer-formatted-message`
+
+가능하면 `<FormattedMessage>`를 사용하고 명령형 API인 `intl.formatMessage(...)`는 사용하지 않습니다.
+
+```tsx
+// Bad
+<p>
+  {intl.formatMessage({defaultMessage: 'hello'})}
+</p>
+
+// Good
+<p>
+  <FormattedMessage defaultMessage="hello" />
+</p>
+```
+
+#### 도입 이유
+
+JSX 코딩 스타일을 일관되게 유지하고 문법을 간결하게 만들 수 있습니다.
+
+`--fix`는 `useIntl()` 바인딩을 사용하는 JSX의 직계 자식 요소를 변환하고 `FormattedMessage`의 import를 관리합니다. 단순한 인라인 설명자만 수정하며 안전하게 수정할 수 없는 경우에는 진단만 보고합니다. 훅 호출은 그대로 유지합니다.
+
+### `prefer-full-sentence`
+
+메시지는 그 자체로 완결되어야 합니다. 온전한 레이블이나 의도적으로 사용한 표기법도 허용됩니다. 메시지 앞뒤에 공백이 있으면 다른 문자열과 이어 붙이는 문장 조각일 가능성이 높으며, 이는 현지화에서 피해야 할 패턴입니다. 로케일마다 단위와 띄어쓰기가 다르므로 `{count}day`처럼 플레이스홀더를 단어에 바로 붙여도 검사에 실패합니다.
+
+#### 도입 이유
+
+- 언어마다 어순, 문법 규칙, 문장 구조가 다르므로 문자열을 이어 붙이면 올바르게 번역할 수 없습니다.
+- 번역가가 정확하게 번역하려면 문장 전체가 필요합니다.
+- 앞뒤 공백은 메시지가 문장 조각일 수 있음을 나타내는 징후입니다.
+- 단위는 플레이스홀더에 붙이지 말고 ICU 숫자 스켈레톤이나 `Intl` 포매터로 표시해야 합니다.
+
+```tsx
+const messages = defineMessages({
+  // WORKS
+  foo: {
+    defaultMessage: 'Hello {name}, welcome back!',
+  },
+  // FAILS — leading whitespace
+  bar: {
+    defaultMessage: ' items in your cart',
+  },
+  // FAILS — trailing whitespace
+  baz: {
+    defaultMessage: 'You have ',
+  },
+  // FAILS — placeholder joined to a unit
+  qux: {
+    defaultMessage: '{duration}day',
+  },
+})
+```
+
+#### 의도적으로 사용한 표기법
+
+`#`에 접사를 붙이는 것은 `selectordinal` 분기 안에서 허용됩니다. 영어의 `#st`나 일본어의 `#日`가 그 예입니다. 번역가가 분기 전체를 조정할 수 있기 때문입니다. 이 예외는 가장 가까운 복수형 문맥을 기준으로 적용하며, `#items`처럼 기수에 단어를 붙이면 여전히 검사에 실패합니다.
+
+`allowlist`를 명시적으로 설정하면 `v{version}`이나 `Q{quarter, number}` 같은 축약 표기를 허용할 수 있습니다. 각 항목에는 ICU `argument` 이름과 `prefix` 또는 `suffix`를 지정합니다.
+
+```json
+{
+  "formatjs/prefer-full-sentence": [
+    "error",
+    {
+      "allowlist": [
+        {"argument": "version", "prefix": "v"},
+        {"argument": "quarter", "prefix": "Q"},
+        {"argument": "generation", "suffix": "G"}
+      ]
+    }
+  ]
+}
+```
+
+각 항목은 대소문자를 구분하여 인접한 단어 토큰 전체와 인수 이름이 일치하는지 검사합니다. `v{version}`을 허용해도 `previewv{version}`, `v{revision}` 또는 `v{version}days`까지 허용되지는 않습니다. 일반 인수와 숫자 인수만 허용 목록에 추가할 수 있습니다. 앞뒤 공백, 잘못된 ICU 문법, 허용 항목과 무관한 문장 조각은 복수형 또는 선택 분기와 리치 텍스트 태그 안에서도 여전히 검사에 실패합니다. 기본 허용 목록은 비어 있습니다.
+
+허용 목록 자체가 표기법을 현지화하지는 않습니다. 번역가가 해당 로케일의 표기법을 사용할 수 있도록 분기 약어를 번역 대상 메시지에 포함합니다. 측정 단위는 허용 목록에 추가하기보다 ICU 숫자 스켈레톤이나 `Intl` 포매터를 사용하는 것이 좋습니다.
+
+### `prefer-pound-in-plural`
+
+복수형 인수 안에서 개수를 참조할 때는 인수를 반복하는 대신 `#`을 사용합니다.
+
+**잘못된 예:**
+
+```icu-message-format
+I have {count} {
+  count, plural,
+    one {apple}
+    other {apples}
+  }
+}
+```
+
+**잘못된 예:**
+
+```icu-message-format
+I have {count} {
+  count, plural,
+    one {apple}
+    other {apples}
+  }
+}
+```
+
+**올바른 예:**
+
+```icu-message-format
+I have {
+  count, plural,
+    one {# apple}
+    other {# apples}
+  }
+}
+```
+
+**잘못된 예:**
+
+```icu-message-format
+I have {
+  count, plural,
+    one {{count} apple}
+    other {{count} apples}
+  }
+}
+```
+
+**올바른 예:**
+
+```icu-message-format
+I have {
+  count, plural,
+    one {# apple}
+    other {# apples}
+  }
+}
+```
+
+**잘못된 예:**
+
+```icu-message-format
+I won the {ranking}{
+  count, selectordinal,
+    one {st}
+    two {nd}
+    few {rd}
+    other {th}
+} place.
+```
+
+**올바른 예:**
+
+```icu-message-format
+I won the {ranking}{
+  count, selectordinal,
+    one {#st}
+    two {#nd}
+    few {#rd}
+    other {#th}
+} place.
+```
+
+#### 도입 이유
+
+1. 메시지가 더 간결해집니다.
+2. 개수가 숫자로 올바르게 포맷되도록 합니다.
+
+## enforce-message-types
+
+메시지 값을 검사하고 TypeScript 인수 타입을 ICU 메시지와 동기화합니다. JavaScript나 타입이 지정되지 않은 호출에서는 [`enforce-placeholders`](#enforce-placeholders)처럼 인라인 값을 검사합니다. 타입이 지정된 호출에서는 TypeScript가 변수, 누락된 인수, 잘못된 값 타입도 검사할 수 있습니다.
+
+### 설정
+
+TypeScript를 지원하는 ESLint 파서를 사용하고 규칙을 활성화한 다음 `eslint --fix`를 실행합니다.
+
+```js
+{
+  'formatjs/enforce-message-types': ['error', {generateTypes: true}]
+}
+```
+
+이 규칙은 recommended 및 strict 프리셋에 포함되지 않습니다. 규칙을 계속 활성화해 두세요. TypeScript는 생성된 타입을 검사하지만, 타입이 여전히 메시지 본문과 일치하는지는 린터만 검사합니다.
+
+```ts
+// Before
+const items = defineMessage({defaultMessage: '{count, number} items'})
+
+// After autofix
+const items = defineMessage<{readonly count: number | bigint}>({
+  defaultMessage: '{count, number} items',
+})
+
+intl.formatMessage(items, {count: 2}) // OK
+intl.formatMessage(items, {count: 'two'}) // Type error
+intl.formatMessage(items) // Type error: count is required
+```
+
+### 자동 수정 지원 범위
+
+- `defineMessage`와 `defineMessages` 함수(제공 패키지: `@formatjs/intl`, `react-intl` 또는 `react-intl/server`)
+- 인라인 `formatMessage`, `$t` 및 `$formatMessage` 호출
+- `new IntlMessageFormat` 생성자(제공 패키지: `intl-messageformat`)
+- 식별자나 열거형 멤버를 키로 사용하는 항목을 포함하여 기존 메시지를 참조하는 카탈로그 항목. 참조에는 `MessageValuesOf<typeof message>`를 사용합니다.
+- 메시지 헬퍼와 포매터 호출에서만 사용하는 로컬 `const` 설명자
+
+자동 수정은 직접 작성한 타입을 포함해 첫 번째 제네릭 타입 인수를 갱신하고, 선택 사항인 두 번째 제네릭 타입 인수는 유지합니다. 필요에 따라 타입 import를 추가합니다. 헬퍼는 기본적으로 인수를 받지 않으므로 빈 메시지에는 `<{}>`나 `{typed: true}` 옵션이 필요하지 않습니다. 여러 종류의 메시지가 섞인 카탈로그나 인라인 호출에서 인수가 없음을 명시해야 할 때는 해당 FormatJS 패키지에서 가져온 `NoMessageValues`를 사용합니다. 이 타입은 `Record<never, never>`이므로 `@typescript-eslint/no-empty-object-type` 규칙을 비활성화하지 않아도 생성된 타입 정의가 해당 규칙과 호환됩니다.
+
+```ts
+import {
+  defineMessages,
+  type NoMessageValues,
+  type MessageValue,
+} from 'react-intl'
+
+const messages = defineMessages<{
+  readonly hello: NoMessageValues
+  readonly welcome: {readonly name: MessageValue}
+}>({
+  hello: {defaultMessage: 'Hello'},
+  welcome: {defaultMessage: 'Welcome, {name}'},
+})
+```
+
+### 생성되는 인수 타입
+
+| ICU 인수          | 타입                                   |
+| ----------------- | -------------------------------------- |
+| 숫자 또는 복수형  | `number \| bigint`                     |
+| 날짜 또는 시간    | `number \| Date`                       |
+| 선택              | `string`                               |
+| 일반 플레이스홀더 | `MessageValue`                         |
+| 리치 텍스트 태그  | `MessageTag` (포맷팅 시 호출되는 콜백) |
+
+타입에는 모든 ICU 분기의 인수가 포함됩니다. 동일한 인수를 서로 호환되지 않는 방식으로 사용하면 수정하는 대신 진단을 보고합니다. 생성되는 속성은 읽기 전용이지만 런타임에 객체가 동결되지는 않습니다.
+
+### 옵션
+
+- **`generateTypes`** (기본값 `false`): 타입이 지정되지 않은 TypeScript 메시지에 타입을 추가합니다. 이 옵션을 꺼도 기존에 타입이 지정된 메시지는 검사하고 갱신합니다.
+- **`ignoreList`**: 래퍼에서 제공하는 인수 이름입니다. 인라인 검사에서는 이 인수를 무시하며, 생성되는 타입에서는 선택 사항으로 지정하고 목록에 있는 추가 키를 허용합니다. 값을 전달하는 경우에는 여전히 타입이 올바라야 합니다. 이 옵션이 런타임에 값을 제공하지는 않습니다.
+- **`moduleSource`**: 인라인 포매터 호출에 사용할 타입을 가져올 패키지입니다. `@formatjs/intl`, `react-intl` 또는 `react-intl/server` 중 하나를 선택합니다. 기본적으로 처음 일치하는 import를 사용하며, 일치하는 항목이 없으면 `@formatjs/intl`로 폴백합니다. 애플리케이션 래퍼에서 포매터를 제공하는 경우 이 옵션을 명시적으로 설정합니다.
+
+### 명시적 타입 표기와 동적 키
+
+자동 수정은 범위가 넓은 `MessageDescriptor` 타입 표기를 `TypedMessageDescriptor` 타입으로 대체하며, 카탈로그에서는 메시지별 타입도 지정합니다. 로컬 별칭, 다른 모듈에서 가져온 설명자 별칭, `Record` 타입, 속성 맵, `Readonly` 래퍼를 지원합니다. 이러한 타입 표기는 `isolatedDeclarations`와 호환됩니다.
+
+**카탈로그 키의 정확한 지정:** 포괄적인 인덱스 시그니처와 선택적 항목을 실제로 존재하는 메시지로 대체합니다. 동적 키로 인덱싱하기 전에 키 타입을 `keyof typeof messages`로 좁힙니다. 메시지를 동적으로 선택할 때는 선택될 수 있는 모든 메시지에 유효한 값을 전달해야 합니다.
+
+### 제한 사항
+
+타입을 생성하려면 정적인 메시지 본문이 필요합니다. ID만 있는 메시지, 동적 문자열, 스프레드 구문, 임의의 계산된 속성에서는 타입을 추론할 수 없습니다. 생성자 자동 수정은 정적인 `ignoreTag` 옵션을 지원하지만 파싱된 AST 입력이나 동적 파서 옵션은 지원하지 않습니다. 지원되지 않는 타입 선언은 타입을 추측하는 대신 진단을 보고하며, 설명자에 대한 타입 단언은 변경하지 않습니다.
+
+래퍼를 통해 메시지를 전달할 때는 생성된 타입을 유지합니다. 타입을 `MessageDescriptor`나 `any`로 넓히면 검사가 작동하지 않습니다. 이 규칙은 JavaScript용 타입을 생성하지 않으며 번역된 카탈로그도 검증하지 않습니다.

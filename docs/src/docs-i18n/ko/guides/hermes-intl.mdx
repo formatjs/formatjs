@@ -1,0 +1,106 @@
+FormatJS는 Hermes용으로 Rust 기반 `Intl` API 12종과 `Temporal`을 제공합니다. Rust 라이브러리와 로케일 데이터는 미리 빌드되어 있으므로 Rust 툴체인이 필요하지 않습니다.
+
+## React Native(권장)
+
+New Architecture와 Hermes를 사용하는 React Native 0.76+ 앱에서는 자동으로 링크되는 다음 래퍼 패키지를 설치합니다.
+
+```sh
+npm install @formatjs/react-native-hermes-intl @formatjs/react-native-hermes-temporal
+cd ios && pod install
+```
+
+`@formatjs/react-native-hermes-temporal`은 `Intl`만 필요한 경우 생략합니다. 진입점(`index.js` / `index.ts`) 맨 위에서 애플리케이션 코드나 `react-intl`보다 먼저 Intl, Temporal 순으로 가져옵니다.
+
+```ts
+import '@formatjs/react-native-hermes-intl'
+import '@formatjs/react-native-hermes-temporal'
+```
+
+Gradle과 CocoaPods가 현재 플랫폼에 맞는 사전 빌드된 SDK 아카이브를 자동으로 다운로드하고 SHA-256으로 검증한 후 캐시합니다. 두 래퍼 중 어느 쪽이든 로컬 빌드나 사용자 지정 로케일을 포함한 SDK 빌드를 대신 사용하려면 `FORMATJS_HERMES_SDK`에 해당 경로를 지정합니다.
+
+이후에는 평소처럼 `IntlProvider`와 `react-intl`을 사용합니다. 네이티브 코드를 추가하거나 앱을 다시 빌드할 수 없다면 [TypeScript 폴리필 폴백](/docs/guides/react-native-hermes)을 사용합니다.
+
+## 포함된 API
+
+`getCanonicalLocales`, `supportedValuesOf`, `Locale`, `PluralRules`,
+`ListFormat`, `DisplayNames`, `Segmenter`, `Collator`, `NumberFormat`,
+`RelativeTimeFormat`, `DateTimeFormat`, `DurationFormat`이 포함됩니다.
+
+```js
+new Intl.NumberFormat('en', {style: 'currency', currency: 'USD'}).format(12.5)
+// '$12.50'
+new Intl.ListFormat('fr').format(['A', 'B'])
+// 'A et B'
+new Intl.PluralRules('en').select(1)
+// 'one'
+Array.from(new Intl.Segmenter('en').segment('A🙂B'), part => part.segment)
+// ['A', '🙂', 'B']
+```
+
+## Temporal
+
+SDK는 Rust 기반 [Temporal](/docs/polyfills/temporal)(`globalThis.Temporal` 및 `Date.prototype.toTemporalInstant`)도 제공합니다. WebAssembly 없이 SDK에 내장된 달력 및 시간대 데이터를 사용합니다.
+
+React Native에서 `@formatjs/react-native-hermes-temporal`은 기기의 현재 IANA 시간대를 자동으로 읽습니다(iOS/macOS에서는 `CFTimeZoneCopySystem`, Android에서는 `persist.sys.timezone` 사용).
+
+CMake로 직접 통합하려면 Temporal 어댑터를 Intl과 함께 링크하고 애플리케이션 스크립트를 실행하기 전에 JavaScript 스레드에서 둘 다 설치합니다.
+
+```cmake
+formatjs_intl(appmodules)
+formatjs_temporal(appmodules)
+```
+
+```cpp
+#include <formatjs/hermes/intl.h>
+#include <formatjs/hermes/temporal.h>
+
+formatjs::installIntl(runtime);
+formatjs::installTemporal(runtime, {
+    [] { return "America/New_York"; }, // replace with platform IANA timezone
+    {}, // optional decimal epoch nanoseconds callback
+});
+```
+
+## CMake로 직접 통합
+
+React Native 이외의 환경에 Hermes를 내장하거나 네이티브 코드를 수동으로 연결하려면 [SDK 릴리스](https://github.com/formatjs/formatjs/releases?q=formatjs-hermes-intl)(`formatjs-hermes-intl_v<version>`)에서 사전 빌드된 아카이브를 다운로드합니다.
+
+| 아카이브                                          | 대상 플랫폼                                            | 로케일                      |
+| ------------------------------------------------- | ------------------------------------------------------ | --------------------------- |
+| `formatjs-hermes-intl-desktop.tar.gz`             | Linux x86_64 GNU, macOS arm64/x86_64                   | Chromium UI (351개, 기본값) |
+| `formatjs-hermes-intl-android.tar.gz`             | Android arm64-v8a, armeabi-v7a, x86, x86_64            | Chromium UI (351개, 기본값) |
+| `formatjs-hermes-intl-apple.tar.gz`               | iOS arm64, 시뮬레이터 arm64/x86_64, macOS arm64/x86_64 | Chromium UI (351개, 기본값) |
+| `formatjs-hermes-intl-desktop-all-locales.tar.gz` | Linux x86_64 GNU, macOS arm64/x86_64                   | 전체 CLDR(657개)            |
+| `formatjs-hermes-intl-android-all-locales.tar.gz` | Android arm64-v8a, armeabi-v7a, x86, x86_64            | 전체 CLDR(657개)            |
+| `formatjs-hermes-intl-apple-all-locales.tar.gz`   | iOS arm64, 시뮬레이터 arm64/x86_64, macOS arm64/x86_64 | 전체 CLDR(657개)            |
+
+Windows SDK는 포함되지 않습니다. 아카이브의 압축을 풀고 해당 디렉터리의 절대 경로를 환경 변수 `FORMATJS_HERMES_SDK`로 내보낸 다음, 런타임의 JSI 헤더를 이미 사용하는 CMake 대상에 SDK를 링크합니다(CMake 3.17+, 예외 처리가 활성화된 C++17, iOS 15.1+).
+
+```cmake
+include("$ENV{FORMATJS_HERMES_SDK}/cmake/FormatJSIntl.cmake")
+formatjs_intl(appmodules)
+```
+
+애플리케이션 코드를 불러오기 전에 JavaScript 스레드에서 `formatjs::installIntl(runtime)`을 호출합니다(같은 런타임에서 다시 호출해도 아무 작업도 수행하지 않습니다).
+
+```cpp
+#include <formatjs/hermes/intl.h>
+
+formatjs::installIntl(runtime);
+```
+
+바이트코드만으로 시작하려면 `js/extensions.js`를 런타임과 버전이 정확히 일치하는 `hermesc`로 컴파일합니다. 컴파일 결과를 평가해 설정 객체를 얻은 다음 `formatjs::installIntl(runtime, extensions)`에 전달합니다.
+
+## 사용자 지정 로케일 데이터
+
+기본 SDK는 Chromium 데스크톱의 UI 언어 집합(지역별·문자 체계별 변형을 포함한 로케일 351개)과 정적 IANA 시간대 및 달력 테이블을 Rust 코드에 직접 컴파일해 넣습니다. 이때 상위 로케일과의 차이를 손실 없이 저장하고 공유 하위 맵의 중복을 제거한 뒤 deflate로 압축합니다(컴파일된 로케일 팩은 ABI당 약 8.55 MB이며 필요한 시점에 로케일별로 압축을 풉니다. IANA 시간대 테이블, 달력 데이터, 정렬·텍스트 분할·ICU4X 테이블, 네이티브 코드를 포함하면 Android에서 링크된 전체 바이너리는 ABI당 약 30 MB, 설치 크기는 약 31 MB, 압축된 다운로드 크기는 약 15 MB입니다). 런타임에 JSON을 파싱하거나 로케일을 가져올 필요가 없습니다. 런타임에 `Intl.DateTimeFormat.__addTZData`로 시간대 데이터를 재정의하는 기능은 그대로 사용할 수 있습니다.
+
+소스에서 직접 빌드하지 않고 CLDR 로케일 657개를 모두 사용하려면 사전 빌드된 `*-all-locales.tar.gz` 아카이브를 사용합니다(ABI당 컴파일된 로케일 팩 약 19.95 MB, 링크된 전체 바이너리 약 41 MB). React Native에서는 `FORMATJS_HERMES_SDK_LOCALES=all`을 설정한 뒤 `pod install`이나 Gradle을 실행하면 래퍼가 `all-locales` 버전을 다운로드하고 캐시합니다.
+
+원하는 로케일만 선별해 배포하려면(예: `en,fr`) `--//crates/intl_data:locales=en,fr` 옵션으로 소스에서 SDK를 빌드하고 `FORMATJS_HERMES_SDK`에 빌드 결과의 압축을 푼 경로를 지정합니다. 데스크톱, Android, Apple 플랫폼별 빌드 명령은 [SDK 가이드](https://github.com/formatjs/formatjs/tree/main/native/hermes/package#build-from-source)를 참고하세요.
+
+## 예제
+
+- [React Native Android 및 iOS 예제](https://github.com/formatjs/hermes-intl): 한 화면에서 모든 API를 보여 주고, 렌더링된 텍스트를 검증하고 스크린샷을 비교합니다.
+- [독립형 Bazel 사용 예제](https://github.com/formatjs/formatjs/tree/main/examples/hermes-intl): Rust를 컴파일하지 않고 실제 Hermes에서 소스와 사전 컴파일된 코드를 각각 사용하는 설정을 보여 줍니다.
+- [Hermes contrib 통합](https://github.com/formatjs/formatjs/tree/main/native/hermes/package/contrib): 스크립트 실행 전에 설치가 이루어지도록 Hermes 확장 시스템에 등록합니다.

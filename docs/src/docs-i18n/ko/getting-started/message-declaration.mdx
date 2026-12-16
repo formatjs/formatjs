@@ -1,0 +1,79 @@
+`id`만으로 메시지를 선언할 수도 있지만, 다음과 같은 이유로 메시지를 사용하는 위치에 `defaultMessage`를 함께 선언하는 것을 적극 권장합니다.
+
+1. 메시지를 사용하는 위치에 함께 선언하면 메시지를 따로 관리할 필요가 없습니다. 사용처를 변경하거나 삭제할 때 메시지도 함께 변경되거나 삭제됩니다.
+2. 메시지는 맥락에 크게 좌우됩니다. 개발자가 특정 문법을 전제로 메시지를 작성하는 경우가 많습니다. 버튼이나 행동 유도 문구와 레이블도 서로 다르게 번역됩니다.
+3. 텍스트 스타일도 메시지 자체에 따라 달라집니다. 텍스트 잘림이나 대문자 표기 방식 등은 메시지 자체에도 분명히 영향을 미칩니다.
+4. 툴체인과 더 잘 연동됩니다. 대부분의 툴체인은 파일 간 참조를 확인하여 문법이나 사용법이 올바른지 검증할 수 없습니다.
+
+완결된 메시지 작성, 로케일에 맞는 포맷팅, 브랜드 이름 및 용어에 관한 지침은 [국제화 모범 사례](/docs/guides/best-practices)를 참고하세요.
+
+기본적으로 formatjs 메시지는 [ICU 문법](/docs/core-concepts/icu-syntax)을 사용하며, [Fluent](https://github.com/projectfluent/fluent.js/) 등 다른 메시지 형식에서 흔히 볼 수 있는 몇 가지 기능을 추가로 제공합니다. 이 섹션에서는 메시지 추출을 위해 실제로 지원되는 `formatjs` API 호출 방법을 중점적으로 설명합니다.
+
+## 명령형 API `intl.formatMessage` 사용
+
+```tsx
+// Method must be exactly `intl.formatMessage`
+intl.formatMessage(
+  {
+    description: 'A message', // Description should be a string literal
+    defaultMessage: 'My name is {name}', // Message should be a string literal
+  },
+  {
+    name: userName,
+  } // Values should be an object literal, but not necessarily every value inside
+)
+```
+
+## React API `<FormattedMessage/>` 사용
+
+```tsx
+<FormattedMessage
+  description="A message" // Description should be a string literal
+  defaultMessage="My name is {name}" // Message should be a string literal
+  values={
+    {
+      name: userName,
+    } // Values should be an object literal, but not necessarily every value inside
+  }
+/>
+```
+
+## Vue API 및 `$formatMessage` 등의 템플릿 메서드 사용
+
+```vue
+<template>
+  <p>{{ $formatNumber(3, {style: 'currency', currency: 'USD'}) }}</p>
+</template>
+```
+
+## 나중에 사용할 메시지를 `defineMessage`로 미리 선언하기(덜 권장하는 방식)
+
+```tsx
+const message = defineMessage({
+  description: 'A message', // Description should be a string literal
+  defaultMessage: 'My name is {name}', // Message should be a string literal
+})
+
+intl.formatMessage(message, {name: 'John'}) // My name is John
+
+<FormattedMessage
+  {...message}
+  values={{
+    name: 'John',
+  }}
+/> // My name is John
+```
+
+<Admonition type="caution">
+  FormatJS는 AST를 기반으로 코드베이스에서 메시지를 추출하므로
+  `intl.formatMessage()`를 호출하거나, 내장 React 컴포넌트 또는 Vue 메서드를
+  사용하거나, `--additionalFunctionNames`/`--additionalComponentNames` 옵션을
+  [CLI](/docs/tooling/cli)에서 올바르게 설정해야 합니다.
+</Admonition>
+
+<Admonition type="caution">
+  `defineMessage`를 사용하여 메시지를 선언하고 즉시 포맷하지 않아도 추출기는
+  해당 메시지를 추출할 수 있습니다. 하지만
+  [enforce-placeholders](/docs/tooling/linter#enforce-placeholders) 린터
+  규칙으로는 해당 메시지를 분석할 수 없습니다.
+</Admonition>

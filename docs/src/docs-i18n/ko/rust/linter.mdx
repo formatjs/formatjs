@@ -1,0 +1,128 @@
+---
+title: Linter (Rust)
+---
+
+`formatjs_linter`는 [OXC](https://oxc.rs) AST 방문자를 기반으로 만든 FormatJS 및 `react-intl`용
+네이티브 Rust linter입니다. 자동 수정 지원, 인라인
+비활성화 지시문, ESLint / `.oxlintrc.json` 설정 호환성과 함께
+[`eslint-plugin-formatjs`](/docs/tooling/linter)의 26개 규칙을 모두 구현합니다.
+
+[`formatjs lint`](/docs/tooling/cli#린팅) CLI 명령을 구동하며,
+사용자 지정 Rust 도구나 OXC 기반 linter에 직접 포함할 수도 있습니다.
+
+## 설치
+
+`Cargo.toml`에 `formatjs_linter`를 추가하세요.
+
+```toml
+[dependencies]
+formatjs_linter = "0.2"
+oxc_span = "0.125"
+```
+
+## 빠른 시작
+
+`lint_source`를 사용하면 내장 프리셋(`LintConfig::recommended()` 또는 `LintConfig::strict()`)으로
+JavaScript 또는 TypeScript 파일을 파싱하고 린트할 수 있습니다.
+
+```rust
+use formatjs_linter::{LintConfig, apply_fixes, line_col, lint_source};
+use oxc_span::SourceType;
+
+fn main() {
+    let source = r#"
+        import {FormattedMessage} from 'react-intl';
+        export const Greeting = () => (
+            <FormattedMessage defaultMessage="Hello  world" />
+        );
+    "#;
+
+    let config = LintConfig::recommended();
+    let diagnostics = lint_source(source, SourceType::tsx(), &config);
+
+    for diag in &diagnostics {
+        let (line, col) = line_col(source, diag.start);
+        println!("{line}:{col} [{}] {}", diag.rule, diag.message);
+    }
+
+    // Apply all non-overlapping autofixes
+    if let Some(fixed) = apply_fixes(source, &diagnostics) {
+        println!("{fixed}");
+    }
+}
+```
+
+## OXC 방문자에 포함하기
+
+도구에서 이미 `oxc_parser`로 파일을 파싱하고 있다면, 두 번 파싱하지 않도록 파싱된 `Program`을
+`lint_program`에 직접 전달하세요(또는 `oxc::ast_visit::Visit`를 통해 `FormatJsVisitor`를 포함하세요).
+
+```rust
+use formatjs_linter::{FormatJsVisitor, LintConfig, lint_program};
+use oxc::ast_visit::Visit;
+use oxc_allocator::Allocator;
+use oxc_parser::Parser;
+use oxc_span::SourceType;
+
+fn lint_existing_ast(source: &str, config: &LintConfig) {
+    let allocator = Allocator::default();
+    let ret = Parser::new(&allocator, source, SourceType::tsx()).parse();
+
+    // Runs FormatJsVisitor and applies inline disable directives
+    let diagnostics = lint_program(&ret.program, source, config);
+    println!("Found {} diagnostic(s)", diagnostics.len());
+
+    // Or drive FormatJsVisitor directly inside a composite AST walk
+    let mut visitor = FormatJsVisitor::new(source, config);
+    visitor.visit_program(&ret.program);
+    let raw_diagnostics = visitor.into_diagnostics();
+    println!("Raw diagnostics before directives: {}", raw_diagnostics.len());
+}
+```
+
+## 설정
+
+`LintConfig::from_oxlintrc_json`은 `rules`(`"formatjs/<rule>"` 키), `settings.formatjs`,
+`ignorePatterns`, 경로별 `overrides`를 포함하는 ESLint / `.oxlintrc.json` 스타일의 JSON
+파일을 로드합니다.
+
+```rust
+use formatjs_linter::{LintConfig, lint_source};
+use oxc_span::SourceType;
+
+fn lint_with_config(raw_json: &str, rel_path: &str, source: &str) -> anyhow::Result<()> {
+    let root_config = LintConfig::from_oxlintrc_json(raw_json)?;
+    if root_config.is_ignored(rel_path) {
+        return Ok(());
+    }
+
+    let file_config = root_config.for_file(rel_path);
+    let diagnostics = lint_source(source, SourceType::tsx(), &file_config);
+    println!("{rel_path}: {} diagnostic(s)", diagnostics.len());
+    Ok(())
+}
+```
+
+## 인라인 비활성화 지시문
+
+`lint_source`와 `lint_program`은 JS, TS,
+JSX의 인라인 억제 주석을 따릅니다.
+
+- `// formatjs-disable-next-line [rule, ...]`
+- `// formatjs-disable-line [rule, ...]`
+- `/* formatjs-disable [rule, ...] */` 및 `/* formatjs-enable [rule, ...] */`
+
+ESLint나 Oxlint에서 그대로 마이그레이션할 수 있도록 `formatjs/<rule>`을 대상으로 하는 `oxlint-disable*` 및
+`eslint-disable*` 지시문도 인식합니다.
+
+## 규칙 동등성
+
+`ALL_RULE_NAMES`의 26개 규칙은 모두 [`eslint-plugin-formatjs`](/docs/tooling/linter#사용-가능한-규칙)와 일치하며,
+규칙 이름, 진단, 자동 수정, `recommended` / `strict` 프리셋을 다루는 병렬 적합성 테스트 스위트로
+검사됩니다.
+
+## API 문서
+
+- [docs.rs의 `formatjs_linter`](https://docs.rs/formatjs_linter)
+- [crates.io의 `formatjs_linter`](https://crates.io/crates/formatjs_linter)
+- [`formatjs lint` CLI 레퍼런스](/docs/tooling/cli#린팅)

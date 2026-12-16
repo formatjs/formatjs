@@ -1,0 +1,796 @@
+React Intl은 국제화 컨텍스트를 설정하고 웹 UI에 표시할 날짜, 숫자, 문자열을 포맷하는 작업을 선언적으로 처리할 수 있도록 React 컴포넌트 모음을 제공합니다. 이 컴포넌트들은 React Intl의 명령형 [API](api)를 기반으로 React 요소를 렌더링합니다.
+
+## 컴포넌트를 사용하는 이유
+
+`<Formatted*>` 컴포넌트를 사용하면 React의 관례에 맞게 앱에 국제화 기능을 통합할 수 있습니다. 또한 매번 명령형 API를 직접 사용하는 것에 비해 다음과 같은 장점이 있습니다.
+
+- 다른 React 컴포넌트와 자연스럽게 조합할 수 있는 React 요소를 렌더링합니다.
+- `<FormattedMessage>`에서 문자열과 메시지의 리치 텍스트 포맷팅을 지원합니다.
+- `<FormattedRelativeTime>`처럼 시간이 지남에 따라 표시 내용을 갱신하는 고급 기능을 구현합니다.
+- TypeScript 타입 정의를 제공합니다.
+
+## IntlProvider
+
+React Intl은 프로바이더 패턴을 사용해 국제화 컨텍스트의 적용 범위를 컴포넌트 트리로 한정합니다. 이렇게 하면 컴포넌트 트리의 루트에서 현재 로케일과 번역된 문자열 및 메시지 집합 등의 설정을 제공하고 `<Formatted*>` 컴포넌트에서 이 설정을 사용할 수 있습니다. 이는 [Redux](http://redux.js.org/)와 같은 Flux 프레임워크에서 컴포넌트 트리 내의 스토어에 접근할 수 있도록 하는 방식과 같은 개념입니다.
+
+<Admonition type="caution">
+React Intl을 사용하는 모든 앱은 반드시 `<IntlProvider>` 또는 `<RawIntlProvider>` 컴포넌트를 사용해야 합니다.
+</Admonition>
+
+이 컴포넌트는 트리의 국제화 컨텍스트를 설정합니다. 일반적으로 앱의 루트 컴포넌트를 이 컴포넌트로 감싸서 앱 전체에 설정한 국제화 컨텍스트가 적용되도록 합니다. 국제화 설정에 사용할 수 있는 props는 다음과 같습니다.
+
+```ts
+interface IntlConfig {
+  locale: string
+  formats: CustomFormats
+  messages: Record<string, string> | Record<string, MessageFormatElement[]>
+  defaultLocale: string
+  defaultFormats: CustomFormats
+  timeZone?: string
+  textComponent?: React.ComponentType | keyof React.JSX.IntrinsicElements
+  wrapRichTextChunksInFragment?: boolean
+  defaultRichTextElements?: Record<string, FormatXMLElementFn<React.ReactNode>>
+  onError(err: string): void
+}
+```
+
+### locale, formats, messages
+
+사용자의 현재 로케일과 앱을 렌더링할 때 사용할 형식 및 메시지를 지정합니다. 반면 `defaultLocale`과 `defaultFormats`는 앱의 기본값으로, 폴백이 필요할 때나 개발 중에 사용합니다. `defaultMessages`가 없는 이유는 각 [메시지 설명자](#메시지-설명자)가 `defaultMessage`를 제공하기 때문입니다.
+
+### defaultLocale 및 defaultFormats
+
+메시지가 번역되지 않은 경우(`messages`에 없는 경우)에 사용할 기본 로케일과 형식입니다. 한 문장 전체에 동일한 로케일을 적용하려면 `defaultLocale`을 `defaultMessage`를 작성한 로케일로 설정해야 합니다. `defaultLocale`을 지정하지 않거나 잘못 설정하면 문장은 영어로 표시되는데 문장 안의 날짜나 시간은 스페인어로 표시될 수 있습니다.
+
+### textComponent
+
+React Intl의 `<Formatted*>` 컴포넌트에 사용할 기본 래퍼를 설정합니다. 지정하지 않으면 [`<React.Fragment>`](https://reactjs.org/docs/fragments.html)을 사용합니다. V3 이전에는 `span`을 사용했습니다. 자세한 내용은 [마이그레이션 가이드](upgrade-guide-3.x)를 참고하세요.
+
+### onError
+
+사용자 정의 오류 핸들러를 지정할 수 있습니다. 기본적으로 `NODE_ENV`가 `production`으로 설정되어 있지 않으면 `console.error`를 사용해 오류 메시지를 기록합니다.
+
+### onWarn
+
+사용자 정의 경고 핸들러를 지정할 수 있습니다. 기본적으로 `NODE_ENV`가 `production`으로 설정되어 있지 않으면 `console.warning`을 사용해 경고 메시지를 기록합니다.
+
+### wrapRichTextChunksInFragment
+
+리치 텍스트 메시지를 포맷하면 결과가 `Array<string | React.ReactElement>` 타입이므로 key 오류가 발생합니다. 이 옵션은 결과를 하나의 `React.Fragment`로 감싸서 오류가 표시되지 않도록 합니다.
+
+### defaultRichTextElements
+
+태그를 리치 텍스트 포맷팅 함수에 연결하는 맵입니다. `<b>`, `<p>` 등 자주 사용하는 태그의 포맷팅을 한곳에서 관리하거나 코드베이스 전반에 특정 디자인 시스템을 적용하는 데 사용합니다(예: 표준화된 `<a>` 또는 `<button>` 사용). 자세한 배경은 https://github.com/formatjs/formatjs/issues/1752 를 참고하세요.
+
+이러한 설정용 props는 `<IntlProvider>` 컴포넌트 고유의 props와 함께 사용됩니다.
+
+**속성:**
+
+```tsx
+props: IntlConfig &
+  {
+    children: ReactNode,
+  }
+```
+
+마지막으로 `<IntlProvider>`에는 자식 요소를 _반드시_ 전달해야 합니다.
+
+**예시:**
+
+```tsx
+const App = ({importantDate}) => (
+  <div>
+    <FormattedDate
+      value={importantDate}
+      year="numeric"
+      month="long"
+      day="numeric"
+      weekday="long"
+    />
+  </div>
+)
+
+ReactDOM.render(
+  <IntlProvider locale={navigator.language}>
+    <App importantDate={new Date(1459913574887)} />
+  </IntlProvider>,
+  document.getElementById('container')
+)
+```
+
+`navigator.language`가 `"fr"`라고 가정하면 결과는 다음과 같습니다.
+
+```html
+<div>mardi 5 avril 2016</div>
+```
+
+## RawIntlProvider
+
+`React.Context.Provider` 객체로, `IntlProvider`가 내부적으로 사용합니다. `createIntl`과 함께 사용할 수 있습니다.
+
+```tsx
+
+// This is optional but highly recommended
+// since it prevents memory leak
+const cache = createIntlCache()
+
+const intl = createIntl({
+  locale: 'fr-FR',
+  messages: {}
+}, cache)
+
+// Pass it to IntlProvider
+<RawIntlProvider value={intl}>{foo}</RawIntlProvider>
+```
+
+## FormattedDate
+
+런타임 포매터가 [Temporal 입력값](./api#temporal-입력값)을 지원하면 날짜와 시간, 개별 부분, 범위를 렌더링하는 컴포넌트에 이 값을 전달할 수 있습니다.
+
+이 컴포넌트는 [`formatDate`](/docs/react-intl/api#formatdate)와 [`Intl.DateTimeFormat`](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/DateTimeFormat) API를 사용하며, `props`는 앞서 설명한 `DateTimeFormatOptions`에 대응합니다.
+
+**속성:**
+
+```ts
+props: Intl.DateTimeFormatOptions &
+  {
+    value: any,
+    format: string,
+    children: (formattedDate: string) => ReactElement,
+  }
+```
+
+기본적으로 `<FormattedDate>`는 포맷된 날짜를 `<React.Fragment>`에 렌더링합니다. 렌더링 방식을 조정하려면 다른 React 요소로 감싸거나(권장) 함수를 자식으로 전달하세요.
+
+**예시:**
+
+```tsx live
+<FormattedDate value={new Date(1459832991883)} />
+```
+
+**옵션을 지정한 예시:**
+
+```tsx live
+<FormattedDate
+  value={new Date(1459832991883)}
+  year="numeric"
+  month="long"
+  day="2-digit"
+/>
+```
+
+## FormattedDateParts
+
+<Admonition type="caution" title="브라우저 지원">
+  이 기능에는
+  [Intl.DateTimeFormat.prototype.formatToParts](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Intl/DateTimeFormat/formatToParts)
+  API가 필요하지만 IE11에서는 지원하지 않습니다. IE11을 지원하려면
+  [폴리필](/docs/polyfills/intl-datetimeformat)을 사용하세요.
+</Admonition>
+
+이 컴포넌트에서는 자식으로 전달한 함수가 포맷된 날짜의 각 부분에 접근할 수 있으므로 `FormattedDate`보다 세밀하게 표시 방식을 조정할 수 있습니다. [사용 가능한 부분 목록](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/DateTimeFormat/formatToParts)을 참고하세요.
+
+**속성:**
+
+```ts
+props: Intl.DateTimeFormatOptions &
+  {
+    value: any,
+    format: string,
+    children: (parts: Intl.DateTimeFormatPart[]) => ReactElement,
+  }
+```
+
+```tsx live
+<FormattedDateParts
+  value={new Date(1459832991883)}
+  year="numeric"
+  month="long"
+  day="2-digit"
+>
+  {parts => (
+    <>
+      <b>{parts[0].value}</b>
+      {parts[1].value}
+      <small>{parts[2].value}</small>
+    </>
+  )}
+</FormattedDateParts>
+```
+
+## FormattedTime
+
+이 컴포넌트는 [`formatTime`](/docs/react-intl/api#formattime)과 [`Intl.DateTimeFormat`](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/DateTimeFormat) API를 사용하며, `props`는 앞서 설명한 `DateTimeFormatOptions`에 대응합니다. 기본값은 다음과 같습니다.
+
+```tsx
+{
+    hour: 'numeric',
+    minute: 'numeric',
+}
+```
+
+**속성:**
+
+```tsx
+props: DateTimeFormatOptions &
+  {
+    value: any,
+    format: string,
+    children: (formattedDate: string) => ReactElement,
+  }
+```
+
+기본적으로 `<FormattedTime>`은 포맷된 시간을 `React.Fragment`에 렌더링합니다. 렌더링 방식을 조정하려면 다른 React 요소로 감싸거나(권장) 함수를 자식으로 전달하세요.
+
+**예시:**
+
+```tsx live
+<FormattedTime value={new Date(1459832991883)} />
+```
+
+## FormattedTimeParts
+
+<Admonition type="caution" title="브라우저 지원">
+  이 기능에는
+  [Intl.DateTimeFormat.prototype.formatToParts](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Intl/DateTimeFormat/formatToParts)
+  API가 필요하지만 IE11에서는 지원하지 않습니다. IE11을 지원하려면
+  [폴리필](/docs/polyfills/intl-datetimeformat)을 사용하세요.
+</Admonition>
+
+이 컴포넌트에서는 자식으로 전달한 함수가 포맷된 날짜와 시간의 각 부분에 접근할 수 있으므로 `FormattedTime`보다 세밀하게 표시 방식을 조정할 수 있습니다. [사용 가능한 부분 목록](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/DateTimeFormat/formatToParts)을 참고하세요.
+
+**속성:**
+
+```ts
+props: Intl.DateTimeFormatOptions &
+  {
+    value: any,
+    format: string,
+    children: (parts: Intl.DateTimeFormatPart[]) => ReactElement,
+  }
+```
+
+```tsx live
+<FormattedTimeParts value={new Date(1459832991883)}>
+  {parts => (
+    <>
+      <b>{parts[0].value}</b>
+      {parts[1].value}
+      <small>{parts[2].value}</small>
+    </>
+  )}
+</FormattedTimeParts>
+```
+
+## FormattedDateTimeRange
+
+<Admonition type="caution" title="브라우저 지원">
+  이 기능에는 3단계 제안인
+  [Intl.RelativeTimeFormat.prototype.formatRange](https://github.com/tc39/proposal-intl-DateTimeFormat-formatRange)
+  API가 필요하지만 일부 브라우저에서만 지원합니다. 이 API를 지원하지 않는
+  브라우저에서도 사용하려면 [폴리필](/docs/polyfills/intl-datetimeformat)을
+  사용하세요.
+</Admonition>
+
+이 컴포넌트는 [`formatDateTimeRange`](/docs/react-intl/api#formatdatetimerange)와 [`Intl.DateTimeFormat`](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/DateTimeFormat) API를 사용하며, `props`는 앞서 설명한 `DateTimeFormatOptions`에 대응합니다.
+
+**속성:**
+
+```tsx
+props: DateTimeFormatOptions &
+  {
+    from: number | Date,
+    to: number | Date,
+    children: (formattedDate: string) => ReactElement,
+  }
+```
+
+기본적으로 `<FormattedDateTimeRange>`는 포맷된 시간 범위를 `React.Fragment`에 렌더링합니다. 렌더링 방식을 조정하려면 다른 React 요소로 감싸거나(권장) 함수를 자식으로 전달하세요.
+
+**예시:**
+
+```tsx live
+<FormattedDateTimeRange
+  from={new Date('2020-1-1')}
+  to={new Date('2020-1-15')}
+/>
+```
+
+## FormattedRelativeTime
+
+<Admonition type="caution" title="브라우저 지원">
+  이 기능에는
+  [Intl.RelativeTimeFormat](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Intl/RelativeTimeFormat)
+  API가 필요하지만 일부 브라우저에서만 지원합니다. 이 API를 지원하지 않는
+  브라우저에서도 사용하려면 [폴리필](/docs/polyfills/intl-relativetimeformat)을
+  사용하세요.
+</Admonition>
+
+이 컴포넌트는 [`formatRelativeTime`](/docs/react-intl/api#formatrelativetime) API를 사용하며, `props`는 다음 상대 시간 포맷팅 옵션에 대응합니다.
+
+```ts
+type RelativeTimeFormatOptions = {
+  numeric?: 'always' | 'auto'
+  style?: 'long' | 'short' | 'narrow'
+}
+```
+
+**속성 타입:**
+
+```ts
+props: RelativeTimeFormatOptions &
+  {
+    value: number,
+    unit: Unit,
+    format: string,
+    updateIntervalInSeconds: number,
+    children: (formattedDate: string) => ReactElement,
+  }
+```
+
+기본적으로 `<FormattedRelativeTime>`은 포맷된 상대 시간을 `React.Fragment`에 렌더링합니다. 렌더링 방식을 조정하려면 다른 React 요소로 감싸거나(권장) 함수를 자식으로 전달하세요.
+
+**예시:**
+
+```tsx live
+<FormattedRelativeTime value={0} numeric="auto" updateIntervalInSeconds={1} />
+```
+
+<Admonition type="info" title="최대 갱신 간격">
+  `updateIntervalInSeconds`로 컴포넌트가 다시 렌더링되는 최대 간격을 조정할 수
+  있습니다. 거짓으로 평가되는 값을 지정하면 자동 갱신이 꺼집니다. 컴포넌트는
+  다음 _표시 값이 바뀌는 시점_ 을 자동으로 계산해 갱신을 예약합니다.
+</Admonition>
+
+_표시 값이 바뀌는 시점_ 은 해당 `unit`을 기준으로 `value`가 다음 정수에 도달하는 시점입니다. 예를 들면 다음과 같습니다.
+
+```tsx live
+<FormattedRelativeTime value={-50} updateIntervalInSeconds={1} />
+```
+
+처음에는 `59 seconds ago`를 렌더링하고 1초 후에는 `1 minute ago`를 렌더링합니다. 이후 1분이 지날 때까지 다시 렌더링하지 않다가 1분이 지나면 `2 minutes ago`를 렌더링합니다. `1.2 minutes ago`처럼 소수점이 있는 값은 렌더링하지 않습니다.
+
+<Admonition type="caution" title="제한 사항">
+  `updateIntervalInSeconds`는 `unit`이 `hour`보다 큰 경우(예: `day`, `week`,
+  `quarter`, `year`)에는 활성화할 수 없습니다. 주된 이유는 `day` 단위로
+  타임아웃을 예약하는 것이 실용적이지 않고, 하루를 `ms`로 환산한 값이
+  `setTimeout`이 허용하는 최대 타임아웃보다 크기 때문입니다.
+</Admonition>
+
+## FormattedNumber
+
+이 컴포넌트는 [`formatNumber`](/docs/react-intl/api#formatnumber)와 [`Intl.NumberFormat`](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/NumberFormat) API를 사용하며, `props`는 `Intl.NumberFormatOptions`에 대응합니다.
+
+**속성:**
+
+```ts
+props: NumberFormatOptions &
+  {
+    value: number,
+    format: string,
+    children: (formattedNumber: string) => ReactElement,
+  }
+```
+
+기본적으로 `<FormattedNumber>`는 포맷된 숫자를 `React.Fragment`에 렌더링합니다. 렌더링 방식을 조정하려면 다른 React 요소로 감싸거나(권장) 함수를 자식으로 전달하세요.
+
+**예시:**
+
+```tsx live
+<FormattedNumber value={1000} />
+```
+
+**통화 값 포맷팅 예시**
+
+```tsx live
+<FormattedNumber value={1000} style="currency" currency="USD" />
+```
+
+**`unit`을 사용한 숫자 포맷팅**
+
+이 기능은 현재 ES2020 [NumberFormat](https://tc39.es/ecma402/#numberformat-objects) 표준에 포함되어 있습니다. [여기](/docs/polyfills/intl-numberformat)에서 폴리필을 제공하며, `react-intl` 타입은 [표준에서 허용하는 단위](/docs/polyfills/intl-numberformat#SupportedUnits)를 전달할 수 있도록 정의되어 있습니다. 예를 들면 다음과 같습니다.
+
+```tsx live
+<FormattedNumber
+  value={1000}
+  style="unit"
+  unit="kilobyte"
+  unitDisplay="narrow"
+/>
+```
+
+```tsx live
+<FormattedNumber
+  value={1000}
+  unit="fahrenheit"
+  unitDisplay="long"
+  style="unit"
+/>
+```
+
+## FormattedNumberParts
+
+<Admonition type="caution" title="브라우저 지원">
+  이 기능에는
+  [Intl.NumberFormat.prototype.formatToParts](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Intl/NumberFormat/formatToParts)
+  API가 필요하지만 IE11에서는 지원하지 않습니다. IE11을 지원하려면
+  [폴리필](/docs/polyfills/intl-numberformat)을 사용하세요.
+</Admonition>
+
+이 컴포넌트에서는 자식으로 전달한 함수가 포맷된 숫자의 각 부분에 접근할 수 있으므로 `FormattedNumber`보다 세밀하게 표시 방식을 조정할 수 있습니다. [사용 가능한 부분 목록](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/NumberFormat/formatToParts)을 참고하세요.
+
+**속성:**
+
+```ts
+props: NumberFormatOptions &
+  {
+    value: number,
+    format: string,
+    children: (parts: Intl.NumberFormatPart[]) => ReactElement,
+  }
+```
+
+**예시:**
+
+```tsx live
+<FormattedNumberParts value={1000}>
+  {parts => (
+    <>
+      <b>{parts[0].value}</b>
+      {parts[1].value}
+      <small>{parts[2].value}</small>
+    </>
+  )}
+</FormattedNumberParts>
+```
+
+## FormattedPlural
+
+이 컴포넌트는 [`formatPlural`](/docs/react-intl/api#formatplural) API와 [`Intl.PluralRules`](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/PluralRules)를 사용하며, `props`는 `Intl.PluralRulesOptions`에 대응합니다.
+
+**속성:**
+
+```ts
+props: PluralFormatOptions &
+  {
+    value: any,
+
+    other: ReactElement,
+    zero: ReactElement,
+    one: ReactElement,
+    two: ReactElement,
+    few: ReactElement,
+    many: ReactElement,
+
+    children: (formattedPlural: ReactElement) => ReactElement,
+  }
+```
+
+기본적으로 `<FormattedPlural>`은 [복수형 범주](http://www.unicode.org/cldr/charts/latest/supplemental/language_plural_rules.html)(`zero`, `one`, `two`, `few`, `many`, `other` 중 하나)를 선택하고 해당 React 요소를 `React.Fragment`에 렌더링합니다. 렌더링 방식을 조정하려면 다른 React 요소로 감싸거나(권장) 함수를 자식으로 전달하세요.
+
+**예시:**
+
+```tsx live
+<FormattedPlural value={10} one="message" other="messages" />
+```
+
+## FormattedList
+
+<Admonition type="caution" title="브라우저 지원">
+  이 기능에는
+  [Intl.ListFormat](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Intl/ListFormat)
+  API가 필요하지만 일부 브라우저에서만 지원합니다. 이 API를 지원하지 않는
+  브라우저에서도 사용하려면 [폴리필](/docs/polyfills/intl-listformat)을
+  사용하세요.
+</Admonition>
+
+이 컴포넌트는 [`formatList`](/docs/react-intl/api#formatlist) API와 [Intl.ListFormat](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/ListFormat)을 사용합니다. 컴포넌트의 props는 `Intl.ListFormatOptions`에 대응합니다.
+
+**속성:**
+
+```tsx
+props: ListFormatOptions &
+  {
+    children: (chunksOrString: string | React.ReactElement[]) => ReactElement,
+  }
+```
+
+**예시:**
+
+로케일이 `en`인 경우는 다음과 같습니다.
+
+```tsx live
+<FormattedList type="conjunction" value={['Me', 'myself', 'I']} />
+```
+
+```tsx live
+<FormattedList type="conjunction" value={['Me', <b>myself</b>, 'I']} />
+```
+
+## FormattedListParts
+
+<Admonition type="caution" title="브라우저 지원">
+  이 기능에는
+  [Intl.ListFormat](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Intl/ListFormat)
+  API가 필요하지만 일부 브라우저에서만 지원합니다. 이 API를 지원하지 않는
+  브라우저에서도 사용하려면 [폴리필](/docs/polyfills/intl-listformat)을
+  사용하세요.
+</Admonition>
+
+이 컴포넌트는 [`formatListToParts`](/docs/react-intl/api#formatlisttoparts) API와 [Intl.ListFormat](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/ListFormat)을 사용합니다. 컴포넌트의 props는 `Intl.ListFormatOptions`에 대응합니다.
+
+**속성:**
+
+```tsx
+props: ListFormatOptions &
+  {
+    children: (chunks: Array<React.ReactElement | string>) => ReactElement,
+  }
+```
+
+**예시:**
+
+로케일이 `en`인 경우는 다음과 같습니다.
+
+```tsx live
+<FormattedListParts type="conjunction" value={['Me', 'myself', 'I']}>
+  {parts => (
+    <>
+      <b>{parts[0].value}</b>
+      {parts[1].value}
+      <small>{parts[2].value}</small>
+      {parts[3].value}
+      <small>{parts[4].value}</small>
+    </>
+  )}
+</FormattedListParts>
+```
+
+## FormattedDisplayName
+
+<Admonition type="caution" title="브라우저 지원">
+  이 기능에는
+  [Intl.DisplayNames](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Intl/DisplayNames)
+  API가 필요하지만 일부 브라우저에서만 지원합니다. 이 API를 지원하지 않는
+  브라우저에서도 사용하려면 [폴리필](/docs/polyfills/intl-displaynames)을
+  사용하세요.
+</Admonition>
+
+이 컴포넌트는 [`formatDisplayName`](/docs/react-intl/api#formatdisplayname)과 [`Intl.DisplayNames`](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Intl/DisplayNames)를 사용하며, `props`는 `DisplayNameOptions`에 대응합니다. [폴리필](/docs/polyfills/intl-displaynames)이 필요할 수도 있습니다.
+
+**속성:**
+
+```ts
+props: FormatDisplayNameOptions &
+  {
+    value: string | number | (Record<string, unknown>),
+  }
+```
+
+**예시:**
+
+로케일이 `en`인 경우는 다음과 같습니다.
+
+```tsx live
+<FormattedDisplayName type="language" value="zh-Hans-SG" />
+```
+
+```tsx live
+<FormattedDisplayName type="currency" value="JPY" />
+```
+
+## FormattedMessage
+
+이 컴포넌트는 [`formatMessage`](/docs/react-intl/api#formatmessage) API를 사용하며, `props`는 [메시지 설명자](#메시지-설명자)에 대응합니다.
+
+**속성:**
+
+```tsx
+props: MessageDescriptor &
+  {
+    values: object,
+    tagName: string,
+    children: (chunks: ReactElement) => ReactElement,
+  }
+```
+
+### 메시지 문법
+
+문자열과 메시지 포맷팅은 React Intl의 핵심 기능입니다. 이 기능은 [ICU 메시지 포맷팅](https://unicode-org.github.io/icu/userguide/format_parse/messages)을 기반으로 하며 [ICU 메시지 문법](/docs/core-concepts/icu-syntax)을 사용합니다. 이 문법으로 간단한 메시지부터 복잡한 메시지까지 정의하고 번역한 다음 런타임에 포맷할 수 있습니다.
+
+**간단한 메시지:**
+
+```
+Hello, {name}
+```
+
+**복잡한 메시지:**
+
+```
+Hello, {name}, you have {itemCount, plural,
+    =0 {no items}
+    one {# item}
+    other {# items}
+}.
+```
+
+**참고:** [메시지 문법 가이드](/docs/core-concepts/icu-syntax)를 참고하세요.
+
+### 메시지 설명자
+
+React Intl에서는 메시지 설명자로 앱의 기본 메시지와 문자열을 정의합니다. `<FormattedMessage>`의 props는 메시지 설명자에 대응합니다. 메시지 설명자는 문자열과 메시지 번역에 필요한 데이터를 제공하는 데 적합하며 다음 속성을 포함합니다.
+
+- **`id`:** 메시지를 고유하게 식별하는 변하지 않는 식별자
+- **`description`:** 번역가가 메시지의 UI 사용 맥락을 이해할 수 있도록 제공하는 설명
+- **`defaultMessage`:** 기본 메시지(일반적으로 영어)
+
+```tsx
+type MessageDescriptor = {
+  id?: string
+  defaultMessage?: string
+  description?: string
+}
+```
+
+<Admonition type="info" title="메시지 설명자 컴파일">
+  [babel-plugin-formatjs](/docs/tooling/babel-plugin)와
+  [@formatjs/ts-transformer](/docs/tooling/ts-transformer) 패키지를 사용하면
+  JavaScript 소스 파일에 정의된 메시지 설명자를 AST로 컴파일하여 성능을 높일 수
+  있습니다.
+</Admonition>
+
+### 메시지 포맷팅 폴백
+
+메시지 포맷팅 API는 포맷팅에 실패하는 일반적인 상황에서도 적어도 빈 문자열이 아닌 값을 항상 반환할 수 있도록 여러 단계의 폴백을 제공합니다. 메시지 포맷팅 폴백 알고리즘은 다음과 같습니다.
+
+1. `id`에 해당하는 번역 메시지를 [`<IntlProvider>`](#intlprovider)에 전달된 메시지에서 찾아 포맷합니다.
+2. 실패하면 `defaultMessage`를 포맷합니다.
+3. 실패하면 `id`에 해당하는 번역 메시지의 원문을 사용합니다.
+4. 실패하면 `defaultMessage`의 원문을 사용합니다.
+5. 마지막으로 메시지 `id`를 문자 그대로 사용합니다.
+
+### 사용법
+
+기본적으로 `<FormattedMessage>`는 포맷된 문자열을 `<React.Fragment>`에 렌더링합니다. 렌더링 방식을 조정하려면 다른 React 요소로 감싸거나(권장), 다른 `tagName`을 지정하거나(예: `'div'`), 함수를 자식으로 전달하세요.
+
+**예시:**
+
+```tsx live
+<FormattedMessage
+  id="app.greeting"
+  description="Greeting to welcome the user to the app"
+  defaultMessage="Hello, {name}!"
+  values={{
+    name: 'Eric',
+  }}
+/>
+```
+
+**예시:** 함수를 자식으로 전달하는 경우
+
+```tsx live
+<FormattedMessage id="title">{txt => <h1>{txt}</h1>}</FormattedMessage>
+```
+
+<Admonition type="info" title="간단한 메시지">
+  메시지는 플레이스홀더가 _없는_ 간단한 문자열일 수도 있습니다. 이 형태가 가장
+  일반적입니다. 이 경우 처리 과정이 고도로 최적화되어 있으면서도 [폴백
+  절차](#메시지-포맷팅-폴백)의 이점을 그대로 누릴 수 있습니다.
+</Admonition>
+
+### 리치 텍스트 포맷팅
+
+타입이 지정된 설명자에서는 `MessageTag` 규약에 따라 콜백 매개변수의 타입이 `React.ReactNode[]`로 추론되므로 콜백에 별도로 타입을 명시할 필요가 없습니다.
+
+```tsx
+import {defineMessage, FormattedMessage, type MessageTag} from 'react-intl'
+
+const greeting = defineMessage<{b: MessageTag}>(
+  {id: 'greeting', defaultMessage: 'Hello <b>world</b>'},
+  {typed: true}
+)
+
+function Greeting() {
+  return (
+    <FormattedMessage
+      {...greeting}
+      values={{b: chunks => <strong>{chunks}</strong>}}
+    />
+  )
+}
+```
+
+`<FormattedMessage>`는 메시지에 XML 태그를 지정하고 `values` prop에서 해당 태그를 처리하는 방식으로 리치 텍스트 포맷팅도 지원합니다. 예를 들면 다음과 같습니다.
+
+```tsx live
+<FormattedMessage
+  id="app.greeting"
+  description="Greeting to welcome the user to the app"
+  defaultMessage="Hello, <b>Eric</b> {icon}"
+  values={{
+    b: chunks => <b>{chunks}</b>,
+    icon: <svg />,
+  }}
+/>
+```
+
+XML 태그를 삽입할 수 있도록 한 이유는 문자열의 일부에만 스타일을 적용해야 할 때도 문맥 정보가 유지되도록 하기 위해서입니다. 좀 더 복잡한 예시는 다음과 같습니다.
+
+```tsx live
+<FormattedMessage
+  id="foo"
+  defaultMessage="To buy a shoe, <a>visit our website</a> and <cta>buy a shoe</cta>"
+  values={{
+    a: chunks => (
+      <a
+        class="external_link"
+        target="_blank"
+        href="https://www.example.com/shoe"
+      >
+        {chunks}
+      </a>
+    ),
+    cta: chunks => <strong class="important">{chunks}</strong>,
+  }}
+/>
+```
+
+### 함수를 자식으로 전달하는 방식
+
+리치 텍스트 포맷팅에서는 `ReactElement`를 삽입할 수 있으므로, 함수를 자식으로 전달하면 이 함수는 포맷된 메시지의 조각들을 하나의 인수로 받습니다.
+
+```tsx live
+<FormattedMessage
+  id="foo"
+  defaultMessage="To buy a shoe, <a>visit our website</a> and <cta>buy a shoe</cta>"
+  values={{
+    a: chunks => (
+      <a
+        class="external_link"
+        target="_blank"
+        href="https://www.example.com/shoe"
+      >
+        {chunks}
+      </a>
+    ),
+    cta: chunks => <strong class="important">{chunks}</strong>,
+  }}
+>
+  {chunks => <h2>{chunks}</h2>}
+</FormattedMessage>
+```
+
+리치 텍스트 전체를 한꺼번에 번역하므로 번역 품질이 높아집니다. 또한 Mozilla의 [fluent](https://projectfluent.org/)(`overlays` 개념 사용) 등 다른 번역 라이브러리와 동등한 기능을 제공합니다.
+
+이 기능을 확장하면 [Markdown](https://daringfireball.net/projects/markdown/)과 같은 다른 리치 텍스트 형식도 활용할 수 있습니다.
+
+## FormattedDuration
+
+[`formatDuration`](./api#formatduration)을 사용해 기간을 렌더링합니다. `value`는 기간을 단위별로 나타낸 객체입니다. 포맷팅 옵션은 props로 전달하거나 `format`을 사용해 프로바이더의 `formats.duration`에서 선택할 수 있습니다.
+
+```tsx
+<IntlProvider locale="en" formats={{duration: {clock: {style: 'digital'}}}}>
+  <FormattedDuration value={{hours: 1, minutes: 30}} format="clock" />
+  <FormattedDuration value={{minutes: 3, seconds: 42}} style="long">
+    {duration => <strong>{duration}</strong>}
+  </FormattedDuration>
+</IntlProvider>
+```
+
+렌더링 함수를 전달하지 않으면 컴포넌트는 프로바이더의 `textComponent` 또는 React 프래그먼트를 사용합니다. 로케일이나 형식이 변경되면 컴포넌트가 갱신됩니다. 런타임에서 `Intl.DurationFormat`을 기본으로 지원하거나 [`@formatjs/intl-durationformat` 폴리필](/docs/polyfills/intl-durationformat)이 필요합니다.
+
+## FormattedDurationParts
+
+[`formatDurationToParts`](./api#formatdurationtoparts)를 호출할 때 `FormattedDuration`과 동일한 props를 사용합니다. 반드시 함수를 자식으로 전달해야 합니다. 이 함수는 현지화된 각 부분을 전달받으며, 숫자 부분에는 기간 단위 메타데이터도 포함됩니다.
+
+```tsx
+<FormattedDurationParts value={{minutes: 3, seconds: 42}} style="long">
+  {parts => (
+    <span>
+      {parts.map((part, index) =>
+        part.type === 'integer' ? <b key={index}>{part.value}</b> : part.value
+      )}
+    </span>
+  )}
+</FormattedDurationParts>
+```

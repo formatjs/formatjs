@@ -1,0 +1,43 @@
+## 호환성이 깨지는 API 변경 사항
+
+### 의존성에서 폴리필 패키지 제거
+
+`@formatjs/intl-displaynames`와 `@formatjs/intl-listformat`이 `react-intl`의 의존성에서 제거되었습니다. 패키지 크기는 줄었지만 대상 환경에서 `Intl.DisplayNames` 또는 `Intl.ListFormat`을 기본으로 지원하지 않으면 해당 폴리필을 별도로 설치해야 합니다.
+
+### TypeScript 5 필수
+
+폴리필 패키지가 제거되면서 `react-intl`은 이제 TypeScript가 기본으로 제공하는 `Intl.DisplayNames`와 `Intl.ListFormat`의 타입 정의를 사용합니다. 이 타입 정의는 TypeScript 5부터 사용할 수 있습니다.
+
+변경 전:
+
+```json
+{
+  "devDependencies": {
+    "typescript": "^4.7"
+  }
+}
+```
+
+변경 후:
+
+```json
+{
+  "devDependencies": {
+    "typescript": "^5.0"
+  }
+}
+```
+
+### 직접 의존성에서 `@formatjs/ecma402-abstract` 제거
+
+`react-intl`은 더 이상 `@formatjs/ecma402-abstract`에 직접 의존하지 않습니다. 대신 TypeScript가 기본으로 제공하는 `Intl` 타입 정의를 사용합니다. `@formatjs/ecma402-abstract`의 타입을 `react-intl`을 통해 가져오고 있었다면 이제 해당 패키지에서 직접 가져오세요.
+
+## 새로운 기능
+
+### React 19 지원
+
+7.0.2부터 `react-intl`은 React 19를 피어 의존성으로 지원합니다. 7.1.4에서는 React 19가 포함되도록 React 피어 의존성의 버전 제한을 완화했습니다.
+
+### `dateTimeRange` 포맷 키
+
+7.1.0부터 `FormattedDateTimeRange`에서 새로운 `dateTimeRange` 포맷 키를 사용할 수 있습니다.

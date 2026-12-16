@@ -1,0 +1,119 @@
+---
+title: ICU MessageFormat (Rust)
+---
+
+`formatjs_icu_messageformat`는 ICU
+MessageFormat을 위한 저수준 Rust 런타임입니다. 각 메시지를 한 번만 파싱하고 포맷팅 호출마다
+로케일을 받으므로, 컴파일된 메시지 하나로 여러 로케일의 요청을 처리할 수 있습니다.
+
+## 설치
+
+```toml
+[dependencies]
+formatjs_icu_messageformat = "0.1"
+```
+
+## 메시지 포맷팅
+
+```rust
+use formatjs_icu_messageformat::{IcuMessageFormat, Value, Values};
+use std::collections::HashMap;
+
+fn main() -> Result<(), formatjs_icu_messageformat::Error> {
+    let message = IcuMessageFormat::try_new(
+        "Hello, {name}. You have {count, plural, one {# task} other {# tasks}}.",
+    )?;
+    let values: Values = HashMap::from([
+        ("name".to_owned(), Value::from("Ada")),
+        ("count".to_owned(), Value::from(2_i64)),
+    ]);
+
+    assert_eq!(
+        message.format_to_string("en-US", &values)?,
+        "Hello, Ada. You have 2 tasks."
+    );
+    Ok(())
+}
+```
+
+## 요청마다 로케일 전달
+
+로케일은 `IcuMessageFormat::try_new`의 일부가 아닙니다. 컴파일된 메시지를
+공유 애플리케이션 상태에 보관한 다음, 요청 로케일을 `format`,
+`format_to_parts`, `format_to_string`에 전달하세요.
+
+```rust
+let english = message.format_to_string("en-US", &values)?;
+let french = message.format_to_string("fr-FR", &values)?;
+```
+
+`IcuMessageFormat`은 `Send + Sync`이므로 여러 요청을 처리하는 서버에서
+`Arc`를 통해 공유할 수 있습니다.
+
+## 지원되는 메시지 기능
+
+- 인수, `select`, `plural`, `selectordinal`, 복수형 오프셋, `#`
+- ICU4X를 통한 로케일 인식 숫자, 날짜, 시간, 복수형 규칙
+- 이름 있는 숫자, 날짜, 시간 포맷
+- ICU 숫자 및 날짜/시간 스켈레톤
+- `Value::Tag`를 통한 리치 텍스트 태그
+- `IcuMessageFormat::from_ast`를 통한 사전 파싱된 AST
+
+텍스트만 출력할 때는 `format_to_string`을 사용하세요. 포맷팅 후에도 리치 값을 유지해야 할 때는 `format` 또는
+`format_to_parts`를 사용하세요.
+
+## 사용자 지정 포매터
+
+`Options::formatters`는 `Formatters` 트레이트의 구현을 받습니다.
+애플리케이션별 숫자 또는 날짜/시간 동작이 필요할 때 사용하세요.
+현재 ICU4X는 통화, 단위,
+시간대 포맷팅에서 ECMA-402와 완전히 동등한 기능을 제공하지 않습니다.
+
+전체 [`formatjs_icu_messageformat` API](https://docs.rs/formatjs_icu_messageformat)를 참고하세요.
+
+요일만 있는 스켈레톤(`EEE`, `EEEE`, `EEEEE`)은 날짜 필드를 추가하지 않고 독립형 축약,
+전체, 좁은 이름을 렌더링합니다. Python 바인딩도 이 동작을 공유합니다. 날짜/시간이 섞인 스켈레톤 매칭은 기존
+ICU4X 필드 세트로 제한됩니다.
+
+## 외부 ICU 데이터
+
+기본 `compiled_data` 기능은 기존 생성자를 유지합니다. ICU4X 데이터를 직접 제공하려면
+이 기능을 비활성화하세요.
+
+```toml
+[dependencies]
+formatjs_icu_messageformat = { version = "0.2", default-features = false }
+icu_provider_blob = { version = "2.1", features = ["alloc"] }
+```
+
+```rust
+use formatjs_icu_messageformat::{IcuMessageFormat, Options, ProviderFormatters};
+use icu_provider_blob::BlobDataProvider;
+use std::sync::Arc;
+
+let provider = BlobDataProvider::try_new_from_blob(bytes.into_boxed_slice())?;
+let options = Options::with_formatters(Arc::new(ProviderFormatters::new(provider)));
+let message = IcuMessageFormat::try_new_with_options("{count, number}", options)?;
+```
+
+사전 컴파일된 메시지에는 같은 옵션으로 `from_ast_with_options`를 사용하세요.
+`Options::default_parser_options()`는 이 옵션이 사용하는 파서 설정을 반환하므로,
+포매터를 빌드하지 않고 메시지를 파싱하거나 사전 컴파일할 때 사용할 수 있습니다.
+ICU4X `icu4x-datagen`으로 숫자, 기수/서수 복수형, 달력, 날짜, 시간에 필요한 로케일과
+마커를 포함한 호환 블롭을 생성하세요.
+프로바이더는 요청된 로케일을 지원하거나 로케일 폴백을 구현해야 합니다
+(예: ICU4X의 `LocaleFallbackProvider` 사용). 데이터가 없으면
+포매터 오류를 반환하며, 컴파일된 데이터를 조용히 대신 사용하지 않습니다. 역직렬화 지원은
+버퍼 형식과 일치해야 하며, `icu_provider_blob`은 Postcard 지원을 활성화합니다.
+
+데이터 오류에는 포매터와 로케일 이름이 포함되며, ICU4X 오류를
+`source()`로 유지합니다. 포맷팅에 사용하는 각 로케일에 대해 시작 시 `Formatters::check_locale`을 호출하세요.
+이 함수는 모든 포매터를 빌드하고 처음 발생한 오류를 반환합니다.
+`LocaleFallbackProvider` 뒤에서는 프로바이더에 없는 로케일이 루트
+(`und`) 데이터로 확인되어 이 검사를 통과합니다. `formatjs_intl`의
+`IntlContext::check_catalog`는 이 경우도 거부합니다.
+
+`compiled_data`가 없으면 `DefaultFormatters`, `Options::default()`, 그리고
+기본 옵션을 사용하는 생성자를 사용할 수 없습니다. 명시적 옵션 API는
+계속 사용할 수 있습니다. 다른 의존성이 Cargo 기능 통합을 통해 ICU 컴파일 데이터를 다시 활성화할 수 있으므로,
+최종 애플리케이션의 의존성 그래프를 확인하세요.

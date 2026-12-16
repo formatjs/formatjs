@@ -1,0 +1,222 @@
+`Intl.Collator`의 폴리필/포니필입니다.
+
+[![npm Version](https://img.shields.io/npm/v/@formatjs/intl-collator.svg?style=flat-square)](https://www.npmjs.org/package/@formatjs/intl-collator)
+![size](https://badgen.net/bundlephobia/minzip/@formatjs/intl-collator)
+
+`Intl.Collator`는 정렬과 검색을 위한 로케일 인식 문자열 비교를 제공합니다.
+FormatJS 폴리필은 ECMA-402 API 표면을 구현하며, 런타임 비교에는 생성된
+Unicode 정렬 알고리즘(UCA) 데이터와 CLDR 정렬 데이터를
+사용합니다.
+
+## 설치
+
+<Tabs
+groupId="npm"
+defaultValue="npm"
+values={[
+{label: 'npm', value: 'npm'},
+{label: 'yarn', value: 'yarn'},
+{label: 'pnpm', value: 'pnpm'},
+]}>
+<TabItem value="npm">
+
+```sh
+npm i @formatjs/intl-collator
+```
+
+</TabItem>
+<TabItem value="yarn">
+
+```sh
+yarn add @formatjs/intl-collator
+```
+
+</TabItem>
+<TabItem value="pnpm">
+
+```sh
+pnpm add @formatjs/intl-collator
+```
+
+</TabItem>
+</Tabs>
+
+## 사용법
+
+### 전역 폴리필
+
+조건부 진입점은 호출 가능한 호스트 `Intl.Collator`를 유지합니다.
+
+```tsx
+import '@formatjs/intl-collator/polyfill.js'
+
+const collator = new Intl.Collator('sv')
+const sorted = ['ä', 'z', 'å'].sort(collator.compare)
+```
+
+### 강제 폴리필
+
+```tsx
+import '@formatjs/intl-collator/polyfill-force.js'
+```
+
+### ES 모듈
+
+```tsx
+import {Collator} from '@formatjs/intl-collator'
+
+const collator = new Collator('zh-u-co-pinyin', {
+  sensitivity: 'variant',
+})
+```
+
+## 지원 기능
+
+- `Intl.Collator(locales, options)`
+- `Intl.Collator.supportedLocalesOf(locales, options)`
+- `Intl.Collator.prototype.compare`
+- `Intl.Collator.prototype.resolvedOptions()`
+- Unicode 확장 키 `co`, `kn`, `kf`
+- `numeric`, `caseFirst`, `sensitivity`, `usage`, `ignorePunctuation`
+- 루트 CLDR 정렬 데이터와 생성된 로케일 정렬 메타데이터 및
+  테일러링
+- `fr-CA`의 캐나다 프랑스어 악센트 정렬
+- 각 로케일에서 그리스 문자, 키릴 문자, 아랍 문자를 라틴 문자보다 앞에 두는 것을 포함한
+  CLDR 문자 체계 정렬
+
+## 데이터 모델
+
+이 패키지는 `@formatjs_generated/cldr.collation`에서 생성된 CLDR 정렬 데이터를
+사용합니다. 빌드 타임 스크립트가 CLDR common UCA 데이터와 LDML 정렬 XML을 파싱하므로
+애플리케이션은 런타임에 XML을 파싱하지 않습니다.
+
+## 테스트
+
+이 패키지는 FormatJS 단위 테스트, 파서 테스트, 그리고 ICU4J와 네이티브
+`Intl.Collator`에서 생성한 적합성 데이터로 테스트됩니다.
+
+Bazel `:test262` 타깃은 검토된 실패 베이스라인을 기준으로 업스트림 스위트를
+검사합니다. 알려진 제한 사항은 [적합성 보고서](https://github.com/formatjs/formatjs/blob/main/knowledge-base/014-test262-conformance.md)를
+참고하세요. `bazel test //packages/intl-collator:test262-strict`는
+실패가 하나도 없어야 합니다.
+
+## 입력 유효성 검사
+
+형식이 잘못된 `collation` 옵션은 `RangeError`를 발생시키며, 형식은 올바르지만 지원되지 않는 값은
+로케일 협상 중에 폴백됩니다. `compare`는 인수를 왼쪽에서 오른쪽 순서로 문자열로 변환하며,
+Symbol은 `TypeError`로 거부합니다.
+
+### 내장 설명자
+
+`Collator()`는 `new`와 함께 호출하든 없이 호출하든 새 인스턴스를 생성합니다.
+
+`resolvedOptions`와 `supportedLocalesOf`는 쓰기 가능하고 설정 가능한 메서드이지만,
+`new`로 생성할 수는 없습니다. 생성자의 `prototype` 속성은
+쓰기 불가능하며, compare getter와 바인딩된 함수는 표준 이름을 노출합니다.
+
+확인된 로케일과 `usage`에 따라 `caseFirst`와
+`ignorePunctuation`의 기본값이 정해집니다. 태국어는 기본적으로 문장 부호를 무시합니다.
+문장 부호를 유지하려면 `ignorePunctuation: false`를 설정하세요.
+
+CLDR `root` 데이터는 정렬 상속을 위해 계속 사용할 수 있지만, 협상 중에 사용되는
+사용 가능한 로케일 식별자에서는 제외됩니다.
+
+정렬 메타데이터와 테일러링 키는 레거시 LDML 이름이 아니라 `phonebk`, `trad`, `dict`처럼
+CLDR의 정규 BCP 47 타입을 사용합니다.
+
+`usage: "search"`는 정렬 collation 키워드와 독립적으로 CLDR 검색 테일러링을 선택합니다.
+확인된 collation은 `default`이며, 검색 비교는 안정적인 정렬 순서가 아니라
+일치 여부 판단을 위한 것입니다.
+
+## 벤치마크
+
+저장소 체크아웃에서 다음을 실행합니다.
+
+```sh
+bazel run //packages/intl-collator/benchmark:run
+```
+
+이 벤치마크는 라틴 문자, 악센트, 숫자, 정규화, 스웨덴어 테일러링,
+CJK 사례를 네이티브 `Intl.Collator`와 비교합니다. 시간을 측정하는 각 작업은 32회의 비교를 수행하며,
+포매터 생성과 모듈 초기화는 제외됩니다.
+
+## 비교 일관성
+
+`numeric: true`는 일치하지 않는 숫자 연속열을 유의미하게 유지합니다(`x < x1 < x2`).
+`sensitivity: 'case'`는 1차 가중치와 대소문자 가중치를 사용하므로, 대소문자가 같은 전각/반각 및
+합자 변형은 같은 것으로 비교됩니다.
+variant 민감도에서는 명시적인 `caseFirst`가 원문자 같은 다른 3차 차이보다
+대소문자를 먼저 정렬합니다. `ignorePunctuation`은 문자와
+숫자를 유지하며, 무시되는 문장 부호에 붙은 악센트도 무시합니다. 정규
+등가인 문자열은 같은 것으로 비교되며, 여기에는 조합형과 분해형 악센트 문자도
+포함됩니다. 결합 문자는 축약(contraction)을 그대로 유지하면서도 자체
+악센트 가중치를 더할 수 있습니다. 민감도는 로케일 테일러링 이후에 UCA 레벨을
+선택합니다. 스웨덴어에서 `ä`와 `æ`는 1차 가중치가 같고
+악센트 민감도에서 차이가 납니다.
+
+## Rust Hermes 확장
+
+`crates/intl_collator`는 CLDR 정렬/검색 비교 프로필을 Rust로 포팅합니다.
+정규화는 ICU4X가 제공합니다. 생성된 데이터는 이 패키지와 마찬가지로
+정적으로 유지됩니다. 두 구현 모두 한자에 CLDR 부수-획수 순서를 사용하며,
+할당되지 않은 코드 포인트는 후행 문자보다 앞에 정렬합니다.
+일본어 표준 정렬은 라틴 문자, 가나, 한자 순서입니다.
+일본어 장음 부호는 앞의 가나를 기준으로 비교됩니다.
+브르타뉴어는 `ch`, `c’h`, `d` 순서로 정렬합니다.
+검색 정렬은 태국어와 라오어 모음의 논리 순서 일치를 포함하여
+CLDR 검색 규칙을 사용합니다.
+덴마크어와 몰타어는 기본적으로 대문자를 먼저 정렬합니다. 태국어는 기본적으로
+정렬 시에는 문장 부호를 무시하고 검색 시에는 유의미하게 유지합니다. 명시적인 옵션은
+이러한 기본값보다 우선합니다.
+호스트 로케일이 번들된 상위 데이터로 폴백되면, 비교에는 해당
+상위 로케일의 정렬이 사용되고 `resolvedOptions().locale`은 호스트 로케일을 유지합니다.
+ICU 결과는 Unicode 버전과 로케일 테일러링에 따라 달라질 수 있습니다.
+
+[네이티브 SDK 가이드](/docs/guides/hermes-intl)를 따르세요. `:collator`를
+링크하고 정규화 이후에 설치하거나, `js/37-IntlCollator.js`를 등록하고
+사전 컴파일된 설치 함수를 호출합니다. SDK에는 공개 헤더, C++ 어댑터
+소스, Linux/macOS Rust 아카이브, 타입이 지정된 독립 소비자 스모크 예제가 포함되어 있습니다.
+SDK 가이드에서는 Android 아카이브와 React Native 예제도 다룹니다.
+
+테스트는 공시된 모든 로케일/정렬, 기존 네이티브/TS 코퍼스,
+옵션 조합, 비교자 일관성, UTF-16 입력, Hermes 소스/
+최적화된 바이트코드 통합을 다룹니다.
+
+## 측정된 성능
+
+### TypeScript 및 네이티브 JavaScript
+
+2026-10-31에 Apple M4 Max, macOS arm64, Node 24.14.0 / ICU 78.2 환경에서 측정했으며, 소스는 `56d15e997`입니다. 워밍업한 7회 라운드의 중앙값입니다.
+
+| 작업                   |  TS ops/s | TS 전체 헬퍼 ops/s | 네이티브 JS ops/s |
+| ---------------------- | --------: | -----------------: | ----------------: |
+| 라틴 문자 비교         | 1,737,941 |          1,730,040 |        24,294,971 |
+| 악센트 비교            | 1,518,781 |          1,571,911 |        15,283,545 |
+| 숫자 비교              | 1,056,659 |          1,087,461 |        10,675,164 |
+| 정규화 비교            | 1,225,996 |          1,260,143 |        11,569,382 |
+| 스웨덴어 비교          |   844,532 |            833,611 |        17,516,847 |
+| CJK 비교               |     5,823 |              5,840 |        21,267,978 |
+| 생성 + resolvedOptions |   751,190 |            623,669 |           477,774 |
+
+TS는 호스트 Intl 헬퍼를 사용하며, TS 전체 헬퍼는 모든 FormatJS Intl API를 설치합니다.
+모듈 로딩과 데이터 등록은 제외됩니다. 생성 행에는
+`resolvedOptions()`가 포함됩니다. 이 결과는 데스크톱 마이크로벤치마크이며, 네이티브 로케일 데이터는
+다를 수 있습니다. †는 편차가 큰 행(라운드 최대/최소 > 1.5)을 표시합니다. [워크로드, 명령, 원시 결과](https://github.com/formatjs/formatjs/tree/main/benchmarks/polyfills)를 참고하세요.
+
+### Rust 코어
+
+| Rust 코어 작업         | µs/호출 | Rust 코어 ops/s |
+| ---------------------- | ------: | --------------: |
+| 라틴 문자 비교         |   1.039 |         962,836 |
+| 악센트 비교            |   0.923 |       1,083,543 |
+| 숫자 비교              |   1.358 |         736,517 |
+| 정규화 비교            |   1.213 |         824,714 |
+| 스웨덴어 비교          |   1.905 |         524,860 |
+| CJK 비교               | 124.791 |           8,013 |
+| 생성 + resolvedOptions |   0.910 |       1,098,627 |
+
+동일한 머신과 소스 리비전, 최적화된 Rust 빌드, 워밍업한 7회 라운드입니다.
+Rust 코어 측정 시간에는 Hermes/JSI 및 JS 경계 작업이 제외되며, 입력은 미리 준비된
+Rust 문자열/UTF-16입니다. 데이터와 API 경계의 차이로 인해 TS/네이티브 JS와 직접 비교한
+속도 향상 수치를 제시할 수는 없습니다. †는 라운드 최대/최소 > 1.5를 표시합니다.
+[워크로드 세부 정보와 원시 결과](https://github.com/formatjs/formatjs/tree/main/benchmarks/polyfills#rust-core-suite).
