@@ -8,7 +8,7 @@ Rust 1.90 以降が必要です。
 
 ```toml
 [dependencies]
-formatjs_apple_printf_parser = "0.1"
+formatjs_apple_printf_parser = "0.2"
 ```
 
 ```rust
@@ -50,7 +50,7 @@ formatjs verify "Resources/**/*.xcstrings" \
   --message-syntax apple-printf --structural-equality
 ```
 
-Apple モードでは、ネストされたデバイス/複数形のバリアントと名前付きの置換を含む、`.xcstrings` カタログのみを
+Apple モードでは、ネストされたデバイス/複数形のバリアントと名前付きの置換を含む、`.xcstrings` カタログを
 受け付けます。ソース言語は `sourceLanguage` から取得されます。
 ソースのローカライズがない場合、ソースの値は文字列のキーにフォールバックします。
 `%#@name@` と `%arg` は、`argNum` と `formatSpecifier` のメタデータを通じて解決されます。
@@ -63,8 +63,8 @@ Apple モードでは、ネストされたデバイス/複数形のバリアン�
 リテラルのままです。パーセント記号の後にスペースが続く場合は曖昧であり、それだけでは
 ソースがフォーマットされるものとはみなされません。ランタイムでのフォーマットの意図を常に推定できるわけではありません。
 複数の数値引数を持つ曖昧なルートの複数形と、ネストされた名前付きの
-置換は、明示的に失敗します。従来の `.strings`/`.stringsdict` とフラットな JSON の
-カタログは、Apple モードではサポートされていません。[CLI の検証](/docs/tooling/cli#--message-syntax-syntax)を参照してください。
+置換は、明示的に失敗します。ネイティブの `.strings`/`.stringsdict` リソースもサポートされていますが、
+フラットな JSON のカタログはサポートされていません。[CLI の検証](/docs/tooling/cli#--message-syntax-syntax)を参照してください。
 
 参考資料: [Apple のフォーマット指定子](https://developer.apple.com/library/archive/documentation/Cocoa/Conceptual/Strings/Articles/formatSpecifiers.html)、
 [Apple の printf の文法](https://developer.apple.com/library/archive/documentation/System/Conceptual/ManPages_iPhoneOS/man3/printf.3.html)。

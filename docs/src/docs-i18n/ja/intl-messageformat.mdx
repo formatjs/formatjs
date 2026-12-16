@@ -93,10 +93,8 @@ new IntlMessageFormat(
 
 ### Node.js で Intl MessageFormat を読み込む
 
-次のいずれかを行います。
-
 ```tsx
-
+import IntlMessageFormat from 'intl-messageformat'
 ```
 
 **注: Node には [full ICU](https://nodejs.org/api/intl.html) が含まれている必要があります**
@@ -105,7 +103,7 @@ new IntlMessageFormat(
 
 ### `IntlMessageFormat` コンストラクター
 
-フォーマットするメッセージを作成するには、`IntlMessageFormat` コンストラクターを使用します。コンストラクターは 3 つのパラメーターを受け取ります。
+フォーマットするメッセージを作成するには、`IntlMessageFormat` コンストラクターを使用します。コンストラクターは 4 つのパラメーターを受け取ります。
 
 - **`message: string | AST`** - フォーマットのパターンとなる文字列メッセージ（または事前にパースされた AST）。
 

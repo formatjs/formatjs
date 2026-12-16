@@ -146,7 +146,7 @@ interface IntlFormatters {
 type IntlShape = IntlConfig & IntlFormatters
 ```
 
-このインターフェイスは `react-intl` パッケージがエクスポートしており、`intl` オブジェクトを表します。このオブジェクトは [`useIntl`](#useintl) フックまたは [`createIntl`](#createintl) が返します。
+このインターフェイスは `react-intl` パッケージがエクスポートしており、`intl` オブジェクトを表します。このオブジェクトは [`useIntl`](#useintl-フック) フックまたは [`createIntl`](#createintl) が返します。
 
 次の 2 つの部分から成ります。
 
@@ -316,7 +316,7 @@ intl.formatNumber(1000, {style: 'currency', currency: 'USD'})
 
 **`unit` を使った数値のフォーマット**
 
-現在、この機能は ES2020 の [NumberFormat](https://tc39.es/ecma402/#numberformat-objects) の一部です。[こちら](/docs/polyfills/intl-numberformat)でポリフィルを提供しており、`react-intl` の型では[仕様で認められた単位](/docs/polyfills/intl-numberformat#SupportedUnits)を渡せます。
+現在、この機能は ES2020 の [NumberFormat](https://tc39.es/ecma402/#numberformat-objects) の一部です。[こちら](/docs/polyfills/intl-numberformat)でポリフィルを提供しており、`react-intl` の型では[仕様で認められた単位](/docs/polyfills/intl-numberformat#サポートされている単位)を渡せます。
 
 ```tsx live
 intl.formatNumber(1000, {
@@ -356,11 +356,11 @@ intl.formatPlural(1)
 ```
 
 ```tsx live
-intl.formatPlural(3, {style: 'ordinal'})
+intl.formatPlural(3, {type: 'ordinal'})
 ```
 
 ```tsx live
-intl.formatPlural(4, {style: 'ordinal'})
+intl.formatPlural(4, {type: 'ordinal'})
 ```
 
 <Admonition type="danger" title="複数言語への対応">
@@ -579,7 +579,7 @@ const messages = defineMessages({
 intl.formatMessage(messages.greeting, {name: 'Eric', bold: str => <b>{str}</b>})
 ```
 
-ここでは [`defineMessages`](#definemessages) を使ってメッセージを定義し、`babel-plugin-formatjs` で抽出できるようにしましたが、Babel プラグインを使わない場合はその必要はありません。
+ここでは [`defineMessages`](#definemessagesdefinemessage) を使ってメッセージを定義し、`babel-plugin-formatjs` で抽出できるようにしましたが、Babel プラグインを使わない場合はその必要はありません。
 
 <Admonition type="info" title="単純なメッセージ">
   メッセージはプレースホルダーを _含まない_

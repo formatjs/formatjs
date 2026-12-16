@@ -52,7 +52,7 @@ React Intl の `<Formatted*>` コンポーネントのデフォルトのラッ�
 
 ### onWarn
 
-カスタム警告ハンドラーを指定できます。デフォルトでは、警告メッセージのログ出力に `console.warning` を使います。ただし、`NODE_ENV` が `production` に設定されている場合は出力しません。
+カスタム警告ハンドラーを指定できます。デフォルトでは、警告メッセージのログ出力に `console.warn` を使います。ただし、`NODE_ENV` が `production` に設定されている場合は出力しません。
 
 ### wrapRichTextChunksInFragment
 
@@ -266,7 +266,7 @@ props: Intl.DateTimeFormatOptions &
 
 <Admonition type="caution" title="ブラウザーのサポート">
   この機能には Stage 3 の API
-  [Intl.RelativeTimeFormat.prototype.formatRange](https://github.com/tc39/proposal-intl-DateTimeFormat-formatRange)
+  [Intl.DateTimeFormat.prototype.formatRange](https://github.com/tc39/proposal-intl-DateTimeFormat-formatRange)
   が必要ですが、対応しているブラウザーは限られます。未対応のブラウザーも対象にする場合は[ポリフィル](/docs/polyfills/intl-datetimeformat)を使ってください。
 </Admonition>
 
@@ -341,7 +341,7 @@ props: RelativeTimeFormatOptions &
 _表示が変わる時点_ とは、次に `value` がその `unit` で整数になる時点です。例を示します。
 
 ```tsx live
-<FormattedRelativeTime value={-50} updateIntervalInSeconds={1} />
+<FormattedRelativeTime value={-59} updateIntervalInSeconds={1} />
 ```
 
 最初は `59 seconds ago` と表示され、1 秒後に `1 minute ago` と表示されます。そこから丸 1 分間は再レンダリングされず、1 分が経つと `2 minutes ago` と表示されます。`1.2 minutes ago` と表示しようとすることはありません。
@@ -384,7 +384,7 @@ props: NumberFormatOptions &
 
 **`unit` を使った数値のフォーマット**
 
-現在、この機能は ES2020 の [NumberFormat](https://tc39.es/ecma402/#numberformat-objects) の一部です。[こちら](/docs/polyfills/intl-numberformat)でポリフィルを提供しており、`react-intl` の型では[仕様で認められた単位](/docs/polyfills/intl-numberformat#SupportedUnits)を渡せます。例を示します。
+現在、この機能は ES2020 の [NumberFormat](https://tc39.es/ecma402/#numberformat-objects) の一部です。[こちら](/docs/polyfills/intl-numberformat)でポリフィルを提供しており、`react-intl` の型では[仕様で認められた単位](/docs/polyfills/intl-numberformat#サポートされている単位)を渡せます。例を示します。
 
 ```tsx live
 <FormattedNumber

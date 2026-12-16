@@ -16,7 +16,7 @@ React Intl v2 ではロケールデータモジュールをリファクタリン
 <script src="react-intl/locale-data/fr.js"></script>
 ```
 
-**`<script src="react-intl/dist/react-intl.js>` を使う場合**
+**`<script src="react-intl/dist/react-intl.js">` を使う場合**
 
 ```tsx
 if ('ReactIntl' in window && 'ReactIntlLocaleData' in window) {
@@ -213,7 +213,7 @@ React Intl v2 では、相対時間をフォーマットする際に基準とな
 
 ### `FormattedRelative` の `now` プロパティを `initialNow` に改名する
 
-React Intl v2 の [`<FormattedRelative>`](/docs/react-intl/components#formattedrelative) インスタンスには、時間の経過に合わせて表示を更新する機能が加わりました。時間が進むのに `now` という名前のプロパティがあるのは紛らわしいため、`initialNow` に改名しました。`<FormattedRelative>` のインスタンスで `now` を使っている場合は、プロパティ名を `initialNow` に更新してください。
+React Intl v2 の [`<FormattedRelative>`](/docs/react-intl/components#formattedrelativetime) インスタンスには、時間の経過に合わせて表示を更新する機能が加わりました。時間が進むのに `now` という名前のプロパティがあるのは紛らわしいため、`initialNow` に改名しました。`<FormattedRelative>` のインスタンスで `now` を使っている場合は、プロパティ名を `initialNow` に更新してください。
 
 **1.0:**
 
@@ -228,7 +228,7 @@ React Intl v2 の [`<FormattedRelative>`](/docs/react-intl/components#formattedr
 ```
 
 <Admonition type="info">
-[`<IntlProvider>`](/docs/react-intl/components#intlprovider) コンポーネントにも `initialNow` プロパティがあります。値を設定すると、_すべての_ [`<FormattedRelative>`](/docs/react-intl/components#formattedrelative) インスタンスで基準となる「現在」時刻を固定できます。ユニバーサルアプリやアイソモーフィックアプリで、サーバーとクライアントの初回レンダリング時の React のチェックサムを一致させるのに便利です。
+[`<IntlProvider>`](/docs/react-intl/components#intlprovider) コンポーネントにも `initialNow` プロパティがあります。値を設定すると、_すべての_ [`<FormattedRelative>`](/docs/react-intl/components#formattedrelativetime) インスタンスで基準となる「現在」時刻を固定できます。ユニバーサルアプリやアイソモーフィックアプリで、サーバーとクライアントの初回レンダリング時の React のチェックサムを一致させるのに便利です。
 </Admonition>
 
 ### `formatRelative()` の第 2 引数と第 3 引数を統合する
@@ -251,7 +251,7 @@ let relative = this.props.intl.formatRelative(date, {
 ```
 
 <Admonition type="info">
-  React Intl v2 では、[`formatRelative()`](/docs/react-intl/api#formatrelative)
-  関数は [`injectIntl()`](/docs/react-intl/api#injectintl)
-  を介して注入されます。
+  React Intl v2
+  では、[`formatRelative()`](/docs/react-intl/api#formatrelativetime) 関数は
+  [`injectIntl()`](/docs/react-intl/api#injectintl) を介して注入されます。
 </Admonition>

@@ -444,9 +444,6 @@ Node.js の抽出では、同時に行うファイルの読み取り数を、Ray
 
 セレクターを上位に移動して文をできるだけフラットにするかどうかを指定します。例:
 
-複数形の `#` のスコープとオフセットは保持されます。セレクターを上位に移動すると `#` で出力される数値が変わってしまう場合は、
-一部のセレクターがネストされたまま残ります。
-
 ```
 I have {count, plural, one{a dog} other{many dogs}}
 ```
@@ -456,6 +453,9 @@ I have {count, plural, one{a dog} other{many dogs}}
 ```
 {count, plural, one{I have a dog} other{I have many dogs}}
 ```
+
+複数形の `#` のスコープとオフセットは保持されます。セレクターを上位に移動すると `#` で出力される数値が変わってしまう場合は、
+一部のセレクターがネストされたまま残ります。
 
 文が断片化していると翻訳しにくいため、できるだけ多くの文を
 完全な形で提供するのが目的です。
@@ -505,7 +505,7 @@ yarn formatjs verify [options] <translationFiles>
 
 ### `--message-syntax <syntax>`
 
-`--structural-equality` で使う構文として、`icu`（デフォルト）、`java-printf`、`apple-printf` のいずれかを
+`--structural-equality` で使う構文として、`icu`（デフォルト）、`java-printf`、`apple-printf`、`android` のいずれかを
 選択します。npm CLI と Rust のバイナリは、どちらも Rust の printf の
 バリデーターを共有しています。
 

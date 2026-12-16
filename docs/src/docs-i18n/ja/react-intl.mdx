@@ -103,8 +103,8 @@ React Intl は、Browserify、Webpack、Rollup などのモジュールバンド
 
 React Intl の ES6 版、CommonJS 版、UMD 版のいずれを使っても、すべて同じ名前付きエクスポートが提供されます。
 
-- [`useIntl`](/docs/react-intl/api#useintl)
-- [`defineMessages`](/docs/react-intl/api#definemessages)
+- [`useIntl`](/docs/react-intl/api#useintl-フック)
+- [`defineMessages`](/docs/react-intl/api#definemessagesdefinemessage)
 - [`IntlProvider`](/docs/react-intl/components#intlprovider)
 - [`FormattedDate`](/docs/react-intl/components#formatteddate)
 - [`FormattedTime`](/docs/react-intl/components#formattedtime)
@@ -144,22 +144,24 @@ ReactDOM.render(
 
 React Intl には、データをフォーマットする方法が 2 つあります。[React コンポーネント](/docs/react-intl/components)と [API](/docs/react-intl/api) です。コンポーネントは、React アプリに国際化を組み込むための React らしい方法を提供し、`<Formatted*>` コンポーネントには、命令型 API を常に直接使う場合と比べて[利点](/docs/react-intl/components#なぜコンポーネントを使うのか)があります。API は、React 要素が適さない場面で React コンポーネントがデータを文字列の値にフォーマットする必要がある場合に使用してください。たとえば、`title` 属性や `aria` 属性、あるいは `componentDidMount` での副作用などです。
 
-React Intl の命令型 API には [**`useIntl`**](/docs/react-intl/api#useintl) フックでアクセスします。このフックは、すべてのフォーマットメソッドを持つ `intl` オブジェクトを提供します。
+React Intl の命令型 API には [**`useIntl`**](/docs/react-intl/api#useintl-フック) フックでアクセスします。このフックは、すべてのフォーマットメソッドを持つ `intl` オブジェクトを提供します。
 
 次の例では、`<IntlProvider>`、`<Formatted*>` コンポーネント、命令型 API を使って、i18n コンテキストをセットアップし、データをフォーマットしています。
 
 ```tsx
-
 const MS_IN_DAY = 1e3 * 3600 * 24
 
 const PostDate = ({date}) => {
   const intl = useIntl()
   return (
     <span title={intl.formatDate(date)}>
-      <FormattedRelativeTime value={(Date.now() - date)/MS_IN_DAY} unit="day"/>
+      <FormattedRelativeTime
+        value={(Date.now() - date) / MS_IN_DAY}
+        unit="day"
+      />
     </span>
   )
-});
+}
 
 const App = ({post}) => (
   <div>
@@ -169,7 +171,7 @@ const App = ({post}) => (
     </p>
     <div>{post.body}</div>
   </div>
-);
+)
 
 ReactDOM.render(
   <IntlProvider locale={navigator.language}>
@@ -182,7 +184,7 @@ ReactDOM.render(
     />
   </IntlProvider>,
   document.getElementById('container')
-);
+)
 ```
 
 `navigator.language` が `"en-us"` だとすると、次のようになります。
@@ -249,7 +251,7 @@ exclude: /node_modules\/(?!react-intl|intl-messageformat|@formatjs\/icu-messagef
 
 # サンプルアプリ
 
-この Git リポジトリには、いくつかの[**実行可能なサンプルアプリ**](https://github.com/formatjs/formatjs/tree/master/packages/react-intl/examples)があります。シンプルなアプリケーションで React Intl の[基本概念](#基本概念)が実際に動作する様子を確認するのに最適です。
+この Git リポジトリには、いくつかの[**実行可能なサンプルアプリ**](https://github.com/formatjs/formatjs/tree/main/packages/react-intl/examples)があります。シンプルなアプリケーションで React Intl の[基本概念](#基本概念)が実際に動作する様子を確認するのに最適です。
 
 # API リファレンス
 
@@ -340,13 +342,13 @@ const customFormats = {
 
 # 応用的な使い方
 
-[応用的な使い方](guides/advanced-usage)には、パフォーマンスが重要な環境で本番向けにセットアップするためのガイドがあります。
+[応用的な使い方](/docs/guides/advanced-usage)には、パフォーマンスが重要な環境で本番向けにセットアップするためのガイドがあります。
 
 # サポートされているツール
 
 ## メッセージの抽出
 
-ファイルのリストからメッセージを抽出するのに役立つ [@formatjs/cli](tooling/cli) を用意しています。内部では [babel-plugin-formatjs](tooling/babel-plugin) を使用しており、次のいずれかの方法でメッセージを宣言していれば抽出できます。
+ファイルのリストからメッセージを抽出するのに役立つ [@formatjs/cli](/docs/tooling/cli) を用意しています。内部では [babel-plugin-formatjs](/docs/tooling/babel-plugin) を使用しており、次のいずれかの方法でメッセージを宣言していれば抽出できます。
 
 ```tsx
 defineMessages({
@@ -376,4 +378,4 @@ function Comp(props) {
 
 ## ESLint プラグイン
 
-翻訳ベンダーに制約がある場合に、メッセージに特定のルールを適用するのに役立つ [eslint-plugin-formatjs](tooling/linter) も用意しています。
+翻訳ベンダーに制約がある場合に、メッセージに特定のルールを適用するのに役立つ [eslint-plugin-formatjs](/docs/tooling/linter) も用意しています。
