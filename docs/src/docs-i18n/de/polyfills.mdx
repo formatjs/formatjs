@@ -1,0 +1,63 @@
+Eines unserer Ziele ist es, Entwicklern Zugang zu den neuesten ECMA-402-Intl-APIs zu bieten. Daher stellt die FormatJS-Suite auch mehrere hochwertige Polyfills bereit, die vollständig mit der [offiziellen ECMAScript-Konformitäts-Testsuite](https://github.com/tc39/test262) getestet werden.
+
+Unsere aktuelle Liste an Polyfills umfasst:
+
+- [Temporal](/docs/polyfills/temporal) für Daten, Uhrzeiten, Kalender und Zeitzonen
+- [Intl.PluralRules](/docs/polyfills/intl-pluralrules)
+- [Intl.RelativeTimeFormat](/docs/polyfills/intl-relativetimeformat)
+- [Intl.ListFormat](/docs/polyfills/intl-listformat)
+- [Intl.DisplayNames](/docs/polyfills/intl-displaynames)
+- [Intl.NumberFormat](/docs/polyfills/intl-numberformat) (ES2020)
+- [Intl.Collator](/docs/polyfills/intl-collator)
+- [Intl.Locale](/docs/polyfills/intl-locale)
+- [Intl.LocaleMatcher](/docs/polyfills/intl-localematcher)
+- [Intl.getCanonicalLocales](/docs/polyfills/intl-getcanonicallocales)
+- [Intl.DateTimeFormat](/docs/polyfills/intl-datetimeformat) (ES2020)
+- [Intl.Segmenter](/docs/polyfills/intl-segmenter)
+- [Intl.DurationFormat](/docs/polyfills/intl-durationformat)
+- [Intl.supportedValuesOf](/docs/polyfills/intl-supportedvaluesof)
+
+![Polyfill-Hierarchie](/img/polyfills.svg)
+
+# Gebietsschemadaten
+
+Die Polyfill-Daten verwenden [CLDR 49](https://cldr.unicode.org/downloads/cldr-49).
+DateTimeFormat, NumberFormat, DisplayNames, ListFormat und RelativeTimeFormat
+stellen 657 Gebietsschemadaten-Dateien bereit. Im Vergleich zu CLDR 48.2 wurden fünf Gebietsschemata hinzugefügt
+und 114 im Upstream entfernt; Importe für entfernte Gebietsschemata wie `locale-data/aa`
+sind nicht mehr verfügbar. Prüfen Sie beim Upgrade die verfügbaren Gebietsschemadaten-Dateien.
+Lokalisierte Namen und Formatierungsmuster können sich mit CLDR-Releases ebenfalls ändern.
+
+Gebietsschema-Skripte registrieren Daten sofort, sobald das Polyfill installiert ist, oder reihen
+sie bis zur Installation in eine Warteschlange ein. Jedes Skript enthält seine Nutzlast nur einmal und hält temporäre
+Variablen im eigenen Gültigkeitsbereich, sodass mehrere Gebietsschema-Skripte gemeinsam geladen werden können.
+
+# Numerische Eingaben
+
+DateTimeFormat, RelativeTimeFormat, Dauerfelder und numerische Optionen verwenden die
+ECMAScript-Number-Konvertierung und lehnen BigInt-Eingaben ab. Formatierungswerte von NumberFormat und
+PluralRules unterstützen BigInt über ihre separate
+Konvertierung in mathematische Werte.
+
+# polyfill-fastly.io-Integration
+
+Für grundlegende Anwendungsfälle empfehlen wir [polyfill-fastly.io](https://polyfill-fastly.io/) oder [polyfill-library](https://github.com/Financial-Times/polyfill-library) zur Erzeugung eines Polyfill-Bundles, da die oben genannten Abhängigkeiten dabei automatisch für Sie aufgelöst werden.
+
+## Konformitätstests
+
+Das Repository führt Test262 sowohl mit jedem einzeln installierten Polyfill als auch
+mit allen zwölf gemeinsam installierten Polyfills aus. Kombinierte Tests decken Wechselwirkungen ab, die ein
+isolierter Test andernfalls an native Intl-Implementierungen delegieren könnte.
+
+Führen Sie `bazel test //tools/test262:combined` für die kombinierten Regressionsprüfungen aus.
+Eine geprüfte Fehler-Baseline entspricht keiner vollständigen Konformität; verwenden Sie das
+`test262-strict`-Target eines Pakets oder `//tools/test262:combined-<polyfill>-strict` für eine
+Prüfung ohne jegliche Fehlschläge. Anzahl und verbleibende Fehlschläge werden in
+[`knowledge-base/014-test262-conformance.md`](https://github.com/formatjs/formatjs/blob/main/knowledge-base/014-test262-conformance.md) dokumentiert.
+
+Kombinierte Suiten nutzen vier Harness-Worker mit passenden CPU-Reservierungen. Dies
+hält die Ausführung der gesamten Suite innerhalb der CI-Zeitlimits und bewahrt gleichzeitig die
+Prozessisolation pro Test sowie die vollständige Testauswahl.
+
+Test262-Präludien laden gemeinsame Gebietsschema-Fixtures für die Upstream-Gebietsschema-Metadaten,
+einschließlich der Abhängigkeiten, die verwendet werden, wenn alle Polyfills gemeinsam installiert sind.

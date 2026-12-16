@@ -1,0 +1,1352 @@
+Mit diesem ESLint-Plugin können Sie bestimmte Regeln für Ihre ICU-Nachrichten durchsetzen.
+
+<Admonition type="tip" title="Nativer Rust-Linter">
+  Suchen Sie nach schnellerem Linting ohne Node.js-Laufzeitumgebung? Die native
+  Rust-CLI enthält [`formatjs lint`](/docs/tooling/cli#linting), angetrieben vom
+  Crate [`formatjs_linter`](/docs/rust/linter) (basierend auf OXC). Es
+  implementiert alle 26 Regeln mit Autofix und unterstützt
+  ESLint-/`.oxlintrc.json`-Konfigurationsdateien.
+</Admonition>
+
+## Verwendung
+
+<Tabs
+groupId="npm"
+defaultValue="npm"
+values={[
+{label: 'npm', value: 'npm'},
+{label: 'yarn', value: 'yarn'},
+{label: 'pnpm', value: 'pnpm'},
+]}>
+<TabItem value="npm">
+
+```sh
+npm i -D eslint-plugin-formatjs
+```
+
+</TabItem>
+<TabItem value="yarn">
+
+```sh
+yarn add -D eslint-plugin-formatjs
+```
+
+</TabItem>
+<TabItem value="pnpm">
+
+```sh
+pnpm add -D eslint-plugin-formatjs
+```
+
+</TabItem>
+</Tabs>
+
+Anschließend in Ihrer ESLint-Konfiguration:
+
+```js
+export default [
+  // other configs...
+  {
+    plugins: {
+      formatjs,
+    },
+    rules: {
+      'formatjs/no-offset': 'error',
+    },
+  },
+]
+```
+
+### React
+
+Das Plugin prüft Nachrichten in `formatMessage`, `$formatMessage`, `$t`, `defineMessage`, `defineMessages` und `<FormattedMessage>`. Funktionsaufrufe werden anhand des Namens erkannt, einschließlich Methoden auf beliebigen Empfängern, genau wie bei `@formatjs/unplugin`. Beispielsweise werden `wrappedIntl.formatMessage(...)` und `messages.defineMessages(...)` geprüft, ohne Importe oder Empfängertypen aufzulösen:
+
+```tsx
+const messages = defineMessages({
+  foo: {
+    defaultMessage: 'foo',
+    description: 'bar',
+  },
+})
+
+defineMessage({
+  defaultMessage: 'single message',
+})
+```
+
+```tsx
+<FormattedMessage defaultMessage="foo" description="bar" />
+```
+
+```tsx
+function foo() {
+  intl.formatMessage({
+    defaultMessage: 'foo',
+  })
+}
+```
+
+TypeScript-Wrapper (`as`, `satisfies`, Non-Null-Assertions und Spitzklammer-Assertions
+in `.ts`-Dateien) verbergen Inline-Deskriptoren nicht. Das gilt auch für
+`defineMessages`-Objekte und deren einzelne Einträge. Autofixes behalten die
+umgebenden Wrapper bei.
+
+```tsx
+const wrappedIntl = useIntl()
+wrappedIntl.formatMessage({defaultMessage: 'Hello'} as const)
+
+messages.defineMessages({
+  greeting: {defaultMessage: 'Hello'} satisfies MessageDescriptor,
+} as const)
+```
+
+### Vue
+
+Dadurch werden Aufrufe von `intl.formatMessage` und `$formatMessage` sowohl in Ihren JS-/TS-Dateien als auch in Ihren SFC-`.vue`-Dateien geprüft. Zum Beispiel:
+
+```vue
+<template>
+  <p>
+    {{
+      $formatMessage({
+        defaultMessage: 'today is {now, date}',
+      })
+    }}
+  </p>
+</template>
+```
+
+## Gemeinsame Einstellungen
+
+Diese Einstellungen gelten global für alle formatjs-Regeln, sobald sie angegeben sind. Weitere Details zur Konfiguration finden Sie unter [Shared Settings](https://eslint.org/docs/user-guide/configuring/configuration-files#adding-shared-settings).
+
+### `formatjs.additionalFunctionNames`
+
+Ähnlich wie bei [babel-plugin-formatjs](/docs/tooling/babel-plugin#additionalfunctionnames) und [@formatjs/ts-transformer](/docs/tooling/ts-transformer#additionalfunctionnames) können Sie hier zusätzliche Funktionsnamen angeben, die neben `formatMessage`, `$formatMessage` und `$t` geprüft werden sollen. Diese Namen erkennen auch Methoden: Die Konfiguration von `customMessage` prüft sowohl `customMessage(...)` als auch `helpers.customMessage(...)`.
+
+### `formatjs.additionalComponentNames`
+
+Ähnlich wie bei [babel-plugin-formatjs](/docs/tooling/babel-plugin#additionalcomponentnames) und [@formatjs/ts-transformer](/docs/tooling/ts-transformer#additionalcomponentnames) können Sie hier zusätzliche Komponentennamen angeben, die neben `FormattedMessage` geprüft werden sollen.
+
+## Teilbare Konfigurationen
+
+Das Plugin stellt die folgenden zwei teilbaren Konfigurationen bereit:
+
+1. `recommended`
+1. `strict`
+
+Damit können Sie Ihre Konfiguration vereinfachen und zugleich ein Regelwerk verwenden, das Ihren
+Qualitätsstandards entspricht.
+
+### Beispiel
+
+```js
+export default [
+  formatjs.configs.recommended,
+  // Other configs...
+]
+```
+
+## Verfügbare Regeln
+
+### `blocklist-elements`
+
+Verbietet die Verwendung bestimmter Elemente in einer ICU-Nachricht.
+
+#### Warum
+
+- Manche Übersetzungsanbieter können bestimmte Konstrukte wie `selectordinal` nicht verarbeiten
+
+#### Verfügbare Elemente
+
+```tsx
+enum Element {
+  // literal text, like `defaultMessage: 'some text'`
+  literal = 'literal',
+  // placeholder, like `defaultMessage: '{placeholder} var'`
+  argument = 'argument',
+  // number, like `defaultMessage: '{placeholder, number} var'`
+  number = 'number',
+  // date, like `defaultMessage: '{placeholder, date} var'`
+  date = 'date',
+  // time, like `defaultMessage: '{placeholder, time} var'`
+  time = 'time',
+  // select, like `defaultMessage: '{var, select, foo{one} bar{two}} var'`
+  select = 'select',
+  // selectordinal, like `defaultMessage: '{var, selectordinal, one{one} other{two}} var'`
+  selectordinal = 'selectordinal',
+  // plural, like `defaultMessage: '{var, plural, one{one} other{two}} var'`
+  plural = 'plural',
+}
+```
+
+#### Beispiel
+
+```js
+export default [
+  {
+    plugins: {
+      formatjs,
+    },
+    rules: {
+      'formatjs/blocklist-elements': [
+        2,
+        [
+          'selectordinal',
+          {
+            type: 'select',
+            allow: {
+              variable: 'gender',
+              options: ['male', 'female', 'other'],
+            },
+          },
+        ],
+      ],
+    },
+  },
+]
+```
+
+Zeichenketteneinträge blockieren jedes Element dieses Typs. Objekteinträge erlauben eine
+Ausnahme für die angegebene Variable. Ist `options` angegeben, müssen die Optionen des Selektors
+exakt mit dieser Liste übereinstimmen. Sowohl `recommended` als auch `strict` blockieren
+`selectordinal` und erlauben `select` nur für `gender` mit den Optionen `male`, `female` und
+`other`.
+
+### `enforce-description`
+
+Erzwingt `description` im Nachrichtendeskriptor.
+
+#### Warum
+
+- Eine Beschreibung liefert Übersetzern hilfreichen Kontext
+
+```tsx
+const messages = defineMessages({
+  // WORKS
+  foo: {
+    defaultMessage: 'foo',
+    description: 'bar',
+  },
+  // FAILS
+  bar: {
+    defaultMessage: 'bar',
+  },
+})
+```
+
+#### Optionen
+
+Die Regel akzeptiert eine einzelne Option, die entweder eine Zeichenkette oder ein Objekt sein kann.
+
+**Zeichenketten-Option:**
+
+```js
+export default [
+  {
+    plugins: {
+      formatjs,
+    },
+    rules: {
+      'formatjs/enforce-description': ['error', 'literal'],
+    },
+  },
+]
+```
+
+Wenn `literal` gesetzt ist, muss `description` immer ein Zeichenkettenliteral sein und darf kein Funktionsaufruf und keine Variable sein. Das ist hilfreich für Extraktionswerkzeuge, die erwarten, dass `description` immer ein Literal ist.
+
+**Objekt-Option:**
+
+```js
+export default [
+  {
+    plugins: {
+      formatjs,
+    },
+    rules: {
+      'formatjs/enforce-description': [
+        'error',
+        {minLength: 10, mode: 'literal'},
+      ],
+    },
+  },
+]
+```
+
+| Eigenschaft | Typ       | Erforderlich | Beschreibung                                                                 |
+| ----------- | --------- | ------------ | ---------------------------------------------------------------------------- |
+| `minLength` | `integer` | Nein         | Mindestanzahl an Zeichen für die Zeichenkette `description`.                 |
+| `mode`      | `string`  | Nein         | Auf `'literal'` setzen, um zu erzwingen, dass `description` ein Literal ist. |
+
+### `enforce-default-message`
+
+Erzwingt `defaultMessage` im Nachrichtendeskriptor.
+
+#### Warum
+
+- Nützlich, wenn Nachrichten für Übersetzungen aus dem Quellcode extrahiert werden sollen. So wird sichergestellt, dass defaultMessage nicht vergessen wird
+
+```tsx
+const messages = defineMessages({
+  // WORKS
+  foo: {
+    defaultMessage: 'This is default message',
+    description: 'bar',
+  },
+  // FAILS
+  bar: {
+    description: 'bar',
+  },
+})
+```
+
+#### Optionen
+
+```js
+export default [
+  {
+    plugins: {
+      formatjs,
+    },
+    rules: {
+      'formatjs/enforce-default-message': ['error', 'literal'],
+    },
+  },
+]
+```
+
+Wenn `literal` gesetzt ist, muss `defaultMessage` immer ein Zeichenkettenliteral sein und darf kein Funktionsaufruf und keine Variable sein. Das ist hilfreich für Extraktionswerkzeuge, die erwarten, dass `defaultMessage` immer ein Literal ist.
+
+Verwenden Sie `anything`, um `defaultMessage` vorzuschreiben, dabei aber Variablen und Funktionsaufrufe zuzulassen:
+
+```js
+export default [
+  formatjs.configs.recommended,
+  {
+    rules: {
+      'formatjs/enforce-default-message': ['error', 'anything'],
+    },
+  },
+]
+```
+
+Ohne Option prüft die Regel nur, ob `defaultMessage` vorhanden ist.
+Sowohl `recommended` als auch `strict` setzen `literal`. ESLint behält geerbte Optionen bei,
+wenn ein Override nur den Schweregrad ändert; `'error'` oder `['error']` heben `literal` daher
+nicht auf. Setzen Sie `anything` nach dem Preset, um es zu überschreiben. `off`
+deaktiviert die gesamte Regel einschließlich der Vorhandenseinsprüfung.
+
+### `enforce-placeholders`
+
+Behalten Sie diese Regel für JavaScript oder Projekte bei, die nur Inline-Platzhalterprüfungen
+benötigen. Sie teilt sich die Prüfungen auf fehlende/ungenutzte Werte, `ignoreList` und Parser-Einstellungen
+mit [`enforce-message-types`](#enforce-message-types). Keine der beiden Regeln ist veraltet.
+Wählen Sie pro Datei eine der beiden Regeln, um doppelte Diagnosemeldungen zu vermeiden.
+
+Stellt sicher, dass alle Werte übergeben werden, wenn eine Nachricht Platzhalter enthält (number/date/time/plural/select/selectordinal). Dafür müssen die Werte als Objektliteral (nicht als Variable) übergeben werden.
+
+```tsx
+// WORKS, no error
+<FormattedMessage
+  defaultMessage="this is a {placeholder}"
+  values={{placeholder: 'dog'}}
+/>
+
+// WORKS, no error
+intl.formatMessage({
+  defaultMessage: 'this is a {placeholder}'
+}, {placeholder: 'dog'})
+
+// WORKS, error bc no values were provided
+<FormattedMessage
+  defaultMessage="this is a {placeholder}"
+/>
+
+// WORKS, error bc no values were provided
+intl.formatMessage({
+  defaultMessage: 'this is a {placeholder}'
+})
+
+// WORKS, error bc `placeholder` is not passed in
+<FormattedMessage
+  defaultMessage="this is a {placeholder}"
+  values={{foo: 1}}
+/>
+
+// WORKS, error bc `placeholder` is not passed in
+intl.formatMessage({
+  defaultMessage: 'this is a {placeholder}'
+}, {foo: 1})
+
+// DOESN'T WORK
+<FormattedMessage
+  defaultMessage="this is a {placeholder}"
+  values={someVar}
+/>
+
+// DOESN'T WORK
+intl.formatMessage({
+  defaultMessage: 'this is a {placeholder}'
+}, values)
+```
+
+#### Optionen
+
+```js
+export default [
+  {
+    plugins: {
+      formatjs,
+    },
+    rules: {
+      'formatjs/enforce-placeholders': [
+        'error',
+        {
+          ignoreList: ['foo'],
+        },
+      ],
+    },
+  },
+]
+```
+
+- `ignoreList`: Liste von Platzhalternamen, die ignoriert werden sollen. Dies harmoniert mit `defaultRichTextElements` in `react-intl`, sodass keine Fehlalarme für global bereitgestellte Tag-Formatierungen entstehen.
+
+### `enforce-plural-rules`
+
+Erzwingt, dass bestimmte Pluralregeln in einer Nachricht immer angegeben oder verboten sind.
+
+#### Warum
+
+- Es wird empfohlen, in der Nachricht immer `other` als Fallback anzugeben.
+- Einige Übersetzungsanbieter akzeptieren nur bestimmte Regeln.
+
+#### Verfügbare Regeln
+
+```tsx
+enum LDML {
+  zero = 'zero',
+  one = 'one',
+  two = 'two',
+  few = 'few',
+  many = 'many',
+  other = 'other',
+}
+```
+
+#### Beispiel
+
+```js
+export default [
+  {
+    plugins: {
+      formatjs,
+    },
+    rules: {
+      'formatjs/enforce-plural-rules': [
+        2,
+        {
+          one: true,
+          other: true,
+          zero: false,
+        },
+      ],
+    },
+  },
+]
+```
+
+### `no-camel-case`
+
+Stellt sicher, dass Platzhalter nicht in camelCase geschrieben sind.
+
+#### Warum
+
+- Verhindert Probleme mit der Groß-/Kleinschreibung bei bestimmten Übersetzungsanbietern.
+
+```tsx
+const messages = defineMessages({
+  // WORKS
+  foo: {
+    defaultMessage: 'foo {snake_case} {nothing}',
+  },
+  // FAILS
+  bar: {
+    defaultMessage: 'foo {camelCase}',
+  },
+})
+```
+
+### `no-missing-icu-plural-one-placeholders`
+
+Nachrichten der Form `{thing, plural, one {1 thing} other {# things}}` müssen in `{thing, plural, one {# thing} other {# things}}` geändert werden.
+
+#### Warum
+
+- one ist eine Kategorie für jede Zahl, die sich wie 1 verhält. In einigen Sprachen, etwa Ukrainisch, Russisch und Serbisch, gilt one → Zahlen, die auf 1 enden (wie 1, 21, 151), aber nicht auf 11 enden (wie 11, 111, 10311). [Weitere Informationen](https://formatjs.github.io/docs/core-concepts/icu-syntax/#plural-format)
+
+### `no-count-without-plural`
+
+Ein Zählargument gefolgt von einem Substantiv muss einen ICU-Plural verwenden. In der strict-Konfiguration enthalten.
+
+#### Warum
+
+- `{count, number} files` lokalisiert nur die Ziffern. Andere Gebietsschemata flektieren das Substantiv und benachbarte Wörter für bis zu 6 Pluralkategorien.
+- Ein Substantiv, das als eigener Platzhalter übergeben wird (`{count, number} {label}`), kann in keinem Gebietsschema mit der Anzahl übereinstimmen.
+
+Zählargumente werden anhand des Argumentnamens erkannt. Das Standardmuster lautet `^(?:count|n|num|total|quantity|qty|\w+Count|\w+Total)$`, wodurch `{amount}` (meist Geldbeträge) und `{number}` (meist ein Bezeichner) übersprungen werden. Zählargumente, die bereits innerhalb eines Pluralzweigs stehen, werden übersprungen.
+
+```tsx
+const messages = defineMessages({
+  // WORKS
+  foo: {
+    defaultMessage: '{count, plural, one {# file} other {# files}}',
+  },
+  // FAILS
+  bar: {
+    defaultMessage: '{count} files',
+  },
+  // FAILS
+  baz: {
+    defaultMessage: '{count, number} {label}',
+  },
+})
+```
+
+#### Optionen
+
+```json
+{
+  "rules": {
+    "formatjs/no-count-without-plural": [
+      "error",
+      {"countPattern": "^(?:count|\\w+Count)$"}
+    ]
+  }
+}
+```
+
+### `no-emoji`
+
+Die Emoji-Erkennung unterstützt die ESM-Datendateien aus `@unicode/unicode-17.0.0` 2.x.
+
+Verhindert die Verwendung von Emojis (oder Emojis oberhalb einer bestimmten Unicode-Version) in Nachrichten.
+
+```js
+export default [
+  {
+    plugins: {
+      formatjs,
+    },
+    rules: {
+      'formatjs/no-emoji': ['error'],
+    },
+  },
+
+  // OR
+  {
+    plugins: {
+      formatjs,
+    },
+    rules: {
+      'formatjs/no-emoji': ['error', {versionAbove: '12.0'}],
+    },
+  },
+]
+```
+
+#### Warum
+
+- Manche Übersetzungsanbieter können keine Emojis verarbeiten.
+- Plattformübergreifende Kodierungen für Emojis sind fehleranfällig.
+
+```tsx
+const messages = defineMessages({
+  // WORKS
+  foo: {
+    defaultMessage: 'Smileys & People',
+  },
+  // WORKS with option {versionAbove: '12.0'}
+  foo_bar: {
+    defaultMessage: '😃 Smileys & People',
+  },
+  // FAILS
+  bar: {
+    defaultMessage: '😃 Smileys & People',
+  },
+  // FAILS with option {versionAbove: '12.0'}
+  bar_foo: {
+    defaultMessage: '🥹 Smileys & People',
+  },
+})
+```
+
+### `no-literal-number-symbol`
+
+Schreiben Sie kein Prozent-, Promille-, Plus-/Minus-, Währungs- oder Gradzeichen direkt neben ein Zahlenargument. Formatieren Sie die Zahl mit dem passenden ICU-Skelett, damit das Gebietsschema das Symbol korrekt darstellt. In der strict-Konfiguration enthalten.
+
+| Literal                 | Stattdessen verwenden                                |
+| ----------------------- | ---------------------------------------------------- |
+| `{x}%`, `%{x}`, `{x} %` | `{x, number, ::percent}` mit einem Verhältniswert    |
+| `{x}‰`                  | `{x, number, ::permille}` mit einem Verhältniswert   |
+| `+{x}`, `-{x}`, `−{x}`  | `{x, number, ::sign-always}` oder `sign-except-zero` |
+| `${x}`, `{x} €`         | `{x, number, ::currency/USD}`                        |
+| `{x}°C`, `{x}°`         | `{x, number, ::unit/celsius}`, `::unit/degree`       |
+
+#### Warum
+
+- Gebietsschemata unterscheiden sich bei Symbol, Leerzeichen und Position: `50 %` im Französischen, `%50` im Türkischen, `٪٥٠` im Arabischen, `10 €` gegenüber `€10`.
+- Ein literales Vorzeichen legt zudem das Schriftzeichen und seine Position fest, und eine vorab mit Vorzeichen versehene Zeichenkette lässt sich weder pluralisieren noch formatieren.
+- Ein Skelett, das das Symbol nicht ausgibt, wie `{x, number, ::compact-short}%`, schlägt weiterhin fehl.
+
+Bereiche (`{start}-{end}`), Rechenausdrücke (`{a} + {b}`) und „oder mehr“ (`{count}+`) werden nicht als Vorzeichen behandelt.
+
+```tsx
+const messages = defineMessages({
+  // WORKS
+  foo: {
+    defaultMessage:
+      '{amount, number, ::currency/USD sign-always} bonus credits, {ratio, number, ::percent} off',
+  },
+  // FAILS
+  bar: {
+    defaultMessage: '+{amount} bonus credits',
+  },
+  // FAILS
+  baz: {
+    defaultMessage: '{ratio}% off',
+  },
+})
+```
+
+### `no-literal-string-in-jsx`
+
+Verhindert unübersetzte Zeichenketten in JSX.
+
+#### Warum
+
+- Es passiert leicht, dass JSX-Text nicht in Übersetzungsfunktionen oder -komponenten eingeschlossen wird.
+- Es passiert leicht, dass bestimmte Barrierefreiheitsattribute (z. B. `aria-label`) nicht in Übersetzungsfunktionen eingeschlossen werden.
+
+```tsx
+// WORKS
+<Button>
+  <FormattedMessage defaultMessage="Submit" />
+</Button>
+// WORKS
+<Button>
+  {customTranslateFn("Submit")}
+</Button>
+// WORKS
+<input aria-label={intl.formatMessage({defaultMessage: "Label"})} />
+// WORKS
+<img
+  src="/example.png"
+  alt={intl.formatMessage({defaultMessage: "Image description"})}
+/>
+// FAILS
+<Button>Submit</Button>
+// FAILS
+<Button>{'Submit'}</Button>
+// FAILS
+<Button>{`Te` + 's' + t}</Button>
+// FAILS
+<input aria-label="Untranslated label" />
+// FAILS
+<img src="/example.png" alt="Image description" />
+// FAILS
+<input aria-label={`Untranslated label`} />
+```
+
+Dieser Linter meldet Textliterale oder Zeichenkettenausdrücke einschließlich
+Zeichenkettenverkettungen in den JSX-Kindern. Er prüft außerdem bestimmte JSX-Attribute,
+die Sie anpassen können.
+
+#### Beispiel
+
+```js
+export default [
+  {
+    plugins: {
+      formatjs,
+    },
+    rules: {
+      'formatjs/no-literal-string-in-jsx': [
+        2,
+        {
+          // Include or exclude additional prop checks (merged with the default checks)
+          props: {
+            include: [
+              // picomatch style glob pattern for tag name and prop name.
+              // check `name` prop of `UI.Button` tag.
+              ['UI.Button', 'name'],
+              // check `message` of any component.
+              ['*', 'message'],
+            ],
+            // Exclude will always override include.
+            exclude: [
+              // do not check `message` of the `Foo` tag.
+              ['Foo', 'message'],
+              // do not check aria-label and aria-description of `Bar` tag.
+              ['Bar', 'aria-{label,description}'],
+            ],
+          },
+        },
+      ],
+    },
+  },
+]
+```
+
+Die standardmäßigen Prop-Prüfungen sind:
+
+```js
+{
+  include: [
+    // check aria attributes that the screen reader announces.
+    ['*', 'aria-{label,description,details,errormessage}'],
+    // check placeholder and title attribute of all native DOM elements.
+    ['[a-z]*([a-z0-9])', '(placeholder|title)'],
+    // check alt attribute of the img tag.
+    ['img', 'alt'],
+  ],
+  exclude: []
+}
+```
+
+### `no-literal-string-in-object`
+
+Verhindert unübersetzte Zeichenketten in ausgewählten Objekteigenschaften.
+
+#### Warum
+
+- Es passiert leicht, dass literale Zeichenketten nicht in Übersetzungsfunktionen eingeschlossen werden, wenn sie in einem Objektfeld wie `{label: "Untranslated label"}` definiert sind.
+
+```tsx
+const options = () => [
+  // FAILS
+  {value: 'chocolate', label: 'Chocolate'},
+  // WORKS
+  {
+    value: 'strawberry',
+    label: intl.formatMessage({defaultMessage: 'Strawberry'}),
+  },
+  // WORKS, custom translation function
+  {
+    value: 'mint',
+    label: customTranslateFn('Mint'),
+  },
+  // FAILS, string concatenation
+  {
+    value: 'coconut',
+    label: 'Coconut' + intl.formatMessage({defaultMessage: 'Ice Cream'}),
+  },
+  // FAILS, template literal
+  {
+    value: 'mango',
+    label: `Mango ${intl.formatMessage({defaultMessage: 'Ice Cream'})}`,
+  },
+  // FAILS, conditional rendering
+  {
+    value: 'recommended',
+    label: feelLikeSour
+      ? intl.formatMessage({defaultMessage: 'Lime'})
+      : 'Vanilla',
+  },
+]
+
+const MyComponent = () => <Select options={options()} />
+```
+
+Dieser Linter meldet Textliterale oder Zeichenkettenausdrücke einschließlich Zeichenkettenverkettungen in den Objekteigenschaften, die Sie anpassen können.
+
+#### Beispiel
+
+```js
+export default [
+  {
+    plugins: {
+      formatjs,
+    },
+    rules: {
+      'formatjs/no-literal-string-in-object': [
+        'warn',
+        {
+          // The object properties to check for untranslated literal strings, default: ['label']
+          include: ['label'],
+        },
+      ],
+    },
+  },
+]
+```
+
+### `no-multiple-whitespaces`
+
+Verhindert die Verwendung mehrerer aufeinanderfolgender Leerzeichen in einer Nachricht.
+
+#### Warum
+
+- Aufeinanderfolgende Leerzeichen werden in verschiedenen Gebietsschemata unterschiedlich behandelt.
+- Verhindert `\`-Zeilenumbrüche in JS-Zeichenketten, die zu unerwünschten Leerzeichen führen.
+
+```tsx
+const messages = defineMessages({
+  // WORKS
+  foo: {
+    defaultMessage: 'Smileys & People',
+  },
+  // FAILS
+  bar: {
+    defaultMessage: 'Smileys &   People',
+  },
+  // FAILS
+  baz: {
+    defaultMessage:
+      'this message is too long \
+    so I wanna line break it.',
+  },
+})
+```
+
+### `no-literal-template-placeholder`
+
+Verwenden Sie keine Platzhalter anderer Template-Syntaxen im Nachrichtentext: `{{name}}` (Mustache, Handlebars, i18next) oder printf-Platzhalter wie `%s`, `%d`, `%1$s` und `%(name)s`. In der strict-Konfiguration enthalten.
+
+Printf-Platzhalter werden auch direkt neben anderem Text erkannt, einschließlich CJK-Zeichen.
+Escapte Prozentpaare (`%%`) bleiben unverändert.
+
+#### Warum
+
+- ICU parst diese lediglich als wörtlichen Text, meist in Anführungszeichen (`'{{name}}'`), sodass Übersetzer sie als Wörter sehen, die beibehalten oder übersetzt werden sollen.
+- Code, der sie nach der Übersetzung mit `.replace()` befüllt, funktioniert nicht mehr, sobald ein Übersetzer den Satz umstellt oder die Wörter rund um das Token übersetzt.
+- Ein ICU-Argument ermöglicht die gebietsschemaabhängige Formatierung des Werts, etwa `{price, number, ::currency/USD}`.
+
+```tsx
+const messages = defineMessages({
+  // WORKS
+  foo: {
+    defaultMessage: 'Its recent {direction} to {price, number, ::currency/USD}',
+  },
+  // FAILS
+  bar: {
+    defaultMessage: "Its recent '{{direction}}' to '{{event_value}}'",
+  },
+  // FAILS
+  baz: {
+    defaultMessage: 'Uploaded %s files',
+  },
+})
+```
+
+### `no-multiple-plurals`
+
+Verhindert die Angabe mehrerer Plurale in derselben Nachricht.
+
+#### Warum
+
+- Verschachtelte Plurale sind über verschiedene Sprachen hinweg schwer zu übersetzen, weshalb einige Übersetzungsanbieter sie nicht erlauben.
+
+```tsx
+
+const messages = defineMessages({
+    // WORKS
+    foo: {
+        defaultMessage: '{p1, plural, one{one}}',
+    },
+    // FAILS
+    bar: {
+        defaultMessage: '{p1, plural, one{one}} {p2, plural, one{two}}',
+    }
+    // ALSO FAILS
+    bar2: {
+        defaultMessage: '{p1, plural, one{{p2, plural, one{two}}}}',
+    }
+})
+```
+
+### `no-offset`
+
+Verhindert die Angabe von offset in Pluralregeln Ihrer Nachricht.
+
+#### Warum
+
+- Offset bringt komplexe logische Auswirkungen mit sich, weshalb einige Übersetzungsanbieter es nicht erlauben.
+
+```tsx
+const messages = defineMessages({
+  // PASS
+  foo: {
+    defaultMessage: '{var, plural, one{one} other{other}}',
+  },
+  // FAILS
+  bar: {
+    defaultMessage: '{var, plural, offset:1 one{one} other{other}}',
+  },
+})
+```
+
+### `no-plural-one-without-count`
+
+Der Zweig `one` eines `plural` oder `selectordinal` muss die Anzahl anzeigen – über `#` oder das eigene Argument des Plurals. Formulierungen, die nur für genau eins passen, wie „Someone“ oder „Delete file“, gehören in `=1 {…}`, während ein gezählter Zweig `one` für Gebietsschemata erhalten bleibt, die ihn benötigen (`enforce-plural-rules` in der strict-Konfiguration verlangt `one`). In der strict-Konfiguration enthalten.
+
+Ein `#` innerhalb eines verschachtelten Plurals bezieht sich auf die Anzahl jenes Plurals und erfüllt daher nicht die Anforderung für den äußeren.
+
+#### Warum
+
+- `one` bedeutet nicht „genau 1“. Russisch und Ukrainisch verwenden es für 21, 31 und 101, Französisch für 0 und 1,5. Eine Übersetzung, die die Zweigstruktur beibehält, meldet dann bei 21 Personen, dass „jemand“ beigetreten ist.
+- [`no-missing-icu-plural-one-placeholders`](#no-missing-icu-plural-one-placeholders) fängt `one {1 thing}` ab. Diese Regel fängt `one`-Zweige ganz ohne Zahl ab.
+
+```tsx
+const messages = defineMessages({
+  // WORKS
+  foo: {
+    defaultMessage:
+      '{count, plural, =1 {Someone joined} one {# member joined} other {# members joined}}',
+  },
+  // WORKS
+  bar: {
+    defaultMessage:
+      '{count, plural, =1 {Delete file} one {Delete # file} other {Delete # files}}',
+  },
+  // FAILS
+  baz: {
+    defaultMessage:
+      '{count, plural, one {Someone joined} other {# members joined}}',
+  },
+})
+```
+
+### `enforce-id`
+
+Erzwingt, dass eine generierte ID im `MessageDescriptor` gesetzt ist.
+
+#### Warum
+
+Pipelines können die automatische oder manuelle ID-Generierung bereits auf Linter-Ebene erzwingen (Autofix fügt die automatisch generierte ID ein), und diese Regel stellt genau das sicher.
+
+```tsx
+
+const messages = defineMessages({
+  // PASS
+  foo: {
+    id: '19shaf'
+    defaultMessage: '{var, plural, one{one} other{other}}',
+  },
+  // FAILS
+  bar: {
+    id: 'something',
+    defaultMessage: '{var, plural, offset:1 one{one} other{other}}',
+  },
+  // FAILS
+  bar: {
+    defaultMessage: '{var, plural, offset:1 one{one} other{other}}',
+  },
+});
+```
+
+#### Optionen
+
+```js
+export default [
+  {
+    plugins: {
+      formatjs,
+    },
+    rules: {
+      'formatjs/enforce-id': [
+        'error',
+        {
+          idInterpolationPattern: '[sha512:contenthash:base64:6]',
+        },
+      ],
+    },
+  },
+]
+```
+
+- `idInterpolationPattern`: Muster, gegen das die ID geprüft wird
+- `idWhitelist`: Ein Array aus Zeichenketten mit regulären Ausdrücken. Über dieses Array lassen sich benutzerdefinierte IDs für Nachrichten freigeben. Zum Beispiel erlaubt '`\\.`' jede ID mit einem Punkt; `'^payment_.*'` erlaubt jede benutzerdefinierte ID mit dem Präfix `payment_`. Beachten Sie, dass jeder als Zeichenkette angegebene Backslash \ mit einem weiteren Backslash escapet werden muss.
+
+### `no-invalid-icu`
+
+Verbietet Zeichenketten in `defaultMessage`, die syntaktisch ungültig sind.
+
+#### Warum
+
+Es passiert leicht, dass Zeichenketten für Entwickler korrekt aussehen, tatsächlich aber syntaktisch ungültige ICU-Zeichenketten sind. Beispielsweise würde Folgendes einen ESLint-Fehler auslösen:
+
+```typescript
+formatMessage(
+  {
+    defaultMessage: '{count, plural one {#} other {# more}}', //Missing a comma!
+  },
+  {
+    count: 1,
+  }
+)
+```
+
+#### Optionen
+
+Sie können `requiresOtherClause` konfigurieren, um festzulegen, ob `select`-, `plural`- und `selectordinal`-Argumente eine `other`-Klausel enthalten müssen (alle standardmäßig `true`, entsprechend ICU MessageFormat). Übergeben Sie einen Boolean, um alle drei umzuschalten, oder ein Objekt, um bestimmte Argumenttypen zu deaktivieren:
+
+```js
+export default [
+  {
+    plugins: {
+      formatjs,
+    },
+    rules: {
+      'formatjs/no-invalid-icu': [
+        'error',
+        {
+          requiresOtherClause: {
+            select: false,
+            plural: true,
+            selectordinal: true,
+          },
+        },
+      ],
+    },
+  },
+]
+```
+
+### `no-id`
+
+Verbietet explizite IDs im `MessageDescriptor`.
+
+#### Warum
+
+Wir empfehlen aus [diesen Gründen](https://formatjs.github.io/docs/getting-started/message-declaration) generell die automatische ID-Generierung. Diese Regel stellt sicher, dass keine expliziten IDs gesetzt werden.
+
+### `no-complex-selectors`
+
+Stellt sicher, dass ein Satz nicht zu komplex ist.
+Die Komplexität bestimmt sich danach, wie viele Zeichenketten entstehen, wenn wir versuchen, den Satz anhand seiner Selektoren aufzulösen. Zum Beispiel hat:
+
+```
+I have {count, plural, one{a dog} other{many dogs}}
+```
+
+die Komplexität 2, da das Auflösen des Plural-Selektors 2 Sätze ergibt: `I have a dog` und `I have many dogs`.
+Das Standardlimit für die Komplexität ist 20 (mit [Smartling als Referenz](https://help.smartling.com/hc/en-us/articles/360008030994-ICU-MessageFormat)).
+
+#### Optionen
+
+```js
+export default [
+  {
+    plugins: {
+      formatjs,
+    },
+    rules: {
+      'formatjs/no-complex-selectors': [
+        'error',
+        {
+          limit: 3,
+        },
+      ],
+    },
+  },
+]
+```
+
+### `no-useless-message`
+
+Verbietet Nachrichten, die keine Übersetzung erfordern.
+
+#### Warum
+
+Nachrichten wie `{test}` bieten Übersetzern keinen Handlungsspielraum. Der Code sollte stattdessen direkt auf `test` verweisen.
+
+### `prefer-formatted-message`
+
+Verwenden Sie `<FormattedMessage>` anstelle des imperativen `intl.formatMessage(...)`, wo immer möglich.
+
+```tsx
+// Bad
+<p>
+  {intl.formatMessage({defaultMessage: 'hello'})}
+</p>
+
+// Good
+<p>
+  <FormattedMessage defaultMessage="hello" />
+</p>
+```
+
+#### Warum
+
+Einheitlicher Codierungsstil in JSX und weniger Syntax-Ballast.
+
+`--fix` wandelt direkte JSX-Kinder aus `useIntl()`-Bindungen um und verwaltet
+`FormattedMessage`-Importe. Nur einfache Inline-Deskriptoren werden automatisch korrigiert; unsichere
+Fälle werden lediglich gemeldet. Hook-Aufrufe bleiben erhalten.
+
+### `prefer-full-sentence`
+
+Nachrichten sollten in sich geschlossen sein; vollständige Bezeichnungen und bewusste Notationen sind ebenfalls gültig. Führende oder nachgestellte Leerzeichen in einer Nachricht deuten darauf hin, dass ein Fragment mit anderen Zeichenketten verkettet wird, was ein Anti-Pattern für die Lokalisierung ist. Direkt an Wörter angefügte Platzhalter wie `{count}day` schlagen ebenfalls fehl, da Einheiten und Abstände je nach Gebietsschema variieren.
+
+#### Warum
+
+- Zeichenkettenverkettung zerstört Übersetzungen, da verschiedene Sprachen unterschiedliche Wortstellungen, Grammatikregeln und Satzstrukturen haben.
+- Übersetzer benötigen den vollständigen Satz, um eine genaue Übersetzung zu erstellen.
+- Führende oder nachgestellte Leerzeichen sind ein Code-Smell, der darauf hindeutet, dass die Nachricht ein Fragment ist.
+- Einheiten sollten ICU-Zahlen-Skelette oder einen `Intl`-Formatierer verwenden, statt an Platzhalter angefügt zu werden.
+
+```tsx
+const messages = defineMessages({
+  // WORKS
+  foo: {
+    defaultMessage: 'Hello {name}, welcome back!',
+  },
+  // FAILS — leading whitespace
+  bar: {
+    defaultMessage: ' items in your cart',
+  },
+  // FAILS — trailing whitespace
+  baz: {
+    defaultMessage: 'You have ',
+  },
+  // FAILS — placeholder joined to a unit
+  qux: {
+    defaultMessage: '{duration}day',
+  },
+})
+```
+
+#### Bewusste Notation
+
+Affixe an `#` innerhalb von `selectordinal`-Zweigen sind gültig, wie `#st` im Englischen oder `#日` im Japanischen. Übersetzer steuern den gesamten Zweig. Diese Ausnahme folgt dem nächstgelegenen Plural-Kontext; kardinale Verknüpfungen wie `#items` schlagen weiterhin fehl.
+
+Verwenden Sie eine Opt-in-`allowlist` für kompakte Notationen wie `v{version}` oder `Q{quarter, number}`. Jeder Eintrag benennt ein ICU-`argument` und entweder ein `prefix` oder ein `suffix`:
+
+```json
+{
+  "formatjs/prefer-full-sentence": [
+    "error",
+    {
+      "allowlist": [
+        {"argument": "version", "prefix": "v"},
+        {"argument": "quarter", "prefix": "Q"},
+        {"argument": "generation", "suffix": "G"}
+      ]
+    }
+  ]
+}
+```
+
+Einträge müssen unter Beachtung der Groß-/Kleinschreibung mit dem gesamten angrenzenden Wort-Token und dem Argumentnamen übereinstimmen. Das Erlauben von `v{version}` erlaubt nicht `previewv{version}`, `v{revision}` oder `v{version}days`. Nur einfache Argumente und Zahlenargumente können auf die Allowlist gesetzt werden. Führende/nachgestellte Leerzeichen, fehlerhaftes ICU und nicht zugehörige Fragmente schlagen weiterhin fehl, auch innerhalb von plural-/select-Zweigen und Rich-Text-Tags. Standardmäßig ist die Allowlist leer.
+
+Eine Allowlist lokalisiert keine Notationen. Behalten Sie Quartalsabkürzungen in der übersetzbaren Nachricht, damit Übersetzer die Form ihres Gebietsschemas verwenden können. Bevorzugen Sie für Maßeinheiten ICU-Zahlen-Skelette oder einen `Intl`-Formatierer, statt sie auf die Allowlist zu setzen.
+
+### `prefer-pound-in-plural`
+
+Verwenden Sie `#` im Pluralargument, um auf die Anzahl zu verweisen, statt das Argument zu wiederholen.
+
+**Schlecht:**
+
+```icu-message-format
+I have {count} {
+  count, plural,
+    one {apple}
+    other {apples}
+  }
+}
+```
+
+**Schlecht:**
+
+```icu-message-format
+I have {count} {
+  count, plural,
+    one {apple}
+    other {apples}
+  }
+}
+```
+
+**Gut:**
+
+```icu-message-format
+I have {
+  count, plural,
+    one {# apple}
+    other {# apples}
+  }
+}
+```
+
+**Schlecht:**
+
+```icu-message-format
+I have {
+  count, plural,
+    one {{count} apple}
+    other {{count} apples}
+  }
+}
+```
+
+**Gut:**
+
+```icu-message-format
+I have {
+  count, plural,
+    one {# apple}
+    other {# apples}
+  }
+}
+```
+
+**Schlecht:**
+
+```icu-message-format
+I won the {ranking}{
+  count, selectordinal,
+    one {st}
+    two {nd}
+    few {rd}
+    other {th}
+} place.
+```
+
+**Gut:**
+
+```icu-message-format
+I won the {ranking}{
+  count, selectordinal,
+    one {#st}
+    two {#nd}
+    few {#rd}
+    other {#th}
+} place.
+```
+
+#### Warum
+
+1. Kompaktere Nachricht.
+2. Stellt sicher, dass die Anzahl korrekt als Zahl formatiert wird.
+
+## enforce-message-types
+
+Prüft Nachrichtenwerte und hält TypeScript-Argumenttypen mit ICU-Nachrichten synchron.
+In JavaScript und untypisierten Aufrufen prüft die Regel Inline-Werte wie
+[`enforce-placeholders`](#enforce-placeholders). Bei typisierten Aufrufen prüft TypeScript
+außerdem Variablen, fehlende Argumente und falsche Werttypen.
+
+### Einrichtung
+
+Verwenden Sie einen TypeScript-fähigen ESLint-Parser, aktivieren Sie die Regel und führen Sie `eslint --fix` aus:
+
+```js
+{
+  'formatjs/enforce-message-types': ['error', {generateTypes: true}]
+}
+```
+
+Die Regel ist nicht in den Presets recommended oder strict enthalten. Lassen Sie sie aktiviert:
+TypeScript prüft die generierten Typen, aber nur der Linter prüft, ob sie noch
+zu Ihrem Nachrichtentext passen.
+
+```ts
+// Before
+const items = defineMessage({defaultMessage: '{count, number} items'})
+
+// After autofix
+const items = defineMessage<{readonly count: number | bigint}>({
+  defaultMessage: '{count, number} items',
+})
+
+intl.formatMessage(items, {count: 2}) // OK
+intl.formatMessage(items, {count: 'two'}) // Type error
+intl.formatMessage(items) // Type error: count is required
+```
+
+### Was Autofix unterstützt
+
+- `defineMessage` und `defineMessages` aus `@formatjs/intl`, `react-intl` oder
+  `react-intl/server`.
+- Inline-Aufrufe von `formatMessage`, `$t` und `$formatMessage`.
+- `new IntlMessageFormat` aus `intl-messageformat`.
+- Katalogeinträge, die auf bestehende Nachrichten verweisen, einschließlich Bezeichner- und
+  Enum-Member-Schlüsseln. Verweise verwenden `MessageValuesOf<typeof message>`.
+- Lokale `const`-Deskriptoren, die nur von Nachrichtenhilfsfunktionen und Formatiereraufrufen genutzt werden.
+
+Autofix aktualisiert das erste Generic einschließlich handgeschriebener Typen und behält
+ein optionales zweites Generic bei. Typ-Importe werden bei Bedarf ergänzt. Hilfsfunktionen
+erwarten standardmäßig keine Argumente, sodass leere Nachrichten weder `<{}>` noch die Option `{typed: true}` benötigen.
+Gemischte Kataloge und Inline-Aufrufe, die einen expliziten leeren Argumentvertrag benötigen, verwenden
+`NoMessageValues`, importiert aus dem passenden FormatJS-Paket. Dieser Typ ist
+`Record<never, never>`, sodass generierte Argumentverträge mit
+`@typescript-eslint/no-empty-object-type` funktionieren, ohne die Regel zu deaktivieren.
+
+```ts
+import {
+  defineMessages,
+  type NoMessageValues,
+  type MessageValue,
+} from 'react-intl'
+
+const messages = defineMessages<{
+  readonly hello: NoMessageValues
+  readonly welcome: {readonly name: MessageValue}
+}>({
+  hello: {defaultMessage: 'Hello'},
+  welcome: {defaultMessage: 'Welcome, {name}'},
+})
+```
+
+### Generierte Argumenttypen
+
+| ICU-Argument          | Typ                                          |
+| --------------------- | -------------------------------------------- |
+| Zahl oder Plural      | `number \| bigint`                           |
+| Datum oder Uhrzeit    | `number \| Date`                             |
+| Select                | `string`                                     |
+| Einfacher Platzhalter | `MessageValue`                               |
+| Rich-Text-Tag         | `MessageTag` (ein Callback beim Formatieren) |
+
+Die Typen umfassen Argumente aus jedem ICU-Zweig. Inkompatible Verwendungen desselben
+Arguments erzeugen eine Diagnosemeldung statt einer automatischen Korrektur. Generierte Eigenschaften sind readonly;
+Objekte werden zur Laufzeit dadurch nicht eingefroren.
+
+### Optionen
+
+- **`generateTypes`** (Standard `false`): fügt untypisierten TypeScript-Nachrichten Typen hinzu.
+  Bereits typisierte Nachrichten werden auch dann geprüft und aktualisiert, wenn diese Option deaktiviert ist.
+- **`ignoreList`**: Argumentnamen, die von Ihrem Wrapper bereitgestellt werden. Inline-Prüfungen ignorieren
+  sie; generierte Typen machen sie optional und erlauben aufgeführte zusätzliche Schlüssel. Werte
+  benötigen dennoch die richtigen Typen, wenn sie übergeben werden. Diese Option stellt zur Laufzeit
+  keine Werte bereit.
+- **`moduleSource`**: Paket, aus dem Typen für Inline-Formatiereraufrufe importiert werden.
+  Wählen Sie `@formatjs/intl`, `react-intl` oder `react-intl/server`. Standardmäßig verwendet die
+  Regel den ersten passenden Import mit Fallback auf `@formatjs/intl`. Setzen Sie diese Option
+  explizit, wenn Ihr Formatierer aus einem Anwendungs-Wrapper stammt.
+
+### Explizite Annotationen und dynamische Schlüssel
+
+Autofix ersetzt allgemeine `MessageDescriptor`-Annotationen durch
+`TypedMessageDescriptor`-Typen, einschließlich nachrichtenspezifischer Typen für Kataloge. Es
+unterstützt lokale Aliase, importierte Deskriptor-Aliase, `Record`-Typen, Eigenschafts-Maps
+und `Readonly`-Wrapper. Diese Annotationen funktionieren mit `isolatedDeclarations`.
+
+**Katalogschlüssel werden exakt:** allgemeine Index-Signaturen und optionale Einträge werden
+durch die tatsächlich vorhandenen Nachrichten ersetzt. Grenzen Sie dynamische Schlüssel vor dem
+Indizieren auf `keyof typeof messages` ein. Eine ausgewählte Nachricht benötigt Werte, die
+für jede Nachricht gültig sind, auf die sie verweisen könnte.
+
+### Einschränkungen
+
+Die Typgenerierung benötigt statischen Nachrichtentext. Sie kann keine Typen aus reinen ID-Nachrichten,
+dynamischen Zeichenketten, Spreads oder beliebigen berechneten Eigenschaften ableiten. Konstruktor-Fixes
+unterstützen eine statische Option `ignoreTag`, jedoch keine geparsten AST-Eingaben oder dynamische
+Parser-Optionen. Nicht unterstützte typisierte Deklarationen erzeugen Diagnosemeldungen statt
+geratener Typen; Deskriptor-Assertions bleiben unverändert.
+
+Behalten Sie generierte Typen bei, wenn Sie Nachrichten durch Wrapper weiterreichen. Eine Ausweitung auf
+`MessageDescriptor` oder `any` hebt die Prüfungen auf. Diese Regel generiert keine JavaScript-Typen
+und validiert keine übersetzten Kataloge.

@@ -1,0 +1,300 @@
+Nachdem Ihre Pipeline nun funktioniert, ist es Zeit, tiefer in die Build-Optimierung mit `formatjs` einzusteigen. Im Leitfaden [Nachrichtenextraktion](/docs/getting-started/message-extraction) raten wir ausdrücklich von expliziten IDs ab, da diese in großen Anwendungen zu Kollisionen führen können. Unser Extraktor kann zwar IDs in die extrahierte JSON-Datei einfügen, diese IDs müssen jedoch auch in die kompilierte JS-Ausgabe eingefügt werden. Dieser Leitfaden beschreibt, wie das funktioniert.
+
+## Verwendung von babel-plugin-formatjs
+
+<Tabs
+groupId="npm"
+defaultValue="npm"
+values={[
+{label: 'npm', value: 'npm'},
+{label: 'yarn', value: 'yarn'},
+{label: 'pnpm', value: 'pnpm'},
+]}>
+<TabItem value="npm">
+
+```sh
+npm i -D babel-plugin-formatjs
+```
+
+</TabItem>
+<TabItem value="yarn">
+
+```sh
+yarn add -D babel-plugin-formatjs
+```
+
+</TabItem>
+<TabItem value="pnpm">
+
+```sh
+pnpm add -D babel-plugin-formatjs
+```
+
+</TabItem>
+</Tabs>
+
+Nehmen wir dieses einfache Beispiel:
+
+```tsx
+<FormattedMessage
+  description="A message"
+  defaultMessage="My name is {name}"
+  values={{
+    name: userName,
+  }}
+/>
+```
+
+Zur Laufzeit wirft dies einen `Error` mit der Meldung `ID is required`. Um eine ID in das transpilierte JS zu injizieren, können Sie unser [babel-plugin-formatjs](/docs/tooling/babel-plugin) ähnlich wie unten gezeigt verwenden:
+
+**babel.config.json**
+
+```json
+{
+  "plugins": [
+    [
+      "formatjs",
+      {
+        "idInterpolationPattern": "[sha512:contenthash:base64:6]",
+        "ast": true
+      }
+    ]
+  ]
+}
+```
+
+Dies erzeugt folgendes JS
+
+```js
+React.createElement(FormattedMessage, {
+  id: '179jda',
+  defaultMessage: 'My name is {name}',
+  values: {
+    name: userName,
+  },
+})
+```
+
+<Admonition type="info" title="description">
+  Unser Plugin entfernt außerdem `description`, da diese nur für Übersetzer und
+  nicht für Endnutzer gedacht ist.
+</Admonition>
+
+## Verwendung von @formatjs/ts-transformer
+
+<Tabs
+  groupId="npm"
+  defaultValue="npm"
+  values={[
+  {label: 'npm', value: 'npm'},
+  {label: 'yarn', value: 'yarn'},
+{label: 'pnpm', value: 'pnpm'},
+]}>
+<TabItem value="npm">
+
+```sh
+npm i -D @formatjs/ts-transformer
+```
+
+</TabItem>
+<TabItem value="yarn">
+
+```sh
+yarn add -D @formatjs/ts-transformer
+```
+
+</TabItem>
+<TabItem value="pnpm">
+
+```sh
+pnpm add -D @formatjs/ts-transformer
+```
+
+</TabItem>
+</Tabs>
+
+Wenn Sie TypeScript verwenden, sollten Sie zur Aktivierung benutzerdefinierter AST-Transformer [ts-patch](https://github.com/nonara/ts-patch), [ts-loader](https://github.com/TypeStrong/ts-loader) oder Ähnliches in Betracht ziehen.
+
+Nehmen wir dieses einfache Beispiel:
+
+```tsx
+<FormattedMessage
+  description="A message"
+  defaultMessage="My name is {name}"
+  values={{
+    name: userName,
+  }}
+/>
+```
+
+### ts-loader
+
+Sie können dies in Ihrer Webpack-Konfiguration für `ts-loader` hinzufügen.
+
+```js
+// webpack config
+module.exports = {
+  rules: [
+    {
+      test: /\.tsx?$/,
+      use: [
+        {
+          loader: 'ts-loader',
+          options: {
+            getCustomTransformers() {
+              return {
+                before: [
+                  transform({
+                    overrideIdFn: '[sha512:contenthash:base64:6]',
+                  }),
+                ],
+              }
+            },
+          },
+        },
+      ],
+      exclude: /node_modules/,
+    },
+  ],
+}
+```
+
+Dies erzeugt folgendes JS
+
+```js
+React.createElement(FormattedMessage, {
+  id: '179jda',
+  defaultMessage: 'My name is {name}',
+  values: {
+    name: userName,
+  },
+})
+```
+
+<Admonition type="info" title="description">
+  Unser Transformer entfernt außerdem `description`, da diese nur für Übersetzer
+  und nicht für Endnutzer gedacht ist.
+</Admonition>
+
+## Verwendung von @formatjs/unplugin (Empfohlen)
+
+[`@formatjs/unplugin`](/docs/tooling/unplugin) ist ein universelles Build-Plugin, das **Vite**, **Webpack**, **Rollup**, **esbuild**, **Rspack** und **Rsbuild** in einem einzigen Paket unterstützt. Es bietet dieselben Transformationen wie `babel-plugin-formatjs`, ohne Babel zu benötigen.
+
+<Tabs
+  groupId="bundler"
+  defaultValue="vite"
+  values={[
+  {label: 'Vite', value: 'vite'},
+  {label: 'Webpack', value: 'webpack'},
+  {label: 'Rollup', value: 'rollup'},
+  {label: 'esbuild', value: 'esbuild'},
+  {label: 'Rspack', value: 'rspack'},
+  {label: 'Rsbuild', value: 'rsbuild'},
+]}>
+<TabItem value="vite">
+
+```ts
+// vite.config.ts
+import {defineConfig} from 'vite'
+import formatjs from '@formatjs/unplugin/vite'
+
+export default defineConfig({
+  plugins: [
+    formatjs({
+      idInterpolationPattern: '[sha512:contenthash:base64:6]',
+      ast: true,
+    }),
+  ],
+})
+```
+
+</TabItem>
+<TabItem value="webpack">
+
+```js
+// webpack.config.js
+const formatjs = require('@formatjs/unplugin/webpack').default
+
+module.exports = {
+  plugins: [
+    formatjs({
+      idInterpolationPattern: '[sha512:contenthash:base64:6]',
+      ast: true,
+    }),
+  ],
+}
+```
+
+</TabItem>
+<TabItem value="rollup">
+
+```js
+// rollup.config.js
+import formatjs from '@formatjs/unplugin/rollup'
+
+export default {
+  plugins: [
+    formatjs({
+      idInterpolationPattern: '[sha512:contenthash:base64:6]',
+      ast: true,
+    }),
+  ],
+}
+```
+
+</TabItem>
+<TabItem value="esbuild">
+
+```js
+import esbuild from 'esbuild'
+import formatjs from '@formatjs/unplugin/esbuild'
+
+esbuild.build({
+  plugins: [
+    formatjs({
+      idInterpolationPattern: '[sha512:contenthash:base64:6]',
+      ast: true,
+    }),
+  ],
+})
+```
+
+</TabItem>
+<TabItem value="rspack">
+
+```js
+// rspack.config.js
+const formatjs = require('@formatjs/unplugin/rspack').default
+
+module.exports = {
+  plugins: [
+    formatjs({
+      idInterpolationPattern: '[sha512:contenthash:base64:6]',
+      ast: true,
+    }),
+  ],
+}
+```
+
+</TabItem>
+<TabItem value="rsbuild">
+
+```ts
+// rsbuild.config.ts
+import {defineConfig} from '@rsbuild/core'
+import formatjs from '@formatjs/unplugin/rsbuild'
+
+export default defineConfig({
+  plugins: [
+    formatjs({
+      idInterpolationPattern: '[sha512:contenthash:base64:6]',
+      ast: true,
+    }),
+  ],
+})
+```
+
+</TabItem>
+</Tabs>
+
+Alle Optionen finden Sie in der [Unplugin-Dokumentation](/docs/tooling/unplugin).

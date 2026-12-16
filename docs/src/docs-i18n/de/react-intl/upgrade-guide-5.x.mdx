@@ -1,0 +1,55 @@
+## Inkompatible API-Änderungen
+
+- Die Callback-Funktion für die Rich-Text-Formatierung ist nicht mehr variadisch.
+
+Vorher:
+
+```tsx
+new IntlMessageFormat('a<b>strong</b>').format({
+  b: (...chunks) => <strong>{chunks}</strong>,
+})
+```
+
+Nachher:
+
+```tsx
+new IntlMessageFormat('a<b>strong</b>').format({
+  b: chunks => <strong>{chunks}</strong>,
+})
+```
+
+- Die Render-Prop von `FormattedMessage` ist nicht mehr variadisch.
+
+Vorher:
+
+```tsx
+<FormattedMessage defaultMessage="a<b>strong</b>">
+  {(...chunks) => <b>{chunks}</b>}
+</FormattedMessage>
+```
+
+Nachher:
+
+```tsx
+<FormattedMessage defaultMessage="a<b>strong</b>">
+  {chunks => <b>{chunks}</b>}
+</FormattedMessage>
+```
+
+- Die Verwendung von `FormattedMessage` ohne `intl`-Kontext führt sofort zu einem Fehler.
+
+## Warum diese Änderungen?
+
+### Die Callback-Funktion für die Rich-Text-Formatierung ist nicht mehr variadisch
+
+- Aus der Community kam die Rückmeldung, dass variadische Callback-Funktionen umständlich zu verwenden sind.
+- Außerdem haben die `chunks` in React keine Schlüssel, was während der Entwicklung eine React-Warnung auslöst.
+- Die `chunks` allein reichen nicht aus, um wiederholte Tags zu rendern, etwa in `<a>link</a> and another <a>link</a>`, wenn Sie zwei verschiedene `href`-Werte für das `<a>`-Tag verwenden möchten. In diesem Fall genügt `a: chunks => <a>{chunks}</a>` nicht, insbesondere wenn die Inhalte identisch sind. Künftig können wir ein weiteres Argument vorsehen, das Metadaten zur Unterscheidung der beiden Elemente enthalten könnte.
+
+### Die Render-Prop von `FormattedMessage` ist nicht mehr variadisch
+
+- Aus denselben Gründen wie oben.
+
+### Die Verwendung von `FormattedMessage` ohne `intl`-Kontext führt sofort zu einem Fehler
+
+- Auch diese Änderung geht auf internes Feedback von Entwicklern bei Dropbox zurück. `FormattedMessage` hat einen englischen Standardrenderer, der Probleme bei der Einrichtung des `Provider` verdeckt. Dadurch bleiben sie in der Testphase unberücksichtigt.

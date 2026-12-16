@@ -1,0 +1,235 @@
+Ein Polyfill für [`Intl.PluralRules`](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/PluralRules), getestet mit der [offiziellen ECMAScript-Konformitäts-Testsuite](https://github.com/tc39/test262)
+
+[![npm Version](https://img.shields.io/npm/v/@formatjs/intl-pluralrules.svg?style=flat-square)](https://www.npmjs.org/package/@formatjs/intl-pluralrules)
+![size](https://badgen.net/bundlephobia/minzip/@formatjs/intl-pluralrules)
+
+## Konformität mit der ECMA-402-Spezifikation
+
+Der Zugriff auf private Slots verwendet WeakMap-Methoden, die beim Laden des Moduls erfasst werden.
+
+Dieses Paket implementiert `Intl.PluralRules`. Angaben zur getesteten Abdeckung und zu bekannten Einschränkungen finden Sie im [Konformitätsbericht](https://github.com/formatjs/formatjs/blob/main/knowledge-base/014-test262-conformance.md).
+
+### ✅ Implementierte Funktionen
+
+#### Kernmethoden
+
+- **`select(number)`** - Gibt die Pluralkategorie für eine Zahl zurück (`'zero'`, `'one'`, `'two'`, `'few'`, `'many'`, `'other'`)
+- **`selectRange(start, end)`** - Gibt die Pluralkategorie für einen Zahlenbereich zurück
+- **`resolvedOptions()`** - Gibt die aufgelösten Optionen zurück
+- **`supportedLocalesOf(locales)`** - Gibt unterstützte Gebietsschemata zurück
+
+#### Regeltypen
+
+- **`'cardinal'`** (Standard) - Für Kardinalzahlen (z. B. „1 item“, „2 items“)
+- **`'ordinal'`** - Für Ordinalzahlen (z. B. „1st“, „2nd“, „3rd“)
+
+#### Gebietsschemadaten
+
+- Unterstützt über 700 Gebietsschemata mit präzisen LDML-Pluralregeln
+- Umfasst alle 6 Pluralkategorien gemäß LDML-Spezifikation
+- Verarbeitet komplexe Pluralregeln (z. B. hat Arabisch 6 Formen, Chinesisch 1)
+
+Gebietsschemadaten-Module werden aus den ergänzenden CLDR-Pluralregeldaten generiert. Wenn ein Gebietsschema in anderen CLDR-Datensätzen vorhanden ist, aber in den ergänzenden Pluralregeln fehlt, veröffentlicht dieses Paket kein `locale-data`-Modul dafür.
+
+Die Pluralauswahl verwendet den gerundeten Wert und sichtbare Nachkommastellen, einschließlich
+der durch `minimumFractionDigits` vorgeschriebenen Nullen.
+
+### Verwendungsbeispiele
+
+#### Globaler Import
+
+```js
+import '@formatjs/intl-pluralrules/polyfill.js'
+
+const pr = new Intl.PluralRules('en')
+pr.select(0) // "other"
+pr.select(1) // "one"
+pr.select(2) // "other"
+
+const prOrdinal = new Intl.PluralRules('en', {type: 'ordinal'})
+prOrdinal.select(1) // "one"   (1st)
+prOrdinal.select(2) // "two"   (2nd)
+prOrdinal.select(3) // "few"   (3rd)
+prOrdinal.select(4) // "other" (4th)
+
+// selectRange for ranges
+pr.selectRange(1, 5) // "other" (1-5 items)
+```
+
+<Admonition type="info">
+    Der globale Import enthält keine TypeScript-Typdeklarationen.
+    Für TypeScript-Projekte empfehlen wir stattdessen ES-Modul-Importe.
+
+    Wenn Sie sich für den globalen Import entscheiden, müssen Sie zur Vermeidung von Typfehlern die entsprechenden Typdeklarationsdateien (.d.ts) manuell in Ihr Projekt einbinden.
+
+</Admonition>
+
+#### ES-Module
+
+```js
+import {PluralRules} from '@formatjs/intl-pluralrules'
+
+const pr = new PluralRules('en')
+pr.select(0) // "other"
+```
+
+## Nachgestellte Nullen beibehalten (Stage 3)
+
+Implementiert den Entwurf [Keep trailing zeros](https://tc39.es/proposal-intl-keep-trailing-zeros/).
+Die Genauigkeit von Zeichenketten fließt in sichtbare Pluraloperanden ein; Number- und BigInt-Eingaben
+behalten ihr bisheriges Verhalten bei.
+
+```js
+const pr = new Intl.PluralRules('en')
+pr.select(1) // "one"
+pr.select('1.0') // "other"
+pr.selectRange('1', '1.0') // "other"
+
+new Intl.PluralRules('en', {trailingZeroDisplay: 'stripToMinimum'}).select(
+  '1.0'
+) // "one"
+```
+
+`stripToMinimum` entfernt nachgestellte Nullen aus der Quelle über die konfigurierten minimalen
+Nachkomma-/signifikanten Stellen hinaus. Maximale Stellenanzahlen begrenzen weiterhin die Genauigkeit. `stripIfInteger`
+entfernt den Nachkommateil, wenn der gerundete Wert eine ganze Zahl ist. Beide Modi werden
+von `resolvedOptions()` zurückgegeben. Da es sich um einen Stage-3-Vorschlag handelt, erfordert `shouldPolyfill(locale)`
+ihn standardmäßig nicht; übergeben Sie `shouldPolyfill(locale, {stage3: true})`, um
+fehlende native Unterstützung zu erkennen, oder importieren Sie `@formatjs/intl-pluralrules/polyfill-force.js`.
+
+## Installation
+
+<Tabs
+groupId="npm"
+defaultValue="npm"
+values={[
+{label: 'npm', value: 'npm'},
+{label: 'yarn', value: 'yarn'},
+{label: 'pnpm', value: 'pnpm'},
+]}>
+<TabItem value="npm">
+
+```sh
+npm i @formatjs/intl-pluralrules
+```
+
+</TabItem>
+<TabItem value="yarn">
+
+```sh
+yarn add @formatjs/intl-pluralrules
+```
+
+</TabItem>
+<TabItem value="pnpm">
+
+```sh
+pnpm add @formatjs/intl-pluralrules
+```
+
+</TabItem>
+</Tabs>
+
+## Voraussetzungen
+
+- [`Intl.getCanonicalLocales`](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Intl/getCanonicalLocales) oder [Polyfill](intl-getcanonicallocales)
+- [`Intl.Locale`](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Intl/Locale) oder [Polyfill](intl-locale).
+
+## Verwendung
+
+### Über polyfill-fastly.io
+
+Sie können den [polyfill-fastly.io URL Builder](https://polyfill-fastly.io/) verwenden, um ein Polyfill-Script-Tag für `Intl.PluralRules` zu erstellen. Standardmäßig enthält die erstellte URL keine Gebietsschemadaten. Um Gebietsschemadaten hinzuzufügen, hängen Sie `Intl.PluralRules.~locale.<locale>` an Ihre Feature-Liste an. Zum Beispiel:
+
+```html
+<!-- Polyfill Intl.PluralRules, its dependencies & `en` locale data -->
+<script src="https://polyfill-fastly.io/v3/polyfill.min.js?features=Intl.PluralRules,Intl.PluralRules.~locale.en"></script>
+```
+
+### Einfach
+
+```tsx
+import '@formatjs/intl-pluralrules/polyfill.js'
+import '@formatjs/intl-pluralrules/locale-data/en.js' // locale-data for en
+```
+
+### React Native
+
+Der bedingte Erkennungscode des Polyfills läuft [unter Android sehr langsam](https://github.com/formatjs/formatjs/issues/4463) und kann die Startzeit Ihrer App um Sekunden verlängern. Da React Native Hermes verwendet, das `Intl.PluralRules` nicht unterstützt, importieren Sie stattdessen `/polyfill-force` für deutlich bessere Performance:
+
+```tsx
+import '@formatjs/intl-pluralrules/polyfill-force.js' // instead of /polyfill
+import '@formatjs/intl-pluralrules/locale-data/en.js'
+```
+
+### Dynamischer Import + Fähigkeitserkennung
+
+`shouldPolyfill()` fällt zurück, wenn die Gebietsschema-Abfrage des Hosts fehlt oder einen Fehler wirft.
+
+```tsx
+async function polyfill(locale: string) {
+  const unsupportedLocale = shouldPolyfill(locale)
+  // This locale is supported
+  if (!unsupportedLocale) {
+    return
+  }
+  // Load the polyfill 1st BEFORE loading data
+  await import('@formatjs/intl-pluralrules/polyfill-force.js')
+  await import(`@formatjs/intl-pluralrules/locale-data/${unsupportedLocale}.js`)
+}
+```
+
+## Entwurfsoptionen und Bereichsverhalten
+
+`notation` akzeptiert `standard`, `scientific`, `engineering` und `compact`.
+`compactDisplay` wird für jede Notation validiert und nur für `compact` gemeldet.
+Die Kompaktnotation verwendet die gemeinsamen Standardwerte für kompakte Ziffern. `resolvedOptions()`
+gibt ein gewöhnliches Objekt zurück, meldet Notations- und Rundungseinstellungen und listet
+Pluralkategorien in der Reihenfolge `zero`, `one`, `two`, `few`, `many`, `other` auf.
+`selectRange()` akzeptiert unendliche Endpunkte; NaN wirft weiterhin einen `RangeError`.
+
+Die kompakte Pluralauswahl verwendet generierte CLDR-Exponententabellen für Gebietsschemata, deren
+Regeln `c`/`e` nutzen. Sie erfordert nicht, dass NumberFormat-Gebietsschemadaten installiert sind.
+
+Gebietsschemadaten registrieren CLDR-Default-Content-Varianten, wie `en-US` für Englisch.
+Das Laden regionaler Daten bewahrt explizit geladene Sprachdaten.
+
+## Rust unter Hermes
+
+Das [Hermes Intl SDK](/docs/guides/hermes-intl) enthält Rust-PluralRules.
+Standard-Gebietsschemadaten sind in das Archiv einkompiliert; Anwendungsskripte laden keine
+JSON-Pakete. Bauen Sie ein benutzerdefiniertes SDK mit `--//crates/intl_data:locales=en,fr`.
+Rust übernimmt Gebietsschema-Abgleich, exakte numerische Rundung und ICU4X-Regelauswahl.
+Einzelne Nutzer können weiterhin `:pluralrules` verknüpfen und nach der Kanonisierung
+`formatjs::installPluralRules(runtime)` aufrufen.
+
+## Gemessene Performance
+
+### TypeScript und natives JavaScript
+
+Gemessen am 2026-10-31 auf Apple M4 Max, macOS arm64, Node 24.14.0 / ICU 78.2; Stand `56d15e997`. Median aus sieben aufgewärmten Durchläufen.
+
+| Operation                   | TS ops/s | TS full helpers ops/s | Native JS ops/s |
+| --------------------------- | -------: | --------------------: | --------------: |
+| select cardinal             |  932,544 |               919,918 |       4,552,086 |
+| select ordinal              |  861,028 |               875,162 |       2,645,170 |
+| construct + resolvedOptions |  685,222 |               621,338 |         316,752 |
+
+TS nutzt Host-Intl-Helper; TS full helpers installiert alle FormatJS-Intl-APIs.
+Modulladen und Datenregistrierung sind ausgeschlossen. Konstruktionszeilen enthalten
+`resolvedOptions()`. Dies sind Desktop-Mikrobenchmarks; native Gebietsschemadaten können
+abweichen. † markiert verrauschte Zeilen (Durchlauf max/min > 1,5). Siehe [Workloads, Befehle und Rohdaten](https://github.com/formatjs/formatjs/tree/main/benchmarks/polyfills).
+
+### Rust-Kern
+
+| Rust-Kern-Operation         | µs/Aufruf | Rust core ops/s |
+| --------------------------- | --------: | --------------: |
+| select cardinal             |     0.059 |      16,854,579 |
+| select ordinal              |     0.065 |      15,323,842 |
+| construct + resolvedOptions |     0.073 |      13,781,888 |
+
+Dieselbe Maschine und derselbe Quellcode-Stand, optimierter Rust-Build, sieben aufgewärmte Durchläufe.
+Zeitmessungen des Rust-Kerns schließen Hermes/JSI- und JS-Grenzaufwand aus; Eingaben sind vorbereitete
+Rust-Strings/UTF-16. Unterschiede bei Daten und API-Grenzen schließen direkte Geschwindigkeitsvergleiche
+gegenüber TS/nativem JS aus. † markiert Durchlauf max/min > 1,5.
+[Workload-Details und Rohdaten](https://github.com/formatjs/formatjs/tree/main/benchmarks/polyfills#rust-core-suite).

@@ -1,0 +1,173 @@
+In größeren Anwendungen oder Monorepos liegen nicht alle Komponenten und Bibliotheken im selben Repository oder Projekt und werden möglicherweise auf unterschiedliche Weise verteilt. Auch wenn es mehrere Wege gibt, dieses Problem zu lösen, möchte dieser Leitfaden eine Vorgehensweise vermitteln, die sich in großen Entwicklungsorganisationen sehr gut bewährt hat.
+
+## Grundlegendes Konzept
+
+Übersetzte Zeichenketten sind im Grunde Assets – genau wie CSS, statische Konfigurationen oder Bilder. Die übergeordnete Struktur besteht typischerweise aus mehreren Schichten:
+
+- Wiederverwendbare Komponenten/Bibliotheken mit übersetzten Zeichenketten, die verschachtelt sein können.
+- Übergeordnete Anwendungen, die diese Komponenten/Bibliotheken verwenden.
+
+![Verteilungshierarchie](/img/distribute-libs.svg)
+
+Jedes Feature bzw. jede Bibliothek wäre verantwortlich für:
+
+- Das [Deklarieren der eigenen Nachrichten](/docs/getting-started/message-declaration).
+- Die Integration in die [Übersetzungs-Pipeline](/docs/getting-started/application-workflow).
+- Das Deklarieren der übersetzten und aggregierten Zeichenketten mithilfe eines [Manifests wie package.json](https://docs.npmjs.com/files/package.json), einer Konvention (Ausgabe immer an einen festgelegten Speicherort) oder beidem.
+
+## Deklaration in package.json
+
+Dies ähnelt der Verwendung des `style`-Attributs zur Deklaration von CSS. Sie können etwa Folgendes deklarieren:
+
+```json
+{
+  "name": "my-library",
+  "version": "1.0.0",
+  "lang": "my-strings",
+  "supportedLocales": ["en", "en-GB", "ja"]
+}
+```
+
+wobei `my-strings` der Ordner ist, der Ihre übersetzten Zeichenketten in Ihren `supportedLocales` enthält:
+
+```
+my-strings
+|- en.json
+|- en-GB.json
+|- ja.json
+```
+
+Die verwendende Anwendung kann `node_modules` nach `package.json`-Dateien mit diesen Feldern durchsuchen, die Zeichenketten in einem einzelnen Bundle (oder mehreren Bundles) zusammenführen und diese JSON-Dateien nach Belieben ausliefern.
+
+Das bietet die Flexibilität, Übersetzungen an beliebiger Stelle abzulegen, solange sie in `package.json` deklariert sind. Allerdings verursacht dies zusätzlichen Verarbeitungsaufwand auf Anwendungsebene und begünstigt Inkonsistenzen beim Ausgabepfad.
+
+## Deklaration über eine Konvention
+
+Dies ähnelt der [Deklaration in package.json](#deklaration-in-packagejson), mit dem Unterschied, dass Übersetzungen immer nach `lang/{locale}.json` ausgegeben werden. Die übergeordnete Anwendung kann dann
+
+```sh
+formatjs compile "node_modules/**/lang/en.json" --ast --out-file lang/en.json
+```
+
+ausführen, um alle vorübersetzten Zeichenketten ihrer Bibliotheken zusammenzuführen.
+
+```
+my-lib
+|- src
+|- lang
+    |- en.json
+    |- en-GB.json
+    |- ja.json
+|- node_modules
+    |- library1
+        |- lang
+            |- en.json
+            |- en-GB.json
+            |- ja.json
+    |- library2
+        |- lang
+            |- en.json
+            |- en-GB.json
+            |- ja.json
+```
+
+Dies sorgt für Konsistenz und minimiert den Verarbeitungsaufwand für verschiedene Manifest-Dateien, ist jedoch weniger flexibel.
+
+<Admonition type="info">
+  Unserer Erfahrung nach funktioniert der `convention`-Ansatz in großen
+  Entwicklungsorganisationen besser, da er Konvention und Struktur durchsetzt,
+  während der `manifest`-Ansatz in offeneren Umgebungen besser geeignet ist.
+</Admonition>
+
+## Das `intl`-Objekt weiterreichen
+
+Der Kern einer i18n-Anwendung ist das `intl`-Objekt, das vorkompilierte Nachrichten, Gebietsschema-Einstellungen, Formateinstellungen und den Cache enthält. Daher sollte es nur auf der obersten Ebene der Anwendung initialisiert werden.
+
+Komponentenbibliotheken können `intl: IntlShape` als Prop deklarieren und es anschließend direkt weiterreichen:
+
+<Tabs
+groupId="engine"
+defaultValue="react"
+values={[
+{label: 'React', value: 'react'},
+{label: 'Vue3', value: 'vue'},
+]}>
+
+<TabItem value="react">
+
+```tsx
+interface Props {
+  intl: IntlShape
+}
+
+function MyFeature(props: Props) {
+  return (
+    <div>
+      <MyButton intl={props.intl} />
+      <MyForm intl={props.intl} />
+    </div>
+  )
+}
+```
+
+oder über `context` mithilfe von `RawIntlProvider` weiterreichen:
+
+```tsx
+interface Props {
+  intl: IntlShape
+}
+
+function MyFeature(props: Props) {
+  return (
+    <RawIntlProvider value={props.intl}>
+      <MyButton />
+      <MyForm />
+    </RawIntlProvider>
+  )
+}
+```
+
+</TabItem>
+
+<TabItem value="vue">
+
+```ts
+const MyFeature = {
+  setup() {
+    const intl = useIntl()
+    return () =>
+      h(
+        'p',
+        {},
+        intl.formatMessage({
+          id: 'foo',
+          defaultMessage: 'Hello',
+        })
+      )
+  },
+}
+```
+
+oder über `provideIntl` weiterreichen
+
+```ts
+const Ancestor = {
+  setup() {
+    provideIntl(
+      createIntl({
+        locale: 'en',
+        defaultLocale: 'en',
+        messages: {
+          foo: 'Composed',
+        },
+      })
+    )
+  },
+  render() {
+    return h(MyFeature)
+  },
+}
+```
+
+</TabItem>
+</Tabs>

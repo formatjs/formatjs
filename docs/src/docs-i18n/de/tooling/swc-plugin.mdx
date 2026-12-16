@@ -1,0 +1,202 @@
+Dieses Plugin bereitet Nachrichtentexte aus Modulen, die react-intl verwenden, für die Übersetzung auf. Im Einzelnen übernimmt es folgende Aufgaben:
+
+- Nachrichten parsen und auf ICU-Konformität und Syntaxfehler prüfen.
+- `description` aus dem Nachrichtendeskriptor entfernen, um Speicherplatz zu sparen, da die Beschreibung zur Laufzeit nicht verwendet wird.
+- Optional `defaultMessage` aus dem Nachrichtendeskriptor entfernen, um Speicherplatz zu sparen, da die Standardnachricht zur Laufzeit nicht verwendet wird.
+- Die Nachrichten-ID automatisch nach einem vorgegebenen Muster einfügen.
+
+Dieses Plugin wurde ins SWC-Repository verschoben und wird vom SWC-Team gepflegt. Es bietet dieselben Transformationen wie [babel-plugin-formatjs](/docs/tooling/babel-plugin) und [@formatjs/ts-transformer](/docs/tooling/ts-transformer), läuft aber nativ in SWC. Dadurch ist es deutlich schneller und die empfohlene Wahl für Next.js-Projekte.
+
+## Installation
+
+<Tabs
+groupId="npm"
+defaultValue="npm"
+values={[
+{label: 'npm', value: 'npm'},
+{label: 'yarn', value: 'yarn'},
+{label: 'pnpm', value: 'pnpm'},
+]}>
+<TabItem value="npm">
+
+```sh
+npm i -D @swc/plugin-formatjs
+```
+
+</TabItem>
+<TabItem value="yarn">
+
+```sh
+yarn add -D @swc/plugin-formatjs
+```
+
+</TabItem>
+<TabItem value="pnpm">
+
+```sh
+pnpm add -D @swc/plugin-formatjs
+```
+
+</TabItem>
+</Tabs>
+
+<Admonition type="caution" title="Versionskompatibilität">
+  SWC-Plugins müssen genau zu der Version von `@swc/core` passen, die Ihre
+  Toolchain verwendet. Installieren Sie bei Next.js die Plugin-Version, die zur
+  integrierten SWC-Version Ihrer Next.js-Version passt. Die
+  Kompatibilitätsmatrix finden Sie unter [Releases von SWC
+  plugin-formatjs](https://github.com/nicolo-ribaudo/swc-plugin-formatjs/releases).
+</Admonition>
+
+## Verwendung mit Next.js
+
+Next.js verwendet standardmäßig SWC. Fügen Sie das Plugin in Ihrer Next.js-Konfiguration zum Array `experimental.swcPlugins` hinzu:
+
+**next.config.js**
+
+```js
+module.exports = {
+  experimental: {
+    swcPlugins: [
+      [
+        '@swc/plugin-formatjs',
+        {
+          idInterpolationPattern: '[sha512:contenthash:base64:6]',
+          ast: true,
+        },
+      ],
+    ],
+  },
+}
+```
+
+Aus der folgenden Komponente beispielsweise:
+
+```tsx
+<FormattedMessage
+  description="A message"
+  defaultMessage="My name is {name}"
+  values={{
+    name: userName,
+  }}
+/>
+```
+
+erzeugt das Plugin diesen Code:
+
+```js
+React.createElement(FormattedMessage, {
+  id: '179jda',
+  defaultMessage: 'My name is {name}',
+  values: {
+    name: userName,
+  },
+})
+```
+
+<Admonition type="info" title="description">
+  Das Plugin entfernt auch `description`, da die Beschreibung nur für Übersetzer
+  und nicht für Endbenutzer bestimmt ist.
+</Admonition>
+
+## Verwendung mit .swcrc
+
+Wenn Sie SWC direkt (ohne Next.js) verwenden, konfigurieren Sie das Plugin in Ihrer `.swcrc`-Datei:
+
+**.swcrc**
+
+```json
+{
+  "jsc": {
+    "experimental": {
+      "plugins": [
+        [
+          "@swc/plugin-formatjs",
+          {
+            "idInterpolationPattern": "[sha512:contenthash:base64:6]",
+            "ast": true
+          }
+        ]
+      ]
+    }
+  }
+}
+```
+
+## Optionen
+
+### **`idInterpolationPattern`**
+
+Bei Nachrichtendeskriptoren ohne ID wird dieses Muster (`pattern`) zur automatischen ID-Generierung verwendet. Der Standardwert ist `[sha512:contenthash:base64:6]`. Informationen zu Hashalgorithmen finden Sie unter [createHash in Node.js crypto](https://nodejs.org/api/crypto.html#crypto_crypto_createhash_algorithm_options), Informationen zur Kodierung der Hashwerte in der [Buffer-Dokumentation von Node.js](https://nodejs.org/api/buffer.html#buffer_buffers_and_character_encodings).
+
+### **`removeDefaultMessage`**
+
+Entfernt nach der Extraktion das Feld `defaultMessage` aus dem generierten JavaScript.
+
+### **`additionalComponentNames`**
+
+Namen weiterer Komponenten, aus denen Nachrichten extrahiert werden sollen, z. B. `['FormattedFooBarMessage']`.
+
+```js
+// next.config.js
+module.exports = {
+  experimental: {
+    swcPlugins: [
+      [
+        '@swc/plugin-formatjs',
+        {
+          idInterpolationPattern: '[sha512:contenthash:base64:6]',
+          additionalComponentNames: ['CustomButton'],
+        },
+      ],
+    ],
+  },
+}
+```
+
+### **`additionalFunctionNames`**
+
+Namen weiterer Funktionen, aus denen Nachrichten extrahiert werden sollen, z. B. `['$formatMessage']`.
+
+### **`ast`**
+
+Parst `defaultMessage` vorab zu einem AST, um die Laufzeitperformance zu verbessern. Diese Option hat keine Wirkung, wenn `removeDefaultMessage` auf `true` gesetzt ist. Im [Leitfaden zur Performance-Optimierung](/docs/guides/performance) erfahren Sie, wie die Vorkompilierung zu ASTs die Laufzeitperformance verbessert.
+
+### **`preserveWhitespace`**
+
+Bei true werden Leerzeichen am Anfang und Ende der Nachrichten nicht entfernt.
+
+### **`extractSourceLocation`**
+
+Bei true werden Metadaten zur Position jeder Nachricht in der Quelldatei extrahiert.
+
+## Migration von babel-plugin-formatjs
+
+Wenn Sie derzeit `babel-plugin-formatjs` verwenden und auf das SWC-Plugin umsteigen möchten, gehen Sie wie folgt vor:
+
+1. Installieren Sie `@swc/plugin-formatjs` und entfernen Sie `babel-plugin-formatjs`.
+2. Verschieben Sie Ihre Plugin-Optionen aus `babel.config.json` nach `next.config.js` (oder `.swcrc`).
+3. Die Optionen stimmen bis auf eine Ausnahme überein: `overrideIdFn` wird nicht als Funktion unterstützt, da SWC-Plugins keine JavaScript-Funktionen akzeptieren. Verwenden Sie stattdessen `idInterpolationPattern`.
+
+```diff
+- // babel.config.json
+- {
+-   "plugins": [
+-     ["formatjs", { "idInterpolationPattern": "[sha512:contenthash:base64:6]", "ast": true }]
+-   ]
+- }
++ // next.config.js
++ module.exports = {
++   experimental: {
++     swcPlugins: [
++       ['@swc/plugin-formatjs', { idInterpolationPattern: '[sha512:contenthash:base64:6]', ast: true }],
++     ],
++   },
++ }
+```
+
+<Admonition type="caution" title="overrideIdFn">
+  Das SWC-Plugin unterstützt `overrideIdFn` nicht als JavaScript-Funktion.
+  Verwenden Sie zur automatischen ID-Generierung stattdessen
+  `idInterpolationPattern`.
+</Admonition>

@@ -1,0 +1,147 @@
+FormatJS stellt zwölf Rust-basierte `Intl`-APIs und `Temporal` für Hermes bereit.
+Rust-Bibliotheken und Gebietsschemadaten sind vorkompiliert; Anwender benötigen keine
+Rust-Toolchain.
+
+## React Native (empfohlen)
+
+Installieren Sie für React-Native-0.76+-Anwendungen mit der Neuen Architektur und Hermes die
+automatisch verknüpften Wrapper-Pakete:
+
+```sh
+npm install @formatjs/react-native-hermes-intl @formatjs/react-native-hermes-temporal
+cd ios && pod install
+```
+
+Lassen Sie `@formatjs/react-native-hermes-temporal` weg, wenn Sie nur `Intl` benötigen. Importieren Sie
+zuerst Intl und dann Temporal ganz oben in Ihrem Einstiegspunkt (`index.js` /
+`index.ts`) vor Anwendungscode oder `react-intl`:
+
+```ts
+import '@formatjs/react-native-hermes-intl'
+import '@formatjs/react-native-hermes-temporal'
+```
+
+Gradle und CocoaPods laden automatisch das passende vorkompilierte SDK-Archiv für die aktive
+Plattform herunter, prüfen die SHA-256-Prüfsumme und speichern es im Cache. Setzen Sie `FORMATJS_HERMES_SDK`,
+um einen der Wrapper stattdessen auf einen lokalen SDK-Build oder einen Build mit benutzerdefinierten Gebietsschemata zu verweisen.
+
+Verwenden Sie `IntlProvider` und `react-intl` anschließend ganz normal. Wenn Sie keinen nativen Code
+hinzufügen oder Ihre App nicht neu bauen können, nutzen Sie den
+[TypeScript-Polyfill-Fallback](/docs/guides/react-native-hermes).
+
+## Enthaltene APIs
+
+`getCanonicalLocales`, `supportedValuesOf`, `Locale`, `PluralRules`,
+`ListFormat`, `DisplayNames`, `Segmenter`, `Collator`, `NumberFormat`,
+`RelativeTimeFormat`, `DateTimeFormat` und `DurationFormat`.
+
+```js
+new Intl.NumberFormat('en', {style: 'currency', currency: 'USD'}).format(12.5)
+// '$12.50'
+new Intl.ListFormat('fr').format(['A', 'B'])
+// 'A et B'
+new Intl.PluralRules('en').select(1)
+// 'one'
+Array.from(new Intl.Segmenter('en').segment('A🙂B'), part => part.segment)
+// ['A', '🙂', 'B']
+```
+
+## Temporal
+
+Das SDK liefert außerdem ein Rust-basiertes [Temporal](/docs/polyfills/temporal)
+(`globalThis.Temporal` und `Date.prototype.toTemporalInstant`) mit den
+eingebauten Kalender- und Zeitzonendaten des SDK – ganz ohne WebAssembly.
+
+In React Native liest `@formatjs/react-native-hermes-temporal` die aktuelle IANA-Zeitzone
+des Geräts automatisch aus (`CFTimeZoneCopySystem` unter iOS/macOS,
+`persist.sys.timezone` unter Android).
+
+Für eine direkte CMake-Integration verknüpfen Sie den Temporal-Adapter zusammen mit Intl und
+installieren beide im JavaScript-Thread vor den Anwendungsskripten:
+
+```cmake
+formatjs_intl(appmodules)
+formatjs_temporal(appmodules)
+```
+
+```cpp
+#include <formatjs/hermes/intl.h>
+#include <formatjs/hermes/temporal.h>
+
+formatjs::installIntl(runtime);
+formatjs::installTemporal(runtime, {
+    [] { return "America/New_York"; }, // replace with platform IANA timezone
+    {}, // optional decimal epoch nanoseconds callback
+});
+```
+
+## Direkte CMake-Integration
+
+Für Hermes-Einbettungen außerhalb von React Native oder eine manuelle native Einbindung laden Sie ein
+vorkompiliertes Archiv aus den
+[SDK-Releases](https://github.com/formatjs/formatjs/releases?q=formatjs-hermes-intl)
+(`formatjs-hermes-intl_v<version>`) herunter:
+
+| Archiv                                            | Zielplattformen                                       | Gebietsschemata             |
+| ------------------------------------------------- | ----------------------------------------------------- | --------------------------- |
+| `formatjs-hermes-intl-desktop.tar.gz`             | Linux x86_64 GNU, macOS arm64/x86_64                  | Chromium UI (351, Standard) |
+| `formatjs-hermes-intl-android.tar.gz`             | Android arm64-v8a, armeabi-v7a, x86, x86_64           | Chromium UI (351, Standard) |
+| `formatjs-hermes-intl-apple.tar.gz`               | iOS arm64, Simulator arm64/x86_64, macOS arm64/x86_64 | Chromium UI (351, Standard) |
+| `formatjs-hermes-intl-desktop-all-locales.tar.gz` | Linux x86_64 GNU, macOS arm64/x86_64                  | Alle CLDR (657)             |
+| `formatjs-hermes-intl-android-all-locales.tar.gz` | Android arm64-v8a, armeabi-v7a, x86, x86_64           | Alle CLDR (657)             |
+| `formatjs-hermes-intl-apple-all-locales.tar.gz`   | iOS arm64, Simulator arm64/x86_64, macOS arm64/x86_64 | Alle CLDR (657)             |
+
+Windows-SDKs sind nicht enthalten. Entpacken Sie das Archiv, exportieren Sie
+`FORMATJS_HERMES_SDK` mit dessen absolutem Pfad und verknüpfen Sie es mit einem bestehenden CMake-Target,
+das bereits die JSI-Header Ihrer Laufzeitumgebung verwendet (CMake 3.17+, C++17 mit
+Exceptions, iOS 15.1+):
+
+```cmake
+include("$ENV{FORMATJS_HERMES_SDK}/cmake/FormatJSIntl.cmake")
+formatjs_intl(appmodules)
+```
+
+Rufen Sie `formatjs::installIntl(runtime)` im JavaScript-Thread auf, bevor Anwendungscode geladen
+wird (wiederholte Aufrufe auf derselben Laufzeitumgebung sind No-Ops):
+
+```cpp
+#include <formatjs/hermes/intl.h>
+
+formatjs::installIntl(runtime);
+```
+
+Für einen reinen Bytecode-Start kompilieren Sie `js/extensions.js` mit dem exakt passenden
+`hermesc` Ihrer Laufzeitumgebung, werten es zu einem Setup-Objekt aus und übergeben dieses an
+`formatjs::installIntl(runtime, extensions)`.
+
+## Benutzerdefinierte Gebietsschemadaten
+
+Standard-SDKs kompilieren den UI-Sprachsatz von Chromium Desktop (351 Gebietsschemata, einschließlich
+Regional- und Schriftvarianten) sowie statische IANA-Zeitzonen- und Kalendertabellen direkt in
+Rust mithilfe von verlustfreiem Parent-Locale-Diffing, Deduplizierung gemeinsamer Untertabellen und
+Deflate-Komprimierung (~8,55 MB kompilierte Gebietsschemapakete pro ABI, Dekomprimierung bei
+Bedarf pro Gebietsschema; ~30 MB gesamte verknüpfte Binärdatei pro ABI unter Android / ~31 MB
+installiert / ~15 MB komprimierter Download inklusive IANA-Zeitzonentabellen, Kalenderdaten,
+Collation-/Segmenter-/ICU4X-Tabellen und nativem Code) – ohne JSON-Parsing oder Gebietsschema-Importe
+zur Laufzeit. Zeitzonen-Überschreibungen zur Laufzeit bleiben über
+`Intl.DateTimeFormat.__addTZData` verfügbar.
+
+Wenn Sie alle 657 CLDR-Gebietsschemata benötigen, ohne selbst aus dem Quellcode zu bauen, nutzen Sie die vorkompilierten
+`*-all-locales.tar.gz`-Archive (~19,95 MB kompilierte Gebietsschemapakete pro ABI, ~41 MB
+gesamte verknüpfte Binärdatei pro ABI). Setzen Sie in React Native
+`FORMATJS_HERMES_SDK_LOCALES=all`, bevor Sie `pod install` oder Gradle ausführen, damit die
+Wrapper die `all-locales`-Variante herunterladen und im Cache speichern.
+
+Um eine benutzerdefinierte Teilmenge an Gebietsschemata auszuliefern (zum Beispiel `en,fr`), bauen Sie ein SDK aus dem Quellcode
+mit `--//crates/intl_data:locales=en,fr` und lassen `FORMATJS_HERMES_SDK` auf die
+entpackte Ausgabe zeigen. Build-Befehle für Desktop, Android und Apple finden Sie im
+[SDK-Leitfaden](https://github.com/formatjs/formatjs/tree/main/native/hermes/package#build-from-source).
+
+## Beispiele
+
+- [React-Native-Android-&-iOS-Beispiel](https://github.com/formatjs/hermes-intl):
+  alle APIs auf einem Bildschirm, Assertions auf gerendertem Text, Screenshot-Vergleich.
+- [Eigenständiger Bazel-Consumer](https://github.com/formatjs/formatjs/tree/main/examples/hermes-intl):
+  Quellcode- und vorkompiliertes Setup auf echtem Hermes ohne Rust-Kompilierung.
+- [Hermes-Contrib-Integration](https://github.com/formatjs/formatjs/tree/main/native/hermes/package/contrib):
+  Registrierung im Erweiterungssystem von Hermes, sodass die Installation vor Skripten erfolgt.

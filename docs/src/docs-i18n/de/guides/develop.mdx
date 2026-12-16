@@ -1,0 +1,181 @@
+Neben der Vereinfachung der i18n-Produktionspipeline möchte `formatjs` mit unserem [eslint-plugin-formatjs](/docs/tooling/linter) auch die Arbeit an der Internationalisierung während der Entwicklung erleichtern.
+
+## Installation des Linters
+
+<Tabs
+groupId="npm"
+defaultValue="npm"
+values={[
+{label: 'npm', value: 'npm'},
+{label: 'yarn', value: 'yarn'},
+{label: 'pnpm', value: 'pnpm'},
+]}>
+<TabItem value="npm">
+
+```sh
+npm i -D eslint-plugin-formatjs eslint
+```
+
+</TabItem>
+<TabItem value="yarn">
+
+```sh
+yarn add -D eslint-plugin-formatjs eslint
+```
+
+</TabItem>
+<TabItem value="pnpm">
+
+```sh
+pnpm add -D eslint-plugin-formatjs eslint
+```
+
+</TabItem>
+</Tabs>
+
+Ergänzen Sie dann Ihre ESLint-Konfiguration:
+
+```json
+{
+  "plugins": ["formatjs"],
+  "rules": {
+    "formatjs/no-offset": "error"
+  }
+}
+```
+
+Weitere Informationen zu unseren Regeln finden Sie unter [eslint-plugin-formatjs](/docs/tooling/linter).
+
+## Source Maps
+
+Die veröffentlichten JavaScript-Bundles enthalten Source Maps mit eingebettetem Quelltext. Die
+Pfade unter `sources/` verweisen auf die Originaldateien des Workspace und der Abhängigkeiten.
+Separate TypeScript-Quelldateien sind nicht erforderlich. Bundler können diese Source Maps
+verketten, ohne Pfade außerhalb des installierten Pakets aufzulösen.
+
+## Fehlercodes
+
+`react-intl` ist so konzipiert, dass es bei Konfigurationsproblemen sofort abbricht, bei Übersetzungsproblemen jedoch auf `defaultLocale` zurückgreift. Die folgenden Fehler können Sie beim Testen abfangen:
+
+### `FORMAT_ERROR`
+
+Beim Formatieren eines Satzes haben einige Platzhalterwerte das falsche Format, etwa wenn Sie statt eines `Date` einen `string` übergeben.
+
+### `UNSUPPORTED_FORMATTER`
+
+Wir lösen diesen Fehler aus, wenn für ein benutzerdefiniertes Format kein entsprechender Formatierer vorhanden ist. Das passiert beispielsweise bei folgendem Code,
+
+```tsx
+intl.formatMessage({
+  defaultMessage: 'the price is {p, number, customCurrency}',
+})
+```
+
+wenn es keinen Formatierer für `customCurrency` gibt.
+
+### `INVALID_CONFIG`
+
+Einige Konfigurationswerte sind fehlerhaft, z. B. fehlt `locale`.
+
+### `MISSING_DATA`
+
+Einige native Intl-APIs unterstützen bestimmte Gebietsschemata nicht oder bei der Einrichtung von Polyfills fehlen `locale-data`. Das passiert meist in älteren Browsern oder Node-Versionen oder wenn Sie neuere APIs in Browsern verwenden, die diese noch nicht unterstützen.
+
+### `MISSING_TRANSLATION`
+
+Dieser Fehler wird ausgelöst, wenn wir in `messages` für eine bestimmte `id` keine übersetzte Nachricht finden und für diese `id` auch keine `defaultMessage` als Fallback vorhanden ist.
+
+<Admonition type="caution" title="Umfang der Protokollierung">
+  Dieser Fehler tritt sehr häufig auf, da er bei jeder Nachricht ohne
+  Übersetzung ausgelöst wird. Wenn Sie ihn auf einem entfernten Server
+  protokollieren, sollten Sie daher die Übertragungsrate begrenzen.
+</Admonition>
+
+### `MISSING_OTHER_CLAUSE`
+
+Dieser Fehler tritt beim Kompilieren einer Nachricht auf, wenn bei einem `plural`- oder `select`-Argument die erforderliche `other`-Klausel fehlt. Laut ICU MessageFormat-Spezifikation müssen Plural- und Auswahlargumente immer eine `other`-Option als Fallback enthalten.
+
+Die folgende Nachricht würde beispielsweise diesen Fehler auslösen:
+
+```tsx
+intl.formatMessage({
+  defaultMessage: '{count, plural, one {# item} few {# items}}',
+})
+```
+
+Fügen Sie zur Behebung die `other`-Klausel hinzu:
+
+```tsx
+intl.formatMessage({
+  defaultMessage: '{count, plural, one {# item} few {# items} other {# items}}',
+})
+```
+
+## Test262-Abdeckung der Polyfills
+
+Für jedes Intl-Polyfill gibt es drei Bazel-Targets:
+
+- `:test262` führt die vollständige Testsuite in der festgelegten Version aus und vergleicht die Ergebnisse mit einer geprüften Liste bekannter Fehler.
+- `:test262-strict` setzt voraus, dass jeder Testlauf erfolgreich ist.
+- `:test262-native` führt dieselbe Testsuite mit der festgelegten Node-Laufzeitumgebung ohne Polyfill aus.
+
+Der Abgleich mit der Referenz meldet Fehler separat und schlägt bei neuen Fehlern, geänderten
+Diagnosemeldungen, fehlenden Testläufen und unerwartet bestandenen Tests fehl. Ein erfolgreicher
+Abgleich belegt keine vollständige Konformität. Untergeordnete Realms erhalten das Polyfill
+ebenfalls. Alle Modi der Testumgebung verwenden die festgelegte Version Node 26.8.1 mit stabiler
+Temporal-Unterstützung. Die Build-Tools bleiben bei Node 24.14.0. Tests für die gemeinsame
+Installation mehrerer Polyfills sind eine separate Aufgabe.
+
+Die Strict- und Native-Targets von Test262 verwenden die von rules_js generierte Testregel für
+die Testumgebung. Die Referenztests rufen die generierte Binärdatei der Testumgebung auf und
+prüfen deren JSON-Ausgabe und Exit-Code im selben Test. Berichte sind Testausgaben. Verwenden Sie
+`--nocache_test_results`, um die Testumgebung erneut auszuführen. Die Initialisierungsskripte der
+Realms bleiben generierte Eingaben.
+
+## Fehlgeschlagene npm-Releases nachholen
+
+Nach jedem Lauf gleicht Release Please die aktuelle Version jedes öffentlichen Pakets mit npm ab.
+Fehlende Versionen aus früheren fehlgeschlagenen Releases werden auch dann berücksichtigt, wenn
+der letzte Commit sie nicht geändert hat. Beim Nachholen werden die Metadaten der Registry erneut
+geprüft. Fehlende Versionen werden erneut zur Veröffentlichung eingereicht, bei Registry-Fehlern
+bricht der Vorgang ab.
+
+Der Release-Workflow erstellt nur ausgewählte Paketartefakte, veröffentlicht zuerst die
+Abhängigkeiten aus dem Workspace und überprüft deren Versionen auf npm, bevor er die davon
+abhängigen Pakete veröffentlicht. Vorhandene Versionen werden übersprungen. Nach Behebung eines
+Veröffentlichungsfehlers können Maintainer daher `release.yml` mit den betroffenen `npm_paths`
+erneut ausführen.
+
+## Fehlgeschlagene Rust-Releases nachholen
+
+Bei einem Crate-Release werden fehlende lokale Abhängigkeiten vor den davon abhängigen Crates
+veröffentlicht. Bereits veröffentlichte Versionen werden übersprungen. Nach jedem Upload muss der
+Eintrag im Index von crates.io erscheinen, bevor die Veröffentlichung fortgesetzt wird. Bei
+Registry-Fehlern bricht der Lauf ab.
+
+Wählen Sie das betroffene Crate in `crates-release.yml` aus, um einen fehlgeschlagenen Release zu
+wiederholen. Lassen Sie `dry_run` aktiviert, um fehlende Crates ohne Upload zu prüfen.
+Deaktivieren Sie die Option für die Veröffentlichung. Generierte Daten stammen weiterhin aus der
+Paketerstellung mit Bazel.
+
+## Pflege der BUILD-Dateien für Rust
+
+Generieren Sie nach Änderungen an Rust-Modulen oder Importen die BUILD-Dateien neu:
+
+```sh
+bazel run //:gazelle -- -strict
+bazel run //:gazelle -- -strict -mode=diff
+bazel test //crates/... //packages/icu-messageformat-parser/integration-tests:integration_tests
+```
+
+Legen Sie die Stammdateien der Rust-Crates (`lib.rs`, `main.rs`) neben den BUILD-Dateien ab.
+Schreiben Sie Tests in eigenständige `*.test.rs`-Dateien und importieren Sie die öffentliche API
+der Bibliothek. Gazelle erkennt diese Dateien. Das Testmakro generiert pro Target eine gemeinsame
+main-Funktion. Legen Sie Testhilfen in benachbarten Testmodulen ab, ohne öffentliche APIs nur für
+Tests hinzuzufügen.
+
+Interne Importe werden anhand des Crate-Namens aufgelöst. Die Cargo-Abhängigkeitsdeklarationen im
+Stammverzeichnis und die Lockdatei bestimmen die Kurzaliase für externe Abhängigkeiten. Belassen
+Sie Feature-Flags, native Linker-Einstellungen, Release-Targets und Testdaten in den
+BUILD-Dateien. Cargo-Manifeste beschreiben weiterhin die veröffentlichten Crates. Bazel steuert
+Builds und Tests im Repository.

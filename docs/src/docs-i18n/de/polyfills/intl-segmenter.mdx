@@ -1,0 +1,285 @@
+Ein Polyfill für [`Intl.Segmenter`](https://tc39.es/proposal-intl-segmenter).
+
+[![npm Version](https://img.shields.io/npm/v/@formatjs/intl-segmenter.svg?style=flat-square)](https://www.npmjs.org/package/@formatjs/intl-segmenter)
+![size](https://badgen.net/bundlephobia/minzip/@formatjs/intl-segmenter)
+
+## Konformität mit der ECMA-402-Spezifikation
+
+Dieses Paket implementiert `Intl.Segmenter`. Angaben zur Testabdeckung und zu bekannten Einschränkungen finden Sie im [Konformitätsbericht](https://github.com/formatjs/formatjs/blob/main/knowledge-base/014-test262-conformance.md).
+
+Die Rust- und TypeScript-Implementierungen verwenden eine gemeinsame, unabhängige
+ICU4C-/ICU4J-Testmatrix für UTF-16-Grenzen und Wortklassifikation. Hermes führt beide
+Implementierungen im Quelltext- und im Bytecode-Modus aus und prüft dabei auch `containing()` und
+die Eigenschaften der Datensätze. Die wörterbuchbasierte Segmentierung und die Unterdrückung von
+Satzgrenzen bei Abkürzungen können sich zwischen den Implementierungen unterscheiden.
+
+### Details zur Spezifikation
+
+- **TC39-Vorschlag**: [Intl.Segmenter](https://github.com/tc39/proposal-intl-segmenter)
+- **Stufe**: Stage 4 (endgültig verabschiedet)
+- **Spezifikation**: [ECMA-402 Intl.Segmenter](https://tc39.es/ecma402/#segmenter-objects)
+
+### ✅ Implementierte Funktionen
+
+#### Kernmethoden
+
+- **`segment(string)`** – Gibt ein iterierbares `Segments`-Objekt für die Zeichenkette zurück.
+- **`resolvedOptions()`** – Gibt die ermittelten Optionen zurück.
+- **`supportedLocalesOf(locales)`** – Gibt die unterstützten Gebietsschemata zurück.
+
+#### Optionen für die Granularität
+
+Alle 3 Granularitätsstufen der Segmentierung werden unterstützt:
+
+- **`'grapheme'`** – Grenzen von Graphemclustern (vom Benutzer als einzelne Zeichen wahrgenommen)
+  - Berücksichtigt kombinierende Zeichen, Emojis usw.
+  - Beispiel: „👨‍👩‍👧‍👦“ ist ein Graphem.
+- **`'word'`** – Wortgrenzen mit Unterscheidung zwischen Wörtern und Satzzeichen
+  - Erkennt Wörter, Leerzeichen und Satzzeichen.
+  - Stellt die Eigenschaft `isWordLike` bereit.
+- **`'sentence'`** – Satzgrenzen
+  - Berücksichtigt Abkürzungen, Zahlen und Anführungszeichen.
+  - Erkennt Satzgrenzen gemäß dem Gebietsschema.
+
+#### Segments-Objekt
+
+Das `Segments`-Objekt, das `segment()` zurückgibt, bietet Folgendes:
+
+- **Iterierbarkeit** – Kann in `for...of`-Schleifen verwendet werden.
+- **`containing(index)`** – Findet das Segment, das den angegebenen Index einer UTF-16-Codeeinheit enthält.
+
+Segmentdatensätze behalten den ursprünglichen UTF-16-Text einschließlich einzelner Surrogate bei.
+
+#### Eigenschaften des Segmentobjekts
+
+Jedes Segment hat folgende Eigenschaften:
+
+- **`segment`** – Text des Segments
+- **`index`** – Startindex in der ursprünglichen Zeichenkette
+- **`input`** – Ursprüngliche Eingabezeichenkette
+- **`isWordLike`** – Gibt an, ob das Segment ein Wort ist (nur bei Segmentierung nach Wörtern).
+
+### Anwendungsbeispiel
+
+#### Globaler Import
+
+```js
+import '@formatjs/intl-segmenter/polyfill.js'
+
+// Grapheme segmentation (user-perceived characters)
+const graphemeSegmenter = new Intl.Segmenter('en', {granularity: 'grapheme'})
+const graphemes = [...graphemeSegmenter.segment('Hello👋')]
+// [
+//   {segment: 'H', index: 0, input: 'Hello👋'},
+//   {segment: 'e', index: 1, input: 'Hello👋'},
+//   {segment: 'l', index: 2, input: 'Hello👋'},
+//   {segment: 'l', index: 3, input: 'Hello👋'},
+//   {segment: 'o', index: 4, input: 'Hello👋'},
+//   {segment: '👋', index: 5, input: 'Hello👋'}  // Emoji as one grapheme
+// ]
+
+// Word segmentation
+const wordSegmenter = new Intl.Segmenter('en', {granularity: 'word'})
+const words = [...wordSegmenter.segment('Hello, world!')]
+// [
+//   {segment: 'Hello', index: 0, isWordLike: true},
+//   {segment: ',', index: 5, isWordLike: false},
+//   {segment: ' ', index: 6, isWordLike: false},
+//   {segment: 'world', index: 7, isWordLike: true},
+//   {segment: '!', index: 12, isWordLike: false}
+// ]
+
+// Filter to only word-like segments
+const onlyWords = words.filter(s => s.isWordLike)
+// [{segment: 'Hello', ...}, {segment: 'world', ...}]
+
+// Sentence segmentation
+const sentenceSegmenter = new Intl.Segmenter('en', {granularity: 'sentence'})
+const sentences = [
+  ...sentenceSegmenter.segment('Hello! How are you? I am fine.'),
+]
+// [
+//   {segment: 'Hello! ', index: 0, input: '...'},
+//   {segment: 'How are you? ', index: 7, input: '...'},
+//   {segment: 'I am fine.', index: 20, input: '...'}
+// ]
+
+// containing() method - find segment at specific index
+const segments = wordSegmenter.segment('Hello, world!')
+segments.containing(7)
+// {segment: 'world', index: 7, isWordLike: true}
+
+// Locale-aware segmentation
+const thaiSegmenter = new Intl.Segmenter('th', {granularity: 'word'})
+const thaiWords = [...thaiSegmenter.segment('สวัสดีครับ')]
+// Correctly segments Thai text without spaces
+
+// Complex emoji handling
+const emojiSegmenter = new Intl.Segmenter('en', {granularity: 'grapheme'})
+const emojis = [...emojiSegmenter.segment('👨‍👩‍👧‍👦🏴󠁧󠁢󠁳󠁣󠁴󠁿')]
+// [
+//   {segment: '👨‍👩‍👧‍👦', index: 0},  // Family emoji (ZWJ sequence)
+//   {segment: '🏴󠁧󠁢󠁳󠁣󠁴󠁿', index: ...}   // Scotland flag
+// ]
+```
+
+<Admonition type="info">
+    Der globale Import enthält keine TypeScript-Typdeklarationen.
+    Für TypeScript-Projekte empfehlen wir stattdessen ES-Modul-Importe.
+
+    Wenn Sie den globalen Import verwenden, müssen Sie die entsprechenden Typdeklarationsdateien (.d.ts) manuell in Ihr Projekt einbinden, um Typfehler zu vermeiden.
+
+</Admonition>
+
+#### ES-Module
+
+```js
+import {Segmenter} from '@formatjs/intl-segmenter'
+
+// Grapheme segmentation (user-perceived characters)
+const graphemeSegmenter = new Segmenter('en', {granularity: 'grapheme'})
+const graphemes = [...graphemeSegmenter.segment('Hello👋')]
+```
+
+### Anwendungsfälle
+
+- **Zeichen zählen**: Die genaue Zeichenanzahl einschließlich komplexer Emojis ermitteln
+- **Wörter zählen**: Wörter in verschiedenen Schriften und Sprachen zählen
+- **Text kürzen**: Text sicher an Graphemgrenzen abschneiden
+- **Syntaxhervorhebung**: Code in Wortsegmente zerlegen
+- **Suchindexierung**: Text für die Volltextsuche segmentieren
+- **Textanalyse**: Satzstruktur analysieren
+
+## Installation
+
+<Tabs
+groupId="npm"
+defaultValue="npm"
+values={[
+{label: 'npm', value: 'npm'},
+{label: 'yarn', value: 'yarn'},
+{label: 'pnpm', value: 'pnpm'},
+]}>
+<TabItem value="npm">
+
+```sh
+npm i @formatjs/intl-segmenter
+```
+
+</TabItem>
+<TabItem value="yarn">
+
+```sh
+yarn add @formatjs/intl-segmenter
+```
+
+</TabItem>
+<TabItem value="pnpm">
+
+```sh
+pnpm add @formatjs/intl-segmenter
+```
+
+</TabItem>
+</Tabs>
+
+## Funktionen
+
+Alle Funktionen des [Vorschlags für intl-segmenter](https://tc39.es/proposal-intl-segmenter)
+
+## Verwendung
+
+### Einfache Verwendung
+
+```tsx
+import '@formatjs/intl-segmenter/polyfill.js'
+```
+
+### Dynamischer Import mit Funktionsprüfung
+
+```tsx
+import {shouldPolyfill} from '@formatjs/intl-segmenter/should-polyfill.js'
+
+async function polyfill() {
+  if (shouldPolyfill()) {
+    await import('@formatjs/intl-segmenter/polyfill-force.js')
+  }
+}
+```
+
+## Iteration und Standardgebietsschema
+
+`segment()` gibt ein wiederverwendbares iterierbares Objekt mit `containing()` zurück. Jeder
+Aufruf seiner Methode `Symbol.iterator` erstellt einen unabhängigen Iterator. Ein Iterator gibt
+bei `Symbol.iterator` sich selbst zurück und setzt die Iteration an seiner aktuellen Position
+fort. `next()` gehört zum Iterator, nicht zum iterierbaren Objekt, das `segment()` zurückgibt.
+Das Fallback-Gebietsschema ist `en` und verwendet die grundlegenden Segmentierungsregeln.
+
+`containing(index)` wandelt den Index in eine Zahl um und schneidet die Nachkommastellen in
+Richtung null ab. BigInt-Werte lösen einen `TypeError` aus, auch in Objekte verpackte BigInts und
+Objekte, die in BigInt konvertiert werden. Fehler während der Konvertierung werden unverändert
+weitergegeben.
+
+Gebietsschemata ohne eigene CLDR-Anpassungen verwenden die grundlegenden
+Unicode-Segmentierungsregeln. Regionale Gebietsschemata behalten die Anpassungen ihrer Sprache
+bei, einschließlich der Ausnahmen für Satzgrenzen.
+
+## Rust-Erweiterung für Hermes
+
+Die experimentelle Rust-Portierung verwendet die Graphem-, Wort- und Satzmodelle von ICU4X.
+Installieren Sie das SDK-Target `:segmenter` nach der Kanonisierung gemäß dem
+[Leitfaden zum nativen SDK](/docs/guides/hermes-intl). Registrieren Sie `js/36-IntlSegmenter.js`
+für die vorkompilierte Einrichtung der Hermes-Erweiterung. Das SDK enthält öffentliche Header,
+den Quelltext des Adapters, kompilierte ICU-Daten und ein typisiertes Anwendungsbeispiel. Die
+Archive für Desktop und Android werden im [SDK-Leitfaden](/docs/guides/hermes-intl) beschrieben.
+
+Die Wörterbuch- und LSTM-Modelle von ICU erkennen Wörter in komplexen Schriften. Die
+ursprüngliche UTF-16-Eingabe und die Indizes bleiben exakt erhalten. Die Cursor bewegen sich
+unabhängig voneinander. `containing` schneidet die Nachkommastellen vor der Bereichsprüfung ab,
+sodass `-0.5` den Index null auswählt. BigInt löst einen `TypeError` aus.
+
+Wort- und Satzgrenzen sowie die Einstufung als wortähnlich hängen von der Implementierung ab. Im
+Vergleich zu TypeScript fasst ICU Wörterbucheinträge zusammen, verwendet andere Abkürzungsprofile
+und schließt isolierte kombinierende Zeichen und Emojis von wortähnlichen Segmenten aus. Die
+Tests vergleichen ICU4C/J/X, beide Implementierungen und die vollständigen Graphem-, Wort- und
+Satzkorpora von Unicode 17 miteinander. Segmenter verwendet entsprechend dem Lademodell des
+bestehenden Pakets weiterhin statische Daten.
+
+## Gemessene Performance
+
+### TypeScript und natives JavaScript
+
+Gemessen am 2026-10-31 auf einem Apple M4 Max mit macOS arm64, Node 24.14.0 / ICU 78.2, Quellstand `56d15e997`. Median aus sieben Durchläufen nach der Aufwärmphase.
+
+| Operation                      | TS: Vorgänge/s | TS mit allen Hilfsfunktionen: Vorgänge/s | Natives JS: Vorgänge/s |
+| ------------------------------ | -------------: | ---------------------------------------: | ---------------------: |
+| Grapheme durchlaufen           |        124,953 |                                  125,293 |                408,686 |
+| Graphem am Index               |     1,249,213† |                               1,012,022† |             1,690,622† |
+| Wörter durchlaufen             |         83,901 |                                   80,581 |               415,554† |
+| Wort am Index                  |        462,305 |                                  451,576 |             1,123,222† |
+| Sätze durchlaufen              |         49,657 |                                   50,576 |             1,085,707† |
+| Satz am Index                  |         99,709 |                                  100,245 |             1,950,412† |
+| Konstruktion + resolvedOptions |         11,380 |                                   11,391 |                221,330 |
+
+TS nutzt die Intl-Hilfsfunktionen der Hostumgebung. Bei TS mit allen Hilfsfunktionen sind sämtliche Intl-APIs von FormatJS installiert.
+Das Laden der Module und die Registrierung der Daten sind ausgenommen. Die Messungen zur Konstruktion umfassen
+`resolvedOptions()`. Es handelt sich um Desktop-Mikrobenchmarks. Native Gebietsschemadaten können abweichen.
+† kennzeichnet Zeilen mit starken Schwankungen (Maximum/Minimum der Durchläufe > 1,5). Siehe [Testszenarien, Befehle und Rohdaten](https://github.com/formatjs/formatjs/tree/main/benchmarks/polyfills).
+
+### Rust-Kern
+
+| Operation im Rust-Kern         | µs/Aufruf | Rust-Kern: Vorgänge/s |
+| ------------------------------ | --------: | --------------------: |
+| Grapheme durchlaufen           |     0.603 |             1,659,686 |
+| Graphem am Index               |     0.547 |             1,828,818 |
+| Wörter durchlaufen             |     0.669 |             1,493,850 |
+| Wort am Index                  |     0.643 |             1,556,216 |
+| Sätze durchlaufen              |     0.222 |             4,503,509 |
+| Satz am Index                  |     0.216 |             4,622,556 |
+| Konstruktion + resolvedOptions |     0.749 |             1,335,186 |
+
+Gleicher Rechner und Quellstand, optimierter Rust-Build, sieben Durchläufe nach der Aufwärmphase.
+Die Messungen des Rust-Kerns schließen Hermes/JSI und den Übergang zu JavaScript aus.
+Eingaben sind vorbereitete Rust-Zeichenketten bzw. UTF-16-Daten. Unterschiede bei Daten und API-Grenzen
+lassen keine direkten Aussagen zum Geschwindigkeitsvorteil gegenüber TS/nativem JS zu. † kennzeichnet ein Verhältnis von Maximum zu Minimum > 1,5.
+[Details zu den Testszenarien und Rohdaten](https://github.com/formatjs/formatjs/tree/main/benchmarks/polyfills#rust-core-suite).

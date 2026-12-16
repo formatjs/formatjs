@@ -1,0 +1,156 @@
+`react-intl` und das FormatJS-Ökosystem sind auf hochperformante Internationalisierung ausgelegt. Dieser Leitfaden fasst alle Techniken zur Optimierung von Bundle-Größe und Laufzeit-Performance zusammen.
+
+## Nachrichten vorab in AST kompilieren
+
+Die größte einzelne Optimierung besteht darin, ICU-Nachrichten bereits zur Build-Zeit mithilfe von [`@formatjs/cli compile`](/docs/tooling/cli) in einen AST vorzukompilieren:
+
+```sh
+formatjs compile lang/en.json --ast --out-file compiled/en.json
+```
+
+Dadurch entfällt das Parsen von ICU-Nachrichtenzeichenketten zur Laufzeit. Die Gewinne machen sich besonders bemerkbar, wenn:
+
+- Sie viele Nachrichten mit komplexer ICU-Syntax haben (Plurale, Auswahlen, verschachtelte Konstrukte).
+- Sie beim initialen Laden viele formatierte Nachrichten rendern (z. B. SSR oder große Formulare).
+
+Übergeben Sie das kompilierte JSON direkt an `IntlProvider`:
+
+```tsx
+import messages from './compiled/en.json'
+;<IntlProvider locale="en" messages={messages}>
+  <App />
+</IntlProvider>
+```
+
+<Admonition type="caution" title="Cache-Invalidierung">
+  Da dieser Ansatz den AST als Datenquelle verwendet, erfordern Änderungen am
+  AST von `@formatjs/icu-messageformat-parser` eine erneute Kompilierung.
+</Admonition>
+
+Alternativ zur CLI können Sie Nachrichten auch zur Build-Zeit mit einem Bundler-Plugin vorkompilieren. Alle FormatJS-Bundler-Plugins unterstützen die Option `ast: true`:
+
+- [babel-plugin-formatjs](/docs/tooling/babel-plugin) — `"ast": true`
+- [SWC-Plugin](/docs/tooling/swc-plugin) — `ast: true` (empfohlen für Next.js)
+- [Unplugin (Vite, Webpack, Rollup, esbuild, Rspack)](/docs/tooling/unplugin) — `ast: true`
+- [@formatjs/ts-transformer](/docs/tooling/ts-transformer) — `ast: true`
+
+## Den Parser entfernen (~40 % kleiner)
+
+Wenn **alle** Ihre Nachrichten und `defaultMessage`s vorab als AST kompiliert sind (über die CLI oder ein Bundler-Plugin mit `ast: true`), können Sie `@formatjs/icu-messageformat-parser` auf seine No-Parser-Variante umleiten (Alias). Dadurch wird der Parser-Code vollständig entfernt und `react-intl` schrumpft um ~40 %.
+
+### webpack / Next.js
+
+```js
+// next.config.js or webpack.config.js
+module.exports = {
+  webpack(config) {
+    config.resolve.alias['@formatjs/icu-messageformat-parser'] =
+      '@formatjs/icu-messageformat-parser/no-parser.js'
+    return config
+  },
+}
+```
+
+### Vite / Rollup
+
+```ts
+// vite.config.ts
+import {defineConfig} from 'vite'
+
+export default defineConfig({
+  resolve: {
+    alias: {
+      '@formatjs/icu-messageformat-parser':
+        '@formatjs/icu-messageformat-parser/no-parser.js',
+    },
+  },
+})
+```
+
+<Admonition type="caution" title="Alle Nachrichten müssen vorkompiliert sein">
+  Wenn irgendeine Nachricht noch eine rohe Zeichenkette (kein AST) ist, schlägt
+  sie zur Laufzeit fehl, weil der Parser entfernt wurde. Stellen Sie sicher,
+  dass jeder Nachrichtenpfad die Vorkompilierung durchläuft, bevor Sie diesen
+  Alias aktivieren.
+</Admonition>
+
+## Tree-Shaking für Gebietsschemadaten
+
+Polyfill-Pakete (z. B. `@formatjs/intl-numberformat`) liefern Gebietsschemadaten für über 700 Gebietsschemata mit. Importieren Sie nur die Gebietsschemata, die Ihre Anwendung tatsächlich unterstützt:
+
+```ts
+// Good — only loads the locales you need
+import '@formatjs/intl-numberformat/polyfill'
+import '@formatjs/intl-numberformat/locale-data/en'
+import '@formatjs/intl-numberformat/locale-data/fr'
+import '@formatjs/intl-numberformat/locale-data/de'
+```
+
+Verwenden Sie in der Produktion niemals Wildcard-Importe wie `@formatjs/intl-numberformat/locale-data/all` — dies zieht jedes Gebietsschema in das Bundle und kann hunderte Kilobyte hinzufügen.
+
+Laden Sie bei Anwendungen, die viele Gebietsschemata unterstützen, die Gebietsschemadaten dynamisch:
+
+```ts
+async function loadLocaleData(locale: string) {
+  await import(`@formatjs/intl-numberformat/locale-data/${locale}`)
+}
+```
+
+## Selektive Polyfills
+
+Nicht alle Umgebungen benötigen alle Polyfills. Prüfen Sie, was Ihre Ziellaufzeitumgebung bereits unterstützt, und stellen Sie nur fehlende APIs per Polyfill bereit:
+
+```ts
+import {shouldPolyfill as shouldPolyfillNumberFormat} from '@formatjs/intl-numberformat/should-polyfill'
+import {shouldPolyfill as shouldPolyfillPluralRules} from '@formatjs/intl-pluralrules/should-polyfill'
+
+async function polyfill(locale: string) {
+  if (shouldPolyfillPluralRules(locale)) {
+    await import('@formatjs/intl-pluralrules/polyfill-force')
+    await import(`@formatjs/intl-pluralrules/locale-data/${locale}`)
+  }
+  if (shouldPolyfillNumberFormat(locale)) {
+    await import('@formatjs/intl-numberformat/polyfill-force')
+    await import(`@formatjs/intl-numberformat/locale-data/${locale}`)
+  }
+}
+```
+
+Jedes Polyfill-Paket exportiert eine `shouldPolyfill`-Funktion, die erkennt, ob das Polyfill in der aktuellen Umgebung erforderlich ist. Dies ist besonders wichtig für [React Native + Hermes](/docs/guides/react-native-hermes), wo nur einige Intl-APIs nativ verfügbar sind.
+
+## Performance des Gebietsschema-Abgleichs
+
+`@formatjs/intl-localematcher` verwendet eine dreistufige Optimierung:
+
+1. **Stufe 1** — Exakte Übereinstimmung in O(1) über ein Set-Lookup
+2. **Stufe 2** — Maximierung des Gebietsschemas + schrittweises Entfernen von Subtags
+3. **Stufe 3** — Vollständige CLDR-Distanzberechnung nach UTS #35 mit Memoisierung
+
+In den meisten Fällen findet Stufe 1 oder 2 eine Übereinstimmung, ohne jemals den rechenintensiven Pfad von Stufe 3 zu erreichen. Diese Optimierung verkürzte den Gebietsschema-Abgleich von ~610 ms auf ~1,4 ms (439-mal schneller) in Umgebungen mit über 700 geladenen Gebietsschemata (z. B. React Native mit automatisch geladenen Polyfill-Daten).
+
+Wenn Sie steuern können, welche Gebietsschemata verfügbar sind, listen Sie sie von der spezifischsten zur allgemeinsten Angabe auf, um die beste Cache-Trefferrate zu erzielen.
+
+## Imperative APIs bevorzugen
+
+Imperative APIs wie `intl.formatMessage()` sind schneller als `<FormattedMessage>`-Komponenten, da sie keine zusätzlichen React-Elementknoten erzeugen:
+
+```tsx
+// Faster — no extra React elements
+const title = intl.formatMessage({defaultMessage: 'Welcome, {name}'}, {name})
+
+// Slower — creates wrapper React elements
+<FormattedMessage defaultMessage="Welcome, {name}" values={{name}} />
+```
+
+Beide bieten dieselben Möglichkeiten. Verwenden Sie imperative APIs in kritischen Pfaden, Schleifen oder wenn Sie keinen Rich Text (XML-Tags in Nachrichten) benötigen. `<FormattedMessage>` bleibt die bessere Wahl, wenn Sie Rich-Text-Interpolation mit React-Komponenten brauchen.
+
+## Zusammenfassende Checkliste
+
+| Technik                                  | Auswirkung                              | Aufwand                                                               |
+| ---------------------------------------- | --------------------------------------- | --------------------------------------------------------------------- |
+| Nachrichten vorkompilieren (`ast: true`) | Hoch — eliminiert Laufzeit-Parsing      | Gering — eine Konfigurationsänderung                                  |
+| Parser entfernen (No-Parser-Alias)       | Hoch — ~40 % kleineres Bundle           | Gering — ein Alias + prüfen, dass alle Nachrichten vorkompiliert sind |
+| Tree-Shaking für Gebietsschemadaten      | Hoch — spart hunderte KB                | Gering — selektive Importe                                            |
+| Selektive Polyfills (`shouldPolyfill`)   | Mittel — überspringt unnötige Polyfills | Gering — bedingte Importe                                             |
+| Imperative APIs in kritischen Pfaden     | Mittel — weniger React-Elemente         | Gering — `intl.formatMessage()` verwenden                             |
+| Gebietsschema-Abgleich (automatisch)     | Hoch in RN/Hermes — 439-mal schneller   | Keiner — eingebaute Optimierung                                       |

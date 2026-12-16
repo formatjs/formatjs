@@ -1,0 +1,62 @@
+## Was ist Internationalisierung und warum ist sie wichtig?
+
+Internationalisierte Software unterstützt die Sprachen und kulturellen Gepflogenheiten von Menschen auf der ganzen Welt. Das Web erreicht alle Teile der Welt. Internationalisierte Webanwendungen bieten Menschen überall ein hervorragendes Nutzungserlebnis.
+
+Lokalisierte Software passt sich an eine bestimmte Sprache und Kultur an, indem sie Texte in die Sprache der Nutzer übersetzt und Daten entsprechend ihren Erwartungen formatiert. Eine Anwendung wird typischerweise für eine kleine Auswahl an Gebietsschemata lokalisiert.
+
+Die [ECMA-402-Spezifikation zur JavaScript-Internationalisierung](https://github.com/tc39/ecma402) bietet dazu einen hervorragenden Überblick.
+
+## Gebietsschemata: Sprache und Region
+
+Ein „Gebietsschema“ bezeichnet die sprachlichen und kulturellen Erwartungen für eine Region. Es wird mithilfe eines „Gebietsschema-Codes“ dargestellt, der in [UTS LDML](https://www.unicode.org/reports/tr35/tr35.html#Identifiers) definiert ist.
+
+Dieser Code besteht aus mehreren durch Bindestriche (-) getrennten Teilen. Der erste Teil ist eine kurze Zeichenkette für die Sprache. Der zweite, optionale Teil ist eine kurze Zeichenkette für die Region. Darüber hinaus können verschiedene Erweiterungen und Varianten angegeben werden.
+
+Hinweise zur Auswahl der passenden Komponenten eines Gebietsschemas finden Sie im [W3C-Artikel zur Wahl von Sprach-Tags](https://www.w3.org/International/questions/qa-choosing-language-tags).
+
+Typischerweise werden Webanwendungen nur für die Sprache oder die Kombination aus Sprache und Region lokalisiert. Beispiele für solche Gebietsschema-Codes sind:
+
+- `en` für Englisch
+- `en-US` für Englisch, wie es in den Vereinigten Staaten gesprochen wird
+- `en-GB` für Englisch, wie es im Vereinigten Königreich gesprochen wird
+- `es-AR` für Spanisch, wie es in Argentinien gesprochen wird
+- `ar-001` für Arabisch, wie es weltweit gesprochen wird
+- `ar-AE` für Arabisch, wie es in den Vereinigten Arabischen Emiraten gesprochen wird
+
+Die meisten internationalisierten Anwendungen unterstützen nur eine kleine Liste von Gebietsschemata.
+
+## Zeichenketten übersetzen
+
+Wahrscheinlich enthält Ihre Anwendung Texte in einer natürlichen Sprache wie Englisch oder Japanisch. Um weitere Gebietsschemata zu unterstützen, müssen Sie diese Zeichenketten übersetzen.
+
+FormatJS stellt einen Mechanismus bereit, mit dem Sie die eigentliche Kernsoftware Ihrer Anwendung ohne speziellen Code für verschiedene Übersetzungen schreiben können. Die Besonderheiten jedes Gebietsschemas sind in Ihren übersetzten Zeichenketten und unseren Bibliotheken gekapselt.
+
+```tsx
+const messages = {
+  en: {
+    GREETING: 'Hello {name}',
+  },
+  fr: {
+    GREETING: 'Bonjour {name}',
+  },
+}
+```
+
+Wir verwenden die [ICU-Nachrichtensyntax](https://unicode-org.github.io/icu/userguide/format_parse/messages), die auch in [Java](http://docs.oracle.com/javase/7/docs/api/java/text/MessageFormat.html), C, PHP und verschiedenen anderen Plattformen eingesetzt wird.
+
+## Übersetzte Zeichenketten bündeln
+
+Es ist üblich, Ihre Übersetzungen primär nach Gebietsschema zu organisieren, da Sie jeweils nur die Übersetzungen für das aktuelle Gebietsschema der Nutzer benötigen. Unsere Template- und Komponentenbibliothek-Integrationen sind darauf ausgelegt, mit den Übersetzungen für ein einzelnes Gebietsschema zu arbeiten. Wenn Ihre Anwendung komplex ist, können Sie Ihre Übersetzungen weiter unterteilen, etwa nach Seite oder Bereich der Website.
+
+## Struktur des Codes
+
+Die eigentliche Formatierung und Darstellung von Daten und übersetzten Zeichenketten erfolgt typischerweise in diesen Schritten:
+
+1. Ermitteln Sie das Gebietsschema der Nutzer, wie im Leitfaden zu Laufzeitumgebungen beschrieben.
+2. Richten Sie eine der FormatJS-Integrationen mit den folgenden Daten ein:
+   - dem aktuellen Gebietsschema der Nutzer
+   - den übersetzten Zeichenketten für dieses Gebietsschema
+   - optional benutzerdefinierten Formaten
+3. Rufen Sie die Template-Engine auf und übergeben Sie die zu formatierenden Daten.
+
+Praktische Hinweise zum Verfassen übersetzungsfreundlicher Nachrichten finden Sie unter [Best Practices](/docs/guides/best-practices).

@@ -1,0 +1,154 @@
+Ein Polyfill/Ponyfill für `Intl.getCanonicalLocales`, getestet mit der [offiziellen ECMAScript-Konformitäts-Testsuite](https://github.com/tc39/test262).
+
+[![npm Version](https://img.shields.io/npm/v/@formatjs/intl-getcanonicallocales.svg?style=flat-square)](https://www.npmjs.org/package/@formatjs/intl-getcanonicallocales)
+![size](https://badgen.net/bundlephobia/minzip/@formatjs/intl-getcanonicallocales)
+
+## Installation
+
+<Tabs
+groupId="npm"
+defaultValue="npm"
+values={[
+{label: 'npm', value: 'npm'},
+{label: 'yarn', value: 'yarn'},
+{label: 'pnpm', value: 'pnpm'},
+]}>
+<TabItem value="npm">
+
+```sh
+npm i @formatjs/intl-getcanonicallocales
+```
+
+</TabItem>
+<TabItem value="yarn">
+
+```sh
+yarn add @formatjs/intl-getcanonicallocales
+```
+
+</TabItem>
+<TabItem value="pnpm">
+
+```sh
+pnpm add @formatjs/intl-getcanonicallocales
+```
+
+</TabItem>
+</Tabs>
+
+## Verwendung
+
+Bei arrayähnlichen Listen von Gebietsschemata wird `length` einmal gelesen und konvertiert. Bei
+Objekteinträgen, die keine Locale-Instanzen sind, wird die Zeichenkettenkonvertierung
+angefordert. Das gilt auch für Hostobjekte wie `document.all`. Längen vom Typ BigInt oder Symbol
+lösen einen `TypeError` aus. NaN und negative Längen ergeben eine leere Liste.
+
+### Über polyfill-fastly.io
+
+Mit dem [URL-Generator von polyfill-fastly.io](https://polyfill-fastly.io/) können Sie ein Skript-Tag für das Polyfill von `Intl.GetCanonicalLocales` erstellen. Beispiel:
+
+```html
+<!-- Polyfill Intl.GetCanonicalLocales & its dependencies -->
+<script src="https://polyfill-fastly.io/v3/polyfill.min.js?features=Intl.GetCanonicalLocales"></script>
+```
+
+### Einfache Verwendung
+
+```tsx
+import '@formatjs/intl-getcanonicallocales/polyfill.js'
+```
+
+### Dynamischer Import mit Funktionsprüfung
+
+`shouldPolyfill()` erkennt fehlende Implementierungen und bekannte Fehler bei der Kanonisierung.
+Die normale Installation ersetzt Implementierungen, die `yes` bei nicht betroffenen Schlüsseln
+entfernen (`en-u-aa-yes`) oder boolesche Aliase nicht kanonisieren (`en-u-kn-yes` zu `en-u-kn`).
+
+```tsx
+import {shouldPolyfill} from '@formatjs/intl-getcanonicallocales/should-polyfill.js'
+
+async function polyfill() {
+  if (shouldPolyfill()) {
+    await import('@formatjs/intl-getcanonicallocales/polyfill.js')
+  }
+  // Alternatively, force the polyfill regardless of support
+  await import('@formatjs/intl-getcanonicallocales/polyfill-force.js')
+}
+```
+
+## Natives Hermes-SDK
+
+Wenn Sie Hermes einbetten, können Sie die Rust-basierte Implementierung über JSI verwenden. Der
+Leitfaden zum [Hermes Intl SDK](/docs/guides/hermes-intl) behandelt vorkompilierte Archive für
+Desktop und Android, die Installation mit einem einzigen Aufruf und kompilierte
+Gebietsschemadaten. Einzelne Anwendungen können weiterhin
+`formatjs::installCanonicalLocales(runtime)` aufrufen.
+
+## Tests
+
+Das Bazel-Target `:test262` gleicht die Ergebnisse der Upstream-Testsuite mit einer geprüften Liste bekannter Fehler ab. Ein erfolgreicher Abgleich bedeutet nicht, dass alle Tests bestanden wurden. Siehe [Konformitätsbericht](https://github.com/formatjs/formatjs/blob/main/knowledge-base/014-test262-conformance.md). Führen Sie `bazel test //packages/intl-getcanonicallocales:test262-strict` aus, wenn kein Fehler zulässig sein soll.
+
+## Typkonvertierung bei Listen von Gebietsschemata
+
+`getCanonicalLocales` weist `null` zurück, konvertiert die Länge arrayähnlicher Objekte einmal
+mit `ToLength` und akzeptiert Objekteinträge, die in Zeichenketten konvertiert werden können.
+Native Locale-Werte und Werte aus dem installierten Locale-Polyfill verwenden ihr intrinsisches
+Gebietsschema-Tag und ignorieren überschriebene Instanzeigenschaften. Die Lesefunktionen für
+Typmarkierungen werden bei der Paketinitialisierung eingebunden, auch über separat gebündelte
+FormatJS-Kopien hinweg. Das spätere Ersetzen von `Intl.Locale` oder seiner Prototypmethoden
+ändert diese Typprüfungen nicht. Objekte, die lediglich `language` und `baseName` bereitstellen,
+werden als gewöhnliche arrayähnliche Eingaben behandelt.
+
+Vor der Suche nach CLDR-Aliasen wird die Groß- und Kleinschreibung der Gebietsschemakennung
+normalisiert, einschließlich der Subtags für Sprache, Schrift, Region und Variante.
+
+Unicode-Erweiterungen und Transformationserweiterungen verwenden BCP 47-Aliase aus CLDR.
+Transformationserweiterungen akzeptieren eine Sprache, Felder oder beides und behalten Feldwerte
+von `true` bei.
+
+Die Unicode-Schlüssel `rg` und `sd` lösen CLDR-Aliase für Gebietseinheiten auf. Ersatzwerte für
+Territorien erhalten das erforderliche Suffix `zzzz`. Bei mehreren Ersatzwerten wird der erste
+verwendet.
+
+Bei zusammengesetzten CLDR-Aliasen werden übereinstimmende Subtags entfernt und unbeteiligte
+Felder beibehalten. Die spezifischste Regel wird zuerst angewendet, auch bei sprachunabhängigen
+Varianten.
+
+Die Kanonisierung erstellt Listenelemente direkt, ohne eine überschriebene Methode
+`Array.prototype.push` aufzurufen. Das gilt auch beim Parsen und Ausgeben von Erweiterungen.
+
+Beim Parsen von Gebietsschemata werden ASCII-Subtags direkt geprüft und die statischen
+Eigenschaften der älteren RegExp-API beibehalten. Beim Abgleich einstelliger
+Erweiterungskennungen spielt die Groß- und Kleinschreibung keine Rolle, auch nicht bei der
+Duplikaterkennung.
+
+Sequenzen für den privaten Gebrauch bleiben beim Sortieren der übrigen Erweiterungen am Ende.
+Beispielsweise wird aus `en-z-foo-u-kn-x-private` die Kennung `en-u-kn-z-foo-x-private`. Der
+Inhalt für den privaten Gebrauch bleibt bis auf die Groß- und Kleinschreibung unverändert.
+
+## Gemessene Performance
+
+### TypeScript und natives JavaScript
+
+Gemessen am 2026-10-31 auf einem Apple M4 Max mit macOS arm64, Node 24.14.0 / ICU 78.2, Quellstand `56d15e997`. Median aus sieben Durchläufen nach der Aufwärmphase.
+
+| Operation                 | TS: Vorgänge/s | TS mit allen Hilfsfunktionen: Vorgänge/s | Natives JS: Vorgänge/s |
+| ------------------------- | -------------: | ---------------------------------------: | ---------------------: |
+| Aliase und Deduplizierung |         49,249 |                                   49,423 |                200,113 |
+
+TS nutzt die Intl-Hilfsfunktionen der Hostumgebung. Bei TS mit allen Hilfsfunktionen sind sämtliche Intl-APIs von FormatJS installiert.
+Das Laden der Module und die Registrierung der Daten sind ausgenommen. Die Messungen zur Konstruktion umfassen
+`resolvedOptions()`. Es handelt sich um Desktop-Mikrobenchmarks. Native Gebietsschemadaten können abweichen.
+† kennzeichnet Zeilen mit starken Schwankungen (Maximum/Minimum der Durchläufe > 1,5). Siehe [Testszenarien, Befehle und Rohdaten](https://github.com/formatjs/formatjs/tree/main/benchmarks/polyfills).
+
+### Rust-Kern
+
+| Operation im Rust-Kern | µs/Aufruf | Rust-Kern: Vorgänge/s |
+| ---------------------- | --------: | --------------------: |
+| Aliase                 |     0.758 |             1,319,086 |
+
+Gleicher Rechner und Quellstand, optimierter Rust-Build, sieben Durchläufe nach der Aufwärmphase.
+Die Messungen des Rust-Kerns schließen Hermes/JSI und den Übergang zu JavaScript aus.
+Eingaben sind vorbereitete Rust-Zeichenketten bzw. UTF-16-Daten. Unterschiede bei Daten und API-Grenzen
+lassen keine direkten Aussagen zum Geschwindigkeitsvorteil gegenüber TS/nativem JS zu. † kennzeichnet ein Verhältnis von Maximum zu Minimum > 1,5.
+[Details zu den Testszenarien und Rohdaten](https://github.com/formatjs/formatjs/tree/main/benchmarks/polyfills#rust-core-suite).
