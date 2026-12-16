@@ -1,5 +1,19 @@
 # Changelog
 
+## [1.15.0](https://github.com/formatjs/formatjs/compare/formatjs_cli_v1.14.1...formatjs_cli_v1.15.0) (2026-12-16)
+
+
+### Features
+
+* **formatjs_cli:** support generateTypes in lint command ([#8481](https://github.com/formatjs/formatjs/issues/8481)) ([190a9d5](https://github.com/formatjs/formatjs/commit/190a9d5a7e58ee5e16ed525ad2a6fffa07f217d5))
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * formatjs_linter bumped from 0.2.1 to 0.3.0
+
 ## [1.14.1](https://github.com/formatjs/formatjs/compare/formatjs_cli_v1.14.0...formatjs_cli_v1.14.1) (2026-12-15)
 
 
