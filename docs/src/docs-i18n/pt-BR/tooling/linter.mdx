@@ -2,10 +2,10 @@ Este plugin do ESLint permite aplicar determinadas regras às suas mensagens ICU
 
 <Admonition type="tip" title="Linter nativo em Rust">
   Procurando um linting mais rápido sem um runtime Node.js? A CLI nativa em Rust
-  inclui [`formatjs lint`](/docs/tooling/cli#lint), com base na crate
-  [`formatjs_linter`](/docs/rust/linter) (construída sobre o OXC). Ela
-  implementa todas as 26 regras com correção automática e oferece suporte a
-  arquivos de configuração do ESLint / `.oxlintrc.json`.
+  inclui [`formatjs lint`](/docs/tooling/cli#lint), com base no crate
+  [`formatjs_linter`](/docs/rust/linter) (baseado no OXC). Ela implementa todas
+  as 26 regras com correção automática e oferece suporte a arquivos de
+  configuração do ESLint / `.oxlintrc.json`.
 </Admonition>
 
 ## Uso
@@ -86,7 +86,7 @@ function foo() {
 }
 ```
 
-Wrappers do TypeScript (`as`, `satisfies`, asserções não nulas e asserções com colchetes
+Wrappers do TypeScript (`as`, `satisfies`, asserções de não nulidade e asserções com colchetes
 angulares em arquivos `.ts`) não ocultam descritores inline. Isso também se aplica a
 mapas de `defineMessages` e suas entradas individuais. As correções automáticas preservam os
 wrappers ao redor.
@@ -118,7 +118,7 @@ Isso verifica chamadas às funções `intl.formatMessage` e `$formatMessage` tan
 
 ## Configurações compartilhadas
 
-Essas configurações são aplicadas globalmente a todas as regras do formatjs uma vez especificadas. Consulte [Shared Settings](https://eslint.org/docs/user-guide/configuring/configuration-files#adding-shared-settings) para mais detalhes sobre como defini-las.
+Essas configurações são aplicadas globalmente a todas as regras do formatjs uma vez especificadas. Consulte [Configurações compartilhadas](https://eslint.org/docs/user-guide/configuring/configuration-files#adding-shared-settings) para mais detalhes sobre como defini-las.
 
 ### `formatjs.additionalFunctionNames`
 
@@ -276,7 +276,7 @@ export default [
 
 | Propriedade | Tipo      | Obrigatória | Descrição                                                                      |
 | ----------- | --------- | ----------- | ------------------------------------------------------------------------------ |
-| `minLength` | `integer` | Não         | Comprimento mínimo de caracteres para a string `description`.                  |
+| `minLength` | `integer` | Não         | Número mínimo de caracteres da string `description`.                           |
 | `mode`      | `string`  | Não         | Defina como `'literal'` para exigir que `description` seja uma string literal. |
 
 ### `enforce-default-message`
@@ -411,7 +411,7 @@ export default [
 ]
 ```
 
-- `ignoreList`: Lista de nomes de marcadores a ignorar. Isso funciona com `defaultRichTextElements` em `react-intl` para não gerarmos falsos positivos na formatação global de tags ambiente
+- `ignoreList`: Lista de nomes de marcadores a ignorar. Isso funciona com `defaultRichTextElements` em `react-intl` para evitar falsos positivos quando a formatação de tags é definida globalmente
 
 ### `enforce-plural-rules`
 
@@ -495,7 +495,7 @@ Um argumento de contagem seguido por um substantivo deve usar um plural ICU. Inc
 - `{count, number} files` localiza apenas os dígitos. Outras localidades flexionam o substantivo e palavras próximas para até 6 categorias de plural.
 - Um substantivo passado como seu próprio marcador (`{count, number} {label}`) não consegue concordar com a contagem em nenhuma localidade.
 
-As contagens são identificadas pelo nome do argumento. O padrão padrão é `^(?:count|n|num|total|quantity|qty|\w+Count|\w+Total)$`, que ignora `{amount}` (geralmente dinheiro) e `{number}` (geralmente um identificador). Contagens já dentro de um ramo de plural são ignoradas.
+As contagens são identificadas pelo nome do argumento. Por padrão, usa-se a expressão regular `^(?:count|n|num|total|quantity|qty|\w+Count|\w+Total)$`, que ignora `{amount}` (geralmente dinheiro) e `{number}` (geralmente um identificador). Contagens já dentro de um ramo de plural são ignoradas.
 
 ```tsx
 const messages = defineMessages({
@@ -531,7 +531,7 @@ const messages = defineMessages({
 
 A detecção de emojis oferece suporte aos arquivos de dados ESM distribuídos por `@unicode/unicode-17.0.0` 2.x.
 
-Impede o uso de emojis (ou acima de uma determinada versão do Unicode) na mensagem
+Impede o uso de todos os emojis na mensagem ou apenas dos introduzidos após determinada versão do Unicode.
 
 ```js
 export default [
@@ -815,7 +815,7 @@ const messages = defineMessages({
 Não coloque marcadores de outra sintaxe de template no texto da mensagem: `{{name}}` (Mustache, Handlebars, i18next) ou `%s`, `%d`, `%1$s` e `%(name)s` do printf. Incluída na configuração strict.
 
 Marcadores do printf são detectados ao lado de outros textos, incluindo caracteres CJK.
-Pares de porcentagem escapados (`%%`) permanecem literais.
+Pares de sinais de porcentagem escapados (`%%`) permanecem literais.
 
 #### Por quê
 
@@ -924,7 +924,7 @@ Exige que o ID gerado seja definido em `MessageDescriptor`.
 
 #### Por quê
 
-Os pipelines podem impor a geração automática/manual de IDs no nível do linter (correção automática para inserir o ID gerado automaticamente), garantindo isso.
+Com essa regra, os pipelines podem exigir a geração automática ou manual de IDs no linter. A correção automática insere o ID gerado.
 
 ```tsx
 
@@ -1060,7 +1060,7 @@ Proíbe mensagens que não exigem tradução.
 
 #### Por quê
 
-Mensagens como `{test}` não são acionáveis por tradutores. O código deve simplesmente referenciar `test` diretamente.
+Em mensagens como `{test}`, não há nada para o tradutor traduzir. O código deve simplesmente referenciar `test` diretamente.
 
 ### `prefer-formatted-message`
 
@@ -1084,7 +1084,7 @@ Estilo de codificação consistente em JSX e menos poluição sintática.
 
 `--fix` converte filhos JSX diretos oriundos de bindings de `useIntl()` e gerencia
 importações de `FormattedMessage`. Apenas descritores inline simples são corrigidos; casos
-inseguros permanecem somente como relato. Chamadas de hooks são mantidas.
+inseguros são apenas sinalizados. Chamadas de hooks são mantidas.
 
 ### `prefer-full-sentence`
 
@@ -1195,7 +1195,7 @@ I have {
 
 ```icu-message-format
 I won the {ranking}{
-  count, selectordinal,
+  ranking, selectordinal,
     one {st}
     two {nd}
     few {rd}
@@ -1206,8 +1206,8 @@ I won the {ranking}{
 **Bom:**
 
 ```icu-message-format
-I won the {ranking}{
-  count, selectordinal,
+I won the {
+  ranking, selectordinal,
     one {#st}
     two {#nd}
     few {#rd}
@@ -1265,9 +1265,9 @@ intl.formatMessage(items) // Type error: count is required
   de membro de enum. As referências usam `MessageValuesOf<typeof message>`.
 - Descritores `const` locais usados apenas por auxiliares de mensagem e chamadas de formatador.
 
-A correção automática atualiza o primeiro genérico, incluindo tipos escritos manualmente, e preserva
-um segundo genérico opcional. Ela adiciona importações de tipo conforme necessário. Os auxiliares assumem por padrão
-ausência de argumentos, portanto mensagens vazias não precisam de `<{}>` nem da opção `{typed: true}`.
+A correção automática atualiza o primeiro parâmetro genérico, incluindo tipos escritos manualmente, e preserva
+um segundo parâmetro genérico opcional. Ela adiciona importações de tipo conforme necessário. Os auxiliares assumem por padrão
+ausência de argumentos, portanto mensagens sem argumentos não precisam de `<{}>` nem da opção `{typed: true}`.
 Catálogos mistos e chamadas inline que precisam de um contrato vazio explícito usam
 `NoMessageValues`, importado do pacote FormatJS correspondente. Esse tipo é
 `Record<never, never>`, portanto contratos gerados funcionam com

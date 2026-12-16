@@ -25,7 +25,7 @@ Vamos usar o exemplo de [Extração de mensagens](/docs/getting-started/message-
 }
 ```
 
-Podemos usar [@formatjs/cli](/docs/tooling/cli) para compilar isso em um arquivo JSON consumível pelo react-intl:
+Podemos usar [@formatjs/cli](/docs/tooling/cli) para gerar um arquivo JSON compilado que o react-intl possa usar:
 
 Adicione o seguinte comando aos `scripts` do seu `package.json`:
 
@@ -62,7 +62,7 @@ yarn compile lang/fr.json --ast --out-file compiled-lang/fr.json
 </TabItem>
 </Tabs>
 
-<Admonition type="info" title="Analisando mensagens para AST">
+<Admonition type="info" title="Análise de mensagens para gerar uma AST">
   Recomendamos compilar suas mensagens em AST, pois isso nos permite pular a
   análise em tempo de execução. Isso torna sua aplicação mais rápida.
 </Admonition>
@@ -119,7 +119,7 @@ export function compile(msgs) {
 }
 ```
 
-Prefira os formatadores integrados para TMSes populares sempre que possível.
+Prefira os formatadores integrados para os TMS mais usados sempre que possível.
 
 ## Distribuição
 

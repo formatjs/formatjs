@@ -36,11 +36,11 @@ interface IntlConfig {
 
 ### locale, formats e messages
 
-A localidade atual do usuário e o idioma em que a aplicação deve ser renderizada. Enquanto isso, `defaultLocale` e `defaultFormats` servem como alternativa ou durante o desenvolvimento e representam o padrão da aplicação. Note que não existe `defaultMessages`, pois cada [Descritor de mensagem](#descritor-de-mensagem) fornece uma `defaultMessage`.
+Essas propriedades definem a localidade atual do usuário, os formatos e as mensagens usados para renderizar a aplicação. Já `defaultLocale` e `defaultFormats` servem como alternativa ou durante o desenvolvimento e representam o padrão da aplicação. Note que não existe `defaultMessages`, pois cada [Descritor de mensagem](#descritor-de-mensagem) fornece uma `defaultMessage`.
 
 ### defaultLocale e defaultFormats
 
-Localidade e formatos padrão para quando uma mensagem não está traduzida (ausente em `messages`). `defaultLocale` deve ser a localidade em que as `defaultMessage`s são declaradas, de modo que uma frase seja coerente em uma única localidade. Sem `defaultLocale` e/ou se ela estiver configurada incorretamente, você pode enfrentar cenários em que uma frase está em inglês, mas a data/hora incorporada está em espanhol.
+Localidade e formatos padrão para quando uma mensagem não está traduzida (ausente em `messages`). `defaultLocale` deve ser a localidade em que as mensagens padrão são declaradas no campo `defaultMessage`, de modo que uma frase seja coerente em uma única localidade. Sem `defaultLocale` e/ou se ela estiver configurada incorretamente, você pode enfrentar cenários em que uma frase está em inglês, mas a data/hora incorporada está em espanhol.
 
 ### textComponent
 
@@ -162,7 +162,7 @@ Por padrão, `<FormattedDate>` renderiza a data formatada em um `<React.Fragment
 
 ## FormattedDateParts
 
-<Admonition type="caution" title="suporte de navegadores">
+<Admonition type="caution" title="suporte em navegadores">
   Isso requer
   [Intl.DateTimeFormat.prototype.formatToParts](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Intl/DateTimeFormat/formatToParts),
   que não está disponível no IE11. Use nosso
@@ -232,7 +232,7 @@ Por padrão, `<FormattedTime>` renderiza a hora formatada em um `React.Fragment`
 
 ## FormattedTimeParts
 
-<Admonition type="caution" title="suporte de navegadores">
+<Admonition type="caution" title="suporte em navegadores">
   Isso requer
   [Intl.DateTimeFormat.prototype.formatToParts](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Intl/DateTimeFormat/formatToParts),
   que não está disponível no IE11. Use nosso
@@ -267,7 +267,7 @@ props: Intl.DateTimeFormatOptions &
 
 ## FormattedDateTimeRange
 
-<Admonition type="caution" title="suporte de navegadores">
+<Admonition type="caution" title="suporte em navegadores">
   Isso requer a API de estágio 3
   [Intl.DateTimeFormat.prototype.formatRange](https://github.com/tc39/proposal-intl-DateTimeFormat-formatRange),
   que tem suporte limitado em navegadores. Use nosso
@@ -301,7 +301,7 @@ Por padrão, `<FormattedDateTimeRange>` renderiza o intervalo formatado em um `R
 
 ## FormattedRelativeTime
 
-<Admonition type="caution" title="suporte de navegadores">
+<Admonition type="caution" title="suporte em navegadores">
   Isso requer
   [Intl.RelativeTimeFormat](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Intl/RelativeTimeFormat),
   que tem suporte limitado em navegadores. Use nosso
@@ -357,9 +357,9 @@ Isso renderiza inicialmente `59 seconds ago`; após 1 segundo, renderiza `1 minu
 <Admonition type="caution" title="limitação">
   `updateIntervalInSeconds` não pode ser habilitado para uma `unit` maior que
   `hour` (portanto, não funciona para `day`, `week`, `quarter`, `year`). Isso
-  ocorre principalmente porque não faz sentido agendar um timeout em `day`s, e o
-  número de `ms` em um dia é maior do que o timeout máximo aceito por
-  `setTimeout`.
+  ocorre principalmente porque não faz sentido agendar um timeout em dias
+  (`day`), e o número de `ms` em um dia é maior do que o timeout máximo aceito
+  por `setTimeout`.
 </Admonition>
 
 ## FormattedNumber
@@ -417,7 +417,7 @@ uma [unidade homologada](/docs/polyfills/intl-numberformat#unidades-aceitas). Po
 
 ## FormattedNumberParts
 
-<Admonition type="caution" title="suporte de navegadores">
+<Admonition type="caution" title="suporte em navegadores">
   Isso requer
   [Intl.NumberFormat.prototype.formatToParts](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Intl/NumberFormat/formatToParts),
   que não está disponível no IE11. Use nosso
@@ -484,7 +484,7 @@ Por padrão, `<FormattedPlural>` seleciona uma [categoria de plural](http://www.
 
 ## FormattedList
 
-<Admonition type="caution" title="suporte de navegadores">
+<Admonition type="caution" title="suporte em navegadores">
   Isso requer
   [Intl.ListFormat](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Intl/ListFormat),
   que tem suporte limitado em navegadores. Use nosso
@@ -517,7 +517,7 @@ Quando a localidade é `en`:
 
 ## FormattedListParts
 
-<Admonition type="caution" title="suporte de navegadores">
+<Admonition type="caution" title="suporte em navegadores">
   Isso requer
   [Intl.ListFormat](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Intl/ListFormat),
   que tem suporte limitado em navegadores. Use nosso
@@ -556,7 +556,7 @@ Quando a localidade é `en`:
 
 ## FormattedDisplayName
 
-<Admonition type="caution" title="suporte de navegadores">
+<Admonition type="caution" title="suporte em navegadores">
   Isso requer
   [Intl.DisplayNames](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Intl/DisplayNames),
   que tem suporte limitado em navegadores. Use nosso
@@ -605,7 +605,7 @@ props: MessageDescriptor &
 
 ### Sintaxe de mensagens
 
-A formatação de strings/mensagens é um recurso primordial do React Intl e se baseia em [ICU Message Formatting](https://unicode-org.github.io/icu/userguide/format_parse/messages) usando a [Sintaxe ICU Message](/docs/core-concepts/icu-syntax). Essa sintaxe permite que mensagens simples ou complexas sejam definidas, traduzidas e depois formatadas em runtime.
+A formatação de strings/mensagens é um recurso primordial do React Intl e se baseia na [formatação de mensagens ICU](https://unicode-org.github.io/icu/userguide/format_parse/messages) usando a [sintaxe de mensagens ICU](/docs/core-concepts/icu-syntax). Essa sintaxe permite que mensagens simples ou complexas sejam definidas, traduzidas e depois formatadas em runtime.
 
 **Mensagem simples:**
 
@@ -650,7 +650,7 @@ type MessageDescriptor = {
 
 ### Alternativas na formatação de mensagens
 
-As APIs de formatação de mensagens vão além para oferecer alternativas nas situações comuns em que a formatação falha; no mínimo, uma string não vazia deve sempre ser retornada. Veja o algoritmo de alternativa na formatação de mensagens:
+As APIs de formatação de mensagens oferecem alternativas para os casos mais comuns de falha e devem sempre retornar pelo menos uma string não vazia. As tentativas seguem esta ordem:
 
 1. Buscar e formatar a mensagem traduzida em `id`, passada para [`<IntlProvider>`](#intlprovider).
 2. Alternativa: formatar a `defaultMessage`.
@@ -773,7 +773,7 @@ Como a formatação de texto rico permite incorporar `ReactElement`, no cenário
 
 Todo o texto rico é traduzido em conjunto, o que produz uma saída de maior qualidade. Isso também traz paridade de recursos com outras bibliotecas de tradução, como o [fluent](https://projectfluent.org/) da Mozilla (usando o conceito de `overlays`).
 
-Estender isso também permite que os usuários potencialmente utilizem outros formatos de texto rico, como [Markdown](https://daringfireball.net/projects/markdown/).
+Também é possível estender esse mecanismo para usar outros formatos de texto rico, como [Markdown](https://daringfireball.net/projects/markdown/).
 
 ## FormattedDuration
 

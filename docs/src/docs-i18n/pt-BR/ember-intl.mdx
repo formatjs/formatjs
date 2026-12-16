@@ -81,7 +81,7 @@ export default class ApplicationRoute extends Route {
 }
 ```
 
-Caminhos de arquivo prefixados com `virtual:` são chamados de "módulo virtual" no Vite. Eles não existem fisicamente em disco. Se você usa TypeScript: adicione o caminho `@ember-intl/vite/virtual` a `compilerOptions.types` em `tsconfig.json` para que o TypeScript possa entender os módulos virtuais do `ember-intl`.
+No Vite, os caminhos de arquivo com o prefixo `virtual:` são chamados de "módulos virtuais". Eles não existem fisicamente em disco. Se você usa TypeScript, adicione o caminho `@ember-intl/vite/virtual` a `compilerOptions.types` em `tsconfig.json` para que o TypeScript possa entender os módulos virtuais do `ember-intl`.
 
 ```json
 /* tsconfig.json */

@@ -1,4 +1,4 @@
-Um dos nossos objetivos é oferecer aos desenvolvedores acesso às APIs Intl mais recentes da ECMA-402. Por isso, a suíte FormatJS também fornece diversos polyfills de alta qualidade que são totalmente testados usando a [Official ECMAScript Conformance Test Suite](https://github.com/tc39/test262).
+Um dos nossos objetivos é oferecer aos desenvolvedores acesso às APIs Intl mais recentes da ECMA-402. Por isso, a suíte FormatJS também fornece diversos polyfills de alta qualidade que são totalmente testados usando a [suíte oficial de testes de conformidade ECMAScript](https://github.com/tc39/test262).
 
 Nossa lista atual de polyfills inclui:
 
@@ -35,7 +35,7 @@ com escopo isolado, permitindo que múltiplos scripts de localidade sejam carreg
 # Entradas numéricas
 
 DateTimeFormat, RelativeTimeFormat, campos de duração e opções numéricas usam
-a conversão ECMAScript Number e rejeitam entradas BigInt. Os valores de formatação de NumberFormat e
+a conversão para Number definida pelo ECMAScript e rejeitam entradas BigInt. Os valores de formatação de NumberFormat e
 PluralRules oferecem suporte a BigInt por meio de sua conversão separada de
 valor matemático.
 
@@ -49,13 +49,13 @@ O repositório executa o Test262 tanto com cada polyfill instalado individualmen
 com todos os doze instalados juntos. Os testes combinados cobrem interações que um
 teste isolado poderia delegar às implementações nativas de Intl.
 
-Execute `bazel test //tools/test262:combined` para os gates de regressão combinados.
+Execute `bazel test //tools/test262:combined` para executar as verificações de regressão combinadas.
 Uma linha de base de falhas revisada não equivale a conformidade total; use o alvo
 `test262-strict` de um pacote ou `//tools/test262:combined-<polyfill>-strict` para uma
 verificação de zero falhas. As contagens e falhas restantes são acompanhadas em
 [`knowledge-base/014-test262-conformance.md`](https://github.com/formatjs/formatjs/blob/main/knowledge-base/014-test262-conformance.md).
 
-As suítes combinadas usam quatro workers de harness com reservas de CPU correspondentes. Isso
+As suítes combinadas usam quatro processos de teste em paralelo com reservas de CPU correspondentes. Isso
 mantém a execução da suíte completa dentro dos limites de tempo de CI, preservando o isolamento
 por processo de cada teste e a seleção completa de testes.
 

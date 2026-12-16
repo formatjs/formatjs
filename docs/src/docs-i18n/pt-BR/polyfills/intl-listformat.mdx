@@ -170,7 +170,7 @@ async function polyfill(locale: string) {
 
 ## Testes
 
-O alvo Bazel `:test262` executa a suíte upstream contra uma linha de base de falhas revisada. Uma verificação verde da linha de base não significa que todos os testes passaram. Consulte o [relatório de conformidade](https://github.com/formatjs/formatjs/blob/main/knowledge-base/014-test262-conformance.md); execute `bazel test //packages/intl-listformat:test262-strict` para exigir zero falhas.
+O alvo Bazel `:test262` executa a suíte original e compara os resultados com uma lista revisada de falhas conhecidas. Passar nessa verificação não significa que todos os testes passaram. Consulte o [relatório de conformidade](https://github.com/formatjs/formatjs/blob/main/knowledge-base/014-test262-conformance.md); execute `bazel test //packages/intl-listformat:test262-strict` para exigir zero falhas.
 
 ## Entradas iteráveis
 
@@ -197,29 +197,29 @@ flag de localidade em tempo de build para escolher um conjunto personalizado. Co
 
 ### TypeScript e JavaScript nativo
 
-Medido em 2026-10-31 em Apple M4 Max, macOS arm64, Node 24.14.0 / ICU 78.2; revisão `56d15e997`. Mediana de sete rodadas aquecidas.
+Medido em 2026-10-31 em um Apple M4 Max, macOS arm64, Node 24.14.0 / ICU 78.2; revisão `56d15e997`. Mediana de sete rodadas após aquecimento.
 
-| Operação                    |  TS ops/s | TS helpers completos ops/s | JS nativo ops/s |
-| --------------------------- | --------: | -------------------------: | --------------: |
-| format                      | 3,400,324 |                  3,216,479 |       2,220,136 |
-| formatToParts               | 3,097,416 |                  3,041,058 |         972,724 |
-| construct + resolvedOptions |   917,700 |                    826,297 |         823,913 |
+| Operação                     | TS (ops/s) | TS com todos os auxiliares (ops/s) | JS nativo (ops/s) |
+| ---------------------------- | ---------: | ---------------------------------: | ----------------: |
+| format                       |  3,400,324 |                          3,216,479 |         2,220,136 |
+| formatToParts                |  3,097,416 |                          3,041,058 |           972,724 |
+| Construção + resolvedOptions |    917,700 |                            826,297 |           823,913 |
 
-TS usa helpers Intl do ambiente; TS helpers completos instala todas as APIs Intl do FormatJS.
+A coluna TS usa os auxiliares Intl do ambiente. Na coluna TS com todos os auxiliares, todas as APIs Intl do FormatJS estão instaladas.
 O carregamento de módulos e o registro de dados são excluídos. As linhas de construção incluem
 `resolvedOptions()`. Estes são microbenchmarks em desktop; dados de localidade nativos podem
-diferir. † marca linhas ruidosas (máx/mín da rodada > 1.5). Consulte [cargas de trabalho, comandos e resultados brutos](https://github.com/formatjs/formatjs/tree/main/benchmarks/polyfills).
+diferir. O símbolo † indica linhas com alta variação (máximo/mínimo das rodadas > 1,5). Consulte [cargas de trabalho, comandos e resultados brutos](https://github.com/formatjs/formatjs/tree/main/benchmarks/polyfills).
 
 ### Núcleo Rust
 
-| Operação do núcleo Rust     | µs/chamada | Núcleo Rust ops/s |
-| --------------------------- | ---------: | ----------------: |
-| format                      |      0.038 |        26,195,586 |
-| formatToParts               |      0.159 |         6,294,216 |
-| construct + resolvedOptions |      0.045 |        22,265,695 |
+| Operação do núcleo Rust      | µs/chamada | Núcleo Rust (ops/s) |
+| ---------------------------- | ---------: | ------------------: |
+| format                       |      0.038 |          26,195,586 |
+| formatToParts                |      0.159 |           6,294,216 |
+| Construção + resolvedOptions |      0.045 |          22,265,695 |
 
-Mesma máquina e revisão do código-fonte, build Rust otimizado, sete rodadas aquecidas.
-Os tempos do núcleo Rust excluem trabalho de Hermes/JSI e da fronteira JS; as entradas são strings
-Rust/UTF-16 preparadas. Diferenças de dados e de fronteira de API impedem alegações diretas de
-ganho de velocidade em relação a TS/JS nativo. † marca máx/mín da rodada > 1.5.
+Mesma máquina e revisão do código-fonte, build Rust otimizado, sete rodadas após aquecimento.
+Os tempos do núcleo Rust excluem Hermes/JSI e o trabalho na interface com JS. As entradas são strings Rust ou sequências UTF-16
+preparadas previamente. Diferenças nos dados e nas interfaces das APIs impedem afirmar ganhos de velocidade por comparação
+direta com TS/JS nativo. O símbolo † indica máximo/mínimo das rodadas > 1,5.
 [Detalhes das cargas de trabalho e resultados brutos](https://github.com/formatjs/formatjs/tree/main/benchmarks/polyfills#rust-core-suite).

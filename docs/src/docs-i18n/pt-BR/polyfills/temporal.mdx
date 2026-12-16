@@ -57,9 +57,9 @@ aritmética fora desse intervalo. O ponto de entrada padrão usa dados Umm al-Qu
 para AH 1300–1600, com aritmética civil fora desse intervalo.
 
 `Temporal.Now` usa o fuso horário do sistema. Sem DateTimeFormat, ele usa
-o deslocamento atual de `Date`. Uma busca sem sucesso ou um identificador inutilizável recorre
-ao UTC. Se um relógio configurado lançar erro, Now usa o relógio de parede do runtime.
-Argumentos de fuso horário explicitamente inválidos continuam lançando erro.
+o deslocamento atual de `Date`. Se a busca falhar ou o identificador não puder ser usado,
+Now recorre ao UTC. Se o relógio configurado lançar um erro, Now usa a hora do sistema fornecida pelo runtime.
+Se você passar explicitamente um fuso horário inválido, ainda ocorrerá um erro.
 
 Totais de Duration em unidades de calendário validam ambos os extremos de interpolação. Próximo aos limites
 de data, um resultado exato ou um total zerado com fuso horário ainda pode lançar `RangeError`.
@@ -94,6 +94,6 @@ Para aplicações nativas em Rust, consulte [Temporal para Rust](/docs/rust/temp
 
 O Test262 cobre o comportamento JavaScript no Node.js e no Hermes. Fixtures ICU
 independentes cobrem aritmética de calendário, deslocamentos, transições, arredondamento e
-formatação. Fixtures de calendário verificam intervalos de autoridade específicos.
+formatação. Fixtures de calendário verificam intervalos específicos de validade dos dados de referência.
 O [guia de implementação](https://github.com/formatjs/formatjs/blob/main/knowledge-base/015-temporal.md)
 traz links para perfis de teste, exclusões documentadas de versões de dados e limites de provedores.

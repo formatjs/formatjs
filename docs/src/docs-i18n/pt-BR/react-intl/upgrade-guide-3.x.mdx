@@ -109,10 +109,10 @@ Para manter a superfície da API limpa e simples, fornecemos apenas o hook `useI
 
 O React Intl v3 não vem mais com dados CLDR e depende da API Intl nativa. Especificamente, as novas APIs das quais dependemos são:
 
-- [Intl.PluralRules](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/PluralRules): pode receber polyfill usando [este pacote](https://www.npmjs.com/package/@formatjs/intl-pluralrules).
-- [Intl.RelativeTimeFormat](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/RelativeTimeFormat): pode receber polyfill usando [este pacote](https://www.npmjs.com/package/@formatjs/intl-relativetimeformat).
+- [Intl.PluralRules](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/PluralRules): para essa API, use o polyfill de [este pacote](https://www.npmjs.com/package/@formatjs/intl-pluralrules).
+- [Intl.RelativeTimeFormat](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/RelativeTimeFormat): para essa API, use o polyfill de [este pacote](https://www.npmjs.com/package/@formatjs/intl-relativetimeformat).
 
-Essa mudança tem como objetivo preparar o React Intl para o futuro, já que todas essas APIs são estáveis e estão sendo implementadas nos navegadores modernos. Isso também significa que não empacotamos nem consumimos mais CLDRs neste pacote.
+Essa mudança tem como objetivo preparar o React Intl para o futuro, já que todas essas APIs são estáveis e estão sendo implementadas nos navegadores modernos. Isso também significa que não empacotamos nem consumimos mais dados do CLDR neste pacote.
 
 Se você anteriormente usava `addLocaleData` para dar suporte a navegadores mais antigos, recomendamos que faça o seguinte:
 
@@ -152,7 +152,7 @@ Se estiver faltando suporte de nível superior para alguma interface, avise-nos 
 
 Quando introduzimos `FormattedRelative`, a especificação de [`Intl.RelativeTimeFormat`](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/RelativeTimeFormat) ainda era instável. Agora ela atingiu o estágio 3 e vários navegadores a implementaram. No entanto, sua API é diferente de `FormattedRelative`, então ajustamos sua API para corresponder à especificação, o que significa que ela não é retrocompatível.
 
-1. Todos os `units` (como `day-short`) tornam-se uma combinação de `unit` e `style`:
+1. Cada valor de `units` (como `day-short`) passa a ser uma combinação de `unit` e `style`:
 
 ```tsx
 <FormattedRelative units="second-short"/>

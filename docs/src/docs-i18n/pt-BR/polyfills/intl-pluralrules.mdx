@@ -155,7 +155,7 @@ import '@formatjs/intl-pluralrules/locale-data/en.js' // locale-data for en
 
 ### React Native
 
-O código de detecção condicional do polyfill executa [muito lentamente no Android](https://github.com/formatjs/formatjs/issues/4463) e pode atrasar o tempo de inicialização da sua aplicação em segundos. Como o React Native usa Hermes, que não dá suporte a `Intl.PluralRules`, importe `/polyfill-force` para obter um desempenho muito melhor:
+O código de detecção condicional do polyfill é executado [muito lentamente no Android](https://github.com/formatjs/formatjs/issues/4463) e pode atrasar a inicialização da aplicação em vários segundos. Como o React Native usa Hermes, que não dá suporte a `Intl.PluralRules`, importe `/polyfill-force` para obter um desempenho muito melhor:
 
 ```tsx
 import '@formatjs/intl-pluralrules/polyfill-force.js' // instead of /polyfill
@@ -183,7 +183,7 @@ async function polyfill(locale: string) {
 
 `notation` aceita `standard`, `scientific`, `engineering` e `compact`.
 `compactDisplay` é validado para todas as notações e reportado apenas para `compact`.
-A notação compacta usa os padrões compartilhados de dígitos compactos. `resolvedOptions()`
+A notação compacta usa as configurações padrão de dígitos compartilhadas para essa notação. `resolvedOptions()`
 retorna um objeto comum, relata as configurações de notação e arredondamento e lista as
 categorias de plural na ordem `zero`, `one`, `two`, `few`, `many`, `other`.
 `selectRange()` aceita extremos infinitos; NaN ainda lança `RangeError`.
@@ -207,29 +207,29 @@ Consumidores individuais ainda podem vincular `:pluralrules` e chamar
 
 ### TypeScript e JavaScript nativo
 
-Medido em 2026-10-31 em Apple M4 Max, macOS arm64, Node 24.14.0 / ICU 78.2; revisão `56d15e997`. Mediana de sete rodadas aquecidas.
+Medido em 2026-10-31 em um Apple M4 Max, macOS arm64, Node 24.14.0 / ICU 78.2; revisão `56d15e997`. Mediana de sete rodadas após aquecimento.
 
-| Operação                    | TS ops/s | TS helpers completos ops/s | JS nativo ops/s |
-| --------------------------- | -------: | -------------------------: | --------------: |
-| select cardinal             |  932,544 |                    919,918 |       4,552,086 |
-| select ordinal              |  861,028 |                    875,162 |       2,645,170 |
-| construct + resolvedOptions |  685,222 |                    621,338 |         316,752 |
+| Operação                     | TS (ops/s) | TS com todos os auxiliares (ops/s) | JS nativo (ops/s) |
+| ---------------------------- | ---------: | ---------------------------------: | ----------------: |
+| Seleção de cardinal          |    932,544 |                            919,918 |         4,552,086 |
+| Seleção de ordinal           |    861,028 |                            875,162 |         2,645,170 |
+| Construção + resolvedOptions |    685,222 |                            621,338 |           316,752 |
 
-TS usa helpers Intl do ambiente; TS helpers completos instala todas as APIs Intl do FormatJS.
+A coluna TS usa os auxiliares Intl do ambiente. Na coluna TS com todos os auxiliares, todas as APIs Intl do FormatJS estão instaladas.
 O carregamento de módulos e o registro de dados são excluídos. As linhas de construção incluem
 `resolvedOptions()`. Estes são microbenchmarks em desktop; dados de localidade nativos podem
-diferir. † marca linhas ruidosas (máx/mín da rodada > 1.5). Consulte [cargas de trabalho, comandos e resultados brutos](https://github.com/formatjs/formatjs/tree/main/benchmarks/polyfills).
+diferir. O símbolo † indica linhas com alta variação (máximo/mínimo das rodadas > 1,5). Consulte [cargas de trabalho, comandos e resultados brutos](https://github.com/formatjs/formatjs/tree/main/benchmarks/polyfills).
 
 ### Núcleo Rust
 
-| Operação do núcleo Rust     | µs/chamada | Núcleo Rust ops/s |
-| --------------------------- | ---------: | ----------------: |
-| select cardinal             |      0.059 |        16,854,579 |
-| select ordinal              |      0.065 |        15,323,842 |
-| construct + resolvedOptions |      0.073 |        13,781,888 |
+| Operação do núcleo Rust      | µs/chamada | Núcleo Rust (ops/s) |
+| ---------------------------- | ---------: | ------------------: |
+| Seleção de cardinal          |      0.059 |          16,854,579 |
+| Seleção de ordinal           |      0.065 |          15,323,842 |
+| Construção + resolvedOptions |      0.073 |          13,781,888 |
 
-Mesma máquina e revisão do código-fonte, build Rust otimizado, sete rodadas aquecidas.
-Os tempos do núcleo Rust excluem trabalho de Hermes/JSI e da fronteira JS; as entradas são strings
-Rust/UTF-16 preparadas. Diferenças de dados e de fronteira de API impedem alegações diretas de
-ganho de velocidade em relação a TS/JS nativo. † marca máx/mín da rodada > 1.5.
+Mesma máquina e revisão do código-fonte, build Rust otimizado, sete rodadas após aquecimento.
+Os tempos do núcleo Rust excluem Hermes/JSI e o trabalho na interface com JS. As entradas são strings Rust ou sequências UTF-16
+preparadas previamente. Diferenças nos dados e nas interfaces das APIs impedem afirmar ganhos de velocidade por comparação
+direta com TS/JS nativo. O símbolo † indica máximo/mínimo das rodadas > 1,5.
 [Detalhes das cargas de trabalho e resultados brutos](https://github.com/formatjs/formatjs/tree/main/benchmarks/polyfills#rust-core-suite).

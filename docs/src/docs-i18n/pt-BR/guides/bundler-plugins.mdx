@@ -1,4 +1,4 @@
-Agora que você já tem um pipeline funcionando, é hora de aprofundar em como otimizar o build com o `formatjs`. No guia de [Extração de mensagens](/docs/getting-started/message-extraction), recomendamos explicitamente evitar IDs explícitos devido a potenciais colisões em aplicações grandes. Embora nosso extrator possa inserir IDs no arquivo JSON extraído, você também precisará inserir esses IDs na saída JS compilada. Este guia mostrará como fazer isso.
+Agora que você já tem um pipeline funcionando, vamos ver em detalhes como otimizar o build com o `formatjs`. No guia de [Extração de mensagens](/docs/getting-started/message-extraction), recomendamos evitar IDs explícitos devido ao risco de colisões em aplicações grandes. Embora nosso extrator possa inserir IDs no arquivo JSON extraído, você também precisará inserir esses IDs na saída JS compilada. Este guia mostrará como fazer isso.
 
 ## Usando babel-plugin-formatjs
 
@@ -45,7 +45,7 @@ Vamos usar este exemplo simples:
 />
 ```
 
-Em tempo de execução, isso lançará um `Error` dizendo `ID is required`. Para injetar um ID no JS transpilado, você pode usar nosso [babel-plugin-formatjs](/docs/tooling/babel-plugin) de forma semelhante à abaixo:
+Em tempo de execução, isso lançará um `Error` dizendo `ID is required`. Para injetar um ID no JS transpilado, você pode usar nosso [babel-plugin-formatjs](/docs/tooling/babel-plugin) como no exemplo a seguir:
 
 **babel.config.json**
 

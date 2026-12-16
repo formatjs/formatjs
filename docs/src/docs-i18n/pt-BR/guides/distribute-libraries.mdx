@@ -1,11 +1,11 @@
-Em aplicações de maior escala ou monorepos, nem todos os componentes/bibliotecas vivem no mesmo repositório/projeto e eles podem ser distribuídos de maneiras diferentes. Embora existam várias formas de resolver esse problema, este guia tem como objetivo oferecer uma orientação que vimos funcionar muito bem em grandes organizações de engenharia.
+Em aplicações de maior escala ou monorepos, os componentes e as bibliotecas nem sempre ficam no mesmo repositório ou projeto e podem ser distribuídos de maneiras diferentes. Embora existam várias formas de resolver esse problema, este guia tem como objetivo oferecer uma orientação que vimos funcionar muito bem em grandes organizações de engenharia.
 
 ## Conceito em alto nível
 
 Strings traduzidas são basicamente ativos estáticos, assim como CSS, configurações estáticas ou imagens. A estrutura em alto nível normalmente contém várias camadas:
 
 - Componentes/bibliotecas reutilizáveis que possuem strings traduzidas, podendo estar aninhados.
-- Aplicações consumidoras de nível superior que consomem esses componentes/bibliotecas.
+- Aplicações de nível superior que usam esses componentes/bibliotecas.
 
 ![Hierarquia de distribuição](/img/distribute-libs.svg)
 
@@ -28,7 +28,7 @@ Isso é semelhante a usar o atributo `style` para declarar CSS. Você pode decla
 }
 ```
 
-onde `my-strings` é a pasta que contém suas strings traduzidas nas suas `supportedLocales`:
+onde `my-strings` é a pasta que contém suas strings traduzidas para as localidades listadas em `supportedLocales`:
 
 ```
 my-strings

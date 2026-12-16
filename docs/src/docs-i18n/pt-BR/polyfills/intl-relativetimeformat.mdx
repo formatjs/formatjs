@@ -14,7 +14,7 @@ no relatório acima.
 ### Detalhes da especificação
 
 - **Proposta TC39**: [Intl.RelativeTimeFormat](https://tc39.es/proposal-intl-relative-time/)
-- **Estágio**: Stage 4 (Finalizada)
+- **Estágio**: 4 (proposta finalizada)
 - **Seção da especificação**: ECMA-402
 
 ### ✅ Todos os recursos implementados
@@ -70,7 +70,7 @@ A implementação trata automaticamente formas de plural usando `Intl.PluralRule
 
 #### Suporte a sistemas de numeração
 
-- Suporta sistemas de numeração alternativos (por exemplo, indo-arábico, tailandês, devanágari)
+- Suporta sistemas de numeração alternativos (por exemplo, arábico-indiano, tailandês, devanágari)
 - Herda automaticamente da localidade ou pode ser definido explicitamente
 - Valida identificadores de sistema de numeração conforme a especificação ECMA-402
 
@@ -237,7 +237,7 @@ async function polyfill(locale: string) {
 
 ## Testes
 
-O alvo Bazel `:test262` executa a suíte upstream contra uma linha de base de falhas revisada. Uma verificação verde da linha de base não significa que todos os testes passaram. Consulte o [relatório de conformidade](https://github.com/formatjs/formatjs/blob/main/knowledge-base/014-test262-conformance.md); execute `bazel test //packages/intl-relativetimeformat:test262-strict` para exigir zero falhas.
+O alvo Bazel `:test262` executa a suíte original e compara os resultados com uma lista revisada de falhas conhecidas. Passar nessa verificação não significa que todos os testes passaram. Consulte o [relatório de conformidade](https://github.com/formatjs/formatjs/blob/main/knowledge-base/014-test262-conformance.md); execute `bazel test //packages/intl-relativetimeformat:test262-strict` para exigir zero falhas.
 
 Carregar dados de localidade `und` preserva os dados em inglês existentes. Padrões raiz permanecem
 separados dos padrões específicos de idioma, independentemente da ordem de registro.
@@ -275,29 +275,29 @@ O SDK independente inclui `:relativetimeformat`, cabeçalhos, fontes do adaptado
 
 ### TypeScript e JavaScript nativo
 
-Medido em 2026-10-31 em Apple M4 Max, macOS arm64, Node 24.14.0 / ICU 78.2; revisão `56d15e997`. Mediana de sete rodadas aquecidas.
+Medido em 2026-10-31 em um Apple M4 Max, macOS arm64, Node 24.14.0 / ICU 78.2; revisão `56d15e997`. Mediana de sete rodadas após aquecimento.
 
-| Operação                    |  TS ops/s | TS helpers completos ops/s | JS nativo ops/s |
-| --------------------------- | --------: | -------------------------: | --------------: |
-| format                      | 1,837,679 |                  1,279,280 |       5,014,887 |
-| formatToParts               | 1,957,444 |                  1,314,708 |       2,128,231 |
-| construct + resolvedOptions |   655,920 |                    584,223 |         221,976 |
+| Operação                     | TS (ops/s) | TS com todos os auxiliares (ops/s) | JS nativo (ops/s) |
+| ---------------------------- | ---------: | ---------------------------------: | ----------------: |
+| format                       |  1,837,679 |                          1,279,280 |         5,014,887 |
+| formatToParts                |  1,957,444 |                          1,314,708 |         2,128,231 |
+| Construção + resolvedOptions |    655,920 |                            584,223 |           221,976 |
 
-TS usa helpers Intl do ambiente; TS helpers completos instala todas as APIs Intl do FormatJS.
+A coluna TS usa os auxiliares Intl do ambiente. Na coluna TS com todos os auxiliares, todas as APIs Intl do FormatJS estão instaladas.
 O carregamento de módulos e o registro de dados são excluídos. As linhas de construção incluem
 `resolvedOptions()`. Estes são microbenchmarks em desktop; dados de localidade nativos podem
-diferir. † marca linhas ruidosas (máx/mín da rodada > 1.5). Consulte [cargas de trabalho, comandos e resultados brutos](https://github.com/formatjs/formatjs/tree/main/benchmarks/polyfills).
+diferir. O símbolo † indica linhas com alta variação (máximo/mínimo das rodadas > 1,5). Consulte [cargas de trabalho, comandos e resultados brutos](https://github.com/formatjs/formatjs/tree/main/benchmarks/polyfills).
 
 ### Núcleo Rust
 
-| Operação do núcleo Rust     | µs/chamada | Núcleo Rust ops/s |
-| --------------------------- | ---------: | ----------------: |
-| format                      |      0.229 |         4,372,361 |
-| formatToParts               |      0.288 |         3,467,085 |
-| construct + resolvedOptions |      0.544 |         1,839,359 |
+| Operação do núcleo Rust      | µs/chamada | Núcleo Rust (ops/s) |
+| ---------------------------- | ---------: | ------------------: |
+| format                       |      0.229 |           4,372,361 |
+| formatToParts                |      0.288 |           3,467,085 |
+| Construção + resolvedOptions |      0.544 |           1,839,359 |
 
-Mesma máquina e revisão do código-fonte, build Rust otimizado, sete rodadas aquecidas.
-Os tempos do núcleo Rust excluem trabalho de Hermes/JSI e da fronteira JS; as entradas são strings
-Rust/UTF-16 preparadas. Diferenças de dados e de fronteira de API impedem alegações diretas de
-ganho de velocidade em relação a TS/JS nativo. † marca máx/mín da rodada > 1.5.
+Mesma máquina e revisão do código-fonte, build Rust otimizado, sete rodadas após aquecimento.
+Os tempos do núcleo Rust excluem Hermes/JSI e o trabalho na interface com JS. As entradas são strings Rust ou sequências UTF-16
+preparadas previamente. Diferenças nos dados e nas interfaces das APIs impedem afirmar ganhos de velocidade por comparação
+direta com TS/JS nativo. O símbolo † indica máximo/mínimo das rodadas > 1,5.
 [Detalhes das cargas de trabalho e resultados brutos](https://github.com/formatjs/formatjs/tree/main/benchmarks/polyfills#rust-core-suite).

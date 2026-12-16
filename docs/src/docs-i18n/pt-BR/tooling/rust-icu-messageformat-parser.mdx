@@ -86,7 +86,7 @@ O parser produz uma AST fortemente tipada com os seguintes tipos de elementos:
 - `DateElement`: Formatação de data `{today, date, short}`
 - `TimeElement`: Formatação de hora `{now, time, short}`
 - `PluralElement`: Regras de plural `{count, plural, one{#} other{#}}`
-- `SelectElement`: Escolhas de seleção `{gender, select, male{he} female{she}}`
+- `SelectElement`: Opções do seletor `{gender, select, male{he} female{she}}`
 - `TagElement`: Tags semelhantes a HTML `<b>text</b>`
 - `PoundElement`: Símbolo cerquilha `#` (marcador em regras de plural)
 
@@ -110,7 +110,7 @@ let are_same = is_structurally_same(
 
 `is_structurally_same` aceita argumentos compartilhados de data/hora, como
 `Resets {resetDate, date, ::EEE} at {resetDate, time, short}.`
-As traduções podem reordenar esses formatos, mas devem manter ambos os papéis.
+As traduções podem reordenar esses formatos, mas devem preservar os dois usos do argumento, como data e como hora.
 
 ### Impressão de AST
 

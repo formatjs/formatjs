@@ -1,7 +1,7 @@
-Embora você possa declarar suas mensagens usando apenas `id`s, recomendamos fortemente declarar `defaultMessage`s inline junto aos seus pontos de uso pelos seguintes motivos:
+Embora você possa declarar suas mensagens usando apenas o campo `id`, recomendamos declarar o campo `defaultMessage` diretamente onde a mensagem é usada pelos seguintes motivos:
 
-1. Mensagens colocalizadas com seus usos tornam-se autogerenciáveis: à medida que seus usos mudam ou são removidos, o mesmo acontece com as mensagens.
-2. Mensagens são altamente contextuais. Já vimos muitos casos em que desenvolvedores assumem uma determinada gramática ao escrever suas mensagens. Botões/chamadas para ação (CTAs) e rótulos também são traduzidos de maneira diferente.
+1. Quando as mensagens são declaradas onde são usadas, você pode alterá-las ou removê-las junto com o código que as utiliza.
+2. Mensagens são altamente contextuais. Já vimos muitos casos em que desenvolvedores pressupõem uma estrutura gramatical específica ao escrever suas mensagens. Botões/chamadas para ação (CTAs) e rótulos também são traduzidos de maneira diferente.
 3. A estilização do texto também depende da própria mensagem. Aspectos como truncamento e uso de maiúsculas certamente afetam as próprias mensagens.
 4. Melhores integrações com toolchains. A maioria das toolchains não consegue verificar referências entre arquivos para validar sintaxe ou uso.
 

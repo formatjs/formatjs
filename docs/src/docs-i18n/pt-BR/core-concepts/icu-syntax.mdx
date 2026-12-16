@@ -1,6 +1,6 @@
 Se você está traduzindo texto, precisará de uma maneira para que seus tradutores expressem as sutilezas de ortografia, gramática e conjugação inerentes a cada idioma. Usamos a [sintaxe ICU Message](https://unicode-org.github.io/icu/userguide/format_parse/messages), que também é usada em Java e PHP.
 
-A biblioteca [`intl-messageformat`](intl-messageformat) recebe a mensagem e os dados de entrada e cria uma string formatada adequadamente. Esse recurso está incluído em todas as integrações que fornecemos.
+A biblioteca [`intl-messageformat`](/docs/intl-messageformat) recebe a mensagem e os dados de entrada e cria uma string formatada adequadamente. Esse recurso está incluído em todas as integrações que fornecemos.
 
 As seções a seguir descrevem a sintaxe ICU Message e mostram como usar esses recursos fornecidos pelas bibliotecas FormatJS:
 
@@ -26,9 +26,9 @@ Os valores também podem ser formatados com base no seu tipo. Você usa um argum
 
 Os elementos do argumento são:
 
-- `key` é onde encontrar o dado nos dados de entrada
+- `key` indica onde encontrar o valor nos dados de entrada
 - `type` é opcional e define como interpretar o valor (veja abaixo)
-- `format` é opcional e é um refinamento adicional de como exibir esse tipo de dado
+- `format` é opcional e permite ajustar a exibição desse tipo de dado
 
 <IcuEditor
   defaultMessage="I have {numCats, number} cats."
@@ -37,7 +37,7 @@ Os elementos do argumento são:
 
 ### Tipo `number`
 
-Esse tipo é usado para formatar números de maneira sensível à localidade. Ele entende os seguintes valores para o elemento opcional `format` do argumento:
+Esse tipo é usado para formatar números de acordo com a localidade. Ele aceita os seguintes valores para o elemento opcional `format` do argumento:
 
 <IcuEditor
   defaultMessage="I have {numCats, number} cats."
@@ -87,7 +87,7 @@ Para mais detalhes, consulte [Precisão fracionária](https://unicode-org.github
 
 ### Tipo `date`
 
-Esse tipo é usado para formatar datas de maneira sensível à localidade. Ele entende os seguintes valores para o elemento opcional format do argumento:
+Esse tipo é usado para formatar datas de acordo com a localidade. Ele aceita os seguintes valores para o elemento opcional format do argumento:
 
 - `short` é usado para formatar datas da forma mais curta possível
 - `medium` é usado para formatar datas com representação textual curta do mês
@@ -103,7 +103,7 @@ Internamente, ele usa a API `Intl.DateTimeFormat`. Você pode definir valores pe
 
 ### Tipo `time`
 
-Esse tipo é usado para formatar horários de maneira sensível à localidade. Ele entende os seguintes valores para o elemento opcional format do argumento:
+Esse tipo é usado para formatar horários de acordo com a localidade. Ele aceita os seguintes valores para o elemento opcional format do argumento:
 
 - `short` é usado para formatar horários com horas e minutos
 - `medium` é usado para formatar horários com horas, minutos e segundos
@@ -148,7 +148,7 @@ De forma semelhante ao tipo `number`, também oferecemos suporte a esqueletos Da
 
 O próprio `output` é uma mensagem, podendo ser uma string literal ou também conter mais argumentos aninhados dentro dele.
 
-O caso de correspondência `other` é especial e é usado se nada mais corresponder. (Isso é semelhante ao caso `default` do switch encontrado em algumas linguagens de programação.) Observe que `other` é tratado como uma palavra-chave reservada no padrão de correspondência, não como uma consulta de variável, portanto ele sempre atuará como o caso de alternativa mesmo que seus dados de entrada contenham um campo chamado `other`.
+O caso de correspondência `other` é especial e é usado se nada mais corresponder. (Isso é semelhante ao caso `default` do switch encontrado em algumas linguagens de programação.) Observe que `other` é tratado como uma palavra-chave reservada no padrão de correspondência, não como uma consulta de variável, portanto ele sempre servirá de alternativa mesmo que seus dados de entrada contenham um campo chamado `other`.
 
 <Admonition type="danger">
   `other` é obrigatório conforme a implementação de `icu4j`. Lançaremos um erro
@@ -176,15 +176,15 @@ Aqui está um exemplo de argumentos aninhados.
 
 ### Formato `{plural}`
 
-`{key, plural, matches}` é usado para escolher a saída com base nas regras de pluralização da localidade atual. É muito semelhante ao formato `{select}` acima, exceto que o valor esperado é um número e é mapeado para uma categoria de plural.
+`{key, plural, matches}` é usado para escolher a saída com base nas regras de plural da localidade atual. É muito semelhante ao formato `{select}` acima, exceto que o valor esperado é um número e é mapeado para uma categoria de plural.
 
 A correspondência é um valor literal e é comparada a uma destas categorias de plural. Nem todos os idiomas usam todas as categorias de plural.
 
-- `zero`: esta categoria é usada para idiomas que têm gramática especializada especificamente para quantidade zero de itens. (Exemplos são árabe e letão.)
-- `one`: esta categoria é usada para idiomas que têm gramática especializada especificamente para um item (singular). Muitos idiomas, mas não todos, usam essa categoria de plural. (Muitos idiomas asiáticos populares, como chinês e japonês, não usam essa categoria.)
-- `two`: esta categoria é usada para idiomas que têm gramática especializada especificamente para dois itens (dual). (Exemplos são árabe e galês.)
-- `few`: esta categoria é usada para idiomas que têm gramática especializada especificamente para um número pequeno (paucal) de itens. Para alguns idiomas ela é usada para 2 a 4 itens, para outros 3 a 10 itens, e outros idiomas têm regras ainda mais complexas.
-- `many`: esta categoria é usada para idiomas que têm gramática especializada especificamente para um número maior de itens. (Exemplos são árabe, polonês e russo.)
+- `zero`: esta categoria é usada em idiomas com uma forma gramatical específica para indicar a ausência de itens. (Exemplos são árabe e letão.)
+- `one`: esta categoria é usada em idiomas com uma forma gramatical específica para um item (singular). Muitos idiomas, mas não todos, usam essa categoria de plural. (Muitos idiomas asiáticos populares, como chinês e japonês, não usam essa categoria.)
+- `two`: esta categoria é usada em idiomas com uma forma gramatical específica para dois itens (dual). (Exemplos são árabe e galês.)
+- `few`: esta categoria é usada em idiomas com uma forma gramatical específica para um número pequeno (paucal) de itens. Em alguns idiomas, ela se aplica a 2 a 4 itens; em outros, a 3 a 10 itens. Há ainda idiomas com regras mais complexas.
+- `many`: esta categoria é usada em idiomas com uma forma gramatical específica para um número maior de itens. (Exemplos são árabe, polonês e russo.)
 - `other`: esta categoria é usada se o valor não corresponder a nenhuma das outras categorias de plural. Observe que ela é usada para "plural" em idiomas (como o inglês) que têm uma dicotomia simples entre "singular" e "plural".
 - `=value`: usado para corresponder a um valor específico independentemente das categorias de plural da localidade atual.
 
@@ -230,15 +230,15 @@ No `output` da correspondência, você pode usar o token especial `#` como marca
 
 ### Formato `{selectordinal}`
 
-`{key, selectordinal, matches}` é usado para escolher a saída com base nas regras de pluralização ordinal (1º, 2º, 3º etc.) da localidade atual. É muito semelhante ao formato \{plural\} acima, exceto que o valor é mapeado para uma categoria de plural ordinal.
+`{key, selectordinal, matches}` é usado para escolher a saída com base nas regras de plural ordinal (1º, 2º, 3º etc.) da localidade atual. É muito semelhante ao formato \{plural\} acima, exceto que o valor é mapeado para uma categoria de plural ordinal.
 
 A correspondência é um valor literal e é comparada a uma destas categorias de plural. Nem todos os idiomas usam todas as categorias de plural.
 
-- `zero`: esta categoria é usada para idiomas que têm gramática especializada especificamente para quantidade zero de itens. (Exemplos são árabe e letão.)
-- `one`: esta categoria é usada para idiomas que têm gramática especializada especificamente para um item. Muitos idiomas, mas não todos, usam essa categoria de plural. (Muitos idiomas asiáticos populares, como chinês e japonês, não usam essa categoria.)
-- `two`: esta categoria é usada para idiomas que têm gramática especializada especificamente para dois itens. (Exemplos são árabe e galês.)
-- `few`: esta categoria é usada para idiomas que têm gramática especializada especificamente para um número pequeno de itens. Para alguns idiomas ela é usada para 2 a 4 itens, para outros 3 a 10 itens, e outros idiomas têm regras ainda mais complexas.
-- `many`: esta categoria é usada para idiomas que têm gramática especializada especificamente para um número maior de itens. (Exemplos são árabe, polonês e russo.)
+- `zero`: esta categoria é usada em idiomas com uma forma gramatical específica para indicar a ausência de itens. (Exemplos são árabe e letão.)
+- `one`: esta categoria é usada em idiomas com uma forma gramatical específica para um item. Muitos idiomas, mas não todos, usam essa categoria de plural. (Muitos idiomas asiáticos populares, como chinês e japonês, não usam essa categoria.)
+- `two`: esta categoria é usada em idiomas com uma forma gramatical específica para dois itens. (Exemplos são árabe e galês.)
+- `few`: esta categoria é usada em idiomas com uma forma gramatical específica para um número pequeno de itens. Em alguns idiomas, ela se aplica a 2 a 4 itens; em outros, a 3 a 10 itens. Há ainda idiomas com regras mais complexas.
+- `many`: esta categoria é usada em idiomas com uma forma gramatical específica para um número maior de itens. (Exemplos são árabe, polonês e russo.)
 - `other`: esta categoria é usada se o valor não corresponder a nenhuma das outras categorias de plural. Observe que ela é usada para "plural" em idiomas (como o inglês) que têm uma dicotomia simples entre "singular" e "plural".
 - `=value`: usado para corresponder a um valor específico independentemente das categorias de plural da localidade atual.
 
@@ -344,7 +344,7 @@ O apóstrofo ASCII `'` (U+0027) pode ser usado para escapar caracteres de sintax
 
 <IcuEditor defaultMessage="'<notATag>hello</notATag>'" />
 
-Dois apóstrofos ASCII consecutivos representam um apóstrofo ASCII, de forma semelhante a `%%` em `printf` representar um `%`.
+Dois apóstrofos ASCII consecutivos representam um apóstrofo ASCII, assim como `%%` em `printf` representa um `%`.
 No entanto, recomendamos usar o apóstrofo tipográfico `’` (U+2019) para strings legíveis por humanos e usar o apóstrofo ASCII `'`
 (U+0027) apenas na sintaxe de mensagens ICU.
 

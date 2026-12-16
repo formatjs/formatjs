@@ -4,7 +4,7 @@ O React Intl v2 tem uma peer dependency em `react@^0.14.0 || ^15.0.0-0` e agora 
 
 ## Atualize como os dados de localidade são adicionados
 
-Os módulos de dados de localidade no React Intl v2 foram refatorados para _fornecer_ dados, em vez de modificar o registro interno de dados de localidade do React Intl. Os arquivos `react-intl/locale-data/*` também foram desacoplados da global `ReactIntl` e, em vez disso, fornecem módulos UMD com uma nova global `ReactIntlLocaleData`. Essas mudanças significam que as aplicações precisam atualizar a forma como registram os dados de localidade de que precisam no navegador.
+Os módulos de dados de localidade no React Intl v2 foram refatorados para _fornecer_ dados, em vez de modificar o registro interno de dados de localidade do React Intl. Os arquivos `react-intl/locale-data/*` também foram desacoplados da variável global `ReactIntl` e, em vez disso, fornecem módulos UMD com uma nova variável global `ReactIntlLocaleData`. Essas mudanças significam que as aplicações precisam atualizar a forma como registram os dados de localidade de que precisam no navegador.
 
 ### Adicione a chamada a `addLocaleData()` no navegador
 
@@ -42,7 +42,7 @@ Esse desacoplamento entre a biblioteca e os dados de localidade permite que os a
 
 ## Remova o Intl Mixin
 
-**O `IntlMixin` foi removido do React Intl v2.** O mixin fazia duas coisas: propagava automaticamente `locales`, `formats` e `messages` por toda a hierarquia da aplicação e fornecia uma API imperativa por meio das funções `format*()`. Essas funções agora são tratadas por [`<IntlProvider>`](/docs/react-intl/components#intlprovider) e [`injectIntl()`](/docs/react-intl/api#injection-api), respectivamente:
+**O `IntlMixin` foi removido do React Intl v2.** O mixin fazia duas coisas: propagava automaticamente `locales`, `formats` e `messages` por toda a hierarquia da aplicação e fornecia uma API imperativa por meio das funções `format*()`. Agora, essas duas tarefas ficam a cargo de [`<IntlProvider>`](/docs/react-intl/components#intlprovider) e [`injectIntl()`](/docs/react-intl/api#injection-api), respectivamente:
 
 ### Atualize para `IntlProvider`
 
@@ -65,7 +65,7 @@ ReactDOM.render(
 
 ### Atualize para `injectIntl()`
 
-O `IntlMixin` também fornecia a API imperativa para que componentes personalizados usassem os métodos `format*()`; por exemplo, `formatDate()` para obter strings formatadas para usar em lugares como `title` e atributos `aria`. Remova o `IntlMixin` e use a função fábrica de Higher-Order Component (HOC) [`injectIntl()`](/docs/react-intl/api#injectintl) para injetar a API imperativa via `props`.
+O `IntlMixin` também fornecia a API imperativa para que componentes personalizados usassem os métodos `format*()`; por exemplo, `formatDate()` para obter strings formatadas para usar em lugares como `title` e atributos `aria`. Remova o `IntlMixin` e use a função de criação de componentes de ordem superior (HOC) [`injectIntl()`](/docs/react-intl/api#injectintl) para injetar a API imperativa via `props`.
 
 Aqui está um exemplo de um componente sem estado `<RelativeTime>` personalizado que usa `injectIntl()` e a API imperativa [`formatDate()`](/docs/react-intl/api#formatdate):
 
@@ -213,7 +213,7 @@ Pequenas alterações foram feitas na forma como o tempo de referência "agora" 
 
 ### Renomeie a prop `now` de `FormattedRelative` para `initialNow`
 
-Um novo recurso foi adicionado às instâncias de [`<FormattedRelative>`](/docs/react-intl/components#formattedrelativetime) no React Intl v2: agora elas atualizam periodicamente ("tick") e se mantêm em dia. Como o tempo avança, era confuso ter uma prop chamada `now`, por isso ela foi renomeada para `initialNow`. Quaisquer instâncias de `<FormattedRelative>` que usem `now` devem atualizar o nome da prop para `initialNow`:
+Um novo recurso foi adicionado às instâncias de [`<FormattedRelative>`](/docs/react-intl/components#formattedrelativetime) no React Intl v2: agora elas se atualizam periodicamente. Como o tempo avança, era confuso ter uma prop chamada `now`, por isso ela foi renomeada para `initialNow`. Quaisquer instâncias de `<FormattedRelative>` que usem `now` devem atualizar o nome da prop para `initialNow`:
 
 **1.0:**
 

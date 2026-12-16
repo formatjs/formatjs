@@ -46,7 +46,7 @@ para ver os padrões suportados.
 ### Os parâmetros genéricos do formatador agora descrevem argumentos da mensagem
 
 O primeiro parâmetro genérico de `formatMessage` e `$t` agora descreve os argumentos ICU.
-A saída rica passa para o segundo parâmetro genérico e tem `React.ReactNode` como padrão:
+O tipo de saída de texto rico passa para o segundo parâmetro genérico e tem `React.ReactNode` como padrão:
 
 ```tsx
 // Before
@@ -77,7 +77,7 @@ terceiro parâmetro genérico: `defineMessages<Key, Descriptor, Record<Key, Desc
 ### FormattedMessage tipado verifica valores
 
 `<FormattedMessage {...items} values={{count: 2}} />` verifica os mesmos tipos de argumentos
-que `$t`. Argumentos obrigatórios exigem `values`; tags ricas exigem callbacks.
+que `$t`. Argumentos obrigatórios exigem `values`; tags de texto rico exigem callbacks.
 Evite ampliar descritores tipados para `MessageDescriptor`, o que faz perder essas verificações.
 
 Para chamadas apenas com ID, você pode opcionalmente

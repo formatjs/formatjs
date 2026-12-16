@@ -47,7 +47,7 @@ formatjs_extract(
 
 ### Compilar mensagens
 
-Compile mensagens extraídas para um runtime otimizado:
+Compile mensagens extraídas para melhorar o desempenho em tempo de execução:
 
 ```starlark
 load("@rules_formatjs//formatjs:defs.bzl", "formatjs_library")
@@ -164,10 +164,10 @@ Extrai mensagens de arquivos-fonte. Esta é uma **regra Bazel personalizada** (n
 | `additional_function_names`        | `string_list` | Não         | Nomes de funções adicionais das quais extrair (consulte [Guia de componentes wrapper](/docs/guides/wrapper-components))     |
 | `ignore`                           | `string_list` | Não         | Lista de padrões glob a ignorar                                                                                             |
 
-**Providers:**
+**Provedores:**
 
 - `DefaultInfo`: Contém o arquivo JSON de mensagens extraídas
-- `FormatjsExtractInfo`: Provider personalizado com:
+- `FormatjsExtractInfo`: Provedor personalizado com:
   - `messages`: Arquivo contendo as mensagens extraídas
   - `srcs`: Depset de arquivos-fonte
   - `id_interpolation_pattern`: Padrão usado para geração de IDs
@@ -187,7 +187,7 @@ formatjs_extract(
 
 ### formatjs_library
 
-Compila mensagens extraídas para um runtime otimizado.
+Compila mensagens extraídas para melhorar o desempenho em tempo de execução.
 
 **Atributos:**
 
@@ -422,11 +422,11 @@ A CLI nativa em Rust é significativamente mais rápida do que as ferramentas ba
 
 A CLI nativa paraleliza o trabalho por arquivo com Rayon. Por padrão, o Rayon usa a
 contagem de CPUs lógicas disponíveis. Defina `RAYON_NUM_THREADS` para limitar as threads de trabalho ao
-executar em executores de CI com recursos limitados.
+usar executores de CI com recursos limitados.
 
 A CLI em Rust usada por essas regras cobre os fluxos de trabalho do FormatJS suportados pela
 toolchain nativa. Comportamentos exclusivos do Node.js presentes em `@formatjs/cli`, como
-extração de templates de frameworks para Vue, Svelte, Handlebars, Glimmer, GTS e
+extração de mensagens de templates de frameworks para Vue, Svelte, Handlebars, Glimmer, GTS e
 GJS, não estão disponíveis no binário nativo autônomo. Arquivos de formatador JavaScript
 personalizados para compilação estão obsoletos na CLI em Node.js e não são
 suportados pelo binário nativo autônomo.
@@ -525,17 +525,17 @@ Exemplos completos e funcionais estão disponíveis no [repositório rules_forma
 
 ## Comparação com outras ferramentas
 
-| Recurso                     | Regras Bazel | CLI        | Plugin Babel | TS Transformer |
-| --------------------------- | ------------ | ---------- | ------------ | -------------- |
-| Integração com Build System | ✅ Nativo    | ❌ Externo | ❌ Externo   | ❌ Externo     |
-| Builds incrementais         | ✅ Sim       | ❌ Não     | ⚠️ Parcial   | ⚠️ Parcial     |
-| Cache                       | ✅ Sim       | ❌ Não     | ⚠️ Limitado  | ⚠️ Limitado    |
-| Agregação de mensagens      | ✅ Nativo    | ⚠️ Manual  | ❌ Não       | ❌ Não         |
-| Verificação de traduções    | ✅ Nativo    | ✅ Sim     | ❌ Não       | ❌ Não         |
-| Compilação para AST         | ✅ Sim       | ✅ Sim     | ✅ Sim       | ✅ Sim         |
-| Desempenho                  | ✅ Rust      | ✅ Rust    | ⚠️ Node.js   | ⚠️ Node.js     |
-| Suporte a múltiplos módulos | ✅ Aspects   | ⚠️ Manual  | ❌ Não       | ❌ Não         |
-| Análise personalizada       | ✅ Aspects   | ❌ Não     | ⚠️ Limitado  | ⚠️ Limitado    |
+| Recurso                           | Regras Bazel | CLI        | Plugin Babel | Transformador TS |
+| --------------------------------- | ------------ | ---------- | ------------ | ---------------- |
+| Integração com o sistema de build | ✅ Nativa    | ❌ Externa | ❌ Externa   | ❌ Externa       |
+| Builds incrementais               | ✅ Sim       | ❌ Não     | ⚠️ Parcial   | ⚠️ Parcial       |
+| Cache                             | ✅ Sim       | ❌ Não     | ⚠️ Limitado  | ⚠️ Limitado      |
+| Agregação de mensagens            | ✅ Nativa    | ⚠️ Manual  | ❌ Não       | ❌ Não           |
+| Verificação de traduções          | ✅ Nativa    | ✅ Sim     | ❌ Não       | ❌ Não           |
+| Compilação para AST               | ✅ Sim       | ✅ Sim     | ✅ Sim       | ✅ Sim           |
+| Desempenho                        | ✅ Rust      | ✅ Rust    | ⚠️ Node.js   | ⚠️ Node.js       |
+| Suporte a múltiplos módulos       | ✅ Aspects   | ⚠️ Manual  | ❌ Não       | ❌ Não           |
+| Análise personalizada             | ✅ Aspects   | ❌ Não     | ⚠️ Limitada  | ⚠️ Limitada      |
 
 ## Solução de problemas
 
@@ -555,7 +555,7 @@ Exemplos completos e funcionais estão disponíveis no [repositório rules_forma
 ### Agregação não está funcionando
 
 1. Certifique-se de estar usando o aspect correto: `@rules_formatjs//formatjs:aggregate.bzl%formatjs_aggregate_aspect`
-2. Verifique se todas as deps são alvos `formatjs_extract`
+2. Verifique se todas as dependências são alvos `formatjs_extract`
 3. Verifique se `jq` está disponível no seu sistema
 4. Use a flag `--output_groups=aggregated_messages`
 
@@ -579,5 +579,5 @@ Exemplos completos e funcionais estão disponíveis no [repositório rules_forma
 
 - [Documentação da CLI](/docs/tooling/cli) - Ferramentas de linha de comando
 - [Documentação do Plugin Babel](/docs/tooling/babel-plugin) - Integração com Babel
-- [Documentação do TypeScript Transformer](/docs/tooling/ts-transformer) - Integração com TypeScript
+- [Documentação do transformador de TypeScript](/docs/tooling/ts-transformer) - Integração com TypeScript
 - [Guia de extração de mensagens](/docs/getting-started/message-extraction) - Conceitos gerais de extração

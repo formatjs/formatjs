@@ -36,7 +36,7 @@ Você também pode pré-compilar em tempo de build usando um plugin de bundler e
 
 ## Remover o parser (~40% menor)
 
-Se **todas** as suas mensagens e `defaultMessage`s forem pré-compiladas como AST (via CLI ou plugin de bundler com `ast: true`), você pode criar um alias de `@formatjs/icu-messageformat-parser` para sua variante sem parser. Isso remove completamente o código do parser e reduz o `react-intl` em ~40%.
+Se **todas** as suas mensagens, inclusive as definidas em `defaultMessage`, forem pré-compiladas como AST (via CLI ou plugin de bundler com `ast: true`), você pode criar um alias de `@formatjs/icu-messageformat-parser` para sua variante sem parser. Isso remove completamente o código do parser e reduz o `react-intl` em ~40%.
 
 ### webpack / Next.js
 
@@ -128,7 +128,7 @@ Cada pacote de polyfill exporta uma função `shouldPolyfill` que detecta se o p
 2. **Camada 2** — Maximização de localidade + remoção progressiva de subtags
 3. **Camada 3** — Cálculo completo de distância CLDR do UTS #35 com memoização
 
-Na maioria dos casos, a Camada 1 ou 2 resolve a correspondência sem nunca chegar ao caminho custoso da Camada 3. Essa otimização reduziu a correspondência de localidades de ~610 ms para ~1,4 ms (439x mais rápido) em ambientes com mais de 700 localidades carregadas (por exemplo, React Native com dados de polyfill carregados automaticamente).
+Na maioria dos casos, a Camada 1 ou 2 resolve a correspondência sem nunca chegar ao caminho custoso da Camada 3. Essa otimização reduziu o tempo de correspondência de localidades de ~610 ms para ~1,4 ms (439x mais rápido) em ambientes com mais de 700 localidades carregadas (por exemplo, React Native com dados de polyfill carregados automaticamente).
 
 Se você controla quais localidades estão disponíveis, liste-as da mais específica para a menos específica para obter a melhor taxa de acerto de cache.
 

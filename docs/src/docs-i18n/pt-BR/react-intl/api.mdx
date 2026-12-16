@@ -23,7 +23,7 @@ Há algumas maneiras de acessar o objeto `intl`:
 
 ## Hook useIntl
 
-Se um componente puder ser expresso na forma de componente de função, usar o hook `useIntl` pode ser muito prático. Esse hook `useIntl` não espera nenhuma opção como argumento ao ser chamado. Normalmente, é assim que você o usará:
+O hook `useIntl` pode ser útil em componentes funcionais. Esse hook `useIntl` não espera nenhuma opção como argumento ao ser chamado. Normalmente, é assim que você o usará:
 
 ```tsx
 const FunctionComponent: React.FC<{date: number | Date}> = ({date}) => {
@@ -155,11 +155,11 @@ Ela é composta por duas partes:
 
 ### locale, formats e messages
 
-A localidade atual do usuário e o idioma em que a aplicação deve ser renderizada. Enquanto isso, `defaultLocale` e `defaultFormats` servem como alternativa ou durante o desenvolvimento e representam o padrão da aplicação. Note que não existe `defaultMessages`, pois cada [Descritor de mensagem](#descritor-de-mensagem) fornece uma `defaultMessage`.
+Essas propriedades definem a localidade atual do usuário, os formatos e as mensagens usados para renderizar a aplicação. Já `defaultLocale` e `defaultFormats` servem como alternativa ou durante o desenvolvimento e representam o padrão da aplicação. Note que não existe `defaultMessages`, pois cada [Descritor de mensagem](#descritor-de-mensagem) fornece uma `defaultMessage`.
 
 ### defaultLocale e defaultFormats
 
-Localidade e formatos padrão para quando uma mensagem não está traduzida (ausente em `messages`). `defaultLocale` deve ser a localidade em que as `defaultMessage`s são declaradas, de modo que uma frase seja coerente em uma única localidade. Sem `defaultLocale` e/ou se ela estiver configurada incorretamente, você pode enfrentar cenários em que uma frase está em inglês, mas a data/hora incorporada está em espanhol.
+Localidade e formatos padrão para quando uma mensagem não está traduzida (ausente em `messages`). `defaultLocale` deve ser a localidade em que as mensagens padrão são declaradas no campo `defaultMessage`, de modo que uma frase seja coerente em uma única localidade. Sem `defaultLocale` e/ou se ela estiver configurada incorretamente, você pode enfrentar cenários em que uma frase está em inglês, mas a data/hora incorporada está em espanhol.
 
 ### textComponent
 
@@ -191,9 +191,9 @@ correspondentes `FormattedDate`, `FormattedTime`, de partes e de intervalos.
 O `Intl.DateTimeFormat` do runtime precisa oferecer suporte a Temporal, ou você deve usar o
 [polyfill de DateTimeFormat](/docs/polyfills/intl-datetimeformat#entradas-temporal).
 O React Intl repassa objetos Temporal diretamente sem convertê-los em `Date`.
-Valores simples mantêm seus campos de relógio local; instantes usam o fuso horário do formatador.
+Valores dos tipos Plain preservam os campos de data e hora locais; instantes usam o fuso horário do formatador.
 
-As opções precisam coincidir com o tipo Temporal. `formatTime` usa hora e minuto por padrão,
+As opções precisam incluir pelo menos um campo presente no tipo Temporal. `formatTime` usa hora e minuto por padrão,
 então use `PlainTime`, `PlainDateTime` ou `Instant` com esses padrões.
 `PlainYearMonth` e `PlainMonthDay` exigem uma opção `calendar` exatamente correspondente,
 incluindo `iso8601`. As extremidades de um intervalo devem ter o mesmo tipo Temporal.
@@ -252,7 +252,7 @@ intl.formatTime(Date.now())
 
 ## formatDateTimeRange
 
-<Admonition type="caution" title="suporte de navegadores">
+<Admonition type="caution" title="suporte em navegadores">
   Isso requer
   [Intl.DateTimeFormat.prototype.formatRange](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Intl/DateTimeFormat/formatRange),
   que tem suporte limitado em navegadores. Use nosso
@@ -278,7 +278,7 @@ intl.formatDateTimeRange(new Date('2020-1-1'), new Date('2020-1-15'))
 
 ## formatRelativeTime
 
-<Admonition type="caution" title="suporte de navegadores">
+<Admonition type="caution" title="suporte em navegadores">
   Isso requer
   [Intl.RelativeTimeFormat](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Intl/RelativeTimeFormat),
   que tem suporte limitado em navegadores. Use nosso
@@ -390,7 +390,7 @@ intl.formatPlural(4, {type: 'ordinal'})
 
 ## formatList
 
-<Admonition type="caution" title="suporte de navegadores">
+<Admonition type="caution" title="suporte em navegadores">
   Isso requer
   [Intl.ListFormat](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Intl/ListFormat),
   que tem suporte limitado em navegadores. Use nosso
@@ -410,7 +410,7 @@ function formatList(
 ): string | React.ReactNode[]
 ```
 
-Esta função permite unir listas de itens de forma segura para i18n. Por exemplo, quando a localidade é `en`:
+Esta função permite unir os itens de uma lista de acordo com a localidade. Por exemplo, quando a localidade é `en`:
 
 ```tsx live
 intl.formatList(['Me', 'myself', 'I'], {type: 'conjunction'})
@@ -422,7 +422,7 @@ intl.formatList(['5 hours', '3 minutes'], {type: 'unit'})
 
 ## formatDisplayName
 
-<Admonition type="caution" title="suporte de navegadores">
+<Admonition type="caution" title="suporte em navegadores">
   Isso requer
   [Intl.DisplayNames](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Intl/DisplayNames),
   que tem suporte limitado em navegadores. Use nosso
@@ -465,7 +465,7 @@ intl.formatDisplayName('UN', {type: 'region'})
 
 ### Sintaxe de mensagens
 
-A formatação de strings/mensagens é um recurso primordial do React Intl e se baseia em [ICU Message Formatting](https://unicode-org.github.io/icu/userguide/format_parse/messages) usando a [Sintaxe ICU Message](/docs/core-concepts/icu-syntax). Essa sintaxe permite que mensagens simples ou complexas sejam definidas, traduzidas e depois formatadas em runtime.
+A formatação de strings/mensagens é um recurso primordial do React Intl e se baseia na [formatação de mensagens ICU](https://unicode-org.github.io/icu/userguide/format_parse/messages) usando a [sintaxe de mensagens ICU](/docs/core-concepts/icu-syntax). Essa sintaxe permite que mensagens simples ou complexas sejam definidas, traduzidas e depois formatadas em runtime.
 
 **Mensagem simples:**
 
@@ -508,7 +508,7 @@ type MessageDescriptor = {
 
 ### Alternativas na formatação de mensagens
 
-As APIs de formatação de mensagens vão além para oferecer alternativas nas situações comuns em que a formatação falha; no mínimo, uma string não vazia deve sempre ser retornada. Veja o algoritmo de alternativa na formatação de mensagens:
+As APIs de formatação de mensagens oferecem alternativas para os casos mais comuns de falha e devem sempre retornar pelo menos uma string não vazia. As tentativas seguem esta ordem:
 
 1. Buscar e formatar a mensagem traduzida em `id`, passada para `<IntlProvider>`.
 2. Alternativa: formatar a `defaultMessage`.
@@ -576,7 +576,7 @@ function formatMessage(
 
 Esta função retorna uma string de mensagem formatada. Ela espera um `MessageDescriptor` com pelo menos uma propriedade `id` e aceita um objeto `values` raso usado para preencher os marcadores na mensagem.
 
-Se uma mensagem traduzida com o `id` tiver sido passada para o `<IntlProvider>` por meio de sua prop `messages`, ela será formatada; caso contrário, o comportamento de alternativa formatará `defaultMessage`. Consulte [Alternativas na formatação de mensagens](#alternativas-na-formatação-de-mensagens) para mais detalhes.
+Se uma mensagem traduzida com o `id` tiver sido passada para o `<IntlProvider>` por meio de sua prop `messages`, ela será formatada; caso contrário, a função formatará `defaultMessage` como alternativa. Consulte [Alternativas na formatação de mensagens](#alternativas-na-formatação-de-mensagens) para mais detalhes.
 
 ```tsx live
 const messages = defineMessages({
@@ -712,7 +712,7 @@ intl.$t({id: 'cart.total'})
 ```
 
 IDs literais conhecidos verificam argumentos obrigatórios, contratos vazios e callbacks de texto rico.
-IDs de união exigem valores válidos para todas as mensagens registradas possíveis.
+IDs com tipos de união exigem valores válidos para todas as mensagens registradas possíveis.
 Strings dinâmicas e IDs não registrados mantêm o comportamento legado; esse mapa não
 substitui a restrição separada `FormatjsIntl.Message.ids`.
 Genéricos de argumento explícitos e descritores tipados mantêm seus próprios contratos.
@@ -741,7 +741,7 @@ existentes ou declarações da aplicação; ela não adiciona um gerador de decl
 
 ### Compartilhando formatadores somente texto
 
-Use `TextMessageFormatter` para auxiliares que aceitam um formatador core ou React
+Use `TextMessageFormatter` para auxiliares que aceitam um formatador do núcleo ou do React
 e produzem texto, como títulos de página e metadados. Ele é exportado
 de `@formatjs/intl`, `react-intl` e `react-intl/server`.
 

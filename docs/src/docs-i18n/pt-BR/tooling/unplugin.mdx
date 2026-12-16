@@ -50,7 +50,7 @@ O plugin processa descritores de mensagem de: `defineMessages()`, `defineMessage
 
 As chamadas correspondem por nome de função ou método, independentemente do receptor. Isso inclui
 declarações em namespace e `additionalFunctionNames` configurados. Parênteses
-e wrappers TypeScript (`as`, `satisfies`, asserções non-null e asserções com colchetes
+e wrappers TypeScript (`as`, `satisfies`, asserções de não nulidade e asserções com colchetes
 angulares) são transparentes ao redor de descritores inline, mapas `defineMessages`
 e entradas individuais, incluindo combinações aninhadas. As transformações preservam
 esses wrappers.
@@ -217,7 +217,7 @@ Uma função com a assinatura `(id: string, defaultMessage: string, description:
 
 ### **`idInterpolationPattern`**
 
-Se certos descritores de mensagem não tiverem id, esse `pattern` será usado para gerar IDs automaticamente para eles. O padrão é `[sha512:contenthash:base64:6]`. Consulte [nodejs crypto createHash](https://nodejs.org/api/crypto.html#crypto_crypto_createhash_algorithm_options) para algoritmos de hash e [documentação de buffer do nodejs](https://nodejs.org/api/buffer.html#buffer_buffers_and_character_encodings) para codificações de digest.
+Se certos descritores de mensagem não tiverem id, esse `pattern` será usado para gerar IDs automaticamente para eles. O padrão é `[sha512:contenthash:base64:6]`. Consulte [documentação de crypto.createHash do Node.js](https://nodejs.org/api/crypto.html#crypto_crypto_createhash_algorithm_options) para algoritmos de hash e [documentação de Buffer do Node.js](https://nodejs.org/api/buffer.html#buffer_buffers_and_character_encodings) para codificações de digest.
 
 ### **`removeDefaultMessage`**
 

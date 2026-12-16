@@ -72,7 +72,7 @@ O Hermes inclui suporte integrado para algumas APIs Intl, mas não para todas. A
 | `Intl.NumberFormat`        | Parcial (básico)  | `@formatjs/intl-numberformat`                                   |
 | `Intl.DateTimeFormat`      | Parcial (básico)  | `@formatjs/intl-datetimeformat`                                 |
 | `Intl.PluralRules`         | Não               | `@formatjs/intl-pluralrules`                                    |
-| `Intl.Locale`              | Sim               | `@formatjs/intl-locale` (para Hermes mais antigos)              |
+| `Intl.Locale`              | Não               | `@formatjs/intl-locale`                                         |
 | `Intl.RelativeTimeFormat`  | Não               | `@formatjs/intl-relativetimeformat`                             |
 | `Intl.ListFormat`          | Não               | `@formatjs/intl-listformat`                                     |
 | `Intl.DisplayNames`        | Não               | `@formatjs/intl-displaynames`                                   |
@@ -124,7 +124,7 @@ pnpm add @formatjs/intl-locale @formatjs/intl-pluralrules @formatjs/intl-numberf
 
 ## Ordem de carregamento dos polyfills
 
-Os polyfills devem ser carregados em ordem de dependência. Alguns polyfills dependem de outros já estarem presentes primeiro. Carregue-os no ponto de entrada da sua aplicação **antes** que qualquer código de formatação seja executado.
+Os polyfills devem ser carregados em ordem de dependência. Alguns só funcionam se outros já tiverem sido carregados. Carregue-os no ponto de entrada da sua aplicação **antes** que qualquer código de formatação seja executado.
 
 **polyfills.ts**
 
@@ -204,7 +204,7 @@ import '@formatjs/intl-datetimeformat/add-golden-tz'
 
 ## Desempenho na correspondência de localidades
 
-No React Native, alguns polyfills registram automaticamente todas as localidades suportadas. Quando `@formatjs/intl-localematcher` realiza correspondência de localidade contra mais de 700 localidades disponíveis, o algoritmo ingênuo era extremamente lento (~610 ms no Hermes).
+No React Native, alguns polyfills registram automaticamente todas as localidades suportadas. Para encontrar uma correspondência entre mais de 700 localidades disponíveis, o algoritmo original de `@formatjs/intl-localematcher` era extremamente lento (~610 ms no Hermes).
 
 `@formatjs/intl-localematcher` inclui uma otimização em três camadas que reduziu isso para ~1,4 ms (439x mais rápido):
 
@@ -294,7 +294,7 @@ Está faltando uma dependência de polyfill. Verifique a ordem de carregamento �
 
 ### Renderização inicial lenta
 
-Se sua aplicação carrega muitas localidades antecipadamente, o locale matcher pode estar realizando cálculos custosos de distância CLDR. A otimização de `@formatjs/intl-localematcher` lida com isso automaticamente desde a v0.5.10, mas verifique se você está em uma versão recente.
+Se sua aplicação carrega muitas localidades antecipadamente, o algoritmo de correspondência de localidades pode estar realizando cálculos custosos de distância CLDR. A otimização de `@formatjs/intl-localematcher` lida com isso automaticamente desde a v0.5.10, mas verifique se você está em uma versão recente.
 
 ### Dados de fuso horário ausentes
 

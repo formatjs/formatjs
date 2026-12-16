@@ -82,14 +82,14 @@ arquivo pré-compilado em
 [lançamentos do SDK](https://github.com/formatjs/formatjs/releases?q=formatjs-hermes-intl)
 (`formatjs-hermes-intl_v<version>`):
 
-| Arquivo                                           | Alvos                                                 | Localidades               |
-| ------------------------------------------------- | ----------------------------------------------------- | ------------------------- |
-| `formatjs-hermes-intl-desktop.tar.gz`             | Linux x86_64 GNU, macOS arm64/x86_64                  | Chromium UI (351, padrão) |
-| `formatjs-hermes-intl-android.tar.gz`             | Android arm64-v8a, armeabi-v7a, x86, x86_64           | Chromium UI (351, padrão) |
-| `formatjs-hermes-intl-apple.tar.gz`               | iOS arm64, simulador arm64/x86_64, macOS arm64/x86_64 | Chromium UI (351, padrão) |
-| `formatjs-hermes-intl-desktop-all-locales.tar.gz` | Linux x86_64 GNU, macOS arm64/x86_64                  | Todo o CLDR (657)         |
-| `formatjs-hermes-intl-android-all-locales.tar.gz` | Android arm64-v8a, armeabi-v7a, x86, x86_64           | Todo o CLDR (657)         |
-| `formatjs-hermes-intl-apple-all-locales.tar.gz`   | iOS arm64, simulador arm64/x86_64, macOS arm64/x86_64 | Todo o CLDR (657)         |
+| Arquivo                                           | Alvos                                                 | Localidades                         |
+| ------------------------------------------------- | ----------------------------------------------------- | ----------------------------------- |
+| `formatjs-hermes-intl-desktop.tar.gz`             | Linux x86_64 GNU, macOS arm64/x86_64                  | Interface do Chromium (351, padrão) |
+| `formatjs-hermes-intl-android.tar.gz`             | Android arm64-v8a, armeabi-v7a, x86, x86_64           | Interface do Chromium (351, padrão) |
+| `formatjs-hermes-intl-apple.tar.gz`               | iOS arm64, simulador arm64/x86_64, macOS arm64/x86_64 | Interface do Chromium (351, padrão) |
+| `formatjs-hermes-intl-desktop-all-locales.tar.gz` | Linux x86_64 GNU, macOS arm64/x86_64                  | Todas as do CLDR (657)              |
+| `formatjs-hermes-intl-android-all-locales.tar.gz` | Android arm64-v8a, armeabi-v7a, x86, x86_64           | Todas as do CLDR (657)              |
+| `formatjs-hermes-intl-apple-all-locales.tar.gz`   | iOS arm64, simulador arm64/x86_64, macOS arm64/x86_64 | Todas as do CLDR (657)              |
 
 SDKs para Windows não estão incluídos. Extraia o arquivo, exporte
 `FORMATJS_HERMES_SDK` como seu caminho absoluto e vincule-o a um alvo CMake
@@ -111,14 +111,14 @@ formatjs::installIntl(runtime);
 ```
 
 Para inicialização somente com bytecode, compile `js/extensions.js` com o `hermesc`
-exato do seu runtime, avalie-o em um objeto de configuração e passe-o para
+exato do seu runtime, execute o bytecode para obter um objeto de configuração e passe esse objeto para
 `formatjs::installIntl(runtime, extensions)`.
 
 ## Dados de localidade personalizados
 
-Os SDKs padrão compilam o conjunto de idiomas de UI do Chromium desktop (351 localidades, incluindo
-variantes regionais/de script) e tabelas estáticas de fuso horário/calendário IANA diretamente em
-Rust usando diff sem perdas por localidade-pai, deduplicação de submapas compartilhados e
+Os SDKs padrão compilam o conjunto de idiomas da interface do Chromium para desktop (351 localidades, incluindo
+variantes regionais e de sistemas de escrita) e tabelas estáticas de fuso horário/calendário IANA diretamente em
+Rust usando codificação sem perdas das diferenças em relação à localidade principal, deduplicação de submapas compartilhados e
 compressão deflate (~8,55 MB de pacotes de localidade compilados por ABI, descomprimidos sob
 demanda por localidade; ~30 MB de binário total vinculado por ABI no Android / ~31 MB
 instalado / ~15 MB de download comprimido após incluir tabelas de fuso horário IANA, dados de calendário,

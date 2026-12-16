@@ -20,7 +20,7 @@ Este pacote implementa `Intl.DisplayNames`. Consulte o [relatório de conformida
 ### Detalhes da especificação
 
 - **Proposta TC39**: [Intl.DisplayNames](https://github.com/tc39/proposal-intl-displaynames)
-- **Estágio**: Stage 4 (Finalizada)
+- **Estágio**: 4 (proposta finalizada)
 
 ### ✅ Recursos implementados
 
@@ -250,27 +250,27 @@ flag de localidade em tempo de build para escolher um conjunto personalizado. Co
 
 ### TypeScript e JavaScript nativo
 
-Medido em 2026-10-31 em Apple M4 Max, macOS arm64, Node 24.14.0 / ICU 78.2; revisão `56d15e997`. Mediana de sete rodadas aquecidas.
+Medido em 2026-10-31 em um Apple M4 Max, macOS arm64, Node 24.14.0 / ICU 78.2; revisão `56d15e997`. Mediana de sete rodadas após aquecimento.
 
-| Operação                    |  TS ops/s | TS helpers completos ops/s | JS nativo ops/s |
-| --------------------------- | --------: | -------------------------: | --------------: |
-| of language                 | 2,313,876 |                    132,623 |         924,125 |
-| construct + resolvedOptions |  434,929† |                    434,551 |        342,502† |
+| Operação                     | TS (ops/s) | TS com todos os auxiliares (ops/s) | JS nativo (ops/s) |
+| ---------------------------- | ---------: | ---------------------------------: | ----------------: |
+| of para idiomas              |  2,313,876 |                            132,623 |           924,125 |
+| Construção + resolvedOptions |   434,929† |                            434,551 |          342,502† |
 
-TS usa helpers Intl do ambiente; TS helpers completos instala todas as APIs Intl do FormatJS.
+A coluna TS usa os auxiliares Intl do ambiente. Na coluna TS com todos os auxiliares, todas as APIs Intl do FormatJS estão instaladas.
 O carregamento de módulos e o registro de dados são excluídos. As linhas de construção incluem
 `resolvedOptions()`. Estes são microbenchmarks em desktop; dados de localidade nativos podem
-diferir. † marca linhas ruidosas (máx/mín da rodada > 1.5). Consulte [cargas de trabalho, comandos e resultados brutos](https://github.com/formatjs/formatjs/tree/main/benchmarks/polyfills).
+diferir. O símbolo † indica linhas com alta variação (máximo/mínimo das rodadas > 1,5). Consulte [cargas de trabalho, comandos e resultados brutos](https://github.com/formatjs/formatjs/tree/main/benchmarks/polyfills).
 
 ### Núcleo Rust
 
-| Operação do núcleo Rust     | µs/chamada | Núcleo Rust ops/s |
-| --------------------------- | ---------: | ----------------: |
-| of language                 |     0.194† |        5,154,025† |
-| construct + resolvedOptions |      0.039 |        25,669,577 |
+| Operação do núcleo Rust      | µs/chamada | Núcleo Rust (ops/s) |
+| ---------------------------- | ---------: | ------------------: |
+| of para idiomas              |     0.194† |          5,154,025† |
+| Construção + resolvedOptions |      0.039 |          25,669,577 |
 
-Mesma máquina e revisão do código-fonte, build Rust otimizado, sete rodadas aquecidas.
-Os tempos do núcleo Rust excluem trabalho de Hermes/JSI e da fronteira JS; as entradas são strings
-Rust/UTF-16 preparadas. Diferenças de dados e de fronteira de API impedem alegações diretas de
-ganho de velocidade em relação a TS/JS nativo. † marca máx/mín da rodada > 1.5.
+Mesma máquina e revisão do código-fonte, build Rust otimizado, sete rodadas após aquecimento.
+Os tempos do núcleo Rust excluem Hermes/JSI e o trabalho na interface com JS. As entradas são strings Rust ou sequências UTF-16
+preparadas previamente. Diferenças nos dados e nas interfaces das APIs impedem afirmar ganhos de velocidade por comparação
+direta com TS/JS nativo. O símbolo † indica máximo/mínimo das rodadas > 1,5.
 [Detalhes das cargas de trabalho e resultados brutos](https://github.com/formatjs/formatjs/tree/main/benchmarks/polyfills#rust-core-suite).

@@ -158,7 +158,7 @@ Alternativamente, `overrideIdFn` pode ser uma string de template, que é usada a
 
 ### **`removeDefaultMessage`**
 
-Remove o campo `defaultMessage` no js gerado após a extração.
+Remove o campo `defaultMessage` no JavaScript gerado após a extração.
 
 ### **`extractSourceLocation`**
 
@@ -321,6 +321,6 @@ torna-se
 {count, plural, one{I have a dog} other{I have many dogs}}
 ```
 
-O objetivo é fornecer o máximo possível de frases completas, já que frases fragmentadas não são amigáveis para tradutores. Essa transformação é aplicada antes da geração de ID ao usar `overrideIdFn`, garantindo que o ID seja baseado no formato de mensagem achatado.
+O objetivo é fornecer o máximo possível de frases completas, já que fragmentos de frases dificultam o trabalho dos tradutores. Essa transformação é aplicada antes da geração de ID ao usar `overrideIdFn`, garantindo que o ID seja baseado no formato de mensagem achatado.
 
 Confira [`compile.ts`](https://github.com/formatjs/formatjs/blob/main/packages/ts-transformer/examples/compile.ts) para um exemplo de integração.

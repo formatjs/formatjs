@@ -23,7 +23,7 @@ Este pacote implementa `Intl.Locale`. Consulte o [relatório de conformidade](ht
 - **`hourCycle`** - Ciclo horário (por exemplo, "h12", "h23")
 - **`numberingSystem`** - Sistema de numeração (por exemplo, "latn")
 - **`numeric`** - Flag de ordenação numérica
-- **`caseFirst`** - Opção de ordenação por maiúsculas/minúsculas primeiro
+- **`caseFirst`** - Define se maiúsculas ou minúsculas vêm primeiro na ordenação
 
 #### Métodos principais
 
@@ -169,10 +169,10 @@ sendo reconhecidos. Importar apenas o ponyfill `Locale` preserva as APIs globais
 
 ## Testes
 
-O alvo Bazel `:test262` executa a suíte upstream contra uma linha de base de falhas revisada. Uma verificação verde da linha de base não significa que todos os testes passaram. Consulte o [relatório de conformidade](https://github.com/formatjs/formatjs/blob/main/knowledge-base/014-test262-conformance.md); execute `bazel test //packages/intl-locale:test262-strict` para exigir zero falhas.
+O alvo Bazel `:test262` executa a suíte original e compara os resultados com uma lista revisada de falhas conhecidas. Passar nessa verificação não significa que todos os testes passaram. Consulte o [relatório de conformidade](https://github.com/formatjs/formatjs/blob/main/knowledge-base/014-test262-conformance.md); execute `bazel test //packages/intl-locale:test262-strict` para exigir zero falhas.
 
-A cobertura de Locale Info inclui ordem de ordenação, padrões de formatadores, metadados
-de direção de script e aliases de extensões Unicode. A suíte isolada exercita a
+A cobertura de Locale Info inclui ordem dos critérios de ordenação, valores padrão dos formatadores, metadados
+de direção da escrita e aliases de extensões Unicode. A suíte isolada exercita a
 instalação de Locale, incluindo sua conexão com o canonizador.
 `bazel test //tools/test262:combined-locale` instala todos os polyfills do FormatJS para
 verificar o comportamento deles em conjunto.
@@ -272,27 +272,27 @@ obsoletos de território usam alternativa por idioma provável: `hye-Latn-SU` ca
 
 ### TypeScript e JavaScript nativo
 
-Medido em 2026-10-31 em Apple M4 Max, macOS arm64, Node 24.14.0 / ICU 78.2; revisão `56d15e997`. Mediana de sete rodadas aquecidas.
+Medido em 2026-10-31 em um Apple M4 Max, macOS arm64, Node 24.14.0 / ICU 78.2; revisão `56d15e997`. Mediana de sete rodadas após aquecimento.
 
-| Operação                    | TS ops/s | TS helpers completos ops/s | JS nativo ops/s |
-| --------------------------- | -------: | -------------------------: | --------------: |
-| construct + resolvedOptions |  153,508 |                    212,989 |         495,987 |
-| maximize                    |  129,910 |                    167,115 |         926,798 |
+| Operação                     | TS (ops/s) | TS com todos os auxiliares (ops/s) | JS nativo (ops/s) |
+| ---------------------------- | ---------: | ---------------------------------: | ----------------: |
+| Construção + resolvedOptions |    153,508 |                            212,989 |           495,987 |
+| maximize                     |    129,910 |                            167,115 |           926,798 |
 
-TS usa helpers Intl do ambiente; TS helpers completos instala todas as APIs Intl do FormatJS.
+A coluna TS usa os auxiliares Intl do ambiente. Na coluna TS com todos os auxiliares, todas as APIs Intl do FormatJS estão instaladas.
 O carregamento de módulos e o registro de dados são excluídos. As linhas de construção incluem
 `resolvedOptions()`. Estes são microbenchmarks em desktop; dados de localidade nativos podem
-diferir. † marca linhas ruidosas (máx/mín da rodada > 1.5). Consulte [cargas de trabalho, comandos e resultados brutos](https://github.com/formatjs/formatjs/tree/main/benchmarks/polyfills).
+diferir. O símbolo † indica linhas com alta variação (máximo/mínimo das rodadas > 1,5). Consulte [cargas de trabalho, comandos e resultados brutos](https://github.com/formatjs/formatjs/tree/main/benchmarks/polyfills).
 
 ### Núcleo Rust
 
-| Operação do núcleo Rust     | µs/chamada | Núcleo Rust ops/s |
-| --------------------------- | ---------: | ----------------: |
-| construct + resolvedOptions |      0.168 |         5,948,875 |
-| maximize                    |      0.218 |         4,578,961 |
+| Operação do núcleo Rust      | µs/chamada | Núcleo Rust (ops/s) |
+| ---------------------------- | ---------: | ------------------: |
+| Construção + resolvedOptions |      0.168 |           5,948,875 |
+| maximize                     |      0.218 |           4,578,961 |
 
-Mesma máquina e revisão do código-fonte, build Rust otimizado, sete rodadas aquecidas.
-Os tempos do núcleo Rust excluem trabalho de Hermes/JSI e da fronteira JS; as entradas são strings
-Rust/UTF-16 preparadas. Diferenças de dados e de fronteira de API impedem alegações diretas de
-ganho de velocidade em relação a TS/JS nativo. † marca máx/mín da rodada > 1.5.
+Mesma máquina e revisão do código-fonte, build Rust otimizado, sete rodadas após aquecimento.
+Os tempos do núcleo Rust excluem Hermes/JSI e o trabalho na interface com JS. As entradas são strings Rust ou sequências UTF-16
+preparadas previamente. Diferenças nos dados e nas interfaces das APIs impedem afirmar ganhos de velocidade por comparação
+direta com TS/JS nativo. O símbolo † indica máximo/mínimo das rodadas > 1,5.
 [Detalhes das cargas de trabalho e resultados brutos](https://github.com/formatjs/formatjs/tree/main/benchmarks/polyfills#rust-core-suite).

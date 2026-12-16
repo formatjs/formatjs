@@ -22,17 +22,17 @@ assert_eq!(indices, [2, 1, 1]);
 
 `parse(&str)` retorna nós emprestados `Element::Literal` e `Element::Specifier`. Cada nó carrega deslocamentos de bytes UTF-8 na entrada original. Um especificador preserva seu texto bruto, a ordem original das flags, o índice explícito, a referência de argumento resolvida com base 1, a largura, a precisão, o tipo de conversão e o modo maiúsculo. `ParseError` carrega um `ErrorKind` estruturado e um intervalo de bytes.
 
-Índices explícitos (`%2$s`) não avançam o contador comum (`%s`). A indexação relativa (`%<s`) reutiliza o argumento de consumo anterior. As conversões de porcentagem (`%%`) e quebra de linha (`%n`) não consomem nada e não alteram nenhum dos dois contadores. As conversões de data/hora mantêm a capitalização do sufixo separadamente do prefixo `t`/`T`.
+Índices explícitos (`%2$s`) não avançam o contador comum (`%s`). A indexação relativa (`%<s`) reutiliza o último argumento consumido. As conversões de porcentagem (`%%`) e quebra de linha (`%n`) não consomem nada e não alteram nenhum dos dois contadores. As conversões de data/hora mantêm a capitalização do sufixo separadamente do prefixo `t`/`T`.
 
 O parser verifica a gramática do Java e restrições de formato independentes de argumento. Tipos e valores de runtime continuam sob responsabilidade do chamador: `%#s` requer um `Formattable` do Java, por exemplo. A análise não compara requisitos de argumentos entre origem e tradução.
 
 No Android, decodifique primeiro o XML de recursos e respeite `formatted="false"`. Analise cada item de plural ou array de forma independente, pois a indexação de argumentos recomeça para cada string formatada. Marcação XML, escapes com barra invertida e chaves permanecem como texto literal. Modificadores de comprimento do printf em C e `%@` do iOS são dialetos separados.
 
-Testes de oráculo com Java Formatter cobrem combinações de conversões/flags e seleção de argumentos. O Java é apenas uma dependência de teste; consumidores não precisam de JVM. O Release Please e o fluxo de lançamento de crates registram este crate.
+Testes que usam o Java Formatter como referência cobrem combinações de conversões/flags e seleção de argumentos. O Java é apenas uma dependência de teste; consumidores não precisam de JVM. O Release Please e o fluxo de lançamento de crates registram este crate.
 
 ## Validar catálogos de tradução
 
-As CLIs em npm e Rust podem comparar requisitos de argumentos Java printf:
+A CLI distribuída pelo npm e a CLI em Rust podem comparar requisitos de argumentos Java printf:
 
 ```sh
 formatjs verify "lang/*.json" --source-locale en \
