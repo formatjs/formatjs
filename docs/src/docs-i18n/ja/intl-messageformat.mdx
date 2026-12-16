@@ -299,9 +299,7 @@ complex preparsed msg w/ new formatters format x 684,263 ops/sec ±1.37% (89 run
 型付き API には TypeScript 5.4 以降が必要です。
 
 クラスのジェネリクスに引数コントラクトを渡すと、`format` と
-`formatToParts` がチェックされます。ジェネリクスを省略した場合は、従来どおりの緩い API のままです。TypeScript は
-メッセージリテラルから必須の引数やその型を推論しません。値が不足している場合は、
-引き続きランタイムでフォーマットエラーが発生する可能性があります。
+`formatToParts` がチェックされます。ジェネリクスを省略した場合は、従来どおりの緩い API のままです。TypeScript はメッセージリテラルから必須の引数やその型を推論しません。値が不足している場合は、引き続きランタイムでフォーマットエラーが発生する可能性があります。
 
 ```ts
 import IntlMessageFormat from 'intl-messageformat'
@@ -317,11 +315,9 @@ message.formatToParts() // TypeScript error: missing count
 
 このコントラクトは、メッセージ文字列とパース済みの AST のどちらでも機能します。オプトインの
 [`formatjs/enforce-message-types`](/docs/tooling/linter#enforce-message-types)
-ルールは、ICU パーサーを使用して静的な文字列に対するジェネリクスを生成・更新します。
-手書きのコントラクトがメッセージと一致しているかどうかを、TypeScript 自体は検証しません。
+ルールは、ICU パーサーを使用して静的な文字列に対するジェネリクスを生成・更新します。手書きのコントラクトがメッセージと一致しているかどうかを、TypeScript 自体は検証しません。
 
-`MessageValue` はフォーマット前の引数を表します。`MessageTag` は
-リッチテキストのコールバックを表します。リッチなオブジェクトの場合は、`format<T>` または
+`MessageValue` はフォーマット前の引数を表します。`MessageTag` はリッチテキストのコールバックを表します。リッチなオブジェクトの場合は、`format<T>` または
 `formatToParts<T>` に出力の型を指定します。
 
 ```ts
@@ -333,8 +329,7 @@ const result = rich.format<{children: unknown[]}>({
 })
 ```
 
-これらのコントラクトは、`@formatjs/intl` と React Intl の型付きディスクリプターの基盤にもなっています。
-フレームワークとの統合では、それぞれ独自のリッチな値の型を提供します。共有のコントラクトは
+これらのコントラクトは、`@formatjs/intl` と React Intl の型付きディスクリプターの基盤にもなっています。フレームワークとの統合では、それぞれ独自のリッチな値の型を提供します。共有のコントラクトは
 React やメッセージディスクリプターに依存していません。
 
 フレームワークのメソッドとは異なり、このクラスでは `Values` を
@@ -343,6 +338,4 @@ React やメッセージディスクリプターに依存していません。
 [コア Intl](/docs/intl#型付きメッセージ引数) ガイドと
 [React Intl](/docs/react-intl/api#型付きメッセージ引数) ガイドをご覧ください。
 
-コントラクトのプロパティは、`{count?: number}` や `{b?: MessageTag}` のように
-省略可能にできます。その型は値が指定された場合にチェックされます。すべてのプロパティが
-省略可能な場合は values 引数を省略できますが、ランタイムでの ICU の要件は引き続き適用されます。
+コントラクトのプロパティは、`{count?: number}` や `{b?: MessageTag}` のように省略可能にできます。その型は値が指定された場合にチェックされます。すべてのプロパティが省略可能な場合は values 引数を省略できますが、ランタイムでの ICU の要件は引き続き適用されます。

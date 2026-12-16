@@ -576,8 +576,8 @@ const messages = defineMessages({
 | `{x}%`、`%{x}`、`{x} %` | `{x, number, ::percent}` に比率を指定                  |
 | `{x}‰`                  | `{x, number, ::permille}` に比率を指定                 |
 | `+{x}`、`-{x}`、`−{x}`  | `{x, number, ::sign-always}` または `sign-except-zero` |
-| `${x}`, `{x} €`         | `{x, number, ::currency/USD}`                          |
-| `{x}°C`, `{x}°`         | `{x, number, ::unit/celsius}`, `::unit/degree`         |
+| `${x}`、`{x} €`         | `{x, number, ::currency/USD}`                          |
+| `{x}°C`、`{x}°`         | `{x, number, ::unit/celsius}`、`::unit/degree`         |
 
 #### 理由
 
@@ -1173,7 +1173,7 @@ I have {
 
 ```icu-message-format
 I won the {ranking}{
-  count, selectordinal,
+  ranking, selectordinal,
     one {st}
     two {nd}
     few {rd}
@@ -1184,8 +1184,8 @@ I won the {ranking}{
 **良い例:**
 
 ```icu-message-format
-I won the {ranking}{
-  count, selectordinal,
+I won the {
+  ranking, selectordinal,
     one {#st}
     two {#nd}
     few {#rd}
@@ -1280,6 +1280,6 @@ const messages = defineMessages<{
 
 ### 制限事項
 
-型の生成には静的なメッセージテキストが必要です。ID のみのメッセージ、動的な文字列、スプレッド構文、任意の計算済みプロパティから型を導出することはできません。コンストラクターの修正は静的な `ignoreTag` オプションに対応しますが、解析済みの AST 入力や動的なパーサーオプションには対応しません。未対応の型付き宣言では、型を推測せず診断を表示します。ディスクリプターの型アサーションは変更しません。
+型の生成には静的なメッセージテキストが必要です。ID のみのメッセージ、動的な文字列、スプレッド構文、任意の計算プロパティから型を導出することはできません。コンストラクターの修正は静的な `ignoreTag` オプションに対応しますが、解析済みの AST 入力や動的なパーサーオプションには対応しません。未対応の型付き宣言では、型を推測せず診断を表示します。ディスクリプターの型アサーションは変更しません。
 
 ラッパーを介してメッセージを渡すときも、生成された型を維持してください。`MessageDescriptor` や `any` に型を広げると検査が行われなくなります。このルールは JavaScript の型を生成せず、翻訳済みカタログの検証も行いません。

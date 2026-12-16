@@ -47,8 +47,7 @@ pnpm add babel-plugin-formatjs
 このプラグイン自体は、いかなる構文も有効にしません。`<FormattedMessage>` 要素からメッセージを抽出するには、独自の Babel 設定で JSX の解析を有効にする必要があります（例: `@babel/preset-react`、`.tsx` ファイル向けの `@babel/preset-typescript`、または `@babel/plugin-syntax-jsx`）。JSX を使用するプロジェクトでは、通常はすでに有効になっています。
 
 TypeScript の解析を有効にすると、メッセージの値とインラインのディスクリプターで
-`satisfies`、`as`、非 null アサーション、型アサーションを使用できます。これらのラッパーは、
-ネストされたラッパーも含め、`defineMessages` のマップやエントリーを囲む形でも機能します。
+`satisfies`、`as`、非 null アサーション、型アサーションを使用できます。これらのラッパーは、ネストされたラッパーも含め、`defineMessages` のマップやエントリーを囲む形でも機能します。
 
 ```tsx
 ;<FormattedMessage defaultMessage={`Hello` satisfies string} />
@@ -61,8 +60,7 @@ const messages = defineMessages({
 } as const)
 ```
 
-値は引き続き静的に評価可能である必要があります。文字列の書き換えではラッパーが
-保持されます。`ast: true` はメッセージの値全体をコンパイル済みの AST に置き換え、
+値は引き続き静的に評価可能である必要があります。文字列の書き換えではラッパーが保持されます。`ast: true` はメッセージの値全体をコンパイル済みの AST に置き換え、
 `removeDefaultMessage: true` はプロパティまたは属性を削除します。
 
 ### `babel.config.json` を使う（推奨）
@@ -216,8 +214,7 @@ true に設定すると、メッセージのトリミングが無効になりま
 
 ### **`throws`**
 
-デフォルトは `true` です。`false` に設定すると、抽出に失敗したメッセージディスクリプターを
-スキップします。スキップされたディスクリプターは変更されません。
+デフォルトは `true` です。`false` に設定すると、抽出に失敗したメッセージディスクリプターをスキップします。スキップされたディスクリプターは変更されません。
 
 ### **`flatten`**
 
@@ -233,7 +230,6 @@ I have {count, plural, one{a dog} other{many dogs}}
 {count, plural, one{I have a dog} other{I have many dogs}}
 ```
 
-複数形の `#` のスコープとオフセットは保持されます。セレクターを上位に移動すると `#` で出力される数値が変わってしまう場合は、
-一部のセレクターがネストされたまま残ります。
+複数形の `#` のスコープとオフセットは保持されます。セレクターを上位に移動すると `#` で出力される数値が変わってしまう場合は、一部のセレクターがネストされたまま残ります。
 
 文が断片化していると翻訳しにくいため、できるだけ多くの文を完全な形で提供するのが目的です。`overrideIdFn` または `idInterpolationPattern` を使う場合は ID の生成前にこの変換が行われるので、フラット化後のメッセージ形式に基づいて ID が生成されます。

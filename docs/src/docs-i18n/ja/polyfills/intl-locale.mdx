@@ -140,7 +140,7 @@ pnpm add @formatjs/intl-locale
 <script src="https://polyfill-fastly.io/v3/polyfill.min.js?features=Intl.Locale"></script>
 ```
 
-### 基本的な使い方
+### シンプルな使い方
 
 ```tsx
 import '@formatjs/intl-locale/polyfill.js'
@@ -229,25 +229,22 @@ formatjs::installCanonicalLocales(*runtime); // Capture the new Locale brand.
 
 2026-10-31 に Apple M4 Max、macOS arm64、Node 24.14.0 / ICU 78.2 で計測。ソースは `56d15e997`。ウォームアップ済みの 7 ラウンドの中央値です。
 
-| 操作                        | TS ops/s | TS フルヘルパーops/s | ネイティブ JS ops/s |
-| --------------------------- | -------: | -------------------: | ------------------: |
-| construct + resolvedOptions |  153,508 |              212,989 |             495,987 |
-| maximize                    |  129,910 |              167,115 |             926,798 |
+| 操作                        | TS ops/s | TS フルヘルパー ops/s | ネイティブ JS ops/s |
+| --------------------------- | -------: | --------------------: | ------------------: |
+| construct + resolvedOptions |  153,508 |               212,989 |             495,987 |
+| maximize                    |  129,910 |               167,115 |             926,798 |
 
-TS はホストの Intl ヘルパーを使用し、TS フルヘルパーは FormatJS のすべての Intl API をインストールします。
-モジュールの読み込みとデータの登録は除外されています。構築の行には
-`resolvedOptions()` が含まれます。これらはデスクトップでのマイクロベンチマークであり、ネイティブのロケールデータは
-異なる場合があります。† はノイズの大きい行（ラウンドの最大/最小 > 1.5）を示します。[ワークロード、コマンド、生の結果](https://github.com/formatjs/formatjs/tree/main/benchmarks/polyfills)をご覧ください。
+TS はホストの Intl ヘルパーを使用し、TS フルヘルパーは FormatJS のすべての Intl API をインストールします。モジュールの読み込みとデータの登録は除外されています。構築の行には
+`resolvedOptions()` が含まれます。これらはデスクトップでのマイクロベンチマークであり、ネイティブのロケールデータは異なる場合があります。† はノイズの大きい行（ラウンドの最大/最小 > 1.5）を示します。[ワークロード、コマンド、生の結果](https://github.com/formatjs/formatjs/tree/main/benchmarks/polyfills)をご覧ください。
 
 ### Rust コア
 
-| Rust コアの操作             | µs/call | Rust core ops/s |
+| Rust コアの操作             | µs/call | Rust コア ops/s |
 | --------------------------- | ------: | --------------: |
 | construct + resolvedOptions |   0.168 |       5,948,875 |
 | maximize                    |   0.218 |       4,578,961 |
 
 同じマシンとソースリビジョン、最適化された Rust ビルド、ウォームアップ済みの 7 ラウンドで計測。
 Rust コアの計測値には Hermes/JSI と JS の境界での処理は含まれず、入力は事前に用意した
-Rust の文字列/UTF-16 です。データや API 境界の違いがあるため、TS/ネイティブ JS に対して
-直接的な高速化を主張することはできません。† はラウンドの最大/最小 > 1.5 を示します。
+Rust の文字列/UTF-16 です。データや API 境界の違いがあるため、TS/ネイティブ JS に対して直接的な高速化を主張することはできません。† はラウンドの最大/最小 > 1.5 を示します。
 [ワークロードの詳細と生の結果](https://github.com/formatjs/formatjs/tree/main/benchmarks/polyfills#rust-core-suite)。

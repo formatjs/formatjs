@@ -44,10 +44,8 @@ pnpm add -D @swc/plugin-formatjs
   SWC プラグインは、ツールチェーンで使われている `@swc/core`
   のバージョンと正確に一致している必要があります。 Next.js
   を使用している場合は、その Next.js のバージョンに組み込まれている SWC
-  のバージョンに
-  対応するプラグインのバージョンをインストールしてください。互換性の一覧については、[SWC
-  plugin-formatjs のリリース](https://github.com/swc-project/plugins/releases)を
-  確認してください。
+  のバージョンに対応するプラグインのバージョンをインストールしてください。
+  互換性の一覧は [plugins.swc.rs](https://plugins.swc.rs/) で確認してください。
 </Admonition>
 
 ## Next.js での使い方
@@ -96,10 +94,9 @@ React.createElement(FormattedMessage, {
 })
 ```
 
-<Admonition type="info" title="description">
+<Admonition type="info" title="説明">
   `description`
-  は翻訳者向けのものであり、エンドユーザー向けではないため、プラグインはこれも
-  削除します。
+  は翻訳者向けのものであり、エンドユーザー向けではないため、プラグインはこれも削除します。
 </Admonition>
 
 ## .swcrc での使い方

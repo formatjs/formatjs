@@ -32,8 +32,7 @@ React Intl には **Node.js 16 以降**が必要です。Node.js 16 以降では
 
 ### React Native
 
-Hermes のアプリでは、ネイティブの [Hermes Intl SDK](/docs/guides/hermes-intl) をおすすめします
-（New Architecture を使用する React Native 0.76 以降向けの、そのまま置き換えられる `@formatjs/react-native-hermes-intl` と、省略可能な
+Hermes のアプリでは、ネイティブの [Hermes Intl SDK](/docs/guides/hermes-intl) をおすすめします（New Architecture を使用する React Native 0.76 以降向けの、そのまま置き換えられる `@formatjs/react-native-hermes-intl` と、省略可能な
 `@formatjs/react-native-hermes-temporal` パッケージ）。これらはエントリーポイントの先頭で、
 `react-intl` より前にインポートしてください。ネイティブコードを追加できない場合やアプリを再ビルドできない場合は、
 [TypeScript のポリフィルによるフォールバック](/docs/guides/react-native-hermes)を使用してください。
@@ -241,8 +240,8 @@ exclude: /node_modules\/(?!react-intl|intl-messageformat|@formatjs\/icu-messagef
 
 # 基本概念
 
-- フォーマッター（Date、Number、Message、Relative）
-- Provider と Injector
+- フォーマッター（日付、数値、メッセージ、相対時間）
+- プロバイダーとインジェクター
 - API とコンポーネント
 - メッセージディスクリプター
 - メッセージ構文
@@ -263,9 +262,7 @@ React Intl が提供し、その基盤となっている API のレイヤーが�
 
 # TypeScript での使い方
 
-`react-intl` は TypeScript で書かれており、TypeScript 5.4 以降が必要です。
-その型宣言では、型付きメッセージを有効にしていない場合も含め、組み込みの `NoInfer` 型を
-使用しています。
+`react-intl` は TypeScript で書かれており、TypeScript 5.4 以降が必要です。その型宣言では、型付きメッセージを有効にしていない場合も含め、組み込みの `NoInfer` 型を使用しています。
 
 TypeScript で `react-intl` を使うには、`compilerOptions` の `lib` の設定に `["esnext.intl", "es2017.intl", "es2018.intl"]` が含まれていることを確認してください。
 

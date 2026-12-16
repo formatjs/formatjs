@@ -2,13 +2,10 @@
 title: Linter (Rust)
 ---
 
-`formatjs_linter` は、[OXC](https://oxc.rs) の AST ビジターをベースにした、FormatJS と `react-intl` 向けの
-ネイティブ Rust リンターです。
-[`eslint-plugin-formatjs`](/docs/tooling/linter) の全 26 件のルールを実装しており、自動修正、インラインの
-無効化ディレクティブ、ESLint / `.oxlintrc.json` の設定との互換性をサポートしています。
+`formatjs_linter` は、[OXC](https://oxc.rs) の AST ビジターをベースにした、FormatJS と `react-intl` 向けのネイティブ Rust リンターです。
+[`eslint-plugin-formatjs`](/docs/tooling/linter) の全 26 件のルールを実装しており、自動修正、インラインの無効化ディレクティブ、ESLint / `.oxlintrc.json` の設定との互換性をサポートしています。
 
-[`formatjs lint`](/docs/tooling/cli#lint) CLI コマンドの基盤となっており、
-独自の Rust ツールや OXC ベースのリンターに直接組み込むこともできます。
+[`formatjs lint`](/docs/tooling/cli#lint) CLI コマンドの基盤となっており、独自の Rust ツールや OXC ベースのリンターに直接組み込むこともできます。
 
 ## インストール
 
@@ -17,7 +14,7 @@ title: Linter (Rust)
 ```toml
 [dependencies]
 formatjs_linter = "0.3"
-oxc_span = "0.125"
+oxc_span = "0.162"
 ```
 
 ## クイックスタート
@@ -55,8 +52,7 @@ fn main() {
 ## OXC のビジターに組み込む
 
 ツールがすでに `oxc_parser` でファイルを解析している場合は、解析済みの `Program` を
-`lint_program` に直接渡すか（または `oxc::ast_visit::Visit` を通じて `FormatJsVisitor` を組み込み）、
-二重の解析を避けてください。
+`lint_program` に直接渡すか（または `oxc::ast_visit::Visit` を通じて `FormatJsVisitor` を組み込み）、二重の解析を避けてください。
 
 ```rust
 use formatjs_linter::{FormatJsVisitor, LintConfig, lint_program};
@@ -118,8 +114,7 @@ ESLint や Oxlint からそのまま移行できるように、`formatjs/<rule>`
 
 ## ルールの同等性
 
-`ALL_RULE_NAMES` の全 26 件のルールは [`eslint-plugin-formatjs`](/docs/tooling/linter#利用可能なルール) と一致しており、
-ルール名、診断、自動修正、`recommended` / `strict` のプリセットを対象とした、両者を並べて比較する適合性テストスイートでチェックされています。
+`ALL_RULE_NAMES` の全 26 件のルールは [`eslint-plugin-formatjs`](/docs/tooling/linter#利用可能なルール) と一致しており、ルール名、診断、自動修正、`recommended` / `strict` のプリセットを対象とした、両者を並べて比較する適合性テストスイートでチェックされています。
 
 ## API ドキュメント
 

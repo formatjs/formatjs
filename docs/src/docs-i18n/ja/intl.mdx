@@ -269,8 +269,7 @@ intl.formatNumber(1000, {style: 'currency', currency: 'USD'})
 
 **`unit` を使った数値のフォーマット**
 
-現在、これは ES2020 の [NumberFormat](https://tc39.es/ecma402/#numberformat-objects) の一部です。
-ポリフィルを[こちら](/docs/polyfills/intl-numberformat)で提供しており、`@formatjs/intl` の型では
+現在、これは ES2020 の [NumberFormat](https://tc39.es/ecma402/#numberformat-objects) の一部です。ポリフィルを[こちら](/docs/polyfills/intl-numberformat)で提供しており、`@formatjs/intl` の型では
 [認可された単位](/docs/polyfills/intl-numberformat#サポートされている単位)を渡せます。
 
 ```tsx live
@@ -345,7 +344,7 @@ function formatList(
 ): string | React.ReactNode[]
 ```
 
-この関数を使うと、物事のリストを i18n に対応した安全な方法で連結できます。たとえば、ロケールが `en` の場合は次のようになります。
+この関数を使うと、リストの項目をロケールに応じた方法で連結できます。たとえば、ロケールが `en` の場合は次のようになります。
 
 ```tsx live
 intl.formatList(['Me', 'myself', 'I'], {type: 'conjunction'})
@@ -404,7 +403,7 @@ TypeScript による引数のチェックとジェネリクスのデフォルト
 
 ### メッセージ構文
 
-文字列/メッセージのフォーマットは React Intl の最も重要な機能であり、[ICU メッセージ構文](/docs/core-concepts/icu-syntax)を使用することで [ICU Message Formatting](https://unicode-org.github.io/icu/userguide/format_parse/messages) を基盤としています。このメッセージ構文を使うと、シンプルなものから複雑なものまでさまざまなメッセージを定義・翻訳し、ランタイムでフォーマットできます。
+文字列/メッセージのフォーマットは React Intl の最も重要な機能であり、[ICU メッセージ構文](/docs/core-concepts/icu-syntax)を使用し、[ICU メッセージのフォーマット](https://unicode-org.github.io/icu/userguide/format_parse/messages)を基盤としています。このメッセージ構文を使うと、シンプルなものから複雑なものまでさまざまなメッセージを定義・翻訳し、ランタイムでフォーマットできます。
 
 **シンプルなメッセージ:**
 
@@ -474,7 +473,7 @@ function formatMessage(
 ): string | React.ReactNode[]
 ```
 
-この関数は、フォーマットされたメッセージ文字列を返します。少なくとも `id` プロパティを持つ `MessageDescriptor` を受け取り、メッセージ内のプレースホルダーを埋めるのに使われる浅い `values` オブジェクトを受け付けます。
+この関数は、フォーマットされたメッセージ文字列を返します。少なくとも `id` プロパティを持つ `MessageDescriptor` を受け取り、メッセージ内のプレースホルダーを埋めるのに使われるフラットな `values` オブジェクトを受け付けます。
 
 その `id` の翻訳済みメッセージが `messages` prop を介して `<IntlProvider>` に渡されている場合はそれがフォーマットされ、そうでない場合は `defaultMessage` のフォーマットにフォールバックします。詳しくは[メッセージのフォーマットにおけるフォールバック](#メッセージのフォーマットにおけるフォールバック)を参照してください。
 
@@ -568,9 +567,7 @@ const msg = defineMessage({
 
 ## formatDuration
 
-設定されたロケールと `Intl.DurationFormat` を使って期間オブジェクトをフォーマットします。
-値は `{hours: 1, minutes: 30}` のような単位を持つオブジェクトであり、タイムスタンプや
-ミリ秒の合計値ではありません。
+設定されたロケールと `Intl.DurationFormat` を使って期間オブジェクトをフォーマットします。値は `{hours: 1, minutes: 30}` のような単位を持つオブジェクトであり、タイムスタンプやミリ秒の合計値ではありません。
 
 ```tsx
 const intl = createIntl({
@@ -585,22 +582,15 @@ intl.formatDuration({hours: 1, minutes: 30}, {format: 'clock'})
 ```
 
 `FormatDurationOptions` は、`localeMatcher` を除く `Intl.DurationFormatOptions` に加えて、
-`formats.duration` から名前付きのエントリーを選択する `format` を受け付けます。
-明示的なオプションは名前付きフォーマットよりも優先されます。フォーマッターのインスタンスは
-ロケールとオプションごとにキャッシュされ、`createIntlCache()` を共有する intl インスタンス間でも共有されます。
+`formats.duration` から名前付きのエントリーを選択する `format` を受け付けます。明示的なオプションは名前付きフォーマットよりも優先されます。フォーマッターのインスタンスはロケールとオプションごとにキャッシュされ、`createIntlCache()` を共有する intl インスタンス間でも共有されます。
 
 この API には、ネイティブの `Intl.DurationFormat` のサポートか
-[`@formatjs/intl-durationformat` ポリフィル](/docs/polyfills/intl-durationformat)が必要です。
-ポリフィルは自動では読み込まれません。他のフォーマット API にはこのポリフィルは必要ありません。
-フォーマットに失敗した場合は、`onError` がエラーを受け取り、結果は空文字列になります。
+[`@formatjs/intl-durationformat` ポリフィル](/docs/polyfills/intl-durationformat)が必要です。ポリフィルは自動では読み込まれません。他のフォーマット API にはこのポリフィルは必要ありません。フォーマットに失敗した場合は、`onError` がエラーを受け取り、結果は空文字列になります。
 
 ## formatDurationToParts
 
 `formatDuration` と同じ期間とオプションを受け取り、カスタムレンダリング用に
-`Intl.DurationFormat.prototype.formatToParts()` の出力を返します。
-数値の各パートには期間の単位が含まれ、リテラルのパートはローカライズされた
-区切り文字を保持します。フォーマットに失敗した場合は、`onError` がエラーを受け取り、結果は
-空の配列になります。
+`Intl.DurationFormat.prototype.formatToParts()` の出力を返します。数値の各パートには期間の単位が含まれ、リテラルのパートはローカライズされた区切り文字を保持します。フォーマットに失敗した場合は、`onError` がエラーを受け取り、結果は空の配列になります。
 
 ```tsx
 intl.formatDurationToParts({minutes: 3, seconds: 42}, {style: 'long'})
@@ -608,21 +598,16 @@ intl.formatDurationToParts({minutes: 3, seconds: 42}, {style: 'long'})
 
 ## TypeScript の要件
 
-TypeScript 5.4 以降が必要です。フォーマッターの宣言では `NoInfer` を使用して、
-型付きメッセージのコントラクトが渡された値に左右されないようにしています。既存の
+TypeScript 5.4 以降が必要です。フォーマッターの宣言では `NoInfer` を使用して、型付きメッセージのコントラクトが渡された値に左右されないようにしています。既存の
 JavaScript での使い方は変わりません。
 
 ## 型付きメッセージ引数
 
 `formatMessage<Values, RichOutput>` とそのエイリアスである `$t<Values, RichOutput>` は、
 1 番目に ICU の引数コントラクトを、2 番目に省略可能なリッチ出力の型を受け取ります。
-`RichOutput` のデフォルトは `createIntl<T>()` に指定した型（デフォルトでは `string`）です。
-明示的に出力の型を指定する場合は、その型に適合している必要があります。
+`RichOutput` のデフォルトは `createIntl<T>()` に指定した型（デフォルトでは `string`）です。明示的に出力の型を指定する場合は、その型に適合している必要があります。
 
-ジェネリクスを指定しない場合、プレーンなディスクリプターは緩い API のままです。TypeScript は
-ディスクリプターとサポートされている値の型をチェックしますが、ICU 文字列から必須のプレースホルダーの
-名前やその型を推論することはありません。値が不足している場合は、引き続きランタイムで失敗する可能性があります。
-型付きのヘルパーで作成したディスクリプターはコントラクトを保持しているため、呼び出し側でジェネリクスを指定する必要はありません。
+ジェネリクスを指定しない場合、プレーンなディスクリプターは緩い API のままです。TypeScript はディスクリプターとサポートされている値の型をチェックしますが、ICU 文字列から必須のプレースホルダーの名前やその型を推論することはありません。値が不足している場合は、引き続きランタイムで失敗する可能性があります。型付きのヘルパーで作成したディスクリプターはコントラクトを保持しているため、呼び出し側でジェネリクスを指定する必要はありません。
 
 ```ts
 import {defineMessage} from '@formatjs/intl'
@@ -646,13 +631,8 @@ intl.$t(count, {count: 2})
 intl.$t(count) // TypeScript error: missing count
 ```
 
-`defineMessages<Contracts>(catalog, {typed: true})` も、メッセージのマップに対して同じように機能します。
-ジェネリクスを指定しない場合、ヘルパーは空の ICU コントラクトを保持し、フォーマットする箇所で
-余分な値を拒否します。`TypedMessageDescriptor` のデフォルトも空の
-コントラクトです。引数を持つメッセージの場合は、コントラクトを指定するか、
-`formatjs/enforce-message-types` と `generateTypes: true` を使って生成してください。
-手書きのコントラクトがメッセージと一致しているかどうかを、TypeScript は検証しません。
-これらの型はランタイムでのフォーマットを変更しません。
+`defineMessages<Contracts>(catalog, {typed: true})` も、メッセージのマップに対して同じように機能します。ジェネリクスを指定しない場合、ヘルパーは空の ICU コントラクトを保持し、フォーマットする箇所で余分な値を拒否します。`TypedMessageDescriptor` のデフォルトも空のコントラクトです。引数を持つメッセージの場合は、コントラクトを指定するか、
+`formatjs/enforce-message-types` と `generateTypes: true` を使って生成してください。手書きのコントラクトがメッセージと一致しているかどうかを、TypeScript は検証しません。これらの型はランタイムでのフォーマットを変更しません。
 
 以前のリッチ出力のジェネリクスの位置から移行する場合は、`Values` を
 1 番目に指定し、出力の型を 2 番目のジェネリクスに移動してください。
@@ -674,8 +654,7 @@ declare global {
 }
 ```
 
-これにより、テキストのみを返す `intl.formatMessage`、`intl.$t`、`TextMessageFormatter` の呼び出しは、
-フォーマットされていないテキストを拒否する文字列型である `FormattedText` を返すようになります。
+これにより、テキストのみを返す `intl.formatMessage`、`intl.$t`、`TextMessageFormatter` の呼び出しは、フォーマットされていないテキストを拒否する文字列型である `FormattedText` を返すようになります。
 
 ```ts
 import {createIntl, type FormattedText} from '@formatjs/intl'
@@ -690,10 +669,6 @@ pageTitle('Home') // TypeScript error: plain strings lack the brand.
 ```
 
 すべてのフレームワーク統合は、同じ `FormattedText` 型をエクスポートしています。この型は
-`string` が期待される場所でも引き続き使えますが、文字列操作を行うと通常はブランドが失われます。
-フォールバックのテキストもこの型に該当するため、この型は翻訳済みであることや安全性を保証するものではありません。
+`string` が期待される場所でも引き続き使えますが、文字列操作を行うと通常はブランドが失われます。フォールバックのテキストもこの型に該当するため、この型は翻訳済みであることや安全性を保証するものではありません。
 
-この設定は再利用可能なライブラリではなく、アプリで有効にしてください。TypeScript のプログラム全体に
-影響するためです。ランタイムの動作、リッチテキスト、他のフォーマッター、`IntlMessageFormat.format()`、
-およびスタンドアロンのコアの `formatMessage` 関数は変わりません。オプトインしない場合、
-テキストの出力は `string` のままです。`MessageTextOutput` は選択されたモードを反映します。
+この設定は再利用可能なライブラリではなく、アプリで有効にしてください。TypeScript のプログラム全体に影響するためです。ランタイムの動作、リッチテキスト、他のフォーマッター、`IntlMessageFormat.format()`、およびスタンドアロンのコアの `formatMessage` 関数は変わりません。オプトインしない場合、テキストの出力は `string` のままです。`MessageTextOutput` は選択されたモードを反映します。

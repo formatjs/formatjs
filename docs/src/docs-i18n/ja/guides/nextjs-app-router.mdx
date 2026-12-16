@@ -149,7 +149,7 @@ export const config = {
 
 ## IntlProvider を使ったレイアウト（クライアント境界）
 
-`IntlProvider` はクライアントコンポーネントなので、薄いクライアント境界でラップします。
+`IntlProvider` は Client Component なので、必要最小限のクライアント境界でラップします。
 
 **app/[locale]/providers.tsx**
 
@@ -277,7 +277,7 @@ export default async function Home({
 
 メインの `react-intl` エントリーポイントは React のフックとコンテキストプロバイダーをエクスポートするため、`'use client'` が指定されています。これを Server Component でインポートすると、コンポーネントツリー全体が強制的にクライアント境界になってしまいます。
 
-`react-intl/server` は React 以外の部分（`createIntl`、`createIntlCache`、`defineMessage`、`defineMessages`）のみを再エクスポートするため、クライアントバンドルを引き起こすことなく Server Components で安全に使用できます。
+`react-intl/server` は React 以外の部分（`createIntl`、`createIntlCache`、`defineMessage`、`defineMessages`）のみを再エクスポートするため、クライアント用のバンドルを生成せずに Server Components で安全に使用できます。
 
 ## パフォーマンスのヒント
 

@@ -1,6 +1,6 @@
 ## API の破壊的変更
 
-- リッチテキストのフォーマット用コールバック関数は、可変長引数ではなくなりました。
+- リッチテキストのフォーマット用コールバック関数は、可変長引数を取らなくなりました。
 
 変更前:
 
@@ -18,7 +18,7 @@ new IntlMessageFormat('a<b>strong</b>').format({
 })
 ```
 
-- `FormattedMessage` の render prop は、可変長引数ではなくなりました。
+- `FormattedMessage` の render prop は、可変長引数を取らなくなりました。
 
 変更前:
 

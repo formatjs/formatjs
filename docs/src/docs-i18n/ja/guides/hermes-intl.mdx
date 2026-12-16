@@ -22,8 +22,8 @@ Gradle と CocoaPods が、使用中のプラットフォームに対応する�
 
 ## 含まれる API
 
-`getCanonicalLocales`, `supportedValuesOf`, `Locale`, `PluralRules`,
-`ListFormat`, `DisplayNames`, `Segmenter`, `Collator`, `NumberFormat`,
+`getCanonicalLocales`、`supportedValuesOf`、`Locale`、`PluralRules`、
+`ListFormat`、`DisplayNames`、`Segmenter`、`Collator`、`NumberFormat`、
 `RelativeTimeFormat`、`DateTimeFormat`、`DurationFormat`。
 
 ```js
@@ -65,14 +65,14 @@ formatjs::installTemporal(runtime, {
 
 React Native 以外に Hermes を組み込む場合や、ネイティブコードと手動で連携する場合は、[SDK のリリース](https://github.com/formatjs/formatjs/releases?q=formatjs-hermes-intl)（`formatjs-hermes-intl_v<version>`）からビルド済みアーカイブをダウンロードしてください。
 
-| アーカイブ                                        | ターゲット                                                 | ロケール                      |
-| ------------------------------------------------- | ---------------------------------------------------------- | ----------------------------- |
-| `formatjs-hermes-intl-desktop.tar.gz`             | Linux x86_64 GNU, macOS arm64/x86_64                       | Chromium UI (351、デフォルト) |
-| `formatjs-hermes-intl-android.tar.gz`             | Android arm64-v8a, armeabi-v7a, x86, x86_64                | Chromium UI (351、デフォルト) |
-| `formatjs-hermes-intl-apple.tar.gz`               | iOS arm64, シミュレーター arm64/x86_64, macOS arm64/x86_64 | Chromium UI (351、デフォルト) |
-| `formatjs-hermes-intl-desktop-all-locales.tar.gz` | Linux x86_64 GNU, macOS arm64/x86_64                       | CLDR 全体（657）              |
-| `formatjs-hermes-intl-android-all-locales.tar.gz` | Android arm64-v8a, armeabi-v7a, x86, x86_64                | CLDR 全体（657）              |
-| `formatjs-hermes-intl-apple-all-locales.tar.gz`   | iOS arm64, シミュレーター arm64/x86_64, macOS arm64/x86_64 | CLDR 全体（657）              |
+| アーカイブ                                        | ターゲット                                                 | ロケール                       |
+| ------------------------------------------------- | ---------------------------------------------------------- | ------------------------------ |
+| `formatjs-hermes-intl-desktop.tar.gz`             | Linux x86_64 GNU, macOS arm64/x86_64                       | Chromium UI（351、デフォルト） |
+| `formatjs-hermes-intl-android.tar.gz`             | Android arm64-v8a, armeabi-v7a, x86, x86_64                | Chromium UI（351、デフォルト） |
+| `formatjs-hermes-intl-apple.tar.gz`               | iOS arm64, シミュレーター arm64/x86_64, macOS arm64/x86_64 | Chromium UI（351、デフォルト） |
+| `formatjs-hermes-intl-desktop-all-locales.tar.gz` | Linux x86_64 GNU, macOS arm64/x86_64                       | CLDR 全体（657）               |
+| `formatjs-hermes-intl-android-all-locales.tar.gz` | Android arm64-v8a, armeabi-v7a, x86, x86_64                | CLDR 全体（657）               |
+| `formatjs-hermes-intl-apple-all-locales.tar.gz`   | iOS arm64, シミュレーター arm64/x86_64, macOS arm64/x86_64 | CLDR 全体（657）               |
 
 Windows SDK は含まれていません。アーカイブを展開し、その絶対パスを `FORMATJS_HERMES_SDK` としてエクスポートします。次に、ランタイムの JSI ヘッダーをすでに使っている既存の CMake ターゲットにリンクします（CMake 3.17 以降、例外を有効にした C++17、iOS 15.1 以降）。
 

@@ -48,7 +48,7 @@ pnpm add -D @formatjs/unplugin
 
 このプラグインは、`defineMessages()`、`defineMessage()`、`intl.formatMessage`、`$t`、`$formatMessage`、`<FormattedMessage>` のメッセージディスクリプターを処理します。
 
-呼び出しは、レシーバーにかかわらず関数名またはメソッド名で照合します。名前空間付きの宣言や設定済みの `additionalFunctionNames` も対象です。インラインのディスクリプター、`as` のマップ、個々のエントリーを囲む括弧や TypeScript のラッパー（`satisfies`、`defineMessages`、非 null アサーション、山括弧による型アサーション）は、入れ子で組み合わせた場合も透過的に扱われます。変換後もこれらのラッパーは保持されます。
+呼び出しは、レシーバーにかかわらず関数名またはメソッド名で照合します。名前空間付きの宣言や設定済みの `additionalFunctionNames` も対象です。インラインのディスクリプター、`defineMessages` のマップ、個々のエントリーを囲む括弧や TypeScript のラッパー（`as`、`satisfies`、非 null アサーション、山括弧による型アサーション）は、入れ子で組み合わせた場合も透過的に扱われます。変換後もこれらのラッパーは保持されます。
 
 ### Vite
 
