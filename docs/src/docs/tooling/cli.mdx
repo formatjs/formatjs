@@ -323,7 +323,7 @@ The file containing list of file paths to extract. This is useful to bypass bash
 
 ### `--out-file [path]`
 
-The target file path where the plugin will output an aggregated `.json` file of allthe translations from the `files` supplied. This flag will ignore `--messages-dir`
+The target file path where the plugin will output an aggregated `.json` file of all the translations from the `files` supplied. This flag will ignore `--messages-dir`
 
 ### `--id-interpolation-pattern [pattern]`
 
@@ -442,9 +442,6 @@ Whether to preserve whitespace and newlines in output. We typically remove conse
 
 Whether to hoist selectors & flatten sentences as much as possible. E.g:
 
-Plural `#` scope and offsets are preserved. Some selectors stay nested when
-hoisting them would change the number printed by `#`.
-
 ```
 I have {count, plural, one{a dog} other{many dogs}}
 ```
@@ -454,6 +451,9 @@ becomes
 ```
 {count, plural, one{I have a dog} other{I have many dogs}}
 ```
+
+Plural `#` scope and offsets are preserved. Some selectors stay nested when
+hoisting them would change the number printed by `#`.
 
 The goal is to provide as many full sentences as possible since fragmented
 sentences are not translator-friendly.
@@ -503,7 +503,7 @@ Whether to check for structural equality of messages between source and target l
 
 ### `--message-syntax <syntax>`
 
-Select `icu` (default), `java-printf`, or `apple-printf` for
+Select `icu` (default), `java-printf`, `apple-printf`, or `android` for
 `--structural-equality`. Both npm CLI and Rust binary share the Rust printf
 validators.
 

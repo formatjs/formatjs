@@ -136,7 +136,8 @@ When using React Intl in Node.js, you need **Node.js 16 or later**, which includ
 All types should be available from top level `index` file without importing from specific subfiles. For example:
 
 ```ts
-
+import {IntlShape} from 'react-intl' // Correct
+import {IntlShape} from 'react-intl/lib/types' // Incorrect
 ```
 
 If we're missing any interface top level support, please let us know and/or submitting a PR is greatly appreciated :)
@@ -183,7 +184,7 @@ When we introduced `FormattedRelative`, the spec for [`Intl.RelativeTimeFormat`]
 <FormattedRelativeTime value={2} unit="second" style="narrow" />
 ```
 
-5. `updateInterval` becomes `updateIntervalInSeconds` and will only take the time delta in seconds. Update behavior remains the same, e.g:
+4. `updateInterval` becomes `updateIntervalInSeconds` and will only take the time delta in seconds. Update behavior remains the same, e.g:
 
 ```tsx
 <FormattedRelativeTime
@@ -200,11 +201,11 @@ When we introduced `FormattedRelative`, the spec for [`Intl.RelativeTimeFormat`]
 // 60 seconds later: `1m ago`
 ```
 
-6. `initialNow` has been removed.
+5. `initialNow` has been removed.
 
 Similarly, the functional counterpart of this component which is `formatRelative` has been renamed to `formatRelativeTime` and its parameters have been changed to reflect this component's props accordingly.
 
-7. Implementing `FormattedRelative` behavior
+6. Implementing `FormattedRelative` behavior
 
 You can use `@formatjs/intl-utils` to get close to the previous behavior like this:
 

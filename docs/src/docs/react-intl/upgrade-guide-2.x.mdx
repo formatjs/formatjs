@@ -16,7 +16,7 @@ This assumes a locale data `<script>` is added based on the request; e.g., for F
 <script src="react-intl/locale-data/fr.js"></script>
 ```
 
-**Using `<script src="react-intl/dist/react-intl.js>`**
+**Using `<script src="react-intl/dist/react-intl.js">`**
 
 ```tsx
 if ('ReactIntl' in window && 'ReactIntlLocaleData' in window) {
@@ -64,7 +64,7 @@ ReactDOM.render(
 
 ### Update to `injectIntl()`
 
-The `IntlMixin` also provided the imperative API for custom components to use the `format*()` methods; e.g., `formatDate()` to get formatted strings for using in places like `title` and `aria` attribute. Remove the `IntlMixin` and instead use the [`injectIntl()`](/docs/react-intl/api#injectintl) Hight Order Component (HOC) factory function to inject the imperative API via `props`.
+The `IntlMixin` also provided the imperative API for custom components to use the `format*()` methods; e.g., `formatDate()` to get formatted strings for using in places like `title` and `aria` attribute. Remove the `IntlMixin` and instead use the [`injectIntl()`](/docs/react-intl/api#injectintl) Higher-Order Component (HOC) factory function to inject the imperative API via `props`.
 
 Here's an example of a custom `<RelativeTime>` stateless component which uses `injectIntl()` and the imperative [`formatDate()`](/docs/react-intl/api#formatdate) API:
 
@@ -211,7 +211,7 @@ Minor changes have been made to how the "now" reference time is specified when f
 
 ### Rename `FormattedRelative`'s `now` Prop to `initialNow`
 
-A new feature has been added to [`<FormattedRelative>`](/docs/react-intl/components#formattedrelative) instances in React Intl v2, they now "tick" and stay up to date. Since time moves forward, it was confusing to have a prop named `now`, so it has been renamed to `initialNow`. Any `<FormattedRelative>` instances that use `now` should update to prop name to `initialNow`:
+A new feature has been added to [`<FormattedRelative>`](/docs/react-intl/components#formattedrelativetime) instances in React Intl v2, they now "tick" and stay up to date. Since time moves forward, it was confusing to have a prop named `now`, so it has been renamed to `initialNow`. Any `<FormattedRelative>` instances that use `now` should update to prop name to `initialNow`:
 
 **1.0:**
 
@@ -226,7 +226,7 @@ A new feature has been added to [`<FormattedRelative>`](/docs/react-intl/compone
 ```
 
 <Admonition type="info">
-The [`<IntlProvider>`](/docs/react-intl/components#intlprovider) component also has a `initialNow` prop which can be assigned a value to stabilize the "now" reference time for _all_ [`<FormattedRelative>`](/docs/react-intl/components#formattedrelative) instances. This is useful for universal/isomorphic apps to proper React checksums between the server and client initial render.
+The [`<IntlProvider>`](/docs/react-intl/components#intlprovider) component also has a `initialNow` prop which can be assigned a value to stabilize the "now" reference time for _all_ [`<FormattedRelative>`](/docs/react-intl/components#formattedrelativetime) instances. This is useful for universal/isomorphic apps to proper React checksums between the server and client initial render.
 </Admonition>
 
 ### Merge `formatRelative()`'s Second and Third Arguments
@@ -250,6 +250,6 @@ let relative = this.props.intl.formatRelative(date, {
 
 <Admonition type="info">
   In React Intl v2, the
-  [`formatRelative()`](/docs/react-intl/api#formatrelative) function is injected
-  via [`injectIntl()`](/docs/react-intl/api#injectintl).
+  [`formatRelative()`](/docs/react-intl/api#formatrelativetime) function is
+  injected via [`injectIntl()`](/docs/react-intl/api#injectintl).
 </Admonition>

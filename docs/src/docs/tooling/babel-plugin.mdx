@@ -101,7 +101,7 @@ A function with the signature `(id: string, defaultMessage: string, description:
 
 ### **`idInterpolationPattern`**
 
-If certain message descriptors don't have id, this `pattern` will be used to automaticallygenerate IDs for them. Default to `[sha512:contenthash:base64:6]`. See [nodejs crypto createHash](https://nodejs.org/api/crypto.html#crypto_crypto_createhash_algorithm_options) for hash algorithms & [nodejs buffer docs](https://nodejs.org/api/buffer.html#buffer_buffers_and_character_encodings) for digest encodings.
+If certain message descriptors don't have id, this `pattern` will be used to automatically generate IDs for them. Default to `[sha512:contenthash:base64:6]`. See [nodejs crypto createHash](https://nodejs.org/api/crypto.html#crypto_crypto_createhash_algorithm_options) for hash algorithms & [nodejs buffer docs](https://nodejs.org/api/buffer.html#buffer_buffers_and_character_encodings) for digest encodings.
 
 Use `[content]` to insert the unhashed content instead of a hash: the default message, followed by `#` and the description when one is present. For example, `"idInterpolationPattern": "[content]"` uses each default message as its own ID.
 
@@ -223,9 +223,6 @@ extraction. Skipped descriptors are left unchanged.
 
 Whether to hoist selectors & flatten sentences as much as possible. For example:
 
-Plural `#` scope and offsets are preserved. Some selectors stay nested when
-hoisting them would change the number printed by `#`.
-
 ```
 I have {count, plural, one{a dog} other{many dogs}}
 ```
@@ -235,5 +232,8 @@ becomes
 ```
 {count, plural, one{I have a dog} other{I have many dogs}}
 ```
+
+Plural `#` scope and offsets are preserved. Some selectors stay nested when
+hoisting them would change the number printed by `#`.
 
 The goal is to provide as many full sentences as possible since fragmented sentences are not translator-friendly. This transformation is applied before ID generation when using `overrideIdFn` or `idInterpolationPattern`, ensuring the ID is based on the flattened message format.
