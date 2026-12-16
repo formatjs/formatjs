@@ -174,7 +174,7 @@ export function TranslatableButton({
 
 ## 패턴: formatMessage용 함수 래퍼
 
-`formatMessage`에 대한 함수 래퍼를 만들 수도 있습니다. 래퍼는 `intl.formatMessage`와 같은 시그니처를 받아야 한다는 점에 유의하세요.
+`formatMessage`에 대한 함수 래퍼를 만들 수도 있습니다. 래퍼의 호출 시그니처는 `intl.formatMessage`와 같아야 합니다.
 
 ```tsx
 // utils/i18n.ts
@@ -554,7 +554,7 @@ export function MyForm() {
 ### 타입 오류
 
 1. `react-intl`에서 `MessageDescriptor` 타입을 import합니다.
-2. 컴포넌트 prop이 `MessageDescriptor`를 확장하거나 일치하는지 확인합니다.
+2. 컴포넌트의 prop 타입이 `MessageDescriptor`를 확장하거나 이와 일치하는지 확인합니다.
 3. TypeScript strict 모드를 사용해 불일치를 조기에 발견합니다.
 
 ## 관련 이슈

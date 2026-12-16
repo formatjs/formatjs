@@ -275,7 +275,7 @@ bazel build //:all_messages \
 
 ## React 통합
 
-컴파일한 메시지를 `react-intl`와 함께 사용합니다.
+컴파일한 메시지를 `react-intl`과 함께 사용합니다.
 
 ```tsx
 import {createIntl, createIntlCache, RawIntlProvider} from 'react-intl'
@@ -406,7 +406,7 @@ my_aspect = aspect(
 rules_formatjs는 플랫폼에 맞춰 자동으로 다운로드되는 네이티브 Rust CLI 툴체인을 사용합니다. 툴체인이 지원하는 플랫폼은 다음과 같습니다.
 
 - macOS(Apple Silicon 및 Intel)
-- Linux (x86_64)
+- Linux(x86_64)
 
 MODULE.bazel에 종속 항목을 추가하면 툴체인이 자동으로 등록됩니다. Bazel은 GitHub 릴리스에서 바이너리를 가져와 캐시합니다.
 

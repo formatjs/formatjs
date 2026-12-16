@@ -339,10 +339,10 @@ props: RelativeTimeFormatOptions &
 <Admonition type="info" title="최대 갱신 간격">
   `updateIntervalInSeconds`로 컴포넌트가 다시 렌더링되는 최대 간격을 조정할 수
   있습니다. 거짓으로 평가되는 값을 지정하면 자동 갱신이 꺼집니다. 컴포넌트는
-  다음 _표시 값이 바뀌는 시점_ 을 자동으로 계산해 갱신을 예약합니다.
+  다음 *표시 값이 바뀌는 시점*을 자동으로 계산해 갱신을 예약합니다.
 </Admonition>
 
-_표시 값이 바뀌는 시점_ 은 해당 `unit`을 기준으로 `value`가 다음 정수에 도달하는 시점입니다. 예를 들면 다음과 같습니다.
+*표시 값이 바뀌는 시점*은 해당 `unit`을 기준으로 `value`가 다음 정수에 도달하는 시점입니다. 예를 들면 다음과 같습니다.
 
 ```tsx live
 <FormattedRelativeTime value={-59} updateIntervalInSeconds={1} />

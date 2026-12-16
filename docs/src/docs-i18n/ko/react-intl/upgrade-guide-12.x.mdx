@@ -62,8 +62,8 @@ intl.$t<{name: MessageValue}, React.ReactNode>(descriptor, values)
 
 ### 헬퍼 반환값의 읽기 전용 전환
 
-기존 값을 수정하지 말고 새 설명자나 카탈로그를 만드세요.
-`defineMessage`와 `defineMessages`의 반환값에 적용되는 이 제약은 TypeScript에만 해당하며,
+`defineMessage` 또는 `defineMessages`의 반환값을 수정하지 말고 새 설명자나 카탈로그를 만드세요.
+이 제약은 TypeScript에만 해당하며,
 런타임에 객체가 동결되지는 않습니다.
 
 인수 타입을 명시하면서 리터럴 ID나 사용자 지정 메타데이터도 유지하려면
@@ -71,8 +71,8 @@ intl.$t<{name: MessageValue}, React.ReactNode>(descriptor, values)
 `defineMessages<Contracts, typeof catalog>(catalog)`를 사용하세요. TypeScript는
 첫 번째 제네릭을 지정하면 두 번째 제네릭을 추론할 수 없습니다.
 
-기존 `defineMessages<Key, Descriptor>` 인스턴스화 표현식에는
-다음과 같이 세 번째 제네릭이 필요합니다. `defineMessages<Key, Descriptor, Record<Key, Descriptor>>`.
+기존 `defineMessages<Key, Descriptor>` 인스턴스화 표현식에는 세 번째 제네릭을 추가해
+`defineMessages<Key, Descriptor, Record<Key, Descriptor>>`와 같이 작성해야 합니다.
 
 ### 타입이 지정된 FormattedMessage의 값 검사
 

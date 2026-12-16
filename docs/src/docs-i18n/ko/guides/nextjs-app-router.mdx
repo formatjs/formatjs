@@ -1,11 +1,11 @@
-이 가이드는 Next.js App Router 및 React Server Components(RSC)와 함께 `react-intl`을 사용하는 방법을 다룹니다. 핵심 과제는 `react-intl`의 기본 진입점이 `'use client'`로 표시되어 있어, Server Component에서는 다른 import 경로를 사용해야 한다는 점입니다.
+이 가이드는 Next.js App Router 및 React Server Components(RSC)와 함께 `react-intl`을 사용하는 방법을 다룹니다. 핵심 과제는 `react-intl`의 기본 진입점이 `'use client'`로 표시되어 있어, 서버 컴포넌트에서는 다른 import 경로를 사용해야 한다는 점입니다.
 
 ## 아키텍처 개요
 
-| 계층             | Import              | 용도                                                  |
-| ---------------- | ------------------- | ----------------------------------------------------- |
-| Client Component | `react-intl`        | `<IntlProvider>`, `<FormattedMessage>`, `useIntl()`   |
-| Server Component | `react-intl/server` | `createIntl()`, `defineMessage()`, `defineMessages()` |
+| 계층                | 가져올 모듈         | 용도                                                  |
+| ------------------- | ------------------- | ----------------------------------------------------- |
+| 클라이언트 컴포넌트 | `react-intl`        | `<IntlProvider>`, `<FormattedMessage>`, `useIntl()`   |
+| 서버 컴포넌트       | `react-intl/server` | `createIntl()`, `defineMessage()`, `defineMessages()` |
 
 ## 프로젝트 설정
 
@@ -149,7 +149,7 @@ export const config = {
 
 ## IntlProvider를 포함한 레이아웃(클라이언트 경계)
 
-`IntlProvider`는 클라이언트 컴포넌트이므로 얇은 클라이언트 경계로 감쌉니다.
+`IntlProvider`는 클라이언트 컴포넌트이므로 간단한 래퍼로 감싸 클라이언트 경계를 만듭니다.
 
 **app/[locale]/providers.tsx**
 
@@ -203,9 +203,9 @@ export default async function LocaleLayout({
 }
 ```
 
-## Client Component
+## 클라이언트 컴포넌트
 
-Client Component에서는 `useIntl()` 또는 `<FormattedMessage>`를 통해 평소처럼 `react-intl`을 사용합니다.
+클라이언트 컴포넌트에서는 `useIntl()` 또는 `<FormattedMessage>`를 통해 평소처럼 `react-intl`을 사용합니다.
 
 **app/[locale]/client-example.tsx**
 
@@ -229,9 +229,9 @@ export default function ClientExample() {
 }
 ```
 
-## Server Component
+## 서버 컴포넌트
 
-Server Component는 React 컨텍스트를 사용할 수 없으므로 `IntlProvider`에 접근할 수 없습니다. 대신 `react-intl/server`의 `createIntl`을 사용합니다.
+서버 컴포넌트는 React 컨텍스트를 사용할 수 없으므로 `IntlProvider`에 접근할 수 없습니다. 대신 `react-intl/server`의 `createIntl`을 사용합니다.
 
 **app/[locale]/page.tsx**
 
@@ -274,13 +274,13 @@ export default async function Home({
 
 ## 진입점이 두 개인 이유
 
-기본 `react-intl` 진입점은 React 훅과 컨텍스트 프로바이더를 export하기 때문에 `'use client'`로 표시되어 있습니다. 이를 Server Component에서 import하면 컴포넌트 트리 전체가 클라이언트 경계가 되어 버립니다.
+기본 `react-intl` 진입점은 React 훅과 컨텍스트 프로바이더를 export하기 때문에 `'use client'`로 표시되어 있습니다. 이를 서버 컴포넌트에서 import하면 컴포넌트 트리 전체가 클라이언트 경계가 되어 버립니다.
 
-`react-intl/server`는 React와 무관한 부분(`createIntl`, `createIntlCache`, `defineMessage`, `defineMessages`)만 다시 export하므로, 클라이언트 번들링을 유발하지 않고 Server Component에서 안전하게 사용할 수 있습니다.
+`react-intl/server`는 React와 무관한 부분(`createIntl`, `createIntlCache`, `defineMessage`, `defineMessages`)만 다시 export하므로, 클라이언트 번들링을 유발하지 않고 서버 컴포넌트에서 안전하게 사용할 수 있습니다.
 
 ## 성능 팁
 
 - `babel-plugin-formatjs` 대신 `ast: true`와 함께 [SWC 플러그인](/docs/tooling/swc-plugin)을 사용하세요. 더 빠르고 Next.js에서 네이티브로 지원됩니다.
 - 메시지를 사전 컴파일하고 no-parser 빌드를 별칭으로 지정하면 번들 크기가 약 40% 줄어듭니다. [성능 튜닝 가이드](/docs/guides/performance)를 참고하세요.
 - 동적 `import()`로 로케일별 메시지를 로드하여 각 페이지 번들에 활성 로케일의 메시지만 포함되도록 하세요.
-- `createIntlCache()`를 사용해 Server Component의 여러 `createIntl` 호출 간에 Intl 포맷 캐시를 공유하세요.
+- `createIntlCache()`를 사용해 서버 컴포넌트의 여러 `createIntl` 호출 간에 Intl 포맷 캐시를 공유하세요.

@@ -3,8 +3,8 @@ ESNext [`Intl.NumberFormat`][numberformat] 및 [`Number.prototype.toLocaleString
 [numberformat]: https://tc39.es/ecma402/#numberformat-objects
 [tolocalestring]: https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Number/toLocaleString
 
-[![npm Version](https://img.shields.io/npm/v/@formatjs/intl-numberformat.svg?style=flat-square)](https://www.npmjs.org/package/@formatjs/intl-numberformat)
-![size](https://badgen.net/bundlephobia/minzip/@formatjs/intl-numberformat)
+[![npm 버전](https://img.shields.io/npm/v/@formatjs/intl-numberformat.svg?style=flat-square)](https://www.npmjs.org/package/@formatjs/intl-numberformat)
+![번들 크기](https://badgen.net/bundlephobia/minzip/@formatjs/intl-numberformat)
 
 ## ECMA-402 사양 준수
 
@@ -21,9 +21,9 @@ ESNext [`Intl.NumberFormat`][numberformat] 및 [`Number.prototype.toLocaleString
 #### 핵심 메서드
 
 - **`format(number)`** - 단일 숫자를 포맷합니다.
-- **`formatToParts(number)`** - 숫자를 포맷하고 부분 배열을 반환합니다.
+- **`formatToParts(number)`** - 숫자를 포맷하고 각 부분을 담은 배열을 반환합니다.
 - **`formatRange(start, end)`** - 숫자 범위를 포맷합니다([NumberFormat v3](https://github.com/tc39/proposal-intl-numberformat-v3)).
-- **`formatRangeToParts(start, end)`** - 숫자 범위를 포맷하고 출처 정보가 포함된 부분 배열을 반환합니다.
+- **`formatRangeToParts(start, end)`** - 숫자 범위를 포맷하고 각 부분과 그 출처 정보를 담은 배열을 반환합니다.
 - **`resolvedOptions()`** - 확인된 포맷팅 옵션을 반환합니다.
 
 #### 레거시 생성자 호출
@@ -35,8 +35,8 @@ ESNext [`Intl.NumberFormat`][numberformat] 및 [`Number.prototype.toLocaleString
 포매터가 필요하므로 이러한 래퍼에서는 오류를 발생시킵니다. 레거시 초기화를 반복하면 오류가 발생합니다.
 이미 초기화된 포매터를 호출하면 원래 옵션이 유지됩니다.
 
-설치된 Number 및 BigInt 로케일 메서드는 원시 값과 같은 타입의 래퍼 객체
-값을 받습니다. 유효하지 않은 수신자는 옵션을 읽기 전에 오류를 발생시킵니다.
+설치된 Number 및 BigInt 로케일 메서드는 각각 해당 타입의 원시 값과
+이를 감싼 래퍼 객체를 받습니다. 유효하지 않은 수신자는 옵션을 읽기 전에 오류를 발생시킵니다.
 
 #### 포맷팅 스타일
 
@@ -116,10 +116,10 @@ new Intl.NumberFormat('en', {trailingZeroDisplay: 'stripToMinimum'}).format(
 - **`'standard'`** - 일반 표기법(기본값)
 - **`'scientific'`** - 과학적 표기법(예: "1.234E3")
 - **`'engineering'`** - 공학적 표기법(예: "1.234E3")
-- **`'compact'`** - 축약 표기법(예: "1.2K", "1.2M")
+- **`'compact'`** - 축약 표기(예: "1.2K", "1.2M")
   - `compactDisplay`: `'short'` 또는 `'long'`
 
-축약 표기법은 백분율 기호와 통화/회계 포맷팅을 유지합니다.
+축약 표기는 백분율 기호와 통화/회계 포맷팅을 유지합니다.
 `useGrouping`도 계속 적용됩니다. 백분율 부분은 `percentSign`으로 유지됩니다. 일부 네이티브 ICU 레이아웃은
 ECMA-402의 현재 모델과 다릅니다. [사양 PR #1117](https://github.com/tc39/ecma402/pull/1117)을 참고하세요.
 
@@ -371,6 +371,7 @@ type Unit =
   | 'megabit'
   | 'megabyte'
   | 'meter'
+  | 'microsecond'
   | 'mile'
   | 'mile-scandinavian'
   | 'millimeter'
@@ -378,6 +379,7 @@ type Unit =
   | 'millisecond'
   | 'minute'
   | 'month'
+  | 'nanosecond'
   | 'ounce'
   | 'percent'
   | 'petabyte'
@@ -413,8 +415,8 @@ new Intl.NumberFormat('en', options).format(1.234) // '1.23'
 
 ## 적합성 테스트
 
-저장소의 `:test262` 타깃은 업스트림 테스트를 실행하고 명시적인
-알려진 실패 베이스라인을 검사합니다. 베이스라인 검사가 통과했다고 해서 모든 테스트가 통과했다는 의미는 아닙니다.
+저장소의 `:test262` 타깃은 업스트림 테스트를 실행하고 그 결과를
+알려진 실패 목록이 명시된 베이스라인과 대조합니다. 베이스라인 검사가 통과했다고 해서 모든 테스트가 통과했다는 의미는 아닙니다.
 실패가 하나도 없어야 하는 검사를 하려면 `bazel test //packages/intl-numberformat:test262-strict`를
 실행하세요. 두 모드 모두 통과한 실행 수와 실패한 실행 수를 따로 보고합니다.
 
@@ -509,7 +511,7 @@ SDK 타깃 `:numberformat`을 링크하고 정규화 이후에 `formatjs::instal
 설정 객체를 받는 설치 함수 오버로드를 사용하세요. 런타임에서 명시적으로 재정의하려면
 `Intl.NumberFormat.__addLocaleData(jsonText)`를 사용하세요. 이 데이터는 자체 복수형 규칙을 가지므로
 JS PluralRules를 설치할 필요가 없습니다. SDK에는 Linux/macOS 아카이브, 공개
-헤더, 어댑터 소스, 타입이 지정된 독립 소비자 스모크 테스트가 포함되어 있습니다.
+헤더, 어댑터 소스, 타입이 지정된 독립 실행형 클라이언트의 스모크 테스트가 포함되어 있습니다.
 [Hermes SDK 가이드](/docs/guides/hermes-intl)를 참고하세요.
 
 과학적 표기법의 지수는 가수의 반올림 증분과 관계없이 현지화된 숫자를 사용합니다.
@@ -523,7 +525,7 @@ JS PluralRules를 설치할 필요가 없습니다. SDK에는 Linux/macOS 아카
 
 | 작업                   |  TS ops/s | TS 전체 헬퍼 ops/s | 네이티브 JS ops/s |
 | ---------------------- | --------: | -----------------: | ----------------: |
-| decimal 포맷           | 1,599,170 |          1,587,734 |         3,831,639 |
+| 십진수 포맷            | 1,599,170 |          1,587,734 |         3,831,639 |
 | formatToParts          | 1,485,792 |          1,448,501 |           830,322 |
 | formatRange            |   585,925 |            584,530 |            63,138 |
 | formatRangeToParts     |   621,251 |            627,891 |            55,439 |
@@ -532,7 +534,7 @@ JS PluralRules를 설치할 필요가 없습니다. SDK에는 Linux/macOS 아카
 | 단위 포맷              |   847,284 |            510,565 |         3,103,808 |
 | 백분율 포맷            | 1,484,939 |          1,473,882 |         3,439,826 |
 | 과학적 표기법 포맷     |   821,324 |            831,359 |         3,729,988 |
-| 축약 표기법 포맷       |   320,403 |            271,129 |         3,385,488 |
+| 축약 표기 포맷         |   320,403 |            271,129 |         3,385,488 |
 | 유효 자릿수 포맷       |   728,792 |            760,763 |         3,430,845 |
 | 생성 + resolvedOptions |   414,271 |            388,558 |           212,664 |
 
@@ -545,7 +547,7 @@ TS는 호스트 Intl 헬퍼를 사용하며, TS 전체 헬퍼는 모든 FormatJS
 
 | Rust 코어 작업         | µs/호출 | Rust 코어 ops/s |
 | ---------------------- | ------: | --------------: |
-| decimal 포맷           |   0.430 |       2,326,815 |
+| 십진수 포맷            |   0.430 |       2,326,815 |
 | formatToParts          |   0.409 |       2,442,026 |
 | formatRange            |   1.035 |         966,362 |
 | formatRangeToParts     |   0.950 |       1,052,147 |
@@ -554,7 +556,7 @@ TS는 호스트 Intl 헬퍼를 사용하며, TS 전체 헬퍼는 모든 FormatJS
 | 단위 포맷              |   1.022 |         978,777 |
 | 백분율 포맷            |   0.549 |       1,820,686 |
 | 과학적 표기법 포맷     |   0.565 |       1,770,631 |
-| 축약 표기법 포맷       |   0.717 |       1,394,030 |
+| 축약 표기 포맷         |   0.717 |       1,394,030 |
 | 유효 자릿수 포맷       |   0.483 |       2,068,331 |
 | 생성 + resolvedOptions |   1.057 |         945,655 |
 

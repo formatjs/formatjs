@@ -1,7 +1,7 @@
 `Intl.supportedValuesOf`의 폴리필/포니필입니다.
 
-[![npm Version](https://img.shields.io/npm/v/@formatjs/intl-supportedvaluesof.svg?style=flat-square)](https://www.npmjs.org/package/@formatjs/intl-supportedvaluesof)
-![size](https://badgen.net/bundlephobia/minzip/@formatjs/intl-supportedvaluesof)
+[![npm 버전](https://img.shields.io/npm/v/@formatjs/intl-supportedvaluesof.svg?style=flat-square)](https://www.npmjs.org/package/@formatjs/intl-supportedvaluesof)
+![번들 크기](https://badgen.net/bundlephobia/minzip/@formatjs/intl-supportedvaluesof)
 
 ## 설치
 
@@ -72,9 +72,9 @@ async function polyfill() {
 ## 네이티브 Hermes SDK
 
 [공유 Hermes SDK](intl-getcanonicallocales#네이티브-hermes-sdk)는
-`Intl.supportedValuesOf`도 제공합니다. Linux에서 빌드하고 추출한 다음, 소비자에서
+`Intl.supportedValuesOf`도 제공합니다. Linux에서 빌드하고 추출한 다음, SDK를 사용하는 프로젝트에서
 `@formatjs_intl_getcanonicallocales_hermes//:supported_values`를 링크하세요.
-SDK에는 사전 빌드된 Rust 아카이브가 포함되어 있으므로, 소비자에게는 Rust 컴파일러가 아니라 Hermes와 C++ 툴체인이
+SDK에는 사전 빌드된 Rust 아카이브가 포함되어 있으므로, 이 프로젝트에는 Rust 컴파일러가 아니라 Hermes와 C++ 툴체인이
 필요합니다. 데스크톱 및 Android 패키지와 12개 API 전체의 설치 방법은 [SDK 가이드](/docs/guides/hermes-intl)를
 참고하세요.
 
@@ -89,8 +89,8 @@ SDK에는 사전 빌드된 Rust 아카이브가 포함되어 있으므로, 소�
 formatjs::installSupportedValuesOf(*runtime);
 ```
 
-바이트코드 전용 확장 시작의 경우, SDK의 `js/extensions.js`를
-일치하는 `hermesc`로 컴파일하고 평가하여 `extensions`를 얻은 다음 다음을 호출하세요.
+바이트코드만으로 확장을 시작하려면 SDK의 `js/extensions.js`를
+버전이 일치하는 `hermesc`로 컴파일하고 실행하여 `extensions`를 얻은 뒤 다음과 같이 호출하세요.
 
 ```cpp
 formatjs::installSupportedValuesOf(*runtime, extensions);
@@ -99,7 +99,7 @@ formatjs::installSupportedValuesOf(*runtime, extensions);
 Hermes core/contrib 등록의 경우, `js/31-IntlSupportedValuesOf.js`를
 확장 소스 목록에 추가하고 C++ 디스패처에서 동일한 2인수 설치 함수를
 호출하세요. [SDK 안내](https://github.com/formatjs/formatjs/blob/main/native/hermes/package/README.md)와
-[독립 실행형 소비자](https://github.com/formatjs/formatjs/tree/main/examples/hermes-intl)를 참고하세요.
+[독립 실행형 클라이언트](https://github.com/formatjs/formatjs/tree/main/examples/hermes-intl)를 참고하세요.
 
 ## 테스트
 
@@ -110,7 +110,7 @@ Bazel `:test262` 타깃은 검토된 실패 베이스라인을 기준으로 업�
 `//native/hermes/tests:supported_values_conformance_test`는 실제 TS 포매터로
 Hermes 내부에서 같은 비교를 반복하고, 강제 변환, 예외 동일성,
 함수 설명자, 새로 생성된 결과 배열을 검사합니다. Linux BuildBuddy는
-SDK를 빌드/테스트하고 독립 실행형 소비자를 크로스 컴파일하며, macOS는
+SDK를 빌드/테스트하고 독립 실행형 클라이언트를 크로스 컴파일하며, macOS는
 다운로드한 실행 파일과 바이트코드만 실행합니다.
 
 ## 키 강제 변환
@@ -126,7 +126,7 @@ FormatJS DateTimeFormat을 사용하면 달력 결과는 모든 로케일에 걸
 `unit` 범주는 포매터 지원 여부와 관계없이 승인된 모든 단위를
 반환합니다. [ECMA-402 §6.6.3](https://tc39.es/ecma402/#sec-availablecanonicalunits)
 
-`numberingSystem` 범주는 Table 30의 모든 체계를 포함합니다. 추가
+`numberingSystem` 범주는 표 30의 모든 체계를 포함합니다. 추가
 체계는 NumberFormat, DateTimeFormat, RelativeTimeFormat에서 지원되어야 합니다.
 폴리필은 영어와 CLDR에서 해당 체계와 연관된 로케일을 검사합니다.
 [ECMA-402 §6.7.1](https://tc39.es/ecma402/#sec-availablecanonicalnumberingsystems)

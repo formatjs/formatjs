@@ -6,7 +6,7 @@ React Intl은 여러 API 계층을 기반으로 하며, 이 계층들을 개발�
 
 - React 컴포넌트를 사용할 수 없는 곳에서 `title`, `aria-label` 등의 텍스트 속성을 설정하는 경우(예: `<img title/>`)
 - Node, 서버 API, Redux 스토어, 테스트 환경 등 React를 사용하지 않는 환경에서 텍스트나 날짜 및 시간을 포맷하는 경우
-- 주식 포트폴리오나 셀이 많은 가상화 테이블을 렌더링할 때처럼 높은 성능이 필요하지만 렌더링하는 React 컴포넌트 수가 병목이 되는 경우
+- 주식 포트폴리오나 셀이 많은 가상화 테이블을 렌더링할 때처럼 높은 성능이 필요하고 렌더링하는 React 컴포넌트 수가 병목이 되는 경우
 
 ## `intl` 객체
 
@@ -708,4 +708,4 @@ pageTitle(reactIntl.$t, 2)
 
 ### 브랜드 타입이 적용된 메시지 텍스트
 
-[메시지 텍스트에 브랜드 타입 적용](/docs/intl#브랜드-메시지-텍스트) 기능을 활성화하면 텍스트 전용 호출의 결과로 `FormattedText`를 받을 수 있습니다. 이 기능은 `formatMessage`, `$t`, `TextMessageFormatter`에 적용됩니다. 두 React 진입점 모두 이 타입과 `MessageTextOutput`을 내보냅니다. 리치 텍스트와 `<FormattedMessage>`는 변경되지 않습니다.
+[메시지 텍스트에 브랜드 타입 적용](/docs/intl#브랜드-타입이-적용된-메시지-텍스트) 기능을 활성화하면 텍스트 전용 호출의 결과로 `FormattedText`를 받을 수 있습니다. 이 기능은 `formatMessage`, `$t`, `TextMessageFormatter`에 적용됩니다. 두 React 진입점 모두 이 타입과 `MessageTextOutput`을 내보냅니다. 리치 텍스트와 `<FormattedMessage>`는 변경되지 않습니다.

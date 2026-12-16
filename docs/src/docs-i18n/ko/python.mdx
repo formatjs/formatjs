@@ -60,7 +60,7 @@ title = intl.format_message(
 )
 ```
 
-재사용 가능한 설명자는 Bazel 소비자가 사용하는 백엔드 작성 형태와 일치합니다.
+재사용 가능한 설명자는 Bazel을 사용하는 프로젝트의 백엔드와 같은 형식으로 작성합니다.
 
 ```python
 from intl import define_message
@@ -78,11 +78,11 @@ created = intl.format_message(
 )
 ```
 
-Datetime 필드는 전달된 그대로 포맷됩니다. 포맷하기 전에 시간대 정보가 있는 값을
+날짜 및 시간 필드는 전달된 그대로 포맷됩니다. 포맷하기 전에 시간대 정보가 있는 값을
 원하는 표시 시간대로 변환하세요.
 
 `@formatjs/intl`과 마찬가지로 포맷팅은 포맷된 값을 직접 반환합니다.
-복구된 누락 번역과 포맷팅 실패는 `on_error`로 전달됩니다.
+번역 누락이나 포맷팅 실패에서 복구한 경우에도 해당 오류는 `on_error`로 전달됩니다.
 
 `Intl`은 협상된 로케일과
 선택적 `time_zone`을 사용하는 독립형 값 포매터(`format_number`,
@@ -129,7 +129,7 @@ options = parse_number_skeleton("currency/USD compact-short")
 ```
 
 Python API는 `snake_case`를 사용합니다. `py_intl` 배포판은 `intl`로 import되며,
-다른 배포판은 배포판 이름과 import 패키지 이름이 같습니다. 허메틱하게 크로스 컴파일된
+다른 배포판은 배포판 이름과 import 패키지 이름이 같습니다. 외부 환경에 의존하지 않고 크로스 컴파일한
 휠은 arm64 및 x86_64의 macOS와 manylinux 2.28을 대상으로 합니다.
 
 ## 생성된 메시지 계약
@@ -176,7 +176,7 @@ cart_total(intl, values={"count": "two"})
 
 Python의 타입 시스템은 `bool`을 `int`로 취급하므로, 정적 숫자 검사로는
 불리언을 제외할 수 없습니다. 런타임 포맷팅에서는 여전히 값과 번역된 메시지를 검사합니다.
-Python Intl에는 리치 콜백
-API가 없으므로 리치 태그는 생성 중에 거부됩니다. 원시 `Intl.format_message` 호출은 기존의 동적 인터페이스를 유지하므로,
+Python Intl에는 리치 텍스트 콜백
+API가 없으므로 리치 텍스트 태그는 생성 중에 거부됩니다. 원시 `Intl.format_message` 호출은 기존의 동적 인터페이스를 유지하므로,
 메시지별 검사가 필요하면 생성된 래퍼를 사용하세요. 각 번역에서 따로 생성하지 말고
 소스 카탈로그에서 생성하세요.

@@ -1,7 +1,7 @@
 숫자, 날짜, 복수형, select 플레이스홀더가 포함된 ICU 메시지 문자열을 포맷하여 현지화된 메시지를 만듭니다.
 
-[![npm Version](https://img.shields.io/npm/v/intl-messageformat.svg?style=flat-square)](https://www.npmjs.org/package/intl-messageformat)
-![`intl-messageformat` minzipped size](https://badgen.net/badgesize/normal/https://unpkg.com/intl-messageformat/dist/umd/intl-messageformat.min.js?label=intl-messageformat+minzipped+size)
+[![npm 버전](https://img.shields.io/npm/v/intl-messageformat.svg?style=flat-square)](https://www.npmjs.org/package/intl-messageformat)
+![`intl-messageformat` 최소화 및 gzip 압축 후 크기](https://badgen.net/badgesize/normal/https://unpkg.com/intl-messageformat/dist/umd/intl-messageformat.min.js?label=intl-messageformat+minzipped+size)
 
 ## 개요
 
@@ -24,7 +24,7 @@
 const msg = new IntlMessageFormat(message, locales, [formats], [opts])
 ```
 
-문자열 `message`는 파싱된 후, `format()` 메서드가 사용자에게 표시할 포맷 문자열을 생성하는 데 최적화된 컴파일 형태로 내부에 저장됩니다.
+문자열 `message`는 파싱된 후, `format()` 메서드가 사용자에게 표시할 포맷된 문자열을 생성하는 데 최적화된 컴파일 형태로 내부에 저장됩니다.
 
 ```tsx
 const output = msg.format(values)
@@ -124,7 +124,7 @@ const msg = new IntlMessageFormat('My name is {name}.', 'en-US')
 
 ### `resolvedOptions()` 메서드
 
-이 메서드는 인스턴스 생성 중에 결정된 옵션 값을 담은 객체를 반환합니다. 현재는 `locale` 속성만 포함되어 있으며, 예는 다음과 같습니다.
+이 메서드는 인스턴스 생성 중에 확인된 옵션 값을 담은 객체를 반환합니다. 현재는 `locale` 속성만 포함되어 있으며, 예는 다음과 같습니다.
 
 ```tsx live
 new IntlMessageFormat('', 'en-us').resolvedOptions().locale
@@ -215,11 +215,11 @@ ICU는 날짜/시간 형식을 사용자 정의할 수 있는 [다양한 패턴]
 
 | 기호 | 의미             | 비고                     |
 | ---- | ---------------- | ------------------------ |
-| G    | 연대 지정자      |
+| G    | 연호 지정자      |
 | y    | 연도             |
-| M    | 연중 월          |
-| L    | 독립형 연중 월   |
-| d    | 월중 일          |
+| M    | 월               |
+| L    | 독립형 월        |
+| d    | 일               |
 | E    | 요일             |
 | e    | 지역 요일        | `e..eee`는 지원되지 않음 |
 | c    | 독립형 지역 요일 | `c..ccc`는 지원되지 않음 |
@@ -340,7 +340,7 @@ React나 메시지 설명자에 의존하지 않습니다.
 `IntlMessageFormat<Values>`에서, 리치 출력을 `format<RichOutput>` 또는
 `formatToParts<RichOutput>`에서 받습니다.
 `formatMessage<Values, RichOutput>`와 `$t<Values, RichOutput>`에 대해서는
-[core Intl](/docs/intl#타입이-지정된-메시지-인수) 및
+[핵심 Intl API](/docs/intl#타입이-지정된-메시지-인수) 및
 [React Intl](/docs/react-intl/api#타입이-지정된-메시지-인수) 가이드를 참고하세요.
 
 계약 속성은 `{count?: number}`나 `{b?: MessageTag}`처럼

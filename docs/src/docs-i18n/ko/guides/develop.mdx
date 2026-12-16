@@ -33,7 +33,7 @@ pnpm add -D eslint-plugin-formatjs eslint
 </TabItem>
 </Tabs>
 
-그런 다음 eslint 설정에 다음을 추가합니다.
+그런 다음 eslint 설정에 아래 내용을 추가합니다.
 
 ```json
 {
@@ -127,8 +127,8 @@ Node 24.14.0을 유지합니다. 여러 폴리필을 함께 설치하는 경우�
 Test262 strict/native 타깃은 rules_js가 생성한 하니스 테스트 규칙을 사용합니다.
 베이스라인 테스트는 생성된 하니스 바이너리를 호출하고, 같은 테스트 안에서 그 JSON 출력과
 종료 코드를 검증합니다. 보고서는 테스트 출력물이며, 하니스를 다시 실행하려면
-`--nocache_test_results`를 사용하세요. Realm 프렐류드는 계속
-생성된 입력으로 유지됩니다.
+`--nocache_test_results`를 사용하세요. Realm 초기화 스크립트는 계속해서
+자동 생성된 입력으로 사용됩니다.
 
 ## npm 릴리스 복구
 

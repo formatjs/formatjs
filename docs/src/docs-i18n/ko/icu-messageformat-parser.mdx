@@ -1,11 +1,11 @@
 JavaScript로 [ICU 메시지 문자열](https://unicode-org.github.io/icu/userguide/format_parse/messages)을 AST로 파싱합니다.
 
-[![npm Version](https://badgen.net/npm/v/@formatjs/icu-messageformat-parser)](https://www.npmjs.com/package/@formatjs/icu-messageformat-parser)
-[![size](https://badgen.net/bundlephobia/minzip/@formatjs/icu-messageformat-parser)](https://bundlephobia.com/result?p=@formatjs/icu-messageformat-parser)
+[![npm 버전](https://badgen.net/npm/v/@formatjs/icu-messageformat-parser)](https://www.npmjs.com/package/@formatjs/icu-messageformat-parser)
+[![번들 크기](https://badgen.net/bundlephobia/minzip/@formatjs/icu-messageformat-parser)](https://bundlephobia.com/result?p=@formatjs/icu-messageformat-parser)
 
 ## 개요
 
-이 패키지는 국제화에 사용되는 업계 표준 [ICU 메시지 문자열](https://unicode-org.github.io/icu/userguide/format_parse/messages)을 AST로 파싱하는 JavaScript 파서를 구현합니다. 생성된 AST는 [`intl-messageformat`](/docs/intl-messageformat) 같은 컴파일러에서 사용하여 사용자에게 표시할 현지화된 포맷 문자열을 만들 수 있습니다.
+이 패키지는 국제화에 사용되는 업계 표준 [ICU 메시지 문자열](https://unicode-org.github.io/icu/userguide/format_parse/messages)을 AST로 파싱하는 JavaScript 파서를 구현합니다. 생성된 AST를 [`intl-messageformat`](/docs/intl-messageformat) 같은 컴파일러에 전달하면 사용자에게 표시할 문자열을 로케일에 맞게 포맷할 수 있습니다.
 
 파서는 시작 시 Unicode 속성 이스케이프 지원 여부를 감지하고, 지원되지 않으면
 생성된 문자 범위로 폴백합니다. 식별자 파싱에는 정규식 폴리필이
@@ -77,11 +77,11 @@ ICU는 날짜/시간 형식을 사용자 정의할 수 있는 [다양한 패턴]
 
 | 기호 | 의미             | 비고                     |
 | ---- | ---------------- | ------------------------ |
-| G    | 연대 지정자      |
+| G    | 연호 지정자      |
 | y    | 연도             |
-| M    | 연중 월          |
-| L    | 독립형 연중 월   |
-| d    | 월중 일          |
+| M    | 월               |
+| L    | 독립형 월        |
+| d    | 일               |
 | E    | 요일             |
 | e    | 지역 요일        | `e..eee`는 지원되지 않음 |
 | c    | 독립형 지역 요일 | `c..ccc`는 지원되지 않음 |

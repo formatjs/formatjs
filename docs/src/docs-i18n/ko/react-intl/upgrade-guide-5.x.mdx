@@ -44,7 +44,7 @@ new IntlMessageFormat('a<b>strong</b>').format({
 
 - 가변 인수 콜백 함수가 그다지 사용하기 편하지 않다는 피드백을 커뮤니티로부터 받았습니다.
 - 또한 React `chunks`에 key가 없어 개발 중에 React 경고가 발생하는 문제도 있습니다.
-- `chunks`만으로는 `<a>link</a> and another <a>link</a>`처럼 `<a>` 태그에 서로 다른 2개의 `href`를 렌더링하려는 중복 태그를 렌더링하기에 충분하지 않습니다. 이 경우, 특히 내용이 같을 때는 `a: chunks => <a>{chunks}</a>`만으로는 부족합니다. 향후에는 두 요소를 구분하기 위한 메타데이터를 담을 수 있는 다른 인수를 설정할 수 있습니다.
+- `<a>link</a> and another <a>link</a>`처럼 같은 태그가 반복될 때 두 `<a>` 태그에 서로 다른 `href` 값을 지정해 렌더링하려면 `chunks`만으로는 부족합니다. 특히 두 태그의 내용이 같으면 `a: chunks => <a>{chunks}</a>`만으로는 구분할 수 없습니다. 향후에는 두 요소를 구분하는 메타데이터용 인수를 추가할 수도 있습니다.
 
 ### `FormattedMessage` 렌더 prop이 더 이상 가변 인수를 받지 않음
 

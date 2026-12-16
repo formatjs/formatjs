@@ -296,8 +296,9 @@ yarn extract "src/**/*.{ts,tsx,vue,svelte}" --out-file lang.json
 </Tabs>
 
 <Admonition type="caution">
-  셸에 따라(`zsh`, `fish`, `bash` 등) 달라지는 glob 자동 셸 확장을 피하려면 glob
-  패턴(예: `"src/**/*"`)을 항상 따옴표(`"` 또는 `'`)로 묶어야 합니다.
+  셸마다(`zsh`, `fish`, `bash` 등) glob 패턴을 자동으로 확장하는 방식이
+  다릅니다. 자동 확장을 피하려면 glob 패턴(예: `"src/**/*"`)을 항상 따옴표(`"`
+  또는 `'`)로 묶어야 합니다.
 </Admonition>
 
 ### `--format [path]`
@@ -430,7 +431,7 @@ Node.js 추출은 Rayon의 기본값과 마찬가지로 동시 파일 읽기 수
 <FormattedMessage defaultMessage="foo" id="bar" />
 ```
 
-`{pragma: "intl-meta"}` 옵션을 사용하면 결과 파일에서 `// @intl-meta project:my-custom-project`를 파싱하여 `{project: 'my-custom-project'}`로 만듭니다.
+`{pragma: "intl-meta"}` 옵션을 사용하면 `// @intl-meta project:my-custom-project`를 파싱하여 결과 파일에 `{project: 'my-custom-project'}`를 기록합니다.
 
 ### `--preserve-whitespace`
 
@@ -575,8 +576,8 @@ formatjs verify 'Resources/**/*.strings*' --source-locale en \
 키의 범위는 리소스 디렉터리와 테이블 이름으로 정해지며, 하나의 테이블에 대한 `.strings`와 `.stringsdict`는
 함께 검증됩니다. Foundation과 마찬가지로 복수형 항목은 일치하는 일반 폴백보다 우선합니다.
 한 파일 안의 중복 키는 오류입니다.
-누락/초과 키는 빈 로케일 파일을 포함하여 해당 테이블의 원본 로케일을 기준으로
-검사됩니다. 다른 테이블의 로케일은 누락 키 요구 사항을 만들지 않습니다.
+빈 로케일 파일도 포함해 해당 테이블의 원본 로케일을 기준으로 누락된 키와 추가된 키를 검사합니다.
+다른 테이블에만 있는 로케일은 이 테이블의 누락 키 검사 대상이 아닙니다.
 
 텍스트 리소스는 선택적 BOM이 있는 UTF-8과 BOM이 표시된 UTF-16, 따옴표로 묶은
 문자열과 묶지 않은 문자열, 주석, Unicode/8진수 이스케이프, XML plist 딕셔너리를 지원합니다.
@@ -619,17 +620,17 @@ formatjs lint --list-rules
 
 ### 옵션
 
-| 옵션                             | 설명                                                                                           |
-| -------------------------------- | ---------------------------------------------------------------------------------------------- |
-| `--preset <recommended\|strict>` | `--config`를 생략했을 때 사용할 내장 규칙 프리셋입니다(기본값: `recommended`).                 |
-| `--config <PATH>`                | JSON lint 설정 파일(`rules`, `settings.formatjs`, `ignorePatterns`, `overrides`)의 경로입니다. |
-| `--fix`                          | 사용 가능한 자동 수정을 제자리에서 적용합니다(문제가 없어질 때까지 최대 10회 반복 실행).       |
-| `--format <text\|json>`          | 진단의 출력 형식입니다(기본값: `text`).                                                        |
-| `--ignore <GLOB>`                | 제외할 glob 패턴입니다(반복 지정 가능).                                                        |
-| `--additional-component-names`   | `FormattedMessage` 외에 추가로 린트할 컴포넌트 이름(쉼표로 구분)입니다.                        |
-| `--additional-function-names`    | `formatMessage`, `$formatMessage`, `$t` 외에 추가로 린트할 함수 이름(쉼표로 구분)입니다.       |
-| `--ignore-tag`                   | ICU 메시지를 파싱할 때 HTML/XML 태그를 문자열 리터럴로 취급합니다.                             |
-| `--list-rules`                   | 지원되는 26개 규칙 이름을 모두 출력하고(`--format` 적용) 종료합니다.                           |
+| 옵션                             | 설명                                                                                               |
+| -------------------------------- | -------------------------------------------------------------------------------------------------- |
+| `--preset <recommended\|strict>` | `--config`를 생략했을 때 사용할 내장 규칙 프리셋입니다(기본값: `recommended`).                     |
+| `--config <PATH>`                | JSON lint 설정 파일(`rules`, `settings.formatjs`, `ignorePatterns`, `overrides`)의 경로입니다.     |
+| `--fix`                          | 자동 수정이 가능한 문제를 원본 파일에서 직접 수정합니다(문제가 없어질 때까지 최대 10회 반복 실행). |
+| `--format <text\|json>`          | 진단의 출력 형식입니다(기본값: `text`).                                                            |
+| `--ignore <GLOB>`                | 제외할 glob 패턴입니다(반복 지정 가능).                                                            |
+| `--additional-component-names`   | `FormattedMessage` 외에 추가로 린트할 컴포넌트 이름(쉼표로 구분)입니다.                            |
+| `--additional-function-names`    | `formatMessage`, `$formatMessage`, `$t` 외에 추가로 린트할 함수 이름(쉼표로 구분)입니다.           |
+| `--ignore-tag`                   | ICU 메시지를 파싱할 때 HTML/XML 태그를 문자열 리터럴로 취급합니다.                                 |
+| `--list-rules`                   | 지원되는 26개 규칙 이름을 모두 출력하고(`--format` 적용) 종료합니다.                               |
 
 ### 설정 파일
 
@@ -683,8 +684,8 @@ intl.formatMessage({defaultMessage: 'Temporary string'})
 ```
 
 전체 규칙 설명과 옵션은
-[Linter 규칙 레퍼런스](/docs/tooling/linter#사용-가능한-규칙)를 참고하세요. Rust 도구나 OXC 기반 linter에
-linter를 포함하려면
+[lint 규칙 레퍼런스](/docs/tooling/linter#사용-가능한-규칙)를 참고하세요. Rust 도구나 OXC 기반 린터에
+린터를 내장하려면
 [`formatjs_linter`](/docs/rust/linter)를 참고하세요.
 
 ## 컴파일
@@ -800,8 +801,8 @@ rm temp.json
 groupId="json"
 defaultValue="extracted"
 values={[
-{label: 'Extracted messages', value: 'extracted'},
-{label: 'Compiled messages', value: 'compiled'},
+{label: '추출된 메시지', value: 'extracted'},
+{label: '컴파일된 메시지', value: 'compiled'},
 ]}>
 <TabItem value="extracted">
 
@@ -922,11 +923,12 @@ type CompileFn = <T = Record<string, MessageDescriptor>>(
 
 컴파일용 사용자 지정 포매터 파일은 지원 중단되었으며 향후
 릴리스에서 제거될 예정입니다. 현재는 Node.js CLI에서 계속 동작하지만, `--format`에 포매터 파일
-경로를 전달하면 `formatjs compile`과 `formatjs compile-folder`가 경고를 출력합니다. 위의 내장 포매터 이름을 사용하거나
+경로를 전달하면 `formatjs
+compile`과 `formatjs compile-folder`가 경고를 출력합니다. 위의 내장 포매터 이름을 사용하거나
 컴파일 전에 번역 파일을 전처리하는 것을 권장합니다.
 
-추출에 사용하거나, 지원 중단된 컴파일용 포매터 파일 지원이 남아 있는 동안에는
-제공되는 인터페이스를 사용하여 자체 포매터를 제공할 수 있습니다.
+제공되는 인터페이스로 추출용 포매터를 직접 작성할 수 있습니다.
+컴파일용 포매터 파일은 지원 중단되었지만, 기능이 제거되기 전까지는 같은 방식으로 작성할 수 있습니다.
 
 ```tsx
 interface VendorJson {}
@@ -1044,13 +1046,13 @@ XML 엔터티(선언된 내부 엔터티 포함)는 Android 따옴표,
 `--structural-equality`는 디코딩된 항목
 텍스트에 Java printf 인수 호환성 검사를 사용하고, 배열 길이와 포맷팅 모드 변경을 검사하며, 원본과
 대상의 printf 문법을 검증합니다. `formatted="false"`는 printf 검사를 건너뛰며, 항목 속성은
-해당 리소스의 속성보다 우선합니다. 복수형에는 서로 다른 지원 수량과
-`other`가 필요하며, 대상에만 있는 수량은 원본의 `other` 항목과 비교됩니다.
+해당 리소스의 속성보다 우선합니다. 복수형 항목에는 지원되는 복수형 범주를 중복 없이 지정해야 하며,
+`other`가 반드시 포함되어야 합니다. 대상에만 있는 범주는 원본의 `other` 항목과 비교합니다.
 로케일별 범주가 동일할 필요는 없습니다. `translatable="false"`
 리소스는 제외되며, 관련 없는 Android 리소스 타입은 무시됩니다.
 
 `--structural-equality`는 또한 복수형 항목이 해당
-로케일의 CLDR 기수 규칙이 선택하는 수량을 사용하도록 요구하므로, `values-ja`의 `one`이나
+로케일의 CLDR 기수 규칙이 선택하는 복수형 범주를 사용하도록 요구하므로, `values-ja`의 `one`이나
 `values-es`의 `few`는 실패합니다. Android는 이러한 항목을 조회하지 않으며, lint는 이를
 `UnusedQuantity`로 보고합니다. 원본 로케일과 대상 로케일을 모두 검사합니다. 조회 시 뒤쪽 하위 태그를 제거하며(`b+sr+Latn`은 `sr` 사용),
 CLDR에 규칙이 없는 언어는 건너뜁니다. 데이터는 번들된
@@ -1102,4 +1104,4 @@ XML 디코딩된 텍스트를 사용합니다. `\@string/name`과 `"@string/name
 텍스트로 해석되도록 강제합니다. 리소스 조회와 링크는 여전히 AAPT2의 역할입니다.
 
 이 검사는 `formatted="false"`를 포함하여 문자열, 배열 항목, 복수형 항목에
-적용됩니다. 대상에만 있는 복수형 수량은 원본의 `other`와 비교됩니다.
+적용됩니다. 대상에만 있는 복수형 범주는 원본의 `other`와 비교됩니다.

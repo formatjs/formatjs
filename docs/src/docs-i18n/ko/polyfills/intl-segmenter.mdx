@@ -1,7 +1,7 @@
 [`Intl.Segmenter`](https://tc39.es/proposal-intl-segmenter)의 폴리필입니다.
 
-[![npm Version](https://img.shields.io/npm/v/@formatjs/intl-segmenter.svg?style=flat-square)](https://www.npmjs.org/package/@formatjs/intl-segmenter)
-![size](https://badgen.net/bundlephobia/minzip/@formatjs/intl-segmenter)
+[![npm 버전](https://img.shields.io/npm/v/@formatjs/intl-segmenter.svg?style=flat-square)](https://www.npmjs.org/package/@formatjs/intl-segmenter)
+![번들 크기](https://badgen.net/bundlephobia/minzip/@formatjs/intl-segmenter)
 
 ## ECMA-402 사양 준수
 
@@ -9,8 +9,8 @@
 
 Rust 구현과 TypeScript 구현은 UTF-16 경계와 단어 분류에 대해 독립적인 ICU4C/ICU4J 테스트
 매트릭스를 공유합니다. Hermes는 `containing()`과
-레코드 속성 검사를 포함하여 두 구현을 소스 모드와 바이트코드 모드에서 모두 실행합니다. 사전 기반 분할과 문장 약어
-억제 처리는 구현 간에 다를 수 있습니다.
+레코드 속성 검사를 포함하여 두 구현을 소스 모드와 바이트코드 모드에서 모두 실행합니다. 사전 기반 분할 방식과 약어 뒤에서 문장이
+나뉘지 않도록 처리하는 방식은 구현에 따라 다를 수 있습니다.
 
 ### 사양 세부 정보
 
@@ -208,18 +208,18 @@ async function polyfill() {
 
 ## 반복과 기본 로케일
 
-`segment()`는 `containing()`을 가진 재사용 가능한 반복 가능 객체를 반환합니다. 그
+`segment()`는 `containing()`을 지원하고 여러 번 순회할 수 있는 객체를 반환합니다. 이 객체의
 `Symbol.iterator`를 호출할 때마다 독립적인 반복자가 생성됩니다. 반복자는
 `Symbol.iterator`에서 자기 자신을 반환하며 현재 위치에서 이어서 진행합니다. `next()`는
 `segment()`가 반환한 반복 가능 객체가 아니라 반복자에 속합니다.
 폴백 로케일은 `en`이며, 루트 분할 규칙을 기반으로 합니다.
 
-`containing(index)`는 인덱스를 숫자로 강제 변환하고 0 방향으로 버림합니다.
+`containing(index)`는 인덱스를 숫자로 강제 변환하고 소수 부분을 버려 0에 가까운 쪽의 정수로 만듭니다.
 BigInt 값은 래퍼 BigInt와 BigInt로 강제 변환되는 객체를 포함하여
 `TypeError`를 발생시킵니다. 강제 변환 중에 발생한 오류는 그대로 전파됩니다.
 
 전용 CLDR 테일러링이 없는 로케일은 루트 Unicode 분할 규칙을 사용합니다.
-지역 로케일은 문장 억제 처리를 포함하여 해당 언어의 테일러링을 유지합니다.
+지역 로케일은 문장 분리를 억제하는 규칙을 포함하여 해당 언어의 테일러링을 유지합니다.
 
 ## Rust Hermes 확장
 
@@ -227,7 +227,7 @@ BigInt 값은 래퍼 BigInt와 BigInt로 강제 변환되는 객체를 포함하
 [네이티브 SDK 가이드](/docs/guides/hermes-intl)에 따라 정규화 이후에 SDK 타깃 `:segmenter`를
 설치하세요. 사전 컴파일된 Hermes 확장 설정에는
 `js/36-IntlSegmenter.js`를 등록하세요. SDK에는
-공개 헤더, 어댑터 소스, 컴파일된 ICU 데이터, 타입이 지정된 소비자 예제가 포함되어 있습니다.
+공개 헤더, 어댑터 소스, 컴파일된 ICU 데이터, 타입이 지정된 클라이언트 예제가 포함되어 있습니다.
 데스크톱 및 Android 아카이브는 [SDK 가이드](/docs/guides/hermes-intl)에서 다룹니다.
 
 ICU 사전/LSTM 모델은 복잡한 문자 체계의 단어를 인식합니다. 원래 UTF-16 입력과

@@ -1,6 +1,6 @@
 이 ESLint 플러그인을 사용하면 ICU 메시지에 특정 규칙을 적용할 수 있습니다.
 
-<Admonition type="tip" title="네이티브 Rust Linter">
+<Admonition type="tip" title="네이티브 Rust 린터">
   Node.js 런타임 없이 더 빠르게 lint 검사를 실행하고 싶으신가요? 네이티브 Rust
   CLI에 포함된 [`formatjs lint`](/docs/tooling/cli#린팅) 명령은 OXC 기반의
   [`formatjs_linter`](/docs/rust/linter) 크레이트를 사용합니다. 자동 수정 기능을
@@ -1176,7 +1176,7 @@ I have {
 
 ```icu-message-format
 I won the {ranking}{
-  count, selectordinal,
+  ranking, selectordinal,
     one {st}
     two {nd}
     few {rd}
@@ -1187,8 +1187,8 @@ I won the {ranking}{
 **올바른 예:**
 
 ```icu-message-format
-I won the {ranking}{
-  count, selectordinal,
+I won the {
+  ranking, selectordinal,
     one {#st}
     two {#nd}
     few {#rd}

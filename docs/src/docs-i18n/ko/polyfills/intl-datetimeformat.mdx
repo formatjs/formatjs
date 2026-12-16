@@ -1,7 +1,7 @@
 [공식 ECMAScript 적합성 테스트 스위트](https://github.com/tc39/test262)로 테스트된 Intl.DateTimeFormat 폴리필입니다.
 
-[![npm Version](https://img.shields.io/npm/v/@formatjs/intl-datetimeformat.svg?style=flat-square)](https://www.npmjs.org/package/@formatjs/intl-datetimeformat)
-![size](https://badgen.net/bundlephobia/minzip/@formatjs/intl-datetimeformat)
+[![npm 버전](https://img.shields.io/npm/v/@formatjs/intl-datetimeformat.svg?style=flat-square)](https://www.npmjs.org/package/@formatjs/intl-datetimeformat)
+![번들 크기](https://badgen.net/bundlephobia/minzip/@formatjs/intl-datetimeformat)
 
 <Admonition type="caution">
   그레고리력과 ISO 8601은 기본으로 내장되어 있습니다. 다른 달력에는 선택적
@@ -13,7 +13,7 @@
 
 시간대 팩은 IANA TZif 파일의 과거 전환 기록과 반복되는 미래 규칙을 보존합니다.
 DST는 고정된 릴리스의 규칙에 따라 2100년 이후에도 계속 적용되며,
-그 이후의 법적 변경 사항을 반영하려면 업데이트된 시간대 데이터가 필요합니다.
+해당 릴리스 이후의 법적 변경 사항을 반영하려면 업데이트된 시간대 데이터가 필요합니다.
 
 ## ECMA-402 사양 준수
 
@@ -57,20 +57,20 @@ ICU4J와 독립적으로 대조합니다. 전체
 #### ✅ 핵심 메서드
 
 - **`format(date)`** - 단일 날짜/시간을 포맷합니다.
-- **`formatToParts(date)`** - 날짜/시간을 포맷하고 부분 배열을 반환합니다.
+- **`formatToParts(date)`** - 날짜/시간을 포맷하고 각 부분을 담은 배열을 반환합니다.
 - **`formatRange(startDate, endDate)`** - 날짜 범위를 포맷합니다([제안](https://github.com/tc39/proposal-intl-DateTimeFormat-formatRange)).
-- **`formatRangeToParts(startDate, endDate)`** - 날짜 범위를 포맷하고 출처 정보가 포함된 부분 배열을 반환합니다.
+- **`formatRangeToParts(startDate, endDate)`** - 날짜 범위를 포맷하고 각 부분과 그 출처 정보를 담은 배열을 반환합니다.
 - **`resolvedOptions()`** - 확인된 포맷팅 옵션을 반환합니다.
 
 범위 패턴은 단일 날짜 패턴과 다른 필드 너비를 사용할 수 있습니다.
-축약된 범위는 단일 날짜 출력을 재사용합니다. 공유 필드는 시작 끝점을 사용합니다.
+축약된 범위는 단일 날짜 출력을 재사용합니다. 공유 필드에는 범위 시작점의 값을 사용합니다.
 
 #### Temporal 입력
 
 이 폴리필을 import하기 전에 `globalThis.Temporal`을 사용할 수 있으면, 네 가지
 포맷팅 메서드 모두 `Temporal.PlainDate`, `PlainDateTime`, `PlainTime`,
 `PlainYearMonth`, `PlainMonthDay`, `Instant` 값을 받습니다. Plain 값은
-벽시계 필드를 사용하며, `Instant`는 포매터의 시간대를 사용합니다. 범위의 끝점은
+벽시계 필드를 사용하며, `Instant`는 포매터의 시간대를 사용합니다. 범위의 시작점과 종료점은
 같은 Temporal 타입이어야 합니다. `ZonedDateTime`은
 [Temporal Intl 통합](https://tc39.es/proposal-temporal/#sec-temporal-handledatetimevalue)의 요구에 따라 거부됩니다.
 포맷팅은 캡처된 Temporal 내장 객체를 읽으며 인스턴스의 재정의를 무시하고,
@@ -85,8 +85,8 @@ import '@formatjs/intl-datetimeformat/polyfill-force'
 import '@formatjs/intl-datetimeformat/locale-data/en'
 ```
 
-옵션은 입력 타입과 관련된 필드만 선택합니다. 겹치지 않는 옵션은
-`TypeError`를, 호환되지 않는 달력은 `RangeError`를 발생시킵니다. 지원되는 달력은 `gregory`, `iso8601`, `buddhist`, `coptic`,
+옵션은 입력 타입과 관련된 필드만 선택합니다. 요청한 필드 중 입력 타입에 해당하는 필드가 하나도 없으면
+`TypeError`가 발생하고, 달력이 호환되지 않으면 `RangeError`가 발생합니다. 지원되는 달력은 `gregory`, `iso8601`, `buddhist`, `coptic`,
 `ethiopic`, `ethioaa`, `roc`, `indian`, `islamic-civil`, `islamic-tbla`, `islamic-umalqura`, `persian`,
 `japanese`, `hebrew`, `chinese`, `dangi`입니다. `PlainYearMonth`와 `PlainMonthDay`는
 `iso8601`을 포함하여 포매터의 달력이 정확히 일치해야 합니다.
@@ -263,7 +263,7 @@ new Intl.DateTimeFormat('en', {calendar: 'hebrew'}).format(new Date())
 ```
 
 달력 모듈은 자동으로 등록되며, 폴리필 설치 전에 대기열에 들어갈 수도 있습니다.
-연산 데이터와 로케일 패턴은 어떤 순서로 로드되어도 됩니다.
+연산 모듈과 로케일 패턴은 어떤 순서로 로드되어도 됩니다.
 둘 다 로드된 달력만 달력 협상에 참여하며, 로드되지 않은
 달력을 요청하면 로드된 달력으로 폴백됩니다. 기존 포매터는
 생성될 때 선택된 달력을 유지합니다.
@@ -403,7 +403,7 @@ const dtf = new Intl.DateTimeFormat('en-GB', {
 시간대가 없으면, 해당 시간대를 다시 사용할 수 있을 때까지 새 포매터는 호스트 시간대 또는 UTC를
 사용합니다.
 
-`__setDefaultTimeZone`은 사양에 없으므로, 호출하기 전 그리고 tz 데이터가 로드된 후에 해당 함수가 존재하는지 확인해야 합니다. 예:
+`__setDefaultTimeZone`은 사양에 없으므로, 호출하기 전 그리고 시간대 데이터가 로드된 후에 해당 함수가 존재하는지 확인해야 합니다. 예:
 
 ```tsx
 import '@formatjs/intl-datetimeformat/polyfill.js'
@@ -500,7 +500,7 @@ AM/PM 앞뒤 공백은 로케일의 기본 CLDR 패턴을 따르며, 지정된 �
 로케일 데이터는 영어의 `en-US`처럼 CLDR 기본 콘텐츠 변형을 등록합니다.
 지역 데이터를 로드해도 명시적으로 로드한 언어 데이터는 유지됩니다.
 
-`formatRangeToParts`는 각 부분에 `startRange`, `endRange`, `shared` 레이블을 붙입니다.
+`formatRangeToParts`는 각 부분에 `startRange`, `endRange`, `shared` 중 하나의 레이블을 붙입니다.
 사용할 수 있는 구간 패턴이 없으면 각 끝점은 자체 리터럴을 유지하고
 구분자는 공유됩니다.
 

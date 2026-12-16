@@ -11,7 +11,7 @@
 | `i18next-http-backend`                        | 동적 `import()`                                        | 플러그인 불필요                       |
 | `i18next-browser-languagedetector`            | `@formatjs/intl-localematcher` + `navigator.languages` | 또는 미들웨어 사용(Next.js)           |
 | 네임스페이스 파일(`common.json`, `home.json`) | 로케일당 단일 파일(`en.json`)                          | 수동으로 분할 가능                    |
-| `interpolation.escapeValue`                   | 기본 제공 XSS 안전성                                   | FormatJS는 기본적으로 이스케이프 처리 |
+| `interpolation.escapeValue`                   | 기본 제공 XSS 방지 기능                                | FormatJS는 기본적으로 이스케이프 처리 |
 | 플러그인 / 백엔드                             | 번들러 플러그인                                        | SWC, Babel, Vite, TS 트랜스포머       |
 
 ## 문법 차이
@@ -110,7 +110,7 @@ ICU 복수형 문법은 모든 변형을 하나의 문자열에 담기 때문에
 }
 ```
 
-FormatJS는 기본적으로 평면 키-값 쌍을 사용합니다. 원한다면 [`@formatjs/cli`](/docs/tooling/cli)의 `--format` 옵션을 사용해 추출과 컴파일 과정에서 중첩 구조를 다룰 수 있지만, 런타임은 항상 평면 맵을 기대합니다.
+FormatJS는 기본적으로 평면 키-값 쌍을 사용합니다. 원한다면 [`@formatjs/cli`](/docs/tooling/cli)의 `--format` 옵션을 사용해 추출과 컴파일 과정에서 중첩 구조를 다룰 수 있지만, 런타임에는 항상 평면 맵이 필요합니다.
 
 ## 단계별 마이그레이션
 

@@ -3,8 +3,8 @@ title: Intl Runtime (Rust)
 ---
 
 `formatjs_intl`은 애플리케이션 수준의 Rust 런타임입니다. 메시지
-설명자, 번역 카탈로그, ICU4X 로케일 협상, 공유
-컴파일된 메시지 캐시를 결합합니다.
+설명자, 번역 카탈로그, ICU4X 로케일 협상, 컴파일된 메시지의
+공유 캐시를 결합합니다.
 
 ## 설치
 
@@ -99,7 +99,7 @@ const GREETING: MessageDescriptor = message_descriptor!(
 formatjs extract "src/**/*.rs" --out-file messages.json
 ```
 
-안정적인 의미 있는 ID를 선호한다면 `id: "greeting"`을 사용하세요.
+의미가 분명하고 변하지 않는 ID를 선호한다면 `id: "greeting"`을 사용하세요.
 
 ## 인라인 포맷팅
 
@@ -123,7 +123,7 @@ let greeting = format_message!(
 ```
 
 이 매크로는 `String`을 반환합니다. 일반적인 카탈로그 및 기본 메시지 폴백을 사용합니다.
-캐시 인프라 때문에 포맷팅할 수 없으면
+캐시 인프라 때문에 포맷할 수 없으면
 `with_on_error`를 통해 오류를 보고하고 `default_message`를 그대로 반환합니다. 명시적인 `Result` 처리가 필요하다면
 `format_message_to_string`을 사용하세요.
 
@@ -132,7 +132,7 @@ let greeting = format_message!(
 인터페이스가 임의의 문자열이 아니라 포맷된 텍스트를 받아야 한다면
 `formatted_message!`를 사용하세요. 이 매크로는 `formatjs_intl::FormattedMessage`를 반환하며,
 `format_message!`와 동일한 추출, ID, 로케일 협상, 폴백, `with_on_error`
-보고 방식을 사용합니다. 원시 문자열 생성자는 없습니다.
+보고 방식을 사용합니다. 일반 문자열을 직접 받는 생성자는 없습니다.
 
 번역되지 않은 콘텐츠는 `VerbatimSource`를 구현하는
 애플리케이션 소유 타입에서 와야 합니다. 이 트레이트는 범용 문자열 래퍼나 진단 오류가 아니라
@@ -175,8 +175,8 @@ fn render(intl: &Intl, file: &SelectedFile) -> FormattedMessage {
 인프라 실패 시 설명자 기본값으로 복구하기도 합니다. 최종 표시 단계에서
 `as_str()`로 결과를 읽거나 `into_string()`으로 소비하세요.
 
-마이그레이션: `FormattedMessage::verbatim(...)`은 제거되었습니다. 허용된
-번역되지 않은 소스를 도메인 소유 `VerbatimSource` 구현 뒤로 옮기고,
+마이그레이션: `FormattedMessage::verbatim(...)`은 제거되었습니다. 번역하지 않고 사용할 수 있는 소스는
+도메인 타입에 `VerbatimSource`를 구현해 제공하고,
 작성된 메시지에서 `Verbatim::new(&source)`로 보간하세요. 이전 생성자를
 모든 것을 받는 문자열 래퍼나 진단 정보를 전달하는 `"{detail}"`
 메시지로 대체하지 마세요.
@@ -229,7 +229,7 @@ select 인수에는 선택자와 호환되는 값이 필요합니다. 파싱은 
 `values: {b: |parts| Ok(parts)}`. 현지화된 출력용 `formatted_message!`
 인터페이스는 리치 콜백과 검사되지 않은 문자열에 대한 제한을 유지합니다.
 
-이는 `Value::tag(...)`를 포함하여 이미 `Value`로 지워진 인라인 값에 대해
+이는 `Value::tag(...)`를 포함하여 이미 `Value`로 변환되어 원래 타입 정보가 지워진 인라인 값에 대해
 호환성이 깨지는 변경 사항입니다. 대신 원래의 스칼라나 콜백을 전달하세요. 명시적인
 `values: &values` 맵은 런타임 검증을 유지합니다. 재사용 가능한 설명자와 ID만 사용하는
 호출은 아직 인수 계약을 포함하지 않습니다. 값 범위와 번역된 카탈로그

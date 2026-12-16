@@ -50,7 +50,7 @@ pnpm add -D @formatjs/unplugin
 
 호출 대상 객체와 관계없이 함수나 메서드 이름으로 호출을 식별합니다. 여기에는
 네임스페이스가 있는 선언과 `additionalFunctionNames`에 지정한 이름도 포함됩니다.
-괄호나 TypeScript 래퍼(`as`, `satisfies`, 비 null 단언, 꺾쇠괄호를 사용한
+괄호나 TypeScript 래퍼(`as`, `satisfies`, null 아님 단언, 꺾쇠괄호를 사용한
 타입 단언)로 인라인 설명자, `defineMessages` 맵 또는 개별 항목을 감싸도
 인식에 영향을 주지 않습니다. 여러 래퍼를 중첩한 경우에도 마찬가지입니다.
 변환 후에도 이러한 래퍼는 유지됩니다.

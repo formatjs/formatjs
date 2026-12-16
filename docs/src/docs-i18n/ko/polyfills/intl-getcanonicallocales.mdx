@@ -1,7 +1,7 @@
 [공식 ECMAScript 적합성 테스트 스위트](https://github.com/tc39/test262)로 테스트된 `Intl.getCanonicalLocales`의 폴리필/포니필입니다.
 
-[![npm Version](https://img.shields.io/npm/v/@formatjs/intl-getcanonicallocales.svg?style=flat-square)](https://www.npmjs.org/package/@formatjs/intl-getcanonicallocales)
-![size](https://badgen.net/bundlephobia/minzip/@formatjs/intl-getcanonicallocales)
+[![npm 버전](https://img.shields.io/npm/v/@formatjs/intl-getcanonicallocales.svg?style=flat-square)](https://www.npmjs.org/package/@formatjs/intl-getcanonicallocales)
+![번들 크기](https://badgen.net/bundlephobia/minzip/@formatjs/intl-getcanonicallocales)
 
 ## 설치
 
@@ -44,11 +44,11 @@ Symbol인 length는 `TypeError`를 발생시키며, NaN이나 음수 length는 �
 
 ### polyfill-fastly.io 사용
 
-[polyfill-fastly.io URL Builder](https://polyfill-fastly.io/)를 사용하여 `Intl.GetCanonicalLocales`용 폴리필 script 태그를 만들 수 있습니다. 예를 들면 다음과 같습니다.
+[polyfill-fastly.io URL Builder](https://polyfill-fastly.io/)를 사용하여 `Intl.getCanonicalLocales`용 폴리필 script 태그를 만들 수 있습니다. 예를 들면 다음과 같습니다.
 
 ```html
-<!-- Polyfill Intl.GetCanonicalLocales & its dependencies -->
-<script src="https://polyfill-fastly.io/v3/polyfill.min.js?features=Intl.GetCanonicalLocales"></script>
+<!-- Polyfill Intl.getCanonicalLocales & its dependencies -->
+<script src="https://polyfill-fastly.io/v3/polyfill.min.js?features=Intl.getCanonicalLocales"></script>
 ```
 
 ### 간단한 사용법
@@ -79,7 +79,7 @@ async function polyfill() {
 
 Hermes 임베더는 JSI를 통해 Rust 기반 구현을 사용할 수 있습니다.
 [Hermes Intl SDK](/docs/guides/hermes-intl)에서는 사전 빌드된 데스크톱/Android
-아카이브, 한 번의 호출로 끝나는 설치, 컴파일된 로케일 데이터를 다룹니다. 개별 소비자는
+아카이브, 한 번의 호출로 끝나는 설치, 컴파일된 로케일 데이터를 다룹니다. SDK를 개별적으로 사용하는 프로젝트에서는
 여전히 `formatjs::installCanonicalLocales(runtime)`을 호출할 수 있습니다.
 
 ## 테스트
@@ -115,8 +115,8 @@ CLDR 복합 별칭은 일치한 하위 태그를 제거하고, 관련 없는 필
 로케일 파싱은 ASCII 하위 태그를 직접 검사하며 레거시 RegExp 정적 속성을 보존합니다.
 확장 싱글턴 매칭은 중복 감지를 포함하여 대소문자를 구분하지 않습니다.
 
-다른 확장을 정렬할 때도 비공개 사용 시퀀스는 맨 마지막에 유지됩니다. 예를 들어
-`en-z-foo-u-kn-x-private`는 `en-u-kn-z-foo-x-private`가 되며, 비공개 사용
+다른 확장을 정렬할 때도 사용자 정의용 시퀀스는 맨 마지막에 유지됩니다. 예를 들어
+`en-z-foo-u-kn-x-private`는 `en-u-kn-z-foo-x-private`가 되며, 사용자 정의용
 페이로드는 대소문자 외에는 변경되지 않습니다.
 
 ## 측정된 성능

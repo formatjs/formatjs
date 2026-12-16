@@ -1,4 +1,4 @@
-[![npm Version](https://img.shields.io/npm/v/react-intl.svg?style=flat-square)](https://www.npmjs.org/package/react-intl)
+[![npm 버전](https://img.shields.io/npm/v/react-intl.svg?style=flat-square)](https://www.npmjs.org/package/react-intl)
 
 **React Intl 문서에 오신 것을 환영합니다! 이곳에서 React Intl 문서를 찾을 수 있습니다**. 언제든지 풀 리퀘스트를 열어 문서 개선에 기여해 주세요.
 
@@ -36,7 +36,7 @@ Hermes 앱에는 네이티브 [Hermes Intl SDK](/docs/guides/hermes-intl)를 권
 (New Architecture를 사용하는 React Native 0.76+용으로 바로 교체해 쓸 수 있는 `@formatjs/react-native-hermes-intl` 패키지와 선택적
 `@formatjs/react-native-hermes-temporal` 패키지). 엔트리 포인트의 맨 위,
 `react-intl`보다 먼저 import하세요. 네이티브 코드를 추가하거나 앱을 다시 빌드할 수 없다면
-[TypeScript 폴리필 대안](/docs/guides/react-native-hermes)을
+[TypeScript 폴리필 폴백](/docs/guides/react-native-hermes)을
 사용하세요.
 
 다른 React Native 런타임에서는 런타임에 `Intl` 지원이 내장되어 있는지 확인하세요([JSC International variant](https://github.com/react-native-community/jsc-android-buildscripts#international-variant)와 유사). 자세한 내용은 다음 이슈를 참고하세요.
@@ -242,13 +242,13 @@ exclude: /node_modules\/(?!react-intl|intl-messageformat|@formatjs\/icu-messagef
 
 # 핵심 개념
 
-- 포매터(Date, Number, Message, Relative)
+- 포매터(날짜, 숫자, 메시지, 상대 시간)
 - 프로바이더와 인젝터
 - API와 컴포넌트
 - 메시지 설명자
 - 메시지 문법
 - 추출을 위한 기본 메시지 정의
-- 사용자 지정 이름 있는 포맷
+- 이름이 있는 사용자 지정 포맷
 
 # 예제 앱
 

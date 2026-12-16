@@ -1,6 +1,6 @@
 react-intl을 사용하는 모듈에서 번역할 문자열 메시지를 처리합니다. 구체적으로는 다음과 같습니다.
 
-- 메시지가 문법 문제 없이 ICU를 준수하는지 파싱하고 검증합니다.
+- 메시지를 파싱하여 문법 오류 없이 ICU 표준을 준수하는지 검증합니다.
 - 런타임에 사용되지 않는 `description`을 메시지 설명자에서 제거하여 바이트를 절약합니다.
 - 런타임에 사용되지 않는 `defaultMessage`를 메시지 설명자에서 제거하여 바이트를 절약하는 옵션을 제공합니다.
 - 특정 패턴에 따라 메시지 ID를 자동으로 주입합니다.
@@ -204,7 +204,7 @@ function MyComponent() {
 <FormattedMessage defaultMessage="foo" id="bar" />
 ```
 
-`{pragma: "@intl-meta"}` 옵션을 사용하면 결과 파일에서 `// @intl-meta project:my-custom-project`를 파싱하여 `{project: 'my-custom-project'}`로 만듭니다.
+`{pragma: "@intl-meta"}` 옵션을 사용하면 `// @intl-meta project:my-custom-project`를 파싱하여 결과 파일에 `{project: 'my-custom-project'}`를 기록합니다.
 
 ### **`ast`**
 
