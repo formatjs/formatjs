@@ -104,40 +104,49 @@ pub fn line_col(source: &str, offset: u32) -> (usize, usize) {
 }
 
 /// Apply all non-overlapping fixes from `diagnostics` to `source`.
+/// Each diagnostic's `Fix` is applied atomically (all edits or none), and
+/// zero-width insertions at the same byte offset conflict with one another
+/// (so multi-pass fixers handle them cleanly on subsequent passes).
 /// Returns `(updated_source, applied_fix_count)`.
 pub fn apply_fixes(source: &str, diagnostics: &[LintDiagnostic]) -> (String, usize) {
-    let mut edits: Vec<&TextEdit> = diagnostics
-        .iter()
-        .filter_map(|d| d.fix.as_ref())
-        .flat_map(|f| f.edits.iter())
-        .collect();
-
-    if edits.is_empty() {
-        return (source.to_string(), 0);
-    }
-
-    // Sort ascending by start, then end.
-    edits.sort_by_key(|e| (e.start, e.end));
-
-    // Keep only non-overlapping, in-bounds edits.
-    let mut selected: Vec<&TextEdit> = Vec::with_capacity(edits.len());
-    let mut last_end = 0u32;
     let len = source.len() as u32;
-    for edit in edits {
-        if edit.start <= edit.end
-            && edit.end <= len
-            && edit.start >= last_end
-            && source.is_char_boundary(edit.start as usize)
-            && source.is_char_boundary(edit.end as usize)
-        {
-            selected.push(edit);
-            last_end = edit.end;
+    let mut selected: Vec<&TextEdit> = Vec::new();
+    let mut applied_fixes = 0usize;
+
+    for diag in diagnostics {
+        let Some(fix) = diag.fix.as_ref() else {
+            continue;
+        };
+        if fix.edits.is_empty() {
+            continue;
         }
+        let mut fix_edits: Vec<&TextEdit> = fix.edits.iter().collect();
+        fix_edits.sort_by_key(|e| (e.start, e.end));
+        let valid = fix_edits.iter().enumerate().all(|(i, e)| {
+            e.start <= e.end
+                && e.end <= len
+                && source.is_char_boundary(e.start as usize)
+                && source.is_char_boundary(e.end as usize)
+                && (i == 0 || !edits_conflict(fix_edits[i - 1], e))
+        });
+        if !valid {
+            continue;
+        }
+        if fix_edits
+            .iter()
+            .any(|e| selected.iter().any(|s| edits_conflict(s, e)))
+        {
+            continue;
+        }
+        selected.extend(fix_edits);
+        applied_fixes += 1;
     }
 
     if selected.is_empty() {
         return (source.to_string(), 0);
     }
+
+    selected.sort_by_key(|e| (e.start, e.end));
 
     let mut out = String::with_capacity(source.len());
     let mut cursor = 0usize;
@@ -147,7 +156,19 @@ pub fn apply_fixes(source: &str, diagnostics: &[LintDiagnostic]) -> (String, usi
         cursor = edit.end as usize;
     }
     out.push_str(&source[cursor..]);
-    (out, selected.len())
+    (out, applied_fixes)
+}
+
+fn edits_conflict(a: &TextEdit, b: &TextEdit) -> bool {
+    if a.start == a.end && b.start == b.end {
+        a.start == b.start
+    } else if a.start == a.end {
+        a.start > b.start && a.start < b.end
+    } else if b.start == b.end {
+        b.start > a.start && b.start < a.end
+    } else {
+        a.start < b.end && b.start < a.end
+    }
 }
 
 #[cfg(test)]

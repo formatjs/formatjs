@@ -1,7 +1,9 @@
 use crate::config::LintConfig;
 use crate::diagnostic::LintDiagnostic;
 use crate::directives::DisableDirectives;
-use crate::rules::{LintContext, descriptor_literal, message_types, plural_placeholder};
+use crate::rules::{
+    LintContext, descriptor_literal, message_types, message_types_gen, plural_placeholder,
+};
 use crate::util::{extract_message_from_jsx_opening, extract_messages_from_call};
 use oxc::ast_visit::{Visit, walk};
 use oxc_allocator::Allocator;
@@ -25,6 +27,9 @@ pub struct FormatJsVisitor<'a> {
     /// Object spans already recognized as FormatJS message descriptors so
     /// `no-literal-string-in-object` does not double-flag them.
     message_descriptor_spans: HashSet<Span>,
+    /// CallExpression spans already handled by TypeScript `enforce-message-types`
+    /// contract verification/generation.
+    handled_message_type_calls: HashSet<Span>,
 }
 
 impl<'a> FormatJsVisitor<'a> {
@@ -33,6 +38,7 @@ impl<'a> FormatJsVisitor<'a> {
             ctx: LintContext::new(source, config),
             jsx_expr_depth: 0,
             message_descriptor_spans: HashSet::new(),
+            handled_message_type_calls: HashSet::new(),
         }
     }
 
@@ -56,6 +62,22 @@ impl<'a> FormatJsVisitor<'a> {
 }
 
 impl<'a> Visit<'a> for FormatJsVisitor<'a> {
+    fn visit_program(&mut self, program: &Program<'a>) {
+        if self
+            .ctx
+            .config
+            .rules
+            .enforce_message_types
+            .severity
+            .is_enabled()
+            && program.source_type.is_typescript()
+        {
+            self.handled_message_type_calls =
+                message_types_gen::check_program_message_types(&mut self.ctx, program);
+        }
+        walk::walk_program(self, program);
+    }
+
     fn visit_call_expression(&mut self, call: &CallExpression<'a>) {
         let messages = extract_messages_from_call(call, &self.ctx.config.settings);
         for info in &messages {
@@ -85,6 +107,7 @@ impl<'a> Visit<'a> for FormatJsVisitor<'a> {
             .enforce_message_types
             .severity
             .is_enabled()
+            && !self.handled_message_type_calls.contains(&call.span)
         {
             message_types::check_call_message_types(&mut self.ctx, call);
         }

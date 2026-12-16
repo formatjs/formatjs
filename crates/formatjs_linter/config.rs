@@ -195,6 +195,10 @@ pub struct NoCountWithoutPluralOptions {
 pub struct EnforceMessageTypesOptions {
     #[serde(default)]
     pub generate_types: bool,
+    #[serde(default)]
+    pub ignore_list: Vec<String>,
+    #[serde(default)]
+    pub module_source: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Default)]
