@@ -44,11 +44,11 @@ Symbol خطأ `TypeError`؛ بينما تُنتج القيم NaN والأطوا�
 
 ### عبر polyfill-fastly.io
 
-يمكنك استخدام [منشئ الروابط polyfill-fastly.io](https://polyfill-fastly.io/) لإنشاء وسم script للمكتبة التكميلية لـ `Intl.GetCanonicalLocales`. على سبيل المثال:
+يمكنك استخدام [منشئ الروابط polyfill-fastly.io](https://polyfill-fastly.io/) لإنشاء وسم script للمكتبة التكميلية لـ `Intl.getCanonicalLocales`. على سبيل المثال:
 
 ```html
-<!-- Polyfill Intl.GetCanonicalLocales & its dependencies -->
-<script src="https://polyfill-fastly.io/v3/polyfill.min.js?features=Intl.GetCanonicalLocales"></script>
+<!-- Polyfill Intl.getCanonicalLocales & its dependencies -->
+<script src="https://polyfill-fastly.io/v3/polyfill.min.js?features=Intl.getCanonicalLocales"></script>
 ```
 
 ### بسيط
@@ -59,8 +59,8 @@ import '@formatjs/intl-getcanonicallocales/polyfill.js'
 
 ### الاستيراد الديناميكي واكتشاف القدرات
 
-تكتشف الدالة `shouldPolyfill()` التطبيقات المفقودة وأخطاء التقييس
-المعروفة. ويستبدل التثبيت العادي التطبيقات التي تزيل `yes` من
+تكتشف الدالة `shouldPolyfill()` التنفيذات المفقودة وأخطاء التقييس
+المعروفة. ويستبدل التثبيت العادي التنفيذات التي تزيل `yes` من
 المفاتيح غير ذات الصلة (`en-u-aa-yes`) أو تفشل في تقييس الأسماء المستعارة المنطقية
 (`en-u-kn-yes` إلى `en-u-kn`).
 
@@ -85,7 +85,7 @@ async function polyfill() {
 
 ## الاختبارات
 
-يشغّل هدف Bazel `:test262` المجموعة الأصلية مقابل خط أساس مراجَع للأخطاء. ولا يعني نجاح فحص خط الأساس اجتياز كل اختبار. راجع [تقرير المطابقة](https://github.com/formatjs/formatjs/blob/main/knowledge-base/014-test262-conformance.md)؛ وشغّل `bazel test //packages/intl-getcanonicallocales:test262-strict` لاشتراط عدم وجود أي إخفاقات.
+يشغّل هدف Bazel `:test262` مجموعة الاختبارات الأصلية (upstream) مقابل خط أساس مراجَع للأخطاء. ولا يعني نجاح فحص خط الأساس اجتياز كل اختبار. راجع [تقرير المطابقة](https://github.com/formatjs/formatjs/blob/main/knowledge-base/014-test262-conformance.md)؛ وشغّل `bazel test //packages/intl-getcanonicallocales:test262-strict` لاشتراط عدم وجود أي إخفاقات.
 
 ## تحويل قوائم اللغات المحلية
 

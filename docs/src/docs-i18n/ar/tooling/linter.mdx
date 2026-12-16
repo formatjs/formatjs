@@ -118,7 +118,7 @@ messages.defineMessages({
 
 ## الإعدادات المشتركة
 
-تُطبَّق هذه الإعدادات على المستوى العام على جميع قواعد formatjs بمجرد تحديدها. راجع [Shared Settings](https://eslint.org/docs/user-guide/configuring/configuration-files#adding-shared-settings) لمزيد من التفاصيل حول كيفية ضبطها.
+تُطبَّق هذه الإعدادات على المستوى العام على جميع قواعد formatjs بمجرد تحديدها. راجع [الإعدادات المشتركة](https://eslint.org/docs/user-guide/configuring/configuration-files#adding-shared-settings) لمزيد من التفاصيل حول كيفية ضبطها.
 
 ### `formatjs.additionalFunctionNames`
 
@@ -1195,7 +1195,7 @@ I have {
 
 ```icu-message-format
 I won the {ranking}{
-  count, selectordinal,
+  ranking, selectordinal,
     one {st}
     two {nd}
     few {rd}
@@ -1206,8 +1206,8 @@ I won the {ranking}{
 **جيد:**
 
 ```icu-message-format
-I won the {ranking}{
-  count, selectordinal,
+I won the {
+  ranking, selectordinal,
     one {#st}
     two {#nd}
     few {#rd}

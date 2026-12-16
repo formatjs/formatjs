@@ -259,7 +259,7 @@ new IntlMessageFormat(parse('hello')).format() // prints out hello
 
 ### المنسّقات
 
-بالنسبة للرسائل المعقدة، قد يكون تهيئة بوانئ `Intl.*` مكلفاً. لذلك نتيح للمستخدم تمرير `formatters` لتزويد نسخ مخزّنة مؤقتاً (memoized) من كائنات `Intl` هذه. وعند دمج هذا الخيار مع [تمرير شجرة AST](#تمرير-شجرة-ast) و`fast-memoize`، يمكن تسريع الأداء بمقدار 30 ضعفاً وفقاً لاختبار الأداء أدناه.
+بالنسبة للرسائل المعقدة، قد تكون تهيئة بواني `Intl.*` مكلفة. لذلك نتيح للمستخدم تمرير `formatters` لتزويد نسخ مخزّنة مؤقتاً (memoized) من كائنات `Intl` هذه. وعند دمج هذا الخيار مع [تمرير شجرة AST](#تمرير-شجرة-ast) و`fast-memoize`، يمكن تسريع الأداء بمقدار 30 ضعفاً وفقاً لاختبار الأداء أدناه.
 
 على سبيل المثال:
 
@@ -339,8 +339,8 @@ const result = rich.format<{children: unknown[]}>({
 وعلى عكس دوال الأطر، تأخذ هذه الفئة `Values` على
 `IntlMessageFormat<Values>` والمخرجات الغنية على `format<RichOutput>` أو
 `formatToParts<RichOutput>`. راجع دليلَي
-[Intl الأساسي](/docs/intl#معاملات-الرسائل-محدّدة-الأنواع) و
-[React Intl](/docs/react-intl/api#وسائط-الرسائل-محددة-الأنواع) للاطلاع على
+[Intl الأساسي](/docs/intl#معاملات-الرسائل-محدّدة-الأنواع)
+و[React Intl](/docs/react-intl/api#وسائط-الرسائل-محددة-الأنواع) للاطلاع على
 `formatMessage<Values, RichOutput>` و`$t<Values, RichOutput>`.
 
 يمكن أن تكون خصائص العقد اختيارية، مثل `{count?: number}` أو

@@ -45,8 +45,8 @@ intl.$t(items) // Type error: count is required
 
 ### أصبحت الأنواع العامة للمنسّقات تصف وسائط الرسالة
 
-أصبح النوع العام الأول في `formatMessage` و`$t` يصف الآن وسائط ICU.
-وانتقل الناتج المنسّق (rich) إلى النوع العام الثاني، وقيمته الافتراضية هي `React.ReactNode`:
+أصبح النوع المعمّم الأول في `formatMessage` و`$t` يصف الآن وسائط ICU.
+وانتقل الناتج المنسّق (rich) إلى النوع المعمّم الثاني، وقيمته الافتراضية هي `React.ReactNode`:
 
 ```tsx
 // Before
@@ -57,7 +57,7 @@ intl.$t<{name: MessageValue}, React.ReactNode>(descriptor, values)
 ```
 
 استورد `MessageValue` من `react-intl`. ومع النتائج محدَّدة الأنواع من `defineMessage` أو
-`defineMessages`، احذف الأنواع العامة في موضع الاستدعاء، إذ يوفرها الواصف نفسه.
+`defineMessages`، احذف الأنواع المعمّمة في موضع الاستدعاء، إذ يوفرها الواصف نفسه.
 أما الواصفات العادية غير محدَّدة الأنواع فتبقى متساهلة.
 
 ### نتائج الدوال المساعدة للقراءة فقط
@@ -69,10 +69,10 @@ intl.$t<{name: MessageValue}, React.ReactNode>(descriptor, values)
 إذا كنت بحاجة إلى معرّفات حرفية أو بيانات وصفية مخصّصة إلى جانب أنواع وسائط صريحة،
 فاستخدم `defineMessage<Values, typeof descriptor>(descriptor)` أو
 `defineMessages<Contracts, typeof catalog>(catalog)`. لا تستطيع TypeScript استنتاج
-النوع العام الثاني بعد أن تحدّد الأول.
+النوع المعمّم الثاني بعد أن تحدّد الأول.
 
 تحتاج تعابير الإنشاء القديمة `defineMessages<Key, Descriptor>` إلى
-النوع العام الثالث: `defineMessages<Key, Descriptor, Record<Key, Descriptor>>`.
+النوع المعمّم الثالث: `defineMessages<Key, Descriptor, Record<Key, Descriptor>>`.
 
 ### يتحقق FormattedMessage محدَّد الأنواع من القيم
 

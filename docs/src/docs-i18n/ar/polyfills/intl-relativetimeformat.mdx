@@ -266,7 +266,7 @@ async function polyfill(locale: string) {
 التوحيد القياسي، ثم تستدعي `formatjs::installRelativeTimeFormat(runtime)`.
 ولا تحتاج SDK إلى أن يحمّل التطبيق أي لغات محلية. وتظل التجاوزات الصريحة متاحة
 عبر `Intl.RelativeTimeFormat.__addLocaleData`.
-وتتضمن SDK المستقلة `:relativetimeformat`، والترويسات، ومصادر المحوّل،
+وتتضمن SDK المستقلة `:relativetimeformat`، والترويسات، ومصادر المهايئ (adapter)،
 و`js/39-IntlRelativeTimeFormat.js` للتثبيت المصرَّف مسبقًا، واللغات المحلية المصرَّفة،
 و`examples/relativetimeformat-smoke.ts`. راجع
 [دليل SDK](https://github.com/formatjs/formatjs/blob/main/native/hermes/package/README.md).

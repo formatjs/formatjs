@@ -56,7 +56,7 @@ Array.from(new Intl.Segmenter('en').segment('A🙂B'), part => part.segment)
 للجهاز وفق IANA تلقائيًا (`CFTimeZoneCopySystem` على iOS/macOS،
 و`persist.sys.timezone` على Android).
 
-للتكامل المباشر عبر CMake، اربط محوّل Temporal إلى جانب Intl،
+للتكامل المباشر عبر CMake، اربط مهايئ Temporal إلى جانب Intl،
 وثبّت كليهما على خيط JavaScript قبل سكربتات التطبيق:
 
 ```cmake
