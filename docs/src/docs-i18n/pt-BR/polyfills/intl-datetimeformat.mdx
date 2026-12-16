@@ -1,0 +1,592 @@
+Um polyfill para Intl.DateTimeFormat testado pela [suíte oficial de testes de conformidade do ECMAScript](https://github.com/tc39/test262)
+
+[![npm Version](https://img.shields.io/npm/v/@formatjs/intl-datetimeformat.svg?style=flat-square)](https://www.npmjs.org/package/@formatjs/intl-datetimeformat)
+![size](https://badgen.net/bundlephobia/minzip/@formatjs/intl-datetimeformat)
+
+<Admonition type="caution">
+  Os calendários gregoriano e ISO 8601 são integrados. Os demais exigem módulos
+  opcionais e padrões de localidade. Se o calendário solicitado não estiver
+  carregado, será usado um dos calendários carregados.
+</Admonition>
+
+As strings de deslocamento de `timeZone` usam formatos de hora e minuto como `+05:30`.
+
+Os pacotes de fusos horários mantêm as transições históricas e as regras futuras
+recorrentes dos arquivos TZif da IANA. O horário de verão continua após 2100 conforme as
+regras da versão fixada. Mudanças legais posteriores exigem dados de fuso horário
+atualizados.
+
+## Conformidade com a especificação ECMA-402
+
+Os caches de slots privados, localidades e padrões capturam seus métodos de WeakMap
+durante o carregamento dos módulos.
+
+Este pacote implementa `Intl.DateTimeFormat`. Consulte o [relatório de conformidade](https://github.com/formatjs/formatjs/blob/main/knowledge-base/014-test262-conformance.md) para conhecer a cobertura dos testes e as limitações conhecidas.
+
+A renderização dos padrões preserva campos não reconhecidos como partes `unknown`.
+Campos de dois dígitos mantêm seus dois últimos pontos de código Unicode, inclusive
+dígitos suplementares.
+
+A exibição de anos não positivos do calendário segue a
+[ECMA-402, §11.5.4, etapa 15.f.iv](https://tc39.es/ecma402/#sec-formatdatetimepattern):
+o ano exibido é `1 - year`. Por exemplo, o ano 0 do calendário budista é exibido como 1.
+O ICU nativo atualmente exibe 0. A aritmética do calendário mantém o ano original. Os
+registros de hora local gregorianos/ISO mantêm os anos astronômicos com sinal conforme a
+[§11.5.12, Tabela 17](https://tc39.es/ecma402/#sec-datetimeformat-tolocaltime-records).
+A formatação converte o ano 0 em 1 a.C. e o ano −1 em 2 a.C.
+
+A análise interna dos padrões de localidade segue a
+[ECMA-402 §9.2.15](https://tc39.es/ecma402/#sec-partitionpattern) e usa operações de
+string capturadas. O relatório acima continua acompanhando a conformidade total do
+formatador.
+
+A alocação do resultado de `formatToParts` segue a
+[ECMA-262 §10.4.2.2 ArrayCreate](https://tc39.es/ecma262/#sec-arraycreate). Cada parte
+retornada tem propriedades de dados próprias `type` e `value`, graváveis, enumeráveis e
+configuráveis.
+
+As implementações em TypeScript e Rust também executam comparações independentes com
+snapshots do ICU4J 79.1 na integração contínua do Bazel: 12.808 casos que abrangem 17
+localidades, calendários, sistemas de numeração, horário de verão, estilos, frações de
+segundo e partes de intervalos. Os snapshots mantêm as evidências brutas do ICU4J e do
+ICU4C, inclusive as diferenças exigidas pelo ECMA-402. Isso não implica paridade total
+com o ICU. Consulte a [cobertura dos snapshots](https://github.com/formatjs/formatjs/tree/main/crates/intl_datetimeformat/tests).
+O ICU4C 79 verifica de forma independente 145 strings de intervalos nos limites entre
+períodos do dia em relação ao ICU4J, inclusive relógios de 12 e 24 horas e períodos
+flexíveis explícitos. A auditoria completa também captura strings e partes do ICU4C para
+5.678 intervalos. Diferenças não classificadas fazem a auditoria falhar. Os dados dos
+campos dos extremos verificam as correções da especificação. Os modelos de intervalo
+gerados são expandidos antes da correspondência. Testes de tamanho de pacote controlam o
+crescimento dos dados de localidade.
+
+### Recursos implementados
+
+#### ✅ Métodos principais
+
+- **`format(date)`** - Formata uma única data/hora
+- **`formatToParts(date)`** - Formata uma data/hora e retorna um array de partes
+- **`formatRange(startDate, endDate)`** - Formata um intervalo de datas ([Proposta](https://github.com/tc39/proposal-intl-DateTimeFormat-formatRange))
+- **`formatRangeToParts(startDate, endDate)`** - Formata um intervalo de datas e retorna um array de partes com indicação da origem
+- **`resolvedOptions()`** - Retorna as opções de formatação resolvidas
+
+Os padrões de intervalo podem usar campos de larguras diferentes dos padrões de data
+única. Intervalos reduzidos a uma data reutilizam a saída de data única. Campos
+compartilhados usam o início do intervalo.
+
+#### Entradas Temporal
+
+Quando `globalThis.Temporal` está disponível antes da importação deste polyfill, os
+quatro métodos de formatação aceitam valores `Temporal.PlainDate`, `PlainDateTime`,
+`PlainTime`, `PlainYearMonth`, `PlainMonthDay` e `Instant`. Os valores Plain usam os
+próprios campos de hora local. Já `Instant` usa o fuso horário do formatador. Os
+extremos do intervalo devem ter o mesmo tipo Temporal. O valor `ZonedDateTime` é
+rejeitado, como exige a [integração de Temporal com Intl](https://tc39.es/proposal-temporal/#sec-temporal-handledatetimevalue).
+A formatação lê os recursos intrínsecos capturados de Temporal, ignora sobrescritas na
+instância e converte os campos de entrada sem alterar o estado legado de `RegExp`.
+
+Em ambientes de execução sem Temporal nativo, instale
+[`@formatjs/temporal`](/docs/polyfills/temporal) e carregue-o primeiro:
+
+```js
+import '@formatjs/temporal/polyfill.js'
+import '@formatjs/intl-datetimeformat/polyfill-force'
+import '@formatjs/intl-datetimeformat/locale-data/en'
+```
+
+As opções selecionam apenas os campos relevantes para o tipo de entrada. Opções sem
+campos em comum com a entrada geram `TypeError`. Calendários incompatíveis geram
+`RangeError`. Os calendários aceitos são `gregory`, `iso8601`, `buddhist`, `coptic`,
+`ethiopic`, `ethioaa`, `roc`, `indian`, `islamic-civil`, `islamic-tbla`,
+`islamic-umalqura`, `persian`, `japanese`, `hebrew`, `chinese` e `dangi`. Para
+`PlainYearMonth` e `PlainMonthDay`, o calendário deve corresponder exatamente ao do
+formatador, inclusive no caso de `iso8601`. Os aliases de calendário são convertidos
+para a forma canônica. A opção `calendar: 'islamicc'` seleciona `islamic-civil`.
+
+#### ✅ Opções dateStyle e timeStyle
+
+- **Proposta**: [dateStyle e timeStyle de Intl.DateTimeFormat](https://github.com/tc39/proposal-intl-datetime-style)
+- **Valores**: `'full'`, `'long'`, `'medium'`, `'short'`
+- **Uso**: podem ser usadas separadamente ou em conjunto para formatar datas e horas rapidamente
+- **Exemplo**:
+
+#### Importação global
+
+```js
+new Intl.DateTimeFormat('en', {dateStyle: 'long', timeStyle: 'short'})
+// "January 1, 2024 at 12:00 PM"
+```
+
+<Admonition type="info">
+    A importação global não inclui declarações de tipos do TypeScript. Para projetos TypeScript, recomendamos importar módulos ES.
+
+    Se optar pela importação global, inclua manualmente no projeto os arquivos de declaração de tipos correspondentes (.d.ts) para evitar erros de tipo.
+
+</Admonition>
+
+#### Módulos ES
+
+```js
+import {DateTimeFormat} from '@formatjs/intl-datetimeformat'
+
+new DateTimeFormat('en', {dateStyle: 'long', timeStyle: 'short'})
+// "January 1, 2024 at 12:00 PM"
+```
+
+#### ✅ Opções ampliadas de timeZoneName
+
+A formatação de fusos horários históricos preserva os nomes diretos do CLDR anteriores a
+1970 e inclui os segundos do deslocamento quando recorre a nomes GMT localizados.
+
+Há suporte para os 6 valores de `timeZoneName`:
+
+- **`'short'`** - Formato padrão curto (por exemplo, "EST", "PST")
+- **`'long'`** - Formato padrão longo (por exemplo, "Eastern Standard Time")
+- **`'shortOffset'`** - Formato curto com deslocamento em relação ao UTC (por exemplo, "GMT-5")
+- **`'longOffset'`** - Formato longo com deslocamento em relação ao UTC (por exemplo, "GMT-05:00")
+- **`'shortGeneric'`** - Formato genérico curto sem indicação de local (por exemplo, "ET", "PT")
+- **`'longGeneric'`** - Formato genérico longo sem indicação de local (por exemplo, "Eastern Time")
+
+#### ✅ Recursos adicionais
+
+- **dayPeriod** - Formata períodos do dia (`'narrow'`, `'short'`, `'long'`)
+- **fractionalSecondDigits** - Controla a precisão decimal dos segundos (1 a 3 dígitos)
+- **era** - Formata as informações de era (`'narrow'`, `'short'`, `'long'`)
+- **hour12** e **hourCycle** - Controlam o formato de 12 ou 24 horas
+- **Suporte completo aos fusos horários da IANA** - Mais de 600 fusos horários com transições precisas de horário de verão
+- **Fusos horários com deslocamento UTC** - Suporte direto a deslocamentos (por exemplo, `'+01:00'`, `'-05:30'`)
+
+### Recursos não implementados (propostas no estágio 2.7, ainda não finalizadas)
+
+- **Opção eraDisplay** - Controla a visibilidade da era (`'always'`, `'never'`, `'auto'`)
+- **Suporte a monthCode** - Códigos de mês ISO 8601 para calendários não gregorianos
+
+## Recursos
+
+- [dateStyle/timeStyle](https://github.com/tc39/proposal-intl-datetime-style)
+- [formatRange](https://github.com/tc39/proposal-intl-DateTimeFormat-formatRange)
+
+## Instalação
+
+<Tabs
+groupId="npm"
+defaultValue="npm"
+values={[
+{label: 'npm', value: 'npm'},
+{label: 'yarn', value: 'yarn'},
+{label: 'pnpm', value: 'pnpm'},
+]}>
+<TabItem value="npm">
+
+```sh
+npm i @formatjs/intl-datetimeformat
+```
+
+</TabItem>
+<TabItem value="yarn">
+
+```sh
+yarn add @formatjs/intl-datetimeformat
+```
+
+</TabItem>
+<TabItem value="pnpm">
+
+```sh
+pnpm add @formatjs/intl-datetimeformat
+```
+
+</TabItem>
+</Tabs>
+
+## Requisitos
+
+Este pacote exige os seguintes recursos:
+
+- [`Intl.getCanonicalLocales`](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Intl/getCanonicalLocales) ou [polyfill](intl-getcanonicallocales)
+- [`Intl.Locale`](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Intl/Locale) ou [polyfill](intl-locale).
+- [`Intl.NumberFormat`](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/NumberFormat) com `formatToParts` e suporte ao sistema de numeração selecionado ou o [polyfill de NumberFormat](intl-numberformat).
+
+A opção `numberingSystem` e a extensão `nu` da localidade aceitam os sistemas numéricos
+do CLDR, inclusive dígitos suplementares como os do adlam. Os campos de dois dígitos
+mantêm dois dígitos completos. Carregue o polyfill de NumberFormat quando o ambiente não
+oferecer o sistema de numeração solicitado.
+
+## Uso
+
+### Via polyfill-fastly.io
+
+Use o [Construtor de URL do polyfill-fastly.io](https://polyfill-fastly.io/) para criar uma tag de script do polyfill de `Intl.DateTimeFormat`. Por padrão, a URL gerada não inclui dados de localidade. Para adicioná-los, acrescente `Intl.DateTimeFormat.~locale.<locale>` à lista de recursos junto com os dados de localidade dos demais polyfills necessários. Por exemplo:
+
+```html
+<!-- Polyfill Intl.DateTimeFormat, its dependencies & `en` locale data -->
+<script src="https://polyfill-fastly.io/v3/polyfill.min.js?features=Intl.DateTimeFormat,Intl.DateTimeFormat.~locale.en,Intl.NumberFormat.~locale.en"></script>
+```
+
+### Simples
+
+```tsx
+import '@formatjs/intl-datetimeformat/polyfill.js'
+import '@formatjs/intl-datetimeformat/locale-data/en.js' // locale-data for en
+import '@formatjs/intl-datetimeformat/add-all-tz.js' // Add ALL tz data
+```
+
+O polyfill também substitui `Date.prototype.toLocaleString`, `toLocaleDateString` e
+`toLocaleTimeString` pelas versões com o comportamento do ECMA-402, inclusive os padrões
+de data e hora quando apenas `timeZone` está definido. Datas inválidas retornam
+`"Invalid Date"`. Com datas válidas, localidades e opções inválidas geram exceções.
+
+Substituir `Object.prototype.isPrototypeOf` não afeta a construção do formatador.
+
+### Namespaces de Temporal
+
+DateTimeFormat reconhece as marcas intrínsecas de Temporal, inclusive em namespaces
+empacotados separadamente. Ao carregar um namespace isolado, registre-o uma única vez
+antes da formatação:
+
+```js
+DateTimeFormat.__addTemporalNamespace(Temporal)
+```
+
+O instalador do Temporal do FormatJS faz esse registro automaticamente. As funções de
+leitura são capturadas no registro. Ocultar campos da instância não altera o valor
+formatado. Os métodos de localidade de Temporal reutilizam os dados de localidade,
+calendário e fuso horário carregados pelo formatador.
+
+### Calendários opcionais
+
+O polyfill básico e `locale-data/<locale>.js` incluem os calendários gregoriano e ISO 8601.
+O ISO 8601 usa padrões próprios do CLDR, inclusive datas numéricas com o ano primeiro,
+como `2024-01-15`. A formatação gregoriana segue a ordem de data da localidade. Pacotes
+antigos sem padrões ISO usam seus padrões gregorianos. Os demais calendários exigem
+tanto o módulo aritmético quanto os nomes e padrões localizados. Carregue-os antes de
+construir um formatador:
+
+```js
+await import('@formatjs/intl-datetimeformat/polyfill-force.js')
+await Promise.all([
+  import('@formatjs/intl-datetimeformat/locale-data/en.js'),
+  import('@formatjs/intl-datetimeformat-calendar-hebrew'),
+  import('@formatjs/intl-datetimeformat-calendar-hebrew/locale-data/en.js'),
+])
+
+new Intl.DateTimeFormat('en', {calendar: 'hebrew'}).format(new Date())
+```
+
+Os módulos de calendário são registrados automaticamente e também podem entrar na fila
+antes da instalação do polyfill. A aritmética e os padrões de localidade podem chegar em
+qualquer ordem. Apenas os calendários com ambos carregados participam da negociação de
+calendário. Se o calendário solicitado não estiver carregado, será usado um dos
+calendários carregados. Formatadores existentes mantêm o calendário selecionado na
+construção.
+
+Instale `@formatjs/intl-datetimeformat-calendar-<calendar>` para cada calendário
+necessário. Importe o pacote e sua entrada `locale-data/<locale>.js` como mostrado
+acima. É preciso usar `@formatjs/intl-datetimeformat` 7.7.0 ou posterior.
+
+Ao atualizar da versão 7.7.x, substitua estas importações:
+
+- `@formatjs/intl-datetimeformat/calendar-data/<calendar>.js` por `@formatjs/intl-datetimeformat-calendar-<calendar>`.
+- `@formatjs/intl-datetimeformat/calendar-data/<calendar>/<locale>.js` por `@formatjs/intl-datetimeformat-calendar-<calendar>/locale-data/<locale>.js`.
+
+O arquivo `add-all-calendars.js` foi removido. Importe o pacote de cada calendário
+necessário. Esses pacotes não instalam `globalThis.Temporal`.
+
+Provedores personalizados podem usar as mesmas APIs de registro. O método
+`__addCalendarData` aceita `{calendar, dateFromTime}`. O callback recebe milissegundos
+ajustados ao fuso horário e retorna `{era, year, month, day}` (mês a partir de zero, dia
+a partir de um e ano dentro da era). O método `__addCalendarLocaleData` aceita
+`{locale, calendar, data, formats}` com nomes e padrões desse calendário no estilo do
+CLDR. Os dois registros precisam estar carregados para que o calendário possa ser
+selecionado. Essa API de provedores é uma extensão do FormatJS.
+
+Os módulos aritméticos também exportam seu registro para uso como ponyfill:
+
+```js
+import {DateTimeFormat} from '@formatjs/intl-datetimeformat'
+import hebrew from '@formatjs/intl-datetimeformat-calendar-hebrew'
+
+DateTimeFormat.__addCalendarData(hebrew)
+// Register base locale data with __addLocaleData and calendar-specific
+// locale records with __addCalendarLocaleData when using the ponyfill directly.
+```
+
+### Importação dinâmica + detecção de recursos
+
+```tsx
+async function polyfill(locale: string) {
+  const unsupportedLocale = shouldPolyfill(locale)
+  // This locale is supported
+  if (!unsupportedLocale) {
+    return
+  }
+  // Load the polyfill 1st BEFORE loading data
+  await import('@formatjs/intl-datetimeformat/polyfill-force.js')
+
+  // Parallelize CLDR data loading
+  const dataPolyfills = [
+    import('@formatjs/intl-datetimeformat/add-all-tz.js'),
+    import(`@formatjs/intl-datetimeformat/locale-data/${unsupportedLocale}.js`),
+  ]
+  await Promise.all(dataPolyfills)
+}
+```
+
+### Adição do banco de dados de fusos horários da IANA
+
+Os dados de fuso horário usam a versão 2026f do tzdb da IANA. Cuba permanece em UTC-04 até 7 de novembro de 2027. Essa versão também corrige as transições de 1965 e 1966 no Brasil.
+
+Oferecemos 2 conjuntos pré-processados de fusos horários da IANA:
+
+#### Full: contém TODOS os fusos horários do banco de dados da IANA
+
+```tsx
+import '@formatjs/intl-datetimeformat/polyfill.js'
+import '@formatjs/intl-datetimeformat/add-all-tz.js'
+```
+
+#### Golden: contém uma seleção de fusos horários populares do banco de dados da IANA
+
+```tsx
+import '@formatjs/intl-datetimeformat/polyfill.js'
+import '@formatjs/intl-datetimeformat/add-golden-tz.js'
+```
+
+Use campos de data com `timeZoneName` para obter um rótulo como `Jan 15, 2026, EST`.
+Fusos com nome explícito e transições exigem o pacote de dados correspondente. Um nome
+ou alias indisponível gera `RangeError`.
+
+### Fusos horários com deslocamento UTC
+
+A opção `timeZone` aceita nomes da IANA e deslocamentos UTC com precisão de minutos. [ECMA-402 §11.1.2](https://tc39.es/ecma402/#sec-createdatetimeformat)
+
+#### Formatos aceitos
+
+Os seguintes formatos de deslocamento UTC são aceitos:
+
+- `±HH:MM` - por exemplo, `"+01:00"`, `"-05:00"` (formato recomendado)
+- `±HHMM` - por exemplo, `"+0100"`, `"-0500"`
+- `±HH` - por exemplo, `"+01"`, `"-05"`
+
+`resolvedOptions().timeZone` normaliza os deslocamentos para `±HH:MM`. Deslocamentos que contêm segundos geram `RangeError`.
+
+#### Exemplo de uso
+
+```tsx
+import '@formatjs/intl-datetimeformat/polyfill.js'
+import '@formatjs/intl-datetimeformat/locale-data/en.js'
+
+// Using UTC offset timezone
+const formatter = new Intl.DateTimeFormat('en-GB', {
+  timeZone: '+01:00',
+  year: 'numeric',
+  month: 'numeric',
+  day: 'numeric',
+  hour: 'numeric',
+  minute: 'numeric',
+})
+
+console.log(formatter.format(new Date('2024-01-01T00:00:00Z')))
+// Output: "01/01/2024, 01:00"
+
+// Works with @date-fns/tz and other libraries
+const dtf = new Intl.DateTimeFormat('en-GB', {
+  timeZone: '+01:00',
+  hour: 'numeric',
+  timeZoneName: 'longOffset',
+})
+```
+
+#### Compatibilidade
+
+- Deslocamentos UTC e fusos `Etc/GMT±N` da IANA funcionam sem carregar dados de fuso horário.
+- Compatível com bibliotecas como `@date-fns/tz` em ambientes React Native/Hermes
+- Segue o mesmo comportamento das implementações nativas do Chrome e do Node.js 22+
+
+### Fuso horário padrão
+
+O polyfill dá preferência ao nome principal do fuso horário de Intl do ambiente. Se o
+pacote tiver apenas o alias usado no ambiente, usa esse alias. Se nenhum dos dois
+estiver disponível, usa `UTC`.
+
+Passe `timeZone` para escolher o fuso de cada formatador ou chame `__setDefaultTimeZone`
+para substituir o padrão. Se um novo pacote deixar de incluir o fuso definido, os novos
+formatadores usarão o fuso do ambiente ou UTC até que o fuso volte a ficar disponível.
+
+Como `__setDefaultTimeZone` não faz parte da especificação, confirme se ele existe após o carregamento dos dados de fuso horário e antes de chamá-lo. Por exemplo:
+
+```tsx
+import '@formatjs/intl-datetimeformat/polyfill.js'
+import '@formatjs/intl-datetimeformat/add-all-tz.js'
+
+if ('__setDefaultTimeZone' in Intl.DateTimeFormat) {
+  Intl.DateTimeFormat.__setDefaultTimeZone('America/Los_Angeles')
+}
+```
+
+## Testes
+
+O alvo `:test262` do Bazel executa a suíte original e compara os resultados com uma referência de falhas já revisada. Passar nessa verificação não significa que todos os testes passaram. Consulte o [relatório de conformidade](https://github.com/formatjs/formatjs/blob/main/knowledge-base/014-test262-conformance.md). Execute `bazel test //packages/intl-datetimeformat:test262-strict` para exigir que não haja falhas.
+
+## Fusos horários com deslocamento
+
+A opção `timeZone` aceita deslocamentos nos formatos `±HH`, `±HHMM` e `±HH:MM`.
+Deslocamentos com segundos ou componentes fracionários geram `RangeError`, inclusive
+quando os segundos são explicitamente iguais a zero.
+
+Carregar os dados da localidade `und` preserva os dados existentes de inglês. Os padrões
+da raiz permanecem separados dos padrões de cada idioma, independentemente da ordem de
+registro.
+
+## Carimbos de data e hora fracionários
+
+Antes da conversão de calendário, a formatação trunca em direção a zero os carimbos de
+data e hora com frações de milissegundo. Por exemplo, `-0.9` é formatado como a época
+Unix, assim como `0`. A mesma regra vale para os dois extremos do intervalo. Os
+argumentos numéricos passam uma vez pela conversão padrão `ToNumber`. Valores BigInt e
+Symbol geram `TypeError`. Omitir a data em `format()` ou `formatToParts()` faz com que
+se use a hora atual.
+
+A formatação de Temporal Instant preserva o arredondamento de nanossegundos para baixo
+mesmo quando a função global `Number` ou `Number.isSafeInteger` é substituída após a
+inicialização.
+
+## Métodos nativos
+
+Os métodos de DateTimeFormat não podem ser instanciados com `new` e não têm uma
+propriedade `prototype` própria. O valor de `length` do construtor é `0` e o de
+`supportedLocalesOf.length` é `1`, de acordo com a quantidade de argumentos obrigatórios
+de cada um.
+
+Datas fora dos limites exatos de ±8.640.000.000.000.000 milissegundos de TimeClip geram
+`RangeError`, inclusive valores que ultrapassam qualquer um dos extremos em apenas um
+milissegundo. Os cálculos de ano usam aritmética gregoriana para que extremos válidos
+também sejam formatados quando o deslocamento do fuso horário local os leva para fora do
+intervalo nativo de Date.
+
+Os métodos de DateTimeFormat exigem um receptor inicializado antes de converter os
+argumentos de data. Herdar o protótipo não cria uma instância de DateTimeFormat.
+
+As opções resolvidas seguem a ordem de propriedades da especificação: `hour12` vem
+depois de `hourCycle` e as propriedades de estilo vêm depois das propriedades de
+componentes.
+
+O ano astronômico zero do calendário gregoriano é formatado como 1 a.C. O ano 1 inicia a era d.C.
+
+Deslocamentos UTC iguais a zero são normalizados para `+00:00`. A correspondência de
+fusos por nome ignora a diferença entre maiúsculas e minúsculas apenas para letras
+ASCII. Caracteres visualmente semelhantes fora de ASCII são rejeitados.
+
+Seguindo o comportamento de fusos horários do Temporal no estágio 4,
+`resolvedOptions().timeZone` preserva identificadores por nome com a capitalização da
+IANA: `asia/calcutta` vira `Asia/Calcutta` e `Etc/GMT` continua `Etc/GMT`. A formatação
+usa os dados de transição e os nomes localizados do fuso vinculado. O método
+`__setDefaultTimeZone` também preserva os nomes. A função `shouldPolyfill()` aceita a
+canonização nativa de aliases, inclusive de `Etc/UTC` para `UTC`. Ela verifica
+deslocamentos numéricos e se os métodos de localidade, intervalos e partes podem ser
+chamados. Se a detecção de recursos gerar uma exceção, o polyfill também será
+selecionado. Esse detector não certifica a conformidade da integração com Temporal,
+inclusive quanto a entradas Temporal e preservação de identificadores.
+
+As opções do construtor são lidas uma vez na ordem da especificação. Os campos de data
+padrão são aplicados aos registros internos sem gravar nas opções de quem fez a chamada.
+
+Pacotes de localidade antigos sem um conector equivalente a “às” usam seu conector
+padrão de data e hora.
+
+Todas as localidades aceitam os ciclos horários explícitos `h11`, `h12`, `h23` e `h24`
+por meio de opções e extensões Unicode. As preferências da localidade continuam
+determinando o padrão.
+
+A opção `hour12` seleciona a preferência específica da localidade para relógios de 12 ou
+24 horas. Por exemplo, o inglês usa `h12` ou `h23` e o japonês usa `h11` ou `h23`.
+
+DateTimeFormat reutiliza os campos dos padrões analisados no registro da localidade,
+preservando as propriedades estáticas legadas de RegExp durante a correspondência de
+formatos no construtor.
+
+As preferências de ciclo horário só afetam a correspondência quando se solicita a hora.
+Formatos apenas com minutos ou segundos mantêm os campos solicitados.
+
+A formatação de intervalos compara os extremos com a precisão exibida e mantém
+inalterados os padrões alternativos de localidade compartilhados entre instâncias do
+formatador.
+
+A opção `dayPeriod` usa períodos do dia localizados do CLDR, inclusive meio-dia e
+períodos variáveis como “à noite”. Os nomes seguem a largura solicitada.
+
+O espaçamento de AM/PM segue os padrões do CLDR para a localidade, inclusive espaços
+estreitos inseparáveis quando especificados.
+
+Os dados de localidade registram as variantes de conteúdo padrão do CLDR, como `en-US`
+para inglês. Carregar dados regionais preserva os dados de idioma carregados
+explicitamente.
+
+`formatRangeToParts` identifica cada parte como `startRange`, `endRange` ou `shared`.
+Quando não há um padrão de intervalo disponível, cada extremo mantém seus literais e o
+separador é compartilhado.
+
+Definir `hourCycle: "h24"` explicitamente formata a meia-noite como `24` tanto em datas
+individuais quanto em intervalos. Use `h23` para exibir a meia-noite como `00`. A opção
+`hour12: false` seleciona `h23`.
+
+A formatação de intervalos ignora limites não exibidos de AM/PM e de períodos flexíveis
+do dia. Mudanças não exibidas entre o fim da tarde e a noite não fazem mais com que
+intervalos de um mesmo dia no formato de 24 horas repitam a data.
+
+A largura dos campos do intervalo segue o padrão de intervalo da localidade selecionada.
+Por exemplo, intervalos de 12 horas podem usar horas sem zero à esquerda enquanto
+`format()` e `resolvedOptions()` mantêm `hour: '2-digit'`. Estilos combinados de data e
+hora compartilham a data em intervalos de tempo do mesmo dia quando os dados de
+localidade oferecem um padrão correspondente.
+
+## Benchmarks
+
+Execute `bazel run //packages/intl-datetimeformat:benchmark` no repositório. O benchmark
+usa entradas UTC fixas e controles nativos para `format`, `formatRange` e
+`formatRangeToParts`, inclusive intervalos no mesmo dia, entre datas diferentes e
+reduzidos a uma única data. Cada tarefa cronometrada agrupa 16 chamadas, sem contar a
+construção nem o registro de dados de localidade.
+
+## Desempenho medido
+
+### TypeScript e JavaScript nativo
+
+Medições de 2026-10-31 em Apple M4 Max, macOS arm64, Node 24.14.0 / ICU 78.2, revisão `56d15e997`. Mediana de sete rodadas após aquecimento.
+
+| Operação                         | TS (ops/s) | TS com todos os auxiliares (ops/s) | JS nativo (ops/s) |
+| -------------------------------- | ---------: | ---------------------------------: | ----------------: |
+| Formatação de data               |    849,803 |                            772,347 |         2,578,151 |
+| formatToParts                    |    822,550 |                            727,054 |           996,306 |
+| formatRange                      |    306,935 |                            286,979 |            90,907 |
+| formatRangeToParts               |    296,790 |                            286,306 |            81,258 |
+| Formatação de data e hora        |    600,028 |                            507,938 |         1,761,259 |
+| Formatação de frações de segundo |    673,757 |                            586,938 |         1,965,520 |
+| Formatação do nome do fuso       |    448,480 |                            394,450 |           990,488 |
+| Construção + resolvedOptions     |      2,837 |                              3,085 |            43,700 |
+
+A coluna TS usa os auxiliares Intl do ambiente. Na coluna TS com todos os auxiliares,
+todas as APIs Intl do FormatJS estão instaladas. As medições excluem o carregamento de
+módulos e o registro de dados. As linhas de construção incluem `resolvedOptions()`. São
+microbenchmarks de desktop. Os dados de localidade nativos podem variar. O símbolo †
+indica linhas com alta variação (máximo/mínimo das rodadas > 1,5). Veja as
+[cargas de trabalho, os comandos e os resultados brutos](https://github.com/formatjs/formatjs/tree/main/benchmarks/polyfills).
+
+### Núcleo Rust
+
+| Operação do núcleo Rust          | µs/chamada | Núcleo Rust (ops/s) |
+| -------------------------------- | ---------: | ------------------: |
+| Formatação de data               |      1.151 |             868,526 |
+| formatToParts                    |      1.153 |             867,064 |
+| formatRange                      |      3.349 |             298,607 |
+| formatRangeToParts               |      3.245 |             308,131 |
+| Formatação de data e hora        |      2.283 |             438,087 |
+| Formatação de frações de segundo |      1.978 |             505,553 |
+| Formatação do nome do fuso       |      2.599 |             384,765 |
+| Construção + resolvedOptions     |     44.814 |              22,314 |
+
+Mesma máquina e revisão do código, build otimizado de Rust e sete rodadas após
+aquecimento. Os tempos do núcleo Rust excluem Hermes/JSI e o trabalho na interface com
+JS. As entradas são strings Rust ou sequências UTF-16 preparadas previamente. Diferenças
+nos dados e nas interfaces das APIs impedem afirmar ganhos de velocidade por comparação
+direta com TS/JS nativo. O símbolo † indica máximo/mínimo das rodadas > 1,5.
+[Detalhes das cargas de trabalho e resultados brutos](https://github.com/formatjs/formatjs/tree/main/benchmarks/polyfills#rust-core-suite).

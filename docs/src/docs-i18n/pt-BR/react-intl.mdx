@@ -1,0 +1,379 @@
+[![npm Version](https://img.shields.io/npm/v/react-intl.svg?style=flat-square)](https://www.npmjs.org/package/react-intl)
+
+**Boas-vindas à documentação do React Intl! Aqui você encontra toda a documentação do React Intl**. Fique à vontade para abrir um pull request e contribuir para melhorar a documentação.
+
+## Requisitos de runtime
+
+**Oferecemos suporte ao IE11 e às 2 versões mais recentes do Edge, Chrome, Firefox e Safari.**
+
+O React Intl depende destas APIs de `Intl`:
+
+- [Intl.NumberFormat](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/NumberFormat): disponível no IE11+
+- [Intl.DateTimeFormat](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/DateTimeFormat): disponível no IE11+
+- [Intl.PluralRules](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/PluralRules): você pode usar o polyfill [deste pacote](/docs/polyfills/intl-pluralrules).
+- [Intl.RelativeTimeFormat](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/RelativeTimeFormat): você pode usar o polyfill [deste pacote](/docs/polyfills/intl-relativetimeformat).
+- (Opcional) [Intl.DisplayNames](https://tc39.es/proposal-intl-displaynames/): obrigatório se você usa [`formatDisplayName`](/docs/react-intl/api#formatdisplayname) ou [`FormattedDisplayName`](/docs/react-intl/components#formatteddisplayname). Você pode usar o polyfill [deste pacote](/docs/polyfills/intl-displaynames).
+
+Se você precisar oferecer suporte a navegadores mais antigos, recomendamos o seguinte:
+
+1. Para navegadores sem `Intl`, inclua este [polyfill](/docs/polyfills/intl-getcanonicallocales) no build.
+2. Para `Intl.NumberFormat`, use o polyfill [`@formatjs/intl-numberformat`](/docs/polyfills/intl-numberformat).
+3. Para `Intl.DateTimeFormat`, use o polyfill [`@formatjs/intl-datetimeformat`](/docs/polyfills/intl-datetimeformat)
+4. Para navegadores sem [`Intl.PluralRules`](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/PluralRules) (por exemplo, IE11 e Safari 12 ou anterior), inclua este [polyfill](/docs/polyfills/intl-pluralrules) no build.
+
+5. Para navegadores sem [Intl.RelativeTimeFormat](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/RelativeTimeFormat) (por exemplo, IE11, Edge e Safari 12 ou anterior), inclua este [polyfill](/docs/polyfills/intl-relativetimeformat) no build junto com os dados individuais do CLDR para cada localidade aceita.
+
+6. Se você precisar de `Intl.DisplayNames`, inclua este [polyfill](/docs/polyfills/intl-displaynames) no build junto com os dados individuais do CLDR para cada localidade aceita.
+
+### Node.js
+
+O React Intl exige **Node.js 16 ou posterior**, que já inclui suporte completo à internacionalização por padrão. Se a sua versão do Node.js não tiver alguma das APIs de `Intl` acima, você precisará usar os polyfills correspondentes.
+
+### React Native
+
+Para aplicações com Hermes, recomendamos o [SDK Hermes Intl](/docs/guides/hermes-intl)
+nativo (os pacotes `@formatjs/react-native-hermes-intl`, pronto para uso, e
+`@formatjs/react-native-hermes-temporal`, opcional, para React Native 0.76+ com a Nova
+Arquitetura). Importe-os no início do ponto de entrada, antes de `react-intl`. Use o
+[polyfill TypeScript como alternativa](/docs/guides/react-native-hermes) se não puder
+adicionar código nativo ou refazer o build da aplicação.
+
+Para outros ambientes de execução do React Native, verifique se há suporte integrado a `Intl` (como na [variante internacional do JSC](https://github.com/react-native-community/jsc-android-buildscripts#international-variant)). Consulte estas issues para saber mais:
+
+- https://github.com/formatjs/formatjs/issues/1356
+- https://github.com/formatjs/formatjs/issues/992
+
+#### React Native no iOS sem Hermes
+
+Se você não puder usar a variante Intl do JSC (por exemplo, no iOS), siga as instruções em [Requisitos de runtime](#requisitos-de-runtime) para usar os polyfills correspondentes a essas APIs.
+
+## O pacote `react-intl`
+
+Instale o [pacote `react-intl` do npm](https://www.npmjs.com/package/react-intl) via npm:
+
+<Tabs
+groupId="npm"
+defaultValue="npm"
+values={[
+{label: 'npm', value: 'npm'},
+{label: 'yarn', value: 'yarn'},
+{label: 'pnpm', value: 'pnpm'},
+]}>
+<TabItem value="npm">
+
+```sh
+npm i -S react-intl
+```
+
+</TabItem>
+<TabItem value="yarn">
+
+```sh
+yarn add react-intl
+```
+
+</TabItem>
+<TabItem value="pnpm">
+
+```sh
+pnpm add react-intl
+```
+
+</TabItem>
+</Tabs>
+
+O pacote `react-intl` do npm distribui os seguintes módulos (links do [unpkg](https://unpkg.com/)):
+
+- [**CommonJS**](https://unpkg.com/react-intl@latest/index.js):
+  dependências não empacotadas, `"main"` em `package.json`, avisos durante o desenvolvimento.
+- [**ES6**](https://unpkg.com/react-intl@latest/lib/index.js):
+  dependências não empacotadas, `"module"` em `package.json`, avisos durante o desenvolvimento.
+
+### Bundlers de módulos
+
+Preparamos o React Intl para funcionar bem com bundlers de módulos como Browserify, Webpack e Rollup, que podem empacotar o React Intl para o navegador:
+
+- O campo `"browser"` em `package.json` especifica que apenas os dados básicos da localidade em inglês sejam incluídos no bundle. Assim, ao usar o módulo `"main"` no Node, todos os dados de localidade são carregados, mas são ignorados no empacotamento para o navegador.
+
+- Uma versão ES6 do React Intl está disponível em `"jsnext:main"` e `"module"` no `package.json` e pode ser usada com o Rollup.
+
+- Os avisos de desenvolvimento são protegidos pela condição `process.env.NODE_ENV !== 'production'`. Assim, você pode definir `NODE_ENV` durante o empacotamento e a minificação para remover esses blocos de código.
+
+## O módulo React Intl
+
+Seja qual for a versão do React Intl que você usa, ES6, CommonJS ou UMD, todas oferecem as mesmas exportações nomeadas:
+
+- [`useIntl`](/docs/react-intl/api#useintl)
+- [`defineMessages`](/docs/react-intl/api#definemessages)
+- [`IntlProvider`](/docs/react-intl/components#intlprovider)
+- [`FormattedDate`](/docs/react-intl/components#formatteddate)
+- [`FormattedTime`](/docs/react-intl/components#formattedtime)
+- [`FormattedRelativeTime`](/docs/react-intl/components#formattedrelativetime)
+- [`FormattedNumber`](/docs/react-intl/components#formattednumber)
+- [`FormattedPlural`](/docs/react-intl/components#formattedplural)
+- [`FormattedMessage`](/docs/react-intl/components#formattedmessage)
+
+<Admonition type="danger" title="react">
+  Quando você usa a versão UMD do React Intl _sem_ um sistema de módulos, a
+  biblioteca espera encontrar `react` na variável global **`React`** e coloca as
+  exportações nomeadas acima na variável global **`ReactIntl`**.
+</Admonition>
+
+## Criação de um contexto de i18n
+
+Agora que o React Intl e os dados de localidade estão carregados, você pode criar um contexto de i18n para a aplicação React.
+
+O React Intl usa o padrão de provedor para limitar o escopo de um contexto de i18n a uma árvore de componentes. Assim, você pode fornecer configurações como a localidade atual e o conjunto de strings ou mensagens traduzidas na raiz da árvore e disponibilizá-las aos componentes `<Formatted*>`. É o mesmo conceito que frameworks Flux como o [Redux](http://redux.js.org/) usam para dar acesso a um store dentro de uma árvore de componentes.
+
+**Todas as aplicações que usam React Intl precisam usar o [componente `<IntlProvider>`](/docs/react-intl/components#intlprovider).**
+
+O uso mais comum é envolver o componente raiz do React com `<IntlProvider>` e configurá-lo com a localidade atual do usuário e as respectivas strings ou mensagens traduzidas:
+
+```tsx
+ReactDOM.render(
+  <IntlProvider locale={usersLocale} messages={translationsForUsersLocale}>
+    <App />
+  </IntlProvider>,
+  document.getElementById('container')
+)
+```
+
+**Consulte:** a [**documentação de `<IntlProvider>`**](/docs/react-intl/components#intlprovider) para saber mais.
+
+## Formatação de dados
+
+O React Intl oferece duas formas de formatar dados: com [componentes React](/docs/react-intl/components) e com sua [API](/docs/react-intl/api). Os componentes permitem integrar a internacionalização a uma aplicação React seguindo as convenções do próprio React. Usar os componentes `<Formatted*>` tem [vantagens](/docs/react-intl/components#por-que-componentes) em relação a usar sempre a API imperativa diretamente. Use a API quando o componente React precisar formatar dados como uma string em um contexto em que um elemento React não seja adequado, por exemplo, em um atributo `title` ou `aria` ou para produzir um efeito colateral em `componentDidMount`.
+
+O acesso à API imperativa do React Intl se dá pelo hook [**`useIntl`**](/docs/react-intl/api#useintl), que fornece o objeto `intl` com todos os métodos de formatação.
+
+Veja um exemplo que usa `<IntlProvider>`, componentes `<Formatted*>` e a API imperativa para configurar um contexto de i18n e formatar dados:
+
+```tsx
+
+const MS_IN_DAY = 1e3 * 3600 * 24
+
+const PostDate = ({date}) => {
+  const intl = useIntl()
+  return (
+    <span title={intl.formatDate(date)}>
+      <FormattedRelativeTime value={(Date.now() - date)/MS_IN_DAY} unit="day"/>
+    </span>
+  )
+});
+
+const App = ({post}) => (
+  <div>
+    <h1>{post.title}</h1>
+    <p>
+      <PostDate date={post.date} />
+    </p>
+    <div>{post.body}</div>
+  </div>
+);
+
+ReactDOM.render(
+  <IntlProvider locale={navigator.language}>
+    <App
+      post={{
+        title: 'Hello, World!',
+        date: new Date(1459913574887),
+        body: 'Amazing content.',
+      }}
+    />
+  </IntlProvider>,
+  document.getElementById('container')
+);
+```
+
+Supondo que `navigator.language` seja `"en-us"`:
+
+```html
+<div>
+  <h1>Hello, World!</h1>
+  <p><span title="4/5/2016">yesterday</span></p>
+  <div>Amazing content.</div>
+</div>
+```
+
+**Consulte:** a [**documentação da API**](/docs/react-intl/api) e a [**documentação dos componentes**](/docs/react-intl/components) para saber mais.
+
+# Build ESM
+
+O `react-intl` e suas bibliotecas de base (`@formatjs/icu-messageformat-parser`, `intl-messageformat`, `@formatjs/intl-relativetimeformat`) exportam artefatos ESM. Isso significa que você deve configurar as ferramentas de build para transpilar essas bibliotecas.
+
+### Jest
+
+Adicione `transformIgnorePatterns` para sempre incluir essas bibliotecas, por exemplo:
+
+```tsx
+{
+  transformIgnorePatterns: [
+    '/node_modules/(?!intl-messageformat|@formatjs/icu-messageformat-parser).+\\.js$',
+  ],
+}
+```
+
+### webpack
+
+Se você usa `babel-loader` ou `ts-loader`, escolha uma das seguintes opções:
+
+1. Adicione essas bibliotecas a `include`:
+
+```ts
+{
+  include: [
+    path.join(__dirname, 'node_modules/react-intl'),
+    path.join(__dirname, 'node_modules/intl-messageformat'),
+    path.join(__dirname, 'node_modules/@formatjs/icu-messageformat-parser'),
+  ]
+}
+```
+
+OU
+
+2. Adicione essas bibliotecas a `exclude`:
+
+```tsx
+exclude: /node_modules\/(?!react-intl|intl-messageformat|@formatjs\/icu-messageformat-parser)/,
+```
+
+# Conceitos básicos
+
+- Formatadores (data, número, mensagem, tempo relativo)
+- Provedor e injetor
+- API e componentes
+- Descritor de mensagem
+- Sintaxe de mensagens
+- Definição de mensagens padrão para extração
+- Formatos personalizados e nomeados
+
+# Aplicações de exemplo
+
+Este repositório Git contém várias [**aplicações de exemplo que você pode executar**](https://github.com/formatjs/formatjs/tree/master/packages/react-intl/examples). Elas são uma ótima forma de ver os [conceitos básicos](#conceitos-básicos) do React Intl em ação em aplicações simplificadas.
+
+# Referência da API
+
+O React Intl oferece várias camadas de API e também se baseia nelas. Ao usar o React Intl, você interage com recursos nativos de `Intl`, a API do React Intl e seus componentes React:
+
+- [API de internacionalização do ECMAScript](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Intl)
+- [API do React Intl](/docs/react-intl/api)
+- [Componentes do React Intl](/docs/react-intl/components)
+
+# Uso com TypeScript
+
+O `react-intl` é escrito em TypeScript e exige TypeScript 5.4 ou posterior. Suas
+declarações usam o tipo intrínseco `NoInfer`, mesmo quando as mensagens tipadas não
+estão ativadas.
+
+Para usar `react-intl` com TypeScript, verifique se, em `compilerOptions`, a configuração `lib` inclui `["esnext.intl", "es2017.intl", "es2018.intl"]`.
+
+## Tipagem de IDs de mensagem e localidade
+
+Por padrão, o tipo da prop `id` de `<FormattedMessage>` e de `formatMessage` é `string`. No entanto, você pode definir um tipo mais restritivo para ter preenchimento automático e verificação de erros. Para isso, sobrescreva o namespace global abaixo com o tipo de união de todos os IDs de mensagem. Basta incluir o seguinte em algum ponto do código:
+
+```ts
+declare global {
+  namespace FormatjsIntl {
+    interface Message {
+      ids: keyof typeof messages
+    }
+  }
+}
+```
+
+Aqui, `messages` é o objeto que você normalmente passaria a `<IntlProvider>` e teria uma estrutura como esta:
+
+```ts
+const messages = {
+  greeting: 'Hello',
+  planet: 'World',
+  // ...
+}
+```
+
+Você também pode sobrescrever a declaração global a seguir para usar um tipo personalizado para a localidade:
+
+```ts
+declare global {
+  namespace FormatjsIntl {
+    interface IntlConfig {
+      locale: 'en' | 'fr'
+    }
+  }
+}
+```
+
+## Tipagem de formatos personalizados
+
+Por padrão, o tipo da prop `format` de `<FormattedDate>`, `<FormattedDateParts>`, `<FormattedTime>` e `<FormattedTimeParts>` é `string`. O mesmo vale para a configuração `format` de `formatDate`, `formatDateParts`, `formatTime` e `formatTimeParts`. No entanto, você pode definir um tipo mais restritivo para ter preenchimento automático e verificação de erros. Para isso, sobrescreva o namespace global abaixo com o tipo de união de todos os nomes de formatos personalizados. Basta incluir o seguinte em algum ponto do código:
+
+```ts
+declare global {
+  namespace FormatjsIntl {
+    interface Formats {
+      date: keyof (typeof customFormats)['date']
+      time: keyof (typeof customFormats)['time']
+    }
+  }
+}
+```
+
+Aqui, `customFormats` é o objeto que você normalmente passaria a `<IntlProvider>` e teria uma estrutura como esta:
+
+```ts
+const customFormats = {
+  date: {
+    short: {
+      month: 'numeric',
+      day: 'numeric',
+      year: '2-digit',
+    },
+  },
+  time: {
+    short: {
+      hour: 'numeric',
+      minute: 'numeric',
+    },
+  },
+}
+```
+
+# Uso avançado
+
+Nosso guia de [Uso avançado](guides/advanced-usage) traz mais orientações para configurar a aplicação em produção em ambientes nos quais o desempenho é importante.
+
+# Ferramentas compatíveis
+
+## Extração de mensagens
+
+Criamos a ferramenta [@formatjs/cli](tooling/cli) para ajudar você a extrair mensagens de uma lista de arquivos. Ela usa o [babel-plugin-formatjs](tooling/babel-plugin) internamente e deve conseguir extrair as mensagens declaradas por qualquer um dos mecanismos abaixo:
+
+```tsx
+defineMessages({
+  foo: {
+    id: 'foo',
+    defaultMessage: 'foo',
+    description: 'bar',
+  },
+})
+```
+
+```tsx
+<FormattedMessage id="foo" defaultMessage="foo" description="bar" />
+```
+
+```tsx
+function Comp(props) {
+  const {intl} = props
+  return intl.formatMessage({
+    // The whole `intl.formatMessage` is required so we can extract
+    id: 'foo',
+    defaultMessage: 'foo',
+    description: 'bar',
+  })
+}
+```
+
+## Plugin ESLint
+
+Também criamos o [eslint-plugin-formatjs](tooling/linter), que ajuda a aplicar regras específicas às mensagens quando o fornecedor de tradução impõe restrições.

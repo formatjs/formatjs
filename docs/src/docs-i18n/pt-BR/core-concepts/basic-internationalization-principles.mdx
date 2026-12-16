@@ -1,0 +1,62 @@
+## O que é internacionalização e por que ela importa?
+
+Softwares internacionalizados dão suporte aos idiomas e costumes culturais de pessoas em todo o mundo. A Web alcança todas as partes do mundo. Aplicações web internacionalizadas oferecem uma ótima experiência de usuário para pessoas em qualquer lugar.
+
+Softwares localizados se adaptam a um idioma e a uma cultura específicos traduzindo o texto para o idioma do usuário e formatando os dados de acordo com as expectativas dele. Uma aplicação normalmente é localizada para um pequeno conjunto de localidades.
+
+A [especificação ECMA-402 de internacionalização em JavaScript](https://github.com/tc39/ecma402) apresenta uma excelente visão geral.
+
+## Localidades: idioma e região
+
+Uma "localidade" refere-se às expectativas linguísticas e culturais de uma região. Ela é representada por um "código de localidade" definido no [UTS LDML](https://www.unicode.org/reports/tr35/tr35.html#Identifiers).
+
+Esse código é composto por várias partes separadas por hífens (-). A primeira parte é uma string curta que representa o idioma. A segunda parte, opcional, é uma string curta que representa a região. Além disso, diversas extensões e variantes podem ser especificadas.
+
+Para orientações sobre como escolher os componentes de localidade adequados, consulte o [artigo do W3C sobre escolha de tags de idioma](https://www.w3.org/International/questions/qa-choosing-language-tags).
+
+Normalmente, aplicações web são localizadas apenas para o idioma ou para a combinação idioma-região. Exemplos desses códigos de localidade incluem:
+
+- `en` para inglês
+- `en-US` para inglês falado nos Estados Unidos
+- `en-GB` para inglês falado no Reino Unido
+- `es-AR` para espanhol falado na Argentina
+- `ar-001` para árabe falado no mundo todo
+- `ar-AE` para árabe falado nos Emirados Árabes Unidos
+
+A maioria das aplicações internacionalizadas oferece suporte apenas a uma pequena lista de localidades.
+
+## Traduzindo strings
+
+É provável que sua aplicação contenha textos em um idioma natural, como inglês ou japonês. Para oferecer suporte a outras localidades, você precisará traduzir essas strings.
+
+O FormatJS fornece um mecanismo que permite escrever o núcleo do "software" da sua aplicação sem código especial para diferentes traduções. As particularidades de cada localidade ficam encapsuladas nas suas strings traduzidas e nas nossas bibliotecas.
+
+```tsx
+const messages = {
+  en: {
+    GREETING: 'Hello {name}',
+  },
+  fr: {
+    GREETING: 'Bonjour {name}',
+  },
+}
+```
+
+Usamos a [sintaxe ICU Message](https://unicode-org.github.io/icu/userguide/format_parse/messages), que também é utilizada em [Java](http://docs.oracle.com/javase/7/docs/api/java/text/MessageFormat.html), C, PHP e diversas outras plataformas.
+
+## Agrupando strings traduzidas em bundles
+
+É comum organizar suas traduções principalmente por localidade, pois você só precisa das traduções para a localidade atual do usuário. Nossas integrações com bibliotecas de templates e componentes foram projetadas para trabalhar com as traduções de uma única localidade. Se sua aplicação for complexa, você pode subdividir ainda mais suas traduções, por exemplo por página ou seção do site.
+
+## Estrutura do código
+
+A formatação e a apresentação efetivas dos dados e das strings traduzidas normalmente seguem estas etapas:
+
+1. Determinar a localidade do usuário, conforme descrito no guia de Ambientes de execução.
+2. Configurar uma das integrações do FormatJS com os seguintes dados:
+   - a localidade atual do usuário
+   - strings traduzidas para essa localidade
+   - opcionalmente, quaisquer formatos personalizados
+3. Chamar o motor de templates, passando os dados que precisam ser formatados.
+
+Para orientações práticas sobre como escrever mensagens fáceis de traduzir, consulte [Boas práticas de internacionalização](/docs/guides/best-practices).

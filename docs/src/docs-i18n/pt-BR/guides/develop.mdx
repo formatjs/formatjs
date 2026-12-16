@@ -1,0 +1,180 @@
+Além de facilitar o pipeline de produção de i18n, uma das suas principais prioridades, o `formatjs` também busca melhorar a experiência de desenvolvimento com i18n por meio do nosso [eslint-plugin-formatjs](/docs/tooling/linter).
+
+## Instalação do linter
+
+<Tabs
+groupId="npm"
+defaultValue="npm"
+values={[
+{label: 'npm', value: 'npm'},
+{label: 'yarn', value: 'yarn'},
+{label: 'pnpm', value: 'pnpm'},
+]}>
+<TabItem value="npm">
+
+```sh
+npm i -D eslint-plugin-formatjs eslint
+```
+
+</TabItem>
+<TabItem value="yarn">
+
+```sh
+yarn add -D eslint-plugin-formatjs eslint
+```
+
+</TabItem>
+<TabItem value="pnpm">
+
+```sh
+pnpm add -D eslint-plugin-formatjs eslint
+```
+
+</TabItem>
+</Tabs>
+
+Em seguida, na configuração do eslint:
+
+```json
+{
+  "plugins": ["formatjs"],
+  "rules": {
+    "formatjs/no-offset": "error"
+  }
+}
+```
+
+Consulte [eslint-plugin-formatjs](/docs/tooling/linter) para saber mais sobre nossas regras.
+
+## Mapas de código-fonte
+
+Os bundles JavaScript publicados incluem mapas de código-fonte com o conteúdo original
+incorporado. Os caminhos em `sources/` identificam os arquivos originais do espaço de
+trabalho e das dependências. Não é necessário ter arquivos-fonte TypeScript separados.
+Os bundlers podem encadear esses mapas sem resolver caminhos fora do pacote instalado.
+
+## Códigos de erro
+
+O `react-intl` foi projetado para falhar rapidamente em caso de problemas de configuração, mas recorrer a `defaultLocale` em caso de problemas de tradução. Veja a lista de erros que emitimos e que você pode detectar durante os testes:
+
+### `FORMAT_ERROR`
+
+Ocorre quando tentamos formatar uma frase, mas alguns valores dos marcadores estão em formato incorreto, por exemplo, quando se passa uma `string` em vez de um `Date`.
+
+### `UNSUPPORTED_FORMATTER`
+
+Emitimos esse erro quando se declara um formato personalizado sem um formatador correspondente. Por exemplo:
+
+```tsx
+intl.formatMessage({
+  defaultMessage: 'the price is {p, number, customCurrency}',
+})
+```
+
+e não há um formatador para `customCurrency`.
+
+### `INVALID_CONFIG`
+
+Ocorre quando há valores de configuração incorretos, por exemplo, quando falta `locale`.
+
+### `MISSING_DATA`
+
+Ocorre quando algumas APIs Intl nativas não dão suporte a determinadas localidades ou quando faltam `locale-data` na configuração dos polyfills. Isso costuma acontecer em versões mais antigas dos navegadores ou do Node ou ao tentar usar APIs mais recentes em navegadores que ainda não as implementaram.
+
+### `MISSING_TRANSLATION`
+
+Ocorre sempre que procuramos uma mensagem traduzida em `messages` para um determinado `id`, não a encontramos e não há uma `defaultMessage` alternativa para esse `id`.
+
+<Admonition type="caution" title="Volume de registros">
+  Esse erro ocorre com muita frequência, pois é emitido para cada mensagem sem
+  tradução. Portanto, se você registrar esses erros remotamente, limite a taxa
+  de envio.
+</Admonition>
+
+### `MISSING_OTHER_CLAUSE`
+
+Esse erro ocorre durante a compilação da mensagem quando um argumento `plural` ou `select` não inclui a cláusula obrigatória `other`. Segundo a especificação ICU MessageFormat, os argumentos plural e select sempre devem incluir a opção `other` como alternativa.
+
+Por exemplo, esta mensagem causaria o erro:
+
+```tsx
+intl.formatMessage({
+  defaultMessage: '{count, plural, one {# item} few {# items}}',
+})
+```
+
+Para corrigi-lo, adicione a cláusula `other`:
+
+```tsx
+intl.formatMessage({
+  defaultMessage: '{count, plural, one {# item} few {# items} other {# items}}',
+})
+```
+
+## Cobertura dos polyfills pelo Test262
+
+Cada polyfill de Intl tem três alvos do Bazel:
+
+- `:test262` executa a suíte completa na versão fixada e compara os resultados com uma referência de falhas já revisada.
+- `:test262-strict` exige que todas as execuções sejam bem-sucedidas.
+- `:test262-native` executa a mesma suíte na versão fixada do Node, sem o polyfill.
+
+As verificações de referência relatam as falhas separadamente e rejeitam novas falhas,
+diagnósticos alterados, execuções ausentes e sucessos inesperados. Passar nessa
+verificação não significa conformidade total. Os realms filhos também recebem o
+polyfill. Todos os modos do ambiente de testes usam a versão fixada do Node, 26.8.1, com
+suporte estável ao Temporal. As ferramentas de build continuam usando o Node 24.14.0. A
+cobertura da instalação conjunta de polyfills continua sendo uma tarefa à parte.
+
+Os alvos strict/native do Test262 usam a regra de teste do ambiente gerado pelo
+rules_js. Os testes de referência invocam o binário gerado para esse ambiente e validam
+o JSON e o código de saída no mesmo teste. Os relatórios são saídas dos testes. Use
+`--nocache_test_results` para executar novamente o ambiente de testes. Os preâmbulos dos
+realms continuam sendo entradas geradas.
+
+## Recuperação de publicações no npm
+
+Após cada execução, o Release Please confere a versão atual de cada pacote público no
+npm. Inclui as versões ausentes de publicações anteriores que falharam, mesmo quando o
+último commit não as alterou. A recuperação revalida os metadados do registro e tenta
+publicar novamente as versões ausentes. Erros no registro interrompem a recuperação.
+
+O fluxo de publicação gera apenas os artefatos dos pacotes selecionados, publica
+primeiro as dependências do espaço de trabalho e verifica as versões delas no npm antes
+de publicar os pacotes dependentes. Como as versões já existentes são ignoradas, os
+mantenedores podem executar novamente `release.yml` com os `npm_paths` afetados depois
+de resolver uma falha de publicação.
+
+## Recuperação de publicações de Rust
+
+Os eventos de publicação de crates publicam as dependências locais ausentes antes dos
+respectivos dependentes. As versões já publicadas são ignoradas. Cada upload precisa
+aparecer no índice do crates.io para que a publicação prossiga. Erros no registro
+interrompem a execução.
+
+Para repetir uma publicação que falhou, selecione o crate afetado e execute
+`crates-release.yml`. Mantenha `dry_run` ativado para validar os crates ausentes sem
+enviá-los. Desative essa opção para publicar. Os dados gerados continuam vindo da
+montagem dos pacotes pelo Bazel.
+
+## Manutenção dos arquivos BUILD de Rust
+
+Depois de alterar módulos ou importações de Rust, gere novamente os arquivos BUILD com:
+
+```sh
+bazel run //:gazelle -- -strict
+bazel run //:gazelle -- -strict -mode=diff
+bazel test //crates/... //packages/icu-messageformat-parser/integration-tests:integration_tests
+```
+
+Mantenha os arquivos raiz dos crates Rust (`lib.rs`, `main.rs`) ao lado dos arquivos
+BUILD. Coloque os testes em arquivos `*.test.rs` separados e importe a API pública da
+biblioteca. O Gazelle detecta esses arquivos e a macro de teste gera um único main que
+reúne os testes de cada alvo. Mantenha os utilitários de teste em módulos de teste
+irmãos, sem adicionar APIs públicas exclusivas para testes.
+
+As importações internas são resolvidas pelo nome do crate. As declarações de
+dependências do Cargo na raiz e o arquivo de lock determinam os aliases abreviados
+externos. Mantenha as flags de recursos, as configurações do linker nativo, os alvos de
+publicação e os dados de teste nos arquivos BUILD. Os manifestos do Cargo continuam
+descrevendo os crates publicados. O Bazel gerencia os builds e os testes do repositório.

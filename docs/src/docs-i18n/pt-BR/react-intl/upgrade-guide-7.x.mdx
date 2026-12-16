@@ -1,0 +1,43 @@
+## Alterações incompatíveis na API
+
+### Pacotes de polyfill removidos das dependências
+
+`@formatjs/intl-displaynames` e `@formatjs/intl-listformat` foram removidos das dependências do `react-intl`. Isso reduz o tamanho do pacote, mas significa que você precisará instalar esses polyfills separadamente se os ambientes de destino não oferecerem suporte nativo a `Intl.DisplayNames` ou `Intl.ListFormat`.
+
+### TypeScript 5 obrigatório
+
+Como os pacotes de polyfill foram removidos, o `react-intl` agora depende das definições de tipo nativas do TypeScript para `Intl.DisplayNames` e `Intl.ListFormat`, que estão disponíveis apenas a partir do TypeScript 5.
+
+Antes:
+
+```json
+{
+  "devDependencies": {
+    "typescript": "^4.7"
+  }
+}
+```
+
+Depois:
+
+```json
+{
+  "devDependencies": {
+    "typescript": "^5.0"
+  }
+}
+```
+
+### `@formatjs/ecma402-abstract` removido das dependências diretas
+
+O `react-intl` não depende mais diretamente de `@formatjs/ecma402-abstract`. Em vez disso, ele utiliza as definições de tipo nativas de `Intl` do TypeScript. Se você importava tipos de `@formatjs/ecma402-abstract` por meio do `react-intl`, importe-os diretamente.
+
+## Novos recursos
+
+### Suporte ao React 19
+
+A partir da 7.0.2, o `react-intl` oferece suporte ao React 19 como peer dependency. A peer dependency do React foi flexibilizada na 7.1.4 para incluir o React 19.
+
+### Chave de formato `dateTimeRange`
+
+A partir da 7.1.0, uma nova chave de formato `dateTimeRange` está disponível para uso com `FormattedDateTimeRange`.

@@ -1,0 +1,99 @@
+# Temporal
+
+`@formatjs/temporal` fornece os oito tipos de valor do Temporal, `Now` e 16
+calendários em JavaScript.
+
+## Instalação
+
+```sh
+npm install @formatjs/temporal
+```
+
+Para aplicações React Native no Hermes (0.76+ com Nova Arquitetura), use em vez disso o wrapper nativo
+baseado em Rust `@formatjs/react-native-hermes-temporal`; consulte o
+[guia do Hermes Intl e Temporal](/docs/guides/hermes-intl#temporal).
+
+Importe o namespace sem alterar globais:
+
+```ts
+import {Temporal} from '@formatjs/temporal'
+
+const meeting = Temporal.ZonedDateTime.from(
+  '2020-03-07T12:00-05:00[America/New_York]'
+)
+meeting.add({days: 1}).toString()
+// '2020-03-08T12:00:00-04:00[America/New_York]'
+
+meeting.add({hours: 24}).toString()
+// '2020-03-08T13:00:00-04:00[America/New_York]'
+```
+
+Um dia de calendário pode diferir de 24 horas quando o deslocamento de fuso horário muda.
+
+## Escolha um ponto de entrada
+
+| Entrada                                | Use para                                                                       |
+| -------------------------------------- | ------------------------------------------------------------------------------ |
+| `@formatjs/temporal`                   | Namespace isolado usando dados Intl já instalados                              |
+| `@formatjs/temporal/polyfill.js`       | Instalação global quando a API Temporal do ambiente está ausente ou incompleta |
+| `@formatjs/temporal/polyfill-force.js` | Instalação global incondicional                                                |
+| `@formatjs/temporal/standalone.js`     | Namespace isolado com dados de calendário e fuso horário empacotados           |
+
+Os pontos de entrada de instalação também fornecem `Date.prototype.toTemporalInstant`.
+
+## Calendários e dados de fuso horário
+
+Carregue quaisquer polyfills Intl e seus dados **antes de importar o Temporal**. O
+ponto de entrada padrão captura o DateTimeFormat instalado para fusos horários nomeados e
+dados Umm al-Qura. UTC e deslocamentos numéricos funcionam sem Intl.
+
+O Intl nativo fornece os deslocamentos, de modo que o ponto de entrada padrão faz amostragens para encontrar
+transições. Alterações muito próximas podem passar despercebidas se os deslocamentos nas duas
+extremidades de um intervalo de amostragem forem iguais. Use o modo standalone para histórico IANA empacotado e
+regras recorrentes além de 2100. Atualize o pacote quando essas regras mudarem.
+
+Os calendários chinês e Dangi usam dados compactos do ICU4X para 1900–2102 e uma aproximação
+aritmética fora desse intervalo. O ponto de entrada padrão usa dados Umm al-Qura do ambiente
+para AH 1300–1600, com aritmética civil fora desse intervalo.
+
+`Temporal.Now` usa o fuso horário do sistema. Sem DateTimeFormat, ele usa
+o deslocamento atual de `Date`. Uma busca sem sucesso ou um identificador inutilizável recorre
+ao UTC. Se um relógio configurado lançar erro, Now usa o relógio de parede do runtime.
+Argumentos de fuso horário explicitamente inválidos continuam lançando erro.
+
+Totais de Duration em unidades de calendário validam ambos os extremos de interpolação. Próximo aos limites
+de data, um resultado exato ou um total zerado com fuso horário ainda pode lançar `RangeError`.
+
+## Formatação por localidade
+
+```ts
+import '@formatjs/temporal/polyfill.js'
+
+Temporal.PlainDate.from('2026-11-17').toLocaleString('en', {
+  dateStyle: 'long',
+})
+// 'November 17, 2026'
+```
+
+Valores de data e hora usam [DateTimeFormat](/docs/polyfills/intl-datetimeformat).
+Duration usa [DurationFormat](/docs/polyfills/intl-durationformat). Se o
+formatador não estiver disponível, `toLocaleString()` retorna uma representação ISO.
+
+Crie formatadores após a instalação global do Temporal. Para usar um namespace
+isolado com formatadores do FormatJS, registre-o com
+`DateTimeFormat.__addTemporalNamespace(Temporal)` ou
+`DurationFormat.__addTemporalNamespace(Temporal)` na classe do FormatJS em uso.
+
+## Hermes e Rust
+
+Use TypeScript no Hermes ou recompile sua aplicação com o
+[SDK nativo do Hermes](/docs/guides/hermes-intl#temporal) para o Temporal baseado em Rust.
+Para aplicações nativas em Rust, consulte [Temporal para Rust](/docs/rust/temporal).
+
+## Conformidade e verificação
+
+O Test262 cobre o comportamento JavaScript no Node.js e no Hermes. Fixtures ICU
+independentes cobrem aritmética de calendário, deslocamentos, transições, arredondamento e
+formatação. Fixtures de calendário verificam intervalos de autoridade específicos.
+O [guia de implementação](https://github.com/formatjs/formatjs/blob/main/knowledge-base/015-temporal.md)
+traz links para perfis de teste, exclusões documentadas de versões de dados e limites de provedores.

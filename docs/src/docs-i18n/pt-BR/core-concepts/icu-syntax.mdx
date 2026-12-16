@@ -1,0 +1,351 @@
+Se você está traduzindo texto, precisará de uma maneira para que seus tradutores expressem as sutilezas de ortografia, gramática e conjugação inerentes a cada idioma. Usamos a [sintaxe ICU Message](https://unicode-org.github.io/icu/userguide/format_parse/messages), que também é usada em Java e PHP.
+
+A biblioteca [`intl-messageformat`](intl-messageformat) recebe a mensagem e os dados de entrada e cria uma string formatada adequadamente. Esse recurso está incluído em todas as integrações que fornecemos.
+
+As seções a seguir descrevem a sintaxe ICU Message e mostram como usar esses recursos fornecidos pelas bibliotecas FormatJS:
+
+## Princípios básicos
+
+A transformação mais simples para a mensagem é uma string literal.
+
+```html
+Hello everyone
+```
+
+Todas as outras transformações são feitas usando substituições chamadas "argumentos". Eles são delimitados por chaves (`{` e `}`) e referenciam um valor nos dados de entrada.
+
+## Argumento simples
+
+Você pode usar um argumento `{key}` para inserir um valor na mensagem. A chave é procurada nos dados de entrada e a string é interpolada com seu valor.
+
+<IcuEditor defaultMessage="Hello {who}" defaultValues='{"who": "Minh"}' />
+
+## Argumento formatado
+
+Os valores também podem ser formatados com base no seu tipo. Você usa um argumento `{key, type, format}` para fazer isso.
+
+Os elementos do argumento são:
+
+- `key` é onde encontrar o dado nos dados de entrada
+- `type` é opcional e define como interpretar o valor (veja abaixo)
+- `format` é opcional e é um refinamento adicional de como exibir esse tipo de dado
+
+<IcuEditor
+  defaultMessage="I have {numCats, number} cats."
+  defaultValues='{"numCats": 3}'
+/>
+
+### Tipo `number`
+
+Esse tipo é usado para formatar números de maneira sensível à localidade. Ele entende os seguintes valores para o elemento opcional `format` do argumento:
+
+<IcuEditor
+  defaultMessage="I have {numCats, number} cats."
+  defaultValues='{"numCats": 3}'
+/>
+
+<IcuEditor
+  defaultMessage="Almost {pctBlack, number, ::percent} of them are black."
+  defaultValues='{"pctBlack": 0.33}'
+/>
+
+Internamente, ele usa a API Intl.NumberFormat. Você pode definir valores personalizados para o elemento `format`, que são passados ao construtor de Intl.NumberFormat.
+
+Às vezes, incorporar a forma como o número será formatado oferece ótimo contexto aos tradutores. Também oferecemos suporte a esqueletos de número ICU usando a mesma sintaxe:
+
+Para unidades, `unit/fluid-ounce` e `unit/kilometer-per-hour` mantêm o identificador completo da unidade. A grafia legada `measure-unit/volume-fluid-ounce` inclui um prefixo de tipo em vez disso.
+
+<IcuEditor
+  defaultMessage="The price of this bagel is {num, number, ::sign-always compact-short currency/GBP}"
+  defaultValues='{"num": 10}'
+/>
+
+Você pode ler mais sobre isso [aqui](https://unicode-org.github.io/icu/userguide/format_parse/numbers/skeletons.html).
+
+Para controle fino sobre a precisão decimal, você pode usar os símbolos de precisão fracionária `#` e `0`, que especificam o número de casas decimais a exibir:
+
+<IcuEditor
+  defaultMessage="The duration is {num, number, ::.##} seconds"
+  defaultValues='{"num": 123.456789}'
+/>
+
+Observe que o símbolo `#` não renderiza zeros à direita, como visto neste exemplo:
+
+<IcuEditor
+  defaultMessage="The duration is {num, number, ::.##} seconds"
+  defaultValues='{"num": 123}'
+/>
+
+Para renderizar zeros à direita, use o símbolo `0`:
+
+<IcuEditor
+  defaultMessage="The very precise number is {num, number, ::.00}"
+  defaultValues='{"num": 123.4}'
+/>
+
+Para mais detalhes, consulte [Precisão fracionária](https://unicode-org.github.io/icu/userguide/format_parse/numbers/skeletons.html#fraction-precision).
+
+### Tipo `date`
+
+Esse tipo é usado para formatar datas de maneira sensível à localidade. Ele entende os seguintes valores para o elemento opcional format do argumento:
+
+- `short` é usado para formatar datas da forma mais curta possível
+- `medium` é usado para formatar datas com representação textual curta do mês
+- `long` é usado para formatar datas com representação textual longa do mês
+- `full` é usado para formatar datas com o máximo de detalhes
+
+<IcuEditor
+  defaultMessage="Sale begins {start, date, medium}"
+  defaultValues='{"start": 1705024329653}'
+/>
+
+Internamente, ele usa a API `Intl.DateTimeFormat`. Você pode definir valores personalizados para o elemento format, que são passados ao construtor de `Intl.DateTimeFormat`.
+
+### Tipo `time`
+
+Esse tipo é usado para formatar horários de maneira sensível à localidade. Ele entende os seguintes valores para o elemento opcional format do argumento:
+
+- `short` é usado para formatar horários com horas e minutos
+- `medium` é usado para formatar horários com horas, minutos e segundos
+- `long` é usado para formatar horários com horas, minutos, segundos e fuso horário
+- `full` é igual a long
+
+<IcuEditor
+  defaultMessage="Coupon expires at {expire, time, short}"
+  defaultValues='{"expire": 1662684029921}'
+/>
+
+Internamente, ele usa a API `Intl.DateTimeFormat`. Você pode definir valores personalizados para o elemento format, que são passados ao construtor de `Intl.DateTimeFormat`.
+
+### Esqueletos DateTime suportados
+
+De forma semelhante ao tipo `number`, também oferecemos suporte a esqueletos DateTime do ICU. O ICU fornece uma [ampla variedade de padrões](https://unicode-org.github.io/icu/userguide/format_parse/datetime/#date-field-symbol-table) para personalizar o formato de data e hora. No entanto, nem todos estão disponíveis via API Intl da ECMA-402. Portanto, oferecemos suporte apenas aos seguintes padrões
+
+| Símbolo | Significado                 | Observações              |
+| ------- | --------------------------- | ------------------------ |
+| G       | Designador de era           |                          |
+| y       | ano                         |                          |
+| M       | mês no ano                  |                          |
+| L       | mês isolado no ano          |                          |
+| d       | dia no mês                  |                          |
+| E       | dia da semana               |                          |
+| e       | dia da semana local         | `e..eee` não é suportado |
+| c       | dia da semana local isolado | `c..ccc` não é suportado |
+| a       | marcador AM/PM              |                          |
+| h       | Hora [1-12]                 |                          |
+| H       | Hora [0-23]                 |                          |
+| K       | Hora [0-11]                 |                          |
+| k       | Hora [1-24]                 |                          |
+| m       | Minuto                      |                          |
+| s       | Segundo                     |                          |
+| z       | Fuso horário                |                          |
+
+### Formato `{select}`
+
+`{key, select, matches}` é usado para escolher a saída comparando um valor com uma dentre várias opções. (É semelhante à instrução `switch` disponível em algumas linguagens de programação.) A `key` é procurada nos dados de entrada. O valor correspondente é comparado a um dos `matches` e o `output` correspondente é retornado. O argumento `key` deve seguir [Unicode Pattern_Syntax](https://www.unicode.org/reports/tr31/#Pattern_Syntax).
+
+`matches` é uma lista separada por espaços de casos de correspondência individuais, em que cada caso tem o formato `match {output}`. (Um caso de correspondência é semelhante à instrução `case` do switch encontrado em algumas linguagens de programação.) O `match` é um valor literal. Se for igual ao valor de `key`, o `output` correspondente será usado.
+
+O próprio `output` é uma mensagem, podendo ser uma string literal ou também conter mais argumentos aninhados dentro dele.
+
+O caso de correspondência `other` é especial e é usado se nada mais corresponder. (Isso é semelhante ao caso `default` do switch encontrado em algumas linguagens de programação.) Observe que `other` é tratado como uma palavra-chave reservada no padrão de correspondência, não como uma consulta de variável, portanto ele sempre atuará como o caso de alternativa mesmo que seus dados de entrada contenham um campo chamado `other`.
+
+<Admonition type="danger">
+  `other` é obrigatório conforme a implementação de `icu4j`. Lançaremos um erro
+  se `select` for usado sem `other`.
+</Admonition>
+
+<IcuEditor
+  defaultMessage={`{gender, select,
+    male {He will respond shortly.}
+    female {She will respond shortly.}
+    other {They will respond shortly.}
+}`}
+  defaultValues='{"gender": "male"}'
+/>
+
+Aqui está um exemplo de argumentos aninhados.
+
+<IcuEditor
+  defaultMessage={`{isTaxed, select,
+    yes {An additional {tax, number, percent} tax will be collected.}
+    other {No taxes apply.}
+}`}
+  defaultValues='{"isTaxed": "yes", "tax": 0.4}'
+/>
+
+### Formato `{plural}`
+
+`{key, plural, matches}` é usado para escolher a saída com base nas regras de pluralização da localidade atual. É muito semelhante ao formato `{select}` acima, exceto que o valor esperado é um número e é mapeado para uma categoria de plural.
+
+A correspondência é um valor literal e é comparada a uma destas categorias de plural. Nem todos os idiomas usam todas as categorias de plural.
+
+- `zero`: esta categoria é usada para idiomas que têm gramática especializada especificamente para quantidade zero de itens. (Exemplos são árabe e letão.)
+- `one`: esta categoria é usada para idiomas que têm gramática especializada especificamente para um item (singular). Muitos idiomas, mas não todos, usam essa categoria de plural. (Muitos idiomas asiáticos populares, como chinês e japonês, não usam essa categoria.)
+- `two`: esta categoria é usada para idiomas que têm gramática especializada especificamente para dois itens (dual). (Exemplos são árabe e galês.)
+- `few`: esta categoria é usada para idiomas que têm gramática especializada especificamente para um número pequeno (paucal) de itens. Para alguns idiomas ela é usada para 2 a 4 itens, para outros 3 a 10 itens, e outros idiomas têm regras ainda mais complexas.
+- `many`: esta categoria é usada para idiomas que têm gramática especializada especificamente para um número maior de itens. (Exemplos são árabe, polonês e russo.)
+- `other`: esta categoria é usada se o valor não corresponder a nenhuma das outras categorias de plural. Observe que ela é usada para "plural" em idiomas (como o inglês) que têm uma dicotomia simples entre "singular" e "plural".
+- `=value`: usado para corresponder a um valor específico independentemente das categorias de plural da localidade atual.
+
+<Admonition type="info">
+  Não use `=1` no lugar de `one`. `one` nem sempre significa `1`, mas sim
+  `singular`, que pode corresponder a mais do que o número `1` em certas
+  localidades. Algumas localidades consideram todos os números terminados em `1`
+  (como 1, 11, 111) como `singular`.
+</Admonition>
+
+<Admonition type="danger">
+  `other` é obrigatório conforme a implementação de `icu4j`. Lançaremos um erro
+  se `plural` for usado sem `other`.
+</Admonition>
+
+<IcuEditor
+  defaultMessage={`{itemCount, plural,
+    one {Cart: {itemCount, number} item}
+    other {Cart: {itemCount, number} items}
+}`}
+  defaultValues='{"itemCount": 123}'
+/>
+
+<IcuEditor
+  defaultMessage={`{itemCount, plural,
+    =0 {You have no items.}
+    one {You have {itemCount, number} item.}
+    other {You have {itemCount, number} items.}
+}`}
+  defaultValues='{"itemCount": 123}'
+/>
+
+No `output` da correspondência, você pode usar o token especial `#` como marcador para o valor numérico e ele será formatado como se fosse `{key, number}`. Esse é o estilo que preferimos usar.
+
+<IcuEditor
+  defaultMessage={`{itemCount, plural,
+    =0 {You have no items.}
+    one {You have # item.}
+    other {You have # items.}
+}`}
+  defaultValues='{"itemCount": 123}'
+/>
+
+### Formato `{selectordinal}`
+
+`{key, selectordinal, matches}` é usado para escolher a saída com base nas regras de pluralização ordinal (1º, 2º, 3º etc.) da localidade atual. É muito semelhante ao formato \{plural\} acima, exceto que o valor é mapeado para uma categoria de plural ordinal.
+
+A correspondência é um valor literal e é comparada a uma destas categorias de plural. Nem todos os idiomas usam todas as categorias de plural.
+
+- `zero`: esta categoria é usada para idiomas que têm gramática especializada especificamente para quantidade zero de itens. (Exemplos são árabe e letão.)
+- `one`: esta categoria é usada para idiomas que têm gramática especializada especificamente para um item. Muitos idiomas, mas não todos, usam essa categoria de plural. (Muitos idiomas asiáticos populares, como chinês e japonês, não usam essa categoria.)
+- `two`: esta categoria é usada para idiomas que têm gramática especializada especificamente para dois itens. (Exemplos são árabe e galês.)
+- `few`: esta categoria é usada para idiomas que têm gramática especializada especificamente para um número pequeno de itens. Para alguns idiomas ela é usada para 2 a 4 itens, para outros 3 a 10 itens, e outros idiomas têm regras ainda mais complexas.
+- `many`: esta categoria é usada para idiomas que têm gramática especializada especificamente para um número maior de itens. (Exemplos são árabe, polonês e russo.)
+- `other`: esta categoria é usada se o valor não corresponder a nenhuma das outras categorias de plural. Observe que ela é usada para "plural" em idiomas (como o inglês) que têm uma dicotomia simples entre "singular" e "plural".
+- `=value`: usado para corresponder a um valor específico independentemente das categorias de plural da localidade atual.
+
+<Admonition type="danger">
+  `other` é obrigatório conforme a implementação de `icu4j`. Lançaremos um erro
+  se `selectordinal` for usado sem `other`.
+</Admonition>
+
+No `output` da correspondência, o token especial `#` pode ser usado como marcador para o valor numérico e será formatado como se fosse `{key, number}`.
+
+<IcuEditor
+  defaultMessage={`It's my cat's {year, selectordinal,
+    one {#st}
+    two {#nd}
+    few {#rd}
+    other {#th}
+} birthday!`}
+  defaultValues='{"year": 2}'
+/>
+
+## Formatação de texto rico
+
+Também oferecemos suporte à formatação de texto rico incorporada em nossa mensagem usando tags. Isso permite que desenvolvedores incorporem o máximo de texto possível para que as frases não precisem ser divididas em pedaços.
+
+**OBSERVAÇÃO: Isso não é uma tag XML/HTML**
+
+### Formato da mensagem
+
+```
+Our price is <boldThis>{price, number, ::currency/USD precision-integer}</boldThis>
+with <link>{pct, number, ::percent} discount</link>
+```
+
+### Uso em JavaScript
+
+Você precisa fornecer funções manipuladoras para cada tag para especificar como elas devem ser renderizadas:
+
+```javascript
+import IntlMessageFormat from 'intl-messageformat'
+
+const message = new IntlMessageFormat(
+  `Our price is <boldThis>{price, number, ::currency/USD precision-integer}</boldThis> with <link>{pct, number, ::percent} discount</link>`,
+  'en'
+)
+
+const output = message.format({
+  price: 2,
+  pct: 0.2,
+  // Handler functions for rich text tags
+  boldThis: chunks => `<b>${chunks.join('')}</b>`,
+  link: chunks => `<a href="https://example.com">${chunks.join('')}</a>`,
+})
+
+console.log(output)
+// "<b>$2</b> with <a href="https://example.com">20% discount</a>"
+```
+
+### Exemplo em React
+
+Em aplicações React, você pode retornar elementos React das funções manipuladoras:
+
+```tsx
+import {FormattedMessage} from 'react-intl'
+
+function PriceDisplay() {
+  return (
+    <FormattedMessage
+      id="price.message"
+      defaultMessage="Our price is <boldThis>{price, number, ::currency/USD precision-integer}</boldThis> with <link>{pct, number, ::percent} discount</link>"
+      values={{
+        price: 2,
+        pct: 0.2,
+        boldThis: chunks => <b>{chunks}</b>,
+        link: chunks => <a href="https://example.com">{chunks}</a>,
+      }}
+    />
+  )
+}
+
+// Renders: Our price is <b>$2</b> with <a href="https://example.com">20% discount</a>
+```
+
+<Admonition type="info" title="Comportamento personalizado">
+  A formatação de texto rico exige funções manipuladoras para processar as tags. Os nomes
+  das tags (como `boldThis` e `link`) são arbitrários — você os define na sua
+  mensagem e fornece as funções manipuladoras correspondentes no objeto `values`.
+
+Você também pode configurar manipuladores padrão globalmente usando a configuração
+[defaultRichTextElements](/docs/intl/#defaultrichtextelements)
+no `IntlProvider`, para não precisar passá-los em todas as mensagens.
+
+</Admonition>
+
+## Aspas / Escape
+
+O apóstrofo ASCII `'` (U+0027) pode ser usado para escapar caracteres de sintaxe na parte de texto da mensagem, reproduzindo o [comportamento de aspas/escape do ICU](https://unicode-org.github.io/icu/userguide/format_parse/messages/#quotingescaping).
+
+<IcuEditor defaultMessage="This is not an interpolation: '{word}" />
+
+<IcuEditor defaultMessage="These are not interpolations: '{word1} {word2}'" />
+
+<IcuEditor defaultMessage="'<notATag>" />
+
+<IcuEditor defaultMessage="'<notATag>hello</notATag>'" />
+
+Dois apóstrofos ASCII consecutivos representam um apóstrofo ASCII, de forma semelhante a `%%` em `printf` representar um `%`.
+No entanto, recomendamos usar o apóstrofo tipográfico `’` (U+2019) para strings legíveis por humanos e usar o apóstrofo ASCII `'`
+(U+0027) apenas na sintaxe de mensagens ICU.
+
+<IcuEditor defaultMessage="This '{isn''t}' obvious." />

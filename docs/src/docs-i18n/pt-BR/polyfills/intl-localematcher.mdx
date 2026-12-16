@@ -1,0 +1,133 @@
+Um ponyfill para [Intl.LocaleMatcher](https://github.com/tc39/proposal-intl-localematcher) em conformidade com a especificação. Como a proposta ainda está no estágio 1, este pacote é um ponyfill, não um polyfill.
+
+[![npm Version](https://img.shields.io/npm/v/@formatjs/intl-localematcher.svg?style=flat-square)](https://www.npmjs.org/package/@formatjs/intl-localematcher)
+![size](https://badgen.net/bundlephobia/minzip/@formatjs/intl-localematcher)
+
+## Instalação
+
+<Tabs
+groupId="npm"
+defaultValue="npm"
+values={[
+{label: 'npm', value: 'npm'},
+{label: 'yarn', value: 'yarn'},
+{label: 'pnpm', value: 'pnpm'},
+]}>
+<TabItem value="npm">
+
+```sh
+npm i @formatjs/intl-localematcher
+```
+
+</TabItem>
+<TabItem value="yarn">
+
+```sh
+yarn add @formatjs/intl-localematcher
+```
+
+</TabItem>
+<TabItem value="pnpm">
+
+```sh
+pnpm add @formatjs/intl-localematcher
+```
+
+</TabItem>
+</Tabs>
+
+## Requisitos
+
+- [`Intl.getCanonicalLocales`](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Intl/getCanonicalLocales) ou [polyfill](intl-getcanonicallocales)
+- [`Intl.Locale`](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Intl/Locale) ou [polyfill](intl-locale)
+
+## Uso
+
+### Simples
+
+```tsx
+match(['fr-XX', 'en'], ['fr', 'en'], 'en') // 'fr'
+
+match(['zh'], ['fr', 'en'], 'en') // 'en'
+```
+
+### Filtragem de localidades com suporte
+
+`LookupSupportedLocales(availableLocales, requestedLocales)` retorna as tags solicitadas
+que têm suporte na ordem original e preserva subtags de região e extensões Unicode mesmo
+quando a correspondência recorre a uma localidade pai.
+
+```tsx
+LookupSupportedLocales(['de'], ['de-AT-u-co-phonebk']) // ['de-AT-u-co-phonebk']
+```
+
+`FilterLocales(availableLocales, requestedLocales, matcher)` recebe tags canônicas de
+localidade e aceita `'lookup'` ou `'best fit'`. Retorna na ordem as tags solicitadas com
+correspondência. O método `supportedLocalesOf` dos formatadores usa a melhor
+correspondência por padrão.
+
+A resolução de localidade usa um registro interno isolado dos setters de chaves de
+extensão herdados de `Object.prototype`.
+
+A correspondência de localidades extrai apenas a extensão Unicode `u`. Subtags de uso
+privado permanecem intactas, inclusive textos semelhantes a `u-co-phonebk`. As extensões
+finais são preservadas separadamente das palavras-chave Unicode.
+
+### Melhor correspondência
+
+O algoritmo de melhor correspondência segue os padrões do ICU4C/J e usa distâncias entre
+idiomas geradas a partir do CLDR. Respeita a prioridade das localidades solicitadas, a
+direção das alternativas entre idiomas, os agrupamentos regionais e os empates nas
+subtags prováveis. Correspondências inaceitáveis retornam `defaultLocale`. A
+correspondência por consulta continua disponível com `{algorithm: 'lookup'}`.
+
+```tsx
+match(['br'], ['de', 'fr'], 'de') // 'fr': Breton can fall back to French
+match(['fr'], ['de', 'br'], 'de') // 'de': reverse fallback is not allowed
+match(['en-GB', 'sv'], ['en', 'sv'], 'en') // 'en': earlier regional match wins
+```
+
+O algoritmo de correspondência mantém em cache as listas de localidades aceitas e as
+solicitações repetidas. Sempre que possível, reutilize os arrays de localidades aceitas.
+Mudanças no conteúdo dos arrays e dos objetos Set invalidam os caches correspondentes. A
+implementação de `Intl.Locale` do ambiente ou do polyfill fornece a canonização e as
+subtags prováveis.
+
+## Desempenho medido
+
+### TypeScript e JavaScript nativo
+
+Medições de 2026-10-31 em Apple M4 Max, macOS arm64, Node 24.14.0 / ICU 78.2, revisão `56d15e997`. Mediana de sete rodadas após aquecimento.
+
+| Operação                           | TS (ops/s) | TS com todos os auxiliares (ops/s) | JS nativo (ops/s) |
+| ---------------------------------- | ---------: | ---------------------------------: | ----------------: |
+| Melhor correspondência: en         |   917,471† |                            62,277† |                 — |
+| Melhor correspondência: en-US      |    470,600 |                             72,354 |                 — |
+| Melhor correspondência: zh-TW      |    455,547 |                             71,873 |                 — |
+| Melhor correspondência: sr-Latn-BA |    391,251 |                             71,347 |                 — |
+| Melhor correspondência: en-XZ      |    456,567 |                             72,177 |                 — |
+| Novo array                         |     38,101 |                             25,985 |                 — |
+
+A coluna TS usa os auxiliares Intl do ambiente. Na coluna TS com todos os auxiliares,
+todas as APIs Intl do FormatJS estão instaladas. As medições excluem o carregamento de
+módulos e o registro de dados. As linhas de construção incluem `resolvedOptions()`. São
+microbenchmarks de desktop. Os dados de localidade nativos podem variar. O símbolo †
+indica linhas com alta variação (máximo/mínimo das rodadas > 1,5). Veja as
+[cargas de trabalho, os comandos e os resultados brutos](https://github.com/formatjs/formatjs/tree/main/benchmarks/polyfills).
+
+### Núcleo Rust
+
+| Operação do núcleo Rust            | µs/chamada | Núcleo Rust (ops/s) |
+| ---------------------------------- | ---------: | ------------------: |
+| Melhor correspondência: en         |      0.213 |           4,701,052 |
+| Melhor correspondência: en-US      |      0.307 |           3,252,047 |
+| Melhor correspondência: zh-TW      |      0.302 |           3,313,115 |
+| Melhor correspondência: sr-Latn-BA |      0.289 |           3,461,826 |
+| Melhor correspondência: en-XZ      |      0.294 |           3,396,469 |
+
+Mesma máquina e revisão do código, build otimizado de Rust e sete rodadas após
+aquecimento. Os tempos do núcleo Rust excluem Hermes/JSI e o trabalho na interface com
+JS. As entradas são strings Rust ou sequências UTF-16 preparadas previamente. Diferenças
+nos dados e nas interfaces das APIs impedem afirmar ganhos de velocidade por comparação
+direta com TS/JS nativo. O símbolo † indica máximo/mínimo das rodadas > 1,5.
+[Detalhes das cargas de trabalho e resultados brutos](https://github.com/formatjs/formatjs/tree/main/benchmarks/polyfills#rust-core-suite).

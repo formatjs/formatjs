@@ -1,0 +1,63 @@
+Um dos nossos objetivos é oferecer aos desenvolvedores acesso às APIs Intl mais recentes da ECMA-402. Por isso, a suíte FormatJS também fornece diversos polyfills de alta qualidade que são totalmente testados usando a [Official ECMAScript Conformance Test Suite](https://github.com/tc39/test262).
+
+Nossa lista atual de polyfills inclui:
+
+- [Temporal](/docs/polyfills/temporal) para datas, horários, calendários e fusos horários
+- [Intl.PluralRules](/docs/polyfills/intl-pluralrules)
+- [Intl.RelativeTimeFormat](/docs/polyfills/intl-relativetimeformat)
+- [Intl.ListFormat](/docs/polyfills/intl-listformat)
+- [Intl.DisplayNames](/docs/polyfills/intl-displaynames)
+- [Intl.NumberFormat](/docs/polyfills/intl-numberformat) (ES2020)
+- [Intl.Collator](/docs/polyfills/intl-collator)
+- [Intl.Locale](/docs/polyfills/intl-locale)
+- [Intl.LocaleMatcher](/docs/polyfills/intl-localematcher)
+- [Intl.getCanonicalLocales](/docs/polyfills/intl-getcanonicallocales)
+- [Intl.DateTimeFormat](/docs/polyfills/intl-datetimeformat) (ES2020)
+- [Intl.Segmenter](/docs/polyfills/intl-segmenter)
+- [Intl.DurationFormat](/docs/polyfills/intl-durationformat)
+- [Intl.supportedValuesOf](/docs/polyfills/intl-supportedvaluesof)
+
+![Hierarquia de polyfills](/img/polyfills.svg)
+
+# Dados de localidade
+
+Os dados dos polyfills usam o [CLDR 49](https://cldr.unicode.org/downloads/cldr-49).
+DateTimeFormat, NumberFormat, DisplayNames, ListFormat e RelativeTimeFormat
+fornecem 657 arquivos de dados de localidade. Em comparação com o CLDR 48.2, cinco localidades foram adicionadas
+e 114 foram removidas no upstream; importações de localidades removidas, como `locale-data/aa`,
+não estão mais disponíveis. Verifique os arquivos de dados de localidade disponíveis ao atualizar.
+Nomes localizados e padrões de formatação também podem mudar entre versões do CLDR.
+
+Os scripts de localidade registram os dados imediatamente quando o polyfill está instalado ou os colocam
+em fila até a instalação. Cada script inclui seu payload uma única vez e mantém variáveis temporárias
+com escopo isolado, permitindo que múltiplos scripts de localidade sejam carregados juntos.
+
+# Entradas numéricas
+
+DateTimeFormat, RelativeTimeFormat, campos de duração e opções numéricas usam
+a conversão ECMAScript Number e rejeitam entradas BigInt. Os valores de formatação de NumberFormat e
+PluralRules oferecem suporte a BigInt por meio de sua conversão separada de
+valor matemático.
+
+# Integração com polyfill-fastly.io
+
+Para casos de uso básicos, recomendamos usar o [polyfill-fastly.io](https://polyfill-fastly.io/) ou o [polyfill-library](https://github.com/Financial-Times/polyfill-library) para gerar o bundle de polyfills, pois eles resolvem automaticamente as dependências acima para você.
+
+## Testes de conformidade
+
+O repositório executa o Test262 tanto com cada polyfill instalado individualmente quanto
+com todos os doze instalados juntos. Os testes combinados cobrem interações que um
+teste isolado poderia delegar às implementações nativas de Intl.
+
+Execute `bazel test //tools/test262:combined` para os gates de regressão combinados.
+Uma linha de base de falhas revisada não equivale a conformidade total; use o alvo
+`test262-strict` de um pacote ou `//tools/test262:combined-<polyfill>-strict` para uma
+verificação de zero falhas. As contagens e falhas restantes são acompanhadas em
+[`knowledge-base/014-test262-conformance.md`](https://github.com/formatjs/formatjs/blob/main/knowledge-base/014-test262-conformance.md).
+
+As suítes combinadas usam quatro workers de harness com reservas de CPU correspondentes. Isso
+mantém a execução da suíte completa dentro dos limites de tempo de CI, preservando o isolamento
+por processo de cada teste e a seleção completa de testes.
+
+Os prelúdios do Test262 carregam fixtures compartilhados de localidade para os metadados de localidade do upstream,
+incluindo dependências usadas quando todos os polyfills estão instalados juntos.

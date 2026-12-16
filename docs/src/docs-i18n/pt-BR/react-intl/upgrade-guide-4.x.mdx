@@ -1,0 +1,39 @@
+## Alterações incompatíveis na API
+
+- Todas as tags especificadas precisam ter valores correspondentes. A ausência de um valor gera um erro, por exemplo:
+
+```tsx
+new IntlMessageFormat('a<b>strong</b>').format({
+  b: (...chunks) => <strong>{chunks}</strong>,
+})
+```
+
+- Não permitimos a formatação de tags de fechamento automático porque já usamos a sintaxe `{placeholder}` do ICU para isso.
+- Assim como em outras construções do ICU, o escape de tags XML/HTML usa o apóstrofo.
+- Removemos a dependência de DOMParser e as restrições a elementos vazios como `<link>`. Na prática, você não precisa mais de um polyfill de DOMParser no Node.
+- Removemos `FormattedHTMLMessage` e `intl.formatHTMLMessage` porque `FormattedMessage` agora oferece suporte completo a tags HTML incorporadas.
+
+## Por que fizemos essas mudanças?
+
+- Criamos `FormattedHTMLMessage` e `intl.formatHTMLMessage` quando o React ainda era relativamente novo. Esses componentes facilitaram a migração de HTML puro para JSX. Com a popularidade atual do React e a possibilidade de renderizar tags HTML incorporadas com `FormattedMessage`, eles deixaram de ser necessários.
+- Na primeira versão do suporte a HTML incorporado, permitíamos renderizar como HTML puro qualquer tag sem formatador correspondente. Recebemos comentários internos alertando que renderizar tags HTML incorporadas como estão, sem sanitização, cria um risco de XSS. Por isso, para permitir tags HTML puras, você precisa optar por isso explicitamente usando um apóstrofo para aplicar escape a elas. Também atualizaremos nosso linter para verificar isso.
+
+## Migração para mensagens sem HTML incorporado
+
+Para restaurar o comportamento anterior de `FormattedHTMLMessage` e `intl.formatHTMLMessage`, sugerimos usar o recurso de formatação de texto rico como mostrado abaixo:
+
+Forma anterior:
+
+```ts
+intl.formatHTMLMessage('This is a <a href="foo">link</a>')
+```
+
+Nova forma:
+
+```tsx
+intl.formatMessage('This is a <a>link</a>', {
+  a: (...chunks) => sanitizeHTML(`<a href="foo">${chunks.join('')}</a>`),
+})
+```
+
+Isso exige que os desenvolvedores sempre sanitizem o HTML e os trechos renderizados, minimizando o risco de XSS.

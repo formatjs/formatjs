@@ -1,0 +1,569 @@
+# Criação de componentes wrapper com geração automática de IDs
+
+Um padrão comum em aplicações grandes é criar componentes wrapper que encapsulam os recursos de `react-intl` com estilos, validações ou lógica de negócio personalizados. Este guia mostra como criar esses componentes sem perder a extração automática de mensagens e a geração automática de IDs.
+
+## O desafio
+
+Quando você cria componentes wrapper que aceitam texto como props, o plugin Babel e as outras ferramentas de extração não os identificam automaticamente como candidatos à tradução. Por exemplo:
+
+```tsx
+// ❌ This won't be extracted by default
+<CustomButton text="Click me" />
+
+// ✅ This will be extracted
+<FormattedMessage defaultMessage="Click me" />
+```
+
+A solução é configurar a ferramenta de extração para reconhecer os nomes dos seus componentes personalizados.
+
+## Requisito essencial
+
+<Admonition type="danger">
+**Seus componentes wrapper DEVEM usar exatamente os mesmos nomes de props de `FormattedMessage`:**
+
+- `id` - ID da mensagem (opcional, gerado automaticamente se não for informado)
+- `defaultMessage` - Texto padrão da mensagem
+- `description` - Contexto para quem traduz
+- `values` - Variáveis a interpolar na mensagem
+
+As ferramentas de extração procuram esses nomes específicos de props. Outros nomes (como `message`, `text` ou `content`) não funcionam.
+
+</Admonition>
+
+## Solução: uso de `additionalComponentNames`
+
+Todas as ferramentas de extração do FormatJS aceitam as opções `additionalComponentNames` e `additionalFunctionNames` para reconhecer componentes e funções personalizados.
+
+### Etapa 1: crie o componente wrapper
+
+Crie um componente wrapper que use `react-intl` internamente e aceite as mesmas props de `FormattedMessage`:
+
+```tsx
+// components/CustomButton.tsx
+import {useIntl} from 'react-intl'
+
+interface CustomButtonProps {
+  id?: string
+  defaultMessage?: string
+  description?: string | object
+  values?: Record<string, any>
+  onClick?: () => void
+  variant?: 'primary' | 'secondary'
+}
+
+export function CustomButton({
+  id,
+  defaultMessage,
+  description,
+  values,
+  onClick,
+  variant = 'primary',
+}: CustomButtonProps) {
+  const intl = useIntl()
+  const text = intl.formatMessage({id, defaultMessage, description}, values)
+
+  return (
+    <button className={`btn btn-${variant}`} onClick={onClick}>
+      {text}
+    </button>
+  )
+}
+```
+
+### Etapa 2: use o componente com as props do descritor de mensagem
+
+Ao usar o componente, passe as props do descritor de mensagem diretamente:
+
+```tsx
+// ✅ Correct: Pass message descriptor props directly
+<CustomButton
+  defaultMessage="Click me"
+  description="Button to submit the form"
+  onClick={handleSubmit}
+/>
+
+// ✅ With explicit ID
+<CustomButton
+  id="submit.button"
+  defaultMessage="Submit"
+  description="Submit button text"
+  onClick={handleSubmit}
+/>
+
+// ✅ With variables
+<CustomButton
+  defaultMessage="Hello, {name}!"
+  description="Greeting with user name"
+  values={{name: 'World'}}
+  onClick={handleSubmit}
+/>
+```
+
+### Etapa 3: configure a ferramenta de extração
+
+Configure a ferramenta de extração para reconhecer `CustomButton` como um componente que contém mensagens traduzíveis.
+
+Veja a configuração específica de cada ferramenta a seguir:
+
+- [Configuração do plugin Babel](#configuração-do-plugin-babel)
+- [Configuração do transformador de TypeScript](#configuração-do-transformador-de-typescript)
+- [Configuração da CLI](#configuração-da-cli)
+
+## Padrão: componente com descritor de mensagem inline
+
+Em casos mais simples, quando você quer passar a mensagem diretamente como prop, pode criar um componente que aceite as props do descritor de mensagem:
+
+```tsx
+// components/TranslatableButton.tsx
+import {FormattedMessage} from 'react-intl'
+
+interface TranslatableButtonProps {
+  id?: string
+  defaultMessage: string
+  description?: string
+  values?: Record<string, any>
+  onClick?: () => void
+}
+
+export function TranslatableButton({
+  id,
+  defaultMessage,
+  description,
+  values,
+  onClick,
+}: TranslatableButtonProps) {
+  return (
+    <button className="btn" onClick={onClick}>
+      <FormattedMessage
+        id={id}
+        defaultMessage={defaultMessage}
+        description={description}
+        values={values}
+      />
+    </button>
+  )
+}
+```
+
+Uso:
+
+```tsx
+// ✅ This will be extracted when you configure additionalComponentNames
+<TranslatableButton
+  defaultMessage="Click me"
+  description="Submit button"
+  onClick={handleSubmit}
+/>
+```
+
+Configuração:
+
+```json
+{
+  "plugins": [
+    [
+      "formatjs",
+      {
+        "idInterpolationPattern": "[sha512:contenthash:base64:6]",
+        "additionalComponentNames": ["TranslatableButton"]
+      }
+    ]
+  ]
+}
+```
+
+## Padrão: função wrapper para formatMessage
+
+Você também pode criar funções wrapper para `formatMessage`. Observe que o wrapper precisa aceitar a mesma assinatura de `intl.formatMessage`:
+
+```tsx
+// utils/i18n.ts
+import {useIntl, type MessageDescriptor} from 'react-intl'
+
+export function useTranslation() {
+  const intl = useIntl()
+
+  // Create a shorter alias - must match formatMessage signature
+  const t = (descriptor: MessageDescriptor, values?: Record<string, any>) =>
+    intl.formatMessage(descriptor, values)
+
+  return {t}
+}
+```
+
+Uso:
+
+```tsx
+function MyComponent() {
+  const {t} = useTranslation()
+
+  return (
+    <div>
+      {t(
+        {
+          defaultMessage: 'Hello, {name}!',
+          description: 'Greeting message',
+        },
+        {name: 'World'}
+      )}
+    </div>
+  )
+}
+```
+
+Para extrair mensagens da função `t`:
+
+```json
+{
+  "plugins": [
+    [
+      "formatjs",
+      {
+        "idInterpolationPattern": "[sha512:contenthash:base64:6]",
+        "additionalFunctionNames": ["t"]
+      }
+    ]
+  ]
+}
+```
+
+## Configuração do plugin Babel
+
+Para [babel-plugin-formatjs](/docs/tooling/babel-plugin), adicione a opção `additionalComponentNames` à configuração do Babel:
+
+**babel.config.json:**
+
+```json
+{
+  "plugins": [
+    [
+      "formatjs",
+      {
+        "idInterpolationPattern": "[sha512:contenthash:base64:6]",
+        "additionalComponentNames": ["CustomButton", "TranslatableButton"],
+        "additionalFunctionNames": ["t", "$formatMessage"]
+      }
+    ]
+  ]
+}
+```
+
+## Configuração do transformador de TypeScript
+
+Para [@formatjs/ts-transformer](/docs/tooling/ts-transformer), faça a configuração na sua ferramenta de build:
+
+**webpack com ts-loader:**
+
+```tsx
+module.exports = {
+  module: {
+    rules: [
+      {
+        test: /\.tsx?$/,
+        use: [
+          {
+            loader: 'ts-loader',
+            options: {
+              getCustomTransformers() {
+                return {
+                  before: [
+                    transform({
+                      overrideIdFn: '[sha512:contenthash:base64:6]',
+                      additionalComponentNames: [
+                        'CustomButton',
+                        'TranslatableButton',
+                      ],
+                      additionalFunctionNames: ['t', '$formatMessage'],
+                    }),
+                  ],
+                }
+              },
+            },
+          },
+        ],
+      },
+    ],
+  },
+}
+```
+
+**ts-patch em tsconfig.json:**
+
+```json
+{
+  "compilerOptions": {
+    "plugins": [
+      {
+        "transform": "@formatjs/ts-transformer",
+        "import": "transform",
+        "type": "config",
+        "overrideIdFn": "[sha512:contenthash:base64:6]",
+        "additionalComponentNames": ["CustomButton", "TranslatableButton"],
+        "additionalFunctionNames": ["t", "$formatMessage"]
+      }
+    ]
+  }
+}
+```
+
+## Configuração da CLI
+
+Para [@formatjs/cli](/docs/tooling/cli), use flags de linha de comando:
+
+```bash
+formatjs extract "src/**/*.{ts,tsx}" \
+  --out-file messages.json \
+  --id-interpolation-pattern '[sha512:contenthash:base64:6]' \
+  --additional-component-names CustomButton,TranslatableButton \
+  --additional-function-names t,$formatMessage
+```
+
+Ou crie um arquivo de configuração e faça referência a ele nos scripts do package.json:
+
+**package.json:**
+
+```json
+{
+  "scripts": {
+    "extract": "formatjs extract 'src/**/*.{ts,tsx}' --out-file messages.json --additional-component-names CustomButton,TranslatableButton --additional-function-names t,$formatMessage"
+  }
+}
+```
+
+## Considerações importantes
+
+### Segurança de tipos
+
+As opções `additionalComponentNames` e `additionalFunctionNames` são menos seguras do que a extração padrão porque não verificam as importações. Isso significa que:
+
+```tsx
+// ⚠️ This will be extracted even if CustomButton is not from react-intl
+import {CustomButton} from 'some-other-library'
+;<CustomButton defaultMessage="Hello" />
+```
+
+Para manter a segurança de tipos:
+
+1. Use TypeScript para exigir os tipos corretos das props
+2. Defina convenções de nomenclatura (por exemplo, todos os componentes traduzíveis começam com `Translatable`)
+3. Documente os componentes wrapper com clareza
+
+### Estrutura do descritor de mensagem
+
+<Admonition type="warning" title="Nomes obrigatórios das props">
+  Seus componentes wrapper **devem** aceitar props que correspondam à interface
+  `MessageDescriptor`. As ferramentas de extração procuram exatamente esses
+  nomes de props e não funcionam com nomes personalizados.
+</Admonition>
+
+```tsx
+interface MessageDescriptor {
+  id?: string
+  defaultMessage?: string
+  description?: string | object
+}
+```
+
+**Exemplo do que funciona e do que não funciona:**
+
+```tsx
+// ✅ CORRECT - Uses standard prop names
+<CustomButton defaultMessage="Click me" description="Button text" />
+
+// ❌ WRONG - Custom prop names won't be extracted
+<CustomButton message="Click me" tooltip="Button text" />
+<CustomButton text="Click me" />
+<CustomButton label={{defaultMessage: "Click me"}} />
+```
+
+### Geração automática de IDs
+
+Ao usar `idInterpolationPattern` ou `overrideIdFn`, os IDs são gerados automaticamente com base no conteúdo de `defaultMessage`. Isso funciona sem ajustes em componentes personalizados que usam os mesmos nomes de props de `FormattedMessage`:
+
+```tsx
+// Without explicit ID - auto-generates ID from content hash
+<CustomButton defaultMessage="Click me" description="Submit button" />
+// Generates ID like: "2Hd9f0" (hash of "Click me")
+
+// With explicit ID - ID is preserved
+<CustomButton id="submit.button" defaultMessage="Click me" description="Submit button" />
+// Uses ID: "submit.button"
+```
+
+## Exemplo completo
+
+Veja um exemplo completo de um design system com componentes wrapper:
+
+```tsx
+// components/design-system/Button.tsx
+import {useIntl} from 'react-intl'
+
+interface ButtonProps {
+  id?: string
+  defaultMessage?: string
+  description?: string | object
+  values?: Record<string, any>
+  variant?: 'primary' | 'secondary' | 'danger'
+  size?: 'small' | 'medium' | 'large'
+  onClick?: () => void
+  disabled?: boolean
+}
+
+export function Button({
+  id,
+  defaultMessage,
+  description,
+  values,
+  variant = 'primary',
+  size = 'medium',
+  onClick,
+  disabled,
+}: ButtonProps) {
+  const intl = useIntl()
+  const text = intl.formatMessage({id, defaultMessage, description}, values)
+
+  return (
+    <button
+      className={`btn btn-${variant} btn-${size}`}
+      onClick={onClick}
+      disabled={disabled}
+      aria-label={text}
+    >
+      {text}
+    </button>
+  )
+}
+
+// components/design-system/Alert.tsx
+import {FormattedMessage} from 'react-intl'
+
+interface AlertProps {
+  titleId?: string
+  titleDefaultMessage?: string
+  titleDescription?: string | object
+  messageId?: string
+  messageDefaultMessage?: string
+  messageDescription?: string | object
+  type?: 'info' | 'warning' | 'error' | 'success'
+}
+
+export function Alert({
+  titleId,
+  titleDefaultMessage,
+  titleDescription,
+  messageId,
+  messageDefaultMessage,
+  messageDescription,
+  type = 'info',
+}: AlertProps) {
+  return (
+    <div className={`alert alert-${type}`}>
+      <h4>
+        <FormattedMessage
+          id={titleId}
+          defaultMessage={titleDefaultMessage}
+          description={titleDescription}
+        />
+      </h4>
+      <p>
+        <FormattedMessage
+          id={messageId}
+          defaultMessage={messageDefaultMessage}
+          description={messageDescription}
+        />
+      </p>
+    </div>
+  )
+}
+
+// App.tsx
+import {Button, Alert} from './components/design-system'
+
+export function MyForm() {
+  const [showSuccess, setShowSuccess] = useState(false)
+
+  return (
+    <div>
+      {showSuccess && (
+        <Alert
+          titleDefaultMessage="Success!"
+          titleDescription="Success alert title"
+          messageDefaultMessage="Your changes have been saved."
+          messageDescription="Success alert message"
+          type="success"
+        />
+      )}
+
+      <Button
+        defaultMessage="Save changes"
+        description="Button to save form data"
+        variant="primary"
+        onClick={() => setShowSuccess(true)}
+      />
+
+      <Button
+        defaultMessage="Cancel"
+        description="Button to cancel the operation"
+        variant="secondary"
+        onClick={() => {}}
+      />
+    </div>
+  )
+}
+```
+
+**babel.config.json:**
+
+```json
+{
+  "plugins": [
+    [
+      "formatjs",
+      {
+        "idInterpolationPattern": "[sha512:contenthash:base64:6]",
+        "additionalComponentNames": ["Button", "Alert"],
+        "ast": true
+      }
+    ]
+  ]
+}
+```
+
+Com essa configuração:
+
+- As mensagens de todos os componentes `Button` e `Alert` serão extraídas
+- Os IDs serão gerados automaticamente com base em `defaultMessage`
+- As mensagens serão pré-compiladas em AST para melhorar o desempenho em tempo de execução
+- O TypeScript garante a segurança de tipos
+
+## Solução de problemas
+
+### As mensagens não são extraídas
+
+1. Verifique se o componente está listado em `additionalComponentNames`
+2. Confira se os nomes das props correspondem à interface `MessageDescriptor` (`defaultMessage`, `id`, `description`)
+3. Verifique se o componente é usado com a sintaxe JSX (e não criado dinamicamente)
+4. Execute a extração com a flag `--throws` para ver os erros em detalhes
+
+### Os IDs não são gerados
+
+1. Verifique se `idInterpolationPattern` ou `overrideIdFn` está configurado
+2. Confira se você não está passando uma prop `id` vazia (use `undefined` ou omita a prop)
+3. Verifique se você informou `defaultMessage` (obrigatório para gerar o ID)
+
+### Erros de tipo
+
+1. Importe o tipo `MessageDescriptor` de `react-intl`
+2. Verifique se as props do componente estendem `MessageDescriptor` ou correspondem a essa interface
+3. Use o modo estrito do TypeScript para detectar incompatibilidades logo no início
+
+## Issues relacionadas
+
+- [#5972 - Criação de componentes wrapper com IDs dinâmicos](https://github.com/formatjs/formatjs/issues/5972)
+
+## Veja também
+
+- [Documentação do plugin Babel](/docs/tooling/babel-plugin)
+- [Documentação do transformador de TypeScript](/docs/tooling/ts-transformer)
+- [Documentação da CLI](/docs/tooling/cli)
+- [Guia de extração de mensagens](/docs/getting-started/message-extraction)

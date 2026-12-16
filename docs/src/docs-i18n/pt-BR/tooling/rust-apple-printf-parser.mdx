@@ -1,0 +1,80 @@
+---
+title: Apple Printf Parser (Rust)
+---
+
+`formatjs_apple_printf_parser` analisa as strings de formato do Apple Foundation usadas
+por `NSString`, `CFString` e `String(format:)` do Swift no iOS/macOS. Não há
+dependências em tempo de execução. Exige Rust 1.90 ou posterior.
+
+```toml
+[dependencies]
+formatjs_apple_printf_parser = "0.1"
+```
+
+```rust
+use formatjs_apple_printf_parser::{parse, Element};
+
+let elements = parse("Hello %2$@, %1$ld %%").unwrap();
+let indices: Vec<_> = elements.iter().filter_map(|element| match element {
+    Element::Specifier(specifier) => specifier.argument.map(|argument| argument.index),
+    Element::Literal(_) => None,
+}).collect();
+assert_eq!(indices, [2, 1]);
+```
+
+Literais e especificadores tomados por empréstimo mantêm seus intervalos de bytes em
+UTF-8. Os especificadores expõem o texto bruto, as flags, a largura e a precisão fixas
+ou dinâmicas, o comprimento, o tipo de conversão, o caractere original de conversão e o
+índice resolvido do argumento de valor, contado a partir de um. O formato dinâmico
+`%*.*f` consome primeiro a largura, depois a precisão e por fim o valor. Argumentos
+posicionais permitem reordenação e reutilização. Misturar tipos de indexação, deixar
+lacunas, usar índices zero ou exceder os limites produz erros estruturados. O
+CoreFoundation limita os índices explícitos a 127. A função
+`parse_specifier(input, first_argument)` analisa um token inicial de um fragmento de
+catálogo, com índices comuns a partir do argumento fornecido. Ela permite lacunas
+posicionais para que o catálogo que contém o fragmento as resolva.
+
+Aplicam-se os significados do Foundation: `%@` para objetos, `%C` para unidades de
+código UTF-16, `%S` para strings UTF-16, `%s` para strings de bytes e `%D/%U/%O` como
+aliases de inteiros de 32 bits. Há suporte aos comprimentos `hh h l ll q j z t` para
+inteiros e `l L` para ponto flutuante. Esses significados diferem dos da libc. Os
+especificadores `%lc/%ls` não são mapeados para UTF-16.
+
+O parser implementa um subconjunto estrito e documentado. Rejeita `%n`, referências
+nomeadas de `.stringsdict` (`%#@name@`), anotações de privacidade dos logs, agrupamento
+com apóstrofo e comprimentos em conversões de objetos, ponteiros, strings e caracteres.
+Não reproduz o comportamento do Foundation de recorrer ao texto literal em conversões
+malformadas. Os valores em tempo de execução, as diferenças de ABI, a decodificação de
+plists e a expansão de plurais continuam sob responsabilidade de quem faz a chamada.
+
+## Validação de catálogos de tradução
+
+```sh
+formatjs verify "Resources/**/*.xcstrings" \
+  --message-syntax apple-printf --structural-equality
+```
+
+O modo Apple aceita apenas catálogos `.xcstrings`, inclusive variantes aninhadas de
+dispositivo e plural e substituições nomeadas. O idioma de origem vem de
+`sourceLanguage`. Na ausência de localização de origem, os valores de origem recorrem às
+chaves das strings. Os marcadores `%#@name@` e `%arg` são resolvidos pelos metadados
+`argNum` e `formatSpecifier`. As categorias de plural podem variar por localidade. As
+ramificações podem omitir o valor do próprio seletor. Cada ramificação preserva os
+requisitos do caso correspondente da origem ou da alternativa `other` da origem. Os
+tipos e comprimentos dos argumentos e as funções de largura e precisão dinâmicas
+permanecem consistentes. Os catálogos de origem devem identificar os tipos de todas as
+posições de argumentos.
+
+Os catálogos não têm uma flag explícita de formatação. A validação deduz quais mensagens
+são formatadas a partir dos especificadores de argumentos da origem ou dos metadados de
+substituição. Porcentagens simples permanecem literais. Um sinal de porcentagem seguido
+de um espaço é ambíguo e não basta para marcar a origem como formatada. Nem sempre é
+possível deduzir a intenção de formatar em tempo de execução. Plurais ambíguos na raiz
+com vários argumentos numéricos e substituições nomeadas aninhadas geram falhas
+explícitas. O modo Apple não aceita catálogos legados `.strings`/`.stringsdict` nem JSON
+plano. Consulte a [verificação da CLI](/docs/tooling/cli#--message-syntax-syntax).
+
+Referências: [especificadores de formato da Apple](https://developer.apple.com/library/archive/documentation/Cocoa/Conceptual/Strings/Articles/formatSpecifiers.html),
+[gramática de printf da Apple](https://developer.apple.com/library/archive/documentation/System/Conceptual/ManPages_iPhoneOS/man3/printf.3.html).
+Os testes derivam dessas referências e do parser do CoreFoundation. Os testes no Linux
+não garantem conformidade com o ambiente de execução do Darwin.

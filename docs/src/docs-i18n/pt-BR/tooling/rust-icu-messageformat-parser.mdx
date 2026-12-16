@@ -1,0 +1,227 @@
+---
+title: ICU MessageFormat Parser (Rust)
+---
+
+## Visão geral
+
+Uma implementação em Rust de alto desempenho do parser de ICU MessageFormat, oferecendo recursos nativos de análise para aplicações Rust.
+
+## Recursos
+
+- **🚀 Alto desempenho**: 2,3 a 3,5x mais rápido que o parser em JavaScript (build otimizado)
+- **🌐 Suporte completo ao ICU MessageFormat**: Suporte completo à sintaxe, incluindo plurais, seleções e formatação
+- **🔒 Segurança de tipos**: AST fortemente tipada com tratamento abrangente de erros
+- **🎯 Análise zero-copy**: Análise eficiente com alocações mínimas sempre que possível
+- **🧪 Bem testado**: Suíte de testes abrangente garantindo a corretude
+
+## Instalação
+
+Adicione ao seu `Cargo.toml`:
+
+```toml
+[dependencies]
+formatjs_icu_messageformat_parser = "0.2"
+```
+
+## Uso
+
+```rust
+use formatjs_icu_messageformat_parser::{Parser, ParserOptions};
+
+fn main() {
+    let message = "Hello {name}! You have {count, plural, one{# message} other{# messages}}.";
+    let options = ParserOptions::default();
+    let parser = Parser::new(message, options);
+
+    match parser.parse() {
+        Ok(ast) => {
+            println!("Parsed AST: {:?}", ast);
+        }
+        Err(e) => {
+            eprintln!("Parse error: {}", e);
+        }
+    }
+}
+```
+
+## Referência da API
+
+### `Parser::new(message: &str, options: ParserOptions) -> Parser`
+
+Cria uma nova instância do parser.
+
+**Parâmetros:**
+
+- `message`: A string ICU MessageFormat a ser analisada
+- `options`: Opções de configuração do parser
+
+### `Parser::parse(&self) -> Result<Vec<MessageFormatElement>, ParserError>`
+
+Analisa a mensagem e retorna uma AST.
+
+**Retorno:**
+
+- `Ok(Vec<MessageFormatElement>)`: AST analisada em caso de sucesso
+- `Err(ParserError)`: Informações detalhadas de erro em caso de falha
+
+### `ParserOptions`
+
+Opções de configuração para o parser:
+
+```rust
+pub struct ParserOptions {
+    pub ignore_tag: bool,           // Treat HTML-like tags as literals
+    pub should_parse_skeletons: bool, // Parse number/date skeletons
+    pub capture_location: bool,      // Include location info in AST
+}
+```
+
+### Tipos da AST
+
+O parser produz uma AST fortemente tipada com os seguintes tipos de elementos:
+
+- `LiteralElement`: Texto simples
+- `ArgumentElement`: Referência simples a variável `{name}`
+- `NumberElement`: Formatação de número `{price, number, ::currency/USD}`
+- `DateElement`: Formatação de data `{today, date, short}`
+- `TimeElement`: Formatação de hora `{now, time, short}`
+- `PluralElement`: Regras de plural `{count, plural, one{#} other{#}}`
+- `SelectElement`: Escolhas de seleção `{gender, select, male{he} female{she}}`
+- `TagElement`: Tags semelhantes a HTML `<b>text</b>`
+- `PoundElement`: Símbolo cerquilha `#` (marcador em regras de plural)
+
+## Funções utilitárias
+
+### Manipulação de AST
+
+```rust
+use formatjs_icu_messageformat_parser::{hoist_selectors, is_structurally_same};
+
+// Hoist nested selectors to top level
+let hoisted_ast = hoist_selectors(ast);
+
+// Compare two ASTs for structural equivalence
+let are_same = is_structurally_same(
+    &source_ast,
+    &target_ast,
+    "message.id".to_string()
+);
+```
+
+`is_structurally_same` aceita argumentos compartilhados de data/hora, como
+`Resets {resetDate, date, ::EEE} at {resetDate, time, short}.`
+As traduções podem reordenar esses formatos, mas devem manter ambos os papéis.
+
+### Impressão de AST
+
+```rust
+use formatjs_icu_messageformat_parser::print_ast;
+
+// Convert AST back to ICU MessageFormat string
+let message = print_ast(&ast);
+println!("{}", message);
+```
+
+## Exemplos
+
+### Analisando plurais
+
+```rust
+use formatjs_icu_messageformat_parser::{Parser, ParserOptions, MessageFormatElement};
+
+let message = "I have {count, plural, one{# dog} other{# dogs}}.";
+let parser = Parser::new(message, ParserOptions::default());
+let ast = parser.parse().unwrap();
+
+// Process plural element
+if let MessageFormatElement::Plural(plural) = &ast[1] {
+    println!("Variable: {}", plural.value);
+    println!("Options: {:?}", plural.options.keys());
+}
+```
+
+### Analisando com esqueletos
+
+Esqueletos `j` dependentes de localidade respeitam sobrescritas de `u-hc` e preferências de formato de hora por idioma-região, como o relógio de 24 horas em `fr-CA`.
+
+```rust
+use formatjs_icu_messageformat_parser::{Parser, ParserOptions};
+
+let message = "Price: {price, number, ::currency/USD}";
+let options = ParserOptions {
+    should_parse_skeletons: true,
+    ..Default::default()
+};
+let parser = Parser::new(message, options);
+let ast = parser.parse().unwrap();
+```
+
+### Tratamento de erros
+
+```rust
+use formatjs_icu_messageformat_parser::{Parser, ParserOptions, ErrorKind};
+
+let invalid_message = "{unclosed";
+let parser = Parser::new(invalid_message, ParserOptions::default());
+
+match parser.parse() {
+    Ok(_) => println!("Parsed successfully"),
+    Err(e) => {
+        println!("Error: {}", e);
+        println!("Location: {:?}", e.location);
+        match e.kind {
+            ErrorKind::Expect(expected) => {
+                println!("Expected: {}", expected);
+            }
+            _ => {}
+        }
+    }
+}
+```
+
+## Desempenho
+
+O parser em Rust (build otimizado) oferece melhorias significativas de desempenho em relação às implementações em JavaScript:
+
+### Resultados de benchmark
+
+Execute com: `bazel run -c opt //crates/icu_messageformat_parser:parser_bench -- --bench --output-format bencher`
+
+| Tipo de mensagem | Parser Rust | JavaScript | Ganho de velocidade   | Parser SWC | vs SWC            |
+| ---------------- | ----------- | ---------- | --------------------- | ---------- | ----------------- |
+| complex_msg      | 9.43 µs     | 21.39 µs   | **2.27x mais rápido** | 10.3 µs    | 1.09x mais rápido |
+| normal_msg       | 1.18 µs     | 3.10 µs    | **2.63x mais rápido** | 1.25 µs    | 1.06x mais rápido |
+| simple_msg       | 153 ns      | 543 ns     | **3.55x mais rápido** | 184 ns     | 1.20x mais rápido |
+| string_msg       | 59 ns       | 146 ns     | **2.47x mais rápido** | 126 ns     | 2.14x mais rápido |
+
+### Principais características de desempenho
+
+- **Velocidade de análise**: 2,3 a 3,5x mais rápido que o parser em JavaScript no benchmark do repositório
+- **Uso de memória**: menor consumo de memória devido à alocação eficiente
+- **Otimizações**: dicas de previsão de desvios, vetores pré-alocados e análise zero-copy
+- **Observação**: sempre use `-c opt` em builds de release para habilitar otimizações
+
+## Compilando a partir do código-fonte
+
+```bash
+# Run tests
+bazel test //crates/icu_messageformat_parser:icu_messageformat_parser_test
+
+# Run benchmarks (always use -c opt for accurate results)
+bazel run -c opt //crates/icu_messageformat_parser:parser_bench
+
+# Run the parser benchmark with Criterion output
+bazel run -c opt //crates/icu_messageformat_parser:parser_bench -- --bench --output-format bencher
+```
+
+## Documentação
+
+- [Documentação da API Rust](https://docs.rs/formatjs_icu_messageformat_parser)
+- [Código-fonte](https://github.com/formatjs/formatjs/tree/main/crates/icu_messageformat_parser)
+- [Sintaxe ICU MessageFormat](https://unicode-org.github.io/icu/userguide/format_parse/messages/)
+
+## Pacotes relacionados
+
+- [`formatjs_cli`](/docs/tooling/cli#cli-nativa-rust) - CLI nativa em Rust para fluxos suportados de extração, compilação e verificação
+- [`formatjs_icu_skeleton_parser`](/docs/tooling/rust-icu-skeleton-parser) - Parser de esqueletos de números e datas
+- [`@formatjs/icu-messageformat-parser`](https://www.npmjs.com/package/@formatjs/icu-messageformat-parser) - Implementação em JavaScript

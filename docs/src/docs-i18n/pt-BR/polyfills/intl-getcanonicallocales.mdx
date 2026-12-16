@@ -1,0 +1,157 @@
+Um polyfill/ponyfill para `Intl.getCanonicalLocales` testado pela [suíte oficial de testes de conformidade do ECMAScript](https://github.com/tc39/test262)
+
+[![npm Version](https://img.shields.io/npm/v/@formatjs/intl-getcanonicallocales.svg?style=flat-square)](https://www.npmjs.org/package/@formatjs/intl-getcanonicallocales)
+![size](https://badgen.net/bundlephobia/minzip/@formatjs/intl-getcanonicallocales)
+
+## Instalação
+
+<Tabs
+groupId="npm"
+defaultValue="npm"
+values={[
+{label: 'npm', value: 'npm'},
+{label: 'yarn', value: 'yarn'},
+{label: 'pnpm', value: 'pnpm'},
+]}>
+<TabItem value="npm">
+
+```sh
+npm i @formatjs/intl-getcanonicallocales
+```
+
+</TabItem>
+<TabItem value="yarn">
+
+```sh
+yarn add @formatjs/intl-getcanonicallocales
+```
+
+</TabItem>
+<TabItem value="pnpm">
+
+```sh
+pnpm add @formatjs/intl-getcanonicallocales
+```
+
+</TabItem>
+</Tabs>
+
+## Uso
+
+Listas de localidades semelhantes a arrays leem e convertem `length` uma vez. Entradas
+de objetos que não são Locale usam a indicação de coerção para string, inclusive objetos
+do ambiente como `document.all`. Comprimentos BigInt ou Symbol geram `TypeError`. NaN e
+comprimentos negativos produzem uma lista vazia.
+
+### Via polyfill-fastly.io
+
+Use o [Construtor de URL do polyfill-fastly.io](https://polyfill-fastly.io/) para criar uma tag de script do polyfill de `Intl.GetCanonicalLocales`. Por exemplo:
+
+```html
+<!-- Polyfill Intl.GetCanonicalLocales & its dependencies -->
+<script src="https://polyfill-fastly.io/v3/polyfill.min.js?features=Intl.GetCanonicalLocales"></script>
+```
+
+### Simples
+
+```tsx
+import '@formatjs/intl-getcanonicallocales/polyfill.js'
+```
+
+### Importação dinâmica + detecção de recursos
+
+`shouldPolyfill()` detecta implementações ausentes e bugs conhecidos de canonização. A
+instalação normal substitui implementações que removem `yes` de chaves não relacionadas
+(`en-u-aa-yes`) ou não convertem aliases booleanos para a forma canônica (de
+`en-u-kn-yes` para `en-u-kn`).
+
+```tsx
+import {shouldPolyfill} from '@formatjs/intl-getcanonicallocales/should-polyfill.js'
+
+async function polyfill() {
+  if (shouldPolyfill()) {
+    await import('@formatjs/intl-getcanonicallocales/polyfill.js')
+  }
+  // Alternatively, force the polyfill regardless of support
+  await import('@formatjs/intl-getcanonicallocales/polyfill-force.js')
+}
+```
+
+## SDK nativo do Hermes
+
+Quem incorpora o Hermes pode usar a implementação em Rust via JSI. O
+[SDK Hermes Intl](/docs/guides/hermes-intl) aborda as bibliotecas pré-compiladas para
+desktop/Android, a instalação com uma única chamada e os dados de localidade compilados.
+Consumidores individuais ainda podem chamar
+`formatjs::installCanonicalLocales(runtime)`.
+
+## Testes
+
+O alvo `:test262` do Bazel executa a suíte original e compara os resultados com uma referência de falhas já revisada. Passar nessa verificação não significa que todos os testes passaram. Consulte o [relatório de conformidade](https://github.com/formatjs/formatjs/blob/main/knowledge-base/014-test262-conformance.md). Execute `bazel test //packages/intl-getcanonicallocales:test262-strict` para exigir que não haja falhas.
+
+## Coerção de listas de localidades
+
+`getCanonicalLocales` rejeita `null`, converte o comprimento de objetos semelhantes a
+arrays uma única vez com `ToLength` e aceita entradas de objetos conversíveis em
+strings. Valores de Locale nativo e do polyfill de Locale instalado usam a própria tag
+de localidade intrínseca e ignoram propriedades sobrescritas na instância. Os leitores
+de marcas de tipo são conectados durante a inicialização do pacote, inclusive entre
+cópias do FormatJS empacotadas separadamente. Substituir `Intl.Locale` ou os métodos de
+seu protótipo posteriormente não altera essas verificações de marca. Objetos que apenas
+expõem `language` e `baseName` são tratados como entradas comuns semelhantes a arrays.
+
+A capitalização dos identificadores de localidade é normalizada antes da consulta aos
+aliases do CLDR, inclusive nas subtags de idioma, sistema de escrita, região e variante.
+
+As extensões Unicode e de transformação usam aliases BCP 47 do CLDR. As extensões de
+transformação aceitam um idioma, campos ou ambos e mantêm os valores de campo `true`.
+
+As chaves Unicode `rg` e `sd` resolvem aliases de subdivisões do CLDR. As substituições
+de território recebem o sufixo obrigatório `zzzz`. Se houver várias substituições,
+usa-se a primeira.
+
+Os aliases compostos do CLDR removem as subtags correspondentes, preservam campos não
+relacionados e aplicam primeiro a regra mais específica, inclusive nas variantes
+independentes de idioma.
+
+A canonização cria os elementos da lista diretamente, sem chamar uma versão sobrescrita
+de `Array.prototype.push`, inclusive ao analisar e emitir extensões.
+
+A análise de localidades verifica diretamente as subtags ASCII e preserva as
+propriedades estáticas legadas de RegExp. A correspondência de identificadores de
+extensão de um único caractere não diferencia maiúsculas de minúsculas, inclusive na
+detecção de duplicatas.
+
+As sequências de uso privado ficam por último na ordenação das demais extensões. Por
+exemplo, `en-z-foo-u-kn-x-private` vira `en-u-kn-z-foo-x-private`. O conteúdo de uso
+privado permanece inalterado, exceto pela capitalização.
+
+## Desempenho medido
+
+### TypeScript e JavaScript nativo
+
+Medições de 2026-10-31 em Apple M4 Max, macOS arm64, Node 24.14.0 / ICU 78.2, revisão `56d15e997`. Mediana de sete rodadas após aquecimento.
+
+| Operação                        | TS (ops/s) | TS com todos os auxiliares (ops/s) | JS nativo (ops/s) |
+| ------------------------------- | ---------: | ---------------------------------: | ----------------: |
+| Aliases e remoção de duplicatas |     49,249 |                             49,423 |           200,113 |
+
+A coluna TS usa os auxiliares Intl do ambiente. Na coluna TS com todos os auxiliares,
+todas as APIs Intl do FormatJS estão instaladas. As medições excluem o carregamento de
+módulos e o registro de dados. As linhas de construção incluem `resolvedOptions()`. São
+microbenchmarks de desktop. Os dados de localidade nativos podem variar. O símbolo †
+indica linhas com alta variação (máximo/mínimo das rodadas > 1,5). Veja as
+[cargas de trabalho, os comandos e os resultados brutos](https://github.com/formatjs/formatjs/tree/main/benchmarks/polyfills).
+
+### Núcleo Rust
+
+| Operação do núcleo Rust | µs/chamada | Núcleo Rust (ops/s) |
+| ----------------------- | ---------: | ------------------: |
+| Aliases                 |      0.758 |           1,319,086 |
+
+Mesma máquina e revisão do código, build otimizado de Rust e sete rodadas após
+aquecimento. Os tempos do núcleo Rust excluem Hermes/JSI e o trabalho na interface com
+JS. As entradas são strings Rust ou sequências UTF-16 preparadas previamente. Diferenças
+nos dados e nas interfaces das APIs impedem afirmar ganhos de velocidade por comparação
+direta com TS/JS nativo. O símbolo † indica máximo/mínimo das rodadas > 1,5.
+[Detalhes das cargas de trabalho e resultados brutos](https://github.com/formatjs/formatjs/tree/main/benchmarks/polyfills#rust-core-suite).
