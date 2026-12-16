@@ -52,7 +52,7 @@ Permite que o usuário forneça um manipulador de erros personalizado. Por padr�
 
 ### onWarn
 
-Permite que o usuário forneça um manipulador de avisos personalizado. Por padrão, as mensagens de aviso são registradas usando `console.warning` se `NODE_ENV` não estiver definido como `production`.
+Permite que o usuário forneça um manipulador de avisos personalizado. Por padrão, as mensagens de aviso são registradas usando `console.warn` se `NODE_ENV` não estiver definido como `production`.
 
 ### wrapRichTextChunksInFragment
 
@@ -269,7 +269,7 @@ props: Intl.DateTimeFormatOptions &
 
 <Admonition type="caution" title="suporte de navegadores">
   Isso requer a API de estágio 3
-  [Intl.RelativeTimeFormat.prototype.formatRange](https://github.com/tc39/proposal-intl-DateTimeFormat-formatRange),
+  [Intl.DateTimeFormat.prototype.formatRange](https://github.com/tc39/proposal-intl-DateTimeFormat-formatRange),
   que tem suporte limitado em navegadores. Use nosso
   [polyfill](/docs/polyfills/intl-datetimeformat) se planeja oferecer suporte a
   eles.
@@ -349,7 +349,7 @@ Por padrão, `<FormattedRelativeTime>` renderiza o tempo relativo formatado em u
 Um _momento interessante_ é definido como o próximo `value` não fracionário para aquela `unit`. Por exemplo:
 
 ```tsx live
-<FormattedRelativeTime value={-50} updateIntervalInSeconds={1} />
+<FormattedRelativeTime value={-59} updateIntervalInSeconds={1} />
 ```
 
 Isso renderiza inicialmente `59 seconds ago`; após 1 segundo, renderiza `1 minute ago` e não volta a renderizar até que um minuto inteiro passe, quando renderiza `2 minutes ago`. Ele não tentará renderizar `1.2 minutes ago`.
@@ -395,7 +395,7 @@ Por padrão, `<FormattedNumber>` renderiza o número formatado em um `React.Frag
 
 Atualmente isso faz parte do ES2020 [NumberFormat](https://tc39.es/ecma402/#numberformat-objects).
 Fornecemos um polyfill [aqui](/docs/polyfills/intl-numberformat) e os tipos de `react-intl` permitem que os usuários passem
-uma [unidade homologada](/docs/polyfills/intl-numberformat#SupportedUnits). Por exemplo:
+uma [unidade homologada](/docs/polyfills/intl-numberformat#unidades-aceitas). Por exemplo:
 
 ```tsx live
 <FormattedNumber

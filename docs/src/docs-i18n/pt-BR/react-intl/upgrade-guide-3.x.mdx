@@ -136,7 +136,8 @@ O `react-intl` foi reescrito em TypeScript e, portanto, tem suporte nativo a Typ
 Todos os tipos devem estar disponíveis a partir do arquivo `index` de nível superior sem precisar importar de subarquivos específicos. Por exemplo:
 
 ```ts
-
+import {IntlShape} from 'react-intl' // Correct
+import {IntlShape} from 'react-intl/lib/types' // Incorrect
 ```
 
 Se estiver faltando suporte de nível superior para alguma interface, avise-nos e/ou envie um PR — agradecemos muito :)
@@ -183,7 +184,7 @@ Quando introduzimos `FormattedRelative`, a especificação de [`Intl.RelativeTim
 <FormattedRelativeTime value={2} unit="second" style="narrow" />
 ```
 
-5. `updateInterval` torna-se `updateIntervalInSeconds` e aceita apenas o delta de tempo em segundos. O comportamento de atualização permanece o mesmo, por exemplo:
+4. `updateInterval` torna-se `updateIntervalInSeconds` e aceita apenas o delta de tempo em segundos. O comportamento de atualização permanece o mesmo, por exemplo:
 
 ```tsx
 <FormattedRelativeTime
@@ -200,11 +201,11 @@ Quando introduzimos `FormattedRelative`, a especificação de [`Intl.RelativeTim
 // 60 seconds later: `1m ago`
 ```
 
-6. `initialNow` foi removido.
+5. `initialNow` foi removido.
 
 Da mesma forma, o equivalente funcional desse componente, `formatRelative`, foi renomeado para `formatRelativeTime` e seus parâmetros foram alterados para refletir adequadamente as props desse componente.
 
-7. Implementando o comportamento de `FormattedRelative`
+6. Implementando o comportamento de `FormattedRelative`
 
 Você pode usar `@formatjs/intl-utils` para obter algo próximo ao comportamento anterior desta forma:
 

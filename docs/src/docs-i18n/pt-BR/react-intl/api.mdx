@@ -146,7 +146,7 @@ interface IntlFormatters {
 type IntlShape = IntlConfig & IntlFormatters
 ```
 
-Esta interface é exportada pelo pacote `react-intl` e representa o objeto `intl` retornado pelo hook [`useIntl`](#useintl) ou por [`createIntl`](#createintl).
+Esta interface é exportada pelo pacote `react-intl` e representa o objeto `intl` retornado pelo hook [`useIntl`](#hook-useintl) ou por [`createIntl`](#createintl).
 
 Ela é composta por duas partes:
 
@@ -335,7 +335,7 @@ intl.formatNumber(1000, {style: 'currency', currency: 'USD'})
 
 Atualmente isso faz parte do ES2020 [NumberFormat](https://tc39.es/ecma402/#numberformat-objects).
 Fornecemos um polyfill [aqui](/docs/polyfills/intl-numberformat) e os tipos de `react-intl` permitem que os usuários passem
-uma [unidade homologada](/docs/polyfills/intl-numberformat#SupportedUnits):
+uma [unidade homologada](/docs/polyfills/intl-numberformat#unidades-aceitas):
 
 ```tsx live
 intl.formatNumber(1000, {
@@ -375,11 +375,11 @@ intl.formatPlural(1)
 ```
 
 ```tsx live
-intl.formatPlural(3, {style: 'ordinal'})
+intl.formatPlural(3, {type: 'ordinal'})
 ```
 
 ```tsx live
-intl.formatPlural(4, {style: 'ordinal'})
+intl.formatPlural(4, {type: 'ordinal'})
 ```
 
 <Admonition type="danger" title="suporte a múltiplos idiomas">
@@ -618,7 +618,7 @@ const messages = defineMessages({
 intl.formatMessage(messages.greeting, {name: 'Eric', bold: str => <b>{str}</b>})
 ```
 
-A mensagem foi definida usando [`defineMessages`](#definemessages) para dar suporte à extração via `babel-plugin-formatjs`, mas isso não é obrigatório se você não estiver usando o plugin Babel.
+A mensagem foi definida usando [`defineMessages`](#definemessagesdefinemessage) para dar suporte à extração via `babel-plugin-formatjs`, mas isso não é obrigatório se você não estiver usando o plugin Babel.
 
 <Admonition type="info" title="mensagem simples">
   As mensagens podem ser strings simples _sem_ marcadores, e esse é o tipo mais
