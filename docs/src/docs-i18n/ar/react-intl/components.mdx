@@ -52,7 +52,7 @@ interface IntlConfig {
 
 ### onWarn
 
-يتيح للمستخدم توفير معالج تحذيرات مخصّص. وافتراضيًا، تُسجَّل رسائل التحذير باستخدام `console.warning` إذا لم تكن `NODE_ENV` مضبوطة على `production`.
+يتيح للمستخدم توفير معالج تحذيرات مخصّص. وافتراضيًا، تُسجَّل رسائل التحذير باستخدام `console.warn` إذا لم تكن `NODE_ENV` مضبوطة على `production`.
 
 ### wrapRichTextChunksInFragment
 
@@ -269,7 +269,7 @@ props: Intl.DateTimeFormatOptions &
 
 <Admonition type="caution" title="دعم المتصفحات">
   يتطلب هذا الواجهة البرمجية في المرحلة 3
-  [Intl.RelativeTimeFormat.prototype.formatRange](https://github.com/tc39/proposal-intl-DateTimeFormat-formatRange)
+  [Intl.DateTimeFormat.prototype.formatRange](https://github.com/tc39/proposal-intl-DateTimeFormat-formatRange)
   ذات الدعم المحدود في المتصفحات. يُرجى استخدام [المكتبة
   التكميلية](/docs/polyfills/intl-datetimeformat) الخاصة بنا إذا كنت تخطط
   لدعمها.
@@ -348,7 +348,7 @@ props: RelativeTimeFormatOptions &
 تُعرَّف _اللحظة المهمة_ بأنها القيمة `value` التالية غير الكسرية لتلك الوحدة `unit`. على سبيل المثال:
 
 ```tsx live
-<FormattedRelativeTime value={-50} updateIntervalInSeconds={1} />
+<FormattedRelativeTime value={-59} updateIntervalInSeconds={1} />
 ```
 
 سيعرض هذا في البداية `59 seconds ago`، وبعد ثانية واحدة سيعرض `1 minute ago`، ولن يُعيد العرض حتى تمرّ دقيقة كاملة، فيعرض `2 minutes ago`. ولن يحاول عرض `1.2 minutes ago`.
@@ -393,7 +393,7 @@ props: NumberFormatOptions &
 
 هذا حاليًا جزء من [NumberFormat](https://tc39.es/ecma402/#numberformat-objects) في ES2020.
 وقد وفّرنا مكتبة تكميلية [هنا](/docs/polyfills/intl-numberformat)، وتتيح أنواع `react-intl` للمستخدمين تمرير
-[وحدة معتمدة](/docs/polyfills/intl-numberformat#SupportedUnits). على سبيل المثال:
+[وحدة معتمدة](/docs/polyfills/intl-numberformat#الوحدات-المدعومة). على سبيل المثال:
 
 ```tsx live
 <FormattedNumber

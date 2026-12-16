@@ -92,10 +92,8 @@ new IntlMessageFormat(
 
 ### تحميل Intl MessageFormat في Node.js
 
-يمكنك القيام بما يلي:
-
 ```tsx
-
+import IntlMessageFormat from 'intl-messageformat'
 ```
 
 **ملاحظة: يجب أن يتضمن Node لديك [ICU الكامل](https://nodejs.org/api/intl.html)**
@@ -104,7 +102,7 @@ new IntlMessageFormat(
 
 ### باني `IntlMessageFormat`
 
-لإنشاء رسالة لتنسيقها، استخدم باني `IntlMessageFormat`. يأخذ الباني ثلاثة معاملات:
+لإنشاء رسالة لتنسيقها، استخدم باني `IntlMessageFormat`. يأخذ الباني أربعة معاملات:
 
 - **`message: string | AST`** - رسالة نصية (أو شجرة AST محلّلة مسبقاً) تعمل كنمط للتنسيق.
 

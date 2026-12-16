@@ -16,7 +16,7 @@
 <script src="react-intl/locale-data/fr.js"></script>
 ```
 
-**استخدام `<script src="react-intl/dist/react-intl.js>`**
+**استخدام `<script src="react-intl/dist/react-intl.js">`**
 
 ```tsx
 if ('ReactIntl' in window && 'ReactIntlLocaleData' in window) {
@@ -211,7 +211,7 @@ let message = this.props.intl.formatMessage({id: 'some.message.id'}, values)
 
 ### أعد تسمية الخاصية `now` في `FormattedRelative` إلى `initialNow`
 
-أُضيفت ميزة جديدة إلى نسخ [`<FormattedRelative>`](/docs/react-intl/components#formattedrelative) في React Intl v2، إذ أصبحت الآن "تتحدّث تلقائيًا" وتبقى محدَّثة. ولأن الوقت يتقدّم، كان من المربك وجود خاصية باسم `now`، لذا أُعيدت تسميتها إلى `initialNow`. ويجب تحديث اسم الخاصية إلى `initialNow` في أي نسخ من `<FormattedRelative>` تستخدم `now`:
+أُضيفت ميزة جديدة إلى نسخ [`<FormattedRelative>`](/docs/react-intl/components#formattedrelativetime) في React Intl v2، إذ أصبحت الآن "تتحدّث تلقائيًا" وتبقى محدَّثة. ولأن الوقت يتقدّم، كان من المربك وجود خاصية باسم `now`، لذا أُعيدت تسميتها إلى `initialNow`. ويجب تحديث اسم الخاصية إلى `initialNow` في أي نسخ من `<FormattedRelative>` تستخدم `now`:
 
 **1.0:**
 
@@ -226,7 +226,7 @@ let message = this.props.intl.formatMessage({id: 'some.message.id'}, values)
 ```
 
 <Admonition type="info">
-يمتلك المكوّن [`<IntlProvider>`](/docs/react-intl/components#intlprovider) أيضًا الخاصية `initialNow` التي يمكن إسناد قيمة إليها لتثبيت الوقت المرجعي "now" لـ _جميع_ نسخ [`<FormattedRelative>`](/docs/react-intl/components#formattedrelative). وهذا مفيد للتطبيقات الشاملة/المتماثلة (universal/isomorphic) لضمان تطابق مجاميع التحقق (checksums) في React بين العرض الأولي على الخادم وعلى العميل.
+يمتلك المكوّن [`<IntlProvider>`](/docs/react-intl/components#intlprovider) أيضًا الخاصية `initialNow` التي يمكن إسناد قيمة إليها لتثبيت الوقت المرجعي "now" لـ _جميع_ نسخ [`<FormattedRelative>`](/docs/react-intl/components#formattedrelativetime). وهذا مفيد للتطبيقات الشاملة/المتماثلة (universal/isomorphic) لضمان تطابق مجاميع التحقق (checksums) في React بين العرض الأولي على الخادم وعلى العميل.
 </Admonition>
 
 ### ادمج الوسيطين الثاني والثالث في `formatRelative()`
@@ -250,6 +250,6 @@ let relative = this.props.intl.formatRelative(date, {
 
 <Admonition type="info">
   في React Intl v2، تُحقَن الدالة
-  [`formatRelative()`](/docs/react-intl/api#formatrelative) عبر
+  [`formatRelative()`](/docs/react-intl/api#formatrelativetime) عبر
   [`injectIntl()`](/docs/react-intl/api#injectintl).
 </Admonition>

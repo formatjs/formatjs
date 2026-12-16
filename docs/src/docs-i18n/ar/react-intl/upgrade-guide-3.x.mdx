@@ -136,7 +136,8 @@ require('@formatjs/intl-relativetimeformat/locale-data/de') // Add locale data f
 يُفترض أن تكون جميع الأنواع متاحة من الملف `index` في المستوى الأعلى دون الحاجة إلى الاستيراد من ملفات فرعية محددة. على سبيل المثال:
 
 ```ts
-
+import {IntlShape} from 'react-intl' // Correct
+import {IntlShape} from 'react-intl/lib/types' // Incorrect
 ```
 
 إذا كانت أي واجهة تفتقر إلى الدعم من المستوى الأعلى، فيُرجى إخبارنا، كما نقدّر كثيرًا إرسال طلب دمج (PR) :)
@@ -183,7 +184,7 @@ require('@formatjs/intl-relativetimeformat/locale-data/de') // Add locale data f
 <FormattedRelativeTime value={2} unit="second" style="narrow" />
 ```
 
-5. يصبح `updateInterval` هو `updateIntervalInSeconds` ولن يقبل إلا فرق الوقت بالثواني. ويبقى سلوك التحديث كما هو، مثلًا:
+4. يصبح `updateInterval` هو `updateIntervalInSeconds` ولن يقبل إلا فرق الوقت بالثواني. ويبقى سلوك التحديث كما هو، مثلًا:
 
 ```tsx
 <FormattedRelativeTime
@@ -200,11 +201,11 @@ require('@formatjs/intl-relativetimeformat/locale-data/de') // Add locale data f
 // 60 seconds later: `1m ago`
 ```
 
-6. أُزيلت `initialNow`.
+5. أُزيلت `initialNow`.
 
 وبالمثل، أُعيدت تسمية النظير الدالي لهذا المكوّن، أي `formatRelative`، إلى `formatRelativeTime`، وغُيّرت معاملاته لتعكس خصائص هذا المكوّن تبعًا لذلك.
 
-7. تطبيق سلوك `FormattedRelative`
+6. تطبيق سلوك `FormattedRelative`
 
 يمكنك استخدام `@formatjs/intl-utils` للاقتراب من السلوك السابق على النحو التالي:
 

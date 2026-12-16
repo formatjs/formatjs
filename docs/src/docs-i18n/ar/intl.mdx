@@ -272,7 +272,7 @@ intl.formatNumber(1000, {style: 'currency', currency: 'USD'})
 
 يُعد هذا حالياً جزءاً من [NumberFormat](https://tc39.es/ecma402/#numberformat-objects) في ES2020.
 وقد وفّرنا مكتبة تكميلية [هنا](/docs/polyfills/intl-numberformat)، وتسمح أنواع `@formatjs/intl` للمستخدمين بتمرير
-[وحدة معتمدة](/docs/polyfills/intl-numberformat#SupportedUnits):
+[وحدة معتمدة](/docs/polyfills/intl-numberformat#الوحدات-المدعومة):
 
 ```tsx live
 intl.formatNumber(1000, {
@@ -312,11 +312,11 @@ intl.formatPlural(1)
 ```
 
 ```tsx live
-intl.formatPlural(3, {style: 'ordinal'})
+intl.formatPlural(3, {type: 'ordinal'})
 ```
 
 ```tsx live
-intl.formatPlural(4, {style: 'ordinal'})
+intl.formatPlural(4, {type: 'ordinal'})
 ```
 
 <Admonition type="danger" title="دعم اللغات المتعددة">
@@ -526,7 +526,7 @@ function () {
 }
 ```
 
-عرّفنا الرسالة باستخدام [`defineMessages`](#definemessages) لدعم الاستخراج عبر `babel-plugin-formatjs`، ولكن ذلك ليس إلزامياً إذا لم تكن تستخدم إضافة Babel.
+عرّفنا الرسالة باستخدام [`defineMessages`](#definemessagesdefinemessage) لدعم الاستخراج عبر `babel-plugin-formatjs`، ولكن ذلك ليس إلزامياً إذا لم تكن تستخدم إضافة Babel.
 
 <Admonition type="info" title="رسالة بسيطة">
   يمكن أن تكون الرسائل سلاسل نصية بسيطة _بدون_ عناصر نائبة، وهذا هو النوع الأكثر

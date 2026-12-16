@@ -8,7 +8,7 @@ title: Apple Printf Parser (Rust)
 
 ```toml
 [dependencies]
-formatjs_apple_printf_parser = "0.1"
+formatjs_apple_printf_parser = "0.2"
 ```
 
 ```rust
@@ -50,7 +50,7 @@ formatjs verify "Resources/**/*.xcstrings" \
   --message-syntax apple-printf --structural-equality
 ```
 
-لا يقبل وضع Apple إلا فهارس `.xcstrings`، بما في ذلك متغيرات الأجهزة وصيغ الجمع
+يقبل وضع Apple فهارس `.xcstrings`، بما في ذلك متغيرات الأجهزة وصيغ الجمع
 المتداخلة والاستبدالات المسمّاة. تُؤخذ اللغة المصدرية من `sourceLanguage`؛
 وتعود القيم المصدرية إلى مفاتيح النصوص كبديل احتياطي عند عدم وجود توطين مصدري.
 يُحل كل من `%#@name@` و`%arg` عبر البيانات الوصفية `argNum` و`formatSpecifier`.
@@ -64,8 +64,8 @@ formatjs verify "Resources/**/*.xcstrings" \
 حرفياً. وتُعد علامة النسبة المئوية المتبوعة بمسافة غامضة ولا تكفي وحدها
 لوسم المصدر كرسالة منسّقة. ولا يمكن دائماً استنتاج نية التنسيق في وقت التشغيل.
 تفشل صيغ الجمع الجذرية الغامضة ذات المعاملات الرقمية المتعددة والاستبدالات المسمّاة
-المتداخلة بشكل صريح. ولا تُدعم ملفات `.strings`/`.stringsdict` القديمة وفهارس JSON
-المسطحة في وضع Apple. راجع [التحقق عبر CLI](/docs/tooling/cli#--message-syntax-syntax).
+المتداخلة بشكل صريح. كما تُدعم موارد `.strings`/`.stringsdict` الأصلية؛ أما فهارس JSON
+المسطحة فغير مدعومة. راجع [التحقق عبر CLI](/docs/tooling/cli#--message-syntax-syntax).
 
 المراجع: [محددات تنسيق Apple](https://developer.apple.com/library/archive/documentation/Cocoa/Conceptual/Strings/Articles/formatSpecifiers.html)،
 و[قواعد Apple printf](https://developer.apple.com/library/archive/documentation/System/Conceptual/ManPages_iPhoneOS/man3/printf.3.html).

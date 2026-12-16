@@ -146,7 +146,7 @@ interface IntlFormatters {
 type IntlShape = IntlConfig & IntlFormatters
 ```
 
-تُصدِّر الحزمة `react-intl` هذه الواجهة، وهي تمثّل الكائن `intl` الذي يعيده الخطاف [`useIntl`](#useintl) أو [`createIntl`](#createintl).
+تُصدِّر الحزمة `react-intl` هذه الواجهة، وهي تمثّل الكائن `intl` الذي يعيده الخطاف [`useIntl`](#الخطاف-useintl) أو [`createIntl`](#createintl).
 
 تتكون من جزأين:
 
@@ -335,7 +335,7 @@ intl.formatNumber(1000, {style: 'currency', currency: 'USD'})
 
 هذا حاليًا جزء من [NumberFormat](https://tc39.es/ecma402/#numberformat-objects) في ES2020.
 وقد وفّرنا مكتبة تكميلية [هنا](/docs/polyfills/intl-numberformat)، وتتيح أنواع `react-intl` للمستخدمين تمرير
-[وحدة معتمدة](/docs/polyfills/intl-numberformat#SupportedUnits):
+[وحدة معتمدة](/docs/polyfills/intl-numberformat#الوحدات-المدعومة):
 
 ```tsx live
 intl.formatNumber(1000, {
@@ -375,11 +375,11 @@ intl.formatPlural(1)
 ```
 
 ```tsx live
-intl.formatPlural(3, {style: 'ordinal'})
+intl.formatPlural(3, {type: 'ordinal'})
 ```
 
 ```tsx live
-intl.formatPlural(4, {style: 'ordinal'})
+intl.formatPlural(4, {type: 'ordinal'})
 ```
 
 <Admonition type="danger" title="دعم لغات متعددة">
@@ -616,7 +616,7 @@ const messages = defineMessages({
 intl.formatMessage(messages.greeting, {name: 'Eric', bold: str => <b>{str}</b>})
 ```
 
-الرسالة التي عرّفناها باستخدام [`defineMessages`](#definemessages) لدعم الاستخراج عبر `babel-plugin-formatjs`، لكن ذلك ليس ضروريًا إذا كنت لا تستخدم إضافة Babel.
+الرسالة التي عرّفناها باستخدام [`defineMessages`](#definemessagesdefinemessage) لدعم الاستخراج عبر `babel-plugin-formatjs`، لكن ذلك ليس ضروريًا إذا كنت لا تستخدم إضافة Babel.
 
 <Admonition type="info" title="رسالة بسيطة">
   يمكن أن تكون الرسائل سلاسل نصية بسيطة _من دون_ عناصر نائبة، وهذا هو النوع

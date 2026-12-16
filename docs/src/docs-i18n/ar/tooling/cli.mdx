@@ -442,9 +442,6 @@ formatjs extract "src/**/*.{ts,tsx}" \
 
 ما إذا كان ينبغي رفع المحدّدات وتسطيح الجمل قدر الإمكان. مثال:
 
-يُحافظ على نطاق `#` للجمع والإزاحات. وتبقى بعض المحدّدات متداخلة عندما
-يؤدي رفعها إلى تغيير الرقم الذي يطبعه `#`.
-
 ```
 I have {count, plural, one{a dog} other{many dogs}}
 ```
@@ -454,6 +451,9 @@ I have {count, plural, one{a dog} other{many dogs}}
 ```
 {count, plural, one{I have a dog} other{I have many dogs}}
 ```
+
+يُحافظ على نطاق `#` للجمع والإزاحات. وتبقى بعض المحدّدات متداخلة عندما
+يؤدي رفعها إلى تغيير الرقم الذي يطبعه `#`.
 
 الهدف هو توفير أكبر قدر ممكن من الجمل الكاملة لأن الجمل
 المجزّأة غير مريحة للمترجمين.
@@ -503,7 +503,7 @@ yarn formatjs verify [options] <translationFiles>
 
 ### `--message-syntax <syntax>`
 
-اختر `icu` (افتراضي) أو `java-printf` أو `apple-printf` لخيار
+اختر `icu` (افتراضي) أو `java-printf` أو `apple-printf` أو `android` لخيار
 `--structural-equality`. وتشترك كل من أداة npm CLI والملف الثنائي لـ Rust في مدققات
 printf المكتوبة بلغة Rust.
 

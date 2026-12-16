@@ -105,8 +105,8 @@ pnpm add react-intl
 
 سواء استخدمت نسخة ES6 أو CommonJS أو UMD من React Intl، فإنها جميعاً توفر الصادرات المسمّاة نفسها:
 
-- [`useIntl`](/docs/react-intl/api#useintl)
-- [`defineMessages`](/docs/react-intl/api#definemessages)
+- [`useIntl`](/docs/react-intl/api#الخطاف-useintl)
+- [`defineMessages`](/docs/react-intl/api#definemessagesdefinemessage)
 - [`IntlProvider`](/docs/react-intl/components#intlprovider)
 - [`FormattedDate`](/docs/react-intl/components#formatteddate)
 - [`FormattedTime`](/docs/react-intl/components#formattedtime)
@@ -146,22 +146,24 @@ ReactDOM.render(
 
 توفر React Intl طريقتين لتنسيق البيانات، من خلال [مكوّنات React](/docs/react-intl/components) ومن خلال [واجهة البرمجة (API)](/docs/react-intl/api). توفر المكوّنات طريقة أصيلة لـ React لدمج التدويل في تطبيق React، كما أن لمكوّنات `<Formatted*>` [مزايا](/docs/react-intl/components#لماذا-المكوّنات) مقارنةً بالاستخدام الدائم لواجهة البرمجة الأمرية مباشرةً. وينبغي استخدام واجهة البرمجة عندما يحتاج مكوّن React إلى تنسيق البيانات إلى قيمة نصية حيث لا يكون عنصر React مناسباً؛ مثل سمة `title` أو `aria`، أو لتأثير جانبي في `componentDidMount`.
 
-يتم الوصول إلى واجهة البرمجة الأمرية في React Intl عبر خطاف [**`useIntl`**](/docs/react-intl/api#useintl)، الذي يوفر كائن `intl` مع جميع دوال التنسيق.
+يتم الوصول إلى واجهة البرمجة الأمرية في React Intl عبر خطاف [**`useIntl`**](/docs/react-intl/api#الخطاف-useintl)، الذي يوفر كائن `intl` مع جميع دوال التنسيق.
 
 فيما يلي مثال يستخدم `<IntlProvider>` ومكوّنات `<Formatted*>` وواجهة البرمجة الأمرية لإعداد سياق تدويل وتنسيق البيانات:
 
 ```tsx
-
 const MS_IN_DAY = 1e3 * 3600 * 24
 
 const PostDate = ({date}) => {
   const intl = useIntl()
   return (
     <span title={intl.formatDate(date)}>
-      <FormattedRelativeTime value={(Date.now() - date)/MS_IN_DAY} unit="day"/>
+      <FormattedRelativeTime
+        value={(Date.now() - date) / MS_IN_DAY}
+        unit="day"
+      />
     </span>
   )
-});
+}
 
 const App = ({post}) => (
   <div>
@@ -171,7 +173,7 @@ const App = ({post}) => (
     </p>
     <div>{post.body}</div>
   </div>
-);
+)
 
 ReactDOM.render(
   <IntlProvider locale={navigator.language}>
@@ -184,7 +186,7 @@ ReactDOM.render(
     />
   </IntlProvider>,
   document.getElementById('container')
-);
+)
 ```
 
 بافتراض أن `navigator.language` هو `"en-us"`:
@@ -251,7 +253,7 @@ exclude: /node_modules\/(?!react-intl|intl-messageformat|@formatjs\/icu-messagef
 
 # تطبيقات أمثلة
 
-توجد عدة [**تطبيقات أمثلة قابلة للتشغيل**](https://github.com/formatjs/formatjs/tree/master/packages/react-intl/examples) في مستودع Git هذا. وتُعد وسيلة رائعة لرؤية [المفاهيم الأساسية](#المفاهيم-الأساسية) لـ React Intl قيد التطبيق في برامج مبسّطة.
+توجد عدة [**تطبيقات أمثلة قابلة للتشغيل**](https://github.com/formatjs/formatjs/tree/main/packages/react-intl/examples) في مستودع Git هذا. وتُعد وسيلة رائعة لرؤية [المفاهيم الأساسية](#المفاهيم-الأساسية) لـ React Intl قيد التطبيق في برامج مبسّطة.
 
 # مرجع واجهة البرمجة (API)
 
@@ -342,13 +344,13 @@ const customFormats = {
 
 # الاستخدام المتقدم
 
-يحتوي دليل [الاستخدام المتقدم](guides/advanced-usage) لدينا على مزيد من الإرشادات لإعداد بيئة الإنتاج حيث يكون الأداء مهماً.
+يحتوي دليل [الاستخدام المتقدم](/docs/guides/advanced-usage) لدينا على مزيد من الإرشادات لإعداد بيئة الإنتاج حيث يكون الأداء مهماً.
 
 # الأدوات المدعومة
 
 ## استخراج الرسائل
 
-قمنا ببناء [@formatjs/cli](tooling/cli) التي تساعدك في استخراج الرسائل من قائمة ملفات. وهي تستخدم [babel-plugin-formatjs](tooling/babel-plugin) داخلياً ويمكنها استخراج الرسائل إذا كنت تصرّح عنها باستخدام إحدى الآليات أدناه:
+قمنا ببناء [@formatjs/cli](/docs/tooling/cli) التي تساعدك في استخراج الرسائل من قائمة ملفات. وهي تستخدم [babel-plugin-formatjs](/docs/tooling/babel-plugin) داخلياً ويمكنها استخراج الرسائل إذا كنت تصرّح عنها باستخدام إحدى الآليات أدناه:
 
 ```tsx
 defineMessages({
@@ -378,4 +380,4 @@ function Comp(props) {
 
 ## إضافة ESLint
 
-قمنا أيضاً ببناء [eslint-plugin-formatjs](tooling/linter) التي تساعد في فرض قواعد محددة على رسائلك إذا كان لدى مزوّد الترجمة الخاص بك قيود معينة.
+قمنا أيضاً ببناء [eslint-plugin-formatjs](/docs/tooling/linter) التي تساعد في فرض قواعد محددة على رسائلك إذا كان لدى مزوّد الترجمة الخاص بك قيود معينة.
