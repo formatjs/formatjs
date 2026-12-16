@@ -1,0 +1,74 @@
+## التغييرات الجذرية في واجهة البرمجة (API)
+
+### لم يعد React 18 وما قبله مدعوماً
+
+يتطلب الإصدار v8 من `react-intl` إصدار React 19. إذا كنت تستخدم React 18 أو إصداراً أقدم، فابقَ على الإصدار v7 من `react-intl`.
+
+<Admonition type="warning">
+  بدءاً من الإصدار
+  [10.1.14](https://github.com/formatjs/formatjs/releases/tag/react-intl%4010.1.14)،
+  عادت `react-intl` لدعم React 18 مرة أخرى.
+</Admonition>
+
+قبل:
+
+```json
+{
+  "dependencies": {
+    "react": "^16.6.0 || ^17 || ^18",
+    "react-intl": "^7"
+  }
+}
+```
+
+بعد:
+
+```json
+{
+  "dependencies": {
+    "react": "^19",
+    "react-intl": "^8"
+  }
+}
+```
+
+### التحويل إلى ESM
+
+أصبحت `react-intl` الآن حزمة ESM خالصة (`"type": "module"` في ملف package.json). إذا كنت تستخدم CommonJS، فستحتاج إلى استخدام `import()` الديناميكي أو ترقية مشروعك إلى ESM.
+
+### تغليف النص المنسّق باستخدام Fragment بدلاً من cloneElement
+
+أصبحت عناصر النص المنسّق تُغلَّف الآن باستخدام `React.Fragment` بدلاً من استخدام `React.cloneElement`. يعالج هذا المشكلة [#5135](https://github.com/formatjs/formatjs/issues/5135) ويتجنب تحذيرات الإهمال في React 19 حيث لا يُنصح باستخدام `cloneElement`.
+
+إذا كنت تعتمد على دمج الخصائص عبر `cloneElement` في دوال رد النداء للنص المنسّق، فقد تحتاج إلى تحديث شيفرتك البرمجية:
+
+قبل (v7 — كان يستخدم cloneElement داخلياً):
+
+```tsx
+intl.formatMessage(
+  {defaultMessage: 'Hello <b>world</b>'},
+  {b: chunks => <strong className="bold">{chunks}</strong>}
+)
+```
+
+بعد (v8 — نفس واجهة البرمجة، لكن التغليف الداخلي يستخدم Fragment):
+
+واجهة البرمجة لم تتغير. يُعد هذا تغييراً جذرياً فقط إذا كنت تعتمد على سلوك cloneElement الداخلي لدمج الخصائص.
+
+### نقل `@types/react` إلى الاعتماديات النظيرة (peer dependencies)
+
+أصبحت `@types/react` الآن اعتمادية نظيرة بدلاً من كونها اعتمادية مباشرة. تأكد من تثبيتها في مشروعك:
+
+```bash
+npm install --save-dev @types/react
+```
+
+### تحويل الاعتماديات الفرعية للمكتبات التكميلية إلى ESM
+
+تم أيضاً تحويل عدة اعتماديات غير مباشرة (`@formatjs/intl-getcanonicallocales`، `@formatjs/intl-pluralrules`، `@formatjs/intl-locale`، `@formatjs/intl-numberformat`، `@formatjs/intl-datetimeformat`) إلى ESM.
+
+## الميزات الجديدة
+
+### تدقيق صارم لأنواع تجاوزات `format`
+
+أصبحت المكوّنات `FormattedDate` و`FormattedTime` و`FormattedDateParts` و`FormattedTimeParts` تدعم الآن تدقيق الأنواع الصارم لخاصية `format` عبر تجاوزات النوع العامة `FormatjsIntl.Formats`. كما أصبحت `FormattedTime` و`FormattedTimeParts` تستخدم الآن بشكل صحيح تجاوز Formats الخاص بـ `time` بدلاً من `date`.

@@ -1,0 +1,227 @@
+---
+title: ICU MessageFormat Parser (Rust)
+---
+
+## نظرة عامة
+
+تطبيق عالي الأداء بلغة Rust لمحلّل ICU MessageFormat، يوفّر إمكانات تحليل أصلية لتطبيقات Rust.
+
+## الميزات
+
+- **🚀 أداء عالٍ**: أسرع من المحلّل المكتوب بلغة JavaScript بمقدار 2.3 إلى 3.5 مرة (في البناء المُحسَّن)
+- **🌐 دعم كامل لـ ICU MessageFormat**: دعم كامل للصيغة، بما في ذلك صيغ الجمع وselect والتنسيق
+- **🔒 أمان الأنواع**: شجرة AST صارمة الأنواع مع معالجة شاملة للأخطاء
+- **🎯 تحليل دون نسخ (Zero-Copy)**: تحليل فعّال بأقل قدر ممكن من عمليات تخصيص الذاكرة
+- **🧪 اختبارات شاملة**: مجموعة اختبارات شاملة تضمن صحة النتائج
+
+## التثبيت
+
+أضف ما يلي إلى ملف `Cargo.toml`:
+
+```toml
+[dependencies]
+formatjs_icu_messageformat_parser = "0.2"
+```
+
+## الاستخدام
+
+```rust
+use formatjs_icu_messageformat_parser::{Parser, ParserOptions};
+
+fn main() {
+    let message = "Hello {name}! You have {count, plural, one{# message} other{# messages}}.";
+    let options = ParserOptions::default();
+    let parser = Parser::new(message, options);
+
+    match parser.parse() {
+        Ok(ast) => {
+            println!("Parsed AST: {:?}", ast);
+        }
+        Err(e) => {
+            eprintln!("Parse error: {}", e);
+        }
+    }
+}
+```
+
+## مرجع واجهة البرمجة
+
+### `Parser::new(message: &str, options: ParserOptions) -> Parser`
+
+ينشئ نسخة جديدة من المحلّل.
+
+**المعاملات:**
+
+- `message`: سلسلة ICU MessageFormat المراد تحليلها
+- `options`: خيارات إعداد المحلّل
+
+### `Parser::parse(&self) -> Result<Vec<MessageFormatElement>, ParserError>`
+
+يحلّل الرسالة ويُعيد شجرة AST.
+
+**القيمة المُعادة:**
+
+- `Ok(Vec<MessageFormatElement>)`: شجرة AST المحلَّلة عند النجاح
+- `Err(ParserError)`: معلومات تفصيلية عن الخطأ عند الفشل
+
+### `ParserOptions`
+
+خيارات إعداد المحلّل:
+
+```rust
+pub struct ParserOptions {
+    pub ignore_tag: bool,           // Treat HTML-like tags as literals
+    pub should_parse_skeletons: bool, // Parse number/date skeletons
+    pub capture_location: bool,      // Include location info in AST
+}
+```
+
+### أنواع شجرة AST
+
+يُنتج المحلّل شجرة AST صارمة الأنواع تتضمن أنواع العناصر التالية:
+
+- `LiteralElement`: نص عادي
+- `ArgumentElement`: إشارة بسيطة إلى متغيّر `{name}`
+- `NumberElement`: تنسيق الأرقام `{price, number, ::currency/USD}`
+- `DateElement`: تنسيق التاريخ `{today, date, short}`
+- `TimeElement`: تنسيق الوقت `{now, time, short}`
+- `PluralElement`: قواعد الجمع `{count, plural, one{#} other{#}}`
+- `SelectElement`: خيارات الاختيار `{gender, select, male{he} female{she}}`
+- `TagElement`: وسوم شبيهة بوسوم HTML `<b>text</b>`
+- `PoundElement`: رمز الشباك `#` (عنصر نائب في قواعد الجمع)
+
+## الدوال المساعدة
+
+### معالجة شجرة AST
+
+```rust
+use formatjs_icu_messageformat_parser::{hoist_selectors, is_structurally_same};
+
+// Hoist nested selectors to top level
+let hoisted_ast = hoist_selectors(ast);
+
+// Compare two ASTs for structural equivalence
+let are_same = is_structurally_same(
+    &source_ast,
+    &target_ast,
+    "message.id".to_string()
+);
+```
+
+تقبل `is_structurally_same` وسائط التاريخ/الوقت المشتركة مثل
+`Resets {resetDate, date, ::EEE} at {resetDate, time, short}.`
+ويجوز للترجمات إعادة ترتيب هذه التنسيقات، لكن يجب أن تحتفظ بالدورين كليهما.
+
+### طباعة شجرة AST
+
+```rust
+use formatjs_icu_messageformat_parser::print_ast;
+
+// Convert AST back to ICU MessageFormat string
+let message = print_ast(&ast);
+println!("{}", message);
+```
+
+## أمثلة
+
+### تحليل صيغ الجمع
+
+```rust
+use formatjs_icu_messageformat_parser::{Parser, ParserOptions, MessageFormatElement};
+
+let message = "I have {count, plural, one{# dog} other{# dogs}}.";
+let parser = Parser::new(message, ParserOptions::default());
+let ast = parser.parse().unwrap();
+
+// Process plural element
+if let MessageFormatElement::Plural(plural) = &ast[1] {
+    println!("Variable: {}", plural.value);
+    println!("Options: {:?}", plural.options.keys());
+}
+```
+
+### التحليل باستخدام الهياكل (Skeletons)
+
+تراعي هياكل `j` المعتمدة على اللغة المحلية تجاوزات `u-hc` وتفضيلات الساعة الخاصة بتركيبة اللغة والمنطقة، مثل نظام الـ 24 ساعة في `fr-CA`.
+
+```rust
+use formatjs_icu_messageformat_parser::{Parser, ParserOptions};
+
+let message = "Price: {price, number, ::currency/USD}";
+let options = ParserOptions {
+    should_parse_skeletons: true,
+    ..Default::default()
+};
+let parser = Parser::new(message, options);
+let ast = parser.parse().unwrap();
+```
+
+### معالجة الأخطاء
+
+```rust
+use formatjs_icu_messageformat_parser::{Parser, ParserOptions, ErrorKind};
+
+let invalid_message = "{unclosed";
+let parser = Parser::new(invalid_message, ParserOptions::default());
+
+match parser.parse() {
+    Ok(_) => println!("Parsed successfully"),
+    Err(e) => {
+        println!("Error: {}", e);
+        println!("Location: {:?}", e.location);
+        match e.kind {
+            ErrorKind::Expect(expected) => {
+                println!("Expected: {}", expected);
+            }
+            _ => {}
+        }
+    }
+}
+```
+
+## الأداء
+
+يوفّر المحلّل المكتوب بلغة Rust (في البناء المُحسَّن) تحسينات كبيرة في الأداء مقارنةً بتطبيقات JavaScript:
+
+### نتائج القياس المرجعي
+
+شغّله باستخدام: `bazel run -c opt //crates/icu_messageformat_parser:parser_bench -- --bench --output-format bencher`
+
+| نوع الرسالة | محلّل Rust | JavaScript | التسريع              | محلّل SWC | مقارنةً بـ SWC    |
+| ----------- | --------- | ---------- | -------------------- | -------- | ---------------- |
+| complex_msg | 9.43 µs   | 21.39 µs   | **أسرع بـ 2.27 مرة** | 10.3 µs  | أسرع بـ 1.09 مرة |
+| normal_msg  | 1.18 µs   | 3.10 µs    | **أسرع بـ 2.63 مرة** | 1.25 µs  | أسرع بـ 1.06 مرة |
+| simple_msg  | 153 ns    | 543 ns     | **أسرع بـ 3.55 مرة** | 184 ns   | أسرع بـ 1.20 مرة |
+| string_msg  | 59 ns     | 146 ns     | **أسرع بـ 2.47 مرة** | 126 ns   | أسرع بـ 2.14 مرة |
+
+### خصائص الأداء الرئيسية
+
+- **سرعة التحليل**: أسرع من المحلّل المكتوب بلغة JavaScript بمقدار 2.3 إلى 3.5 مرة في القياس المرجعي المضمَّن في المستودع
+- **استهلاك الذاكرة**: بصمة ذاكرة أقل بفضل كفاءة التخصيص
+- **التحسينات**: تلميحات التنبؤ بالتفرّع، ومتجهات مخصَّصة مسبقًا، وتحليل دون نسخ
+- **ملاحظة**: استخدم دائمًا `-c opt` في عمليات بناء الإصدارات لتفعيل التحسينات
+
+## البناء من المصدر
+
+```bash
+# Run tests
+bazel test //crates/icu_messageformat_parser:icu_messageformat_parser_test
+
+# Run benchmarks (always use -c opt for accurate results)
+bazel run -c opt //crates/icu_messageformat_parser:parser_bench
+
+# Run the parser benchmark with Criterion output
+bazel run -c opt //crates/icu_messageformat_parser:parser_bench -- --bench --output-format bencher
+```
+
+## التوثيق
+
+- [توثيق واجهة Rust البرمجية](https://docs.rs/formatjs_icu_messageformat_parser)
+- [الشيفرة المصدرية](https://github.com/formatjs/formatjs/tree/main/crates/icu_messageformat_parser)
+- [صيغة ICU MessageFormat](https://unicode-org.github.io/icu/userguide/format_parse/messages/)
+
+## حزم ذات صلة
+
+- [`formatjs_cli`](/docs/tooling/cli#أداة-cli-الأصلية-rust) - أداة CLI أصلية بلغة Rust لمسارات العمل المدعومة في الاستخراج والتصريف والتحقق
+- [`formatjs_icu_skeleton_parser`](/docs/tooling/rust-icu-skeleton-parser) - محلّل هياكل الأرقام والتواريخ
+- [`@formatjs/icu-messageformat-parser`](https://www.npmjs.com/package/@formatjs/icu-messageformat-parser) - التطبيق المكتوب بلغة JavaScript

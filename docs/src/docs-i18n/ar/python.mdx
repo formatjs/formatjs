@@ -1,0 +1,182 @@
+---
+title: Python
+---
+
+توفّر FormatJS روابط Python 3.12+ لمحلّلاتها وبيئات تشغيلها المكتوبة بلغة Rust. تستخدم حزم Wheel
+واجهة ABI المستقرة لـ Python، لذا تعمل حزمة `cp312-abi3` واحدة على CPython 3.12
+وما أحدث للمنصة نفسها. وتغطي حزم Wheel المبنية مسبقاً أنظمة Windows x64 وLinux x64/arm64
+(manylinux 2.28) وmacOS x64/arm64.
+
+## الحزم
+
+| الحزمة                     | الخلفية المكتوبة بـ Rust            | الاستخدام                                                  |
+| -------------------------- | ----------------------------------- | ---------------------------------------------------------- |
+| `py_intl`                  | `formatjs_intl`                     | البحث في الفهارس، وتفاوض اللغات المحلية، والبديل الاحتياطي |
+| `icu_messageformat`        | `formatjs_icu_messageformat`        | تنسيق رسالة ICU واحدة                                      |
+| `icu_messageformat_parser` | `formatjs_icu_messageformat_parser` | تحليل أو طباعة أشجار AST لصيغة ICU MessageFormat           |
+| `icu_skeleton_parser`      | `formatjs_icu_skeleton_parser`      | تحليل هياكل الأرقام والتاريخ/الوقت في ICU                  |
+
+ثبّت الطبقة التي يحتاجها التطبيق فقط:
+
+```sh
+python -m pip install py_intl
+```
+
+## تنسيق الرسائل
+
+```python
+from datetime import date
+
+from intl import Intl, IntlError
+
+errors: list[IntlError] = []
+intl = Intl(
+    ["fr-CA", "fr"],
+    "en",
+    {
+        "en": {},
+        "fr": {"tasks": "{count, plural, one {# tâche} other {# tâches}}"},
+    },
+    on_error=errors.append,
+)
+
+assert intl.locale == "fr"
+assert intl.format_message("tasks", values={"count": 2}) == "2 tâches"
+```
+
+أنشئ أو اختر نسخة `Intl` لكل لغة محلية خاصة بالطلب. تعتمد معرّفات الرسائل المولّدة
+فقط على الرسالة الافتراضية الموحّدة والوصف، لذلك تستخدم الفهارس
+المعرّفات نفسها عبر جميع اللغات المحلية.
+
+يستخرج الأمر `formatjs extract "src/**/*.py"` تصريحات `define_message(...)`
+الحرفية واستدعاءات `format_message(...)`. وتقبل الاستدعاءات المضمّنة قيماً ديناميكية
+لـ `values`. والمعرّفات اختيارية؛ وتستخدم المعرّفات المفقودة المعرّف المولّد نفسه المكوّن من 10 أحرف
+المستخدم في Rust.
+
+```python
+title = intl.format_message(
+    default_message="Welcome, {name}!",
+    values={"name": user.name},
+)
+```
+
+تتطابق الواصفات القابلة لإعادة الاستخدام مع بنية التأليف في الخادم الخلفي التي يستخدمها مستهلكو Bazel:
+
+```python
+from intl import define_message
+
+TITLE = define_message(default_message="Welcome, {name}!")
+title = intl.format_message(TITLE, values={"name": user.name})
+```
+
+تعمل قيم `date` و`datetime` في Python مع معاملات التاريخ والوقت في ICU:
+
+```python
+created = intl.format_message(
+    default_message="Created {value, date, medium}",
+    values={"value": date(2024, 1, 2)},
+)
+```
+
+تُنسَّق حقول Datetime كما يتم تزويدها. حوّل القيم المرتبطة بمنطقة زمنية إلى
+منطقة العرض الزمنية المطلوبة قبل التنسيق.
+
+مثل `@formatjs/intl`، يُرجع التنسيق القيمة المنسّقة مباشرةً.
+وتُرسل الترجمات المفقودة المستردة وإخفاقات التنسيق إلى `on_error`.
+
+كما تتيح `Intl` منسّقات قيم مستقلة (`format_number`،
+`format_number_to_parts`، `format_date`، `format_date_to_parts`، `format_time`،
+`format_time_to_parts`، `format_date_time_range`، `format_relative_time`،
+`format_plural`، `format_list`، `format_list_to_parts`، `format_display_name`،
+`format_duration`، `format_duration_to_parts`) باستخدام اللغة المحلية المتفاوض عليها
+وخيار `time_zone` الاختياري:
+
+```python
+from datetime import date, timedelta
+
+intl = Intl(["en-US"], "en-US", {"en-US": {}}, time_zone="America/New_York")
+intl.format_number(19.99, style="currency", currency="USD")
+intl.format_date(date(2024, 1, 2), date_style="medium")
+intl.format_relative_time(-1, "day", numeric="auto")
+intl.format_plural(2, type="ordinal")
+intl.format_list(["A", "B", "C"])
+intl.format_display_name("US", type="region")
+intl.format_duration(timedelta(hours=1, minutes=30), style="short")
+```
+
+استخدم `icu_messageformat` عندما يتم البحث في الفهارس في مكان آخر:
+
+```python
+from icu_messageformat import IcuMessageFormat
+
+message = IcuMessageFormat(
+    "{count, plural, one {# item} other {# items}}",
+    locale="en",
+)
+assert message.format({"count": 2}) == "2 items"
+```
+
+## تحليل الرسائل والهياكل
+
+```python
+from icu_messageformat_parser import parse, print_ast
+from icu_skeleton_parser import parse_number_skeleton
+
+ast = parse("Hello, {name}!")
+assert print_ast(ast) == "Hello, {name}!"
+
+options = parse_number_skeleton("currency/USD compact-short")
+```
+
+تستخدم واجهات برمجة Python تسمية `snake_case`. وتُستورد حزمة التوزيع `py_intl` باسم `intl`؛
+بينما تتطابق أسماء حزم التوزيع والاستيراد الأخرى. وتستهدف حزم Wheel المعزولة ذات التصريف المتقاطع
+أنظمة macOS وmanylinux 2.28 على معماريتي arm64 وx86_64.
+
+## عقود الرسائل المولّدة
+
+ولّد مغلّفات Python ذات أنواع محدّدة انطلاقاً من فهرس مصدري لـ FormatJS:
+
+```json
+{
+  "cart.total": {"defaultMessage": "{count, plural, other {# items}}"},
+  "cart.empty": {"defaultMessage": "Your cart is empty"}
+}
+```
+
+```sh
+python -m intl.codegen en.json --out messages.py
+```
+
+احتفظ بكلا الملفين المولّدين: يوفر `messages.py` مغلّفات وقت التشغيل؛
+ويوفر `messages.pyi` عقود `TypedDict` الخاصة بكل رسالة. ويستخدم ملف التعريف (stub)
+`typing_extensions.ReadOnly` للتوافق مع Python 3.12. ولا تضيف المغلّفات
+أي اعتمادية في وقت التشغيل على typing_extensions.
+
+```python
+from messages import cart_total, cart_empty
+
+cart_total(intl, values={"count": 2})
+cart_empty(intl)
+
+# Type errors:
+cart_total(intl)
+cart_total(intl, values={"count": "two"})
+```
+
+تُشتق الأسماء من معرّفات الفهرس عبر استبدال علامات الترقيم بشرطات سفلية؛
+وتحصل الأرقام البادئة والكلمات المفتاحية في Python على البادئة `message_`. وتُرفض
+التعارضات. وتُدعم فهارس السلاسل النصية والواصفات التي تحتوي على `defaultMessage`
+وخيار `description` النصي الاختياري.
+
+تأتي العقود من محلّل ICU المكتوب بـ Rust، بما في ذلك تهريب الفاصلة العليا وجميع
+الفروع المتداخلة. تتطلب الأرقام وصيغ الجمع `int | float`؛ وتقبل التواريخ والأوقات
+`date | datetime | int | float`. ويجب أن تستوفي المعاملات المتكررة جميع الأدوار.
+تكون جميع حقول العقد مطلوبة وللقراءة فقط بالنسبة لمدقّق الأنواع. وتسمح الرسائل الفارغة
+بحذف القيم. أما القواميس في وقت التشغيل فليست مجمّدة.
+
+يعامل نظام الأنواع في Python النوع `bool` بوصفه `int`، لذا لا يمكن لفحوصات الأرقام الساكنة
+استبعاد القيم المنطقية. ويظل التنسيق في وقت التشغيل يتحقق من القيم والرسائل المترجمة.
+تُرفض الوسوم الغنية أثناء التوليد لأن Python Intl لا تملك واجهة برمجة لردود النداء
+الغنية. وتحتفظ استدعاءات `Intl.format_message` الخام بواجهتها الديناميكية الحالية؛
+استخدم المغلّفات المولّدة لإجراء فحوصات لكل رسالة. قم بالتوليد من الفهارس المصدرية،
+وليس بشكل مستقل من كل ترجمة.

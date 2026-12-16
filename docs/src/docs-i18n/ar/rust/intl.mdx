@@ -1,0 +1,318 @@
+---
+title: Intl Runtime (Rust)
+---
+
+`formatjs_intl` هي بيئة تشغيل Rust على مستوى التطبيق. تجمع بين واصفات
+الرسائل وفهارس الترجمة وتفاوض اللغات المحلية عبر ICU4X وذاكرة تخزين مؤقت
+مشتركة للرسائل المُصرَّفة.
+
+## التثبيت
+
+```toml
+[dependencies]
+formatjs_intl = "0.1"
+formatjs_icu_messageformat = "0.1"
+serde_json = "1"
+```
+
+توفر الاعتمادية الثانية `Value` و`Values` لمعاملات وقت التشغيل.
+وتُحمّل `serde_json` الفهارس الاختيارية المُصرَّفة مسبقاً.
+
+## إنشاء فهرس وتنسيق رسالة
+
+```rust
+use formatjs_icu_messageformat::{Value, Values};
+use formatjs_intl::{Intl, IntlCache, MessageCatalog, MessageDescriptor, message_descriptor};
+use std::{collections::HashMap, sync::Arc};
+
+const TASKS: MessageDescriptor = message_descriptor!(
+    id: "tasks.count",
+    default_message: "{count, plural, one {# task} other {# tasks}}",
+    description: "Task count"
+);
+
+fn main() -> Result<(), formatjs_intl::Error> {
+    let mut catalog = MessageCatalog::new();
+    catalog.insert("en", HashMap::new())?;
+    catalog.insert(
+        "fr",
+        HashMap::from([(
+            "tasks.count".to_owned(),
+            "{count, plural, one {# tâche} other {# tâches}}".to_owned(),
+        )]),
+    )?;
+
+    let catalog = Arc::new(catalog);
+    let cache = Arc::new(IntlCache::new());
+    let intl = Intl::try_new(["fr-CA", "fr"], "en", catalog, cache)?;
+    let values: Values =
+        HashMap::from([("count".to_owned(), Value::from(2_i64))]);
+
+    assert_eq!(intl.locale().to_string(), "fr");
+    assert_eq!(intl.format_message_to_string(TASKS, &values)?, "2 tâches");
+    Ok(())
+}
+```
+
+يجب أن تملك اللغة المحلية الافتراضية فهرساً، ولكن يمكن أن يكون هذا الفهرس فارغاً. ويعود البحث
+عن الرسالة كبديل احتياطي وفق الترتيب التالي:
+
+1. فهرس اللغة المحلية المختارة
+2. فهرس اللغة المحلية الافتراضية
+3. خاصية `default_message` في الواصف
+
+## اللغات المحلية على مستوى الطلب
+
+ابنِ `MessageCatalog` و`IntlCache` مرة واحدة، ثم أنشئ نسخة خفيفة من `Intl`
+لكل طلب:
+
+```rust
+let intl = Intl::try_new(
+    requested_locales,
+    "en",
+    catalog.clone(),
+    cache.clone(),
+)?;
+```
+
+يجب أن تكون اللغات المحلية المطلوبة مرتّبة مسبقاً حسب التفضيل. وتتولى ICU4X تنفيذ البديل
+الاحتياطي للغة المحلية مقابل الفهارس المتاحة، مثل الانتقال من `fr-CA` إلى `fr`. ويظل تحليل ترويسة
+HTTP `Accept-Language` مسؤولية التطبيق أو محوّل إطار الويب.
+
+## الواصفات والمعرّفات
+
+يقبل الماكرو `message_descriptor!` السلاسل النصية الحرفية في وقت التصريف:
+
+```rust
+const GREETING: MessageDescriptor = message_descriptor!(
+    default_message: "Hello, {name}!",
+    description: "Greeting shown after sign-in"
+);
+```
+
+دون `id` صريح، يولّد الماكرو
+`[sha512:contenthash:base64:10]` من `default_message` و`description`. وتتعرف أداة
+FormatJS CLI الأصلية على الماكرو نفسه وتصدر المعرّف نفسه:
+
+```sh
+formatjs extract "src/**/*.rs" --out-file messages.json
+```
+
+استخدم `id: "greeting"` عندما يُفضّل استخدام معرّف دلالي ثابت.
+
+## التنسيق المضمّن
+
+ينشئ الماكرو `format_message!` واصفاً قابلاً للاستخراج وينسّقه في تعبير
+واحد. والخيار `values` اختياري:
+
+```rust
+use formatjs_intl::format_message;
+
+let title = format_message!(
+    &intl,
+    default_message: "Approve to continue",
+    description: "Approval card title",
+);
+let greeting = format_message!(
+    &intl,
+    default_message: "Hello, {name}!",
+    description: "Greeting shown after sign-in",
+    values: &values,
+);
+```
+
+يُرجع الماكرو `String`. ويستخدم البديل الاحتياطي الاعتيادي للفهرس والرسالة الافتراضية.
+وإذا منعت البنية التحتية للتخزين المؤقت عملية التنسيق، فإنه يبلّغ عن الخطأ عبر
+`with_on_error` ويُرجع `default_message` حرفياً. استخدم
+`format_message_to_string` عند الحاجة إلى معالجة صريحة للنوع `Result`.
+
+## نص العرض محدّد النوع
+
+استخدم `formatted_message!` عندما ينبغي لواجهة ما أن تقبل نصاً منسّقاً بدلاً
+من سلاسل نصية عشوائية. فهو يُرجع `formatjs_intl::FormattedMessage` ويستخدم
+الاستخراج والمعرّفات وتفاوض اللغات المحلية والبديل الاحتياطي والإبلاغ عبر `with_on_error`
+نفسها المستخدمة في `format_message!`. ولا يوجد بانٍ من سلسلة نصية خام.
+
+يجب أن يأتي المحتوى غير المترجم من نوع مملوك للتطبيق ينفّذ السمة
+`VerbatimSource`. نفّذ تلك السمة بجانب البوانئ الخاضعة للتحكم لنوع المجال،
+وليس على مغلّف سلسلة نصية عام أو خطأ تشخيصي.
+
+```rust
+use formatjs_intl::{Intl, FormattedMessage, Verbatim, VerbatimSource, formatted_message};
+
+struct SelectedFile {
+    name: String,
+}
+
+impl VerbatimSource for SelectedFile {
+    fn as_verbatim(&self) -> &str {
+        &self.name
+    }
+}
+
+fn render(intl: &Intl, file: &SelectedFile) -> FormattedMessage {
+    formatted_message!(
+        intl,
+        default_message: "Open {path}?",
+        description: "Confirmation before opening a selected file",
+        values: { path: Verbatim::new(file) },
+    )
+}
+```
+
+يُعد `Verbatim` للاستبدال النصي فقط: فلا يمكن تحويله مباشرةً إلى
+`FormattedMessage`. ولا تنفّذ السلاسل النصية والمسارات وقيم `Display` العشوائية
+السمة `VerbatimSource`، لذا فإن `Verbatim::new(&error.to_string())` لن
+يُصرَّف. وتبقى التطبيقات مسؤولة عن مراجعة أنواع المجال الخاصة بها
+وتنفيذات السمات؛ فهذا حاجز على مستوى الأنواع وليس بيئة عزل أمنية.
+
+تقبل الاستبدالات الأخرى قيم `FormattedMessage` المتداخلة (بما في ذلك الرسائل
+المستعارة) والأرقام والقيم المنطقية و`formatjs_icu_messageformat::DateTimeValue`.
+لخرائط الاستبدال القابلة لإعادة الاستخدام، استخدم `MessageValues` ومرّر `values: &values`.
+وللواصفات الساكنة، تُرجع `Intl::format_message_typed` النوع
+`Result<FormattedMessage>` كما تتعافى `format_message_typed_or_default` أيضاً
+من إخفاقات البنية التحتية بالعودة إلى القيمة الافتراضية للواصف. اقرأ النتيجة باستخدام
+`as_str()` أو استهلكها باستخدام `into_string()` في خطوة العرض النهائية.
+
+الانتقال: تمت إزالة `FormattedMessage::verbatim(...)`. انقل المصادر غير المترجمة
+المسموح بها خلف تنفيذات `VerbatimSource` مملوكة للمجال،
+وأدرجها باستخدام `Verbatim::new(&source)` داخل رسالة مؤلّفة. ولا
+تستبدل الباني القديم بمغلّف سلاسل نصية شامل أو برسالة `"{detail}"`
+تمرر التشخيصات.
+
+يسجل هذا النوع مسار تنسيق؛ ولكنه لا يضمن تغطية الترجمة
+أو نجاح الاستبدال النصي أو تهريب HTML أو تعقيم المحتوى. وهو منفصل
+عن نتيجة النص المنسّق منخفضة المستوى الحالية `formatjs_icu_messageformat::FormattedMessage<T>`.
+وتبقى واجهات تنسيق السلاسل النصية والنص المنسّق الحالية دون تغيير.
+
+## التخزين المؤقت المشترك
+
+يُخزّن `IntlCache` الرسائل المحلّلة حسب السلسلة النصية المصدرية. شارك نسخة واحدة من `Arc<IntlCache>`
+عبر قيم `Intl` المخصصة لكل طلب لتجنب إعادة تحليل الترجمات والرسائل
+الافتراضية.
+
+## الفهارس المُصرَّفة مسبقاً
+
+صرّف الترجمات إلى صيغة FormatJS AST JSON لإزالة تحليل الرسائل في وقت التشغيل:
+
+```sh
+formatjs compile translations/fr.json --out-file translations/fr.compiled.json --ast
+```
+
+فكّ تسلسل هذا المخرج وأدرجه مباشرةً:
+
+```rust
+use formatjs_intl::{MessageCatalog, PrecompiledMessages};
+
+let messages: PrecompiledMessages =
+    serde_json::from_str(include_str!("../translations/fr.compiled.json"))?;
+let mut catalog = MessageCatalog::new();
+catalog.insert_precompiled("fr", messages)?;
+```
+
+تكون هذه الرسائل جاهزة للتنسيق فور إدراجها وتتجاوز كلاً من التحليل في وقت
+التشغيل و`IntlCache`.
+
+اطّلع على [واجهة برمجة `formatjs_intl` الكاملة](https://docs.rs/formatjs_intl).
+
+## أنواع معاملات ICU
+
+يتم التحقق من القيم المضمّنة في `format_message!` و`formatted_message!` مقابل
+كل ظهور في ICU قبل تحويلها إلى قيم وقت التشغيل. وتتطلب معاملات الأرقام والجمع
+أرقاماً؛ وتقبل معاملات التاريخ والوقت طوابع زمنية أو `DateTimeValue`؛
+وتتطلب معاملات الاختيار قيماً متوافقة مع المحدّد. ويعالج التحليل علامات الاقتباس
+والوسوم الغنية والفروع المتداخلة.
+
+تقبل `format_message!` الوسوم الغنية كدوال رد نداء تُرجع أجزاء وقت التشغيل:
+`values: {b: |parts| Ok(parts)}`. بينما تحتفظ واجهة المخرجات الموطّنة `formatted_message!`
+بقيدها ضد دوال رد النداء الغنية والسلاسل النصية غير المفحوصة.
+
+يُعد هذا تغييراً جذرياً للقيم المضمّنة التي تم مسح نوعها بالفعل إلى `Value`، بما في ذلك
+`Value::tag(...)`. مرّر القيمة الأولية الأصلية أو دالة رد النداء بدلاً من ذلك. وتحتفظ خرائط
+`values: &values` الصريحة بالتحقق في وقت التشغيل. ولا تحمل الواصفات القابلة لإعادة الاستخدام
+والاستدعاءات المعتمدة على المعرّف فقط عقود معاملات بعد. ولا تزال نطاقات القيم وتوافق الفهارس
+المترجمة تتطلب فحوصات في وقت التشغيل.
+
+## بيانات ICU الخارجية
+
+تُبقي واجهات البرمجة الحالية بيانات ICU المُصرَّفة مفعّلة افتراضياً. لتزويد بيانات
+اللغات المحلية الخاصة بك، عطّل الميزات الافتراضية وأنشئ سياقاً مشتركاً واحداً:
+
+```toml
+[dependencies]
+formatjs_intl = { version = "2", default-features = false }
+icu_provider_blob = { version = "2.1", features = ["alloc"] }
+```
+
+يزوّد سياق واحد جميع المنسّقات والبديل الاحتياطي للغات المحلية. وتعود طلبات مثل
+`en-XX` أو `en-XX-u-foo-x-private` كبديل احتياطي إلى بيانات `en` المتاحة. وتبقى واجهات الفهارس
+دون تغيير؛ أعد استخدام السياق عبر الطلبات لمشاركة الرسائل المخزّنة مؤقتاً.
+
+### إضافة الفرنسية إلى تطبيق إنجليزي
+
+ولّد بيانات الإنجليزية والفرنسية باستخدام إصدار مطابق من
+[أداة ICU4X datagen](https://icu4x.unicode.org/2_3/tutorials/data-management/)،
+مع الاحتفاظ فقط بالعلامات التي يستخدمها الملف التنفيذي للإصدار:
+
+```sh
+cargo build --release
+icu4x-datagen --markers-for-bin target/release/my-app --locales en fr --format blob --out locale-data.postcard --overwrite
+```
+
+استبدل `my-app` باسم الملف التنفيذي لديك. وإذا كان يضمّن ملف البيانات الثنائي عبر `include_bytes!`،
+فابنِ مرة واحدة مقابل ملف بيانات نائب، ثم ولّد البيانات، ثم أعد البناء. ويُعد `--markers all`
+البديل عندما لا يوجد ملف تنفيذي بعد: فهو يحتاج إلى الميزات الافتراضية لأداة datagen
+(`use_wasm` أو `use_icu4c`) وينتج ملف بيانات أكبر بكثير. حمّله
+مرة واحدة، ثم أضف ترجمات التطبيق:
+
+```rust
+use formatjs_intl::{Intl, IntlContext, MessageCatalog, format_message};
+use icu_provider_blob::BlobDataProvider;
+use std::{collections::HashMap, sync::Arc};
+
+fn main() -> Result<(), Box<dyn std::error::Error>> {
+    let bytes = std::fs::read("locale-data.postcard")?;
+    let provider = BlobDataProvider::try_new_from_blob(bytes.into_boxed_slice())?;
+    let context = IntlContext::try_with_provider(provider)?;
+
+    let mut catalog = MessageCatalog::new();
+    catalog.insert("en", HashMap::new())?;
+    catalog.insert(
+        "fr",
+        HashMap::from([(
+            "tasks.count".to_owned(),
+            "{count, plural, one {# tâche} other {# tâches}}".to_owned(),
+        )]),
+    )?;
+    context.check_catalog(&catalog)?;
+
+    let intl = Intl::try_new_with_context(["fr"], "en", Arc::new(catalog), &context)?;
+    let label = format_message!(
+        &intl,
+        id: "tasks.count",
+        default_message: "{count, plural, one {# task} other {# tasks}}",
+        values: { count: 2_i64 },
+    );
+    assert_eq!(label, "2 tâches");
+    Ok(())
+}
+```
+
+باتت جميع المنسّقات الآن تملك بيانات اللغة الفرنسية. ولإضافة لغة محلية أخرى، أعد توليد ملف البيانات
+مع تضمين اللغات المحلية الحالية، وأضف الترجمات، وأعد إنشاء السياق.
+تتبع بيانات المزود المفقودة معالجة الأخطاء الاعتيادية، باستثناء واحد: اللغة المحلية في الفهرس
+التي يفتقر إليها ملف البيانات بالكامل تعود كبديل احتياطي إلى بيانات الجذر (`und`)
+وتُنسّق دون أي خطأ. ولا تُستخدم البيانات المُصرَّفة كبديل احتياطي أبداً.
+
+تتحقق `IntlContext::check_catalog` من كل منسّق عند بدء التشغيل، مع تسمية
+اللغة المحلية والمنسّق عندما تُحل البيانات الخاصة باللغة إلى الجذر. ويكتشف هذا أيضاً
+بيانات التاريخ/الوقت أو الجمع المفقودة جزئياً. بينما تظل البدائل الإقليمية وإعدادات المنطقة
+الافتراضية والبيانات العامة و`und` الصريحة صالحة. ولا يتغير البديل الاحتياطي في وقت التشغيل.
+ولّد ملفات البيانات باستخدام `--deduplication none` أو
+`retain-base-languages`؛ لأن `maximal` يزيل بيانات اللغات المحلية المطابقة للجذر التي يتطلبها هذا
+الفحص.
+
+دون الميزة `compiled_data`، استخدم `Intl::try_new_with_context`، واستخدم
+`IntlContext::negotiate_locale` بدلاً من الدالة المستقلة `negotiate_locale`؛
+فذاكرات التخزين المؤقت الافتراضية غير متاحة. وعطّل الميزات الافتراضية أيضاً على اعتماديات
+`formatjs_icu_messageformat` المباشرة لأن Cargo يوحّد ميزات الاعتماديات.

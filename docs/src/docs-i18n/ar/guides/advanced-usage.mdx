@@ -1,0 +1,74 @@
+تم تحسين `react-intl` للتصيير في كل من وقت التشغيل ووقت التصريف. فيما يلي بعض الإرشادات التي يمكنك اتباعها إذا كانت لديك ميزانية أداء صارمة.
+
+## التصريف المسبق للرسائل
+
+يمكنك أيضاً التصريف المسبق لجميع الرسائل إلى `AST` باستخدام أمر `compile` في [`@formatjs/cli`](/docs/tooling/cli) وتمرير الناتج إلى `IntlProvider`. يُعد هذا أسرع بشكل ملحوظ لأنه يوفّر وقت تحليل `string` إلى `AST`. وتشمل حالات الاستخدام لهذا الدعم ما يلي:
+
+1. التصيير من جهة الخادم (Server-side rendering) أو التصريف المسبق حيث يمكنك تخزين شجرة AST مؤقتاً وتجنّب دفع تكلفة التصريف عدة مرات.
+2. تطبيقات سطح المكتب التي تستخدم Electron أو CEF حيث يمكنك التحميل المسبق أو التصريف المسبق للموارد قبل وقت التشغيل.
+
+<Admonition type="caution" title="التخزين المؤقت">
+  بما أن هذا النهج يعتمد على `AST` كمصدر للبيانات، فإن أي تغييرات على `AST` في
+  `@formatjs/icu-messageformat-parser` ستتطلب إبطال التخزين المؤقت.
+</Admonition>
+<Admonition type="caution" title="حجم الأصول">
+  تكون شجرة `AST` أكبر قليلاً من حيث الحجم مقارنة برسائل `string` العادية، ولكن
+  يمكن ضغطها بكفاءة.
+</Admonition>
+
+## استخدام `react-intl` بدون المحلّل
+
+يتخطى التصريف المسبق التحليل في وقت التشغيل، لكنه لا يزيل المحلّل من الحزمة النهائية. بعد التصريف المسبق لجميع الرسائل وقيم `defaultMessage`، قم بإنشاء اسم مستعار (alias) لـ `@formatjs/icu-messageformat-parser` يشير إلى `@formatjs/icu-messageformat-parser/no-parser.js`. يحافظ ذلك على تنسيق AST ويُطلق خطأً في حال الحاجة إلى التحليل.
+
+### vite.config.js
+
+```js
+export default {
+  resolve: {
+    alias: {
+      '@formatjs/icu-messageformat-parser':
+        '@formatjs/icu-messageformat-parser/no-parser.js',
+    },
+  },
+}
+```
+
+### webpack.config.js
+
+```js
+module.exports = {
+  //...
+  resolve: {
+    alias: {
+      '@formatjs/icu-messageformat-parser':
+        '@formatjs/icu-messageformat-parser/no-parser.js',
+    },
+  },
+}
+```
+
+### rollup.config.js
+
+```js
+module.exports = {
+  //...
+  plugins: [
+    alias({
+      entries: {
+        '@formatjs/icu-messageformat-parser':
+          '@formatjs/icu-messageformat-parser/no-parser.js',
+      },
+    }),
+  ],
+}
+```
+
+في المستقبل، سنتجه نحو جعل هذا هو السلوك الافتراضي.
+
+## واجهات البرمجة الأمرية (Imperative APIs)
+
+تُعد واجهات البرمجة الأمرية (مثل `formatMessage`...) أسرع عموماً من مكوّن `Formatted` لأنها لا تُنشئ عقد `ReactElement` إضافية. وينبغي أن توفر القدرات نفسها تماماً التي توفرها مكوّنات `Formatted`.
+
+## المزيد من الأمثلة
+
+توجّه إلى https://github.com/formatjs/formatjs/tree/main/packages/react-intl/examples للاطلاع على مزيد من الأمثلة حول كيفية استخدام مكتباتنا.

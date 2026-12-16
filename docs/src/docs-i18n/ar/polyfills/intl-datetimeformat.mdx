@@ -1,0 +1,566 @@
+مكتبة تكميلية لواجهة Intl.DateTimeFormat مختبرة عبر [مجموعة اختبارات مطابقة ECMAScript الرسمية](https://github.com/tc39/test262)
+
+[![npm Version](https://img.shields.io/npm/v/@formatjs/intl-datetimeformat.svg?style=flat-square)](https://www.npmjs.org/package/@formatjs/intl-datetimeformat)
+![size](https://badgen.net/bundlephobia/minzip/@formatjs/intl-datetimeformat)
+
+<Admonition type="caution">
+  التقويمان الميلادي وISO 8601 مدمجان. أما التقاويم الأخرى فتتطلب وحدات اختيارية
+  وأنماط لغة محلية؛ وتعود طلبات التقاويم غير المحمّلة كبديل احتياطي إلى تقويم
+  محمّل.
+</Admonition>
+
+تستخدم سلاسل `timeZone` الخاصة بالإزاحة صيغ الساعة/الدقيقة مثل `+05:30`.
+
+تحتفظ حزم المناطق الزمنية بالتحولات التاريخية والقواعد المستقبلية المتكررة من
+ملفات IANA TZif. ويستمر التوقيت الصيفي (DST) بعد عام 2100 باستخدام قواعد الإصدار المثبّت؛
+وتتطلب التغييرات القانونية اللاحقة بيانات مناطق زمنية محدّثة.
+
+## التوافق مع مواصفات ECMA-402
+
+تلتقط ذاكرات التخزين المؤقت للفتحات الخاصة واللغات المحلية والأنماط دوال WeakMap الخاصة بها عند
+تحميل الوحدات.
+
+تُنفذ هذه الحزمة واجهة `Intl.DateTimeFormat`. راجع [تقرير المطابقة](https://github.com/formatjs/formatjs/blob/main/knowledge-base/014-test262-conformance.md) للاطلاع على التغطية المختبرة والقيود المعروفة.
+
+يحافظ تصيير الأنماط على الحقول غير المعروفة كأجزاء من نوع `unknown`. وتحتفظ الحقول ذات الخانتين
+بآخر نقطتي ترميز Unicode فيها، بما في ذلك الأرقام التكميلية.
+
+تتبع سنوات عرض التقويم غير الموجبة
+[ECMA-402 §11.5.4 الخطوة 15.f.iv](https://tc39.es/ecma402/#sec-formatdatetimepattern):
+حيث تكون السنة المعروضة هي `1 - year`. فعلى سبيل المثال، تُعرض السنة البوذية 0 كـ 1؛
+بينما تعرض ICU الأصلية حالياً 0. وتحتفظ الحسابات التقويمية بسنتها الأصلية.
+وتحتفظ سجلات الوقت المحلي الميلادي/ISO بالسنوات الفلكية ذات الإشارة بموجب
+[§11.5.12 الجدول 17](https://tc39.es/ecma402/#sec-datetimeformat-tolocaltime-records)؛
+ويحوّل التنسيق السنة 0 إلى 1 قبل الميلاد والسنة −1 إلى 2 قبل الميلاد.
+
+يتبع التحليل الداخلي لأنماط اللغات المحلية [ECMA-402 §9.2.15](https://tc39.es/ecma402/#sec-partitionpattern)
+باستخدام عمليات السلاسل النصية الملتقطة. ولا تزال المطابقة الكاملة للمنسّق قيد التتبع
+في التقرير أعلاه.
+
+يتبع تخصيص نتائج `formatToParts`
+[ECMA-262 §10.4.2.2 ArrayCreate](https://tc39.es/ecma262/#sec-arraycreate).
+ويملك كل جزء مُرجع خصائص بيانات خاصة به قابلة للكتابة والتعداد والتهيئة لكل من `type`
+و`value`.
+
+كما يشغّل كل من TypeScript وRust مقارنات لقطات مستقلة مع ICU4J 79.1 في
+Bazel CI: بواقع 12,808 حالة تغطي 17 لغة محلية وتقاويم وأنظمة ترقيم والتوقيت الصيفي
+والأنماط وأجزاء الثانية وأجزاء النطاقات. وتحتفظ اللقطات بأدلة ICU4J وICU4C الخام، بما في ذلك الفروقات التي يتطلبها
+ECMA-402؛ ولا تعني تطابقاً كاملاً مع ICU. راجع [تغطية اللقطات](https://github.com/formatjs/formatjs/tree/main/crates/intl_datetimeformat/tests).
+ويتحقق ICU4C 79 بشكل مستقل من 145 سلسلة نطاق لحدود فترات اليوم مقابل
+ICU4J، بما في ذلك ساعات 12/24 ساعة وفترات اليوم المرنة الصريحة. كما يلتقط التدقيق الكامل
+سلاسل وأجزاء ICU4C لـ 5,678 نطاقاً. وتفشل الفروقات غير المصنّفة
+في التدقيق؛ وتتحقق أدلة حقول الأطراف من تصحيحات المواصفة. وتتوسع قوالب النطاقات المولّدة
+قبل المطابقة؛ وتحمي اختبارات حجم الحزمة من تضخم بيانات اللغات المحلية.
+
+### الميزات المنفّذة
+
+#### ✅ الدوال الأساسية
+
+- **`format(date)`** - تنسيق تاريخ/وقت واحد
+- **`formatToParts(date)`** - تنسيق تاريخ/وقت وإرجاع مصفوفة من الأجزاء
+- **`formatRange(startDate, endDate)`** - تنسيق نطاق تاريخي ([المقترح](https://github.com/tc39/proposal-intl-DateTimeFormat-formatRange))
+- **`formatRangeToParts(startDate, endDate)`** - تنسيق نطاق تاريخي وإرجاع مصفوفة من الأجزاء مع إسناد المصدر
+- **`resolvedOptions()`** - إرجاع خيارات التنسيق المحلولة
+
+يمكن أن تستخدم أنماط النطاقات أعراض حقول مختلفة عن أنماط التاريخ الفردي.
+وتعيد النطاقات المطوية استخدام مخرجات التاريخ الفردي. وتستخدم الحقول المشتركة طرف البداية.
+
+#### مدخلات Temporal
+
+عندما تكون `globalThis.Temporal` متاحة قبل استيراد هذه المكتبة التكميلية، تقبل دوال
+التنسيق الأربع جميعها قيم `Temporal.PlainDate` و`PlainDateTime` و`PlainTime`
+و`PlainYearMonth` و`PlainMonthDay` و`Instant`. وتستخدم القيم المجردة حقول
+الساعة الجدارية الخاصة بها؛ بينما تستخدم `Instant` المنطقة الزمنية للمنسّق. ويجب أن يكون لطرفي النطاق
+النوع نفسه من Temporal. وتُرفض `ZonedDateTime` كما تقتضي
+[مواصفة تكامل Temporal مع Intl](https://tc39.es/proposal-temporal/#sec-temporal-handledatetimevalue).
+ويقرأ التنسيق الدوال الجوهرية الملتقطة لـ Temporal متجاهلاً تجاوزات النسخة،
+ويحوّل الحقول المدخلة دون تغيير حالة `RegExp` القديمة.
+
+لبيئات التشغيل التي تفتقر إلى Temporal الأصلي، ثبّت
+[`@formatjs/temporal`](/docs/polyfills/temporal) وحمّله أولاً:
+
+```js
+import '@formatjs/temporal/polyfill.js'
+import '@formatjs/intl-datetimeformat/polyfill-force'
+import '@formatjs/intl-datetimeformat/locale-data/en'
+```
+
+تختار الخيارات الحقول ذات الصلة بنوع المدخل فقط. وتُطلق الخيارات غير المتقاطعة
+خطأ `TypeError`؛ وتُطلق التقاويم غير المتوافقة خطأ `RangeError`. والتقاويم المدعومة هي `gregory` و`iso8601` و`buddhist` و`coptic`
+و`ethiopic` و`ethioaa` و`roc` و`indian` و`islamic-civil` و`islamic-tbla` و`islamic-umalqura` و`persian`
+و`japanese` و`hebrew` و`chinese` و`dangi`. وتتطلب `PlainYearMonth` و`PlainMonthDay`
+أن يتطابق تقويم المنسّق تماماً، بما في ذلك `iso8601`.
+ويتم تقييس الأسماء المستعارة للتقاويم؛ إذ يختار `calendar: 'islamicc'` التقويم `islamic-civil`.
+
+#### ✅ خيارا dateStyle وtimeStyle
+
+- **المقترح**: [Intl.DateTimeFormat dateStyle & timeStyle](https://github.com/tc39/proposal-intl-datetime-style)
+- **القيم**: `'full'`، `'long'`، `'medium'`، `'short'`
+- **الاستخدام**: يمكن استخدامهما بشكل منفرد أو معاً لتنسيق سريع للتاريخ والوقت
+- **مثال**:
+
+#### الاستيراد العام
+
+```js
+new Intl.DateTimeFormat('en', {dateStyle: 'long', timeStyle: 'short'})
+// "January 1, 2024 at 12:00 PM"
+```
+
+<Admonition type="info">
+    لا يتضمن الاستيراد العام تصريحات أنواع TypeScript.
+    لمشاريع TypeScript، نوصي باستخدام استيراد وحدات ES بدلاً من ذلك.
+
+    إذا اخترت استخدام الاستيراد العام، فلتجنب أخطاء الأنواع، يجب عليك تضمين ملفات تصريح الأنواع المقابلة (.d.ts) يدوياً في مشروعك.
+
+</Admonition>
+
+#### وحدات ES
+
+```js
+import {DateTimeFormat} from '@formatjs/intl-datetimeformat'
+
+new DateTimeFormat('en', {dateStyle: 'long', timeStyle: 'short'})
+// "January 1, 2024 at 12:00 PM"
+```
+
+#### ✅ خيارات timeZoneName الموسّعة
+
+يحافظ تنسيق المناطق الزمنية التاريخية على أسماء CLDR المباشرة قبل عام 1970
+ويضمّن ثواني الإزاحة عند العودة كبديل احتياطي إلى أسماء GMT الموطّنة.
+
+جميع قيم `timeZoneName` الست مدعومة:
+
+- **`'short'`** - تنسيق قياسي مختصر (مثل "EST"، "PST")
+- **`'long'`** - تنسيق قياسي طويل (مثل "Eastern Standard Time")
+- **`'shortOffset'`** - تنسيق مختصر مع إزاحة UTC (مثل "GMT-5")
+- **`'longOffset'`** - تنسيق طويل مع إزاحة UTC (مثل "GMT-05:00")
+- **`'shortGeneric'`** - تنسيق عام مختصر غير مرتبط بموقع (مثل "ET"، "PT")
+- **`'longGeneric'`** - تنسيق عام طويل غير مرتبط بموقع (مثل "Eastern Time")
+
+#### ✅ ميزات إضافية
+
+- **dayPeriod** - تنسيق فترات اليوم (`'narrow'`، `'short'`، `'long'`)
+- **fractionalSecondDigits** - التحكم في الدقة العشرية للثواني (1-3 خانات)
+- **era** - تنسيق معلومات الحقبة (`'narrow'`، `'short'`، `'long'`)
+- **hour12** و**hourCycle** - التحكم في نظام 12/24 ساعة
+- **دعم كامل لمناطق IANA الزمنية** - أكثر من 600 منطقة زمنية مع تحولات دقيقة للتوقيت الصيفي
+- **المناطق الزمنية بإزاحة UTC** - دعم مباشر للإزاحات (مثل `'+01:00'`، `'-05:30'`)
+
+### غير منفّذ (مقترحات المرحلة 2.7 - لم تُعتمد نهائياً بعد)
+
+- **خيار eraDisplay** - التحكم في إظهار الحقبة (`'always'`، `'never'`، `'auto'`)
+- **دعم monthCode** - رموز أشهر ISO 8601 للتقاويم غير الميلادية
+
+## الميزات
+
+- [dateStyle/timeStyle](https://github.com/tc39/proposal-intl-datetime-style)
+- [formatRange](https://github.com/tc39/proposal-intl-DateTimeFormat-formatRange)
+
+## التثبيت
+
+<Tabs
+groupId="npm"
+defaultValue="npm"
+values={[
+{label: 'npm', value: 'npm'},
+{label: 'yarn', value: 'yarn'},
+{label: 'pnpm', value: 'pnpm'},
+]}>
+<TabItem value="npm">
+
+```sh
+npm i @formatjs/intl-datetimeformat
+```
+
+</TabItem>
+<TabItem value="yarn">
+
+```sh
+yarn add @formatjs/intl-datetimeformat
+```
+
+</TabItem>
+<TabItem value="pnpm">
+
+```sh
+pnpm add @formatjs/intl-datetimeformat
+```
+
+</TabItem>
+</Tabs>
+
+## المتطلبات
+
+تتطلب هذه الحزمة القدرات التالية:
+
+- [`Intl.getCanonicalLocales`](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Intl/getCanonicalLocales) أو [المكتبة التكميلية](intl-getcanonicallocales)
+- [`Intl.Locale`](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Intl/Locale) أو [المكتبة التكميلية](intl-locale).
+- [`Intl.NumberFormat`](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/NumberFormat) مع `formatToParts` ودعم نظام الترقيم المختار، أو [المكتبة التكميلية لـ NumberFormat](intl-numberformat).
+
+يدعم خيار `numberingSystem` وامتداد `nu` للغة المحلية الأنظمة الرقمية في CLDR،
+بما في ذلك الأرقام التكميلية مثل Adlam. وتحتفظ الحقول ذات الخانتين
+برقمين كاملين. حمّل المكتبة التكميلية لـ NumberFormat عندما يفتقر المضيف إلى
+نظام الترقيم المطلوب.
+
+## الاستخدام
+
+### عبر polyfill-fastly.io
+
+يمكنك استخدام [منشئ الروابط polyfill-fastly.io](https://polyfill-fastly.io/) لإنشاء وسم script للمكتبة التكميلية لـ `Intl.DateTimeFormat`. لا يتضمن الرابط المُنشأ افتراضياً أي بيانات للغات المحلية. ولإضافة بيانات اللغة المحلية، ألحق `Intl.DateTimeFormat.~locale.<locale>`، بالإضافة إلى بيانات اللغة المحلية لأي مكتبات تكميلية مطلوبة، بقائمة الميزات لديك. على سبيل المثال:
+
+```html
+<!-- Polyfill Intl.DateTimeFormat, its dependencies & `en` locale data -->
+<script src="https://polyfill-fastly.io/v3/polyfill.min.js?features=Intl.DateTimeFormat,Intl.DateTimeFormat.~locale.en,Intl.NumberFormat.~locale.en"></script>
+```
+
+### بسيط
+
+```tsx
+import '@formatjs/intl-datetimeformat/polyfill.js'
+import '@formatjs/intl-datetimeformat/locale-data/en.js' // locale-data for en
+import '@formatjs/intl-datetimeformat/add-all-tz.js' // Add ALL tz data
+```
+
+تستبدل المكتبة التكميلية أيضاً `Date.prototype.toLocaleString`
+و`toLocaleDateString` و`toLocaleTimeString` بسلوكها الموافق لـ ECMA-402،
+بما في ذلك الإعدادات الافتراضية القياسية للتاريخ والوقت عند تعيين `timeZone` فقط. وتُرجع التواريخ غير الصالحة
+`"Invalid Date"`. وتُطلق اللغات المحلية والخيارات غير الصالحة خطأً للتواريخ الصالحة.
+
+لا يؤثر استبدال `Object.prototype.isPrototypeOf` في إنشاء المنسّق.
+
+### مساحات أسماء Temporal
+
+تتعرّف DateTimeFormat على علامات Temporal الجوهرية، بما في ذلك مساحات الأسماء المجمّعة
+بشكل منفصل. وعند تحميل مساحة اسم معزولة، سجّلها مرة واحدة قبل التنسيق:
+
+```js
+DateTimeFormat.__addTemporalNamespace(Temporal)
+```
+
+يجري مثبّت Temporal الخاص بـ FormatJS هذا التسجيل تلقائياً. وتُلتقط القارئات
+أثناء التسجيل؛ لذا لا يغيّر حجب حقول النسخة من القيمة
+المنسّقة. وتعيد دوال اللغة المحلية في Temporal استخدام بيانات اللغات المحلية
+والتقاويم والمناطق الزمنية المحمّلة في المنسّق.
+
+### التقاويم الاختيارية
+
+تتضمن المكتبة التكميلية الأساسية و`locale-data/<locale>.js` التقويمين الميلادي وISO 8601.
+يستخدم ISO 8601 أنماط CLDR الخاصة به، بما في ذلك التواريخ الرقمية المبدوءة بالسنة مثل
+`2024-01-15`. بينما يتبع التنسيق الميلادي ترتيب التاريخ الخاص باللغة المحلية.
+وتستخدم الحزم القديمة التي تفتقر إلى أنماط ISO أنماطها الميلادية.
+أما التقاويم الأخرى فتتطلب كلاً من وحدة الحسابات الخاصة بها وأسماءها وأنماطها
+الموطّنة. حمّلها قبل إنشاء المنسّق:
+
+```js
+await import('@formatjs/intl-datetimeformat/polyfill-force.js')
+await Promise.all([
+  import('@formatjs/intl-datetimeformat/locale-data/en.js'),
+  import('@formatjs/intl-datetimeformat-calendar-hebrew'),
+  import('@formatjs/intl-datetimeformat-calendar-hebrew/locale-data/en.js'),
+])
+
+new Intl.DateTimeFormat('en', {calendar: 'hebrew'}).format(new Date())
+```
+
+تُسجَّل وحدات التقاويم تلقائياً ويمكنها أيضاً الاصطفاف قبل تثبيت المكتبة
+التكميلية. ويمكن أن تصل وحدة الحسابات وأنماط اللغة المحلية بأي ترتيب.
+ولا تشارك في تفاوض التقاويم سوى التقاويم التي تم تحميل كليهما لها؛ وتعود طلبات
+التقاويم غير المحمّلة كبديل احتياطي إلى تقويم محمّل. وتحتفظ المنسّقات الحالية
+بالتقويم الذي اختير عند إنشائها.
+
+ثبّت `@formatjs/intl-datetimeformat-calendar-<calendar>` لكل تقويم
+تحتاجه. واستورد الحزمة ومدخلها `locale-data/<locale>.js` كما هو موضح أعلاه.
+يتطلب ذلك `@formatjs/intl-datetimeformat` بالإصدار 7.7.0 أو أحدث.
+
+عند الترقية من 7.7.x، استبدل عمليات الاستيراد التالية:
+
+- `@formatjs/intl-datetimeformat/calendar-data/<calendar>.js` بـ
+  `@formatjs/intl-datetimeformat-calendar-<calendar>`.
+- `@formatjs/intl-datetimeformat/calendar-data/<calendar>/<locale>.js` بـ
+  `@formatjs/intl-datetimeformat-calendar-<calendar>/locale-data/<locale>.js`.
+
+تمت إزالة `add-all-calendars.js`؛ استورد كل حزمة تقويم تحتاجها.
+ولا تثبّت هذه الحزم `globalThis.Temporal`.
+
+يمكن للمزودين المخصصين استخدام واجهات التسجيل نفسها. تقبل `__addCalendarData`
+الكائن `{calendar, dateFromTime}`؛ وتتلقى دالة رد النداء المللي ثانية المعدّلة حسب المنطقة الزمنية
+وتُرجع `{era, year, month, day}` (شهر يبدأ من الصفر، ويوم يبدأ من الواحد، وسنة ضمن
+الحقبة). وتقبل `__addCalendarLocaleData` الكائن `{locale, calendar, data, formats}`
+مع الأسماء والأنماط بنمط CLDR لذلك التقويم. ويجب تحميل كلا السجلين
+قبل إمكانية اختيار التقويم. وتُعد واجهة المزود هذه امتداداً خاصاً بـ FormatJS.
+
+كما تصدّر وحدات الحسابات سجل التسجيل الخاص بها للاستخدام كمكتبة مساعدة (ponyfill):
+
+```js
+import {DateTimeFormat} from '@formatjs/intl-datetimeformat'
+import hebrew from '@formatjs/intl-datetimeformat-calendar-hebrew'
+
+DateTimeFormat.__addCalendarData(hebrew)
+// Register base locale data with __addLocaleData and calendar-specific
+// locale records with __addCalendarLocaleData when using the ponyfill directly.
+```
+
+### الاستيراد الديناميكي واكتشاف القدرات
+
+```tsx
+async function polyfill(locale: string) {
+  const unsupportedLocale = shouldPolyfill(locale)
+  // This locale is supported
+  if (!unsupportedLocale) {
+    return
+  }
+  // Load the polyfill 1st BEFORE loading data
+  await import('@formatjs/intl-datetimeformat/polyfill-force.js')
+
+  // Parallelize CLDR data loading
+  const dataPolyfills = [
+    import('@formatjs/intl-datetimeformat/add-all-tz.js'),
+    import(`@formatjs/intl-datetimeformat/locale-data/${unsupportedLocale}.js`),
+  ]
+  await Promise.all(dataPolyfills)
+}
+```
+
+### إضافة قاعدة بيانات المناطق الزمنية IANA
+
+تستخدم بيانات المناطق الزمنية إصدار IANA tzdb 2026f. وتبقى كوبا على UTC-04 حتى 7 نوفمبر 2027. كما يصحّح هذا الإصدار تحولات البرازيل لعامي 1965 و1966.
+
+نوفر حزمتين معالجتين مسبقاً من مناطق IANA الزمنية:
+
+#### Full: تحتوي على جميع المناطق الزمنية من قاعدة بيانات IANA
+
+```tsx
+import '@formatjs/intl-datetimeformat/polyfill.js'
+import '@formatjs/intl-datetimeformat/add-all-tz.js'
+```
+
+#### Golden: تحتوي على مجموعة شائعة من المناطق الزمنية من قاعدة بيانات IANA
+
+```tsx
+import '@formatjs/intl-datetimeformat/polyfill.js'
+import '@formatjs/intl-datetimeformat/add-golden-tz.js'
+```
+
+استخدم حقول التاريخ مع `timeZoneName` للحصول على تسمية مثل `Jan 15, 2026, EST`.
+وتتطلب المناطق المسمّاة الصريحة ذات التحولات حزمة البيانات المطابقة. ويُطلق الاسم
+أو الاسم المستعار غير المتوفر خطأ `RangeError`.
+
+### المناطق الزمنية بإزاحة UTC
+
+يقبل خيار `timeZone` أسماء IANA وإزاحات UTC بدقة الدقائق. [ECMA-402 §11.1.2](https://tc39.es/ecma402/#sec-createdatetimeformat)
+
+#### الصيغ المدعومة
+
+تُدعم صيغ إزاحة UTC التالية:
+
+- `±HH:MM` - مثل `"+01:00"` و`"-05:00"` (الصيغة الموصى بها)
+- `±HHMM` - مثل `"+0100"` و`"-0500"`
+- `±HH` - مثل `"+01"` و`"-05"`
+
+توحّد `resolvedOptions().timeZone` الإزاحات إلى الصيغة `±HH:MM`. وتُطلق الإزاحات التي تحتوي على ثوانٍ خطأ `RangeError`.
+
+#### مثال الاستخدام
+
+```tsx
+import '@formatjs/intl-datetimeformat/polyfill.js'
+import '@formatjs/intl-datetimeformat/locale-data/en.js'
+
+// Using UTC offset timezone
+const formatter = new Intl.DateTimeFormat('en-GB', {
+  timeZone: '+01:00',
+  year: 'numeric',
+  month: 'numeric',
+  day: 'numeric',
+  hour: 'numeric',
+  minute: 'numeric',
+})
+
+console.log(formatter.format(new Date('2024-01-01T00:00:00Z')))
+// Output: "01/01/2024, 01:00"
+
+// Works with @date-fns/tz and other libraries
+const dtf = new Intl.DateTimeFormat('en-GB', {
+  timeZone: '+01:00',
+  hour: 'numeric',
+  timeZoneName: 'longOffset',
+})
+```
+
+#### التوافق
+
+- تعمل إزاحات UTC ومناطق IANA `Etc/GMT±N` دون الحاجة إلى تحميل بيانات المناطق الزمنية.
+- متوافقة مع مكتبات مثل `@date-fns/tz` في بيئات React Native/Hermes
+- تتبع السلوك نفسه للتطبيقات الأصلية في Chrome وNode.js 22+
+
+### المنطقة الزمنية الافتراضية
+
+تفضّل المكتبة التكميلية الاسم الأساسي للمنطقة الزمنية لـ Intl في المضيف. وإذا كانت الحزمة
+لا تحتوي إلا على الاسم المستعار للمضيف، فستستخدم ذلك الاسم المستعار. وإذا لم يتوفر أي منهما، فستستخدم
+`UTC`.
+
+مرّر `timeZone` لاختيار منطقة لكل منسّق، أو استدعِ
+`__setDefaultTimeZone` لتعيين تجاوز. وإذا أسقطت حزمة بديلة منطقة
+التجاوز، فستستخدم المنسّقات الجديدة منطقة المضيف أو UTC حتى تصبح المنطقة
+متاحة مجدداً.
+
+بما أن `__setDefaultTimeZone` ليست جزءاً من المواصفة، ينبغي التأكد من وجودها قبل استدعائها وبعد تحميل بيانات المناطق الزمنية، على سبيل المثال:
+
+```tsx
+import '@formatjs/intl-datetimeformat/polyfill.js'
+import '@formatjs/intl-datetimeformat/add-all-tz.js'
+
+if ('__setDefaultTimeZone' in Intl.DateTimeFormat) {
+  Intl.DateTimeFormat.__setDefaultTimeZone('America/Los_Angeles')
+}
+```
+
+## الاختبارات
+
+يشغّل هدف Bazel `:test262` المجموعة الأصلية مقابل خط أساس مراجَع للأخطاء. ولا يعني نجاح فحص خط الأساس اجتياز كل اختبار. راجع [تقرير المطابقة](https://github.com/formatjs/formatjs/blob/main/knowledge-base/014-test262-conformance.md)؛ وشغّل `bazel test //packages/intl-datetimeformat:test262-strict` لاشتراط عدم وجود أي إخفاقات.
+
+## المناطق الزمنية بالإزاحة
+
+يقبل خيار `timeZone` إزاحات بصيغ `±HH` و`±HHMM` و`±HH:MM`.
+وتُطلق الإزاحات التي تحتوي على ثوانٍ أو أجزاء كسرية خطأ `RangeError`، بما في ذلك
+مكوّن ثوانٍ صفري صريح.
+
+يحافظ تحميل بيانات اللغة المحلية `und` على بيانات الإنجليزية الحالية. وتبقى الأنماط الجذرية
+منفصلة عن الأنماط الخاصة باللغات، بغض النظر عن ترتيب التسجيل.
+
+## الطوابع الزمنية الكسرية
+
+يقتطع التنسيق الطوابع الزمنية الكسرية بالمللي ثانية باتجاه الصفر قبل
+تحويل التقويم. فعلى سبيل المثال، تُنسّق `-0.9` كبداية عصر Unix، بما يطابق `0`.
+وتنطبق القاعدة نفسها على كلا طرفي النطاق. وتستخدم المعاملات الرقمية تحويل
+`ToNumber` القياسي مرة واحدة؛ وتُطلق قيم BigInt وSymbol خطأ `TypeError`. ويؤدي حذف
+التاريخ في `format()` أو `formatToParts()` إلى استخدام الوقت الحالي.
+
+يحافظ تنسيق Temporal Instant على تقريب النانوثانية للأدنى حتى عند استبدال
+`Number` أو `Number.isSafeInteger` العامين بعد التهيئة.
+
+## الدوال المدمجة
+
+لا يمكن بناء دوال DateTimeFormat باستخدام `new` وليست لها خاصية
+`prototype` خاصة بها. وتساوي خاصية `length` للباني القيمة `0`؛ بينما تساوي `supportedLocalesOf.length`
+القيمة `1`، بما يطابق عدد المعاملات المطلوبة لكل منهما.
+
+تُطلق التواريخ الواقعة خارج حدود TimeClip الدقيقة البالغة ±8,640,000,000,000,000 مللي ثانية
+خطأ `RangeError`، بما في ذلك القيم التي تتجاوز أياً من الطرفين بمللي ثانية واحدة.
+وتستخدم حسابات السنوات الحساب الميلادي حتى تُنسّق الأطراف الصالحة أيضاً
+عندما تتجاوز إزاحات منطقتها الزمنية المحلية نطاق Date الأصلي.
+
+تتطلب دوال DateTimeFormat مستقبلاً مهيأً قبل تحويل معاملات التاريخ.
+ولا يؤدي وراثة نموذجها الأولي إلى إنشاء نسخة DateTimeFormat.
+
+تتبع الخيارات المحلولة ترتيب خصائص المواصفة: إذ تأتي `hour12` بعد
+`hourCycle`، وتأتي خصائص النمط بعد خصائص المكوّنات.
+
+تُنسّق السنة الفلكية الميلادية الصفر كسنة 1 قبل الميلاد. وتبدأ السنة 1 الحقبة الميلادية (AD).
+
+تُوحد إزاحات UTC الصفرية إلى `+00:00`. وتتجاهل مطابقة المناطق الزمنية المسمّاة حالة أحرف
+ASCII فقط؛ بينما تُرفض الحروف المتشابهة غير المنتمية إلى ASCII.
+
+اتّباعاً لسلوك مناطق Temporal الزمنية في المرحلة 4، تحافظ `resolvedOptions().timeZone`
+على المعرّفات المسمّاة بحالة أحرف IANA: فتصبح `asia/calcutta`
+`Asia/Calcutta`، وتبقى `Etc/GMT` كما هي `Etc/GMT`. ويستخدم التنسيق بيانات التحول
+والأسماء الموطّنة للمنطقة المرتبطة. كما تحافظ `__setDefaultTimeZone` على الأسماء أيضاً.
+وتقبل `shouldPolyfill()` تقييس الأسماء المستعارة الأصلي، بما في ذلك تحويل `Etc/UTC`
+إلى `UTC`. وتتحقق من الإزاحات الرقمية ودوال اللغة المحلية والنطاق والأجزاء القابلة للاستدعاء.
+كما يؤدي فشل فحص القدرات بإطلاق خطأ إلى اختيار المكتبة التكميلية أيضاً.
+ولا يضمن هذا الكاشف مطابقة تكامل Temporal، بما في ذلك
+مدخلات Temporal والحفاظ على المعرّفات.
+
+تُقرأ خيارات الباني مرة واحدة بترتيب المواصفة. وتُطبّق حقول التاريخ الافتراضية
+على السجلات الداخلية دون الكتابة إلى خيارات المستدعي.
+
+تستخدم حزم اللغات المحلية القديمة التي تفتقر إلى رابط «عند الوقت» (at time) رابط
+التاريخ/الوقت القياسي الخاص بها.
+
+تدعم كل لغة محلية دورات الساعات الصريحة `h11` و`h12` و`h23` و`h24` عبر
+الخيارات وامتدادات Unicode. وتظل تفضيلات اللغة المحلية تختار القيمة الافتراضية.
+
+يختار خيار `hour12` تفضيل نظام 12 ساعة أو 24 ساعة المنفصل للغة المحلية.
+فعلى سبيل المثال، تستخدم الإنجليزية `h12` أو `h23`؛ بينما تستخدم اليابانية `h11` أو `h23`.
+
+تعيد DateTimeFormat استخدام حقول الأنماط المحلّلة أثناء تسجيل اللغة المحلية، مما يحافظ على
+الخصائص الساكنة القديمة لـ RegExp أثناء مطابقة التنسيق في الباني.
+
+لا تؤثر تفضيلات دورة الساعات في المطابقة إلا عند طلب الساعة.
+وتحتفظ التنسيقات التي تقتصر على الدقائق/الثواني بحقولها المطلوبة.
+
+يقارن تنسيق النطاقات الطرفين وفق الدقة المعروضة ويُبقي أنماط البديل الاحتياطي
+المشتركة للغة المحلية دون تغيير عبر نسخ المنسّق.
+
+يستخدم خيار `dayPeriod` فترات اليوم الموطّنة في CLDR، بما في ذلك الظهيرة
+والفترات المتغيرة مثل «في المساء». وتتبع الأسماء العرض المطلوب.
+
+يتبع التباعد لـ AM/PM أنماط CLDR الافتراضية للغة المحلية، بما في ذلك المسافات
+الضيقة غير القابلة للكسر حيثما تكون محددة.
+
+تسجّل بيانات اللغات المحلية متغيرات المحتوى الافتراضي في CLDR، مثل `en-US` للإنجليزية.
+ويحافظ تحميل البيانات الإقليمية على بيانات اللغة المحمّلة صراحةً.
+
+تسم `formatRangeToParts` كل جزء بـ `startRange` أو `endRange` أو `shared`.
+وعندما لا يتوفر نمط فاصل زمني، يحتفظ كل طرف بنصوصه الحرفية
+ويكون الفاصل مشتركاً.
+
+ينسّق الخيار الصريح `hourCycle: "h24"` منتصف الليل كـ `24` لكل من التواريخ المفردة
+والنطاقات. استخدم `h23` لمنتصف الليل `00`؛ ويختار `hour12: false` القيمة `h23`.
+
+يتجاهل تنسيق النطاقات حدود AM/PM المخفية وحدود فترات اليوم المرنة.
+فلم تعد التغييرات المخفية بين المساء والليل تجبر نطاقات 24 ساعة في اليوم نفسه على تكرار
+التاريخ.
+
+تتبع أعراض حقول النطاق نمط الفاصل الزمني المختار للغة المحلية. فعلى سبيل المثال،
+قد تستخدم فواصل 12 ساعة ساعات غير مكمّلة بصفر بينما تحتفظ `format()` و`resolvedOptions()`
+بالقيمة `hour: '2-digit'`. وتشارك أنماط التاريخ/الوقت المجمّعة التاريخ في فواصل الوقت
+ضمن اليوم نفسه عندما توفر بيانات اللغة المحلية نمطاً مطابقاً.
+
+## اختبارات الأداء
+
+شغّل `bazel run //packages/intl-datetimeformat:benchmark` من المستودع.
+يستخدم اختبار الأداء مدخلات UTC ثابتة وعينات تحكم أصلية لكل من `format`
+و`formatRange` و`formatRangeToParts`، بما في ذلك نطاقات اليوم نفسه والنطاقات الممتدة عبر تواريخ
+والنطاقات المطوية. وتجمع كل مهمة مُوقّتة 16 استدعاءً؛ ويُستبعد الإنشاء وتسجيل بيانات
+اللغات المحلية.
+
+## الأداء المقاس
+
+### TypeScript وJavaScript الأصلية
+
+قيس في 2026-10-31 على جهاز Apple M4 Max بنظام macOS arm64 وNode 24.14.0 / ICU 78.2؛ المصدر `56d15e997`. الوسيط لسبع جولات بعد الإحماء.
+
+| العملية                     | TS عملية/ث | TS مع جميع المساعدات عملية/ث | JS الأصلية عملية/ث |
+| --------------------------- | ---------: | ---------------------------: | -----------------: |
+| format date                 |    849,803 |                      772,347 |          2,578,151 |
+| formatToParts               |    822,550 |                      727,054 |            996,306 |
+| formatRange                 |    306,935 |                      286,979 |             90,907 |
+| formatRangeToParts          |    296,790 |                      286,306 |             81,258 |
+| format date time            |    600,028 |                      507,938 |          1,761,259 |
+| format fractional seconds   |    673,757 |                      586,938 |          1,965,520 |
+| format zone name            |    448,480 |                      394,450 |            990,488 |
+| construct + resolvedOptions |      2,837 |                        3,085 |             43,700 |
+
+تستخدم TS مساعدات Intl من المضيف؛ بينما تثبّت TS مع جميع المساعدات كافة واجهات برمجة FormatJS Intl.
+يُستبعد تحميل الوحدات وتسجيل البيانات. وتشمل صفوف الإنشاء
+`resolvedOptions()`. هذه اختبارات أداء دقيقة على سطح المكتب؛ وقد تختلف بيانات اللغات المحلية
+الأصلية. تشير العلامة † إلى الصفوف ذات التباين العالي (نسبة الأعلى/الأدنى للجولة > 1.5). راجع [أحمال العمل والأوامر والنتائج الخام](https://github.com/formatjs/formatjs/tree/main/benchmarks/polyfills).
+
+### نواة Rust
+
+| عملية نواة Rust             | ميكروثانية/استدعاء | نواة Rust عملية/ث |
+| --------------------------- | -----------------: | ----------------: |
+| format date                 |              1.151 |           868,526 |
+| formatToParts               |              1.153 |           867,064 |
+| formatRange                 |              3.349 |           298,607 |
+| formatRangeToParts          |              3.245 |           308,131 |
+| format date time            |              2.283 |           438,087 |
+| format fractional seconds   |              1.978 |           505,553 |
+| format zone name            |              2.599 |           384,765 |
+| construct + resolvedOptions |             44.814 |            22,314 |
+
+الجهاز ومراجعة المصدر نفسهما، مع بناء Rust محسّن، وسبع جولات بعد الإحماء.
+تستبعد توقيتات نواة Rust تكلفة Hermes/JSI وحدود JS؛ والمدخلات عبارة عن سلاسل
+Rust/UTF-16 مُعدّة مسبقاً. وتمنع اختلافات البيانات وحدود واجهات البرمجة تقديم ادعاءات تسريع مباشرة
+مقابل TS/JS الأصلية. تشير العلامة † إلى نسبة أعلى/أدنى للجولة > 1.5.
+[تفاصيل أحمال العمل والنتائج الخام](https://github.com/formatjs/formatjs/tree/main/benchmarks/polyfills#rust-core-suite).

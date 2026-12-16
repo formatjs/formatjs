@@ -1,0 +1,229 @@
+يساعدك هذا الدليل على الانتقال من [i18next](https://www.i18next.com/) و[react-i18next](https://react.i18next.com/) إلى FormatJS و`react-intl`. تحلّ كلتا المكتبتين المشكلة نفسها ولكنهما تستخدمان صيغاً وواجهات برمجة وأعراف ملفات مختلفة.
+
+## مقابلة المفاهيم
+
+| i18next                                           | FormatJS                                               | ملاحظات                              |
+| ------------------------------------------------- | ------------------------------------------------------ | ------------------------------------ |
+| `i18next.init()`                                  | `<IntlProvider>`                                       | تستخدم FormatJS سياق React           |
+| `t('key')`                                        | `intl.formatMessage({id: 'key'})`                      | واجهة برمجة أمرية                    |
+| `<Trans>`                                         | `<FormattedMessage>`                                   | مكوّن تصريحي                          |
+| `useTranslation()`                                | `useIntl()`                                            | خطاف React                           |
+| `i18next-http-backend`                            | `import()` الديناميكي                                  | لا حاجة لإضافة                       |
+| `i18next-browser-languagedetector`                | `@formatjs/intl-localematcher` + `navigator.languages` | أو استخدم البرمجية الوسيطة (Next.js) |
+| ملفات مساحات الأسماء (`common.json`، `home.json`) | ملف واحد لكل لغة محلية (`en.json`)                     | يمكن التقسيم يدوياً                   |
+| `interpolation.escapeValue`                       | حماية مدمجة ضد XSS                                     | تقوم FormatJS بالتهريب افتراضياً      |
+| الإضافات / الخلفيات                               | إضافات أدوات التجميع                                   | SWC، Babel، Vite، محوّل TS            |
+
+## الفروقات في الصيغة
+
+### الاستبدال النصي (Interpolation)
+
+```
+# i18next
+Hello, {{name}}!
+
+# FormatJS (ICU MessageFormat)
+Hello, {name}!
+```
+
+تستخدم ICU MessageFormat أقواساً معقوفة مفردة. ولا يلزم إعداد خاص للتهريب.
+
+### صيغ الجمع
+
+```
+# i18next (separate keys)
+"item": "{{count}} item"
+"item_plural": "{{count}} items"
+"item_zero": "No items"        # optional
+
+# FormatJS (ICU MessageFormat — single key)
+"item": "{count, plural, zero {No items} one {# item} other {# items}}"
+```
+
+تحفظ صيغة الجمع في ICU جميع الصيغ في سلسلة نصية واحدة، مما يسهل على المترجمين رؤية السياق الكامل. ويُستبدل الرمز `#` بالرقم المنسّق.
+
+### الأعداد الترتيبية
+
+```
+# i18next (suffix keys)
+"rank_ordinal_one": "{{count}}st"
+"rank_ordinal_two": "{{count}}nd"
+"rank_ordinal_few": "{{count}}rd"
+"rank_ordinal_other": "{{count}}th"
+
+# FormatJS (ICU MessageFormat)
+"rank": "{count, selectordinal, one {#st} two {#nd} few {#rd} other {#th}}"
+```
+
+### الاختيار (الجنس / التعداد)
+
+```
+# i18next (context)
+"greeting_male": "He left"
+"greeting_female": "She left"
+
+# FormatJS (ICU MessageFormat)
+"greeting": "{gender, select, male {He left} female {She left} other {They left}}"
+```
+
+### النص المنسّق / HTML
+
+```tsx
+// i18next — uses <Trans> with indexed or named components
+<Trans i18nKey="welcome" components={{bold: <strong />, link: <a href="/terms" />}}>
+  Welcome! Read our <bold>terms</bold> and <link>conditions</link>.
+</Trans>
+
+// FormatJS — uses XML-like tags in the ICU message
+<FormattedMessage
+  defaultMessage="Welcome! Read our <bold>terms</bold> and <link>conditions</link>."
+  values={{
+    bold: chunks => <strong>{chunks}</strong>,
+    link: chunks => <a href="/terms">{chunks}</a>,
+  }}
+/>
+```
+
+## صيغة ملف الترجمة
+
+### i18next (JSON متداخل)
+
+```json
+{
+  "home": {
+    "title": "Welcome",
+    "description": "The best app"
+  },
+  "nav": {
+    "about": "About us"
+  }
+}
+```
+
+### FormatJS (JSON مسطح)
+
+```json
+{
+  "home.title": "Welcome",
+  "home.description": "The best app",
+  "nav.about": "About us"
+}
+```
+
+تستخدم FormatJS أزواج مفتاح-قيمة مسطحة افتراضياً. إذا كنت تفضل ذلك، يمكنك استخدام خيار `--format` في [`@formatjs/cli`](/docs/tooling/cli) للعمل مع البنى المتداخلة أثناء الاستخراج والتصريف، ولكن بيئة التشغيل تتوقع دائماً خريطة مسطحة.
+
+## الانتقال خطوة بخطوة
+
+### 1. تثبيت FormatJS
+
+<Tabs
+groupId="npm"
+defaultValue="npm"
+values={[
+{label: 'npm', value: 'npm'},
+{label: 'yarn', value: 'yarn'},
+{label: 'pnpm', value: 'pnpm'},
+]}>
+<TabItem value="npm">
+
+```sh
+npm i react-intl
+npm i -D @formatjs/cli
+```
+
+</TabItem>
+<TabItem value="yarn">
+
+```sh
+yarn add react-intl
+yarn add -D @formatjs/cli
+```
+
+</TabItem>
+<TabItem value="pnpm">
+
+```sh
+pnpm add react-intl
+pnpm add -D @formatjs/cli
+```
+
+</TabItem>
+</Tabs>
+
+### 2. تحويل ملفات الترجمة
+
+حوّل ملفات JSON الخاصة بـ i18next إلى صيغة FormatJS. التغييرات الرئيسية:
+
+- تسطيح المفاتيح المتداخلة بفواصل نقطية (مثل `home.title` إلى `"home.title"`)
+- تحويل `{{variable}}` إلى `{variable}`
+- دمج مفاتيح لواحق الجمع (`_one`، `_other`، `_zero`) في صيغة جمع ICU
+- دمج مفاتيح لواحق السياق (`_male`، `_female`) في صيغة اختيار ICU
+
+### 3. استبدال المزوّد (Provider)
+
+```diff
+- import {I18nextProvider} from 'react-i18next'
+- import i18n from './i18n'
++ import {IntlProvider} from 'react-intl'
++ import messages from './messages/en.json'
+
+  function App() {
+    return (
+-     <I18nextProvider i18n={i18n}>
++     <IntlProvider locale="en" messages={messages}>
+        <MyApp />
+-     </I18nextProvider>
++     </IntlProvider>
+    )
+  }
+```
+
+### 4. استبدال الخطافات والمكوّنات
+
+```diff
+- import {useTranslation} from 'react-i18next'
++ import {useIntl, FormattedMessage} from 'react-intl'
+
+  function MyComponent() {
+-   const {t} = useTranslation()
++   const intl = useIntl()
+
+    return (
+      <div>
+-       <h1>{t('home.title')}</h1>
++       <h1>{intl.formatMessage({id: 'home.title'})}</h1>
+-       <Trans i18nKey="home.welcome" components={{bold: <strong />}}>
+-         Welcome <bold>friend</bold>
+-       </Trans>
++       <FormattedMessage
++         id="home.welcome"
++         defaultMessage="Welcome <bold>friend</bold>"
++         values={{bold: chunks => <strong>{chunks}</strong>}}
++       />
+      </div>
+    )
+  }
+```
+
+### 5. إعداد استخراج الرسائل
+
+استبدل أي أداة مسح لـ i18next بالأمر [`@formatjs/cli extract`](/docs/tooling/cli):
+
+```sh
+formatjs extract 'src/**/*.{ts,tsx}' --out-file messages/en.json --id-interpolation-pattern '[sha512:contenthash:base64:6]'
+```
+
+### 6. الانتقال التدريجي
+
+يمكنك تشغيل كلتا المكتبتين جنباً إلى جنب أثناء الانتقال:
+
+1. أبقِ `i18next` و`react-intl` مثبّتتين معاً.
+2. انقل صفحة أو مكوّناً واحداً في كل مرة.
+3. يمكن لكلا المزوّدين التعايش في شجرة المكوّنات.
+4. بمجرد نقل جميع المكوّنات، أزل `i18next` و`react-i18next` وأي إضافات مرتبطة بهما.
+
+<Admonition type="info" title="إضافة أداة التجميع">
+  قم بإعداد [إضافة أداة التجميع](/docs/guides/bundler-plugins) في وقت مبكر من
+  الانتقال للحصول على حقن المعرّفات التلقائي والتصريف المسبق لشجرة AST منذ
+  البداية.
+</Admonition>

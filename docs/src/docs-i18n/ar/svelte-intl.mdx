@@ -1,0 +1,247 @@
+توفر هذه المكتبة روابط FormatJS الخاصة بالتدويل لإطار Svelte 5.
+
+## التثبيت
+
+<Tabs
+groupId="npm"
+defaultValue="npm"
+values={[
+{label: 'npm', value: 'npm'},
+{label: 'yarn', value: 'yarn'},
+{label: 'pnpm', value: 'pnpm'},
+]}>
+<TabItem value="npm">
+
+```sh
+npm i -S @formatjs/svelte-intl
+```
+
+</TabItem>
+<TabItem value="yarn">
+
+```sh
+yarn add @formatjs/svelte-intl
+```
+
+</TabItem>
+<TabItem value="pnpm">
+
+```sh
+pnpm add @formatjs/svelte-intl
+```
+
+</TabItem>
+</Tabs>
+
+## الاستخدام
+
+أنشئ نسخة intl ووفّرها لشجرة المكوّنات باستخدام [واجهة Context البرمجية](https://svelte.dev/docs/svelte/context) في Svelte.
+
+### إعداد المزوّد (Provider)
+
+في المكوّن الجذري (مثل `App.svelte`):
+
+```svelte
+<script>
+  import {createIntl, provideIntl} from '@formatjs/svelte-intl'
+
+  const intl = createIntl({
+    locale: 'en',
+    defaultLocale: 'en',
+    messages: {
+      greeting: 'Hello, {name}!',
+    },
+  })
+
+  provideIntl(intl)
+</script>
+
+<slot />
+```
+
+### استهلاك intl
+
+في أي مكوّن متفرّع، استخدم `useIntl()` للوصول إلى الكائن intl:
+
+```svelte
+<script>
+  import {useIntl} from '@formatjs/svelte-intl'
+
+  const intl = useIntl()
+</script>
+
+<p>
+  {intl.formatMessage({id: 'greeting'}, {name: 'World'})}
+</p>
+<p>
+  {intl.formatNumber(1000, {style: 'currency', currency: 'USD'})}
+</p>
+<p>
+  {intl.formatDate(new Date(), {dateStyle: 'full'})}
+</p>
+```
+
+راجع [@formatjs/intl](/docs/intl#intlshape) للاطلاع على القائمة الكاملة لدوال `IntlShape`.
+
+### الاستخدام المستقل (من دون سياق)
+
+يمكنك أيضًا استخدام `createIntl` مباشرةً دون سياق Svelte، وهو أمر مفيد لملفات الأدوات المساعدة أو الشيفرة العاملة من جهة الخادم:
+
+```ts
+import {createIntl, createIntlCache} from '@formatjs/svelte-intl'
+
+const cache = createIntlCache()
+const intl = createIntl(
+  {
+    locale: 'en',
+    defaultLocale: 'en',
+    messages: {greeting: 'Hello, {name}!'},
+  },
+  cache
+)
+
+intl.formatMessage({id: 'greeting'}, {name: 'World'})
+```
+
+## تنسيق النص المنسّق / HTML
+
+على عكس `react-intl` التي تستخدم عناصر React للنص المنسّق، لا يملك Svelte نوعًا مشابهًا لـ VNode. لذا يوجد نهجان:
+
+### استخدام `{@html}` (بسيط)
+
+استخدم `{@html}` لعرض HTML الذي تُعيده `formatMessage`:
+
+```svelte
+<script>
+  import {useIntl} from '@formatjs/svelte-intl'
+
+  const intl = useIntl()
+  // Message: "Welcome, <b>{name}</b>!"
+</script>
+
+<p>
+  {@html intl.formatMessage(
+    {id: 'welcome', defaultMessage: 'Welcome, <b>{name}</b>!'},
+    {name: userName}
+  )}
+</p>
+```
+
+<Admonition type="caution">
+  يعرض `{@html}` شيفرة HTML دون تهريب (unescaped). تأكد من أن القيم المُستوفاة موثوقة أو
+  مُعقَّمة لتجنّب ثغرات XSS.
+</Admonition>
+
+### استخدام دوال الاستدعاء للنص المنسّق (آمن)
+
+للحصول على نص منسّق آمن من XSS، استخدم دوال الاستدعاء الخاصة بالوسوم في `formatMessage` لتقسيم الرسالة إلى أجزاء، ثم اعرض كل جزء باستخدام ترميز Svelte:
+
+```svelte
+<script>
+  import {useIntl} from '@formatjs/svelte-intl'
+
+  const intl = useIntl()
+  // Message: "Read the <link>docs</link> for more info."
+
+  const parts = intl.formatMessage(
+    {
+      id: 'info',
+      defaultMessage: 'Read the <link>docs</link> for more info.',
+    },
+    {
+      link: (chunks) => `<a href="/docs">${chunks}</a>`,
+    }
+  )
+</script>
+
+<p>{@html parts}</p>
+```
+
+بما أن `T = string` في `@formatjs/svelte-intl`، فإن دوال الاستدعاء الخاصة بوسوم النص المنسّق تستقبل سلاسل نصية وتُعيد سلاسل نصية. وستظل بحاجة إلى `{@html}` لعرض النتيجة، لكن بنية الرسالة تبقى محفوظة للمترجمين.
+
+## التصريح عن الرسائل
+
+استخدم `defineMessages` و`defineMessage` لأغراض التحليل الثابت والاستخراج:
+
+```svelte
+<script>
+  import {defineMessages, useIntl} from '@formatjs/svelte-intl'
+
+  const messages = defineMessages({
+    greeting: {
+      id: 'app.greeting',
+      defaultMessage: 'Hello, {name}!',
+      description: 'Greeting shown on homepage',
+    },
+    farewell: {
+      id: 'app.farewell',
+      defaultMessage: 'Goodbye!',
+    },
+  })
+
+  const intl = useIntl()
+</script>
+
+<h1>{intl.formatMessage(messages.greeting, {name: 'World'})}</h1>
+<p>{intl.formatMessage(messages.farewell)}</p>
+```
+
+## مرجع واجهة البرمجة
+
+| التصدير           | الوصف                                                                   |
+| ----------------- | ----------------------------------------------------------------------- |
+| `provideIntl`     | يضبط سياق intl عبر `setContext` في Svelte. استدعِه في مكوّن أب.           |
+| `useIntl`         | يجلب سياق intl عبر `getContext` في Svelte. استدعِه في مكوّن متفرّع.        |
+| `intlKey`         | قيمة Symbol المستخدمة مفتاحًا للسياق.                                    |
+| `createIntl`      | ينشئ نسخة من `IntlShape`. مُعاد تصديره من `@formatjs/intl`.              |
+| `createIntlCache` | ينشئ ذاكرة تخزين مؤقت لـ `createIntl`. مُعاد تصديره من `@formatjs/intl`. |
+| `defineMessages`  | دالة هوية (identity) لأدوات استخراج الرسائل.                            |
+| `defineMessage`   | دالة هوية لاستخراج رسالة واحدة.                                         |
+
+يُعاد أيضًا تصدير جميع الأنواع وأصناف الأخطاء من `@formatjs/intl`.
+
+## الأدوات
+
+تدعم سلسلة أدوات `formatjs` ملفات `.svelte`:
+
+- [eslint-plugin-formatjs](/docs/tooling/linter): تعمل مع ملفات `.svelte` عبر `eslint-plugin-svelte`.
+- [@formatjs/cli](/docs/tooling/cli): تدعم استخراج الرسائل من ملفات SFC بامتداد `.svelte` (من كتل `<script>` ومن تعابير القوالب على حدٍّ سواء).
+- [babel-plugin-formatjs](/docs/tooling/babel-plugin): تصرّف الرسائل أثناء التجميع لـ `babel`.
+- [@formatjs/ts-transformer](/docs/tooling/ts-transformer): تصرّف الرسائل أثناء التجميع لـ `TypeScript`.
+
+### استخراج الرسائل
+
+```sh
+formatjs extract "src/**/*.{ts,svelte}" --out-file lang.json
+```
+
+تستخرج CLI الرسائل من:
+
+- كتل `<script>` و`<script module>`
+- تعابير القوالب: `{intl.formatMessage(...)}`، وربط السمات، و`{#if}`، و`{#each}`، و`{@const}`، وغيرها.
+
+## الرسائل محدَّدة الأنواع والانتقال
+
+يتطلب الإصدار 2 استخدام TypeScript 5.4 أو أحدث. وتتشارك الدوال المساعدة للرسائل الآن
+عقود `@formatjs/intl`. والواصفات المُعادة وعناصر الفهرس للقراءة فقط؛
+لذا أنشئ واصفًا جديدًا بدلًا من تعديل واصف موجود.
+
+```ts
+import {defineMessage} from '@formatjs/svelte-intl'
+
+const message = defineMessage<{readonly count: number}>(
+  {id: 'items', defaultMessage: '{count, number} items'},
+  {typed: true}
+)
+// intl.formatMessage(message, {count: 3})
+```
+
+يُرفق `defineMessages<Contracts>(catalog, {typed: true})` عقد قيم منفصلًا
+بكل عنصر من عناصر الفهرس. وتُعيد الدوال المساعدة الكائنات الأصلية في وقت التشغيل.
+ويصرّح النوع العام عن العقد فقط؛ ولا يحلّل القيم الحرفية لرسائل ICU.
+
+بالنسبة إلى `formatMessage` و`$t`، يكون النوع العام الأول هو عقد القيم،
+والثاني هو نوع الناتج المنسّق. انقل أي نوع عام موجود للناتج إلى الموضع
+الثاني. ومن دون أنواع عامة، تحتفظ الواصفات محدَّدة الأنواع بفحوصها، بينما تبقى الواصفات
+العادية غير المسجَّلة متساهلة. يستخدم Vue ناتج VNode المُعدّ لديه؛
+أما Svelte فيستخدم السلاسل النصية.

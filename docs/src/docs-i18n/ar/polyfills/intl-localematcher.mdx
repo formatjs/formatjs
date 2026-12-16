@@ -1,0 +1,126 @@
+مكتبة مساعدة (ponyfill) متوافقة مع المواصفات لواجهة [Intl.LocaleMatcher](https://github.com/tc39/proposal-intl-localematcher). نظراً لأن هذا المقترح لا يزال في المرحلة الأولى (stage-1)، فإن هذه الحزمة عبارة عن مكتبة مساعدة (ponyfill) بدلاً من مكتبة تكميلية (polyfill).
+
+[![npm Version](https://img.shields.io/npm/v/@formatjs/intl-localematcher.svg?style=flat-square)](https://www.npmjs.org/package/@formatjs/intl-localematcher)
+![size](https://badgen.net/bundlephobia/minzip/@formatjs/intl-localematcher)
+
+## التثبيت
+
+<Tabs
+groupId="npm"
+defaultValue="npm"
+values={[
+{label: 'npm', value: 'npm'},
+{label: 'yarn', value: 'yarn'},
+{label: 'pnpm', value: 'pnpm'},
+]}>
+<TabItem value="npm">
+
+```sh
+npm i @formatjs/intl-localematcher
+```
+
+</TabItem>
+<TabItem value="yarn">
+
+```sh
+yarn add @formatjs/intl-localematcher
+```
+
+</TabItem>
+<TabItem value="pnpm">
+
+```sh
+pnpm add @formatjs/intl-localematcher
+```
+
+</TabItem>
+</Tabs>
+
+## المتطلبات
+
+- [`Intl.getCanonicalLocales`](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Intl/getCanonicalLocales) أو [المكتبة التكميلية](intl-getcanonicallocales)
+- [`Intl.Locale`](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Intl/Locale) أو [المكتبة التكميلية](intl-locale)
+
+## الاستخدام
+
+### بسيط
+
+```tsx
+match(['fr-XX', 'en'], ['fr', 'en'], 'en') // 'fr'
+
+match(['zh'], ['fr', 'en'], 'en') // 'en'
+```
+
+### تصفية اللغات المحلية المدعومة
+
+تُرجع الدالة `LookupSupportedLocales(availableLocales, requestedLocales)` الوسوم
+المطلوبة المدعومة بترتيبها الأصلي، مع الحفاظ على الوسوم الفرعية للمنطقة وامتدادات Unicode
+حتى عندما تعود المطابقة كبديل احتياطي إلى لغة محلية أصل.
+
+```tsx
+LookupSupportedLocales(['de'], ['de-AT-u-co-phonebk']) // ['de-AT-u-co-phonebk']
+```
+
+تأخذ الدالة `FilterLocales(availableLocales, requestedLocales, matcher)` وسوم
+لغات محلية قياسية وتقبل `'lookup'` أو `'best fit'`. وتُرجع الوسوم المطلوبة المطابقة
+بالترتيب. وتستخدم الدالة `supportedLocalesOf` في المنسّقات خوارزمية best fit افتراضياً.
+
+يستخدم تحليل اللغات المحلية سجلاً داخلياً معزولاً عن دوال تعيين مفاتيح الامتداد الموروثة
+على `Object.prototype`.
+
+لا تستخرج مطابقة اللغات المحلية سوى امتداد Unicode `u`. وتبقى الوسوم الفرعية للاستخدام الخاص
+سليمة، بما في ذلك النصوص التي تشبه `u-co-phonebk`؛ كما يُحتفظ بالامتدادات اللاحقة
+بشكل منفصل عن الكلمات المفتاحية لـ Unicode.
+
+### مطابقة أفضل ملاءمة (Best-fit)
+
+تتبع مطابقة best fit الإعدادات الافتراضية لـ ICU4C/J باستخدام مسافات اللغات المولّدة من CLDR.
+وهي تحترم أولوية اللغات المحلية المطلوبة، والبدائل الاحتياطية الاتجاهية للغات، والتجمعات
+الإقليمية، وفك التعادل عبر الوسوم الفرعية المحتملة. وتُرجع المطابقات غير المقبولة `defaultLocale`.
+وتظل مطابقة Lookup متاحة عبر الخيار `{algorithm: 'lookup'}`.
+
+```tsx
+match(['br'], ['de', 'fr'], 'de') // 'fr': Breton can fall back to French
+match(['fr'], ['de', 'br'], 'de') // 'de': reverse fallback is not allowed
+match(['en-GB', 'sv'], ['en', 'sv'], 'en') // 'en': earlier regional match wins
+```
+
+تُخزّن المطابقة القوائم المدعومة والطلبات المتكررة مؤقتاً. أعد استخدام المصفوفات المدعومة
+عند الإمكان؛ إذ يؤدي تغيير محتوى المصفوفة أو Set إلى إبطال ذاكرة التخزين المؤقت ذات الصلة.
+وتزوّد واجهة `Intl.Locale` الخاصة بالمضيف أو المكتبة التكميلية التقييس والوسوم الفرعية المحتملة.
+
+## الأداء المقاس
+
+### TypeScript وJavaScript الأصلية
+
+قيس في 2026-10-31 على جهاز Apple M4 Max بنظام macOS arm64 وNode 24.14.0 / ICU 78.2؛ المصدر `56d15e997`. الوسيط لسبع جولات بعد الإحماء.
+
+| العملية             | TS عملية/ث | TS مع جميع المساعدات عملية/ث | JS الأصلية عملية/ث |
+| ------------------- | ---------: | ---------------------------: | -----------------: |
+| best fit en         |   917,471† |                      62,277† |                  — |
+| best fit en-US      |    470,600 |                       72,354 |                  — |
+| best fit zh-TW      |    455,547 |                       71,873 |                  — |
+| best fit sr-Latn-BA |    391,251 |                       71,347 |                  — |
+| best fit en-XZ      |    456,567 |                       72,177 |                  — |
+| fresh array         |     38,101 |                       25,985 |                  — |
+
+تستخدم TS مساعدات Intl من المضيف؛ بينما تثبّت TS مع جميع المساعدات كافة واجهات برمجة FormatJS Intl.
+يُستبعد تحميل الوحدات وتسجيل البيانات. وتشمل صفوف الإنشاء
+`resolvedOptions()`. هذه اختبارات أداء دقيقة على سطح المكتب؛ وقد تختلف بيانات اللغات المحلية
+الأصلية. تشير العلامة † إلى الصفوف ذات التباين العالي (نسبة الأعلى/الأدنى للجولة > 1.5). راجع [أحمال العمل والأوامر والنتائج الخام](https://github.com/formatjs/formatjs/tree/main/benchmarks/polyfills).
+
+### نواة Rust
+
+| عملية نواة Rust     | ميكروثانية/استدعاء | نواة Rust عملية/ث |
+| ------------------- | -----------------: | ----------------: |
+| best fit en         |              0.213 |         4,701,052 |
+| best fit en-US      |              0.307 |         3,252,047 |
+| best fit zh-TW      |              0.302 |         3,313,115 |
+| best fit sr-Latn-BA |              0.289 |         3,461,826 |
+| best fit en-XZ      |              0.294 |         3,396,469 |
+
+الجهاز ومراجعة المصدر نفسهما، مع بناء Rust محسّن، وسبع جولات بعد الإحماء.
+تستبعد توقيتات نواة Rust تكلفة Hermes/JSI وحدود JS؛ والمدخلات عبارة عن سلاسل
+Rust/UTF-16 مُعدّة مسبقاً. وتمنع اختلافات البيانات وحدود واجهات البرمجة تقديم ادعاءات تسريع مباشرة
+مقابل TS/JS الأصلية. تشير العلامة † إلى نسبة أعلى/أدنى للجولة > 1.5.
+[تفاصيل أحمال العمل والنتائج الخام](https://github.com/formatjs/formatjs/tree/main/benchmarks/polyfills#rust-core-suite).

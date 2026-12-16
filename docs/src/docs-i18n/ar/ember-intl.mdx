@@ -1,0 +1,191 @@
+تساعدك `ember-intl` على تدويل تطبيقات Ember وإضافاتها (addons).
+
+## التثبيت
+
+توضّح هذه الصفحة الحد الأدنى من الإعداد لـ "تطبيقات v2" (تطبيقات Ember المبنية باستخدام Vite).
+
+<Tabs
+groupId="npm"
+defaultValue="npm"
+values={[
+{label: 'npm', value: 'npm'},
+{label: 'yarn', value: 'yarn'},
+{label: 'pnpm', value: 'pnpm'},
+]}>
+<TabItem value="npm">
+
+```sh
+npm i -S ember-intl @ember-intl/vite
+```
+
+</TabItem>
+<TabItem value="yarn">
+
+```sh
+yarn add ember-intl @ember-intl/vite
+```
+
+</TabItem>
+<TabItem value="pnpm">
+
+```sh
+pnpm add ember-intl @ember-intl/vite
+```
+
+</TabItem>
+</Tabs>
+
+لتعريف الترجمات، أنشئ ملف JSON أو YAML في المجلد `translations`.
+
+```json
+/* translations/en-us.json */
+{
+  "hello.message": "Hello, {name}!"
+}
+```
+
+بعد ذلك، مرّر `loadTranslations()` إلى قائمة إضافات Vite المستخدمة.
+
+```ts
+/* vite.config.mts */
+import {loadTranslations} from '@ember-intl/vite'
+import {defineConfig} from 'vite'
+
+export default defineConfig({
+  plugins: [
+    // ...
+    loadTranslations(),
+  ],
+})
+```
+
+عند بدء تشغيل التطبيق، تحمّل `@ember-intl/vite` ترجماتك تلقائيًا، لكنها لا تمرّرها إلى الخدمة `intl` (المصدر الموثوق للحقيقة). وتقع على عاتقك مسؤولية استيراد الترجمات التي تحتاج إليها، ثم استدعاء `addTranslations` لتمريرها إلى الخدمة `intl`.
+
+```ts
+/* app/routes/application.ts */
+import Route from '@ember/routing/route'
+import {type Registry as Services, service} from '@ember/service'
+import translationsForEnUs from 'virtual:ember-intl/translations/en-us'
+
+export default class ApplicationRoute extends Route {
+  @service declare intl: Services['intl']
+
+  beforeModel(): void {
+    this.setupIntl()
+  }
+
+  private setupIntl(): void {
+    this.intl.addTranslations('en-us', translationsForEnUs)
+    this.intl.setLocale(['en-us'])
+  }
+}
+```
+
+تُسمّى مسارات الملفات المسبوقة بـ `virtual:` "وحدات افتراضية" (virtual modules) في Vite، وهي غير موجودة فعليًا على القرص. إذا كنت تستخدم TypeScript: أضف المسار `@ember-intl/vite/virtual` إلى `compilerOptions.types` في `tsconfig.json` لكي تتمكن TypeScript من فهم الوحدات الافتراضية القادمة من `ember-intl`.
+
+```json
+/* tsconfig.json */
+{
+  "compilerOptions": {
+    "types": [
+      /* ... */
+      "@ember-intl/vite/virtual"
+    ]
+  }
+}
+```
+
+لمزيد من المعلومات، راجع [البدء السريع](https://ember-intl.github.io/ember-intl/docs/quickstart) و[التحميل الكسول للترجمات](https://ember-intl.github.io/ember-intl/docs/advanced/lazy-loading-translations).
+
+## الاستخدام
+
+### الخدمات
+
+توفر `ember-intl` خدمة مراعية للغة المحلية تُسمّى `intl`. وتتيح لك هذه الخدمة استخدام واجهة `ember-intl` البرمجية في أي صنف: المكوّنات، والمسارات (routes)، بل وحتى الأصناف _الأصلية_!
+
+```gts
+/* app/components/hello.gts */
+import {type Registry as Services, service} from '@ember/service'
+import Component from '@glimmer/component'
+
+interface HelloSignature {
+  Args: {
+    name: string
+  }
+}
+
+export default class Hello extends Component<HelloSignature> {
+  @service declare intl: Services['intl']
+
+  get message(): string {
+    const { name } = this.args
+
+    return this.intl.t('hello.message', { name })
+  }
+
+  <template>{{this.message}}</template>
+}
+```
+
+```gts
+/* app/templates/application.gts */
+import Hello from '#app/components/hello'
+
+<template>
+  <Hello @name="Zoey" />
+</template>
+```
+
+لمزيد من المعلومات، راجع [الخدمات](https://ember-intl.github.io/ember-intl/docs/services/introduction).
+
+### الدوال المساعدة
+
+توفر `ember-intl` عدة دوال مساعدة (helpers) مراعية للغة المحلية، لكي تتمكن من عرض الترجمات والأرقام والتواريخ وغيرها. وما هذه الدوال المساعدة إلا اختصار لاستدعاء إحدى دوال الخدمة `intl` داخل القالب.
+
+```gts
+/* app/components/hello.gts */
+import type {TOC} from '@ember/component/template-only'
+import {t} from 'ember-intl'
+
+interface HelloSignature {
+  Args: {
+    name: string
+  }
+}
+
+<template>
+  {{t "hello.message" name=@name}}
+</template> satisfies TOC<HelloSignature>
+```
+
+لمزيد من المعلومات، راجع [الدوال المساعدة](https://ember-intl.github.io/ember-intl/docs/helpers/introduction).
+
+### الدوال المساعدة للاختبار
+
+توفر `ember-intl` دوالًا مساعدة للاختبار لكي تتمكن من اختبار الشيفرة التي تعتمد على لغة محلية.
+
+```ts
+/* tests/integration/components/hello-test.gts */
+import Hello from '#app/components/hello'
+import {render} from '@ember/test-helpers'
+import {setupIntl} from 'ember-intl/test-support'
+import {setupRenderingTest} from 'ember-qunit'
+import {module, test} from 'qunit'
+
+module('Integration | Component | hello', function (hooks) {
+  setupRenderingTest(hooks)
+  setupIntl(hooks, 'en-us')
+
+  test('it renders', async function (assert) {
+    await render(
+      <template>
+        <Hello @name="Zoey" />
+      </template>
+    )
+
+    assert.dom().hasText('Hello, Zoey!')
+  })
+})
+```
+
+لمزيد من المعلومات، راجع [الدوال المساعدة للاختبار](https://ember-intl.github.io/ember-intl/docs/test-helpers/introduction).

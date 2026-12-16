@@ -1,0 +1,216 @@
+الآن بعد أن صرّحت عن رسائلك واستخرجتها وأرسلتها إلى مزوّد الترجمة، وأعاد إليك ملف JSON المترجَم بالصيغة نفسها، حان الوقت للحديث عن كيفية توزيع ملف JSON المترجَم واستهلاكه.
+
+## تصريف الرسائل
+
+لنأخذ المثال من [استخراج الرسائل](/docs/getting-started/message-extraction)، بافتراض أننا نعمل على النسخة الفرنسية وأن الملف يُسمّى `lang/fr.json`:
+
+```json
+{
+  "hak27d": {
+    "defaultMessage": "Panneau de configuration",
+    "description": "title of control panel section"
+  },
+  "haqsd": {
+    "defaultMessage": "Supprimer l'utilisateur {name}",
+    "description": "delete button"
+  },
+  "19hjs": {
+    "defaultMessage": "nouveau mot de passe",
+    "description": "placeholder text"
+  },
+  "explicit-id": {
+    "defaultMessage": "Confirmez le mot de passe",
+    "description": "placeholder text"
+  }
+}
+```
+
+يمكننا استخدام [@formatjs/cli](/docs/tooling/cli) لتصريف هذا الملف إلى ملف JSON قابل للاستهلاك من react-intl:
+
+أضف الأمر التالي إلى `scripts` في ملف `package.json`:
+
+```json
+{
+  "scripts": {
+    "compile": "formatjs compile"
+  }
+}
+```
+
+ونفّذه باستخدام `npm`:
+
+<Tabs
+groupId="npm"
+defaultValue="npm"
+values={[
+{label: 'npm', value: 'npm'},
+{label: 'yarn', value: 'yarn'},
+]}>
+<TabItem value="npm">
+
+```sh
+npm run compile -- lang/fr.json --ast --out-file compiled-lang/fr.json
+```
+
+</TabItem>
+<TabItem value="yarn">
+
+```sh
+yarn compile lang/fr.json --ast --out-file compiled-lang/fr.json
+```
+
+</TabItem>
+</Tabs>
+
+<Admonition type="info" title="تحليل الرسائل إلى شجرة AST">
+  نوصي بتصريف رسائلك إلى شجرة AST، لأن ذلك يتيح لنا تخطّي تحليلها في وقت التشغيل،
+  مما يجعل تطبيقك أعلى أداءً.
+</Admonition>
+
+## التكامل مع نظام إدارة الترجمة (TMS)
+
+إذا كان نظام إدارة الترجمة أو المزوّد لديك يستخدم صيغة JSON مختلفة، فاستخدم أحد أسماء المنسّقات المدمجة في `--format`، أو عالج الملف مسبقًا قبل تشغيل `@formatjs/cli`. أما تمرير ملف منسّق مخصّص إلى `compile --format <formatFile>` فقد أصبح مهجورًا (deprecated) ويطبع تحذيرًا. على سبيل المثال، يبدو مسار العمل المهجور القائم على ملف المنسّق على النحو التالي:
+
+إذا كان المزوّد لديك يقبل صيغة مثل
+
+```json
+{
+  "[id]": {
+    "string": "[message]",
+    "comment": "[description]"
+  }
+}
+```
+
+فيمكنك تشغيل
+
+<Tabs
+groupId="npm"
+defaultValue="npm"
+values={[
+{label: 'npm', value: 'npm'},
+{label: 'yarn', value: 'yarn'},
+]}>
+<TabItem value="npm">
+
+```sh
+npm run compile -- lang/fr.json --ast --out-file compiled-lang/fr.json --format formatter.js
+```
+
+</TabItem>
+<TabItem value="yarn">
+
+```sh
+yarn compile lang/fr.json --ast --out-file compiled-lang/fr.json --format formatter.js
+```
+
+</TabItem>
+</Tabs>
+
+حيث `formatter.js` هو:
+
+```js
+export function compile(msgs) {
+  const results = {}
+  for (const [id, msg] of Object.entries(msgs)) {
+    results[id] = msg.string
+  }
+  return results
+}
+```
+
+فضّل استخدام المنسّقات المدمجة لأنظمة إدارة الترجمة الشائعة كلما أمكن.
+
+## التوزيع
+
+مع أن لكل تطبيق مسار توزيع خاصًا به، فإن القاسم المشترك هو القدرة على ربط كل لغة محلية بملف ترجمتها. في هذا المثال سنفترض أن مسار العمل لديك يفهم `import` الديناميكي:
+
+<Tabs
+groupId="engine"
+defaultValue="react"
+values={[
+{label: 'Node', value: 'node'},
+{label: 'React', value: 'react'},
+{label: 'Vue3', value: 'vue'},
+]}>
+
+<TabItem value="node">
+
+```tsx
+function loadLocaleData(locale: string): Promise<Record<string, string>> {
+  switch (locale) {
+    case 'fr':
+      return import('compiled-lang/fr.json')
+    default:
+      return import('compiled-lang/en.json')
+  }
+}
+
+// A single cache instance can be shared for all locales
+const intlCache = createIntlCache()
+
+async function bootstrapApplication(locale) {
+  const messages = await loadLocaleData(locale)
+  const intl = createIntl({locale, messages}, intlCache)
+  // Now the intl object is localized and ready to use
+}
+```
+
+</TabItem>
+
+<TabItem value="react">
+
+```tsx
+function loadLocaleData(locale: string) {
+  switch (locale) {
+    case 'fr':
+      return import('compiled-lang/fr.json')
+    default:
+      return import('compiled-lang/en.json')
+  }
+}
+
+function App(props) {
+  return (
+    <IntlProvider
+      locale={props.locale}
+      defaultLocale="en"
+      messages={props.messages}
+    >
+      <MainApp />
+    </IntlProvider>
+  )
+}
+
+async function bootstrapApplication(locale, mainDiv) {
+  const messages = await loadLocaleData(locale)
+  ReactDOM.render(<App locale={locale} messages={messages} />, mainDiv)
+}
+```
+
+</TabItem>
+<TabItem value="vue">
+
+```tsx
+function loadLocaleData(locale: string) {
+  switch (locale) {
+    case 'fr':
+      return import('compiled-lang/fr.json')
+    default:
+      return import('compiled-lang/en.json')
+  }
+}
+
+async function bootstrapApplication(locale, mainDiv) {
+  const messages = await loadLocaleData(locale)
+  const app = createApp(App)
+  app.use(VueIntl, {
+    locale: 'en',
+    defaultLocale: 'en',
+    messages,
+  })
+}
+```
+
+</TabItem>
+</Tabs>

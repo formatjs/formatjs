@@ -1,0 +1,184 @@
+تحتوي هذه المكتبة على إضافتنا لإطار Vue.
+
+## التثبيت
+
+<Tabs
+groupId="npm"
+defaultValue="npm"
+values={[
+{label: 'npm', value: 'npm'},
+{label: 'yarn', value: 'yarn'},
+{label: 'pnpm', value: 'pnpm'},
+]}>
+<TabItem value="npm">
+
+```sh
+npm i -S vue-intl
+```
+
+</TabItem>
+<TabItem value="yarn">
+
+```sh
+yarn add vue-intl
+```
+
+</TabItem>
+<TabItem value="pnpm">
+
+```sh
+pnpm add vue-intl
+```
+
+</TabItem>
+</Tabs>
+
+## الاستخدام
+
+قم بتهيئة إضافة `VueIntl` باستخدام `IntlConfig` نفسه الموثّق في [@formatjs/intl](/docs/intl#intlshape).
+
+```tsx
+const app = createApp(App)
+app.use(
+  createIntl({
+    locale: 'en',
+    defaultLocale: 'en',
+    messages: {
+      foo: 'bar',
+    },
+  })
+)
+```
+
+ومن ثم يمكنك استخدام واجهات البرمجة لدينا بطريقتين:
+
+### inject
+
+بتحديد `inject: {intl: intlKey}`، يمكنك استخدام واجهة برمجة `IntlFormatters` الكاملة الموثّقة في [@formatjs/intl](/docs/intl#intlshape).
+
+ملاحظة: يجب استيراد `intlKey` من `vue-intl`.
+
+### Composition API
+
+ندعم أيضاً [Composition API](https://composition-api.vuejs.org/) في Vue باستخدام `provideIntl` و`useIntl`.
+
+```ts
+const Ancestor = {
+  setup() {
+    provideIntl(
+      createIntl({
+        locale: 'en',
+        defaultLocale: 'en',
+        messages: {
+          foo: 'Composed',
+        },
+      })
+    )
+  },
+  render() {
+    return h(Descendant)
+  },
+}
+
+const Descendant = {
+  setup() {
+    const intl = useIntl()
+    return () =>
+      h(
+        'p',
+        {},
+        intl.formatMessage({
+          id: 'foo',
+          defaultMessage: 'Hello',
+        })
+      )
+  },
+}
+```
+
+### الدوال (Methods)
+
+يمكنك أيضاً استخدام منسّقاتنا داخل قوالب Vue بوضع البادئة `$` كما هو موضح أدناه:
+
+```vue
+<template>
+  <p>{{ $formatNumber(3, {style: 'currency', currency: 'USD'}) }}</p>
+</template>
+```
+
+ندعم حالياً:
+
+- `$formatMessage`
+- `$formatDate`
+- `$formatTime`
+- `$formatRelativeTime`
+- `$formatTimeRange`
+- `$formatDisplayName`
+- `$formatList`
+
+راجع [@formatjs/intl](/docs/intl) للاطلاع على القائمة الكاملة لتوقيعات واجهة البرمجة.
+
+## الأدوات
+
+تدعم سلسلة أدوات `formatjs` إطار `vue` بشكل كامل:
+
+- [eslint-plugin-formatjs](/docs/tooling/linter): يدعم بالكامل ملفات `.vue` وJS/TS.
+- [@formatjs/cli](/docs/tooling/cli): ندعم الآن استخراج الرسائل من ملفات `.vue` SFC.
+- [babel-plugin-formatjs](/docs/tooling/babel-plugin): تصريف الرسائل أثناء التجميع لـ `babel`.
+- [@formatjs/ts-transformer](/docs/tooling/ts-transformer): تصريف الرسائل أثناء التجميع لـ `TypeScript`.
+
+## محاذير
+
+### استخدام ICU في Vue SFC
+
+بما أن `}}` و`{{` رمزان خاصان في `<template>` ضمن ملفات `.vue`، فقد يسبب ذلك تعارضاً محتملاً مع صيغة ICU MessageFormat، على سبيل المثال:
+
+```html
+<template>
+  <p>
+    {{ $formatMessage({ defaultMessage: '{count, selectordinal, offset:1 one {#}
+    other {# more}}', }) }}
+  </p>
+</template>
+```
+
+لاحظ `{# more}}` حيث تنتهي بـ `}}`. سيسبب هذا مشكلة في التحليل داخل قالب `vue` الخاص بك. لتجاوز هذه المشكلة، نوصي باستخدام مسافة لتحويل `}}` إلى `} }`.
+
+```vue
+<template>
+  <p>
+    {{
+      $formatMessage({
+        defaultMessage:
+          '{count, selectordinal, offset:1 one {#} other {# more} }',
+      })
+    }}
+  </p>
+</template>
+```
+
+## الرسائل ذات الأنواع المحدّدة والانتقال
+
+يتطلب الإصدار 8 وجود TypeScript 5.4 أو أحدث. وتشترك مساعدات الرسائل الآن في
+عقود `@formatjs/intl`. وتكون الواصفات المُرجعة ومدخلات الفهرس للقراءة فقط؛
+لذا أنشئ واصفاً جديداً بدلاً من تعديل واصف موجود.
+
+```ts
+import {defineMessage} from 'vue-intl'
+
+const message = defineMessage<{readonly count: number}>(
+  {id: 'items', defaultMessage: '{count, number} items'},
+  {typed: true}
+)
+// intl.formatMessage(message, {count: 3})
+```
+
+تربط `defineMessages<Contracts>(catalog, {typed: true})` عقد قيم منفصلاً
+بكل مدخل في الفهرس. وتُرجع المساعدات الكائنات الأصلية في وقت التشغيل.
+يُصرّح المعامل المعمّم عن العقد؛ ولا يحلّل نصوص ICU الحرفية.
+
+بالنسبة لـ `formatMessage` و`$t`، يمثّل المعامل المعمّم الأول عقد القيم ويمثّل
+الثاني نوع المخرجات الغنية. انقل أي معامل معمّم حالي للمخرجات إلى الموضع
+الثاني. ودون معاملات معمّمة، تحتفظ الواصفات ذات الأنواع المحدّدة بفحوصاتها؛ بينما تظل الواصفات
+العادية غير المسجّلة متساهلة. وتستخدم Vue مخرجات VNode المهيأة لديها؛
+بينما تستخدم Svelte السلاسل النصية.

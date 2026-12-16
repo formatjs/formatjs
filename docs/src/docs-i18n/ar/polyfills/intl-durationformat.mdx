@@ -1,0 +1,310 @@
+مكتبة تكميلية لواجهة Intl.DurationFormat
+
+[![npm Version](https://img.shields.io/npm/v/@formatjs/intl-durationformat.svg?style=flat-square)](https://www.npmjs.com/package/@formatjs/intl-durationformat)
+![size](https://badgen.net/bundlephobia/minzip/@formatjs/intl-durationformat)
+
+## التوافق مع مواصفات ECMA-402
+
+تُنفذ هذه الحزمة واجهة `Intl.DurationFormat`. راجع [تقرير المطابقة](https://github.com/formatjs/formatjs/blob/main/knowledge-base/014-test262-conformance.md) للاطلاع على التغطية المختبرة والقيود المعروفة.
+
+تخضع الحقول الشبيهة بالمدة لتحويل Number مرة واحدة. وتُطلق النتائج الكسرية أو غير المنتهية
+خطأ `RangeError`؛ بينما تُطلق قيم BigInt وSymbol خطأ `TypeError`.
+
+تحافظ كائنات المضيف مثل `document.all` على دلالات الكائن للخيارات
+والحقول الشبيهة بالمدة، بما في ذلك عند التنسيق عبر `Temporal.Duration.prototype.toLocaleString`.
+
+يمكن تحميل Temporal قبل أو بعد DurationFormat. وبعد تحميل تنفيذ Temporal
+متوافق، سجّل مساحة أسمائه لتنسيق المدد الموسومة (branded durations)
+وسلاسل مدة ISO:
+
+```ts
+import {DurationFormat} from '@formatjs/intl-durationformat'
+
+DurationFormat.__addTemporalNamespace(Temporal)
+new DurationFormat('en', {style: 'digital'}).format('PT1H2M3S') // '1:02:03'
+```
+
+يقوم مثبّت Temporal الخاص بـ FormatJS بالتسجيل تلقائياً. سجّل قبل تغيير
+الدوال العامة أو دوال الجلب لـ Temporal؛ إذ يستخدم التنسيق الدوال الجوهرية الملتقطة.
+
+### تفاصيل المواصفات
+
+- **مقترح TC39**: [Intl.DurationFormat](https://tc39.es/proposal-intl-duration-format/)
+- **المرحلة**: المرحلة 4 (نهائية)
+- **إصدار ECMA-402**: الإصدار الثاني عشر (يونيو 2025)
+- **صفحات المواصفة**: 57-62
+
+### ✅ جميع الميزات منفّذة
+
+#### الدوال الأساسية
+
+- **`format(duration)`** - تنسيق كائن مدة إلى سلسلة نصية موطّنة
+- **`formatToParts(duration)`** - تنسيق مدة وإرجاع مصفوفة من الأجزاء
+- **`resolvedOptions()`** - إرجاع خيارات التنسيق المحلولة
+- **`supportedLocalesOf(locales)`** - التحقق من اللغات المحلية المدعومة
+
+#### خيارات النمط (Style)
+
+جميع قيم النمط الأربع مدعومة:
+
+- **`'long'`** (افتراضي) - تنسيق كامل (مثل "3 hours, 25 minutes")
+- **`'short'`** - تنسيق مختصر (مثل "3 hr, 25 min")
+- **`'narrow'`** - التنسيق الأكثر إيجازاً (مثل "3h 25m")
+- **`'digital'`** - تنسيق الساعة الرقمية (مثل "3:25:00")
+
+#### وحدات المدة
+
+جميع حقول المدة العشرة مدعومة بالكامل:
+
+- **السنوات** (`years`)
+- **الأشهر** (`months`)
+- **الأسابيع** (`weeks`)
+- **الأيام** (`days`)
+- **الساعات** (`hours`)
+- **الدقائق** (`minutes`)
+- **الثواني** (`seconds`)
+- **المللي ثانية** (`milliseconds`)
+- **الميكروثانية** (`microseconds`)
+- **النانوثانية** (`nanoseconds`)
+
+تدعم كل وحدة عدة أنماط تنسيق:
+
+- `'long'`، `'short'`، `'narrow'` - تنسيقات نصية
+- `'numeric'` - تنسيق رقمي
+- `'2-digit'` - تنسيق رقمي من خانتين (للساعات والدقائق والثواني)
+
+#### التحكم في العرض
+
+خيارات عرض لكل وحدة بقيم `'always'` | `'auto'`:
+
+- `yearsDisplay`، `monthsDisplay`، `weeksDisplay`، `daysDisplay`
+- `hoursDisplay`، `minutesDisplay`، `secondsDisplay`
+- `millisecondsDisplay`، `microsecondsDisplay`، `nanosecondsDisplay`
+
+عند الضبط على `'auto'`، تُحذف القيم الصفرية. وعند الضبط على `'always'`، تُضمّن القيم الصفرية.
+
+#### خيارات إضافية
+
+- **`fractionalDigits`** - التحكم في الدقة العشرية (0-9 خانات)
+- **`numberingSystem`** - أنظمة ترقيم بديلة (أكثر من 50 نظاماً مدعوماً)
+- **`localeMatcher`** - خوارزمية حل اللغات المحلية (`'best fit'` أو `'lookup'`)
+
+### أمثلة الاستخدام
+
+#### الاستيراد العام
+
+```js
+import '@formatjs/intl-durationformat/polyfill.js'
+
+const formatter = new Intl.DurationFormat('en', {
+  style: 'long',
+  hours: 'numeric',
+  minutes: 'numeric',
+  seconds: 'numeric',
+})
+
+formatter.format({hours: 3, minutes: 25, seconds: 7})
+// "3 hours, 25 minutes, 7 seconds"
+
+// Digital format
+const digital = new Intl.DurationFormat('en', {style: 'digital'})
+digital.format({hours: 1, minutes: 30, seconds: 45})
+// "1:30:45"
+
+// formatToParts
+const parts = formatter.formatToParts({hours: 2, minutes: 30})
+// [
+//   {type: "integer", value: "2", unit: "hour"},
+//   {type: "literal", value: " hours, "},
+//   {type: "integer", value: "30", unit: "minute"},
+//   {type: "literal", value: " minutes"}
+// ]
+```
+
+<Admonition type="info">
+    لا يتضمن الاستيراد العام تصريحات أنواع TypeScript.
+    لمشاريع TypeScript، نوصي باستخدام استيراد وحدات ES بدلاً من ذلك.
+
+    إذا اخترت استخدام الاستيراد العام، فلتجنب أخطاء الأنواع، يجب عليك تضمين ملفات تصريح الأنواع المقابلة (.d.ts) يدوياً في مشروعك.
+
+</Admonition>
+
+#### وحدات ES
+
+```js
+import {DurationFormat} from '@formatjs/intl-durationformat'
+
+const formatter = new DurationFormat('en', {
+  style: 'long',
+  hours: 'numeric',
+  minutes: 'numeric',
+  seconds: 'numeric',
+})
+
+formatter.format({hours: 3, minutes: 25, seconds: 7})
+// "3 hours, 25 minutes, 7 seconds"
+```
+
+## التثبيت
+
+<Tabs
+groupId="npm"
+defaultValue="npm"
+values={[
+{label: 'npm', value: 'npm'},
+{label: 'yarn', value: 'yarn'},
+{label: 'pnpm', value: 'pnpm'},
+]}>
+<TabItem value="npm">
+
+```sh
+npm i @formatjs/intl-durationformat
+```
+
+</TabItem>
+<TabItem value="yarn">
+
+```sh
+yarn add @formatjs/intl-durationformat
+```
+
+</TabItem>
+<TabItem value="pnpm">
+
+```sh
+pnpm add @formatjs/intl-durationformat
+```
+
+</TabItem>
+</Tabs>
+
+## المتطلبات
+
+- [`Intl.ListFormat`](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Intl/ListFormat) أو [المكتبة التكميلية](intl-listformat)
+- [`Intl.NumberFormat`](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Intl/NumberFormat) أو [المكتبة التكميلية](intl-numberformat).
+
+حمّل أي مكتبة تكميلية مطلوبة لـ NumberFormat أو ListFormat قبل إنشاء
+نسخ DurationFormat. واستخدم نقطة الدخول `polyfill` أو `polyfill-force` الخاصة بالحزمة
+حتى تلتقط النسخ الجديدة المنسّق المثبّت. وتحتفظ كل نسخة
+بالمنسّقات التي اختارتها عند الإنشاء.
+
+## الاستخدام
+
+### بسيط
+
+```tsx
+import '@formatjs/intl-durationformat/polyfill.js'
+```
+
+### الاستيراد الديناميكي واكتشاف القدرات
+
+```tsx
+import {shouldPolyfill} from '@formatjs/intl-durationformat/should-polyfill.js'
+
+async function polyfill() {
+  if (shouldPolyfill()) {
+    await import('@formatjs/intl-durationformat/polyfill-force.js')
+  }
+}
+```
+
+## التحقق من نظام الترقيم
+
+يعود خيار `numberingSystem` سليم البنية ولكنه غير مدعوم كبديل احتياطي إلى نظام الترقيم
+المدعوم للغة المحلية. ولا تُطلق خطأ `RangeError` إلا معرّفات أنواع Unicode غير السليمة.
+
+## التحقق من سجل المدة
+
+يُقرأ كل حقل مدة مرة واحدة وفق ترتيب ECMA-402. ويجب أن تتحول الحقول إلى
+أعداد صحيحة منتهية ذات إشارة مشتركة. وتُطلق الحقول الرقمية غير الصالحة خطأ `RangeError`؛
+ويُطلق السجل الفارغ خطأ `TypeError`. يجب أن تكون القيمة المطلقة للسنوات والأشهر والأسابيع
+أقل من `2 ** 32`؛ ويجب أن تكون القيمة المطلقة للثواني الموحّدة أقل من `2 ** 53`.
+وتشارك أجزاء الثانية في مقارنة الحدود بدقة تامة.
+
+## البيانات الوصفية المدمجة
+
+تساوي `DurationFormat.length` القيمة `0`؛ وتساوي `DurationFormat.supportedLocalesOf.length` القيمة `1`.
+وتُعرّف النسخ نفسها كـ `[object Intl.DurationFormat]` عبر `Symbol.toStringTag`.
+وتُرجع `resolvedOptions()` الخصائص بترتيب المواصفة وتحذف `fractionalDigits`
+عندما لا يتم تعيين قيمة صريحة.
+
+## المدد السالبة
+
+تحتوي المدة السالبة على علامة ناقص واحدة فقط، عند أول وحدة معروضة. ويشمل ذلك
+الصفر البادئ: إذ ينتج التنسيق الرقمي للقيمة `{seconds: -1}` السلسلة `"-0:00:01"` بالإنجليزية.
+وتحذف الوحدات اللاحقة إشاراتها في كل من `format()` و`formatToParts()`.
+
+تحذف حقول المدة الرقمية فواصل التجميع، حتى للقيم الكبيرة.
+وتتبع فواصل الساعة اللغة المحلية المحلولة عند إنشاء المنسّق.
+بينما تحتفظ الأنماط النصية بتجميع اللغة المحلية. وتحافظ الحسابات الكسرية على القيمة الصحيحة الدقيقة
+لكل رقم مدخل، بما في ذلك القيم التي تتجاوز نطاق الأعداد الصحيحة الآمنة.
+
+يمتد نمط الوقت الرقمي ليشمل الوحدات الأصغر. وتبقى الدقائق والثواني
+معروضة افتراضياً؛ بينما تستخدم الوحدات الكسرية الأصغر القيمة `auto`. ولا يمكن للوحدات
+الكسرية طلب العرض `always` أو أن يتبعها نمط وحدة نصي.
+
+تبقى الدقائق الصفرية ظاهرة بين الساعات والثواني الرقمية المعروضة، حتى مع
+`minutesDisplay: "auto"`. فعلى سبيل المثال، يُنسّق `{hours: 1, seconds: 1}` بالشكل `"1:00:01"`.
+
+يشمل حل نظام الترقيم الأنظمة المدعومة من اعتمادية `Intl.NumberFormat`
+المختارة، مع إبقاء النظام الافتراضي للغة المحلية أولاً. ويتم التحقق من الدعم
+بشكل كسول لكل بانٍ. وتتضمن بيانات فاصل الوقت كل
+سجل رموز لنظام الترقيم يزوده CLDR.
+
+### التكامل مع Temporal
+
+عند توفر تنفيذ Temporal قبل تحميل هذه الحزمة،
+تقبل `format` و`formatToParts` سلاسل مدة ISO عبر `Temporal.Duration.from`.
+وتُقرأ مدد Temporal باستخدام دوال الجلب الجوهرية الملتقطة، لذا فإن أي تغييرات لاحقة على
+`Temporal.Duration.prototype` لا تؤثر في التنسيق. بينما تحتفظ الكائنات العادية الشبيهة بالمدة
+بترتيب قراءة الخصائص وفق ECMA-402.
+
+دون Temporal، تظل الكائنات الشبيهة بالمدة مدعومة؛ بينما تُطلق سلاسل المدة خطأ
+`RangeError`. ويتبع هذا التكامل تغييرات Intl الخاصة بمقترح Temporal.
+
+## امتداد Rust لمحرّك Hermes
+
+ينفّذ المنفذ الأصلي التحقق من المدة وحل اللغة المحلية والخيارات
+والتنسيق بلغة Rust. وتحافظ واجهة Hermes على دوال الجلب المرتّبة وتحويل القيم الأولية
+وعلامات المستقبلات والدوال الجوهرية الملتقطة لـ Temporal. ويستخدم مثبّتا المصدر والشيفرة الثنائية
+المصنع نفسه؛ ويُقارَن كلاهما مع حزمة TypeScript هذه.
+
+تبقى البيانات الوصفية للغة المحلية للمدة وفاصل الوقت ثابتة. وتستخدم اعتماديات NumberFormat
+وListFormat الأصلية بيانات اللغات المحلية المُصرَّفة في SDK؛ ولا حاجة إلى دوال رد نداء عامة
+لمنسّقات JS. راجع [دليل Hermes SDK](/docs/guides/hermes-intl)
+للاطلاع على التثبيت وخطافات البيانات وتوقيت Temporal والتطبيق المستهلك المستقل.
+
+## الأداء المقاس
+
+### TypeScript وJavaScript الأصلية
+
+قيس في 2026-10-31 على جهاز Apple M4 Max بنظام macOS arm64 وNode 24.14.0 / ICU 78.2؛ المصدر `56d15e997`. الوسيط لسبع جولات بعد الإحماء.
+
+| العملية                     | TS عملية/ث | TS مع جميع المساعدات عملية/ث | JS الأصلية عملية/ث |
+| --------------------------- | ---------: | ---------------------------: | -----------------: |
+| format long                 |     89,664 |                       89,675 |             31,950 |
+| formatToParts long          |     91,340 |                       89,470 |             29,683 |
+| format digital              |    132,696 |                      176,617 |             77,434 |
+| formatToParts digital       |    134,372 |                      172,715 |             65,289 |
+| construct + resolvedOptions |    184,968 |                      175,152 |             33,707 |
+
+تستخدم TS مساعدات Intl من المضيف؛ بينما تثبّت TS مع جميع المساعدات كافة واجهات برمجة FormatJS Intl.
+يُستبعد تحميل الوحدات وتسجيل البيانات. وتشمل صفوف الإنشاء
+`resolvedOptions()`. هذه اختبارات أداء دقيقة على سطح المكتب؛ وقد تختلف بيانات اللغات المحلية
+الأصلية. تشير العلامة † إلى الصفوف ذات التباين العالي (نسبة الأعلى/الأدنى للجولة > 1.5). راجع [أحمال العمل والأوامر والنتائج الخام](https://github.com/formatjs/formatjs/tree/main/benchmarks/polyfills).
+
+### نواة Rust
+
+| عملية نواة Rust             | ميكروثانية/استدعاء | نواة Rust عملية/ث |
+| --------------------------- | -----------------: | ----------------: |
+| format long                 |              4.084 |           244,837 |
+| formatToParts long          |              3.996 |           250,227 |
+| format digital              |              1.719 |           581,591 |
+| formatToParts digital       |              1.628 |           614,293 |
+| construct + resolvedOptions |              0.806 |         1,241,261 |
+
+الجهاز ومراجعة المصدر نفسهما، مع بناء Rust محسّن، وسبع جولات بعد الإحماء.
+تستبعد توقيتات نواة Rust تكلفة Hermes/JSI وحدود JS؛ والمدخلات عبارة عن سلاسل
+Rust/UTF-16 مُعدّة مسبقاً. وتمنع اختلافات البيانات وحدود واجهات البرمجة تقديم ادعاءات تسريع مباشرة
+مقابل TS/JS الأصلية. تشير العلامة † إلى نسبة أعلى/أدنى للجولة > 1.5.
+[تفاصيل أحمال العمل والنتائج الخام](https://github.com/formatjs/formatjs/tree/main/benchmarks/polyfills#rust-core-suite).

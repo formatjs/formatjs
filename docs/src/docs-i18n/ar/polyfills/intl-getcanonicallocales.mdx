@@ -1,0 +1,148 @@
+مكتبة تكميلية/مساعدة (polyfill/ponyfill) لواجهة `Intl.getCanonicalLocales` مختبرة عبر [مجموعة اختبارات مطابقة ECMAScript الرسمية](https://github.com/tc39/test262)
+
+[![npm Version](https://img.shields.io/npm/v/@formatjs/intl-getcanonicallocales.svg?style=flat-square)](https://www.npmjs.org/package/@formatjs/intl-getcanonicallocales)
+![size](https://badgen.net/bundlephobia/minzip/@formatjs/intl-getcanonicallocales)
+
+## التثبيت
+
+<Tabs
+groupId="npm"
+defaultValue="npm"
+values={[
+{label: 'npm', value: 'npm'},
+{label: 'yarn', value: 'yarn'},
+{label: 'pnpm', value: 'pnpm'},
+]}>
+<TabItem value="npm">
+
+```sh
+npm i @formatjs/intl-getcanonicallocales
+```
+
+</TabItem>
+<TabItem value="yarn">
+
+```sh
+yarn add @formatjs/intl-getcanonicallocales
+```
+
+</TabItem>
+<TabItem value="pnpm">
+
+```sh
+pnpm add @formatjs/intl-getcanonicallocales
+```
+
+</TabItem>
+</Tabs>
+
+## الاستخدام
+
+تقرأ قوائم اللغات المحلية الشبيهة بالمصفوفات الخاصية `length` وتحوّلها مرة واحدة. وتستخدم مدخلات الكائنات غير التابعة لـ Locale
+تلميح التحويل إلى سلسلة نصية، بما في ذلك كائنات المضيف بنمط `document.all`. وتُطلق أطوال BigInt أو
+Symbol خطأ `TypeError`؛ بينما تُنتج القيم NaN والأطوال السالبة قائمة فارغة.
+
+### عبر polyfill-fastly.io
+
+يمكنك استخدام [منشئ الروابط polyfill-fastly.io](https://polyfill-fastly.io/) لإنشاء وسم script للمكتبة التكميلية لـ `Intl.GetCanonicalLocales`. على سبيل المثال:
+
+```html
+<!-- Polyfill Intl.GetCanonicalLocales & its dependencies -->
+<script src="https://polyfill-fastly.io/v3/polyfill.min.js?features=Intl.GetCanonicalLocales"></script>
+```
+
+### بسيط
+
+```tsx
+import '@formatjs/intl-getcanonicallocales/polyfill.js'
+```
+
+### الاستيراد الديناميكي واكتشاف القدرات
+
+تكتشف الدالة `shouldPolyfill()` التطبيقات المفقودة وأخطاء التقييس
+المعروفة. ويستبدل التثبيت العادي التطبيقات التي تزيل `yes` من
+المفاتيح غير ذات الصلة (`en-u-aa-yes`) أو تفشل في تقييس الأسماء المستعارة المنطقية
+(`en-u-kn-yes` إلى `en-u-kn`).
+
+```tsx
+import {shouldPolyfill} from '@formatjs/intl-getcanonicallocales/should-polyfill.js'
+
+async function polyfill() {
+  if (shouldPolyfill()) {
+    await import('@formatjs/intl-getcanonicallocales/polyfill.js')
+  }
+  // Alternatively, force the polyfill regardless of support
+  await import('@formatjs/intl-getcanonicallocales/polyfill-force.js')
+}
+```
+
+## حزمة Hermes SDK الأصلية
+
+يمكن لمضمّني Hermes استخدام التنفيذ المدعوم بـ Rust عبر JSI.
+يغطي دليل [Hermes Intl SDK](/docs/guides/hermes-intl) أرشيفات سطح المكتب/Android
+المبنية مسبقاً، والتثبيت باستدعاء واحد، وبيانات اللغات المحلية المُصرَّفة. كما يظل بإمكان المستهلكين الفرديين
+استدعاء `formatjs::installCanonicalLocales(runtime)`.
+
+## الاختبارات
+
+يشغّل هدف Bazel `:test262` المجموعة الأصلية مقابل خط أساس مراجَع للأخطاء. ولا يعني نجاح فحص خط الأساس اجتياز كل اختبار. راجع [تقرير المطابقة](https://github.com/formatjs/formatjs/blob/main/knowledge-base/014-test262-conformance.md)؛ وشغّل `bazel test //packages/intl-getcanonicallocales:test262-strict` لاشتراط عدم وجود أي إخفاقات.
+
+## تحويل قوائم اللغات المحلية
+
+ترفض الدالة `getCanonicalLocales` القيمة `null`، وتحوّل الأطوال الشبيهة بالمصفوفات مرة واحدة باستخدام
+`ToLength`، وتقبل مدخلات الكائنات القابلة للتحويل إلى سلاسل نصية. وتستخدم قيم Locale الأصلية
+والقيم الصادرة عن المكتبة التكميلية المثبّتة لـ Locale وسم اللغة المحلية الجوهري الخاص بها،
+متجاهلةً خصائص النسخة التي تم تجاوزها. يتم ربط قارئات العلامات (Brand readers) أثناء
+تهيئة الحزمة، بما في ذلك عبر نسخ FormatJS المجمّعة بشكل منفصل.
+ولا يؤدي استبدال `Intl.Locale` أو دوال نموذجها الأولي (prototype) لاحقاً إلى تغيير
+فحوصات العلامات هذه. وتُعامل الكائنات التي تكتفي بعرض `language`
+و`baseName` كمدخلات عادية شبيهة بالمصفوفات.
+
+يتم توحيد حالة أحرف معرّف اللغة المحلية قبل البحث عن الأسماء المستعارة في CLDR، بما في ذلك
+الوسوم الفرعية للغة ونظام الكتابة والمنطقة والمتغير.
+
+تستخدم امتدادات Unicode والامتدادات المحوّلة أسماء BCP 47 المستعارة من CLDR. وتقبل الامتدادات
+المحوّلة لغة أو حقولاً أو كليهما، وتحتفظ بقيم الحقول `true`.
+
+تحلّ مفاتيح Unicode `rg` و`sd` الأسماء المستعارة للتقسيمات الفرعية في CLDR. وتتلقى استبدالات
+الأقاليم اللاحقة المطلوبة `zzzz`؛ وفي حالة وجود استبدالات متعددة يُستخدم الأول منها.
+
+تزيل الأسماء المستعارة المركّبة في CLDR الوسوم الفرعية المطابقة، وتحافظ على الحقول غير ذات الصلة،
+وتطبّق القاعدة الأكثر تحديداً أولاً، بما في ذلك المتغيرات المستقلة عن اللغة.
+
+يُنشئ التقييس عناصر القائمة مباشرةً دون استدعاء دالة `Array.prototype.push`
+التي تم تجاوزها، بما في ذلك أثناء تحليل الامتدادات وإصدارها.
+
+يتحقق تحليل اللغات المحلية من الوسوم الفرعية لـ ASCII مباشرةً ويحافظ على الخصائص الساكنة القديمة لـ RegExp.
+ولا تكون مطابقة الأحرف المفردة للامتدادات حساسة لحالة الأحرف، بما في ذلك اكتشاف التكرارات.
+
+تبقى تسلسلات الاستخدام الخاص في النهاية عند فرز الامتدادات الأخرى. فعلى سبيل المثال،
+تصبح `en-z-foo-u-kn-x-private` بالشكل `en-u-kn-z-foo-x-private`؛ وتبقى حمولات
+الاستخدام الخاص دون تغيير باستثناء حالة الأحرف.
+
+## الأداء المقاس
+
+### TypeScript وJavaScript الأصلية
+
+قيس في 2026-10-31 على جهاز Apple M4 Max بنظام macOS arm64 وNode 24.14.0 / ICU 78.2؛ المصدر `56d15e997`. الوسيط لسبع جولات بعد الإحماء.
+
+| العملية                 | TS عملية/ث | TS مع جميع المساعدات عملية/ث | JS الأصلية عملية/ث |
+| ----------------------- | ---------: | ---------------------------: | -----------------: |
+| aliases + deduplication |     49,249 |                       49,423 |            200,113 |
+
+تستخدم TS مساعدات Intl من المضيف؛ بينما تثبّت TS مع جميع المساعدات كافة واجهات برمجة FormatJS Intl.
+يُستبعد تحميل الوحدات وتسجيل البيانات. وتشمل صفوف الإنشاء
+`resolvedOptions()`. هذه اختبارات أداء دقيقة على سطح المكتب؛ وقد تختلف بيانات اللغات المحلية
+الأصلية. تشير العلامة † إلى الصفوف ذات التباين العالي (نسبة الأعلى/الأدنى للجولة > 1.5). راجع [أحمال العمل والأوامر والنتائج الخام](https://github.com/formatjs/formatjs/tree/main/benchmarks/polyfills).
+
+### نواة Rust
+
+| عملية نواة Rust | ميكروثانية/استدعاء | نواة Rust عملية/ث |
+| --------------- | -----------------: | ----------------: |
+| aliases         |              0.758 |         1,319,086 |
+
+الجهاز ومراجعة المصدر نفسهما، مع بناء Rust محسّن، وسبع جولات بعد الإحماء.
+تستبعد توقيتات نواة Rust تكلفة Hermes/JSI وحدود JS؛ والمدخلات عبارة عن سلاسل
+Rust/UTF-16 مُعدّة مسبقاً. وتمنع اختلافات البيانات وحدود واجهات البرمجة تقديم ادعاءات تسريع مباشرة
+مقابل TS/JS الأصلية. تشير العلامة † إلى نسبة أعلى/أدنى للجولة > 1.5.
+[تفاصيل أحمال العمل والنتائج الخام](https://github.com/formatjs/formatjs/tree/main/benchmarks/polyfills#rust-core-suite).

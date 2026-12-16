@@ -1,0 +1,332 @@
+---
+title: ICU Skeleton Parser (Rust)
+---
+
+## نظرة عامة
+
+تنفيذ عالي الأداء بلغة Rust لمحلّل هياكل الأرقام والتاريخ/الوقت في ICU. تحلّل هذه المكتبة صيغة الهياكل المختصرة المستخدمة في ICU MessageFormat لتحديد خيارات تنسيق الأرقام والتواريخ.
+
+## الميزات
+
+- **📊 تحليل هياكل الأرقام**: تحليل هياكل أرقام ICU مثل `::currency/USD compact-short`
+- **📅 تحليل هياكل التاريخ/الوقت**: تحليل هياكل التاريخ/الوقت مثل `yMMMd`
+- **🚀 أداء عالٍ**: تنفيذ Rust أصلي محسّن للسرعة
+- **🔒 أمان الأنواع**: خيارات صارمة الأنواع مع تحقق شامل
+- **🎯 دون اعتماديات**: بصمة اعتماديات ضئيلة للغاية
+- **🧪 مختبرة جيداً**: مجموعة اختبارات شاملة تضمن الصحة والدقة
+
+## التثبيت
+
+أضفها إلى ملف `Cargo.toml`:
+
+```toml
+[dependencies]
+formatjs_icu_skeleton_parser = "0.1"
+```
+
+## الاستخدام
+
+### تحليل هياكل الأرقام
+
+```rust
+use formatjs_icu_skeleton_parser::parse_number_skeleton;
+
+// Parse a number skeleton
+let skeleton = "::currency/USD compact-short";
+let options = parse_number_skeleton(skeleton).unwrap();
+
+println!("Style: {:?}", options.style);
+println!("Notation: {:?}", options.notation);
+```
+
+### تحليل هياكل التاريخ/الوقت
+
+```rust
+use formatjs_icu_skeleton_parser::parse_date_time_skeleton;
+
+// Parse a date/time skeleton
+let skeleton = "yMMMd";
+let options = parse_date_time_skeleton(skeleton).unwrap();
+
+println!("Year: {:?}", options.year);
+println!("Month: {:?}", options.month);
+println!("Day: {:?}", options.day);
+```
+
+## صيغة هياكل الأرقام
+
+### أمثلة أساسية
+
+```rust
+use formatjs_icu_skeleton_parser::parse_number_skeleton;
+
+// Currency
+let usd = parse_number_skeleton("::currency/USD").unwrap();
+
+// Compact notation
+let compact = parse_number_skeleton("::compact-short").unwrap();
+
+// Scientific notation
+let scientific = parse_number_skeleton("::scientific").unwrap();
+
+// Engineering notation
+let engineering = parse_number_skeleton("::engineering").unwrap();
+
+// Percent
+let percent = parse_number_skeleton("::percent").unwrap();
+
+// Unit
+let unit = parse_number_skeleton("::unit/length-meter").unwrap();
+```
+
+### خيارات متقدمة
+
+```rust
+// Precision and rounding
+let precise = parse_number_skeleton("::precision-integer .00").unwrap();
+
+// Sign display
+let signed = parse_number_skeleton("::sign-always").unwrap();
+
+// Grouping
+let grouped = parse_number_skeleton("::group-off").unwrap();
+
+// Multiple options
+let complex = parse_number_skeleton(
+    "::currency/USD compact-short sign-always"
+).unwrap();
+```
+
+### رموز هياكل الأرقام المدعومة
+
+- **النمط (Style)**: `currency`، `percent`، `unit`
+- **الترميز (Notation)**: `compact-short`، `compact-long`، `scientific`، `engineering`
+- **الدقة (Precision)**: `precision-integer`، `precision-increment`، `.##`، `.00`
+- **التقريب (Rounding)**: `rounding-mode-half-up`، `rounding-mode-ceiling`
+- **الإشارة (Sign)**: `sign-always`، `sign-never`، `sign-except-zero`، `sign-accounting`
+- **التجميع (Grouping)**: `group-off`، `group-min2`، `group-on-aligned`
+- **عرض العملة (Currency Display)**: `currency-display-symbol`، `currency-display-code`، `currency-display-name`
+- **عرض الوحدة (Unit Display)**: `unit-width-short`، `unit-width-narrow`، `unit-width-full-name`
+
+## صيغة هياكل التاريخ/الوقت
+
+### أمثلة أساسية
+
+```rust
+use formatjs_icu_skeleton_parser::parse_date_time_skeleton;
+
+// Date only
+let date = parse_date_time_skeleton("yMMMd").unwrap();
+// year: numeric, month: short, day: numeric
+
+// Time only
+let time = parse_date_time_skeleton("Hms").unwrap();
+// hour: numeric (24h), minute: numeric, second: numeric
+
+// Date and time
+let datetime = parse_date_time_skeleton("yMMMdjms").unwrap();
+```
+
+### أحرف أنماط الهياكل
+
+#### السنة
+
+- `y` - سنة رقمية
+- `yy` - سنة من خانتين
+- `yyyy` - سنة كاملة
+
+#### الشهر
+
+- `M` - شهر رقمي
+- `MM` - شهر من خانتين
+- `MMM` - اسم الشهر المختصر (Jan، Feb)
+- `MMMM` - اسم الشهر الكامل (January، February)
+- `MMMMM` - اسم الشهر الضيق (J، F)
+
+#### اليوم
+
+- `d` - يوم رقمي
+- `dd` - يوم من خانتين
+
+#### يوم الأسبوع
+
+- `E` - اسم يوم الأسبوع المختصر (Mon، Tue)
+- `EEEE` - اسم يوم الأسبوع الكامل (Monday، Tuesday)
+- `EEEEE` - اسم يوم الأسبوع الضيق (M، T)
+
+#### الساعة
+
+- `h` - نظام 12 ساعة
+- `H` - نظام 24 ساعة
+- `K` - نظام 12 ساعة (0-11)
+- `k` - نظام 24 ساعة (1-24)
+
+#### الدقيقة
+
+- `m` - دقيقة رقمية
+- `mm` - دقيقة من خانتين
+
+#### الثانية
+
+- `s` - ثانية رقمية
+- `ss` - ثانية من خانتين
+
+#### المنطقة الزمنية
+
+- `z` - اسم المنطقة الزمنية المختصر
+- `zzzz` - اسم المنطقة الزمنية الكامل
+- `Z` - المنطقة الزمنية وفق ISO 8601
+- `v` - اسم المنطقة الزمنية العام
+- `V` - معرّف المنطقة الزمنية
+
+## مرجع واجهة البرمجة (API)
+
+### تحليل الأرقام
+
+#### `parse_number_skeleton(skeleton: &str) -> Result<ExtendedNumberFormatOptions>`
+
+تحلّل سلسلة هيكل رقمي وتُرجع خيارات التنسيق.
+
+**القيمة المُرجعة:**
+
+- `Ok(ExtendedNumberFormatOptions)`: الخيارات المحلّلة عند النجاح
+- `Err(String)`: رسالة خطأ عند الفشل
+
+#### `ExtendedNumberFormatOptions`
+
+```rust
+pub struct ExtendedNumberFormatOptions {
+    pub style: Option<NumberFormatOptionsStyle>,
+    pub currency: Option<String>,
+    pub currency_display: Option<NumberFormatOptionsCurrencyDisplay>,
+    pub currency_sign: Option<NumberFormatOptionsCurrencySign>,
+    pub unit: Option<String>,
+    pub unit_display: Option<NumberFormatOptionsUnitDisplay>,
+    pub notation: Option<NumberFormatNotation>,
+    pub compact_display: Option<NumberFormatOptionsCompactDisplay>,
+    pub use_grouping: Option<UseGroupingType>,
+    pub sign_display: Option<NumberFormatOptionsSignDisplay>,
+    pub minimum_integer_digits: Option<u32>,
+    pub minimum_fraction_digits: Option<u32>,
+    pub maximum_fraction_digits: Option<u32>,
+    pub minimum_significant_digits: Option<u32>,
+    pub maximum_significant_digits: Option<u32>,
+    pub rounding_priority: Option<RoundingPriorityType>,
+    pub rounding_increment: Option<u32>,
+    pub rounding_mode: Option<RoundingModeType>,
+    pub trailing_zero_display: Option<TrailingZeroDisplay>,
+}
+```
+
+### تحليل التاريخ/الوقت
+
+#### `parse_date_time_skeleton(skeleton: &str) -> Result<DateTimeFormatOptions>`
+
+تحلّل سلسلة هيكل تاريخ/وقت وتُرجع خيارات التنسيق.
+
+**القيمة المُرجعة:**
+
+- `Ok(DateTimeFormatOptions)`: الخيارات المحلّلة عند النجاح
+- `Err(String)`: رسالة خطأ عند الفشل
+
+#### `DateTimeFormatOptions`
+
+```rust
+pub struct DateTimeFormatOptions {
+    pub weekday: Option<DateTimeFormatWeekday>,
+    pub era: Option<DateTimeFormatEra>,
+    pub year: Option<DateTimeFormatYear>,
+    pub month: Option<DateTimeFormatMonth>,
+    pub day: Option<DateTimeFormatDay>,
+    pub hour: Option<DateTimeFormatHour>,
+    pub minute: Option<DateTimeFormatMinute>,
+    pub second: Option<DateTimeFormatSecond>,
+    pub hour_cycle: Option<DateTimeFormatHourCycle>,
+    pub time_zone_name: Option<DateTimeFormatTimeZoneName>,
+}
+```
+
+## أمثلة
+
+### تنسيق العملات
+
+```rust
+use formatjs_icu_skeleton_parser::parse_number_skeleton;
+
+// USD with compact notation
+let options = parse_number_skeleton("::currency/USD compact-short").unwrap();
+assert_eq!(options.currency, Some("USD".to_string()));
+assert_eq!(options.notation, Some(NumberFormatNotation::Compact));
+
+// Euro with narrow symbol
+let options = parse_number_skeleton("::currency/EUR currency-display-narrow").unwrap();
+```
+
+### النسبة المئوية مع الدقة
+
+```rust
+let options = parse_number_skeleton("::percent .00").unwrap();
+assert_eq!(options.style, Some(NumberFormatOptionsStyle::Percent));
+assert_eq!(options.minimum_fraction_digits, Some(2));
+assert_eq!(options.maximum_fraction_digits, Some(2));
+```
+
+### تنسيقات التواريخ الموطّنة
+
+```rust
+use formatjs_icu_skeleton_parser::parse_date_time_skeleton;
+
+// Short date: 1/1/2024
+let short_date = parse_date_time_skeleton("yMd").unwrap();
+
+// Medium date: Jan 1, 2024
+let medium_date = parse_date_time_skeleton("yMMMd").unwrap();
+
+// Long date: January 1, 2024
+let long_date = parse_date_time_skeleton("yMMMMd").unwrap();
+
+// Full date with weekday: Monday, January 1, 2024
+let full_date = parse_date_time_skeleton("EEEEyMMMMd").unwrap();
+```
+
+### تنسيقات الأوقات
+
+```rust
+// 12-hour with AM/PM: 1:30 PM
+let time_12h = parse_date_time_skeleton("hms").unwrap();
+
+// 24-hour: 13:30
+let time_24h = parse_date_time_skeleton("Hms").unwrap();
+
+// With seconds: 1:30:45 PM
+let time_with_seconds = parse_date_time_skeleton("hmss").unwrap();
+```
+
+## التكامل مع محلّل الرسائل
+
+يُستخدم محلّل الهياكل داخلياً بواسطة محلّل ICU MessageFormat:
+
+```rust
+use formatjs_icu_messageformat_parser::{Parser, ParserOptions};
+
+// The skeleton is parsed automatically
+let message = "Price: {price, number, ::currency/USD}";
+let parser = Parser::new(message, ParserOptions {
+    should_parse_skeletons: true,
+    ..Default::default()
+});
+let ast = parser.parse().unwrap();
+```
+
+## التوثيق
+
+- [توثيق واجهة برمجة Rust](https://docs.rs/formatjs_icu_skeleton_parser)
+- [الشيفرة المصدرية](https://github.com/formatjs/formatjs/tree/main/crates/icu_skeleton_parser)
+- [هياكل أرقام ICU](https://unicode-org.github.io/icu/userguide/format_parse/numbers/skeletons.html)
+- [أنماط التاريخ/الوقت في ICU](https://unicode-org.github.io/icu/userguide/format_parse/datetime/)
+
+## الحزم ذات الصلة
+
+- [`formatjs_icu_messageformat_parser`](/docs/tooling/rust-icu-messageformat-parser) - محلّل ICU MessageFormat
+- [`formatjs_cli`](/docs/tooling/cli#أداة-cli-الأصلية-rust) - أداة CLI الأصلية بـ Rust لسير عمل الاستخراج والتصريف والتحقق المدعومة
+- [`@formatjs/icu-skeleton-parser`](https://www.npmjs.com/package/@formatjs/icu-skeleton-parser) - تنفيذ JavaScript

@@ -1,0 +1,286 @@
+يغطي هذا الدليل استخدام `react-intl` مع Next.js App Router ومكوّنات خادم React (RSC). ويكمن التحدي الرئيسي في أن نقطة الدخول الرئيسية لـ `react-intl` موسومة بـ `'use client'`، لذا تحتاج مكوّنات الخادم (Server Components) إلى مسار استيراد مختلف.
+
+## نظرة عامة على البنية
+
+| الطبقة                            | الاستيراد           | حالة الاستخدام                                        |
+| --------------------------------- | ------------------- | ----------------------------------------------------- |
+| مكوّنات العميل (Client Components) | `react-intl`        | `<IntlProvider>`، `<FormattedMessage>`، `useIntl()`   |
+| مكوّنات الخادم (Server Components) | `react-intl/server` | `createIntl()`، `defineMessage()`، `defineMessages()` |
+
+## إعداد المشروع
+
+### 1. تثبيت الاعتماديات
+
+<Tabs
+groupId="npm"
+defaultValue="npm"
+values={[
+{label: 'npm', value: 'npm'},
+{label: 'yarn', value: 'yarn'},
+{label: 'pnpm', value: 'pnpm'},
+]}>
+<TabItem value="npm">
+
+```sh
+npm i react-intl
+npm i -D @swc/plugin-formatjs @formatjs/cli
+```
+
+</TabItem>
+<TabItem value="yarn">
+
+```sh
+yarn add react-intl
+yarn add -D @swc/plugin-formatjs @formatjs/cli
+```
+
+</TabItem>
+<TabItem value="pnpm">
+
+```sh
+pnpm add react-intl
+pnpm add -D @swc/plugin-formatjs @formatjs/cli
+```
+
+</TabItem>
+</Tabs>
+
+### 2. إعداد إضافة SWC
+
+أضف [إضافة SWC](/docs/tooling/swc-plugin) إلى إعدادات Next.js لديك لتوليد المعرّفات تلقائياً والتصريف المسبق لشجرة AST:
+
+**next.config.js**
+
+```js
+module.exports = {
+  experimental: {
+    swcPlugins: [
+      [
+        '@swc/plugin-formatjs',
+        {
+          idInterpolationPattern: '[sha512:contenthash:base64:6]',
+          ast: true,
+        },
+      ],
+    ],
+  },
+}
+```
+
+### 3. تنظيم رسائلك
+
+أنشئ مجلد `messages/` في جذر المشروع:
+
+```
+messages/
+  en.json
+  fr.json
+  de.json
+```
+
+**messages/en.json**
+
+```json
+{
+  "home.title": "Welcome to our app",
+  "home.description": "The best internationalized app"
+}
+```
+
+صرّف رسائلك مسبقاً لبيئة الإنتاج باستخدام [`@formatjs/cli`](/docs/tooling/cli):
+
+```sh
+formatjs compile messages/en.json --ast --out-file compiled-messages/en.json
+```
+
+راجع [دليل تحسين الأداء](/docs/guides/performance) لمزيد من التفاصيل حول التصريف المسبق لشجرة AST.
+
+## تحميل الرسائل حسب اللغة المحلية
+
+أنشئ دالة مساعدة لتحميل الرسائل للغة محلية معيّنة:
+
+**lib/i18n.ts**
+
+```ts
+export async function getMessages(locale: string) {
+  return (await import(`../messages/${locale}.json`)).default
+}
+
+export const locales = ['en', 'fr', 'de'] as const
+export const defaultLocale = 'en'
+```
+
+## البرمجية الوسيطة لاكتشاف اللغة المحلية
+
+استخدم البرمجية الوسيطة (middleware) في Next.js لاكتشاف اللغة المحلية للمستخدم وإعادة التوجيه:
+
+**middleware.ts**
+
+```ts
+import {match} from '@formatjs/intl-localematcher'
+import Negotiator from 'negotiator'
+import {type NextRequest, NextResponse} from 'next/server'
+import {defaultLocale, locales} from './lib/i18n'
+
+function getLocale(request: NextRequest): string {
+  const headers = {
+    'accept-language': request.headers.get('accept-language') ?? '',
+  }
+  const languages = new Negotiator({headers}).languages()
+  return match(languages, locales as unknown as string[], defaultLocale)
+}
+
+export function middleware(request: NextRequest) {
+  const {pathname} = request.nextUrl
+  const hasLocale = locales.some(
+    locale => pathname.startsWith(`/${locale}/`) || pathname === `/${locale}`
+  )
+  if (hasLocale) return
+
+  const locale = getLocale(request)
+  request.nextUrl.pathname = `/${locale}${pathname}`
+  return NextResponse.redirect(request.nextUrl)
+}
+
+export const config = {
+  matcher: ['/((?!_next|api|favicon.ico).*)'],
+}
+```
+
+## التخطيط مع IntlProvider (حد العميل)
+
+نظراً لأن `IntlProvider` مكوّن عميل، قم بتغليفه داخل حد عميل رقيق:
+
+**app/[locale]/providers.tsx**
+
+```tsx
+'use client'
+
+import {IntlProvider} from 'react-intl'
+
+export default function Providers({
+  locale,
+  messages,
+  children,
+}: {
+  locale: string
+  messages: Record<string, string>
+  children: React.ReactNode
+}) {
+  return (
+    <IntlProvider locale={locale} messages={messages}>
+      {children}
+    </IntlProvider>
+  )
+}
+```
+
+**app/[locale]/layout.tsx**
+
+```tsx
+import {getMessages} from '@/lib/i18n'
+import Providers from './providers'
+
+export default async function LocaleLayout({
+  children,
+  params,
+}: {
+  children: React.ReactNode
+  params: Promise<{locale: string}>
+}) {
+  const {locale} = await params
+  const messages = await getMessages(locale)
+
+  return (
+    <html lang={locale}>
+      <body>
+        <Providers locale={locale} messages={messages}>
+          {children}
+        </Providers>
+      </body>
+    </html>
+  )
+}
+```
+
+## مكوّنات العميل (Client Components)
+
+تستخدم مكوّنات العميل حزمة `react-intl` بشكل اعتيادي عبر `useIntl()` أو `<FormattedMessage>`:
+
+**app/[locale]/client-example.tsx**
+
+```tsx
+'use client'
+
+import {FormattedMessage, useIntl} from 'react-intl'
+
+export default function ClientExample() {
+  const intl = useIntl()
+  const title = intl.formatMessage({defaultMessage: 'Hello'})
+
+  return (
+    <div>
+      <h1>{title}</h1>
+      <p>
+        <FormattedMessage defaultMessage="This is a client component" />
+      </p>
+    </div>
+  )
+}
+```
+
+## مكوّنات الخادم (Server Components)
+
+لا يمكن لمكوّنات الخادم استخدام سياق React، لذا لا يمكنها الوصول إلى `IntlProvider`. بدلاً من ذلك، استخدم `createIntl` من `react-intl/server`:
+
+**app/[locale]/page.tsx**
+
+```tsx
+import {createIntl, createIntlCache} from 'react-intl/server'
+import {getMessages} from '@/lib/i18n'
+import ClientExample from './client-example'
+
+const cache = createIntlCache()
+
+export default async function Home({
+  params,
+}: {
+  params: Promise<{locale: string}>
+}) {
+  const {locale} = await params
+  const messages = await getMessages(locale)
+  const intl = createIntl({locale, messages}, cache)
+
+  return (
+    <main>
+      <h1>{intl.formatMessage({defaultMessage: 'Welcome'})}</h1>
+      <p>
+        {intl.formatMessage(
+          {defaultMessage: 'Today is {date, date, long}'},
+          {date: new Date()}
+        )}
+      </p>
+      <ClientExample />
+    </main>
+  )
+}
+```
+
+<Admonition type="info" title="react-intl/server">
+  يوفر التصدير `react-intl/server` كلاً من `createIntl` و`createIntlCache`
+  و`defineMessage` و`defineMessages` — كل ما تحتاجه للتنسيق الأمري دون توجيه
+  `'use client'`.
+</Admonition>
+
+## لماذا توجد نقطتا دخول؟
+
+تُوسم نقطة الدخول الرئيسية `react-intl` بـ `'use client'` لأنها تصدّر خطافات React ومزوّدات السياق. وسيؤدي استيرادها داخل مكوّن خادم إلى إجبار شجرة المكوّنات بأكملها على التحول إلى حد عميل.
+
+بينما تعيد `react-intl/server` تصدير الأجزاء غير المعتمدة على React فقط (`createIntl`، `createIntlCache`، `defineMessage`، `defineMessages`)، لذا فهي آمنة للاستخدام في مكوّنات الخادم دون التسبب في تجميع شيفرة العميل.
+
+## نصائح للأداء
+
+- استخدم [إضافة SWC](/docs/tooling/swc-plugin) مع `ast: true` بدلاً من `babel-plugin-formatjs` — فهي أسرع ومدعومة بشكل أصلي في Next.js.
+- صرّف الرسائل مسبقاً واستخدم الاسم المستعار للبناء الخالي من المحلّل لتقليص حجم الحزمة المجمّعة بنسبة تقارب 40%. راجع [دليل تحسين الأداء](/docs/guides/performance).
+- حمّل الرسائل لكل لغة محلية باستخدام `import()` الديناميكي حتى لا تُضمَّن في حزمة كل صفحة سوى رسائل اللغة المحلية النشطة.
+- استخدم `createIntlCache()` لمشاركة ذاكرة التخزين المؤقت لتنسيق Intl عبر عدة استدعاءات `createIntl` في مكوّنات الخادم.

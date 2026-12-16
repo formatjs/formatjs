@@ -1,0 +1,303 @@
+مكتبة تكميلية لـ Intl.RelativeTimeFormat مختبَرة باستخدام [مجموعة اختبارات التوافق الرسمية لـ ECMAScript](https://github.com/tc39/test262)
+
+[![npm Version](https://img.shields.io/npm/v/@formatjs/intl-relativetimeformat.svg?style=flat-square)](https://www.npmjs.org/package/@formatjs/intl-relativetimeformat)
+![size](https://badgen.net/bundlephobia/minzip/@formatjs/intl-relativetimeformat)
+
+## التوافق مع مواصفات ECMA-402
+
+تطبّق هذه الحزمة `Intl.RelativeTimeFormat`. راجع [تقرير التوافق](https://github.com/formatjs/formatjs/blob/main/knowledge-base/014-test262-conformance.md) للاطلاع على التغطية المختبَرة والقيود المعروفة.
+
+يتبع التحليل الداخلي لأنماط اللغات المحلية [ECMA-402 §9.2.15](https://tc39.es/ecma402/#sec-partitionpattern)
+باستخدام عمليات سلاسل نصية مُلتقَطة مسبقًا. ولا يزال التوافق الكامل للمنسّق
+متابَعًا في التقرير المذكور أعلاه.
+
+### تفاصيل المواصفات
+
+- **مقترح TC39**: [Intl.RelativeTimeFormat](https://tc39.es/proposal-intl-relative-time/)
+- **المرحلة**: المرحلة 4 (نهائية)
+- **قسم المواصفات**: ECMA-402
+
+### ✅ جميع الميزات مطبَّقة
+
+#### الدوال الأساسية
+
+- **`format(value, unit)`** - تنسيق قيمة زمنية نسبية في صورة سلسلة نصية مترجَمة وفق اللغة المحلية
+- **`formatToParts(value, unit)`** - تنسيق قيمة زمنية نسبية وإعادة مصفوفة من الأجزاء
+- **`resolvedOptions()`** - إعادة خيارات التنسيق المحسومة
+- **`supportedLocalesOf(locales)`** - التحقق من اللغات المحلية المدعومة
+
+#### خيارات النمط
+
+قيم النمط الثلاث جميعها مدعومة:
+
+- **`'long'`** (افتراضي) - صيغة النص الكاملة (مثل "in 3 days" و"3 days ago")
+- **`'short'`** - الصيغة المختصرة (مثل "in 3 days" و"3 days ago")
+- **`'narrow'`** - الصيغة الأكثر إيجازًا (مثل "in 3d" و"3d ago")
+
+#### الخيارات الرقمية
+
+- **`'always'`** (افتراضي) - استخدام الصيغة الرقمية دائمًا (مثل "in 1 day")
+- **`'auto'`** - استخدام اللغة الطبيعية عند توفرها (مثل "tomorrow" بدلًا من "in 1 day")
+
+عند استخدام `numeric: 'auto'`، تستخدم القيم الخاصة مثل -1 و0 و1 عبارات حرفية مترجَمة:
+
+- `format(-1, 'day')` → "yesterday"
+- `format(0, 'day')` → "today"
+- `format(1, 'day')` → "tomorrow"
+- `format(-1, 'week')` → "last week"
+- `format(1, 'week')` → "next week"
+
+#### وحدات الزمن
+
+وحدات الزمن الثماني جميعها مدعومة بالكامل (بصيغتي المفرد والجمع):
+
+- **`'year'` / `'years'`** - السنوات
+- **`'quarter'` / `'quarters'`** - الأرباع (فترات من 3 أشهر)
+- **`'month'` / `'months'`** - الأشهر
+- **`'week'` / `'weeks'`** - الأسابيع
+- **`'day'` / `'days'`** - الأيام
+- **`'hour'` / `'hours'`** - الساعات
+- **`'minute'` / `'minutes'`** - الدقائق
+- **`'second'` / `'seconds'`** - الثواني
+
+#### التكامل مع قواعد الجمع
+
+يعالج التطبيق صيغ الجمع تلقائيًا باستخدام `Intl.PluralRules`:
+
+- يختار فئة الجمع الصحيحة (`zero`، `one`، `two`، `few`، `many`، `other`)
+- يعمل مع جميع قواعد الجمع في LDML عبر أكثر من 700 لغة محلية
+- يضمن ناتجًا صحيحًا نحويًا في جميع اللغات
+
+#### دعم أنظمة الترقيم
+
+- يدعم أنظمة ترقيم بديلة (مثل الأرقام العربية الهندية، والتايلاندية، والديفاناغارية)
+- يرثها تلقائيًا من اللغة المحلية، أو يمكن ضبطها صراحةً
+- يتحقق من صحة معرّفات أنظمة الترقيم وفق مواصفات ECMA-402
+
+### مثال على الاستخدام
+
+#### الاستيراد العام
+
+```js
+import '@formatjs/intl-relativetimeformat/polyfill.js'
+
+// Basic usage with numeric: 'always' (default)
+const rtf = new Intl.RelativeTimeFormat('en', {style: 'long'})
+rtf.format(-1, 'day') // "1 day ago"
+rtf.format(2, 'week') // "in 2 weeks"
+rtf.format(-3, 'month') // "3 months ago"
+
+// Using numeric: 'auto' for natural language
+const rtfAuto = new Intl.RelativeTimeFormat('en', {
+  numeric: 'auto',
+  style: 'long',
+})
+rtfAuto.format(-1, 'day') // "yesterday"
+rtfAuto.format(0, 'day') // "today"
+rtfAuto.format(1, 'day') // "tomorrow"
+rtfAuto.format(-5, 'day') // "5 days ago" (no special literal)
+
+// Short style
+const rtfShort = new Intl.RelativeTimeFormat('en', {style: 'short'})
+rtfShort.format(3, 'hour') // "in 3 hr."
+
+// Narrow style
+const rtfNarrow = new Intl.RelativeTimeFormat('en', {style: 'narrow'})
+rtfNarrow.format(-2, 'year') // "2y ago"
+
+// formatToParts for custom rendering
+const parts = rtf.formatToParts(3, 'day')
+// [
+//   {type: "literal", value: "in "},
+//   {type: "integer", value: "3", unit: "day"},
+//   {type: "literal", value: " days"}
+// ]
+
+// Different languages with proper plural rules
+const rtfFr = new Intl.RelativeTimeFormat('fr')
+rtfFr.format(-1, 'day') // "il y a 1 jour"
+rtfFr.format(-5, 'day') // "il y a 5 jours"
+
+const rtfAr = new Intl.RelativeTimeFormat('ar')
+rtfAr.format(1, 'day') // "خلال يوم واحد"
+rtfAr.format(2, 'day') // "خلال يومين" (dual form)
+rtfAr.format(3, 'day') // "خلال ٣ أيام" (plural form)
+```
+
+<Admonition type="info">
+    لا يتضمن الاستيراد العام تصريحات أنواع TypeScript.
+    لمشاريع TypeScript، نوصي باستخدام استيرادات وحدات ES بدلًا من ذلك.
+
+    إذا اخترت استخدام الاستيراد العام، فلتجنّب أخطاء الأنواع، عليك تضمين ملفات تصريح الأنواع المقابلة (.d.ts) يدويًا في مشروعك.
+
+</Admonition>
+
+#### وحدات ES
+
+```js
+import {RelativeTimeFormat} from '@formatjs/intl-relativetimeformat'
+
+// Basic usage with numeric: 'always' (default)
+const rtf = new RelativeTimeFormat('en', {style: 'long'})
+rtf.format(-1, 'day') // "1 day ago"
+```
+
+### بيانات اللغات المحلية
+
+تتضمن هذه المكتبة التكميلية بيانات شاملة لأكثر من 700 لغة محلية من CLDR، مما يضمن:
+
+- قواعد جمع دقيقة لجميع اللغات
+- أنماطًا صحيحة للزمن النسبي (الماضي/المستقبل)
+- عبارات حرفية باللغة الطبيعية للقيم الشائعة
+- دعم أشكال الأنماط الثلاثة جميعها لكل لغة محلية
+
+## التثبيت
+
+<Tabs
+groupId="npm"
+defaultValue="npm"
+values={[
+{label: 'npm', value: 'npm'},
+{label: 'yarn', value: 'yarn'},
+{label: 'pnpm', value: 'pnpm'},
+]}>
+<TabItem value="npm">
+
+```sh
+npm i @formatjs/intl-relativetimeformat
+```
+
+</TabItem>
+<TabItem value="yarn">
+
+```sh
+yarn add @formatjs/intl-relativetimeformat
+```
+
+</TabItem>
+<TabItem value="pnpm">
+
+```sh
+pnpm add @formatjs/intl-relativetimeformat
+```
+
+</TabItem>
+</Tabs>
+
+## المتطلبات
+
+تتطلب هذه الحزمة الإمكانات التالية:
+
+- [`Intl.getCanonicalLocales`](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Intl/getCanonicalLocales) أو [مكتبتها التكميلية](intl-getcanonicallocales)
+- [`Intl.Locale`](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Intl/Locale) أو [مكتبتها التكميلية](intl-locale).
+- [`Intl.PluralRules`](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/PluralRules) أو [مكتبتها التكميلية](intl-pluralrules).
+- `Intl.NumberFormat` مع `formatToParts` ودعم نظام الترقيم المختار، أو [المكتبة التكميلية لـ NumberFormat](intl-numberformat).
+
+يدعم الخيار `numberingSystem` والامتداد `nu` في اللغة المحلية أنظمةَ الترقيم
+في CLDR. فعلى سبيل المثال، تُنسِّق الإنجليزية مع `numberingSystem: 'arab'` القيمة 1234.5 يومًا على هيئة
+`in ١٬٢٣٤٫٥ days`. حمّل المكتبة التكميلية لـ NumberFormat عندما تفتقر البيئة المضيفة إلى
+نظام الترقيم المطلوب.
+
+## الاستخدام
+
+### عبر polyfill-fastly.io
+
+يمكنك استخدام [أداة إنشاء الروابط في polyfill-fastly.io](https://polyfill-fastly.io/) لإنشاء وسم script للمكتبة التكميلية الخاصة بـ `Intl.RelativeTimeFormat`. لا يتضمن الرابط المُنشأ افتراضيًا أي بيانات للغات المحلية. ولإضافة بيانات اللغات المحلية، ألحِق `Intl.RelativeTimeFormat.~locale.<locale>` بقائمة الميزات لديك. على سبيل المثال:
+
+```html
+<!-- Polyfill Intl.RelativeTimeFormat, its dependencies & `en` locale data -->
+<script src="https://polyfill-fastly.io/v3/polyfill.min.js?features=Intl.RelativeTimeFormat,Intl.RelativeTimeFormat.~locale.en"></script>
+```
+
+### الاستخدام البسيط
+
+```tsx
+import '@formatjs/intl-relativetimeformat/polyfill.js'
+import '@formatjs/intl-relativetimeformat/locale-data/en.js' // locale-data for en
+```
+
+### الاستيراد الديناميكي مع اكتشاف الإمكانات
+
+تلجأ `shouldPolyfill()` إلى البديل الاحتياطي عندما يكون استعلام اللغة المحلية في البيئة المضيفة مفقودًا أو يُلقي استثناءً.
+
+```tsx
+async function polyfill(locale: string) {
+  const unsupportedLocale = shouldPolyfill(locale)
+  // This locale is supported
+  if (!unsupportedLocale) {
+    return
+  }
+  // Load the polyfill 1st BEFORE loading data
+  await import('@formatjs/intl-relativetimeformat/polyfill-force.js')
+  await import(
+    `@formatjs/intl-relativetimeformat/locale-data/${unsupportedLocale}.js`
+  )
+}
+```
+
+## الاختبارات
+
+يشغّل الهدف `:test262` في Bazel مجموعة الاختبارات الأصلية مقابل خط أساس مُراجَع للإخفاقات. ونجاح فحص خط الأساس لا يعني أن جميع الاختبارات قد نجحت. راجع [تقرير التوافق](https://github.com/formatjs/formatjs/blob/main/knowledge-base/014-test262-conformance.md)؛ وشغّل `bazel test //packages/intl-relativetimeformat:test262-strict` لاشتراط عدم وجود أي إخفاقات.
+
+يحافظ تحميل بيانات اللغة المحلية `und` على بيانات الإنجليزية الموجودة. وتبقى الأنماط الجذرية
+منفصلة عن الأنماط الخاصة بكل لغة، بغضّ النظر عن ترتيب التسجيل.
+
+تستخدم منسّقات الأرقام وصيغ الجمع الداخلية اللغة المحلية المحسومة. ولا تملك خيارات الأرقام
+الداخلية نموذجًا أوليًا (prototype)، لذا لا يمكن للخيارات الموروثة غير ذات الصلة أن تؤثر فيها.
+
+تسجّل بيانات اللغات المحلية متغيّرات المحتوى الافتراضي في CLDR، مثل `en-US` للإنجليزية.
+ويحافظ تحميل البيانات الإقليمية على بيانات اللغة المحمَّلة صراحةً.
+
+## Rust وHermes
+
+تدعم الحزمة التجريبية `formatjs_intl_relativetimeformat` جميع وحدات الزمن
+النسبي، والأنماط long/short/narrow، والقيمتين always/auto للخيار numeric، والأجزاء المنسَّقة.
+وتُصرِّف [Hermes Intl SDK](/docs/guides/hermes-intl) سجلات اللغات المحلية المختارة.
+ويمكن لمزوّدي Rust المخصّصين استخدام السجل غير المصرَّف
+و`//crates/intl_relativetimeformat:locale_data` لتسجيل حزم JSON. وتتضمن كل حزمة أنماط الزمن النسبي إلى جانب
+بيانات الأرقام والجمع الخاصة بها. ولا حاجة إلى ICU في البيئة المضيفة أو إلى منسّق JS عام.
+
+ينشئ مستدعو Rust نسخةً باستخدام وسوم اللغات المحلية المطلوبة وخيارات محدَّدة الأنواع،
+ثم ينسّقون نص Number مُطبَّعًا مع وحدة. وتحتفظ النسخ الموجودة ببياناتها
+عبر عمليات التسجيل اللاحقة. وتفصل واجهة C ABI مملوكة بين حسم اللغة المحلية
+والإنشاء النهائي، وتحافظ على التحقق من وحدات UTF-16.
+
+تربط تطبيقات Hermes الهدف `//native/hermes:relativetimeformat`، وتثبّت
+التوحيد القياسي، ثم تستدعي `formatjs::installRelativeTimeFormat(runtime)`.
+ولا تحتاج SDK إلى أن يحمّل التطبيق أي لغات محلية. وتظل التجاوزات الصريحة متاحة
+عبر `Intl.RelativeTimeFormat.__addLocaleData`.
+وتتضمن SDK المستقلة `:relativetimeformat`، والترويسات، ومصادر المحوّل،
+و`js/39-IntlRelativeTimeFormat.js` للتثبيت المصرَّف مسبقًا، واللغات المحلية المصرَّفة،
+و`examples/relativetimeformat-smoke.ts`. راجع
+[دليل SDK](https://github.com/formatjs/formatjs/blob/main/native/hermes/package/README.md).
+
+## الأداء المقيس
+
+### TypeScript وJavaScript الأصلية
+
+قيس بتاريخ 2026-10-31 على Apple M4 Max، وmacOS arm64، وNode 24.14.0 / ICU 78.2؛ المصدر `56d15e997`. القيمة الوسيطة لسبع جولات بعد الإحماء.
+
+| العملية                     | TS عملية/ثانية | TS مع الدوال المساعدة الكاملة عملية/ثانية | JS الأصلية عملية/ثانية |
+| --------------------------- | -------------: | ----------------------------------------: | ---------------------: |
+| format                      |      1,837,679 |                                 1,279,280 |              5,014,887 |
+| formatToParts               |      1,957,444 |                                 1,314,708 |              2,128,231 |
+| construct + resolvedOptions |        655,920 |                                   584,223 |                221,976 |
+
+يستخدم TS الدوال المساعدة لـ Intl في البيئة المضيفة؛ بينما يثبّت "TS مع الدوال المساعدة الكاملة" جميع واجهات FormatJS Intl البرمجية.
+ويُستثنى من القياس تحميل الوحدات وتسجيل البيانات. وتتضمن صفوف الإنشاء
+`resolvedOptions()`. هذه قياسات مرجعية دقيقة على أجهزة سطح المكتب؛ وقد تختلف بيانات
+اللغات المحلية الأصلية. وتشير العلامة † إلى الصفوف المتذبذبة (نسبة أقصى جولة إلى أدناها > 1.5). راجع [أحمال العمل والأوامر والنتائج الخام](https://github.com/formatjs/formatjs/tree/main/benchmarks/polyfills).
+
+### نواة Rust
+
+| عملية نواة Rust             | ميكروثانية/استدعاء | نواة Rust عملية/ثانية |
+| --------------------------- | -----------------: | --------------------: |
+| format                      |              0.229 |             4,372,361 |
+| formatToParts               |              0.288 |             3,467,085 |
+| construct + resolvedOptions |              0.544 |             1,839,359 |
+
+الجهاز نفسه ومراجعة المصدر نفسها، مع بناء Rust مُحسَّن، وسبع جولات بعد الإحماء.
+تستثني أزمنة نواة Rust العمل المتعلق بـ Hermes/JSI وحدود JS؛ والمدخلات عبارة عن
+سلاسل نصية Rust/UTF-16 مُعدّة مسبقًا. وتحول الفروق في البيانات وحدود الواجهات البرمجية دون الادعاء بنسب تسريع
+مباشرة مقارنةً بـ TS/JS الأصلية. وتشير العلامة † إلى نسبة أقصى جولة إلى أدناها > 1.5.
+[تفاصيل أحمال العمل والنتائج الخام](https://github.com/formatjs/formatjs/tree/main/benchmarks/polyfills#rust-core-suite).

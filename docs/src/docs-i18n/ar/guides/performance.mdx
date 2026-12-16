@@ -1,0 +1,155 @@
+صُمّمت `react-intl` ومنظومة FormatJS لتوفير تدويل عالي الأداء. ويجمع هذا الدليل جميع التقنيات اللازمة لتحسين حجم الحزمة المجمّعة والأداء في وقت التشغيل.
+
+## التصريف المسبق للرسائل إلى شجرة AST
+
+أكبر تحسين منفرد هو التصريف المسبق لرسائل ICU إلى شجرة AST في وقت البناء باستخدام [`@formatjs/cli compile`](/docs/tooling/cli):
+
+```sh
+formatjs compile lang/en.json --ast --out-file compiled/en.json
+```
+
+يلغي هذا تحليل سلاسل رسائل ICU في وقت التشغيل. وتكون المكاسب ملحوظة أكثر عندما:
+
+- تكون لديك رسائل كثيرة ذات صيغة ICU معقدة (صيغ الجمع، وselect، والبنى المتداخلة).
+- تعرض رسائل منسّقة كثيرة عند التحميل الأولي (مثل العرض من جهة الخادم SSR أو النماذج الكبيرة).
+
+مرّر ملف JSON المصرَّف مباشرةً إلى `IntlProvider`:
+
+```tsx
+import messages from './compiled/en.json'
+;<IntlProvider locale="en" messages={messages}>
+  <App />
+</IntlProvider>
+```
+
+<Admonition type="caution" title="إبطال ذاكرة التخزين المؤقت">
+  بما أن هذا النهج يستخدم شجرة AST مصدرًا للبيانات، فإن أي تغييرات على شجرة AST
+  الخاصة بـ `@formatjs/icu-messageformat-parser` ستتطلب إعادة التصريف.
+</Admonition>
+
+يمكنك أيضًا إجراء التصريف المسبق في وقت البناء باستخدام إضافة لأداة التجميع بدلًا من CLI. إذ تدعم جميع إضافات أدوات التجميع في FormatJS الخيار `ast: true`:
+
+- [babel-plugin-formatjs](/docs/tooling/babel-plugin) — `"ast": true`
+- [إضافة SWC](/docs/tooling/swc-plugin) — `ast: true` (موصى بها لـ Next.js)
+- [Unplugin (Vite وWebpack وRollup وesbuild وRspack)](/docs/tooling/unplugin) — `ast: true`
+- [@formatjs/ts-transformer](/docs/tooling/ts-transformer) — `ast: true`
+
+## إزالة المحلّل (حجم أصغر بنحو 40%)
+
+إذا كانت **جميع** رسائلك وقيم `defaultMessage` مصرَّفة مسبقًا إلى شجرة AST (عبر CLI أو إضافة لأداة التجميع مع `ast: true`)، فيمكنك تعيين اسم بديل (alias) لـ `@formatjs/icu-messageformat-parser` يشير إلى نسختها الخالية من المحلّل. يزيل هذا شيفرة المحلّل بالكامل ويقلّص حجم `react-intl` بنحو 40%.
+
+### webpack / Next.js
+
+```js
+// next.config.js or webpack.config.js
+module.exports = {
+  webpack(config) {
+    config.resolve.alias['@formatjs/icu-messageformat-parser'] =
+      '@formatjs/icu-messageformat-parser/no-parser.js'
+    return config
+  },
+}
+```
+
+### Vite / Rollup
+
+```ts
+// vite.config.ts
+import {defineConfig} from 'vite'
+
+export default defineConfig({
+  resolve: {
+    alias: {
+      '@formatjs/icu-messageformat-parser':
+        '@formatjs/icu-messageformat-parser/no-parser.js',
+    },
+  },
+})
+```
+
+<Admonition type="caution" title="يجب تصريف جميع الرسائل مسبقًا">
+  إذا كانت أي رسالة لا تزال سلسلة نصية خامًا (وليست شجرة AST)، فستفشل في وقت
+  التشغيل لأن المحلّل قد أُزيل. تأكد من أن كل مسار للرسائل يمرّ عبر التصريف المسبق
+  قبل تفعيل هذا الاسم البديل.
+</Admonition>
+
+## إزالة بيانات اللغات المحلية غير المستخدمة (Tree-shaking)
+
+تشحن حزم المكتبات التكميلية (مثل `@formatjs/intl-numberformat`) بيانات لأكثر من 700 لغة محلية. لذا استورد فقط اللغات المحلية التي يدعمها تطبيقك فعليًا:
+
+```ts
+// Good — only loads the locales you need
+import '@formatjs/intl-numberformat/polyfill'
+import '@formatjs/intl-numberformat/locale-data/en'
+import '@formatjs/intl-numberformat/locale-data/fr'
+import '@formatjs/intl-numberformat/locale-data/de'
+```
+
+لا تستخدم أبدًا استيرادات شاملة مثل `@formatjs/intl-numberformat/locale-data/all` في بيئة الإنتاج، إذ يجلب ذلك كل اللغات المحلية وقد يضيف مئات الكيلوبايتات إلى الحزمة المجمّعة.
+
+للتطبيقات التي تدعم لغات محلية كثيرة، حمّل بيانات اللغات المحلية ديناميكيًا:
+
+```ts
+async function loadLocaleData(locale: string) {
+  await import(`@formatjs/intl-numberformat/locale-data/${locale}`)
+}
+```
+
+## المكتبات التكميلية الانتقائية
+
+لا تحتاج جميع البيئات إلى جميع المكتبات التكميلية. تحقّق مما تدعمه بيئة التشغيل المستهدفة بالفعل، ووفّر عبر المكتبات التكميلية ما ينقصها فقط:
+
+```ts
+import {shouldPolyfill as shouldPolyfillNumberFormat} from '@formatjs/intl-numberformat/should-polyfill'
+import {shouldPolyfill as shouldPolyfillPluralRules} from '@formatjs/intl-pluralrules/should-polyfill'
+
+async function polyfill(locale: string) {
+  if (shouldPolyfillPluralRules(locale)) {
+    await import('@formatjs/intl-pluralrules/polyfill-force')
+    await import(`@formatjs/intl-pluralrules/locale-data/${locale}`)
+  }
+  if (shouldPolyfillNumberFormat(locale)) {
+    await import('@formatjs/intl-numberformat/polyfill-force')
+    await import(`@formatjs/intl-numberformat/locale-data/${locale}`)
+  }
+}
+```
+
+تصدّر كل حزمة من حزم المكتبات التكميلية دالة `shouldPolyfill` تكتشف ما إذا كانت المكتبة التكميلية مطلوبة في البيئة الحالية. ويكتسب هذا أهمية خاصة في [React Native + Hermes](/docs/guides/react-native-hermes) حيث لا يتوفر أصليًا سوى بعض واجهات Intl البرمجية.
+
+## أداء مطابقة اللغات المحلية
+
+تستخدم `@formatjs/intl-localematcher` تحسينًا من ثلاث مراتب:
+
+1. **المرتبة 1**: مطابقة تامة بتعقيد O(1) عبر البحث في Set
+2. **المرتبة 2**: توسيع اللغة المحلية (maximization) مع الإزالة التدريجية للوسوم الفرعية
+3. **المرتبة 3**: حساب المسافة الكامل وفق UTS #35 في CLDR مع التخزين المؤقت للنتائج (memoization)
+
+في معظم الحالات، تحسم المرتبة 1 أو 2 المطابقةَ دون الوصول أبدًا إلى مسار المرتبة 3 المكلف. وقد خفّض هذا التحسين زمن مطابقة اللغات المحلية من نحو 610 ملّي ثانية إلى نحو 1.4 ملّي ثانية (أسرع بـ 439 مرة) في البيئات التي تُحمَّل فيها أكثر من 700 لغة محلية (مثل React Native مع بيانات المكتبات التكميلية المحمَّلة تلقائيًا).
+
+إذا كنت تتحكم في اللغات المحلية المتاحة، فرتّبها من الأكثر تحديدًا إلى الأقل تحديدًا للحصول على أفضل معدل إصابة لذاكرة التخزين المؤقت.
+
+## فضّل الواجهات البرمجية الأمرية
+
+الواجهات البرمجية الأمرية مثل `intl.formatMessage()` أسرع من مكوّنات `<FormattedMessage>` لأنها تتجنب إنشاء عُقد عناصر React إضافية:
+
+```tsx
+// Faster — no extra React elements
+const title = intl.formatMessage({defaultMessage: 'Welcome, {name}'}, {name})
+
+// Slower — creates wrapper React elements
+<FormattedMessage defaultMessage="Welcome, {name}" values={{name}} />
+```
+
+لكلا النهجين الإمكانات نفسها. استخدم الواجهات البرمجية الأمرية في المسارات الساخنة والحلقات، أو عندما لا تحتاج إلى النص المنسّق (وسوم XML داخل الرسائل). ويظل `<FormattedMessage>` الخيار الأفضل عندما تحتاج إلى استيفاء نص منسّق باستخدام مكوّنات React.
+
+## قائمة مراجعة موجزة
+
+| التقنية                                          | الأثر                                       | الجهد                                                         |
+| ------------------------------------------------ | ------------------------------------------- | ------------------------------------------------------------- |
+| التصريف المسبق للرسائل (`ast: true`)             | مرتفع: يلغي التحليل في وقت التشغيل          | منخفض: تغيير واحد في الإعدادات                                |
+| إزالة المحلّل (اسم بديل no-parser)                | مرتفع: تقليص الحزمة المجمّعة بنحو 40%        | منخفض: اسم بديل واحد مع التحقق من أن جميع الرسائل مصرَّفة مسبقًا |
+| إزالة بيانات اللغات المحلية غير المستخدمة        | مرتفع: يوفّر مئات الكيلوبايتات               | منخفض: استيرادات انتقائية                                     |
+| المكتبات التكميلية الانتقائية (`shouldPolyfill`) | متوسط: تخطّي المكتبات التكميلية غير الضرورية | منخفض: استيرادات مشروطة                                       |
+| الواجهات البرمجية الأمرية في المسارات الساخنة    | متوسط: عناصر React أقل                      | منخفض: استخدم `intl.formatMessage()`                          |
+| مُطابِق اللغات المحلية (تلقائي)                    | مرتفع في RN/Hermes: أسرع بـ 439 مرة         | لا شيء: تحسين مدمج                                            |

@@ -1,0 +1,69 @@
+## تغييرات واجهة البرمجة غير المتوافقة مع الإصدارات السابقة
+
+### إزالة المكوّن عالي الرتبة `injectIntl`
+
+أُزيل المكوّن عالي الرتبة (higher-order component) `injectIntl`. استخدم الخطاف `useIntl()` بدلًا منه.
+
+قبل:
+
+```tsx
+import {injectIntl, WrappedComponentProps} from 'react-intl'
+
+class MyComponent extends React.Component<WrappedComponentProps> {
+  render() {
+    const {intl} = this.props
+    return <div>{intl.formatMessage({defaultMessage: 'Hello'})}</div>
+  }
+}
+
+export default injectIntl(MyComponent)
+```
+
+بعد:
+
+```tsx
+import {useIntl} from 'react-intl'
+
+function MyComponent() {
+  const intl = useIntl()
+  return <div>{intl.formatMessage({defaultMessage: 'Hello'})}</div>
+}
+
+export default MyComponent
+```
+
+كما أُزيل النوعان `WithIntlProps` و`WrappedComponentProps`.
+
+### إزالة `hoist-non-react-statics`
+
+لم تعد الحزمة `hoist-non-react-statics` من الاعتماديات، إذ كانت تُستخدم من قِبل `injectIntl` فقط.
+
+### إزالة `window.__REACT_INTL_CONTEXT__` و`window.__REACT_INTL_BYPASS_GLOBAL_CONTEXT__`
+
+أُزيل الحل البديل القائم على سياق عام في كائن window، والذي كان يعالج وجود نسخ متعددة من `react-intl`. إذا كانت لديك نسخ متعددة من `react-intl`، فتأكد من إزالة التكرار بينها في أداة التجميع الخاصة بك.
+
+### أصبح `IntlProvider` مكوّنًا دالّيًا
+
+حُوِّل `IntlProvider` من صنف `PureComponent` إلى مكوّن دالّي (functional component). ينبغي أن يكون هذا التغيير شفافًا لمعظم المستخدمين، لكن إن كنت تعتمد على واجهات برمجة مكوّنات الأصناف (مثل استخدام `ref` للوصول إلى النسخة)، فستحتاج إلى تحديث الشيفرة الخاصة بك.
+
+## الميزات الجديدة
+
+### الموجّه `"use client"`
+
+تتضمن نقطة الدخول الرئيسية لـ `react-intl` الآن الموجّه `"use client"`، مما يجعلها متوافقة مع React Server Components في أطر عمل مثل Next.js App Router.
+
+### التصدير `react-intl/server`
+
+تتوفر نقطة دخول جديدة هي `react-intl/server` للاستخدام في React Server Components:
+
+```tsx
+import {createIntl, createIntlCache, defineMessage} from 'react-intl/server'
+
+const cache = createIntlCache()
+const intl = createIntl({locale: 'en', messages: {}}, cache)
+
+const message = defineMessage({defaultMessage: 'Hello'})
+const formatted = intl.formatMessage(message)
+```
+
+لا يتضمن هذا التصدير الموجّه `"use client"`، لذا يمكن استيراده بأمان من مكوّنات الخادم.

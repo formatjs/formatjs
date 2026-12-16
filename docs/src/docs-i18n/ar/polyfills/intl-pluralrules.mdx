@@ -1,0 +1,235 @@
+مكتبة تكميلية لـ [`Intl.PluralRules`](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/PluralRules) مختبَرة باستخدام [مجموعة اختبارات التوافق الرسمية لـ ECMAScript](https://github.com/tc39/test262)
+
+[![npm Version](https://img.shields.io/npm/v/@formatjs/intl-pluralrules.svg?style=flat-square)](https://www.npmjs.org/package/@formatjs/intl-pluralrules)
+![size](https://badgen.net/bundlephobia/minzip/@formatjs/intl-pluralrules)
+
+## التوافق مع مواصفات ECMA-402
+
+يستخدم الوصول إلى الحقول الخاصة (private slots) دوال WeakMap المُلتقَطة عند تحميل الوحدة.
+
+تطبّق هذه الحزمة `Intl.PluralRules`. راجع [تقرير التوافق](https://github.com/formatjs/formatjs/blob/main/knowledge-base/014-test262-conformance.md) للاطلاع على التغطية المختبَرة والقيود المعروفة.
+
+### ✅ الميزات المطبَّقة
+
+#### الدوال الأساسية
+
+- **`select(number)`** - تُعيد فئة الجمع لعدد ما (`'zero'`، `'one'`، `'two'`، `'few'`، `'many'`، `'other'`)
+- **`selectRange(start, end)`** - تُعيد فئة الجمع لنطاق من الأعداد
+- **`resolvedOptions()`** - تُعيد الخيارات المحسومة
+- **`supportedLocalesOf(locales)`** - تُعيد اللغات المحلية المدعومة
+
+#### أنواع القواعد
+
+- **`'cardinal'`** (افتراضي) - للأعداد الأصلية (مثل "1 item" و"2 items")
+- **`'ordinal'`** - للأعداد الترتيبية (مثل "1st" و"2nd" و"3rd")
+
+#### بيانات اللغات المحلية
+
+- تدعم أكثر من 700 لغة محلية بقواعد جمع LDML دقيقة
+- تتضمن فئات الجمع الست جميعها وفقًا لمواصفات LDML
+- تتعامل مع قواعد الجمع المعقدة (فمثلًا للعربية 6 صيغ، وللصينية صيغة واحدة)
+
+تُولَّد وحدات بيانات اللغات المحلية من بيانات قواعد الجمع التكميلية في CLDR. وإذا كانت لغة محلية ما متاحة في مجموعات بيانات CLDR الأخرى لكنها غائبة عن قواعد الجمع التكميلية، فلن تنشر هذه الحزمة وحدة `locale-data` خاصة بها.
+
+يستخدم اختيار صيغة الجمع القيمةَ المقرَّبة وأرقام الكسور الظاهرة، بما في ذلك
+الأصفار التي يفرضها `minimumFractionDigits`.
+
+### مثال على الاستخدام
+
+#### الاستيراد العام
+
+```js
+import '@formatjs/intl-pluralrules/polyfill.js'
+
+const pr = new Intl.PluralRules('en')
+pr.select(0) // "other"
+pr.select(1) // "one"
+pr.select(2) // "other"
+
+const prOrdinal = new Intl.PluralRules('en', {type: 'ordinal'})
+prOrdinal.select(1) // "one"   (1st)
+prOrdinal.select(2) // "two"   (2nd)
+prOrdinal.select(3) // "few"   (3rd)
+prOrdinal.select(4) // "other" (4th)
+
+// selectRange for ranges
+pr.selectRange(1, 5) // "other" (1-5 items)
+```
+
+<Admonition type="info">
+    لا يتضمن الاستيراد العام تصريحات أنواع TypeScript.
+    لمشاريع TypeScript، نوصي باستخدام استيرادات وحدات ES بدلًا من ذلك.
+
+    إذا اخترت استخدام الاستيراد العام، فلتجنّب أخطاء الأنواع، عليك تضمين ملفات تصريح الأنواع المقابلة (.d.ts) يدويًا في مشروعك.
+
+</Admonition>
+
+#### وحدات ES
+
+```js
+import {PluralRules} from '@formatjs/intl-pluralrules'
+
+const pr = new PluralRules('en')
+pr.select(0) // "other"
+```
+
+## الإبقاء على الأصفار اللاحقة (المرحلة 3)
+
+تطبّق [مسودة Keep trailing zeros](https://tc39.es/proposal-intl-keep-trailing-zeros/).
+تُسهم دقة السلاسل النصية في معاملات الجمع الظاهرة؛ بينما تحتفظ مدخلات Number وBigInt
+بسلوكها الحالي.
+
+```js
+const pr = new Intl.PluralRules('en')
+pr.select(1) // "one"
+pr.select('1.0') // "other"
+pr.selectRange('1', '1.0') // "other"
+
+new Intl.PluralRules('en', {trailingZeroDisplay: 'stripToMinimum'}).select(
+  '1.0'
+) // "one"
+```
+
+تحذف `stripToMinimum` الأصفار اللاحقة الموجودة في المصدر بما يتجاوز الحد الأدنى المُعدّ
+لأرقام الكسور أو الأرقام المعنوية. ولا يزال الحد الأقصى للأرقام يقيّد الدقة. وتحذف `stripIfInteger`
+الكسر عندما تكون القيمة المقرَّبة عددًا صحيحًا. ويُعاد كلا الوضعين
+عبر `resolvedOptions()`. ولأن هذا مقترح في المرحلة 3، فإن `shouldPolyfill(locale)`
+لا تشترطه افتراضيًا؛ مرّر `shouldPolyfill(locale, {stage3: true})` من أجل
+اكتشاف غياب الدعم الأصلي، أو استورد `@formatjs/intl-pluralrules/polyfill-force.js`.
+
+## التثبيت
+
+<Tabs
+groupId="npm"
+defaultValue="npm"
+values={[
+{label: 'npm', value: 'npm'},
+{label: 'yarn', value: 'yarn'},
+{label: 'pnpm', value: 'pnpm'},
+]}>
+<TabItem value="npm">
+
+```sh
+npm i @formatjs/intl-pluralrules
+```
+
+</TabItem>
+<TabItem value="yarn">
+
+```sh
+yarn add @formatjs/intl-pluralrules
+```
+
+</TabItem>
+<TabItem value="pnpm">
+
+```sh
+pnpm add @formatjs/intl-pluralrules
+```
+
+</TabItem>
+</Tabs>
+
+## المتطلبات
+
+- [`Intl.getCanonicalLocales`](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Intl/getCanonicalLocales) أو [مكتبتها التكميلية](intl-getcanonicallocales)
+- [`Intl.Locale`](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Intl/Locale) أو [مكتبتها التكميلية](intl-locale).
+
+## الاستخدام
+
+### عبر polyfill-fastly.io
+
+يمكنك استخدام [أداة إنشاء الروابط في polyfill-fastly.io](https://polyfill-fastly.io/) لإنشاء وسم script للمكتبة التكميلية الخاصة بـ `Intl.PluralRules`. لا يتضمن الرابط المُنشأ افتراضيًا أي بيانات للغات المحلية. ولإضافة بيانات اللغات المحلية، ألحِق `Intl.PluralRules.~locale.<locale>` بقائمة الميزات لديك. على سبيل المثال:
+
+```html
+<!-- Polyfill Intl.PluralRules, its dependencies & `en` locale data -->
+<script src="https://polyfill-fastly.io/v3/polyfill.min.js?features=Intl.PluralRules,Intl.PluralRules.~locale.en"></script>
+```
+
+### الاستخدام البسيط
+
+```tsx
+import '@formatjs/intl-pluralrules/polyfill.js'
+import '@formatjs/intl-pluralrules/locale-data/en.js' // locale-data for en
+```
+
+### React Native
+
+تعمل شيفرة الاكتشاف الشرطي للمكتبة التكميلية [ببطء شديد على Android](https://github.com/formatjs/formatjs/issues/4463)، وقد تُبطئ زمن بدء تشغيل تطبيقك بثوانٍ. وبما أن React Native تستخدم Hermes التي لا تدعم `Intl.PluralRules`، فاستورد `/polyfill-force` بدلًا من ذلك للحصول على أداء أفضل بكثير:
+
+```tsx
+import '@formatjs/intl-pluralrules/polyfill-force.js' // instead of /polyfill
+import '@formatjs/intl-pluralrules/locale-data/en.js'
+```
+
+### الاستيراد الديناميكي مع اكتشاف الإمكانات
+
+تلجأ `shouldPolyfill()` إلى البديل الاحتياطي عندما يكون استعلام اللغة المحلية في البيئة المضيفة مفقودًا أو يُلقي استثناءً.
+
+```tsx
+async function polyfill(locale: string) {
+  const unsupportedLocale = shouldPolyfill(locale)
+  // This locale is supported
+  if (!unsupportedLocale) {
+    return
+  }
+  // Load the polyfill 1st BEFORE loading data
+  await import('@formatjs/intl-pluralrules/polyfill-force.js')
+  await import(`@formatjs/intl-pluralrules/locale-data/${unsupportedLocale}.js`)
+}
+```
+
+## خيارات المسودة وسلوك النطاقات
+
+يقبل `notation` القيم `standard` و`scientific` و`engineering` و`compact`.
+ويُتحقَّق من `compactDisplay` مع كل أنواع الترميز، لكنه لا يُبلَّغ عنه إلا مع `compact`.
+ويستخدم الترميز المختصر القيم الافتراضية المشتركة للأرقام المختصرة. وتُعيد `resolvedOptions()`
+كائنًا عاديًا، وتُبلغ عن إعدادات الترميز والتقريب، وتسرد
+فئات الجمع بالترتيب `zero` و`one` و`two` و`few` و`many` و`other`.
+وتقبل `selectRange()` نقاط نهاية لا نهائية؛ بينما تظل NaN تُلقي `RangeError`.
+
+يستخدم اختيار صيغة الجمع في الترميز المختصر جداول الأُسس المولَّدة من CLDR للغات المحلية التي
+تستخدم قواعدها `c`/`e`. ولا يتطلب تثبيت بيانات اللغات المحلية الخاصة بـ NumberFormat.
+
+تسجّل بيانات اللغات المحلية متغيّرات المحتوى الافتراضي في CLDR، مثل `en-US` للإنجليزية.
+ويحافظ تحميل البيانات الإقليمية على بيانات اللغة المحمَّلة صراحةً.
+
+## Rust على Hermes
+
+تتضمن [Hermes Intl SDK](/docs/guides/hermes-intl) تطبيقًا لـ PluralRules بلغة Rust.
+وتُصرَّف بيانات اللغات المحلية الافتراضية داخل الأرشيف؛ فلا تحمّل سكربتات التطبيق
+حزم JSON. ابنِ SDK مخصّصة باستخدام `--//crates/intl_data:locales=en,fr`.
+تتولى Rust مطابقة اللغات المحلية، والتقريب العددي الدقيق، واختيار القواعد عبر ICU4X.
+ولا يزال بإمكان المستهلكين الأفراد ربط `:pluralrules` واستدعاء
+`formatjs::installPluralRules(runtime)` بعد التوحيد القياسي (canonicalization).
+
+## الأداء المقيس
+
+### TypeScript وJavaScript الأصلية
+
+قيس بتاريخ 2026-10-31 على Apple M4 Max، وmacOS arm64، وNode 24.14.0 / ICU 78.2؛ المصدر `56d15e997`. القيمة الوسيطة لسبع جولات بعد الإحماء.
+
+| العملية                     | TS عملية/ثانية | TS مع الدوال المساعدة الكاملة عملية/ثانية | JS الأصلية عملية/ثانية |
+| --------------------------- | -------------: | ----------------------------------------: | ---------------------: |
+| select cardinal             |        932,544 |                                   919,918 |              4,552,086 |
+| select ordinal              |        861,028 |                                   875,162 |              2,645,170 |
+| construct + resolvedOptions |        685,222 |                                   621,338 |                316,752 |
+
+يستخدم TS الدوال المساعدة لـ Intl في البيئة المضيفة؛ بينما يثبّت "TS مع الدوال المساعدة الكاملة" جميع واجهات FormatJS Intl البرمجية.
+ويُستثنى من القياس تحميل الوحدات وتسجيل البيانات. وتتضمن صفوف الإنشاء
+`resolvedOptions()`. هذه قياسات مرجعية دقيقة على أجهزة سطح المكتب؛ وقد تختلف بيانات
+اللغات المحلية الأصلية. وتشير العلامة † إلى الصفوف المتذبذبة (نسبة أقصى جولة إلى أدناها > 1.5). راجع [أحمال العمل والأوامر والنتائج الخام](https://github.com/formatjs/formatjs/tree/main/benchmarks/polyfills).
+
+### نواة Rust
+
+| عملية نواة Rust             | ميكروثانية/استدعاء | نواة Rust عملية/ثانية |
+| --------------------------- | -----------------: | --------------------: |
+| select cardinal             |              0.059 |            16,854,579 |
+| select ordinal              |              0.065 |            15,323,842 |
+| construct + resolvedOptions |              0.073 |            13,781,888 |
+
+الجهاز نفسه ومراجعة المصدر نفسها، مع بناء Rust مُحسَّن، وسبع جولات بعد الإحماء.
+تستثني أزمنة نواة Rust العمل المتعلق بـ Hermes/JSI وحدود JS؛ والمدخلات عبارة عن
+سلاسل نصية Rust/UTF-16 مُعدّة مسبقًا. وتحول الفروق في البيانات وحدود الواجهات البرمجية دون الادعاء بنسب تسريع
+مباشرة مقارنةً بـ TS/JS الأصلية. وتشير العلامة † إلى نسبة أقصى جولة إلى أدناها > 1.5.
+[تفاصيل أحمال العمل والنتائج الخام](https://github.com/formatjs/formatjs/tree/main/benchmarks/polyfills#rust-core-suite).

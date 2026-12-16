@@ -1,0 +1,239 @@
+تعالج الرسائل النصية للترجمة من الوحدات التي تستخدم react-intl، وتحديداً:
+
+- تحليل الرسائل والتحقق من توافقها مع ICU دون أي أخطاء نحوية.
+- إزالة `description` من واصف الرسالة لتوفير البايتات نظراً لعدم استخدامها في وقت التشغيل.
+- خيار لإزالة `defaultMessage` من واصف الرسالة لتوفير البايتات نظراً لعدم استخدامها في وقت التشغيل.
+- حقن معرّف الرسالة تلقائياً استناداً إلى نمط محدد.
+
+## التثبيت
+
+<Tabs
+groupId="npm"
+defaultValue="npm"
+values={[
+{label: 'npm', value: 'npm'},
+{label: 'yarn', value: 'yarn'},
+{label: 'pnpm', value: 'pnpm'},
+]}>
+<TabItem value="npm">
+
+```sh
+npm i babel-plugin-formatjs
+```
+
+</TabItem>
+<TabItem value="yarn">
+
+```sh
+yarn add babel-plugin-formatjs
+```
+
+</TabItem>
+<TabItem value="pnpm">
+
+```sh
+pnpm add babel-plugin-formatjs
+```
+
+</TabItem>
+</Tabs>
+
+## الاستخدام
+
+**تزور إضافة Babel هذه وحدات ES6 التي تستورد (`import`) حزمة React Intl فقط.**
+
+ستُعالج واصفات الرسائل الافتراضية للغة الافتراضية للتطبيق من: `defineMessages()`، و`defineMessage()`، و`intl.formatMessage`، و`<FormattedMessage>`؛ وهي جميعها صادرات مسمّاة من حزمة React Intl.
+
+لا تفعّل هذه الإضافة أي صيغة نحوية من تلقاء نفسها. لاستخراج الرسائل من عناصر `<FormattedMessage>`، يجب تفعيل تحليل JSX في إعدادات Babel الخاصة بك (مثل `@babel/preset-react`، أو `@babel/preset-typescript` لملفات `.tsx`، أو `@babel/plugin-syntax-jsx`)، كما هو معتاد بالفعل في المشاريع التي تستخدم JSX.
+
+عند تفعيل تحليل TypeScript، يمكن لقيم الرسائل والواصفات المضمّنة استخدام
+`satisfies` و`as` وتأكيدات عدم كون القيمة فارغة (non-null assertions) وتأكيدات الأنواع. كما تعمل هذه المغلّفات
+حول خرائط ومدخلات `defineMessages`، بما في ذلك المغلّفات المتداخلة:
+
+```tsx
+;<FormattedMessage defaultMessage={`Hello` satisfies string} />
+
+const messages = defineMessages({
+  greeting: {
+    defaultMessage: 'Hello' as const,
+    description: 'Greeting',
+  } satisfies MessageDescriptor,
+} as const)
+```
+
+يجب أن تظل القيم قابلة للتقييم الساكن. تحافظ عمليات إعادة كتابة السلاسل النصية على
+مغلّفاتها؛ بينما يستبدل `ast: true` قيمة الرسالة بالكامل بشجرة AST المُصرَّفة،
+ويزيل `removeDefaultMessage: true` الخاصية أو السمة.
+
+### عبر `babel.config.json` (موصى به)
+
+**babel.config.json**
+
+```json
+{
+  "plugins": [
+    [
+      "formatjs",
+      {
+        "idInterpolationPattern": "[sha512:contenthash:base64:6]",
+        "ast": true
+      }
+    ]
+  ]
+}
+```
+
+### عبر واجهة برمجة Node
+
+تتوفر واصفات الرسائل المستخرجة عبر الخاصية `metadata` في الكائن المُرجع من واجهة `transform()` في Babel:
+
+```javascript
+transform('code', {
+  plugins: ['formatjs'],
+}) // => { code, map, ast, metadata['formatjs'].messages, metadata['formatjs'].meta };
+```
+
+## الخيارات
+
+### **`overrideIdFn`**
+
+دالة بالتوقيع `(id: string, defaultMessage: string, description: string|object) => string` تتيح لك تجاوز المعرّف في كل من شيفرة javascript المستخرجة والرسائل.
+
+### **`idInterpolationPattern`**
+
+إذا كانت بعض واصفات الرسائل لا تملك معرّفاً، فسيُستخدم هذا النمط `pattern` لتوليد المعرّفات لها تلقائياً. القيمة الافتراضية هي `[sha512:contenthash:base64:6]`. راجع [وثائق nodejs crypto createHash](https://nodejs.org/api/crypto.html#crypto_crypto_createhash_algorithm_options) لخوارزميات التجزئة و[وثائق nodejs buffer](https://nodejs.org/api/buffer.html#buffer_buffers_and_character_encodings) لترميزات الملخّص.
+
+استخدم `[content]` لإدراج المحتوى غير المجزّأ بدلاً من التجزئة: الرسالة الافتراضية، متبوعة بـ `#` ثم الوصف عند وجوده. على سبيل المثال، يستخدم `"idInterpolationPattern": "[content]"` كل رسالة افتراضية كمعرّف خاص بها.
+
+### **`removeDefaultMessage`**
+
+يزيل حقل `defaultMessage` في شيفرة js المولّدة بعد الاستخراج.
+
+### **`additionalComponentNames`**
+
+أسماء مكوّنات إضافية لاستخراج الرسائل منها، مثل: `['FormattedFooBarMessage']`.
+
+يفيد هذا الخيار في إنشاء مكوّنات تغليف تتضمن وظائف react-intl مدمجة بداخلها. على سبيل المثال، إذا كان لديك مكوّن زر مخصص يستخدم `formatMessage` داخلياً:
+
+```tsx
+// Your wrapper component - must accept same props as FormattedMessage
+function CustomButton({id, defaultMessage, description, values, onClick}) {
+  const intl = useIntl()
+  return (
+    <button onClick={onClick}>
+      {intl.formatMessage({id, defaultMessage, description}, values)}
+    </button>
+  )
+}
+
+// Usage - this will be extracted when CustomButton is in additionalComponentNames
+;<CustomButton
+  defaultMessage="Click me"
+  description="Button text"
+  onClick={handleClick}
+/>
+```
+
+**الإعداد:**
+
+```json
+{
+  "plugins": [
+    [
+      "formatjs",
+      {
+        "idInterpolationPattern": "[sha512:contenthash:base64:6]",
+        "additionalComponentNames": ["CustomButton"]
+      }
+    ]
+  ]
+}
+```
+
+**ملاحظة**: نتحقق افتراضياً من أن `FormattedMessage` مستورد من `moduleSourceName` لضمان عمل الأسماء المستعارة للمتغيرات. لا يقوم هذا الخيار بذلك، لذا فهو أقل أماناً؛ إذ ستتم معالجة أي مكوّن يحمل الاسم المحدد بغض النظر عن مصدر استيراده.
+
+للحصول على دليل كامل حول إنشاء مكوّنات تغليف مع توليد تلقائي للمعرّفات، راجع [دليل مكوّنات التغليف](/docs/guides/wrapper-components).
+
+### **`additionalFunctionNames`**
+
+أسماء دوال إضافية لاستخراج الرسائل منها، مثل: `['$formatMessage']`.
+
+يفيد هذا الخيار عندما ترغب في إنشاء دوال تغليف مخصصة حول `formatMessage`، أو استخدام أسماء مستعارة أقصر. على سبيل المثال:
+
+```tsx
+// Custom translation hook - wrapper must match formatMessage signature
+function useTranslation() {
+  const intl = useIntl()
+  const t = (descriptor, values) => intl.formatMessage(descriptor, values)
+  return {t}
+}
+
+// Usage - this will be extracted when 't' is in additionalFunctionNames
+function MyComponent() {
+  const {t} = useTranslation()
+  return (
+    <div>{t({defaultMessage: 'Hello world', description: 'Greeting'})}</div>
+  )
+}
+```
+
+**الإعداد:**
+
+```json
+{
+  "plugins": [
+    [
+      "formatjs",
+      {
+        "idInterpolationPattern": "[sha512:contenthash:base64:6]",
+        "additionalFunctionNames": ["t", "$formatMessage"]
+      }
+    ]
+  ]
+}
+```
+
+للحصول على دليل كامل حول إنشاء دوال تغليف مع توليد تلقائي للمعرّفات، راجع [دليل مكوّنات التغليف](/docs/guides/wrapper-components).
+
+### **`pragma`**
+
+يحلّل تعليق pragma مخصصاً إضافياً محدداً. يتيح لك ذلك وسم ملف معين ببيانات وصفية مثل `project`. على سبيل المثال مع هذا الملف:
+
+```tsx
+// @intl-meta project:my-custom-project
+<FormattedMessage defaultMessage="foo" id="bar" />
+```
+
+ومع الخيار `{pragma: "@intl-meta"}`، سنستخرج `// @intl-meta project:my-custom-project` إلى `{project: 'my-custom-project'}` في ملف النتيجة.
+
+### **`ast`**
+
+يحلّل `defaultMessage` مسبقاً إلى شجرة AST للحصول على أداء أسرع في وقت التشغيل. لا تؤدي هذه الراية أي وظيفة عندما يكون `removeDefaultMessage` مضبوطاً على `true`.
+
+### **`preserveWhitespace`**
+
+عند ضبطه على true، يتم تعطيل اقتطاع المسافات البيضاء للرسالة.
+
+### **`throws`**
+
+قيمته الافتراضية `true`. اضبطه على `false` لتخطي واصفات الرسائل التي يفشل
+استخراجها. وتُترك الواصفات المتخطاة دون تغيير.
+
+### **`flatten`**
+
+ما إذا كان سيتم رفع المحددات وتسطيح الجمل قدر الإمكان. على سبيل المثال:
+
+يُحفظ نطاق `#` في صيغ الجمع والإزاحات. وتبقى بعض المحددات متداخلة عندما
+يؤدي رفعها إلى تغيير الرقم الذي يطبعه `#`.
+
+```
+I have {count, plural, one{a dog} other{many dogs}}
+```
+
+تصبح
+
+```
+{count, plural, one{I have a dog} other{I have many dogs}}
+```
+
+الهدف هو توفير أكبر عدد ممكن من الجمل الكاملة نظراً لأن الجمل المجزّأة ليست مريحة للمترجمين. ويُطبّق هذا التحويل قبل توليد المعرّف عند استخدام `overrideIdFn` أو `idInterpolationPattern`، مما يضمن استناد المعرّف إلى صيغة الرسالة المسطّحة.

@@ -1,0 +1,29 @@
+## تغييرات واجهة البرمجة غير المتوافقة مع الإصدارات السابقة
+
+### إصلاحات الأنواع الخاصة بـ React 18
+
+يصلح الإصدار 6 من `react-intl` مشكلات توافق الأنواع مع React 18. إذا كنت تستخدم TypeScript، فقد تظهر لك أخطاء أنواع جديدة إن كنت تعتمد على الأنواع السابقة (غير الصحيحة).
+
+### حزم `@formatjs/cli` في ملف واحد
+
+أصبحت `@formatjs/cli` الآن محزومة في ملف واحد. وقد نُقلت `@vue/compiler-core` إلى `peerDependencies`، لذا إن كنت تستخدم Vue فعليك تثبيتها يدويًا:
+
+```bash
+npm install @vue/compiler-core
+```
+
+## الميزات الجديدة
+
+### دالة رد النداء `onWarn`
+
+يقبل `IntlProvider` الآن الخاصية `onWarn` لمعالجة رسائل التحذير (أُضيفت في الإصدار 5.25.0، ومتاحة بدءًا من 6.x):
+
+```tsx
+<IntlProvider locale="en" onWarn={msg => console.warn(msg)}>
+  {children}
+</IntlProvider>
+```
+
+### التخزين المؤقت للسياق على المستوى العام
+
+بدءًا من الإصدار 6.3.0، يُخزَّن `IntlContext` مؤقتًا (memoized) في متغير عام (`window.__REACT_INTL_CONTEXT__`) لمعالجة الحالات التي توجد فيها نسخ متعددة من `react-intl` داخل الحزمة المجمّعة. يمكنك إلغاء هذا السلوك بتعيين `window.__REACT_INTL_BYPASS_GLOBAL_CONTEXT__ = true` قبل التركيب (mounting).

@@ -1,0 +1,173 @@
+في التطبيقات واسعة النطاق والمستودعات الأحادية (monorepos)، لا تعيش جميع المكوّنات والمكتبات داخل المستودع أو المشروع نفسه، وقد تُوزَّع بطرق مختلفة. ومع وجود طرق متعددة لحل هذه المشكلة، يهدف هذا الدليل إلى تقديم إرشادات رأينا أنها تعمل بشكل جيد جدًا لدى المؤسسات الهندسية الكبيرة.
+
+## المفهوم العام
+
+السلاسل النصية المترجَمة هي في جوهرها أصول (assets)، تمامًا مثل CSS أو الإعدادات الثابتة أو الصور. وتتضمن البنية العامة عادةً عدة طبقات:
+
+- مكوّنات ومكتبات قابلة لإعادة الاستخدام تحتوي على سلاسل نصية مترجَمة، ويمكن أن تكون متداخلة.
+- تطبيقات أعلى مستوى تستهلك تلك المكوّنات والمكتبات.
+
+![التسلسل الهرمي للتوزيع](/img/distribute-libs.svg)
+
+تكون كل ميزة أو مكتبة مسؤولة عن:
+
+- [التصريح عن رسائلها](/docs/getting-started/message-declaration).
+- التكامل مع [مسار الترجمة](/docs/getting-started/application-workflow).
+- التصريح عن سلاسلها النصية المترجَمة والمجمَّعة باستخدام [ملف بيان مثل package.json](https://docs.npmjs.com/files/package.json) أو باستخدام اصطلاح متّفق عليه (الإخراج دائمًا إلى موقع محدّد) أو بكليهما.
+
+## التصريح في package.json
+
+يشبه هذا استخدام السمة `style` للتصريح عن CSS. إذ يمكنك التصريح بشيء مثل
+
+```json
+{
+  "name": "my-library",
+  "version": "1.0.0",
+  "lang": "my-strings",
+  "supportedLocales": ["en", "en-GB", "ja"]
+}
+```
+
+حيث `my-strings` هو المجلد الذي يحتوي على سلاسلك النصية المترجَمة للغات المحلية المحدّدة في `supportedLocales`:
+
+```
+my-strings
+|- en.json
+|- en-GB.json
+|- ja.json
+```
+
+يمكن للتطبيق المستهلك أن يتصفّح `node_modules` بحثًا عن ملفات `package.json` التي تحتوي على هذه الحقول، ثم يجمع السلاسل النصية معًا في حزمة واحدة (أو حزم متعددة)، ويقدّم ملفات JSON تلك بالطريقة التي يختارها.
+
+يمنحك هذا مرونة إخراج الترجمات إلى أي موقع تريده، ما دام مصرَّحًا عنه في `package.json`. غير أن ذلك يفرض أيضًا تكلفة معالجة إضافية على مستوى التطبيق، ويشجّع على عدم الاتساق في مواقع الإخراج.
+
+## التصريح باستخدام اصطلاح
+
+يشبه هذا [التصريح في package.json](#التصريح-في-packagejson)، إلا أن الترجمة تُخرَج دائمًا إلى `lang/{locale}.json`. ويمكن للتطبيق الأعلى في السلسلة تنفيذ
+
+```sh
+formatjs compile "node_modules/**/lang/en.json" --ast --out-file lang/en.json
+```
+
+لتجميع جميع السلاسل النصية المترجَمة مسبقًا لمكتباته.
+
+```
+my-lib
+|- src
+|- lang
+    |- en.json
+    |- en-GB.json
+    |- ja.json
+|- node_modules
+    |- library1
+        |- lang
+            |- en.json
+            |- en-GB.json
+            |- ja.json
+    |- library2
+        |- lang
+            |- en.json
+            |- en-GB.json
+            |- ja.json
+```
+
+يوفر هذا الاتساق ويقلّل تكلفة معالجة ملفات البيان المختلفة، لكنه أقل مرونة.
+
+<Admonition type="info">
+  لاحظنا أن نهج `convention` يعمل بشكل أفضل في المؤسسات الهندسية الكبيرة بفضل
+  فرض الاصطلاحات والبنية، في حين يعمل نهج `manifest` بشكل أفضل في البيئات الأكثر
+  انفتاحًا.
+</Admonition>
+
+## تمرير الكائن `intl` إلى الأسفل
+
+جوهر أي تطبيق مُدوَّل هو الكائن `intl`، الذي يحتوي على الرسائل المصرَّفة مسبقًا، وإعدادات اللغة المحلية، وإعدادات التنسيق، وذاكرة التخزين المؤقت. ولذلك ينبغي تهيئته في المستوى الأعلى من التطبيق فقط.
+
+يمكن لمكتبات المكوّنات التصريح عن `intl: IntlShape` بوصفها خاصية (prop)، ثم تمريرها مباشرةً إلى الأسفل على النحو التالي:
+
+<Tabs
+groupId="engine"
+defaultValue="react"
+values={[
+{label: 'React', value: 'react'},
+{label: 'Vue3', value: 'vue'},
+]}>
+
+<TabItem value="react">
+
+```tsx
+interface Props {
+  intl: IntlShape
+}
+
+function MyFeature(props: Props) {
+  return (
+    <div>
+      <MyButton intl={props.intl} />
+      <MyForm intl={props.intl} />
+    </div>
+  )
+}
+```
+
+أو تمريرها إلى الأسفل عبر `context` باستخدام `RawIntlProvider`:
+
+```tsx
+interface Props {
+  intl: IntlShape
+}
+
+function MyFeature(props: Props) {
+  return (
+    <RawIntlProvider value={props.intl}>
+      <MyButton />
+      <MyForm />
+    </RawIntlProvider>
+  )
+}
+```
+
+</TabItem>
+
+<TabItem value="vue">
+
+```ts
+const MyFeature = {
+  setup() {
+    const intl = useIntl()
+    return () =>
+      h(
+        'p',
+        {},
+        intl.formatMessage({
+          id: 'foo',
+          defaultMessage: 'Hello',
+        })
+      )
+  },
+}
+```
+
+أو تمريرها إلى الأسفل عبر `provideIntl`
+
+```ts
+const Ancestor = {
+  setup() {
+    provideIntl(
+      createIntl({
+        locale: 'en',
+        defaultLocale: 'en',
+        messages: {
+          foo: 'Composed',
+        },
+      })
+    )
+  },
+  render() {
+    return h(MyFeature)
+  },
+}
+```
+
+</TabItem>
+</Tabs>

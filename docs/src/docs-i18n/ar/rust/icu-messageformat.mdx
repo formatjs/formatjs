@@ -1,0 +1,120 @@
+---
+title: ICU MessageFormat (Rust)
+---
+
+`formatjs_icu_messageformat` هي بيئة تشغيل Rust منخفضة المستوى لصيغة ICU
+MessageFormat. تقوم بتحليل كل رسالة مرة واحدة وتقبل لغة محلية عند كل
+استدعاء تنسيق، مما يتيح لرسالة مُصرَّفة واحدة خدمة الطلبات بعدة لغات محلية.
+
+## التثبيت
+
+```toml
+[dependencies]
+formatjs_icu_messageformat = "0.1"
+```
+
+## تنسيق رسالة
+
+```rust
+use formatjs_icu_messageformat::{IcuMessageFormat, Value, Values};
+use std::collections::HashMap;
+
+fn main() -> Result<(), formatjs_icu_messageformat::Error> {
+    let message = IcuMessageFormat::try_new(
+        "Hello, {name}. You have {count, plural, one {# task} other {# tasks}}.",
+    )?;
+    let values: Values = HashMap::from([
+        ("name".to_owned(), Value::from("Ada")),
+        ("count".to_owned(), Value::from(2_i64)),
+    ]);
+
+    assert_eq!(
+        message.format_to_string("en-US", &values)?,
+        "Hello, Ada. You have 2 tasks."
+    );
+    Ok(())
+}
+```
+
+## تمرير اللغة المحلية لكل طلب
+
+لا تُعد اللغة المحلية جزءاً من `IcuMessageFormat::try_new`. احتفظ بالرسالة المُصرَّفة في
+حالة التطبيق المشتركة، ثم مرّر اللغة المحلية للطلب إلى `format`
+أو `format_to_parts` أو `format_to_string`:
+
+```rust
+let english = message.format_to_string("en-US", &values)?;
+let french = message.format_to_string("fr-FR", &values)?;
+```
+
+تُحقق `IcuMessageFormat` السمتين `Send + Sync`، لذا يمكن مشاركتها عبر `Arc` في
+خادم متعدد الطلبات.
+
+## ميزات الرسائل المدعومة
+
+- المعاملات، و`select`، و`plural`، و`selectordinal`، وإزاحات الجمع، و`#`
+- الأرقام والتواريخ والأوقات وقواعد الجمع المراعية للغة المحلية عبر ICU4X
+- تنسيقات الأرقام والتواريخ والأوقات المسمّاة
+- هياكل الأرقام والتاريخ/الوقت في ICU
+- وسوم النص المنسّق عبر `Value::Tag`
+- أشجار AST المحلّلة مسبقاً عبر `IcuMessageFormat::from_ast`
+
+استخدم `format_to_string` للحصول على مخرجات نصية فقط. واستخدم `format` أو
+`format_to_parts` عندما يجب الحفاظ على القيم الغنية (rich values) بعد التنسيق.
+
+## المنسّقات المخصصة
+
+تقبل `Options::formatters` تنفيذاً للسمة `Formatters`.
+استخدمها عند الحاجة إلى سلوك مخصص لتنسيق الأرقام أو التاريخ/الوقت خاص بالتطبيق.
+لا توفر ICU4X حالياً تطابقاً كاملاً مع ECMA-402 لتنسيق العملات والوحدات
+والمناطق الزمنية.
+
+اطّلع على [واجهة برمجة `formatjs_icu_messageformat` الكاملة](https://docs.rs/formatjs_icu_messageformat).
+
+تُصيّر هياكل أيام الأسبوع فقط (`EEE`، `EEEE`، `EEEEE`) أسماء مستقلة مختصرة
+وكاملة وضيقة دون إضافة حقول تاريخ. وتشترك روابط Python في هذا
+السلوك. ولا يزال تطابق هياكل التاريخ والوقت المختلطة محدوداً بمجموعات الحقول
+الحالية في ICU4X.
+
+## بيانات ICU الخارجية
+
+تحافظ الميزة الافتراضية `compiled_data` على البوانئ (constructors) الحالية. قم بتعطيلها
+لتزويد بيانات ICU4X بنفسك:
+
+```toml
+[dependencies]
+formatjs_icu_messageformat = { version = "0.2", default-features = false }
+icu_provider_blob = { version = "2.1", features = ["alloc"] }
+```
+
+```rust
+use formatjs_icu_messageformat::{IcuMessageFormat, Options, ProviderFormatters};
+use icu_provider_blob::BlobDataProvider;
+use std::sync::Arc;
+
+let provider = BlobDataProvider::try_new_from_blob(bytes.into_boxed_slice())?;
+let options = Options::with_formatters(Arc::new(ProviderFormatters::new(provider)));
+let message = IcuMessageFormat::try_new_with_options("{count, number}", options)?;
+```
+
+استخدم الخيارات نفسها مع `from_ast_with_options` للرسائل المُصرَّفة مسبقاً.
+تُرجع `Options::default_parser_options()` إعدادات المحلّل التي تستخدمها هذه الخيارات،
+لتحليل الرسائل أو تصريفها مسبقاً دون بناء المنسّقات.
+أنشئ ملف بيانات ثنائي (blob) متوافقاً باستخدام أداة `icu4x-datagen` من ICU4X، مع تضمين اللغات المحلية
+والعلامات اللازمة للأرقام وصيغ الجمع الأصلية والترتيبية والتقاويم والتواريخ والأوقات.
+يجب أن يدعم المزود اللغات المحلية المطلوبة أو ينفذ آلية بديل احتياطي للغات المحلية
+(على سبيل المثال عبر `LocaleFallbackProvider` في ICU4X). تُرجع البيانات المفقودة
+خطأ منسّق، ولا تعود بصمت إلى استخدام البيانات المُصرَّفة. يجب أن يتطابق دعم فك التسلسل
+مع تنسيق المخزن المؤقت؛ وتُفعّل `icu_provider_blob` دعم Postcard.
+
+تُسمي أخطاء البيانات المنسّق واللغة المحلية وتحتفظ بخطأ ICU4X في
+`source()`. استدعِ `Formatters::check_locale` عند بدء التشغيل لكل لغة محلية
+تنسّق بها؛ فهي تبني كل منسّق وتُرجع أول خطأ من هذا النوع. وعند استخدام
+`LocaleFallbackProvider`، تُحل اللغة المحلية المفقودة من المزود إلى بيانات الجذر
+(`und`) وتجتاز هذا الفحص؛ كما ترفض `IntlContext::check_catalog` في `formatjs_intl`
+تلك الحالة أيضاً.
+
+دون الميزة `compiled_data`، لا تتوفر `DefaultFormatters` و`Options::default()` ولا
+البوانئ التي تستخدم الخيارات الافتراضية. بينما تظل واجهات البرمجة ذات الخيارات الصريحة
+متاحة. يمكن للاعتماديات الأخرى إعادة تفعيل بيانات ICU المُصرَّفة عبر
+توحيد ميزات Cargo؛ لذا تحقّق من الرسم البياني للاعتماديات النهائي للتطبيق.

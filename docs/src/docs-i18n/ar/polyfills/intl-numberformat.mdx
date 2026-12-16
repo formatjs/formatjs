@@ -1,0 +1,566 @@
+مكتبة تكميلية لواجهة [`Intl.NumberFormat`][numberformat] و[`Number.prototype.toLocaleString`][tolocalestring] وفق معيار ESNext.
+
+[numberformat]: https://tc39.es/ecma402/#numberformat-objects
+[tolocalestring]: https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Number/toLocaleString
+
+[![npm Version](https://img.shields.io/npm/v/@formatjs/intl-numberformat.svg?style=flat-square)](https://www.npmjs.org/package/@formatjs/intl-numberformat)
+![size](https://badgen.net/bundlephobia/minzip/@formatjs/intl-numberformat)
+
+## التوافق مع مواصفات ECMA-402
+
+يستخدم الوصول إلى الفتحات الخاصة (Private slots) وذاكرات التخزين المؤقت لأنماط الأرقام القياسية عمليات WeakMap
+يتم التقاطها عند تحميل الوحدات.
+
+تُنفذ هذه الحزمة واجهة `Intl.NumberFormat`. راجع [تقرير المطابقة](https://github.com/formatjs/formatjs/blob/main/knowledge-base/014-test262-conformance.md) للاطلاع على التغطية المختبرة والقيود المعروفة.
+
+تحتوي نتائج `formatToParts` ذات القيمة الواحدة على كائنات جديدة بخصائص بيانات خاصة بها
+قابلة للكتابة والتعداد والتهيئة لكل من `type` و`value`.
+
+### ✅ جميع الميزات منفّذة
+
+#### الدوال الأساسية
+
+- **`format(number)`** - تنسيق رقم واحد
+- **`formatToParts(number)`** - تنسيق رقم وإرجاع مصفوفة من الأجزاء
+- **`formatRange(start, end)`** - تنسيق نطاق رقمي ([NumberFormat v3](https://github.com/tc39/proposal-intl-numberformat-v3))
+- **`formatRangeToParts(start, end)`** - تنسيق نطاق رقمي وإرجاع مصفوفة من الأجزاء مع إسناد المصدر
+- **`resolvedOptions()`** - إرجاع خيارات التنسيق المحلولة
+
+#### استدعاءات الباني القديمة
+
+يُرجع استدعاء `NumberFormat.call(receiver, locales, options)` مع مستقبل يرث
+من `NumberFormat.prototype` ذلك المستقبل مزوّداً بمنسّق مخفي.
+وتستخدم دالتاه `format` و`resolvedOptions` هذا المنسّق المخفي.
+بينما تتطلب `formatToParts` و`formatRange` و`formatRangeToParts` منسّقاً مهيأً
+وتُطلق خطأً عند استخدامها مع هذه المغلّفات. كما يُطلق تكرار التهيئة القديمة خطأً.
+ويحافظ استدعاء منسّق مهيأ مسبقاً على خياراته الأصلية.
+
+تقبل دوال اللغة المحلية المثبّتة لـ Number وBigInt القيم الأولية والقيم
+المغلّفة من نوعها الخاص. وتُطلق المستقبلات غير الصالحة خطأً قبل قراءة الخيارات.
+
+#### أنماط التنسيق
+
+- **`'decimal'`** - تنسيق رقمي عادي (افتراضي)
+- **`'currency'`** - تنسيق العملات (مثل "$1,234.56")
+- **`'percent'`** - تنسيق النسبة المئوية (مثل "12.34%")
+- **`'unit'`** - تنسيق الوحدات (مثل "12.34 meters")
+
+#### ميزات NumberFormat v3
+
+جميع الميزات الواردة في [مقترح Intl.NumberFormat v3](https://github.com/tc39/proposal-intl-numberformat-v3) منفّذة بالكامل:
+
+**1. formatRange وformatRangeToParts**
+
+```js
+const nf = new Intl.NumberFormat('en', {style: 'currency', currency: 'USD'})
+nf.formatRange(100, 200) // "$100.00 – $200.00"
+```
+
+**2. خيار useGrouping المحسّن**
+
+- `'always'` - استخدام فواصل التجميع دائماً
+- `'auto'` (افتراضي) - استخدام التجميع بناءً على اللغة المحلية
+- `'min2'` - التجميع فقط عند وجود خانتين على الأقل
+- `false` - عدم استخدام التجميع أبداً
+
+**3. خيارات التقريب الشاملة**
+
+- **roundingIncrement** - التقريب إلى زيادات محددة (1، 2، 5، 10، 20، 25، 50، 100، ...)
+- **roundingMode** - تسعة أوضاع تقريب:
+  - `'ceil'`، `'floor'`، `'expand'`، `'trunc'`، `'halfCeil'`، `'halfFloor'`، `'halfExpand'`، `'halfTrunc'`، `'halfEven'`
+- **roundingPriority** - التحكم في التقريب بين الأرقام المعنوية والخانات العشرية
+  - `'auto'`، `'morePrecision'`، `'lessPrecision'`
+- **trailingZeroDisplay** - التحكم في الأصفار اللاحقة
+  - `'auto'` (افتراضي)، `'stripIfInteger'`
+
+**4. دعم الأعداد العشرية النصية**
+
+```js
+// Preserve precision for very large/small numbers
+nf.format('12345678901234567890')
+```
+
+**5. خيار signDisplay المحسّن**
+
+- `'auto'` (افتراضي)، `'always'`، `'never'`، `'exceptZero'`، `'negative'`
+
+#### الاحتفاظ بالأصفار اللاحقة (المرحلة 3)
+
+تُنفذ [مسودة الاحتفاظ بالأصفار اللاحقة (Keep trailing zeros)](https://tc39.es/proposal-intl-keep-trailing-zeros/).
+تحتفظ السلاسل الرقمية بدقتها ضمن حدود الخانات المهيأة.
+ويستخدم الترميز العلمي والهندسي القيمة العشرية الدقيقة لاختيار الأس.
+بينما تحتفظ مدخلات Number وBigInt بسلوكها الحالي.
+
+```js
+const nf = new Intl.NumberFormat('en')
+nf.format('1.00') // "1.00"
+nf.format(1) // "1"
+nf.format('1.0000') // "1.000" (default maximumFractionDigits: 3)
+nf.formatRange('1.0', '1.00') // "1.0–1.00"
+
+new Intl.NumberFormat('en', {trailingZeroDisplay: 'stripToMinimum'}).format(
+  '1.00'
+) // "1"
+```
+
+يزيل `stripToMinimum` الأصفار اللاحقة المصدرية التي تتجاوز الحد الأدنى المهيأ
+للخانات الكسرية أو المعنوية. بينما يزيل `stripIfInteger` الجزء الكسري فقط عندما تكون
+النتيجة المقرّبة عدداً صحيحاً. كما يحتفظ الترميز الأسي في السلاسل المدخلة بدقة
+المصدر أيضاً: إذ تُرجع `nf.format('1.20e1')` القيمة `"12.0"`.
+ونظراً لأن هذا المقترح في المرحلة 3، لا تتطلبه `shouldPolyfill(locale)`
+افتراضياً؛ مرّر `shouldPolyfill(locale, {stage3: true})` لاكتشاف غياب الدعم
+الأصلي أو استورد `@formatjs/intl-numberformat/polyfill-force.js`.
+
+#### أنماط الترميز
+
+- **`'standard'`** - الترميز العادي (افتراضي)
+- **`'scientific'`** - الترميز العلمي (مثل "1.234E3")
+- **`'engineering'`** - الترميز الهندسي (مثل "1.234E3")
+- **`'compact'`** - الترميز المختصر (مثل "1.2K"، "1.2M")
+  - `compactDisplay`: `'short'` أو `'long'`
+
+يحافظ الترميز المختصر على علامات النسبة المئوية وتنسيق العملات والتنسيق المحاسبي.
+ولا يزال `useGrouping` سارياً. وتبقى أجزاء النسبة المئوية من نوع `percentSign`. وتختلف بعض تخطيطات ICU الأصلية
+عن النموذج الحالي لـ ECMA-402؛ راجع [طلب السحب للمواصفة #1117](https://github.com/tc39/ecma402/pull/1117).
+
+#### خيارات العملات
+
+- **currencyDisplay**: `'symbol'`، `'narrowSymbol'`، `'code'`، `'name'`
+- **currencySign**: `'standard'`، `'accounting'`
+- جميع رموز عملات ISO 4217 مدعومة (أكثر من 150 عملة)
+
+#### دعم الوحدات
+
+جميع **الوحدات الـ 42 المعتمدة في ECMA-402** مدعومة بالكامل:
+
+**الرقمية (11 وحدة)**
+
+- `bit`، `byte`، `kilobit`، `kilobyte`، `megabit`، `megabyte`، `gigabit`، `gigabyte`، `terabit`، `terabyte`، `petabyte`
+
+**المدة الزمنية (8 وحدات)**
+
+- `year`، `month`، `week`، `day`، `hour`، `minute`، `second`، `millisecond`
+
+**الطول (8 وحدات)**
+
+- `centimeter`، `meter`، `kilometer`، `millimeter`، `foot`، `inch`، `yard`، `mile`، `mile-scandinavian`
+
+**الكتلة (5 وحدات)**
+
+- `gram`، `kilogram`، `ounce`، `pound`، `stone`
+
+**الحجم (4 وحدات)**
+
+- `liter`، `milliliter`، `gallon`، `fluid-ounce`
+
+**المساحة (وحدتان)**
+
+- `acre`، `hectare`
+
+**درجة الحرارة (وحدتان)**
+
+- `celsius`، `fahrenheit`
+
+**الزاوية (وحدة واحدة)**
+
+- `degree`
+
+**التركيز (وحدة واحدة)**
+
+- `percent`
+
+كما أن **الوحدات المركّبة** مدعومة أيضاً (مثل `'meter-per-second'`، `'kilogram-per-square-meter'`)
+
+#### خيارات عرض الوحدات
+
+- `'long'` - اسم الوحدة الكامل (مثل "12.34 meters")
+- `'short'` - الوحدة المختصرة (مثل "12.34 m")
+- `'narrow'` - الأكثر إيجازاً (مثل "12.34m")
+
+### أمثلة الاستخدام
+
+#### الاستيراد العام
+
+```js
+import '@formatjs/intl-numberformat/polyfill.js'
+
+// Currency with accounting sign
+const currency = new Intl.NumberFormat('en', {
+  style: 'currency',
+  currency: 'USD',
+  currencySign: 'accounting',
+})
+currency.format(-100) // "($100.00)"
+
+// Unit formatting
+const unit = new Intl.NumberFormat('en', {
+  style: 'unit',
+  unit: 'kilometer-per-hour',
+  unitDisplay: 'long',
+})
+unit.format(100) // "100 kilometers per hour"
+
+// Rounding with increment
+const rounded = new Intl.NumberFormat('en', {
+  style: 'currency',
+  currency: 'USD',
+  roundingIncrement: 5,
+  minimumFractionDigits: 2,
+  maximumFractionDigits: 2,
+})
+rounded.format(10.03) // "$10.05" (rounded to nearest 0.05)
+
+// Format range
+const range = new Intl.NumberFormat('en', {style: 'percent'})
+range.formatRange(20, 30) // "20%–30%"
+```
+
+<Admonition type="info">
+    لا يتضمن الاستيراد العام تصريحات أنواع TypeScript.
+    لمشاريع TypeScript، نوصي باستخدام استيراد وحدات ES بدلاً من ذلك.
+
+    إذا اخترت استخدام الاستيراد العام، فلتجنب أخطاء الأنواع، يجب عليك تضمين ملفات تصريح الأنواع المقابلة (.d.ts) يدوياً في مشروعك.
+
+</Admonition>
+
+#### وحدات ES
+
+```js
+import {NumberFormat} from '@formatjs/intl-numberformat'
+
+// Currency with accounting sign
+const currency = new NumberFormat('en', {
+  style: 'currency',
+  currency: 'USD',
+  currencySign: 'accounting',
+})
+currency.format(-100) // "($100.00)"
+```
+
+## التثبيت
+
+<Tabs
+groupId="npm"
+defaultValue="npm"
+values={[
+{label: 'npm', value: 'npm'},
+{label: 'yarn', value: 'yarn'},
+{label: 'pnpm', value: 'pnpm'},
+]}>
+<TabItem value="npm">
+
+```sh
+npm i @formatjs/intl-numberformat
+```
+
+</TabItem>
+<TabItem value="yarn">
+
+```sh
+yarn add @formatjs/intl-numberformat
+```
+
+</TabItem>
+<TabItem value="pnpm">
+
+```sh
+pnpm add @formatjs/intl-numberformat
+```
+
+</TabItem>
+</Tabs>
+
+## المتطلبات
+
+تتطلب هذه الحزمة القدرات التالية:
+
+- دعم `Proxy` الأصلي لسلوك الباني.
+
+- [`Intl.getCanonicalLocales`](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Intl/getCanonicalLocales) أو [المكتبة التكميلية](intl-getcanonicallocales)
+- [`Intl.Locale`](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Intl/Locale) أو [المكتبة التكميلية](intl-locale).
+- [`Intl.PluralRules`](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/PluralRules) أو [المكتبة التكميلية](intl-pluralrules).
+
+## الميزات
+
+كل ما ورد في مواصفة واجهة برمجة التدويل ES2020 (https://tc39.es/ecma402).
+
+تُدعم أنظمة الترقيم الرقمية من CLDR عبر خيار `numberingSystem`
+أو امتداد `nu` للغة المحلية. ويستخدم التنسيق أرقام كل نظام
+ورموزه وأنماط لغته المحلية، بما في ذلك أرقام المستوى التكميلي مثل Adlam:
+
+```ts
+new Intl.NumberFormat('en', {numberingSystem: 'adlm'}).format(12345.67)
+// '𞥑𞥒,𞥓𞥔𞥕.𞥖𞥗'
+```
+
+## الاستخدام
+
+### عبر polyfill-fastly.io
+
+يمكنك استخدام [منشئ الروابط polyfill-fastly.io](https://polyfill-fastly.io/) لإنشاء وسم script للمكتبة التكميلية لـ `Intl.NumberFormat`. لا يتضمن الرابط المُنشأ افتراضياً أي بيانات للغات المحلية. ولإضافة بيانات اللغة المحلية، ألحق `Intl.NumberFormat.~locale.<locale>`، بالإضافة إلى بيانات اللغة المحلية لأي مكتبات تكميلية مطلوبة، بقائمة الميزات لديك. على سبيل المثال:
+
+```html
+<!-- Polyfill Intl.NumberFormat, its dependencies & `en` locale data -->
+<script src="https://polyfill-fastly.io/v3/polyfill.min.js?features=Intl.NumberFormat,Intl.NumberFormat.~locale.en"></script>
+```
+
+أو إذا كانت `Intl.PluralRules` تحتاج إلى مكتبة تكميلية أيضاً:
+
+```html
+<!-- Polyfill Intl.NumberFormat, its dependencies & `en` locale data -->
+<script src="https://polyfill-fastly.io/v3/polyfill.min.js?features=Intl.NumberFormat,Intl.NumberFormat.~locale.en,Intl.PluralRules.~locale.en"></script>
+```
+
+### بسيط
+
+```tsx
+import '@formatjs/intl-numberformat/polyfill.js'
+import '@formatjs/intl-numberformat/locale-data/en.js' // locale-data for en
+```
+
+### الاستيراد الديناميكي واكتشاف القدرات
+
+تتحقق `shouldPolyfill()` من الدعم الأصلي لاستعلامات اللغة المحلية وتنسيق النطاقات
+وتنسيق الأجزاء. كما أن فشل فحص المضيف بإطلاق خطأ يختار المكتبة التكميلية أيضاً.
+
+```tsx
+async function polyfill(locale: string) {
+  const unsupportedLocale = shouldPolyfill(locale)
+  // This locale is supported
+  if (!unsupportedLocale) {
+    return
+  }
+  // Load the polyfill 1st BEFORE loading data
+  await import('@formatjs/intl-numberformat/polyfill-force.js')
+  await import(
+    `@formatjs/intl-numberformat/locale-data/${unsupportedLocale}.js`
+  )
+}
+```
+
+## الوحدات المدعومة
+
+### الوحدات البسيطة
+
+حالياً، تعرّف [المواصفة](https://tc39.es/ecma402/#sec-issanctionedsimpleunitidentifier) قائمة بالوحدات المعتمدة على النحو التالي.
+
+```tsx
+type Unit =
+  | 'acre'
+  | 'bit'
+  | 'byte'
+  | 'celsius'
+  | 'centimeter'
+  | 'day'
+  | 'degree'
+  | 'fahrenheit'
+  | 'fluid-ounce'
+  | 'foot'
+  | 'gallon'
+  | 'gigabit'
+  | 'gigabyte'
+  | 'gram'
+  | 'hectare'
+  | 'hour'
+  | 'inch'
+  | 'kilobit'
+  | 'kilobyte'
+  | 'kilogram'
+  | 'kilometer'
+  | 'liter'
+  | 'megabit'
+  | 'megabyte'
+  | 'meter'
+  | 'mile'
+  | 'mile-scandinavian'
+  | 'millimeter'
+  | 'milliliter'
+  | 'millisecond'
+  | 'minute'
+  | 'month'
+  | 'ounce'
+  | 'percent'
+  | 'petabyte'
+  | 'pound'
+  | 'second'
+  | 'stone'
+  | 'terabit'
+  | 'terabyte'
+  | 'week'
+  | 'yard'
+  | 'year'
+```
+
+### الوحدات المركّبة
+
+يمكنك تحديد وحدة بصيغة `X-per-Y`، حيث `X` و`Y` وحدتان بسيطتان معتمدتان (مثل `kilometer-per-hour`).
+وستختار المكتبة أنسب نمط موطّن لتنسيق هذه الوحدة المركّبة.
+
+## التحقق من نظام الترقيم
+
+يعود خيار `numberingSystem` سليم البنية ولكنه غير مدعوم كبديل احتياطي إلى نظام الترقيم
+المدعوم للغة المحلية. ولا تُطلق خطأ `RangeError` إلا معرّفات أنواع Unicode غير السليمة.
+
+## الخيارات القابلة للاستدعاء
+
+يمكن أن تكون الخيارات كائنات دوال تحمل خصائص تنسيق. ويقرأ الباني
+تلك الخصائص دون استدعاء الدالة.
+
+```tsx
+const options = Object.assign(() => {}, {maximumFractionDigits: 2})
+new Intl.NumberFormat('en', options).format(1.234) // '1.23'
+```
+
+## اختبارات المطابقة
+
+ينفّذ هدف `:test262` في المستودع الاختبارات الأصلية ويتحقق من خط أساس صريح
+للإخفاقات المعروفة. ولا يعني نجاح فحص خط الأساس اجتياز كل اختبار.
+شغّل `bazel test //packages/intl-numberformat:test262-strict` لاشتراط عدم وجود أي
+إخفاقات. ويُبلغ كلا الوضعين عن عدد عمليات التنفيذ الناجحة والفاشلة بشكل منفصل.
+
+مع `signDisplay: "exceptZero"`، لا تحمل القيمة NaN أي إشارة (`"NaN"` بالإنجليزية).
+بينما لا يزال `signDisplay: "always"` يضمّن علامة الجمع (`"+NaN"`).
+
+### معاملات النطاق
+
+تتطلب `formatRange(start, end)` و`formatRangeToParts(start, end)` كلا
+الطرفين. وتُطلق الأطراف المفقودة أو ذات القيمة `undefined` خطأ `TypeError` قبل تحويل
+أي من القيمتين. كما تُطلق أطراف NaN خطأ `RangeError`.
+
+تُطلق دوال التنسيق خطأ `TypeError` لقيم Symbol، بما في ذلك الكائنات التي
+تتحول إلى Symbol. وتظل السلاسل الرقمية غير الصالحة تُنسّق كـ NaN.
+
+### التحقق من صحة الخيارات
+
+معرّفات الوحدات حساسة لحالة الأحرف: `mile` صالحة، بينما يُطلق `MILE` خطأ `RangeError`،
+حتى عندما لا يعرض النمط المختار الوحدات. كما تُطلق زيادات التقريب غير المدعومة
+خطأ `RangeError`.
+
+تُعد `microsecond` و`nanosecond` وحدتين مدعومتين، بما في ذلك في الوحدات المركّبة
+وقائمة `Intl.supportedValuesOf("unit")`.
+
+يحافظ تحميل بيانات اللغة المحلية `und` على بيانات الإنجليزية الحالية. وتبقى الأنماط الجذرية
+منفصلة عن الأنماط الخاصة باللغات، بغض النظر عن ترتيب التسجيل.
+
+### الدوال المدمجة
+
+دوال NumberFormat قابلة للاستدعاء ولكن لا يمكن بناؤها باستخدام `new`.
+وليست لها خاصية `prototype` خاصة بها.
+
+### أولوية التقريب
+
+تقارن `roundingPriority` دقة التقريب قبل إزالة الأصفار اللاحقة.
+فمع `minimumSignificantDigits: 2` و`minimumFractionDigits: 2`، ينتج عن تنسيق `1`
+القيمة `"1.0"` مع `"morePrecision"` والقيمة `"1.00"` مع `"lessPrecision"`.
+
+### التحقق من المستقبل (Receiver)
+
+تتطلب دوال التنسيق مستقبل NumberFormat مهيأً. وتُطلق الكائنات العادية،
+والكائنات التي ترث من NumberFormat.prototype، والوكلاء (proxies) المحيطون بالنسخ
+خطأ `TypeError` قبل تحويل المعاملات. ولا يؤدي تغيير النموذج الأولي لنسخة حقيقية
+إلى إزالة علامتها الداخلية.
+
+تُرجع `resolvedOptions()` الخصائص بترتيب المواصفة، بما في ذلك
+`roundingPriority` قبل `trailingZeroDisplay`.
+
+يستخدم اختيار صيغة الجمع الداخلي خيارات ذات نموذج أولي فارغ (null prototype)، مما يمنع دوال الجلب الموروثة
+للخيارات من التأثير في NumberFormat أو مستهلكيها في RelativeTimeFormat.
+
+يحترم `useGrouping: "auto"` الحد الأدنى لخانات التجميع في CLDR. فتبقى الأرقام البولندية المكونة
+من أربع خانات غير مجمّعة؛ بينما لا يزال `"always"` يطلب التجميع.
+
+تسجّل بيانات اللغات المحلية متغيرات المحتوى الافتراضي في CLDR، مثل `en-US` للإنجليزية.
+ويحافظ تحميل البيانات الإقليمية على بيانات اللغة المحمّلة صراحةً.
+
+تحافظ نطاقات الأرقام على الفواصل الخاصة باللغة المحلية. وتُوسم الإضافات المشتركة بـ
+`shared` في `formatRangeToParts`؛ بينما تبقى إشارات الأطراف المختلفة منفصلة.
+
+تستخدم النطاقات التي يتطابق تنسيق طرفيها علامة تقريب مراعية للغة المحلية،
+مثل `~$3` في الإنجليزية. ويتبع موضعها نمط الإشارة الخاص باللغة المحلية.
+
+يمكن للإشارات المتطابقة مشاركة إضافة العملة أو الوحدة عبر النطاق؛ بينما تبقى الإشارات المختلطة
+منفصلة.
+
+## المعالجة المسبقة لأنماط اللغات المحلية
+
+تتضمن حزم اللغات المحلية المولّدة أنماط أرقام مُعدّة مسبقاً مشتركة مع حزمة Rust SDK.
+وتظل حمولات اللغات المحلية الحالية التي لا تحتوي على أنماط مُعدّة مدعومة عبر
+`NumberFormat.__addLocaleData()`. وتبقى عمليات الاستيراد لكل لغة محلية قابلة للتشذيب (tree-shakeable).
+
+## امتداد Rust لمحرّك Hermes
+
+تنفّذ الحزمة التجريبية `formatjs_intl_numberformat` التنسيق
+والأجزاء والنطاقات والخيارات المحلولة ببيانات CLDR المولّدة نفسها المستخدمة في
+المكتبة التكميلية لـ TypeScript. وتدعم الأنماط العشرية والنسبة المئوية والعملة والوحدات،
+بما في ذلك الترميز المختصر والعلمي والهندسي.
+
+تُصرّف [حزمة Hermes Intl SDK](/docs/guides/hermes-intl) بيانات اللغات المحلية المختارة
+داخل Rust. ولمزودي Rust المخصصين، ابنِ `//crates/intl_numberformat:locale_data`
+واستخدم `Registry::add_locale_data`؛ إذ يبدأ السجل غير المُصرَّف فارغاً. وتحتفظ المنسّقات
+الحالية بسجلات لغاتها المحلية عند تسجيل حزمة بديلة.
+وتُحدّث `add_unit_data` أنماط الوحدات المشتركة صراحةً.
+
+تقبل `Registry::create` وسوم اللغات المحلية والخيارات ذات الأنواع المحدّدة. وتقبل دوال التنسيق
+سلاسل ToIntlMathematicalValue الموحّدة من المضيف، مع الحفاظ على أعداد
+BigInt الصحيحة الدقيقة. وتتولى واجهة Hermes تحويل الأنواع الملحوظ في JavaScript وترتيب دوال جلب الخيارات.
+تلتقط واجهة C ABI المملوكة حل اللغة المحلية بشكل منفصل عن خيارات التنسيق
+اللاحقة، مما يحافظ على النسخ الحالية عند استبدال السجل أو تدميره.
+اربط هدف SDK `:numberformat` واستدعِ `formatjs::installNumberFormat` بعد
+التقييس. وللإعداد المُصرَّف مسبقاً، استخدم `js/38-IntlNumberFormat.js` وصيغة
+المثبّت التي تأخذ كائن الإعداد. وللتجاوزات الصريحة في وقت التشغيل، استخدم
+`Intl.NumberFormat.__addLocaleData(jsonText)`؛ ولا تتطلب قواعد الجمع المملوكة لها
+تثبيت JS PluralRules. تتضمن حزمة SDK أرشيفات Linux/macOS وترويسات
+عامة ومصدر المحوّل ومثال اختبار دخاني مستقل ومحدّد الأنواع للمستهلك.
+راجع [دليل Hermes SDK](/docs/guides/hermes-intl).
+
+تستخدم الأسس العلمية أرقاماً موطّنة، بشكل مستقل عن زيادات تقريب الجزء العشري.
+وتعود ترجمات أسماء العملات المفقودة كبديل احتياطي إلى رمز العملة.
+
+## الأداء المقاس
+
+### TypeScript وJavaScript الأصلية
+
+قيس في 2026-10-31 على جهاز Apple M4 Max بنظام macOS arm64 وNode 24.14.0 / ICU 78.2؛ المصدر `56d15e997`. الوسيط لسبع جولات بعد الإحماء.
+
+| العملية                     | TS عملية/ث | TS مع جميع المساعدات عملية/ث | JS الأصلية عملية/ث |
+| --------------------------- | ---------: | ---------------------------: | -----------------: |
+| format decimal              |  1,599,170 |                    1,587,734 |          3,831,639 |
+| formatToParts               |  1,485,792 |                    1,448,501 |            830,322 |
+| formatRange                 |    585,925 |                      584,530 |             63,138 |
+| formatRangeToParts          |    621,251 |                      627,891 |             55,439 |
+| time values x60             |     79,629 |                       80,705 |             98,065 |
+| format currency             |  1,212,590 |                    1,200,218 |          3,460,517 |
+| format unit                 |    847,284 |                      510,565 |          3,103,808 |
+| format percent              |  1,484,939 |                    1,473,882 |          3,439,826 |
+| format scientific           |    821,324 |                      831,359 |          3,729,988 |
+| format compact              |    320,403 |                      271,129 |          3,385,488 |
+| format significant digits   |    728,792 |                      760,763 |          3,430,845 |
+| construct + resolvedOptions |    414,271 |                      388,558 |            212,664 |
+
+تستخدم TS مساعدات Intl من المضيف؛ بينما تثبّت TS مع جميع المساعدات كافة واجهات برمجة FormatJS Intl.
+يُستبعد تحميل الوحدات وتسجيل البيانات. وتشمل صفوف الإنشاء
+`resolvedOptions()`. هذه اختبارات أداء دقيقة على سطح المكتب؛ وقد تختلف بيانات اللغات المحلية
+الأصلية. تشير العلامة † إلى الصفوف ذات التباين العالي (نسبة الأعلى/الأدنى للجولة > 1.5). راجع [أحمال العمل والأوامر والنتائج الخام](https://github.com/formatjs/formatjs/tree/main/benchmarks/polyfills).
+
+### نواة Rust
+
+| عملية نواة Rust             | ميكروثانية/استدعاء | نواة Rust عملية/ث |
+| --------------------------- | -----------------: | ----------------: |
+| format decimal              |              0.430 |         2,326,815 |
+| formatToParts               |              0.409 |         2,442,026 |
+| formatRange                 |              1.035 |           966,362 |
+| formatRangeToParts          |              0.950 |         1,052,147 |
+| time values x60             |             14.991 |            66,706 |
+| format currency             |              0.675 |         1,480,993 |
+| format unit                 |              1.022 |           978,777 |
+| format percent              |              0.549 |         1,820,686 |
+| format scientific           |              0.565 |         1,770,631 |
+| format compact              |              0.717 |         1,394,030 |
+| format significant digits   |              0.483 |         2,068,331 |
+| construct + resolvedOptions |              1.057 |           945,655 |
+
+الجهاز ومراجعة المصدر نفسهما، مع بناء Rust محسّن، وسبع جولات بعد الإحماء.
+تستبعد توقيتات نواة Rust تكلفة Hermes/JSI وحدود JS؛ والمدخلات عبارة عن سلاسل
+Rust/UTF-16 مُعدّة مسبقاً. وتمنع اختلافات البيانات وحدود واجهات البرمجة تقديم ادعاءات تسريع مباشرة
+مقابل TS/JS الأصلية. تشير العلامة † إلى نسبة أعلى/أدنى للجولة > 1.5.
+[تفاصيل أحمال العمل والنتائج الخام](https://github.com/formatjs/formatjs/tree/main/benchmarks/polyfills#rust-core-suite).

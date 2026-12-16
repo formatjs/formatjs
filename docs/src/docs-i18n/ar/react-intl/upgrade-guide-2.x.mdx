@@ -1,0 +1,255 @@
+## استخدم React 0.14 أو 15
+
+تعتمد React Intl v2 على `react@^0.14.0 || ^15.0.0-0` بوصفها اعتمادية نظيرة (peer dependency)، وهي تستفيد الآن من الميزات والتغييرات في React 0.14، كما تعمل أيضًا مع React 15.
+
+## حدّث طريقة إضافة بيانات اللغة المحلية
+
+أُعيدت هيكلة وحدات بيانات اللغات المحلية في React Intl v2 بحيث _توفّر_ البيانات، بدلًا من تعديل السجل الداخلي لبيانات اللغات المحلية في React Intl. كما فُصلت ملفات `react-intl/locale-data/*` عن الكائن العام `ReactIntl`، وأصبحت بدلًا من ذلك توفّر وحدات UMD مع كائن عام جديد هو `ReactIntlLocaleData`. وتعني هذه التغييرات أن التطبيقات تحتاج إلى تحديث طريقة تسجيلها لبيانات اللغات المحلية التي تحتاج إليها في المتصفح.
+
+### أضف استدعاءً لـ `addLocaleData()` في المتصفح
+
+توجد الآن دالة [`addLocaleData()`](/docs/react-intl/api#addlocaledata) يجب استدعاؤها مع بيانات اللغة المحلية التي جرى تحميلها. ويمكنك تنفيذ ما يلي في نقطة الدخول الرئيسية لشيفرة JavaScript الخاصة بالعميل:
+
+يفترض هذا أن وسم `<script>` لبيانات اللغة المحلية يُضاف بناءً على الطلب؛ على سبيل المثال، للمستخدمين الناطقين بالفرنسية:
+
+```html
+<script src="react-intl/locale-data/fr.js"></script>
+```
+
+**استخدام `<script src="react-intl/dist/react-intl.js>`**
+
+```tsx
+if ('ReactIntl' in window && 'ReactIntlLocaleData' in window) {
+  Object.keys(ReactIntlLocaleData).forEach(lang => {
+    ReactIntl.addLocaleData(ReactIntlLocaleData[lang])
+  })
+}
+```
+
+**استخدام Browserify/Webpack لتحميل React Intl**
+
+```tsx
+if ('ReactIntlLocaleData' in window) {
+  Object.keys(ReactIntlLocaleData).forEach(lang => {
+    addLocaleData(ReactIntlLocaleData[lang])
+  })
+}
+```
+
+<Admonition type="info">
+يتيح فصل المكتبة عن بيانات اللغات المحلية تحميل الملفات عبر `<script async>`. وعند استخدام سكربتات غير متزامنة، ستحتاج شيفرة تهيئة العميل إلى انتظار الحدث `load`، بما في ذلك الشيفرة أعلاه.
+</Admonition>
+
+## أزل Intl Mixin
+
+**أُزيل `IntlMixin` من React Intl v2.** كان هذا الـ mixin يؤدي مهمتين: ينشر `locales` و`formats` و`messages` تلقائيًا عبر التسلسل الهرمي للتطبيق، ويوفّر واجهة برمجية أمرية عبر الدوال `format*()`. وأصبحت هاتان المهمتان الآن من مسؤولية [`<IntlProvider>`](/docs/react-intl/components#intlprovider) و[`injectIntl()`](/docs/react-intl/api#injection-api) على الترتيب:
+
+### الانتقال إلى `IntlProvider`
+
+في React Intl v1، كنت تضيف `IntlMixin` إلى المكوّن الجذري؛ مثل `<App>`. أزل `IntlMixin` وغلّف بدلًا من ذلك المكوّن الجذري بـ [`<IntlProvider>`](/docs/react-intl/components#intlprovider):
+
+```tsx
+ReactDOM.render(
+  <IntlProvider locale="en">
+    <App />
+  </IntlProvider>,
+  document.getElementById('container')
+)
+```
+
+<Admonition type="info">
+  الخاصية `locale` **مفردة**، وإلزامية، ولا تقبل إلا قيمة من نوع سلسلة نصية.
+  وهذا تبسيط للخاصية `locales` بصيغة الجمع التي كان يستخدمها `IntlMixin`.
+</Admonition>
+
+### الانتقال إلى `injectIntl()`
+
+كان `IntlMixin` يوفّر أيضًا الواجهة البرمجية الأمرية للمكوّنات المخصّصة كي تستخدم التوابع `format*()`؛ مثل `formatDate()` للحصول على سلاسل نصية منسَّقة لاستخدامها في مواضع مثل السمة `title` والسمات `aria`. أزل `IntlMixin` واستخدم بدلًا من ذلك دالة المصنع [`injectIntl()`](/docs/react-intl/api#injectintl) الخاصة بالمكوّن عالي الرتبة (HOC) لحقن الواجهة البرمجية الأمرية عبر `props`.
+
+إليك مثالًا لمكوّن مخصّص عديم الحالة `<RelativeTime>` يستخدم `injectIntl()` والواجهة البرمجية الأمرية [`formatDate()`](/docs/react-intl/api#formatdate):
+
+```tsx
+const to2Digits = num => `${num < 10 ? `0${num}` : num}`
+
+const RelativeTime = ({date, intl}) => {
+  date = new Date(date)
+
+  let year = date.getFullYear()
+  let month = date.getMonth() + 1
+  let day = date.getDate()
+
+  let formattedDate = intl.formatDate(date, {
+    year: 'long',
+    month: 'numeric',
+    day: 'numeric',
+  })
+
+  return (
+    <time
+      dateTime={`${year}-${to2Digits(month)}-${to2Digits(day)}`}
+      title={formattedDate}
+    >
+      <FormattedRelative value={date} />
+    </time>
+  )
+}
+
+export default injectIntl(RelativeTime)
+```
+
+تشبه `injectIntl()` دالة المصنع `connect()` الخاصة بالمكوّنات عالية الرتبة التي قد تجدها في أُطر Flux لربط مكوّن بمخزن (store).
+
+## غيّر طريقة تنسيق الرسائل
+
+**تغيّرت طريقة تنسيق رسائل السلاسل النصية في React Intl v2 تغيّرًا كبيرًا!** وهذه هي مجموعة التغييرات الأكثر إرباكًا عند الترقية من v1 إلى v2؛ لكنها تتيح كثيرًا من الميزات الجديدة الرائعة.
+
+تقدّم React Intl v2 مفهومًا جديدًا هو [**واصف الرسالة**](/docs/react-intl/api#واصف-الرسالة)، ويمكن استخدامه لتعريف رسائل السلاسل النصية الافتراضية للتطبيق. واصف الرسالة كائن له الخصائص التالية، و`id` هي الخاصية الإلزامية الوحيدة:
+
+- **`id`**: معرّف فريد وثابت للرسالة
+- **`description`**: سياق للمترجم حول كيفية استخدام الرسالة في واجهة المستخدم
+- **`defaultMessage`**: الرسالة الافتراضية (بالإنجليزية على الأرجح)
+
+<Admonition type="info">
+  يركّز دليل الترقية هذا على استخدام واصفات رسائل لا تحتوي إلا على الخاصية `id`.
+</Admonition>
+
+### سطّح الكائن `messages`
+
+لم تعد React Intl v2 تدعم كائنات `messages` المتداخلة، بل يجب أن تكون مجموعة رسائل السلاسل النصية المترجمة الممرَّرة إلى [`<IntlProvider>`](/docs/react-intl/components#intlprovider) مسطّحة. وهذا خيار تصميمي مقصود يبسّط الأمور ويزيد المرونة في الوقت نفسه. ولا تطبّق React Intl v2 أي دلالات خاصة على السلاسل النصية التي تحتوي على نقاط؛ مثل `"namespaced.string_id"`.
+
+يمكن للتطبيقات التي تستخدم بنية متداخلة للكائن `messages` استخدام الدالة التالية لتسطيح كائنها وفق دلالات React Intl v1:
+
+```tsx
+function flattenMessages(nestedMessages, prefix = '') {
+  return Object.keys(nestedMessages).reduce((messages, key) => {
+    let value = nestedMessages[key]
+    let prefixedKey = prefix ? `${prefix}.${key}` : key
+
+    if (typeof value === 'string') {
+      messages[prefixedKey] = value
+    } else {
+      Object.assign(messages, flattenMessages(value, prefixedKey))
+    }
+
+    return messages
+  }, {})
+}
+
+let messages = flattenMessages(nestedMessages)
+```
+
+<Admonition type="info">
+  لا يزال بإمكان معرّفات الرسائل أن تحتوي على `"."`، لذا تبقى المعرّفات نفسها كما
+  هي، والذي يحتاج إلى التغيير هو بنية الكائن `messages` فقط.
+</Admonition>
+
+### استبدل استدعاءات `getIntlMessage()` بواصفات الرسائل
+
+أُزيل التابع `getIntlMessage()` الذي كان يوفّره `IntlMixin` من React Intl v2. فقد كان مجرد دالة مساعدة تفسّر سلسلة معرّف رسالة تحتوي على `"."` عبر البحث عن الرسالة المترجمة في كائن `messages` متداخل. ومع إزالة `IntlMixin` والانتقال إلى كائن `messages` مسطّح، أُزيل هذا التابع.
+
+يجب استبدال جميع استدعاءات `getIntlMessage()` بواصف رسالة.
+
+**استبدل:**
+
+```tsx
+this.getIntlMessage('some.message.id')
+```
+
+**بـ:**
+
+```tsx
+{
+  id: 'some.message.id'
+}
+```
+
+### حدّث استدعاءات `formatMessage()`
+
+من الأنماط الشائعة عند استدعاء `formatMessage()` تضمين استدعاء لـ `getIntlMessage()` داخله. ويمكن تحديث هذه الاستدعاءات بسهولة:
+
+**1.0:**
+
+```tsx
+let message = this.formatMessage(this.getIntlMessage('some.message.id'), values)
+```
+
+**2.0:**
+
+```tsx
+let message = this.props.intl.formatMessage({id: 'some.message.id'}, values)
+```
+
+<Admonition type="info">
+  في React Intl v2، تُحقَن الدالة
+  [`formatMessage()`](/docs/react-intl/api#formatmessage) عبر
+  [`injectIntl()`](/docs/react-intl/api#injectintl).
+</Admonition>
+
+### حدّث نسخ `FormattedMessage` و`FormattedHTMLMessage`
+
+تغيّرت خصائص هذين المكوّنين كليًا في React Intl v2. فبدلًا من استقبال الخاصية `message` ومعاملة جميع الخصائص الأخرى بوصفها قيمًا لملء العناصر النائبة في الرسالة، أصبح [`<FormattedMessage>`](/docs/react-intl/components#formattedmessage) و[`<FormattedHTMLMessage>`](/docs/react-intl/components#formattedhtmlmessage) يستقبلان الآن خصائص واصف الرسالة نفسها، إضافةً إلى خاصية جديدة هي `values`.
+
+تجمع الخاصية الجديدة `values` جميع قيم العناصر النائبة في الرسالة معًا داخل كائن.
+
+يوضّح المثال التالي كيفية تحديث نسخة من `<FormattedMessage>` لاستخدام الخصائص الجديدة وإزالة استدعاء `getIntlMessage()`:
+
+**1.0:**
+
+```tsx
+<FormattedMessage message={this.getIntlMessage('greeting')} name="Eric" />
+```
+
+**2.0:**
+
+```tsx
+<FormattedMessage id="greeting" values={{name: 'Eric'}} />
+```
+
+## حدّث طريقة تنسيق الأوقات النسبية
+
+أُجريت تغييرات طفيفة على طريقة تحديد الوقت المرجعي "now" عند تنسيق الأوقات النسبية في React Intl v2. ومن غير الشائع تحديد هذه القيمة خارج شيفرة الاختبارات، لذا قد لا تكون موجودة في تطبيقك.
+
+### أعد تسمية الخاصية `now` في `FormattedRelative` إلى `initialNow`
+
+أُضيفت ميزة جديدة إلى نسخ [`<FormattedRelative>`](/docs/react-intl/components#formattedrelative) في React Intl v2، إذ أصبحت الآن "تتحدّث تلقائيًا" وتبقى محدَّثة. ولأن الوقت يتقدّم، كان من المربك وجود خاصية باسم `now`، لذا أُعيدت تسميتها إلى `initialNow`. ويجب تحديث اسم الخاصية إلى `initialNow` في أي نسخ من `<FormattedRelative>` تستخدم `now`:
+
+**1.0:**
+
+```tsx
+<FormattedRelative value={date} now={otherDate} />
+```
+
+**2.0:**
+
+```tsx
+<FormattedRelative value={date} initialNow={otherDate} />
+```
+
+<Admonition type="info">
+يمتلك المكوّن [`<IntlProvider>`](/docs/react-intl/components#intlprovider) أيضًا الخاصية `initialNow` التي يمكن إسناد قيمة إليها لتثبيت الوقت المرجعي "now" لـ _جميع_ نسخ [`<FormattedRelative>`](/docs/react-intl/components#formattedrelative). وهذا مفيد للتطبيقات الشاملة/المتماثلة (universal/isomorphic) لضمان تطابق مجاميع التحقق (checksums) في React بين العرض الأولي على الخادم وعلى العميل.
+</Admonition>
+
+### ادمج الوسيطين الثاني والثالث في `formatRelative()`
+
+جرت مواءمة توقيع الدالة `formatRelative()` مع دوال `format*()` الأخرى، وأصبحت في React Intl v2 لا تقبل إلا وسيطين: `value` و`options`. ولتحديد وقت مرجعي "now"، أضفه إلى الوسيط `options`، وأزل الوسيط الثالث `formatOptions`:
+
+**1.0:**
+
+```tsx
+let relative = this.formatRelative(date, {units: 'hour'}, {now: otherDate})
+```
+
+**2.0:**
+
+```tsx
+let relative = this.props.intl.formatRelative(date, {
+  units: 'hour',
+  now: otherDate,
+})
+```
+
+<Admonition type="info">
+  في React Intl v2، تُحقَن الدالة
+  [`formatRelative()`](/docs/react-intl/api#formatrelative) عبر
+  [`injectIntl()`](/docs/react-intl/api#injectintl).
+</Admonition>

@@ -1,0 +1,1108 @@
+## التثبيت
+
+<Tabs
+groupId="npm"
+defaultValue="npm"
+values={[
+{label: 'npm', value: 'npm'},
+{label: 'yarn', value: 'yarn'},
+{label: 'pnpm', value: 'pnpm'},
+]}>
+<TabItem value="npm">
+
+```sh
+npm i -D @formatjs/cli
+```
+
+</TabItem>
+<TabItem value="yarn">
+
+```sh
+yarn add -D @formatjs/cli
+```
+
+</TabItem>
+<TabItem value="pnpm">
+
+```sh
+pnpm add -D @formatjs/cli
+```
+
+</TabItem>
+</Tabs>
+
+أضف الأمر التالي إلى `scripts` في ملف `package.json`:
+
+```json
+{
+  "scripts": {
+    "extract": "formatjs extract",
+    "compile": "formatjs compile"
+  }
+}
+```
+
+## روابط Rust في أداة npm CLI
+
+تستخدم `@formatjs/cli` و`@formatjs/cli-lib` روابط Rust لاستخراج الرسائل
+وتصريفها والتحقق من الموارد. وتفضّل كلتا الحزمتين
+الرابط الأصلي الاختياري لنظام التشغيل والمعالج الحاليين، وتعودان كبديل احتياطي إلى
+رابط WASI المضمّن إذا تعذّر تحميله. ويتطلب WASI الإصدار Node.js 20.19 أو 22.12 أو
+الإصدارات المدعومة الأحدث. اضبط `FORMATJS_FORCE_WASI=1` لاختبار البديل الاحتياطي
+على منصة تتوفر لها روابط أصلية. وعلى نظام Windows، يقرأ التصريف عبر WASI
+الملفات من القرص أو مجلد مشاركة UNC حيث تم تحميل الرابط أولاً.
+ويجري CI اختبارات دخانية للبديل الاحتياطي التلقائي لـ WASI على NetBSD وOpenBSD.
+
+تشحن حزم npm حالياً روابط أصلية للمنصات التالية:
+
+| المنصة              | الحزمة                                  |
+| ------------------- | --------------------------------------- |
+| macOS Apple Silicon | `@formatjs/cli-native-darwin-arm64`     |
+| macOS Intel         | `@formatjs/cli-native-darwin-x64`       |
+| Linux arm64 (glibc) | `@formatjs/cli-native-linux-arm64`      |
+| Linux arm64 (musl)  | `@formatjs/cli-native-linux-arm64-musl` |
+| Linux x64 (glibc)   | `@formatjs/cli-native-linux-x64`        |
+| Linux x64 (musl)    | `@formatjs/cli-native-linux-x64-musl`   |
+| FreeBSD x64         | `@formatjs/cli-native-freebsd-x64`      |
+| Windows x64         | `@formatjs/cli-native-win32-x64`        |
+| Windows arm64       | `@formatjs/cli-native-win32-arm64`      |
+
+تستخدم إضافة Vite هذه الروابط أيضاً لتقييم حقول الرسائل غير
+الحرفية. وعلى المنصات التي لا يتوفر لها رابط Oxc أصلي، ثبّت رابط WASI المطابق
+لـ Oxc بشكل منفصل.
+
+## أداة CLI الأصلية (Rust)
+
+<Admonition type="tip" title="استخراج أسرع بـ 20 ضعفاً">
+نوفّر أداة CLI أصلية عالية الأداء مكتوبة بلغة Rust تبلغ سرعتها **20.90 ضعفاً** مقارنة بنسخة Node.js في اختبار أداء الاستخراج المضمّن في المستودع. وهي مفيدة لمسارات CI/CD وقواعد شيفرة JavaScript/TypeScript الكبيرة التي لا تحتاج إلى ميزات CLI الخاصة بـ Node.js.
+
+ثبّتها من Cargo عبر `cargo install formatjs_cli`، أو نزّل ملفاً ثنائياً جاهزاً من [إصدارات GitHub](https://github.com/formatjs/formatjs/releases). ويتطلب البناء من المصدر Rust 1.98 أو أحدث.
+
+</Admonition>
+
+<Admonition type="caution">
+  لا تُعد أداة CLI الأصلية بديلاً مطابقاً بالكامل لكل ميزة في `@formatjs/cli`. فهي
+  تركز حالياً على **JavaScript/TypeScript مع JSX/TSX**، وتدعم المنسّقات المدمجة
+  فقط، ولا تحمّل ملفات منسّقات JavaScript المخصصة. وإذا كنت تحتاج إلى دعم Vue أو
+  Svelte أو Glimmer أو Handlebars أو GTS/GJS أو المنسّقات المخصصة، فاستخدم أداة
+  npm CLI أعلاه.
+</Admonition>
+
+### التثبيت
+
+التثبيت من Cargo:
+
+```sh
+cargo install formatjs_cli
+formatjs --version
+```
+
+يثبّت Cargo الأمر `formatjs` في `~/.cargo/bin`. وإذا لم يعثر عليه موجّه الأوامر لديك،
+فأضف مجلد bin الخاص بـ Cargo إلى متغير `PATH`:
+
+```sh
+export PATH="$HOME/.cargo/bin:$PATH"
+```
+
+يمكنك أيضاً تنزيل ملفات ثنائية جاهزة لمنصتك:
+
+<Tabs
+groupId="platform"
+defaultValue="macos"
+values={[
+{label: 'macOS (Apple Silicon)', value: 'macos'},
+{label: 'Linux x64', value: 'linux'},
+{label: 'Windows x64', value: 'windows'},
+]}>
+<TabItem value="macos">
+
+```sh
+# Download and install
+curl -L https://github.com/formatjs/formatjs/releases/download/<version>/formatjs_cli-darwin-arm64 -o formatjs
+chmod +x formatjs
+sudo mv formatjs /usr/local/bin/
+
+# Verify
+formatjs --version
+```
+
+</TabItem>
+<TabItem value="linux">
+
+```sh
+# Download and install
+curl -L https://github.com/formatjs/formatjs/releases/download/<version>/formatjs_cli-linux-x64 -o formatjs
+chmod +x formatjs
+sudo mv formatjs /usr/local/bin/
+
+# Verify
+formatjs --version
+```
+
+</TabItem>
+<TabItem value="windows">
+
+```powershell
+# Download and verify
+curl.exe -L https://github.com/formatjs/formatjs/releases/download/<version>/formatjs_cli-win32-x64.exe -o formatjs.exe
+.\formatjs.exe --version
+```
+
+</TabItem>
+</Tabs>
+
+### المزايا
+
+- **استخراج أسرع بـ 20.90 ضعفاً**: استخراج أسرع بشكل كبير في اختبار الأداء المضمّن بين أداة Rust CLI وأداة TypeScript CLI
+- **لا حاجة لبيئة تشغيل Node.js للميزات المدعومة**: ملف ثنائي واحد، دون الحاجة إلى بيئة تشغيل Node.js
+- **استهلاك منخفض للذاكرة**: بصمة ذاكرة ضئيلة
+- **تشغيل فوري**: دون تكلفة تهيئة Node.js
+- **ملائمة لـ CI/CD**: مفيدة لمسارات البناء والأتمتة
+
+### الاستخدام
+
+تستخدم أداة CLI الأصلية اسم الأمر `formatjs` نفسه لمسارات العمل المدعومة:
+
+```sh
+# Extract messages
+formatjs extract "src/**/*.{ts,tsx}" --out-file messages.json
+
+# Compile translations
+formatjs compile "lang/*.json" --out-file compiled.json --ast
+
+# Verify translations
+formatjs verify "lang/*.json" --source-locale en --missing-keys
+
+# Lint source files (native Rust linter)
+formatjs lint "src/**/*.{ts,tsx}" --fix
+```
+
+يقبل الاستخراج في JavaScript وTypeScript واصفات الرسائل المضمّنة المحاطة
+بأقواس، و`as`، و`satisfies`، وتأكيدات عدم الفراغ (non-null assertions)، وتأكيدات الأقواس
+الزاوية. ويشمل ذلك خرائط `defineMessages` ومدخلاتها. كما يمكن أن تكون مفاتيح
+الواصف مثل `defaultMessage` و`description` و`id` سلاسل نصية محاطة بعلامات تنصيص.
+
+تستخرج أداة CLI الأصلية أيضاً استدعاءات `formatjs_intl::message_descriptor!` من
+شيفرة Rust المصدرية:
+
+```rust
+const GREETING: formatjs_intl::MessageDescriptor =
+    formatjs_intl::message_descriptor!(
+        default_message: "Hello, {name}!",
+        description: "Greeting shown after sign-in"
+    );
+```
+
+```sh
+formatjs extract "src/**/*.rs" --out-file messages.json
+```
+
+تستخدم معرّفات واصفات Rust المفقودة النمط `[sha512:contenthash:base64:10]`، بما يطابق
+المعرّف الذي يولّده `message_descriptor!` في وقت التصريف.
+
+توازي أداة CLI الأصلية العمل على مستوى الملفات باستخدام Rayon. ويستخدم Rayon افتراضياً
+عدد وحدات المعالجة المنطقية المتاحة. اضبط `RAYON_NUM_THREADS` لتحديد سقف لعدد خيوط العمل في
+البيئات محدودة المعالج:
+
+```sh
+RAYON_NUM_THREADS=4 formatjs extract "src/**/*.{ts,tsx}" --out-file messages.json
+```
+
+تعمل معظم خيارات الاستخراج والتصريف والتحقق الشائعة مع أداة CLI الأصلية. ومن أبرز الفروقات عن أداة Node.js CLI:
+
+- يقبل `--format` أسماء المنسّقات المدمجة فقط: `default` أو `simple` أو `transifex` أو `smartling` أو `lokalise` أو `crowdin`.
+- ملفات منسّقات JavaScript المخصصة لأمرَي `compile` و`compile-folder` مهملة (deprecated) في أداة Node.js CLI وغير مدعومة في أداة CLI الأصلية المستقلة.
+- استخراج قوالب أطر العمل لـ Vue وSvelte وHandlebars وGlimmer وGTS وGJS مدعوم فقط في أداة Node.js CLI.
+
+---
+
+لقد بنينا أداة [CLI](https://www.npmjs.com/package/@formatjs/cli) هذه لمساعدتك على استخراج الرسائل من قائمة ملفات. وهي تستخدم [`@formatjs/ts-transformer`](ts-transformer) داخلياً ويمكنها استخراج الرسائل إذا كنت تعلن عنها باستخدام إحدى الآليات التالية:
+
+```tsx
+defineMessages({
+  foo: {
+    id: 'foo',
+    defaultMessage: 'foo',
+    description: 'bar',
+  },
+})
+
+defineMessage({
+  id: 'single',
+  defaultMessage: 'single message',
+  description: 'header',
+})
+```
+
+```tsx
+<FormattedMessage id="foo" defaultMessage="foo" description="bar" />
+```
+
+```tsx
+function Comp(props) {
+  const {intl} = props
+  return intl.formatMessage({
+    // The whole `intl.formatMessage` is required so we can extract
+    id: 'foo',
+    defaultMessage: 'foo',
+    description: 'bar',
+  })
+}
+```
+
+## الاستخراج
+
+<Tabs
+groupId="npm"
+defaultValue="npm"
+values={[
+{label: 'npm', value: 'npm'},
+{label: 'yarn', value: 'yarn'},
+{label: 'pnpm', value: 'pnpm'},
+]}>
+<TabItem value="npm">
+
+```sh
+npm run extract -- --help
+# Usage: formatjs extract [options] [files...]
+
+# Extract string messages from React components that use react-intl.
+# The input language is expected to be TypeScript or ES2017 with JSX.
+```
+
+على سبيل المثال:
+
+```sh
+npm run extract -- "src/**/*.{ts,tsx,vue,svelte}" --out-file lang.json
+```
+
+</TabItem>
+<TabItem value="yarn">
+
+```sh
+yarn extract --help
+# Usage: formatjs extract [options] [files...]
+
+# Extract string messages from React components that use react-intl.
+# The input language is expected to be TypeScript or ES2017 with JSX.
+```
+
+على سبيل المثال:
+
+```sh
+yarn extract "src/**/*.{ts,tsx,vue,svelte}" --out-file lang.json
+```
+
+</TabItem>
+</Tabs>
+
+<Admonition type="caution">
+  ينبغي دائماً وضع نمط glob بين علامتي تنصيص (`"` أو `'`) (مثل `"src/**/*"`)
+  لتجنب توسعة الصدفة التلقائية لهذه الأنماط، والتي تختلف باختلاف الصدفة
+  المستخدمة (`zsh` مقابل `fish` مقابل `bash`).
+</Admonition>
+
+### `--format [path]`
+
+مسار ملف منسّق يتحكم في شكل ملف JSON الناتج عن `--out-file`.
+يجب أن يصدّر ملف المنسّق دالة باسم `format` بالتوقيع التالي.
+
+```tsx
+type FormatFn = <T = Record<string, MessageDescriptor>>(
+  msgs: Record<string, MessageDescriptor>
+) => T
+```
+
+يُعد هذا مفيداً بشكل خاص للتحويل من صيغتنا المستخرجة إلى صيغة خاصة بنظام إدارة الترجمة (TMS).
+
+راجع [المنسّقات المدمجة](https://github.com/formatjs/formatjs/tree/main/packages/cli-lib/src/formatters) للاطلاع على أمثلة.
+
+### `--in-file [path]`
+
+الملف الذي يحتوي على قائمة بمسارات الملفات المراد استخراجها. يفيد هذا في تجاوز حد طول سطر الأوامر في bash.
+
+### `--out-file [path]`
+
+مسار الملف الهدف الذي ستُخرج فيه الإضافة ملف `.json` مجمّعاً لجميع الترجمات من `files` المزوّدة. وتتجاهل هذه الراية `--messages-dir`
+
+### `--id-interpolation-pattern [pattern]`
+
+إذا لم تحتوِ بعض واصفات الرسائل على معرّف، فسيُستخدم هذا النمط `pattern` لتوليد المعرّفات لها تلقائياً. والقيمة الافتراضية هي `[sha512:contenthash:base64:6]`. راجع [توثيق nodejs crypto createHash](https://nodejs.org/api/crypto.html#crypto_crypto_createhash_algorithm_options) لخوارزميات التجزئة و[توثيق nodejs buffer](https://nodejs.org/api/buffer.html#buffer_buffers_and_character_encodings) لترميزات الخلاصة.
+
+يولّد الوصف ذو السلسلة النصية الفارغة المعرّف نفسه الذي يولّده الوصف المحذوف. ويظل الفهرس المستخرج محتفظاً بـ `description: ""`.
+
+استخدم `[content]` لإدراج المحتوى غير المجزّأ بدلاً من التجزئة: الرسالة الافتراضية متبوعة بـ `#` ثم الوصف عند وجوده. على سبيل المثال، يستخدم `--id-interpolation-pattern '[content]'` كل رسالة افتراضية كمعرّف لها. وتُوسَّع العناصر النائبة في تمريرة واحدة، بحيث تبقى النصوص المحاطة بأقواس مربعة داخل الرسالة أو مسار الملف كما هي.
+
+### `--extract-source-location`
+
+ما إذا كان ينبغي استخراج البيانات الوصفية حول موقع الرسالة في الملف المصدري. إذا كانت القيمة `true`، فستوجد حقول `file` و`start` و`end` لكل واصف رسالة مستخرج. (الافتراضي: `false`)
+
+### `--additional-component-names [comma-separated-names]`
+
+أسماء مكوّنات إضافية لاستخراج الرسائل منها، مثل: `CustomButton,TranslatableText`.
+
+يفيد هذا الخيار في إنشاء مكوّنات تغليف تضم وظائف react-intl مدمجة فيها. على سبيل المثال، إذا كان لديك مكوّن زر مخصص يستخدم `formatMessage` داخلياً:
+
+```tsx
+// Your wrapper component - must accept same props as FormattedMessage
+function CustomButton({id, defaultMessage, description, values, onClick}) {
+  const intl = useIntl()
+  return (
+    <button onClick={onClick}>
+      {intl.formatMessage({id, defaultMessage, description}, values)}
+    </button>
+  )
+}
+
+// Usage - this will be extracted when using --additional-component-names
+;<CustomButton
+  defaultMessage="Click me"
+  description="Button text"
+  onClick={handleClick}
+/>
+```
+
+**الاستخدام:**
+
+```bash
+formatjs extract "src/**/*.{ts,tsx}" \
+  --out-file messages.json \
+  --additional-component-names CustomButton,TranslatableText
+```
+
+**ملاحظة**: افتراضياً نتحقق من أن `FormattedMessage` مستورد من `moduleSourceName` لضمان عمل الأسماء المستعارة للمتغيرات. لا يقوم هذا الخيار بذلك، لذا فهو أقل أماناً؛ إذ ستُعالَج أي مكوّنات بالاسم المحدد بغض النظر عن مصدر استيرادها.
+
+للحصول على دليل كامل حول إنشاء مكوّنات تغليف مع التوليد التلقائي للمعرّفات، راجع [دليل مكوّنات التغليف](/docs/guides/wrapper-components).
+
+### `--additional-function-names [comma-separated-names]`
+
+أسماء دوال إضافية لاستخراج الرسائل منها، مثل: `t,$formatMessage`.
+
+يفيد هذا الخيار عندما تريد إنشاء دوال تغليف مخصصة حول `formatMessage`، أو استخدام أسماء مستعارة أقصر. على سبيل المثال:
+
+```tsx
+// Custom translation hook - wrapper must match formatMessage signature
+function useTranslation() {
+  const intl = useIntl()
+  const t = (descriptor, values) => intl.formatMessage(descriptor, values)
+  return {t}
+}
+
+// Usage - this will be extracted when using --additional-function-names
+function MyComponent() {
+  const {t} = useTranslation()
+  return (
+    <div>{t({defaultMessage: 'Hello world', description: 'Greeting'})}</div>
+  )
+}
+```
+
+**الاستخدام:**
+
+```bash
+formatjs extract "src/**/*.{ts,tsx}" \
+  --out-file messages.json \
+  --additional-function-names t,$formatMessage
+```
+
+للحصول على دليل كامل حول إنشاء دوال تغليف مع التوليد التلقائي للمعرّفات، راجع [دليل مكوّنات التغليف](/docs/guides/wrapper-components).
+
+### `--ignore [files]`
+
+قائمة مسارات glob التي ينبغي **عدم** استخراج الترجمات منها.
+
+### `--throws`
+
+ما إذا كان ينبغي إطلاق استثناء عند فشلنا في حل أو اجتياز أو معالجة أي ملف في الدفعة.
+
+تفشل كلتا أداتي CLI دائماً عند أخطاء قراءة المدخلات، بما في ذلك `EMFILE`، وتتركان
+فهرس المخرجات الحالي دون تغيير. كما تجعل `--throws` أخطاء معالجة الرسائل
+قاتلة. وبدونها، يتم الاحتفاظ بالرسائل الصالحة من الملفات القابلة للقراءة.
+
+يقيّد الاستخراج في Node.js عمليات قراءة الملفات المتزامنة بعدد وحدات المعالجة المتاحة،
+بما يطابق السلوك الافتراضي لـ Rayon. اضبط `RAYON_NUM_THREADS` على عدد صحيح موجب
+لتجاوز هذا الحد؛ وتستخدم القيم الصفرية أو غير الصالحة القيمة الافتراضية.
+
+### `--pragma [pragma]`
+
+تحليل توجيه (pragma) مخصص إضافي محدد. يتيح لك هذا وسم ملف معيّن ببيانات وصفية مثل `project`. فعلى سبيل المثال مع هذا الملف:
+
+```tsx
+// @intl-meta project:my-custom-project
+<FormattedMessage defaultMessage="foo" id="bar" />
+```
+
+ومع الخيار `{pragma: "intl-meta"}`، سنحلّل `// @intl-meta project:my-custom-project` إلى `{project: 'my-custom-project'}` في ملف النتيجة.
+
+### `--preserve-whitespace`
+
+ما إذا كان ينبغي الاحتفاظ بالمسافات البيضاء وفواصل الأسطر في المخرجات. نزيل عادةً المسافات البيضاء المتتالية وفواصل الأسطر لأنها غالباً ما يُساء استخدامها لأغراض التنسيق.
+
+### `--flatten`
+
+ما إذا كان ينبغي رفع المحدّدات وتسطيح الجمل قدر الإمكان. مثال:
+
+يُحافظ على نطاق `#` للجمع والإزاحات. وتبقى بعض المحدّدات متداخلة عندما
+يؤدي رفعها إلى تغيير الرقم الذي يطبعه `#`.
+
+```
+I have {count, plural, one{a dog} other{many dogs}}
+```
+
+تصبح
+
+```
+{count, plural, one{I have a dog} other{I have many dogs}}
+```
+
+الهدف هو توفير أكبر قدر ممكن من الجمل الكاملة لأن الجمل
+المجزّأة غير مريحة للمترجمين.
+
+## التحقق
+
+تحقّق من ملفات الترجمة للتأكد من ترجمة المفاتيح ومن توافق الرسائل بنيوياً مع اللغة المحلية المصدر.
+
+<Tabs
+groupId="npm"
+defaultValue="npm"
+values={[
+{label: 'npm', value: 'npm'},
+{label: 'yarn', value: 'yarn'},
+{label: 'pnpm', value: 'pnpm'},
+]}>
+<TabItem value="npm">
+
+```sh
+npm run formatjs verify [options] <translationFiles>
+```
+
+</TabItem>
+<TabItem value="yarn">
+
+```sh
+yarn formatjs verify [options] <translationFiles>
+```
+
+</TabItem>
+</Tabs>
+
+### `--source-locale <sourceLocale>`
+
+اللغة المحلية المصدر المستخدمة للمقارنة. يتطلب تنسيق JSON لكل لغة محلية ملفاً مطابقاً
+`<sourceLocale>.json`. بينما يستنتجها وضع Apple من حقل `sourceLanguage` في كل
+فهرس؛ ويجب أن تطابق أي قيمة صريحة تلك القيمة.
+
+### `--missing-keys`
+
+التحقق من المفاتيح المفقودة في اللغات المحلية الهدف المعروفة. لا يفحص هذا الخيار حالة
+الترجمة ولا يحدد ما إذا كان النص قد تُرجم فعلاً.
+
+### `--structural-equality`
+
+ما إذا كان ينبغي التحقق من التطابق البنيوي للرسائل بين اللغة المحلية المصدر واللغة المحلية الهدف. يضمن هذا أن الترجمات قابلة للتنسيق ولا تفتقد أي رموز.
+
+### `--message-syntax <syntax>`
+
+اختر `icu` (افتراضي) أو `java-printf` أو `apple-printf` لخيار
+`--structural-equality`. وتشترك كل من أداة npm CLI والملف الثنائي لـ Rust في مدققات
+printf المكتوبة بلغة Rust.
+
+```sh
+formatjs verify "lang/*.json" --source-locale en \
+  --message-syntax java-printf --structural-equality --missing-keys --extra-keys
+```
+
+يرفض التحقق من Java printf الصيغ غير السليمة في رسائل المصدر أو الهدف،
+وفهارس المعاملات المحلولة المفقودة أو الزائدة، ومتطلبات المعاملات المتغيرة.
+فعلى سبيل المثال، يتطابق `%s %d` مع `%2$d %1$s %<s`؛ بينما يفشل `%1$d` بسبب
+معامل أول غير متوافق ومعامل ثانٍ مفقود. وتتضمن التشخيصات
+اللغة المحلية ومعرّف الرسالة.
+
+يجب أن تتطابق مجموعة متطلبات التحويل لكل معامل. ويُسمح بإعادة الترتيب
+والإشارات المتكررة والبدائل بأحرف كبيرة والتغييرات المتوافقة في عرض الأرقام/التواريخ.
+وتبقى استخدامات السلاسل النصية والقيم المنطقية والتجزئة والأحرف والأعداد الصحيحة والفاصلة العائمة
+والتاريخ/الوقت متمايزة. وتحمل `%#s` ورايات الثماني/الست عشري ذي الإشارة
+وأعداد الفاصلة العائمة الست عشرية متطلبات أضيق. ولا تُستنتج أنواع/قيم Java في وقت التشغيل
+أو حقول التاريخ.
+
+تبقى المدخلات بصيغة JSON بأوراق نصية، متداخلة اختيارياً. ولا يقرأ هذا الوضع
+ملفات Android XML: فكّ ترميز XML للموارد، وتخطَّ `formatted="false"`، وأخرج كل عنصر جمع
+أو مصفوفة كرسالة منسّقة بشكل مستقل قبل التحقق.
+
+يقبل وضع Apple فهارس Xcode `.xcstrings` وموارد `.strings` / `.stringsdict` الأصلية:
+
+```sh
+formatjs verify "Resources/**/*.xcstrings" \
+  --message-syntax apple-printf --structural-equality --missing-keys
+```
+
+يحتوي كل ملف على لغاته المحلية الخاصة. وتأتي لغة المصدر من `sourceLanguage`؛
+ويجب أن يطابقها الخيار `--source-locale` الاختياري. وتستخدم قيم المصدر التوطين المصدري
+الصريح عند توفره، وإلا فمفتاح السلسلة النصية. وتحفظ مسارات الفهارس استقلال
+المفاتيح الموجودة في جداول سلاسل نصية منفصلة.
+
+يغطي التحقق متغيرات الأجهزة/الجمع المتداخلة والاستبدالات المسمّاة.
+وتُحل `%#@name@` عبر `argNum` و`formatSpecifier` الخاصين باستبدالها؛
+ويستخدم `%arg` داخل أي فرع ذلك المعامل. وقد تختلف فئات الجمع بين اللغات المحلية،
+كما يمكن حذف العناصر النائبة للمحدّد. ويجب أن تبقى العناصر النائبة الأخرى في
+كل فرع منطبق أو في النص المحيط به.
+
+تبقى متطلبات الكائنات (`%@`) وسلاسل البايت (`%s`) وUTF-16 (`%C` و`%S`) والمؤشرات
+وإشارة/طول الأعداد الصحيحة والفاصلة العائمة والعرض/الدقة الديناميكيين متمايزة.
+ويعمل إعادة الترتيب وإعادة الاستخدام؛ بينما يفشل تحوّل `%ld` إلى `%d` أو `%@` إلى `%s`.
+ولا تجعل أحجام ABI المتساوية الأنواع المصرّح بها المختلفة قابلة للتبادل.
+
+يتحقق `--missing-keys` من اللغات المحلية الهدف المعروفة عبر جميع الفهارس المزوّدة،
+مع تخطي `shouldTranslate: false`. وتُستنتج اللغات المحلية الهدف من توطينات
+الفهرس. ولا يضيف `--extra-keys` أي فحوصات لأن الفهرس يتشارك أصلاً مجموعة مفاتيح
+واحدة عبر اللغات المحلية. ولا تُعد البيانات الوصفية لحالة الترجمة فحصاً للاكتمال.
+
+لا تحمل الفهارس راية تنسيق صريحة. وتحدد محدّدات معاملات المصدر أو
+البيانات الوصفية للاستبدال الرسائل المنسّقة؛ بينما تبقى النسب المئوية العادية
+حرفية. ولا تؤسس علامة النسبة المئوية المتبوعة بمسافة وحدها نية التنسيق.
+ولا يمكن لهذا الاستنتاج التمييز بين كل نص حرفي وسلسلة تنسيق.
+
+يُقبل الإصداران `1.0` و`1.1`. وتُرفض محدّدات الجمع الجذرية الغامضة ذات المعاملات
+الرقمية المتعددة، والاستبدالات المسمّاة المتداخلة، ومحاور التباين غير المعروفة، و`%n`،
+وصيغة خصوصية التسجيل للرسائل المنسّقة. ولا يُدعم JSON المسطّح
+في وضع Apple. ويقرأ التحقق الفهارس دون تعديل البيانات الوصفية أو حالة الترجمة.
+ولملفات الموارد الأصلية:
+
+```sh
+formatjs verify 'Resources/**/*.strings*' --source-locale en \
+  --message-syntax apple-printf --structural-equality --missing-keys --extra-keys
+```
+
+تستخدم الملفات الأصلية مجلدات `<locale>.lproj` وتتطلب `--source-locale`.
+وتُحدَّد نطاقات المفاتيح بحسب مجلد الموارد واسم الجدول؛ ويتم التحقق من `.strings` و`.stringsdict`
+للجدول الواحد معاً. وتتجاوز مدخلات الجمع البدائل الاحتياطية العادية المطابقة،
+كما في Foundation. وتُعد المفاتيح المكررة داخل الملف الواحد أخطاء.
+ويتم التحقق من المفاتيح المفقودة/الزائدة مقابل اللغة المحلية المصدر لذلك الجدول، بما في ذلك
+ملفات اللغات المحلية الفارغة. ولا تفرض اللغات المحلية للجداول الأخرى متطلبات مفاتيح مفقودة.
+
+تدعم الموارد النصية UTF-8 مع BOM اختياري وUTF-16 الموسوم بـ BOM، والسلاسل النصية
+المقتبسة والمجرّدة، والتعليقات، وهروب Unicode والهروب الثماني، وقواميس XML plist.
+ويحافظ المحلّل على الأوصاف ويرفض الحقول المكررة والمدخلات غير السليمة.
+وتتطلب قواعد الجمع `NSStringPluralRuleType`، ونوع معامل، وإشارات تنسيق
+مسمّاة، و`other`. ويتم التحقق من ملكية المعاملات باستخدام مدقق Apple
+printf الحالي. ولا تُدعم ملفات plist الثنائية وقواعد stringsdict غير الجمعية.
+
+راجع [محلّل Apple printf](/docs/tooling/rust-apple-printf-parser).
+
+### `--extra-keys`
+
+ما إذا كان ينبغي التحقق من المفاتيح الموجودة في اللغة المحلية الهدف وغير الموجودة في اللغة المحلية المصدر. يضمن هذا خلو ملفات الترجمة من المفاتيح المهجورة أو غير المستخدمة.
+
+## الفحص (Linting)
+
+<Admonition type="info">
+  يتوفر `formatjs lint` في [أداة Rust CLI الأصلية](#أداة-cli-الأصلية-rust)
+  (`formatjs_cli`)، مدعوماً بحزمة [`formatjs_linter`](/docs/rust/linter).
+</Admonition>
+
+افحص ملفات مصدر JavaScript وTypeScript (`js` و`jsx` و`ts` و`tsx` و`mjs` و`cjs` و`mts`
+و`cts`) بحثاً عن مشكلات FormatJS وICU MessageFormat عبر جميع القواعد الـ 26
+من [`eslint-plugin-formatjs`](/docs/tooling/linter#القواعد-المتاحة)،
+مع التوازي عبر Rayon:
+
+```sh
+# Lint with the recommended preset (default)
+formatjs lint "src/**/*.{ts,tsx}"
+
+# Lint with the strict preset and apply autofixes in place
+formatjs lint "src/**/*.{ts,tsx}" --preset strict --fix
+
+# Lint using an ESLint / .oxlintrc.json-style JSON config
+formatjs lint src --config .formatjsrc.json --fix
+
+# List all supported rule names
+formatjs lint --list-rules
+```
+
+### الخيارات
+
+| الخيار                           | الوصف                                                                                          |
+| -------------------------------- | ---------------------------------------------------------------------------------------------- |
+| `--preset <recommended\|strict>` | مجموعة القواعد المدمجة المستخدمة عند حذف `--config` (الافتراضي: `recommended`).                |
+| `--config <PATH>`                | مسار ملف إعداد الفحص بصيغة JSON (`rules` و`settings.formatjs` و`ignorePatterns` و`overrides`). |
+| `--fix`                          | تطبيق الإصلاحات التلقائية المتاحة في موضعها (يعمل تكرارياً حتى 10 تمريرات حتى يخلو من الأخطاء). |
+| `--format <text\|json>`          | صيغة مخرجات التشخيصات (الافتراضي: `text`).                                                     |
+| `--ignore <GLOB>`                | نمط glob للاستبعاد (قابل للتكرار).                                                             |
+| `--additional-component-names`   | أسماء مكوّنات مفصولة بفواصل لفحصها بالإضافة إلى `FormattedMessage`.                             |
+| `--additional-function-names`    | أسماء دوال مفصولة بفواصل لفحصها بالإضافة إلى `formatMessage` و`$formatMessage` و`$t`.          |
+| `--ignore-tag`                   | معاملة وسوم HTML/XML كسلاسل نصية حرفية عند تحليل رسائل ICU.                                    |
+| `--list-rules`                   | طباعة جميع أسماء القواعد الـ 26 المدعومة (يحترم `--format`) والخروج.                           |
+
+### ملف الإعداد
+
+يقبل `--config` ملف JSON متوافقاً مع ESLint / `.oxlintrc.json` يحتوي على مفاتيح قواعد
+`formatjs/*` و`settings.formatjs` و`ignorePatterns` و`overrides` لكل مسار:
+
+```json
+{
+  "settings": {
+    "formatjs": {
+      "additionalComponentNames": ["CustomFormattedMessage"],
+      "additionalFunctionNames": ["t"]
+    }
+  },
+  "ignorePatterns": ["**/__generated__/**"],
+  "rules": {
+    "formatjs/enforce-default-message": ["error", "literal"],
+    "formatjs/enforce-description": "error",
+    "formatjs/enforce-id": [
+      "error",
+      {
+        "idInterpolationPattern": "[sha512:contenthash:base64:10]"
+      }
+    ],
+    "formatjs/no-offset": "error"
+  },
+  "overrides": [
+    {
+      "files": ["**/*.test.{ts,tsx}"],
+      "rules": {
+        "formatjs/no-literal-string-in-jsx": "off"
+      }
+    }
+  ]
+}
+```
+
+### تعليقات كتم القواعد المضمّنة
+
+اكتم قواعد فردية أو جميع القواعد مضمّناً باستخدام توجيهات `formatjs-disable*`
+(كما تُدعم تعليقات `oxlint-disable*` و`eslint-disable*` التي تستهدف
+قواعد `formatjs/*` لتسهيل الانتقال):
+
+```tsx
+// formatjs-disable-next-line formatjs/no-literal-string-in-jsx
+;<span>BrandName</span>
+
+/* formatjs-disable formatjs/enforce-description */
+intl.formatMessage({defaultMessage: 'Temporary string'})
+/* formatjs-enable formatjs/enforce-description */
+```
+
+للاطلاع على الأوصاف والخيارات الكاملة للقواعد، راجع
+[مرجع قواعد أداة الفحص](/docs/tooling/linter#القواعد-المتاحة). ولتضمين أداة الفحص
+في أدوات Rust أو أداة فحص مبنية على OXC، راجع
+[`formatjs_linter`](/docs/rust/linter).
+
+## التصريف
+
+صرّف الملفات المستخرجة من `formatjs extract` إلى ملف JSON قابل للاستهلاك في [react-intl](/docs/react-intl).
+ويقوم هذا أيضاً بالتحقق من رسائل ICU. راجع [توزيع الرسائل](/docs/getting-started/message-distribution) لمزيد من التفاصيل.
+
+<Tabs
+groupId="npm"
+defaultValue="npm"
+values={[
+{label: 'npm', value: 'npm'},
+{label: 'yarn', value: 'yarn'},
+{label: 'pnpm', value: 'pnpm'},
+]}>
+<TabItem value="npm">
+
+```sh
+npm run compile -- --help
+```
+
+</TabItem>
+<TabItem value="yarn">
+
+```sh
+yarn compile --help
+```
+
+</TabItem>
+</Tabs>
+
+### `--format <name-or-path>`
+
+اسم منسّق مدمج يحوّل `<translation_file>` إلى `Record<string, string>` حتى نتمكن من التصريف. أسماء المنسّقات المدمجة هي `default` و`simple` و`transifex` و`smartling` و`lokalise` و`crowdin`.
+
+تمرير مسار ملف منسّق مخصص مهمل ويطبع تحذيراً. يجب أن يصدّر الملف دالة باسم `compile` بالتوقيع التالي:
+
+```tsx
+type CompileFn = <T = Record<string, MessageDescriptor>>(
+  msgs: T
+) => Record<string, string>
+```
+
+كان هذا مفيداً تاريخياً للتحويل من صيغة خاصة بـ TMS إلى صيغة react-intl. يُفضّل استخدام اسم منسّق مدمج أو معالجة ملفات الترجمة مسبقاً قبل تشغيل `formatjs compile`.
+
+راجع [المنسّقات المدمجة](https://github.com/formatjs/formatjs/tree/main/packages/cli-lib/src/formatters) للاطلاع على أمثلة.
+
+### `--out-file <output>`
+
+الملف الهدف الذي يحتوي على الرسائل المُصرَّفة.
+
+### `--ast`
+
+ما إذا كان ينبغي تصريف الرسالة إلى شجرة AST بدلاً من مجرد سلسلة نصية. راجع [الاستخدام المتقدم](/docs/guides/advanced-usage)
+
+### `--pseudo-locale <pseudoLocale>`
+
+ما إذا كان ينبغي تصريف الرسائل إلى لغات محلية زائفة بدلاً من ذلك. اللغات المحلية الزائفة المتاحة:
+
+بافتراض الرسالة الإنجليزية `my name is {name}`
+
+| اللغة المحلية | الرسالة                                      |
+| ------------- | -------------------------------------------- |
+| `xx-LS`       | `my name is {name}SSSSSSSSSSSSSSSSSSSSSSSSS` |
+| `xx-AC`       | `MY NAME IS {name}`                          |
+| `xx-HA`       | `[javascript]my name is {name}`              |
+| `en-XA`       | `[ḿẏ ƞȧȧḿḗḗ īş {name}]`                      |
+| `en-XB`       | `‮ɯʎ uɐɯǝ ıs {name}‬`                        |
+
+<Admonition type="caution">يتطلب `--ast`</Admonition>
+
+## الاستخراج والتصريف بسكربت واحد
+
+في بعض البيئات قد ترغب ببساطة في استخراج رسائلك إلى ملف جاهز للاستخدام مع react-intl دون استخدام صيغة ملف رسائل مستخرجة وسيطة. قد يكون هذا مفيداً لإنشاء ملف اللغة الأصلية الذي يستخدم الرسائل الافتراضية بسرعة وسهولة. كما قد يكون مفيداً إذا كنت تستخدم نظام إدارة ترجمة (TMS) يناسبه العمل مع الملفات المُصرَّفة. ضع في اعتبارك أن الملف المُصرَّف لا يحتوي على أوصاف الرسائل مما يصعّب العمل عليه بالنسبة للمترجمين. ومن المثالي أن تجد أو تكتب منسّقاً مخصصاً يمكنك استخدامه لاستخراج الرسائل بصيغة ملف تعمل مع نظام TMS لديك.
+
+ولتحقيق الاستخراج والتصريف في سكربت واحد، يمكنك ببساطة إعداد سكربت لذلك في `package.json` كما في هذا المثال:
+
+```json
+"scripts": {
+  "extract": "formatjs extract",
+  "compile": "formatjs compile",
+  "extract-compile": "formatjs extract 'src/**/*.ts*' --out-file temp.json --flatten --id-interpolation-pattern '[sha512:contenthash:base64:6]' && formatjs compile 'temp.json' --out-file lang/en.json && rm temp.json"
+}
+```
+
+### تفصيل السكربت
+
+يتكوّن سكربت المثال `extract-compile` من ثلاث عمليات تُنفَّذ الواحدة تلو الأخرى.
+
+```sh
+formatjs extract 'src/**/*.ts*' --out-file temp.json --flatten --id-interpolation-pattern '[sha512:contenthash:base64:6]'
+```
+
+يستخرج السكربت الأول الرسائل من جميع ملفات typescript الموجودة في المجلدات الفرعية لـ `src`. قد تحتاج إلى تجاهل بعض الملفات التي قد تسبّب أخطاء أو تحذيرات في السكربت، مثل `--ignore myFolder/myFile.ts`
+
+```sh
+formatjs compile 'temp.json' --out-file lang/en.json
+```
+
+يصرّف السكربت الثاني الرسائل من `temp.json` إلى الملف `lang/en.json`. ويصبح هذا الملف جاهزاً للاستهلاك من قِبل react-intl.
+
+```sh
+rm temp.json
+```
+
+يحذف السكربت الأخير ملف الاستخراج `temp.json`. ولا تتردد في إزالة هذا الجزء من السكربت إذا أردت الاحتفاظ بهذا الملف.
+
+### الملفات الناتجة
+
+يمكنك هنا رؤية الفرق بين صيغة الملف المستخرج (باستخدام المنسّق الافتراضي) وصيغة الملف المُصرَّف. في السكربت أعلاه، `temp.json` هو الملف المستخرج و`en.json` هو الملف المُصرَّف.
+
+<Tabs
+groupId="json"
+defaultValue="extracted"
+values={[
+{label: 'Extracted messages', value: 'extracted'},
+{label: 'Compiled messages', value: 'compiled'},
+]}>
+<TabItem value="extracted">
+
+```json
+{
+  "hak27d": {
+    "defaultMessage": "Control Panel",
+    "description": "title of control panel section"
+  },
+  "haqsd": {
+    "defaultMessage": "Delete user {name}",
+    "description": "delete button"
+  },
+  "19hjs": {
+    "defaultMessage": "New Password",
+    "description": "placeholder text"
+  },
+  "explicit-id": {
+    "defaultMessage": "Confirm Password",
+    "description": "placeholder text"
+  }
+}
+```
+
+</TabItem>
+<TabItem value="compiled">
+
+```json
+{
+  "hak27d": "Control Panel",
+  "haqsd": "Delete user {name}",
+  "19hjs": "New Password",
+  "explicit-id": "Confirm Password"
+}
+```
+
+</TabItem>
+</Tabs>
+
+## تصريف المجلدات
+
+صرّف دفعة واحدة مجلداً يحتوي على ملفات مستخرجة من `formatjs extract` إلى مجلد يحتوي على ملفات JSON قابلة للاستهلاك في react-intl. ويقوم هذا أيضاً بالتحقق من رسائل ICU. راجع [توزيع الرسائل](/docs/getting-started/message-distribution) لمزيد من التفاصيل.
+
+<Tabs
+groupId="npm"
+defaultValue="npm"
+values={[
+{label: 'npm', value: 'npm'},
+{label: 'yarn', value: 'yarn'},
+{label: 'pnpm', value: 'pnpm'},
+]}>
+<TabItem value="npm">
+
+```sh
+npm run formatjs compile-folder [options] <folder> <outFolder>
+```
+
+</TabItem>
+<TabItem value="yarn">
+
+```sh
+yarn formatjs compile-folder [options] <folder> <outFolder>
+```
+
+</TabItem>
+</Tabs>
+
+ينبغي أن تكون بنية المجلد بصيغة `<folder>/<locale>.json` وستكون المخرجات بصيغة `<outFolder>/<locale>.json`.
+
+### `--format <name-or-path>`
+
+اسم منسّق مدمج يحوّل ملفات JSON في `<folder>` إلى `Record<string, string>` حتى نتمكن من التصريف. أسماء المنسّقات المدمجة هي `default` و`simple` و`transifex` و`smartling` و`lokalise` و`crowdin`.
+
+تمرير مسار ملف منسّق مخصص مهمل ويطبع تحذيراً. يجب أن يصدّر الملف دالة باسم `compile` بالتوقيع التالي:
+
+```tsx
+type CompileFn = <T = Record<string, MessageDescriptor>>(
+  msgs: T
+) => Record<string, string>
+```
+
+كان هذا مفيداً تاريخياً للتحويل من صيغة خاصة بـ TMS إلى صيغة react-intl. يُفضّل استخدام اسم منسّق مدمج أو معالجة ملفات الترجمة مسبقاً قبل تشغيل `formatjs compile-folder`.
+
+### `--ast`
+
+ما إذا كان ينبغي تصريف الرسالة إلى شجرة AST بدلاً من مجرد سلسلة نصية. راجع [الاستخدام المتقدم](/docs/guides/advanced-usage)
+
+### `--skip-errors`
+
+ما إذا كان ينبغي متابعة تصريف الرسائل بعد مصادفة خطأ أثناء تحليل إحداها. ولن تُضمَّن أي مفاتيح بها أخطاء في ملف المخرجات.
+
+## المنسّقات المدمجة
+
+نوفّر المنسّقات المدمجة التالية للتكامل مع أنظمة إدارة الترجمة (TMS) الخارجية:
+
+| نظام TMS                                                                                              | `--format`  |
+| ----------------------------------------------------------------------------------------------------- | ----------- |
+| [BabelEdit](https://www.codeandweb.com/babeledit/format-js)                                           | `simple`    |
+| [Crowdin Chrome JSON](https://support.crowdin.com/file-formats/chrome-json/)                          | `crowdin`   |
+| [Lingohub](https://lingohub.com/developers/resource-files/json-localization/)                         | `simple`    |
+| [Localize's Simple JSON](https://developers.localizejs.com/docs/simple-json-import-export)            | `simple`    |
+| [Localizely](https://localizely.com/flat-json-file/?tab=react-intl)                                   | `simple`    |
+| [locize](https://docs.locize.com/integration/supported-formats#json-nested)                           | `simple`    |
+| [Lokalise Structured JSON](https://docs.lokalise.com/en/articles/3229161-structured-json)             | `lokalise`  |
+| [Phrase](https://support.phrase.com/hc/en-us/articles/6111390065948--JSON-React-Intl-Simple-Strings-) | `simple`    |
+| [POEditor Key-Value JSON](https://poeditor.com/localization/files/key-value-json)                     | `simple`    |
+| [SimpleLocalize](https://simplelocalize.io/docs/integrations/format-js-cli/)                          | `simple`    |
+| [Smartling ICU JSON](https://help.smartling.com/hc/en-us/articles/360008000733-JSON)                  | `smartling` |
+| [Transifex's Structured JSON](https://docs.transifex.com/formats/json/structured-json)                | `transifex` |
+
+<Admonition type="caution">
+  يجب أن يكون `format` في `extract` و`compile` متطابقاً، مما يعني أنه إذا قمت بـ
+  `extract --format smartling`، فعليك تنفيذ `compile --format smartling` أيضاً
+  والعكس صحيح.
+</Admonition>
+
+## المنسّقات المخصصة
+
+ملفات المنسّقات المخصصة للتصريف مهملة وستُزال في إصدار
+مستقبلي. ولا تزال تعمل في أداة Node.js CLI في الوقت الحالي، لكن `formatjs
+compile` و`formatjs compile-folder` تطبع تحذيراً عند تمرير مسار ملف منسّق
+إلى `--format`. يُفضّل استخدام أسماء المنسّقات المدمجة أعلاه أو
+معالجة ملفات الترجمة مسبقاً قبل التصريف.
+
+للاستخراج، أو ما دام دعم ملفات منسّقات التصريف المهملة قائماً،
+يمكنك تزويد منسّقك الخاص باستخدام واجهاتنا:
+
+```tsx
+interface VendorJson {}
+
+// [Optional] Format @formatjs/cli structure to vendor's structure
+export const format: FormatFn<VendorJson> = () => {}
+// [Optional] Format vendor's structure to @formatjs/cli structure
+export const compile: CompileFn<VendorJson> = () => {}
+// [Optional] Sort the messages in a specific order during serialization
+export const compareMessages: Comparator = () => {}
+```
+
+ألقِ نظرة على [شيفرة المنسّقات المدمجة](https://github.com/formatjs/formatjs/tree/main/packages/cli-lib/src/formatters) للاطلاع على بعض الأمثلة.
+
+## واجهة برمجة Node API
+
+ثبّت `@formatjs/cli-lib` بدلاً من ذلك للاستخدام البرمجي
+
+<Admonition type="caution">
+  تحمل واجهتا `compile` و`compileAndWrite` متطلب الرابط الأصلي نفسه الذي يحمله
+  `formatjs compile`. ولا تتطلب واجهتا `extract` و`extractAndWrite` الرابط
+  الأصلي.
+</Admonition>
+
+<Tabs
+groupId="npm"
+defaultValue="npm"
+values={[
+{label: 'npm', value: 'npm'},
+{label: 'yarn', value: 'yarn'},
+{label: 'pnpm', value: 'pnpm'},
+]}>
+<TabItem value="npm">
+
+```sh
+npm i -D @formatjs/cli-lib
+```
+
+</TabItem>
+<TabItem value="yarn">
+
+```sh
+yarn add -D @formatjs/cli-lib
+```
+
+</TabItem>
+<TabItem value="pnpm">
+
+```sh
+pnpm add -D @formatjs/cli-lib
+```
+
+</TabItem>
+</Tabs>
+
+### الاستخراج
+
+```tsx
+const resultAsString: Promise<string> = extract(files, {
+  idInterpolationPattern: '[sha512:contenthash:base64:6]',
+})
+```
+
+### التصريف
+
+```tsx
+const resultAsString: Promise<string> = compile(files, {
+  ast: true,
+})
+```
+
+### المنسّق المخصص
+
+```tsx
+export const format: FormatFn = msgs => msgs
+
+// Sort key reverse alphabetically
+export const compareMessages = (el1, el2) => {
+  return el1.key < el2.key ? 1 : -1
+}
+
+export const compile: CompileFn = msgs => {
+  const results: Record<string, string> = {}
+  for (const k in msgs) {
+    results[k] = msgs[k].defaultMessage!
+  }
+  return results
+}
+```
+
+### التحقق من موارد Android
+
+```sh
+formatjs verify 'app/src/main/res/**/*.xml' \
+  --message-syntax android --source-locale en \
+  --structural-equality --missing-keys --extra-keys
+```
+
+تستخدم كل من أداة Rust CLI وnpm CLI محلّل موارد Android نفسه المكتوب بلغة Rust. ويقرأ ملفات
+`<resources>` XML بترميز UTF-8 التي تحتوي على سلاسل نصية ومصفوفات سلاسل نصية وصيغ جمع. وتُجمَّع الموارد
+بحسب مجلد `res` الخاص بها بغض النظر عن اسم ملف XML. يزوّد `values`
+اللغة المحلية `--source-locale`؛ وتدعم المجلدات الموطّنة `values-fr` و`values-pt-rBR`
+و`values-b+sr+Latn`. وتُوحَّد الرموز القديمة `iw` و`in` و`ji` إلى `he` و`id` و`yi`.
+وتُرفض مؤهلات التهيئة الإضافية مثل `values-fr-night`؛
+تحقّق من التهيئات المنفصلة بشكل مستقل. وتُعامل الملفات من مجموعات المصادر المنفصلة
+كفهارس منفصلة دون حل تراكب Android.
+
+تُفكّ كيانات XML (بما في ذلك الكيانات الداخلية المصرّح بها) قبل معالجة علامات اقتباس Android
+وتتابعات الهروب بالشرطة المائلة العكسية والمسافات البيضاء. وتُقبل الفواصل العليا المقتبسة و`\'` وU+2019
+والمسافات الرقمية غير القابلة للكسر. وتفشل الكيانات غير المصرّح بها وXML غير السليم
+والفواصل العليا غير المهربة وتتابعات هروب Unicode غير الصالحة. ولا تُجلب الكيانات الخارجية
+أبداً. ولا يعيد التحقق كتابة XML أبداً ولا يفرض قواعد طباعة أو تهجئة علامات تجارية أو تهجئة
+CDATA. كما يحافظ التطابق البنيوي على إشارات الكيانات المخصصة.
+
+يستخدم `--structural-equality` توافق معاملات Java printf على نص العناصر بعد فك
+الترميز، ويتحقق من أطوال المصفوفات وتغييرات وضع التنسيق، ويتحقق من صحة صيغة printf في المصدر
+والهدف. ويتخطى `formatted="false"` فحوصات printf؛ وتتجاوز سمات العنصر
+موردها. وتتطلب صيغ الجمع كميات مدعومة متمايزة
+و`other`؛ وتُقارن الكميات الموجودة في الهدف فقط بعنصر `other` في المصدر.
+ولا يُشترط تساوي الفئات الخاصة بكل لغة محلية. وتُستبعد الموارد ذات `translatable="false"`،
+وتُتجاهل أنواع موارد Android غير ذات الصلة.
+
+كما يتطلب `--structural-equality` أن تستخدم عناصر الجمع كمية تختارها
+قواعد الجمع الأساسية في CLDR للغة المحلية، ولذلك تفشل `one` في `values-ja` أو `few` في
+`values-es`. ولا يبحث Android عن تلك العناصر أبداً، ويُبلغ الفحص عنها كـ
+`UnusedQuantity`. ويتم التحقق من كل من اللغة المحلية المصدر والهدف. ويحذف البحث الوسوم الفرعية اللاحقة (يستخدم `b+sr+Latn` الرمز `sr`)؛
+وتُتخطى اللغات التي لا تملك CLDR قواعد لها. وتأتي البيانات من حزمة
+`cldr-core` المضمّنة؛ كما تُرفض `vi` `one` و`gl` `many` لأن أداة فحص Android
+الحالية لا تزال تستخدم CLDR 42 الذي يفتقر إليهما.
+
+هذا مدقق لموارد السلاسل النصية وليس بديلاً عن ربط الموارد في AAPT2.
+راجع [قواعد موارد السلاسل النصية في Android](https://developer.android.com/guide/topics/resources/string-resource#FormattingAndStyling).
+
+#### الحفاظ على إشارات الكيانات المخصصة
+
+في وضع Android، يقارن `--structural-equality` أسماء كيانات XML المخصصة
+وعدد مرات ورودها في كل سلسلة نصية أو عنصر مصفوفة أو عنصر جمع مقابل:
+
+```sh
+formatjs verify 'app/src/main/res/**/*.xml' \
+  --message-syntax android --source-locale en \
+  --structural-equality --missing-keys
+```
+
+لا يمكن أن يتحول `&brand;` إلى نص حرفي أو كيان آخر، ولا يمكن إسقاط الإشارات
+المتكررة أو مضاعفتها. ويُسمح بإعادة الترتيب داخل العنصر الواحد؛ بينما يفشل نقل
+الإشارات بين عناصر المصفوفة أو الجمع. وتستخدم فئات الجمع الموجودة في الهدف فقط
+عنصر `other` في المصدر. وتشمل الفحوصات السمات المضمّنة وتنطبق حتى مع
+`formatted="false"` الذي يتخطى فحوصات printf فقط. ولا تزال الموارد المفقودة
+تتطلب `--missing-keys`.
+
+تُستبعد كيانات XML المعرّفة مسبقاً (`amp` و`lt` و`gt` و`apos` و`quot`) والإشارات الرقمية
+والتعليقات وتعليمات المعالجة ومحتويات CDATA. فعلى سبيل المثال،
+تُعد `&amp;brand;` و`<![CDATA[&brand;]]>` نصوصاً حرفية وليست إشارات إلى `brand`.
+وتبقى تعريفات الكيانات خاضعة للتحقق كـ XML، لكن قيم استبدالها لا
+تُقارن. ولا يزال التحقق الأساسي من XML بدون `--structural-equality` يقبل
+النص الموسّع المكافئ.
+
+#### الحفاظ على الترميز الأصلي وإشارات الموارد
+
+يقارن `--structural-equality` في وضع Android أيضاً أسماء العناصر المضمّنة والسمات
+والتكرارات والتداخل في كل عنصر مقابل. ويُسمح بإعادة ترتيب العناصر الشقيقة؛
+وتُعد مغلّفات XLIFF بيانات وصفية ولا تؤثر في هذه المقارنة. ولا تهم تهجئة بادئة
+مساحة اسم XML ولا ترتيب السمات. ويبقى HTML المهرب وCDATA
+نصوصاً؛ ولا يتم تحليل محتويات HTML فيهما. ولا تُقارن مواضع النص بالنسبة للنطاقات.
+
+يجب أن تحافظ إشارات الموارد للقيمة الكاملة مثل `@string/name` و`@android:string/ok`
+و`?attr/name` على أهدافها. كما يُحافظ على `@null` و`@empty`.
+ويُكافئ اختصار السمة `?name` الصيغة `?attr/name`؛ وتُحل بادئات الحزم
+عبر تصريحات مساحات أسماء موارد Android. ويستخدم الاكتشاف النص المفكوك
+من XML قبل إزالة الهروب في Android: فـ `\@string/name` و`"@string/name"` نصان
+حرفيان، لذا لا يمكن لأي منهما استبدال إشارة فعلية. كما تفرض نطاقات التنسيق الأصلية
+تفسير النص، كما في AAPT2. ويبقى البحث عن الموارد وربطها من مهام AAPT2.
+
+تنطبق هذه الفحوصات على السلاسل النصية وعناصر المصفوفات وعناصر الجمع، بما في ذلك
+`formatted="false"`. وتُقارن كميات الجمع الموجودة في الهدف فقط بـ `other` في المصدر.

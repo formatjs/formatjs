@@ -1,0 +1,201 @@
+تعالج الرسائل النصية للترجمة من الوحدات التي تستخدم react-intl، وتحديداً:
+
+- تحليل الرسائل والتحقق من توافقها مع ICU دون أي أخطاء نحوية.
+- إزالة `description` من واصف الرسالة لتوفير البايتات نظراً لعدم استخدامها في وقت التشغيل.
+- خيار لإزالة `defaultMessage` من واصف الرسالة لتوفير البايتات نظراً لعدم استخدامها في وقت التشغيل.
+- حقن معرّف الرسالة تلقائياً استناداً إلى نمط محدد.
+
+تم نقل هذه الإضافة إلى مستودع SWC ويشرف على صيانتها فريق SWC. وهي توفر التحويلات نفسها التي توفرها [babel-plugin-formatjs](/docs/tooling/babel-plugin) و[@formatjs/ts-transformer](/docs/tooling/ts-transformer) ولكنها تعمل بشكل أصلي داخل SWC — مما يجعلها أسرع بكثير والخيار الموصى به لمشاريع Next.js.
+
+## التثبيت
+
+<Tabs
+groupId="npm"
+defaultValue="npm"
+values={[
+{label: 'npm', value: 'npm'},
+{label: 'yarn', value: 'yarn'},
+{label: 'pnpm', value: 'pnpm'},
+]}>
+<TabItem value="npm">
+
+```sh
+npm i -D @swc/plugin-formatjs
+```
+
+</TabItem>
+<TabItem value="yarn">
+
+```sh
+yarn add -D @swc/plugin-formatjs
+```
+
+</TabItem>
+<TabItem value="pnpm">
+
+```sh
+pnpm add -D @swc/plugin-formatjs
+```
+
+</TabItem>
+</Tabs>
+
+<Admonition type="caution" title="توافق الإصدارات">
+  يجب أن تتطابق إضافات SWC مع الإصدار الدقيق لـ `@swc/core` المستخدم في سلسلة
+  أدواتك. إذا كنت تستخدم Next.js، فثبّت إصدار الإضافة الذي يتوافق مع إصدار SWC
+  المدمج في إصدار Next.js لديك. راجع [إصدارات SWC
+  plugin-formatjs](https://github.com/nicolo-ribaudo/swc-plugin-formatjs/releases)
+  للاطلاع على جدول التوافق.
+</Admonition>
+
+## الاستخدام مع Next.js
+
+يستخدم Next.js أداة SWC افتراضياً. أضف الإضافة إلى مصفوفة `experimental.swcPlugins` في ملف إعدادات Next.js لديك:
+
+**next.config.js**
+
+```js
+module.exports = {
+  experimental: {
+    swcPlugins: [
+      [
+        '@swc/plugin-formatjs',
+        {
+          idInterpolationPattern: '[sha512:contenthash:base64:6]',
+          ast: true,
+        },
+      ],
+    ],
+  },
+}
+```
+
+على سبيل المثال، بالنظر إلى هذا المكوّن:
+
+```tsx
+<FormattedMessage
+  description="A message"
+  defaultMessage="My name is {name}"
+  values={{
+    name: userName,
+  }}
+/>
+```
+
+ستنتج الإضافة ما يلي:
+
+```js
+React.createElement(FormattedMessage, {
+  id: '179jda',
+  defaultMessage: 'My name is {name}',
+  values: {
+    name: userName,
+  },
+})
+```
+
+<Admonition type="info" title="description">
+  تزيل الإضافة أيضاً `description` لأنها مخصصة للمترجمين فقط وليس للمستخدمين
+  النهائيين.
+</Admonition>
+
+## الاستخدام مع .swcrc
+
+إذا كنت تستخدم SWC مباشرةً (بدون Next.js)، فقم بإعداد الإضافة في ملف `.swcrc`:
+
+**.swcrc**
+
+```json
+{
+  "jsc": {
+    "experimental": {
+      "plugins": [
+        [
+          "@swc/plugin-formatjs",
+          {
+            "idInterpolationPattern": "[sha512:contenthash:base64:6]",
+            "ast": true
+          }
+        ]
+      ]
+    }
+  }
+}
+```
+
+## الخيارات
+
+### **`idInterpolationPattern`**
+
+إذا كانت بعض واصفات الرسائل لا تملك معرّفاً، فسيُستخدم هذا النمط `pattern` لتوليد المعرّفات لها تلقائياً. القيمة الافتراضية هي `[sha512:contenthash:base64:6]`. راجع [وثائق nodejs crypto createHash](https://nodejs.org/api/crypto.html#crypto_crypto_createhash_algorithm_options) لخوارزميات التجزئة و[وثائق nodejs buffer](https://nodejs.org/api/buffer.html#buffer_buffers_and_character_encodings) لترميزات الملخّص.
+
+### **`removeDefaultMessage`**
+
+يزيل حقل `defaultMessage` في شيفرة js المولّدة بعد الاستخراج.
+
+### **`additionalComponentNames`**
+
+أسماء مكوّنات إضافية لاستخراج الرسائل منها، مثل: `['FormattedFooBarMessage']`.
+
+```js
+// next.config.js
+module.exports = {
+  experimental: {
+    swcPlugins: [
+      [
+        '@swc/plugin-formatjs',
+        {
+          idInterpolationPattern: '[sha512:contenthash:base64:6]',
+          additionalComponentNames: ['CustomButton'],
+        },
+      ],
+    ],
+  },
+}
+```
+
+### **`additionalFunctionNames`**
+
+أسماء دوال إضافية لاستخراج الرسائل منها، مثل: `['$formatMessage']`.
+
+### **`ast`**
+
+يحلّل `defaultMessage` مسبقاً إلى شجرة AST للحصول على أداء أسرع في وقت التشغيل. لا تؤدي هذه الراية أي وظيفة عندما يكون `removeDefaultMessage` مضبوطاً على `true`. راجع [دليل تحسين الأداء](/docs/guides/performance) لمعرفة كيف يحسّن التصريف المسبق لشجرة AST أداء وقت التشغيل.
+
+### **`preserveWhitespace`**
+
+عند ضبطه على true، يتم تعطيل اقتطاع المسافات البيضاء للرسالة.
+
+### **`extractSourceLocation`**
+
+عند ضبطه على true، يستخرج بيانات وصفية حول موقع الملف المصدري لكل رسالة.
+
+## الانتقال من babel-plugin-formatjs
+
+إذا كنت تستخدم حالياً `babel-plugin-formatjs` وترغب في الانتقال إلى إضافة SWC:
+
+1. ثبّت `@swc/plugin-formatjs` وأزل `babel-plugin-formatjs`.
+2. انقل خيارات الإضافة من `babel.config.json` إلى `next.config.js` (أو `.swcrc`).
+3. الخيارات متطابقة باستثناء واحد: لا يُدعم `overrideIdFn` كدالة لأن إضافات SWC لا تقبل دوال JavaScript. استخدم `idInterpolationPattern` بدلاً من ذلك.
+
+```diff
+- // babel.config.json
+- {
+-   "plugins": [
+-     ["formatjs", { "idInterpolationPattern": "[sha512:contenthash:base64:6]", "ast": true }]
+-   ]
+- }
++ // next.config.js
++ module.exports = {
++   experimental: {
++     swcPlugins: [
++       ['@swc/plugin-formatjs', { idInterpolationPattern: '[sha512:contenthash:base64:6]', ast: true }],
++     ],
++   },
++ }
+```
+
+<Admonition type="caution" title="overrideIdFn">
+  لا تدعم إضافة SWC الخيار `overrideIdFn` كدالة JavaScript. استخدم
+  `idInterpolationPattern` لتوليد المعرّفات تلقائياً بدلاً من ذلك.
+</Admonition>

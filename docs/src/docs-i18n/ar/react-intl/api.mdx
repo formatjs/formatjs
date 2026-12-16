@@ -1,0 +1,770 @@
+توفّر React Intl عدة طبقات من الواجهات البرمجية وهي مبنية عليها. وعند استخدام React Intl، ستتعامل مع واجهتها البرمجية (الموثّقة هنا) ومع [مكوّنات](/docs/react-intl/components) React الخاصة بها.
+
+## لماذا الواجهة البرمجية الأمرية؟
+
+مع أن [مكوّناتنا](/docs/react-intl/components) توفّر تكاملًا سلسًا مع React، فإن الواجهة البرمجية الأمرية موصى بها (ومطلوبة أحيانًا) في عدة حالات استخدام:
+
+- ضبط السمات النصية مثل `title` و`aria-label` وما شابهها حيث لا يمكن استخدام مكوّن React (مثل `<img title/>`)
+- تنسيق النصوص/التواريخ والأوقات... في بيئات غير React مثل Node، وواجهات الخادم البرمجية، ومخزن Redux، والاختبارات...
+- الحالات عالية الأداء التي يصبح فيها عدد مكوّنات React المعروضة عنق الزجاجة (مثل عرض محافظ الأسهم المالية، والجداول الافتراضية التي تحتوي على عدد كبير من الخلايا...)
+
+## الكائن `intl`
+
+جوهر `react-intl` هو الكائن `intl` (من النوع [`IntlShape`](#intlshape))، وهو النسخة التي تخزّن ذاكرة تخزين مؤقت لجميع واجهات `Intl.*` البرمجية، والإعدادات، والرسائل المصرَّفة، وما إلى ذلك. وعادةً ترتبط دورة حياة الكائن `intl` بـ `locale` وبقائمة `messages` التي يحتويها، مما يعني أنه عند تبديل `locale` يجب إعادة إنشاء هذا الكائن.
+
+<Admonition type="tip">
+  يجب إعادة استخدام الكائن `intl` قدر الإمكان من أجل الأداء.
+</Admonition>
+
+هناك عدة طرق للوصول إلى الكائن `intl`:
+
+- الخطاف `useIntl`: بعد التصريح عن `IntlProvider`، يمكنك الوصول إلى الكائن `intl` عبر استدعاء هذا الخطاف في مكوّن React الدالي لديك.
+- `createIntl`: في بيئة غير React (Node، وvue، وangular، والاختبارات... وغيرها)، يمكنك إنشاء كائن `intl` مباشرةً عبر استدعاء هذه الدالة بالإعدادات نفسها التي يستخدمها `IntlProvider`.
+
+## الخطاف useIntl
+
+إذا كان من الممكن التعبير عن مكوّن في صورة مكوّن دالي، فقد يكون استخدام الخطاف `useIntl` مفيدًا. ولا يتوقع الخطاف `useIntl` أي خيار وسيطًا عند استدعائه. وعادةً، إليك الطريقة التي قد ترغب في استخدامه بها:
+
+```tsx
+const FunctionComponent: React.FC<{date: number | Date}> = ({date}) => {
+  const intl = useIntl()
+  return (
+    <span title={intl.formatDate(date)}>
+      <FormattedDate value={date} />
+    </span>
+  )
+}
+
+export default FunctionComponent
+```
+
+للحفاظ على واجهة برمجية نظيفة وبسيطة، لا نوفّر في الحزمة إلا الخطاف `useIntl`. وإذا رغب المستخدم، يمكنه تغليف هذا الخطاف المدمج لإنشاء خطاف مخصّص مثل `useFormatMessage` بسهولة. يُرجى زيارة موقع React الرسمي للاطلاع على [مقدمة عن خطافات React](https://reactjs.org/docs/hooks-intro.html) بشكل أعم.
+
+## createIntl
+
+يتيح لك هذا إنشاء كائن `IntlShape` دون استخدام `Provider`. ويتيح لك ذلك تنسيق الأشياء خارج دورة حياة React مع إعادة استخدام كائن `intl` نفسه. على سبيل المثال:
+
+```tsx
+
+// This is optional but highly recommended
+// since it prevents memory leak
+const cache = createIntlCache()
+
+const intl = createIntl({
+  locale: 'fr-FR',
+  messages: {}
+}, cache)
+
+// Call imperatively
+intl.formatNumber(20)
+
+// Pass it to IntlProvider
+<RawIntlProvider value={intl}>{foo}</RawIntlProvider>
+```
+
+## createIntlCache
+
+ينشئ نسخة ذاكرة تخزين مؤقت لاستخدامها على المستوى العام عبر اللغات المحلية. وهي تحفظ مُنشئات `Intl.*` المُنشأة سابقًا (memoization) من أجل الأداء، وهي مجرد ذاكرة تخزين مؤقت في الذاكرة.
+
+## IntlShape
+
+```ts
+interface IntlConfig {
+  locale: string
+  timeZone?: string
+  formats: CustomFormats
+  textComponent?: React.ComponentType | keyof React.JSX.IntrinsicElements
+  messages: Record<string, string> | Record<string, MessageFormatElement[]>
+  defaultLocale: string
+  defaultFormats: CustomFormats
+  onError(err: string): void
+  onWarn(warning: string): void
+}
+
+interface IntlFormatters {
+  formatDuration(
+    value: Parameters<Intl.DurationFormat['format']>[0],
+    opts?: FormatDurationOptions
+  ): string
+  formatDurationToParts(
+    value: Parameters<Intl.DurationFormat['format']>[0],
+    opts?: FormatDurationOptions
+  ): ReturnType<Intl.DurationFormat['formatToParts']>
+  formatDate(
+    value: Parameters<Intl.DateTimeFormat['format']>[0] | string,
+    opts?: FormatDateOptions
+  ): string
+  formatTime(
+    value: Parameters<Intl.DateTimeFormat['format']>[0] | string,
+    opts?: FormatDateOptions
+  ): string
+  formatDateToParts(
+    value: Parameters<Intl.DateTimeFormat['formatToParts']>[0] | string,
+    opts?: FormatDateOptions
+  ): Intl.DateTimeFormatPart[]
+  formatTimeToParts(
+    value: Parameters<Intl.DateTimeFormat['formatToParts']>[0] | string,
+    opts?: FormatDateOptions
+  ): Intl.DateTimeFormatPart[]
+  formatRelativeTime(
+    value: number,
+    unit?: FormattableUnit,
+    opts?: FormatRelativeTimeOptions
+  ): string
+  formatNumber(value: number, opts?: FormatNumberOptions): string
+  formatNumberToParts(
+    value: number,
+    opts?: FormatNumberOptions
+  ): Intl.NumberFormatPart[]
+  formatPlural(
+    value: number | string,
+    opts?: FormatPluralOptions
+  ): ReturnType<Intl.PluralRules['select']>
+  formatMessage(
+    descriptor: MessageDescriptor,
+    values?: Record<string, PrimitiveType | FormatXMLElementFn<string, string>>
+  ): string
+  formatMessage(
+    descriptor: MessageDescriptor,
+    values?: Record<string, PrimitiveType | T | FormatXMLElementFn<T, R>>
+  ): R
+  formatList(values: Iterable<string>, opts?: FormatListOptions): string
+  formatList(
+    values: Iterable<string | T>,
+    opts?: FormatListOptions
+  ): T | string | Array<string | T>
+  formatListToParts(
+    values: Iterable<string | T>,
+    opts?: FormatListOptions
+  ): Part[]
+  formatDisplayName(
+    value: string,
+    opts?: FormatDisplayNameOptions
+  ): string | undefined
+}
+
+type IntlShape = IntlConfig & IntlFormatters
+```
+
+تُصدِّر الحزمة `react-intl` هذه الواجهة، وهي تمثّل الكائن `intl` الذي يعيده الخطاف [`useIntl`](#useintl) أو [`createIntl`](#createintl).
+
+تتكون من جزأين:
+
+- **`IntlConfig`:** البيانات الوصفية لـ intl الممرَّرة بوصفها خصائص إلى المكوّن الأب `<IntlProvider>`.
+- **`IntlFormatters`:** واجهة التنسيق البرمجية الأمرية الموضّحة أدناه.
+
+### locale وformats وmessages
+
+اللغة المحلية الحالية للمستخدم، وهي اللغة التي يجب عرض التطبيق بها. أما `defaultLocale` و`defaultFormats` فهما للقيم الاحتياطية أو لمرحلة التطوير، ويمثّلان القيم الافتراضية للتطبيق. لاحظ أنه لا توجد خاصية `defaultMessages`، وذلك لأن كل [واصف رسالة](#واصف-الرسالة) يوفّر `defaultMessage`.
+
+### defaultLocale وdefaultFormats
+
+اللغة المحلية والتنسيقات الافتراضية عندما تكون الرسالة غير مترجمة (مفقودة من `messages`). ويجب أن تكون `defaultLocale` هي اللغة المحلية التي صُرِّح بقيم `defaultMessage` بها، حتى تكون الجملة متّسقة ضمن لغة محلية واحدة. ومن دون `defaultLocale`، أو إذا ضُبطت بشكل غير صحيح، فقد تواجه حالة تكون فيها الجملة بالإنجليزية بينما التاريخ/الوقت المضمَّن فيها بالإسبانية.
+
+### textComponent
+
+يوفّر طريقة لضبط المغلِّف الافتراضي لمكوّنات `<Formatted*>` في React Intl. وإذا لم يُحدَّد، يُستخدم [`<React.Fragment>`](https://reactjs.org/docs/fragments.html). وقبل V3، كان يُستخدم `span` بدلًا من ذلك؛ راجع [دليل الانتقال](upgrade-guide-3.x) لمزيد من المعلومات.
+
+### onError
+
+يتيح للمستخدم توفير معالج أخطاء مخصّص. وافتراضيًا، تُسجَّل رسائل الأخطاء باستخدام `console.error` إذا لم تكن `NODE_ENV` مضبوطة على `production`.
+
+### wrapRichTextChunksInFragment
+
+عند تنسيق رسالة ذات نص منسّق، يكون الناتج الذي ننتجه من النوع `Array<string | React.ReactElement>`، مما سيؤدي إلى خطأ المفاتيح (key). ويغلّف هذا الخيار الناتج في `React.Fragment` واحد لمنع ذلك.
+
+### defaultRichTextElements
+
+خريطة من الوسوم إلى دوال تنسيق النص المنسّق. والغرض منها توفير طريقة مركزية لتنسيق الوسوم الشائعة مثل `<b>` و`<p>`... أو فرض نظام تصميم (Design System) معيّن في قاعدة الشيفرة (مثل `<a>` أو `<button>` موحّدَين...). راجع https://github.com/formatjs/formatjs/issues/1752 لمزيد من السياق.
+
+### مُدخلات Temporal
+
+يتضمن TypeScript 6.0 وما بعده تصريحات Temporal أصلية. فعّل `esnext.temporal`
+في قائمة `lib` في الملف `tsconfig.json` (أو استخدم `esnext`) لتضمينها في أنواع مُدخلات
+الواجهات البرمجية والمكوّنات الخاصة بالتاريخ/الوقت.
+
+تقبل الواجهات البرمجية للتاريخ/الوقت، بما في ذلك الأجزاء والنطاقات، `Temporal.PlainDate`
+و`PlainDateTime` و`PlainTime` و`PlainYearMonth` و`PlainMonthDay` و`Instant`.
+ويشمل ذلك `useIntl()`، و`createIntl()` على العميل/الخادم، والمكوّنات المقابلة
+`FormattedDate` و`FormattedTime` ومكوّنات الأجزاء والنطاقات.
+
+يجب أن تدعم `Intl.DateTimeFormat` في بيئة التشغيل Temporal، وإلا فاستخدم
+[المكتبة التكميلية لـ DateTimeFormat](/docs/polyfills/intl-datetimeformat#مدخلات-temporal).
+وتمرّر React Intl كائنات Temporal كما هي دون تحويلها إلى `Date`.
+وتحتفظ القيم من النوع Plain بحقول وقت الساعة الخاصة بها؛ أما اللحظات (instants) فتستخدم المنطقة الزمنية للمنسّق.
+
+يجب أن تتداخل الخيارات مع نوع Temporal. وتستخدم `formatTime` افتراضيًا الساعة والدقيقة،
+لذا استخدم `PlainTime` أو `PlainDateTime` أو `Instant` مع هذه القيم الافتراضية.
+ويتطلب `PlainYearMonth` و`PlainMonthDay` خيار `calendar` مطابقًا تمامًا،
+بما في ذلك `iso8601`. ويجب أن تكون نقطتا طرفَي النطاق من نوع Temporal نفسه.
+و`ZonedDateTime` غير مدعوم؛ حوّله أولًا إلى `Instant` أو إلى نوع Plain.
+
+```tsx
+<FormattedDate value={Temporal.PlainDate.from('2026-11-17')} />
+<FormattedTime value={Temporal.PlainTime.from('12:30')} />
+```
+
+تقبل الواجهات البرمجية والمكوّنات الخاصة بالمدة `Temporal.Duration` وسلاسل المدة بصيغة ISO
+عندما تدعم `Intl.DurationFormat` في بيئة التشغيل التكامل مع Temporal.
+
+## formatDate
+
+```tsx
+function formatDate(
+  value: Parameters<Intl.DateTimeFormat['format']>[0] | string,
+  options?: Intl.DateTimeFormatOptions & {format?: string}
+): string
+```
+
+تعيد هذه الدالة سلسلة نصية لتاريخ منسّق. وهي تقبل طابعًا زمنيًا، أو `Date`، أو سلسلة نصية لتاريخ، أو [كائن Temporal مدعومًا](#مُدخلات-temporal)، وتقبل `options` تتوافق مع `DateTimeFormatOptions`.
+
+```tsx live
+intl.formatDate(Date.now(), {
+  year: 'numeric',
+  month: 'numeric',
+  day: 'numeric',
+})
+```
+
+## formatTime
+
+```tsx
+function formatTime(
+  value: Parameters<Intl.DateTimeFormat['format']>[0] | string,
+  options?: Intl.DateTimeFormatOptions & {format?: string}
+): string
+```
+
+تعيد هذه الدالة سلسلة نصية لتاريخ منسّق، لكنها تختلف عن [`formatDate`](#formatdate) في امتلاكها الخيارات الافتراضية التالية:
+
+```tsx
+{
+    hour: 'numeric',
+    minute: 'numeric',
+}
+```
+
+تقبل طابعًا زمنيًا، أو `Date`، أو سلسلة نصية لتاريخ، أو [كائن Temporal مدعومًا](#مُدخلات-temporal)، وتقبل `options` تتوافق مع `DateTimeFormatOptions`.
+
+```tsx live
+intl.formatTime(Date.now())
+```
+
+## formatDateTimeRange
+
+<Admonition type="caution" title="دعم المتصفحات">
+  يتطلب هذا
+  [Intl.DateTimeFormat.prototype.formatRange](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Intl/DateTimeFormat/formatRange)
+  ذات الدعم المحدود في المتصفحات. يُرجى استخدام [المكتبة
+  التكميلية](/docs/polyfills/intl-datetimeformat) الخاصة بنا إذا كنت تخطط
+  لدعمها.
+</Admonition>
+
+```tsx
+function formatDateTimeRange(
+  from: Parameters<Intl.DateTimeFormat['formatRange']>[0] | string,
+  to: Parameters<Intl.DateTimeFormat['formatRange']>[1] | string,
+  options?: Intl.DateTimeFormatOptions & {format?: string}
+): string
+```
+
+تعيد هذه الدالة سلسلة نصية لنطاق تاريخ/وقت منسّق. ويقبل كلٌّ من `from` و`to` طوابع زمنية، أو قيم `Date`، أو سلاسل نصية لتواريخ، أو [كائنات Temporal مدعومة](#مُدخلات-temporal).
+
+تتوقع قيمتين (تاريخ `from` وتاريخ `to`)، وتقبل `options` تتوافق مع `DateTimeFormatOptions`.
+
+```tsx live
+intl.formatDateTimeRange(new Date('2020-1-1'), new Date('2020-1-15'))
+```
+
+## formatRelativeTime
+
+<Admonition type="caution" title="دعم المتصفحات">
+  يتطلب هذا
+  [Intl.RelativeTimeFormat](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Intl/RelativeTimeFormat)
+  ذات الدعم المحدود في المتصفحات. يُرجى استخدام [المكتبة
+  التكميلية](/docs/polyfills/intl-relativetimeformat) الخاصة بنا إذا كنت تخطط
+  لدعمها.
+</Admonition>
+
+```tsx
+type Unit =
+  'second' | 'minute' | 'hour' | 'day' | 'week' | 'month' | 'quarter' | 'year'
+
+type RelativeTimeFormatOptions = {
+  numeric?: 'always' | 'auto'
+  style?: 'long' | 'short' | 'narrow'
+}
+
+function formatRelativeTime(
+  value: number,
+  unit: Unit,
+  options?: Intl.RelativeTimeFormatOptions & {
+    format?: string
+  }
+): string
+```
+
+تعيد هذه الدالة سلسلة نصية لوقت نسبي منسّق (مثل "1 hour ago"). وتتوقع `value` رقمًا، و`unit`، و`options` تتوافق مع `Intl.RelativeTimeFormatOptions`.
+
+```tsx live
+intl.formatRelativeTime(0)
+```
+
+```tsx live
+intl.formatRelativeTime(-24, 'hour', {style: 'narrow'})
+```
+
+## formatNumber
+
+تستخدم هذه الدالة خيارات [`Intl.NumberFormat`](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/NumberFormat).
+
+```ts
+function formatNumber(
+  value: number,
+  options?: Intl.NumberFormatOptions & {format?: string}
+): string
+```
+
+تعيد هذه الدالة سلسلة نصية لرقم منسّق. وتتوقع `value` يمكن تحليلها بوصفها رقمًا، وتقبل `options` تتوافق مع `NumberFormatOptions`.
+
+```tsx live
+intl.formatNumber(1000, {style: 'currency', currency: 'USD'})
+```
+
+**تنسيق الأرقام باستخدام `unit`**
+
+هذا حاليًا جزء من [NumberFormat](https://tc39.es/ecma402/#numberformat-objects) في ES2020.
+وقد وفّرنا مكتبة تكميلية [هنا](/docs/polyfills/intl-numberformat)، وتتيح أنواع `react-intl` للمستخدمين تمرير
+[وحدة معتمدة](/docs/polyfills/intl-numberformat#SupportedUnits):
+
+```tsx live
+intl.formatNumber(1000, {
+  style: 'unit',
+  unit: 'kilobyte',
+  unitDisplay: 'narrow',
+})
+```
+
+```tsx live
+intl.formatNumber(1000, {
+  unit: 'fahrenheit',
+  unitDisplay: 'long',
+  style: 'unit',
+})
+```
+
+## formatPlural
+
+```ts
+type PluralFormatOptions = {
+  type?: 'cardinal' | 'ordinal' = 'cardinal'
+}
+
+function formatPlural(
+  value: number,
+  options?: Intl.PluralFormatOptions
+): 'zero' | 'one' | 'two' | 'few' | 'many' | 'other'
+```
+
+تعيد هذه الدالة سلسلة نصية لفئة جمع: `"zero"` أو `"one"` أو `"two"` أو `"few"` أو `"many"` أو `"other"`. وتتوقع `value` يمكن تحليلها بوصفها رقمًا، وتقبل `options` تتوافق مع `PluralFormatOptions`.
+
+هذه أداة منخفضة المستوى يمكن تمرير ناتجها إلى عبارة `switch` لاختيار سلسلة نصية معيّنة لعرضها.
+
+```tsx live
+intl.formatPlural(1)
+```
+
+```tsx live
+intl.formatPlural(3, {style: 'ordinal'})
+```
+
+```tsx live
+intl.formatPlural(4, {style: 'ordinal'})
+```
+
+<Admonition type="danger" title="دعم لغات متعددة">
+  يجب ألا تُستخدم هذه الدالة إلا في التطبيقات التي لا تحتاج إلا إلى دعم لغة
+  واحدة. وإذا كان تطبيقك يدعم لغات متعددة، فاستخدم
+  [`formatMessage`](#formatmessage) بدلًا منها.
+</Admonition>
+
+## formatList
+
+<Admonition type="caution" title="دعم المتصفحات">
+  يتطلب هذا
+  [Intl.ListFormat](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Intl/ListFormat)
+  ذات الدعم المحدود في المتصفحات. يُرجى استخدام [المكتبة
+  التكميلية](/docs/polyfills/intl-listformat) الخاصة بنا إذا كنت تخطط لدعمها.
+</Admonition>
+
+```ts
+type ListFormatOptions = {
+  type?: 'disjunction' | 'conjunction' | 'unit'
+  style?: 'long' | 'short' | 'narrow'
+}
+
+function formatList(
+  elements: (string | React.ReactNode)[],
+  options?: Intl.ListFormatOptions
+): string | React.ReactNode[]
+```
+
+تتيح لك هذه الدالة ضمّ قائمة من العناصر معًا بطريقة آمنة من منظور التدويل. على سبيل المثال، عندما تكون اللغة المحلية `en`:
+
+```tsx live
+intl.formatList(['Me', 'myself', 'I'], {type: 'conjunction'})
+```
+
+```tsx live
+intl.formatList(['5 hours', '3 minutes'], {type: 'unit'})
+```
+
+## formatDisplayName
+
+<Admonition type="caution" title="دعم المتصفحات">
+  يتطلب هذا
+  [Intl.DisplayNames](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Intl/DisplayNames)
+  ذات الدعم المحدود في المتصفحات. يُرجى استخدام [المكتبة
+  التكميلية](/docs/polyfills/intl-displaynames) الخاصة بنا إذا كنت تخطط لدعمها.
+</Admonition>
+
+```ts
+type FormatDisplayNameOptions = {
+  style?: 'narrow' | 'short' | 'long'
+  type?: 'language' | 'region' | 'script' | 'currency'
+  fallback?: 'code' | 'none'
+}
+
+function formatDisplayName(
+  value: string | number | Record<string, unknown>,
+  options?: FormatDisplayNameOptions
+): string | undefined
+```
+
+أمثلة على الاستخدام:
+
+```tsx live
+intl.formatDisplayName('zh-Hans-SG', {type: 'language'})
+```
+
+```tsx live
+intl.formatDisplayName('Deva', {type: 'script'})
+```
+
+```tsx live
+intl.formatDisplayName('CNY', {type: 'currency'})
+```
+
+```tsx live
+intl.formatDisplayName('UN', {type: 'region'})
+```
+
+## formatMessage
+
+### صيغة الرسائل
+
+تنسيق السلاسل النصية/الرسائل ميزة أساسية في React Intl، وهو مبني على [ICU Message Formatting](https://unicode-org.github.io/icu/userguide/format_parse/messages) باستخدام [صيغة ICU](/docs/core-concepts/icu-syntax). وتتيح صيغة الرسائل هذه تعريف الرسائل، من البسيطة إلى المعقّدة، وترجمتها، ثم تنسيقها في وقت التشغيل.
+
+**رسالة بسيطة:**
+
+```
+Hello, {name}
+```
+
+**رسالة معقّدة:**
+
+```
+Hello, {name}, you have {itemCount, plural,
+    =0 {no items}
+    one {# item}
+    other {# items}
+}.
+```
+
+**راجع:** [دليل صيغة الرسائل](/docs/core-concepts/icu-syntax).
+
+### واصف الرسالة
+
+لدى React Intl مفهوم واصف الرسالة الذي يُستخدم لتعريف الرسائل/السلاسل النصية الافتراضية لتطبيقك، ويُمرَّر إلى `formatMessage`. وتعمل واصفات الرسائل جيدًا لتوفير البيانات اللازمة لترجمة السلاسل النصية/الرسائل، وهي تحتوي على الخصائص التالية:
+
+- **`id`:** معرّف فريد وثابت للرسالة
+- **`description`:** سياق للمترجم حول كيفية استخدام الرسالة في واجهة المستخدم
+- **`defaultMessage`:** الرسالة الافتراضية (بالإنجليزية على الأرجح)
+
+```tsx
+type MessageDescriptor = {
+  id: string
+  defaultMessage?: string
+  description?: string | object
+}
+```
+
+<Admonition type="info" title="استخراج واصف الرسالة">
+  يمكنك استخراج الرسائل المصرَّح عنها مضمّنةً في ملفات المصدر باستخدام [أداة CLI
+  الخاصة بنا](/docs/getting-started/message-extraction).
+</Admonition>
+
+### البدائل الاحتياطية لتنسيق الرسائل
+
+تبذل الواجهات البرمجية لتنسيق الرسائل جهدًا إضافيًا لتوفير بدائل احتياطية في الحالات الشائعة التي يفشل فيها التنسيق؛ وفي أسوأ الأحوال يجب أن تُعاد دائمًا سلسلة نصية غير فارغة. وإليك خوارزمية الرجوع الاحتياطي لتنسيق الرسائل:
+
+1. البحث عن الرسالة المترجمة عند `id`، الممرَّرة إلى `<IntlProvider>`، وتنسيقها.
+2. الرجوع إلى تنسيق `defaultMessage`.
+3. الرجوع إلى مصدر الرسالة المترجمة عند `id`.
+4. الرجوع إلى مصدر `defaultMessage`.
+5. الرجوع إلى `id` الحرفي للرسالة.
+
+يشير "المصدر" أعلاه إلى استخدام القالب كما هو، دون إجراء أي استبدالات.
+
+### وسائط الرسائل محددة الأنواع
+
+يأخذ `formatMessage<Values, RichOutput>` واسمه البديل `$t<Values, RichOutput>`
+أنواعَ وسائط ICU أولًا. والمعامل المعمّم (generic) الثاني الاختياري قيمته الافتراضية
+`React.ReactNode`؛ احذفه للحصول على ناتج النص المنسّق العادي في React.
+
+يشترك `$t` في جميع التحميلات الزائدة (overloads) لـ `formatMessage`، بما في ذلك الاستدلال السياقي للأنواع
+في دوال رد النداء النص المنسّق ضمن الاستدعاءات التي لا تستخدم معاملات معمّمة.
+
+```tsx
+import {type MessageTag, type MessageValue} from 'react-intl'
+
+intl.$t<{name: MessageValue; b: MessageTag}, React.ReactNode>(
+  {defaultMessage: '<b>{name}</b>'},
+  {name: 'Ada', b: chunks => <b>{chunks}</b>}
+)
+```
+
+يمثّل `MessageValue` عنصرًا نائبًا غير منسّق؛ ويمثّل `MessageTag` دالة
+استدعاء لوسم. استخدم أنواعًا محددة مثل `number | bigint` للوسائط الرقمية.
+
+من دون معاملات معمّمة، يبقى الواصف العادي متساهلًا: إذ لا يحلّل TypeScript
+سلسلة ICU ليشترط الوسائط أو يتحقق من نوع كل عنصر نائب.
+فعلى سبيل المثال، لا يزال `intl.$t({defaultMessage: '{count, number}'})` يُصرَّف بنجاح،
+مع أن القيم المفقودة قد تسبب خطأ تنسيق في وقت التشغيل.
+
+يحمل الواصف الناتج عن `defineMessage<Values>(descriptor)` أو
+`defineMessages<Contracts>(messages)` عقده إلى
+الاستدعاءات التي لا تستخدم معاملات معمّمة. أما الدوال المساعدة التي لا تستخدم معاملات معمّمة فتحمل عقدًا فارغًا؛ وترفض
+استدعاءات التنسيق اللاحقة القيم الزائدة. وتكون القيمة الافتراضية لـ `TypedMessageDescriptor` هي
+العقد الفارغ نفسه. وبالنسبة إلى الرسائل التي تحتوي على وسائط، وفّر العقد أو فعّل
+`formatjs/enforce-message-types` مع `generateTypes: true`.
+ويجب أن تطابق العقود المكتوبة يدويًا الرسالة؛ إذ لا يتحقق TypeScript من هذا
+التطابق. ويبقى التنسيق في وقت التشغيل دون تغيير. وتنطبق القواعد نفسها على المنسّقات
+والدوال المساعدة محددة الأنواع من `react-intl/server`.
+
+راجع [دليل الترقية إلى 12.x](/docs/react-intl/upgrade-guide-12.x) لمعرفة كيفية الانتقال
+من مواضع المعاملات المعمّمة السابقة.
+
+### الاستخدام
+
+```ts
+type MessageFormatPrimitiveValue = string | number | boolean | null | undefined
+function formatMessage(
+  descriptor: MessageDescriptor,
+  values?: Record<string, MessageFormatPrimitiveValue>
+): string
+function formatMessage(
+  descriptor: MessageDescriptor,
+  values?: Record<
+    string,
+    MessageFormatPrimitiveValue | React.ReactElement | FormatXMLElementFn
+  >
+): string | React.ReactNode[]
+```
+
+تعيد هذه الدالة سلسلة نصية لرسالة منسّقة. وتتوقع `MessageDescriptor` يحتوي على الخاصية `id` على الأقل، وتقبل كائن `values` سطحيًا يُستخدم لملء العناصر النائبة في الرسالة.
+
+إذا مُرِّرت رسالة مترجمة بالمعرّف `id` إلى `<IntlProvider>` عبر الخاصية `messages`، فستُنسَّق، وإلا فسترجع إلى تنسيق `defaultMessage`. راجع: [البدائل الاحتياطية لتنسيق الرسائل](#البدائل-الاحتياطية-لتنسيق-الرسائل) لمزيد من التفاصيل.
+
+```tsx live
+const messages = defineMessages({
+  greeting: {
+    id: 'app.greeting',
+    defaultMessage: 'Hello, {name}!',
+    description: 'Greeting to welcome the user to the app',
+  },
+})
+
+intl.formatMessage(messages.greeting, {name: 'Eric'})
+```
+
+مع `ReactElement`
+
+```tsx live
+const messages = defineMessages({
+  greeting: {
+    id: 'app.greeting',
+    defaultMessage: 'Hello, {name}!',
+    description: 'Greeting to welcome the user to the app',
+  },
+})
+
+intl.formatMessage(messages.greeting, {name: <b>Eric</b>})
+```
+
+مع تنسيق النص المنسّق
+
+```tsx live
+const messages = defineMessages({
+  greeting: {
+    id: 'app.greeting',
+    defaultMessage: 'Hello, <bold>{name}</bold>!',
+    description: 'Greeting to welcome the user to the app',
+  },
+})
+
+intl.formatMessage(messages.greeting, {name: 'Eric', bold: str => <b>{str}</b>})
+```
+
+الرسالة التي عرّفناها باستخدام [`defineMessages`](#definemessages) لدعم الاستخراج عبر `babel-plugin-formatjs`، لكن ذلك ليس ضروريًا إذا كنت لا تستخدم إضافة Babel.
+
+<Admonition type="info" title="رسالة بسيطة">
+  يمكن أن تكون الرسائل سلاسل نصية بسيطة _من دون_ عناصر نائبة، وهذا هو النوع
+  الأكثر شيوعًا من الرسائل.
+</Admonition>
+
+## defineMessages/defineMessage
+
+```ts
+interface MessageDescriptor {
+  id?: string
+  description?: string | object
+  defaultMessage?: string
+}
+
+function defineMessages(
+  messageDescriptors: Record<string, MessageDescriptor>
+): Record<string, MessageDescriptor>
+
+function defineMessage(messageDescriptor: MessageDescriptor): MessageDescriptor
+```
+
+تُصدِّر الحزمة `react-intl` هذه الدوال، وهي مجرد _خطاف_ تستخدمه أداة CLI وإضافة babel/TS الخاصتان بنا عند تصريف الرسائل الافتراضية المعرَّفة في ملفات JavaScript المصدرية. وتعيد هذه الدالة ببساطة كائن خريطة واصفات الرسائل الممرَّر إليها.
+
+```ts
+const messages = defineMessages({
+  greeting: {
+    id: 'app.home.greeting',
+    description: 'Message to greet the user.',
+    defaultMessage: 'Hello, {name}!',
+  },
+})
+
+const msg = defineMessage({
+  id: 'single',
+  defaultMessage: 'single message',
+  description: 'header',
+})
+```
+
+## formatDuration
+
+تنسّق كائن مدة وفق اللغة المحلية للمزوّد. وتقبل
+`Intl.DurationFormatOptions` باستثناء `localeMatcher`، إضافةً إلى اسم `format` من
+`formats.duration`. وتتجاوز الخيارات الصريحة التنسيق المسمّى.
+
+```tsx
+const intl = useIntl()
+intl.formatDuration({minutes: 3, seconds: 42}, {style: 'long'})
+// English: "3 minutes, 42 seconds"
+```
+
+مرّر كائنًا يحتوي على وحدات المدة، بدلًا من طابع زمني أو إجمالي
+الملّي ثانية. وتتطلب هذه الواجهة البرمجية دعمًا أصليًا لـ `Intl.DurationFormat` أو
+[المكتبة التكميلية `@formatjs/intl-durationformat`](/docs/polyfills/intl-durationformat).
+وهي متاحة أيضًا عبر `createIntl`، بما في ذلك من `react-intl/server`.
+وإذا فشل التنسيق، يستقبل `onError` الخطأ ويكون الناتج سلسلة نصية فارغة.
+
+## formatDurationToParts
+
+تقبل الوسائط نفسها التي تقبلها `formatDuration`، وتعيد
+ناتج `Intl.DurationFormat.prototype.formatToParts()`، بما في ذلك البيانات الوصفية للوحدات
+في الأجزاء الرقمية. استخدمها لتخصيص القطع المنفردة من الناتج
+المنسّق. وإذا فشل التنسيق، يستقبل `onError` الخطأ ويكون الناتج
+مصفوفة فارغة.
+
+```tsx
+intl.formatDurationToParts({minutes: 3, seconds: 42}, {style: 'long'})
+```
+
+## وسائط الرسائل المسجّلة
+
+يمكن للتطبيقات الاشتراك في عمليات تحقق تعتمد على المعرّف فقط عبر توسيع
+`FormatjsIntl.MessageArguments`. ويستخدم كلٌّ من `formatMessage` و`$t` هذه الخريطة
+في `@formatjs/intl` وReact Intl:
+
+```tsx
+declare global {
+  namespace FormatjsIntl {
+    interface MessageArguments {
+      'cart.total': {readonly count: number | bigint}
+      'cart.empty': {}
+    }
+  }
+}
+
+intl.$t({id: 'cart.total'}, {count: 2})
+intl.$t({id: 'cart.empty'})
+// Type error: count is required.
+intl.$t({id: 'cart.total'})
+```
+
+تتحقق المعرّفات الحرفية المعروفة من الوسائط المطلوبة، والعقود الفارغة، ودوال رد النداء النص المنسّق.
+وتتطلب معرّفات الاتحاد (union) قيمًا صالحة لكل رسالة مسجّلة محتملة.
+وتحتفظ السلاسل النصية الديناميكية والمعرّفات غير المسجّلة بالسلوك القديم؛ ولا تحلّ هذه الخريطة
+محل القيد المنفصل `FormatjsIntl.Message.ids`.
+وتحتفظ المعاملات المعمّمة الصريحة للوسائط والواصفات محددة الأنواع بعقودها الخاصة.
+ولا يحدث أي تحليل لـ ICU أو تسجيل أو تجميد في وقت التشغيل.
+
+بالنسبة إلى الفهارس التي تحمل بالفعل عقودًا مولَّدة، استخدم
+`MessageArgumentsFromCatalog<typeof messages>` من أيٍّ من الحزمتين:
+
+```ts
+import type {MessageArgumentsFromCatalog} from 'react-intl'
+import type {messages} from './messages'
+
+type AppMessageArguments = MessageArgumentsFromCatalog<typeof messages>
+
+declare global {
+  namespace FormatjsIntl {
+    interface MessageArguments extends AppMessageArguments {}
+  }
+}
+```
+
+يجب أن تحتفظ إدخالات الفهرس بالمعرّفات الحرفية. واستخدم المعامل المعمّم الصريح الخاص بالبيانات الوصفية للواصف
+في الدوال المساعدة عند الحاجة؛ إذ تُحذف المعرّفات الموسَّعة إلى `string`. وحافظ على تفرّد المعرّفات:
+فمعرّفات الفهرس المكررة تُدمج عقودها. وتستهلك هذه الواجهة البرمجية الفهارس محددة الأنواع
+الموجودة أو تصريحات التطبيق؛ ولا تضيف مولّدًا للتصريحات في CLI.
+
+### مشاركة المنسّقات النصية فقط
+
+استخدم `TextMessageFormatter` للدوال المساعدة التي تقبل منسّقًا أساسيًا أو منسّق React
+وتنتج نصًا، مثل عناوين الصفحات والبيانات الوصفية. ويُصدَّر
+من `@formatjs/intl` و`react-intl` و`react-intl/server`.
+
+```ts
+import type {TextMessageFormatter} from '@formatjs/intl'
+
+function pageTitle(format: TextMessageFormatter, count: number): string {
+  return format<{count: number}>(
+    {id: 'page.items', defaultMessage: '{count, number} items'},
+    {count}
+  )
+}
+
+pageTitle(coreIntl.formatMessage, 2)
+pageTitle(reactIntl.$t, 2)
+```
+
+يحافظ هذا النوع على عقود الوسائط الصريحة، والواصفات محددة الأنواع، ومعرّفات الرسائل
+المسجّلة. وتستقبل دوال رد النداء النص المنسّق `string[]` ويجب أن تعيد سلاسل نصية؛
+ولا تُقبل عناصر React. ولا يضيف أي مغلِّف في وقت التشغيل، ولا يغيّر
+أنواع المنسّقات الكاملة المستخدمة لعرض المحتوى المنسّق.
+
+### نص الرسائل الموسوم (Branded)
+
+اشترك في [نص الرسائل الموسوم](/docs/intl#نصوص-الرسائل-الموسومة-بالنوع-branded-message-text) للحصول على
+`FormattedText` من استدعاءات `formatMessage` و`$t` و`TextMessageFormatter` النصية فقط.
+وتُصدِّر نقطتا الدخول الخاصتان بـ React هذا النوع و`MessageTextOutput`.
+ويبقى النص المنسّق و`<FormattedMessage>` دون تغيير.

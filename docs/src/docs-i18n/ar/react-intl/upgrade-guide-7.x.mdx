@@ -1,0 +1,43 @@
+## تغييرات واجهة البرمجة غير المتوافقة مع الإصدارات السابقة
+
+### إزالة حزم المكتبات التكميلية من الاعتماديات
+
+أُزيلت `@formatjs/intl-displaynames` و`@formatjs/intl-listformat` من اعتماديات `react-intl`. يقلّل ذلك من حجم الحزمة، لكنه يعني أنك تحتاج إلى تثبيت هذه المكتبات التكميلية بشكل منفصل إذا كانت البيئات المستهدفة لا تدعم `Intl.DisplayNames` أو `Intl.ListFormat` دعمًا أصليًا.
+
+### يلزم استخدام TypeScript 5
+
+بما أن حزم المكتبات التكميلية قد أُزيلت، أصبحت `react-intl` تعتمد الآن على تعريفات أنواع TypeScript الأصلية لكل من `Intl.DisplayNames` و`Intl.ListFormat`، وهي متاحة فقط بدءًا من TypeScript 5.
+
+قبل:
+
+```json
+{
+  "devDependencies": {
+    "typescript": "^4.7"
+  }
+}
+```
+
+بعد:
+
+```json
+{
+  "devDependencies": {
+    "typescript": "^5.0"
+  }
+}
+```
+
+### إزالة `@formatjs/ecma402-abstract` من الاعتماديات المباشرة
+
+لم تعد `react-intl` تعتمد مباشرةً على `@formatjs/ecma402-abstract`، بل تستخدم بدلًا من ذلك تعريفات أنواع `Intl` الأصلية في TypeScript. إذا كنت تستورد أنواعًا من `@formatjs/ecma402-abstract` عبر `react-intl`، فاستوردها مباشرةً بدلًا من ذلك.
+
+## الميزات الجديدة
+
+### دعم React 19
+
+بدءًا من الإصدار 7.0.2، تدعم `react-intl` إطار React 19 بوصفه اعتمادية نظيرة (peer dependency). وقد خُفِّف قيد اعتمادية React النظيرة في الإصدار 7.1.4 ليشمل React 19.
+
+### مفتاح التنسيق `dateTimeRange`
+
+بدءًا من الإصدار 7.1.0، يتوفر مفتاح تنسيق جديد هو `dateTimeRange` للاستخدام مع `FormattedDateTimeRange`.

@@ -1,0 +1,54 @@
+## المتصفح
+
+<Admonition type="info" title="دعم المتصفحات">
+  ندعم **IE11** و**أحدث إصدارين من Edge وChrome وFirefox وSafari**. إذا كنت
+  بحاجة إلى دعم متصفحات أقدم، فاطّلع على
+  [polyfill-library](https://github.com/Financial-Times/polyfill-library) التي
+  تستخدم `formatjs` أيضًا، لكنها تحزم مسبقًا مكتبات تكميلية أخرى نستخدمها.
+</Admonition>
+
+تعتمد React Intl على واجهات `Intl` البرمجية التالية:
+
+- [Intl.NumberFormat](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/NumberFormat): متاحة في IE11 وما بعده
+- [Intl.DateTimeFormat](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/DateTimeFormat): متاحة في IE11 وما بعده
+- [Intl.PluralRules](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/PluralRules): يمكن توفيرها عبر مكتبة تكميلية باستخدام [هذه الحزمة](/docs/polyfills/intl-pluralrules).
+- (اختيارية) [Intl.RelativeTimeFormat](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/RelativeTimeFormat): مطلوبة إذا كنت تستخدم [`formatRelativeTime`](/docs/react-intl/api#formatrelativetime)
+  أو [`FormattedRelativeTime`](/docs/react-intl/components#formattedrelativetime). يمكن توفيرها عبر مكتبة تكميلية باستخدام [هذه الحزمة](/docs/polyfills/intl-relativetimeformat).
+- (اختيارية) [Intl.DisplayNames](https://tc39.es/proposal-intl-displaynames/): مطلوبة إذا كنت تستخدم [`formatDisplayName`](/docs/react-intl/api#formatdisplayname)
+  أو [`FormattedDisplayName`](/docs/react-intl/components#formatteddisplayname). يمكن توفيرها عبر مكتبة تكميلية باستخدام [هذه الحزمة](/docs/polyfills/intl-displaynames).
+
+- (اختيارية) `Intl.DurationFormat`: مطلوبة لكل من [`formatDuration`](/docs/react-intl/api#formatduration)
+  و`formatDurationToParts` و[`FormattedDuration`](/docs/react-intl/components#formattedduration)
+  و`FormattedDurationParts`. يمكن توفيرها عبر مكتبة تكميلية باستخدام
+  [`@formatjs/intl-durationformat`](/docs/polyfills/intl-durationformat).
+
+ندعم رسميًا IE11 إلى جانب أحدث إصدارين من Edge وChrome وFirefox.
+
+## Node.js
+
+تتطلب React Intl **الإصدار 16 من Node.js أو أحدث**، والذي يتضمن افتراضيًا دعمًا كاملًا للتدويل. إذا كان إصدار Node.js لديك يفتقد أيًّا من واجهات `Intl` المذكورة أعلاه، فعليك توفيرها عبر المكتبات التكميلية المناسبة.
+
+## React Native
+
+لتطبيقات Hermes، نوصي باستخدام [Hermes Intl SDK](/docs/guides/hermes-intl) الأصلية
+(الحزمة `@formatjs/react-native-hermes-intl` القابلة للاستبدال المباشر، والحزمة الاختيارية
+`@formatjs/react-native-hermes-temporal`، لإصدار React Native 0.76 وما بعده مع
+البنية الجديدة New Architecture). استوردهما في أعلى نقطة الدخول قبل
+`react-intl`. واستخدم
+[البديل الاحتياطي المعتمد على مكتبات TypeScript التكميلية](/docs/guides/react-native-hermes) إذا لم تتمكن من إضافة
+شيفرة أصلية أو إعادة بناء تطبيقك.
+
+بالنسبة إلى بيئات تشغيل React Native الأخرى، تأكد من أن بيئة التشغيل لديك تتضمن دعمًا مدمجًا لـ `Intl` (على غرار [النسخة الدولية من JSC](https://github.com/react-native-community/jsc-android-buildscripts#international-variant)). راجع هذه المشكلات لمزيد من التفاصيل:
+
+- https://github.com/formatjs/formatjs/issues/1356
+- https://github.com/formatjs/formatjs/issues/992
+
+### React Native على iOS من دون Hermes
+
+إذا لم تتمكن من استخدام نسخة Intl من JSC (على iOS مثلًا)، فاتّبع التعليمات الواردة في [المكتبات التكميلية (Polyfills)](/docs/polyfills) لتوفير الواجهات البرمجية التالية عبر المكتبات التكميلية (بهذا الترتيب):
+
+1. [Intl.getCanonicalLocales](/docs/polyfills/intl-getcanonicallocales)
+1. [Intl.Locale](/docs/polyfills/intl-locale)
+1. [Intl.PluralRules](/docs/polyfills/intl-pluralrules)
+1. [Intl.NumberFormat](/docs/polyfills/intl-numberformat)
+1. [Intl.DateTimeFormat](/docs/polyfills/intl-datetimeformat)

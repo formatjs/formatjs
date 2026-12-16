@@ -1,0 +1,241 @@
+يساعدك هذا الدليل على الانتقال من [Lingui](https://lingui.dev/) إلى FormatJS و`react-intl`. تستخدم كلتا المكتبتين صيغة ICU MessageFormat للرسائل، مما يجعل الانتقال مباشراً نسبياً مقارنةً بمكتبات التدويل (i18n) الأخرى.
+
+## مقابلة المفاهيم
+
+| Lingui                        | FormatJS                            | ملاحظات                          |
+| ----------------------------- | ----------------------------------- | -------------------------------- |
+| `<I18nProvider>`              | `<IntlProvider>`                    | مزوّد سياق React                  |
+| ماكرو `<Trans>`               | `<FormattedMessage>`                | مكوّن تصريحي                      |
+| ماكرو `t`                     | `intl.formatMessage()`              | واجهة برمجة أمرية                |
+| `useLingui()`                 | `useIntl()`                         | خطاف React                       |
+| `@lingui/cli extract`         | `@formatjs/cli extract`             | استخراج الرسائل                  |
+| `@lingui/cli compile`         | `@formatjs/cli compile`             | تصريف الرسائل                    |
+| `lingui.config.ts`            | إعدادات إضافة أداة التجميع          | SWC، Babel، Vite                 |
+| فهارس `.po` / `.json`         | ملفات رسائل `.json`                 | تستخدم FormatJS ملفات JSON مسطحة |
+| `@lingui/macro` (وقت التصريف) | `babel-plugin-formatjs` / إضافة SWC | تحويلات وقت البناء               |
+| ماكرو `plural()`              | صيغة ICU `{count, plural, ...}`     | معيار ICU نفسه                   |
+| ماكرو `select()`              | صيغة ICU `{val, select, ...}`       | معيار ICU نفسه                   |
+
+## مقارنة الصيغة
+
+نظراً لأن كلتا المكتبتين تستخدمان ICU MessageFormat، فإن صيغة الرسائل في وقت التشغيل متطابقة تقريباً. ويكمن الاختلاف الرئيسي في كيفية كتابة الرسائل في الشيفرة المصدرية.
+
+### الرسائل البسيطة
+
+```tsx
+// Lingui — uses macros that are compiled away
+import {Trans, t} from '@lingui/macro'
+;<Trans>Hello, world!</Trans>
+const msg = t`Hello, world!`
+
+// FormatJS — uses components and imperative API
+import {FormattedMessage, useIntl} from 'react-intl'
+;<FormattedMessage defaultMessage="Hello, world!" />
+const intl = useIntl()
+const msg = intl.formatMessage({defaultMessage: 'Hello, world!'})
+```
+
+### الاستبدال النصي (Interpolation)
+
+```tsx
+// Lingui
+<Trans>Hello, {name}!</Trans>
+
+// FormatJS
+<FormattedMessage defaultMessage="Hello, {name}!" values={{name}} />
+```
+
+### صيغ الجمع
+
+```tsx
+// Lingui — plural() macro
+import {plural} from '@lingui/macro'
+const msg = plural(count, {
+  one: '# item',
+  other: '# items',
+})
+
+// FormatJS — ICU syntax in message string
+const msg = intl.formatMessage(
+  {defaultMessage: '{count, plural, one {# item} other {# items}}'},
+  {count}
+)
+```
+
+### النص المنسّق
+
+```tsx
+// Lingui
+<Trans>
+  Read the <a href="/docs">documentation</a>
+</Trans>
+
+// FormatJS
+<FormattedMessage
+  defaultMessage="Read the <link>documentation</link>"
+  values={{
+    link: chunks => <a href="/docs">{chunks}</a>,
+  }}
+/>
+```
+
+تتيح وحدات ماكرو Lingui استخدام عناصر JSX مباشرةً داخل `<Trans>`. بينما تستخدم FormatJS وسوماً شبيهة بـ XML في سلسلة الرسالة مع دوال تصيير داخل `values`.
+
+## مقارنة أداة سطر الأوامر (CLI)
+
+### الاستخراج
+
+```sh
+# Lingui
+lingui extract
+
+# FormatJS
+formatjs extract 'src/**/*.{ts,tsx}' --out-file messages/en.json --id-interpolation-pattern '[sha512:contenthash:base64:6]'
+```
+
+### التصريف
+
+```sh
+# Lingui — compiles .po to optimized JS catalogs
+lingui compile
+
+# FormatJS — compiles JSON to AST-optimized JSON
+formatjs compile messages/en.json --ast --out-file compiled/en.json
+```
+
+تستخدم FormatJS صيغة JSON في جميع المراحل. بينما تدعم Lingui صيغ PO (gettext) وPO + JSON وصيغة JSON الخاصة بها.
+
+## الانتقال خطوة بخطوة
+
+### 1. تثبيت FormatJS
+
+<Tabs
+groupId="npm"
+defaultValue="npm"
+values={[
+{label: 'npm', value: 'npm'},
+{label: 'yarn', value: 'yarn'},
+{label: 'pnpm', value: 'pnpm'},
+]}>
+<TabItem value="npm">
+
+```sh
+npm i react-intl
+npm i -D @formatjs/cli
+```
+
+</TabItem>
+<TabItem value="yarn">
+
+```sh
+yarn add react-intl
+yarn add -D @formatjs/cli
+```
+
+</TabItem>
+<TabItem value="pnpm">
+
+```sh
+pnpm add react-intl
+pnpm add -D @formatjs/cli
+```
+
+</TabItem>
+</Tabs>
+
+### 2. تحويل فهارس الرسائل
+
+إذا كنت تستخدم ملفات PO، فحوّلها إلى صيغة JSON الخاصة بـ FormatJS:
+
+```sh
+# Export from Lingui to JSON first (if using PO)
+lingui extract --format json
+
+# Then reshape the JSON to FormatJS flat format:
+# Lingui: { "messageId": { "message": "Hello", "origin": [...] } }
+# FormatJS: { "messageId": "Hello" }
+```
+
+إذا كنت تستخدم بالفعل صيغة JSON الخاصة بـ Lingui، فإن التحويل مباشر — استخرج حقل `message` فقط من كل مدخل.
+
+### 3. استبدال المزوّد (Provider)
+
+```diff
+- import {I18nProvider} from '@lingui/react'
+- import {i18n} from '@lingui/core'
++ import {IntlProvider} from 'react-intl'
++ import messages from './messages/en.json'
+
+  function App() {
+    return (
+-     <I18nProvider i18n={i18n}>
++     <IntlProvider locale="en" messages={messages}>
+        <MyApp />
+-     </I18nProvider>
++     </IntlProvider>
+    )
+  }
+```
+
+### 4. استبدال وحدات الماكرو بالمكوّنات والخطافات
+
+```diff
+- import {Trans, t} from '@lingui/macro'
+- import {useLingui} from '@lingui/react'
++ import {FormattedMessage, useIntl} from 'react-intl'
+
+  function MyComponent() {
+-   const {i18n} = useLingui()
++   const intl = useIntl()
+
+    return (
+      <div>
+-       <Trans>Welcome back</Trans>
++       <FormattedMessage defaultMessage="Welcome back" />
+-       <p>{t`You have ${count} notifications`}</p>
++       <p>
++         {intl.formatMessage(
++           {defaultMessage: 'You have {count} notifications'},
++           {count}
++         )}
++       </p>
+      </div>
+    )
+  }
+```
+
+### 5. إعداد إضافة أداة التجميع
+
+استبدل إضافة Babel/SWC الخاصة بـ Lingui بما يقابلها في FormatJS:
+
+- **Babel**: [babel-plugin-formatjs](/docs/tooling/babel-plugin)
+- **SWC (Next.js)**: [@swc/plugin-formatjs](/docs/tooling/swc-plugin)
+- **Vite**: [@formatjs/unplugin](/docs/tooling/unplugin)
+
+تتولى هذه الإضافات توليد المعرّفات تلقائياً والتصريف المسبق لشجرة AST (مع الخيار `ast: true`).
+
+### 6. تحديث سكربتات الاستخراج
+
+```diff
+  // package.json scripts
+  {
+-   "extract": "lingui extract",
+-   "compile": "lingui compile"
++   "extract": "formatjs extract 'src/**/*.{ts,tsx}' --out-file messages/en.json --id-interpolation-pattern '[sha512:contenthash:base64:6]'",
++   "compile": "formatjs compile messages/en.json --ast --out-file compiled/en.json"
+  }
+```
+
+### 7. الانتقال التدريجي
+
+يمكن لكلتا المكتبتين التعايش أثناء الانتقال:
+
+1. أبقِ مزوّدَي `@lingui/react` و`react-intl` في شجرة المكوّنات معاً في الوقت نفسه.
+2. انقل المكوّنات واحداً تلو الآخر — استبدل `<Trans>` بـ `<FormattedMessage>` واستدعاءات ماكرو `t` بـ `intl.formatMessage()`.
+3. بمجرد نقل جميع المكوّنات، أزل `@lingui/core` و`@lingui/react` و`@lingui/macro` و`lingui.config.ts`.
+
+<Admonition type="info" title="صيغة ICU المشتركة">
+  نظراً لأن كلاً من Lingui وFormatJS تستخدمان ICU MessageFormat، فإن سلاسل الرسائل
+  المترجمة (الترجمات الفعلية) لا تحتاج عادةً إلى أي تغييرات في الصيغة — بل يحتاج
+  فقط تنسيق الملف المغلّف (PO مقابل JSON) وبنية المفاتيح إلى التحويل.
+</Admonition>
