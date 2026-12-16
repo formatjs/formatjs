@@ -1,0 +1,235 @@
+Un polyfill para [`Intl.PluralRules`](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/PluralRules) probado con el [conjunto oficial de pruebas de conformidad de ECMAScript](https://github.com/tc39/test262)
+
+[![npm Version](https://img.shields.io/npm/v/@formatjs/intl-pluralrules.svg?style=flat-square)](https://www.npmjs.org/package/@formatjs/intl-pluralrules)
+![size](https://badgen.net/bundlephobia/minzip/@formatjs/intl-pluralrules)
+
+## Conformidad con la especificación ECMA-402
+
+El acceso a los campos privados usa métodos de WeakMap capturados al cargar el módulo.
+
+Este paquete implementa `Intl.PluralRules`. Consulta el [informe de conformidad](https://github.com/formatjs/formatjs/blob/main/knowledge-base/014-test262-conformance.md) para conocer la cobertura de las pruebas y las limitaciones conocidas.
+
+### ✅ Funcionalidades implementadas
+
+#### Métodos principales
+
+- **`select(number)`** - Devuelve la categoría de plural de un número (`'zero'`, `'one'`, `'two'`, `'few'`, `'many'`, `'other'`)
+- **`selectRange(start, end)`** - Devuelve la categoría de plural de un intervalo numérico
+- **`resolvedOptions()`** - Devuelve las opciones resueltas
+- **`supportedLocalesOf(locales)`** - Devuelve las configuraciones regionales admitidas
+
+#### Tipos de reglas
+
+- **`'cardinal'`** (predeterminado) - Para números cardinales (por ejemplo, «1 elemento», «2 elementos»)
+- **`'ordinal'`** - Para números ordinales (por ejemplo, «1.º», «2.º», «3.º»)
+
+#### Datos de configuración regional
+
+- Admite más de 700 configuraciones regionales con reglas de plural precisas de LDML
+- Incluye las 6 categorías de plural de la especificación LDML
+- Maneja reglas de plural complejas (por ejemplo, el árabe tiene 6 formas y el chino tiene 1)
+
+Los módulos de datos de configuración regional se generan a partir de los datos complementarios de reglas de plural de CLDR. Si una configuración regional está disponible en otros conjuntos de datos de CLDR, pero no figura en las reglas de plural complementarias, este paquete no publica un módulo `locale-data` para ella.
+
+La selección del plural usa el valor redondeado y las cifras decimales visibles, incluidos
+los ceros que requiere `minimumFractionDigits`.
+
+### Ejemplo de uso
+
+#### Importación global
+
+```js
+import '@formatjs/intl-pluralrules/polyfill.js'
+
+const pr = new Intl.PluralRules('en')
+pr.select(0) // "other"
+pr.select(1) // "one"
+pr.select(2) // "other"
+
+const prOrdinal = new Intl.PluralRules('en', {type: 'ordinal'})
+prOrdinal.select(1) // "one"   (1st)
+prOrdinal.select(2) // "two"   (2nd)
+prOrdinal.select(3) // "few"   (3rd)
+prOrdinal.select(4) // "other" (4th)
+
+// selectRange for ranges
+pr.selectRange(1, 5) // "other" (1-5 items)
+```
+
+<Admonition type="info">
+    La importación global no incluye declaraciones de tipos de TypeScript.
+    Para proyectos de TypeScript, recomendamos usar importaciones de módulos ES en su lugar.
+
+    Si optas por la importación global, debes incluir manualmente en tu proyecto los archivos de declaración de tipos correspondientes (.d.ts) para evitar errores de tipos.
+
+</Admonition>
+
+#### Módulos ES
+
+```js
+import {PluralRules} from '@formatjs/intl-pluralrules'
+
+const pr = new PluralRules('en')
+pr.select(0) // "other"
+```
+
+## Conservación de ceros finales (etapa 3)
+
+Implementa el [borrador Keep trailing zeros](https://tc39.es/proposal-intl-keep-trailing-zeros/).
+La precisión de las cadenas influye en los operandos visibles de plural; las entradas Number y BigInt
+mantienen su comportamiento actual.
+
+```js
+const pr = new Intl.PluralRules('en')
+pr.select(1) // "one"
+pr.select('1.0') // "other"
+pr.selectRange('1', '1.0') // "other"
+
+new Intl.PluralRules('en', {trailingZeroDisplay: 'stripToMinimum'}).select(
+  '1.0'
+) // "one"
+```
+
+`stripToMinimum` elimina los ceros finales del valor original que superan el mínimo configurado de
+cifras decimales o significativas. Los máximos de cifras siguen limitando la precisión. `stripIfInteger`
+elimina la parte fraccionaria cuando el valor redondeado es entero. Ambos modos se devuelven
+mediante `resolvedOptions()`. Como se trata de una propuesta en etapa 3, `shouldPolyfill(locale)`
+no la exige de forma predeterminada; pasa `shouldPolyfill(locale, {stage3: true})` para
+detectar la falta de compatibilidad nativa o importa `@formatjs/intl-pluralrules/polyfill-force.js`.
+
+## Instalación
+
+<Tabs
+groupId="npm"
+defaultValue="npm"
+values={[
+{label: 'npm', value: 'npm'},
+{label: 'yarn', value: 'yarn'},
+{label: 'pnpm', value: 'pnpm'},
+]}>
+<TabItem value="npm">
+
+```sh
+npm i @formatjs/intl-pluralrules
+```
+
+</TabItem>
+<TabItem value="yarn">
+
+```sh
+yarn add @formatjs/intl-pluralrules
+```
+
+</TabItem>
+<TabItem value="pnpm">
+
+```sh
+pnpm add @formatjs/intl-pluralrules
+```
+
+</TabItem>
+</Tabs>
+
+## Requisitos
+
+- [`Intl.getCanonicalLocales`](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Intl/getCanonicalLocales) o [polyfill](intl-getcanonicallocales)
+- [`Intl.Locale`](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Intl/Locale) o [polyfill](intl-locale).
+
+## Uso
+
+### Mediante polyfill-fastly.io
+
+Puedes usar el [generador de URL de polyfill-fastly.io](https://polyfill-fastly.io/) para crear una etiqueta de script de polyfill para `Intl.PluralRules`. De forma predeterminada, la URL generada no incluye datos de configuración regional. Para incluirlos, agrega `Intl.PluralRules.~locale.<locale>` a tu lista de funciones. Por ejemplo:
+
+```html
+<!-- Polyfill Intl.PluralRules, its dependencies & `en` locale data -->
+<script src="https://polyfill-fastly.io/v3/polyfill.min.js?features=Intl.PluralRules,Intl.PluralRules.~locale.en"></script>
+```
+
+### Uso sencillo
+
+```tsx
+import '@formatjs/intl-pluralrules/polyfill.js'
+import '@formatjs/intl-pluralrules/locale-data/en.js' // locale-data for en
+```
+
+### React Native
+
+El código de detección condicional del polyfill se ejecuta [muy lentamente en Android](https://github.com/formatjs/formatjs/issues/4463) y puede retrasar varios segundos el inicio de tu aplicación. Como React Native usa Hermes, que no admite `Intl.PluralRules`, importa `/polyfill-force` en su lugar para mejorar considerablemente el rendimiento:
+
+```tsx
+import '@formatjs/intl-pluralrules/polyfill-force.js' // instead of /polyfill
+import '@formatjs/intl-pluralrules/locale-data/en.js'
+```
+
+### Importación dinámica y detección de capacidades
+
+`shouldPolyfill()` recurre a la alternativa cuando la consulta de configuración regional del entorno no está disponible o lanza una excepción.
+
+```tsx
+async function polyfill(locale: string) {
+  const unsupportedLocale = shouldPolyfill(locale)
+  // This locale is supported
+  if (!unsupportedLocale) {
+    return
+  }
+  // Load the polyfill 1st BEFORE loading data
+  await import('@formatjs/intl-pluralrules/polyfill-force.js')
+  await import(`@formatjs/intl-pluralrules/locale-data/${unsupportedLocale}.js`)
+}
+```
+
+## Opciones del borrador y comportamiento de los intervalos
+
+`notation` acepta `standard`, `scientific`, `engineering` y `compact`.
+`compactDisplay` se valida para todas las notaciones y se indica solo para `compact`.
+La notación compacta usa los valores predeterminados compartidos de cifras compactas. `resolvedOptions()`
+devuelve un objeto ordinario, indica la configuración de notación y redondeo y enumera
+las categorías de plural en el orden `zero`, `one`, `two`, `few`, `many`, `other`.
+`selectRange()` acepta extremos infinitos; NaN sigue generando un `RangeError`.
+
+La selección de plural en notación compacta usa tablas de exponentes generadas a partir de CLDR para configuraciones regionales cuyas
+reglas usan `c`/`e`. No es necesario instalar los datos de configuración regional de NumberFormat.
+
+Los datos de configuración regional registran las variantes de contenido predeterminado de CLDR, como `en-US` para el inglés.
+La carga de datos regionales conserva los datos de idioma cargados explícitamente.
+
+## Rust en Hermes
+
+El [SDK de Hermes Intl](/docs/guides/hermes-intl) incluye PluralRules en Rust.
+Los datos de configuración regional predeterminados se compilan en el archivo; los scripts de la aplicación no
+cargan paquetes JSON. Compila un SDK personalizado con `--//crates/intl_data:locales=en,fr`.
+Rust se encarga de buscar la configuración regional, redondear los números con exactitud y seleccionar las reglas de ICU4X.
+Si solo necesitas este componente, puedes seguir enlazando `:pluralrules` y llamar a
+`formatjs::installPluralRules(runtime)` después de la canonicalización.
+
+## Rendimiento medido
+
+### TypeScript y JavaScript nativo
+
+Mediciones del 2026-10-31 en Apple M4 Max, macOS arm64, Node 24.14.0 / ICU 78.2; revisión `56d15e997`. Mediana de siete rondas tras el calentamiento.
+
+| Operación                      | TS ops/s | TS con todas las funciones auxiliares, ops/s | JS nativo, ops/s |
+| ------------------------------ | -------: | -------------------------------------------: | ---------------: |
+| select cardinal                |  932,544 |                                      919,918 |        4,552,086 |
+| select ordinal                 |  861,028 |                                      875,162 |        2,645,170 |
+| construcción + resolvedOptions |  685,222 |                                      621,338 |          316,752 |
+
+TS usa las funciones auxiliares de Intl del entorno; TS con todas las funciones auxiliares instala todas las API de Intl de FormatJS.
+Se excluyen la carga de módulos y el registro de datos. Las filas de construcción incluyen
+`resolvedOptions()`. Son micropruebas de rendimiento en escritorio; los datos de configuración regional nativos pueden
+variar. † indica filas con alta variabilidad (máx./mín. de las rondas > 1,5). Consulta las [cargas de trabajo, los comandos y los resultados sin procesar](https://github.com/formatjs/formatjs/tree/main/benchmarks/polyfills).
+
+### Núcleo de Rust
+
+| Operación del núcleo de Rust   | µs/llamada | Núcleo de Rust, ops/s |
+| ------------------------------ | ---------: | --------------------: |
+| select cardinal                |      0.059 |            16,854,579 |
+| select ordinal                 |      0.065 |            15,323,842 |
+| construcción + resolvedOptions |      0.073 |            13,781,888 |
+
+Misma máquina y revisión del código, compilación optimizada de Rust, siete rondas tras el calentamiento.
+Los tiempos del núcleo de Rust excluyen el trabajo de Hermes/JSI y la comunicación con JS; las entradas son
+cadenas de Rust o UTF-16 preparadas de antemano. Las diferencias en los datos y en las interfaces de las API impiden cuantificar directamente
+la mejora de velocidad respecto a TS o JS nativo. † indica una relación máx./mín. entre rondas > 1,5.
+[Detalles de la carga de trabajo y resultados sin procesar](https://github.com/formatjs/formatjs/tree/main/benchmarks/polyfills#rust-core-suite).

@@ -1,0 +1,55 @@
+## Navegador
+
+<Admonition type="info" title="Compatibilidad con navegadores">
+  Admitimos **IE11** y las **2 versiones más recientes de Edge, Chrome, Firefox
+  y Safari**. Si necesitas compatibilidad con navegadores anteriores, consulta
+  [polyfill-library](https://github.com/Financial-Times/polyfill-library), que
+  también usa `formatjs`, pero incluye otros polyfills que usamos en un bundle
+  precompilado.
+</Admonition>
+
+React Intl depende de estas API de `Intl`:
+
+- [Intl.NumberFormat](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/NumberFormat): disponible en IE11+
+- [Intl.DateTimeFormat](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/DateTimeFormat): disponible en IE11+
+- [Intl.PluralRules](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/PluralRules): puedes usar [este paquete](/docs/polyfills/intl-pluralrules) como polyfill.
+- (Opcional) [Intl.RelativeTimeFormat](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/RelativeTimeFormat): necesaria si usas [`formatRelativeTime`](/docs/react-intl/api#formatrelativetime)
+  o [`FormattedRelativeTime`](/docs/react-intl/components#formattedrelativetime). Puedes usar [este paquete](/docs/polyfills/intl-relativetimeformat) como polyfill.
+- (Opcional) [Intl.DisplayNames](https://tc39.es/proposal-intl-displaynames/): necesaria si usas [`formatDisplayName`](/docs/react-intl/api#formatdisplayname)
+  o [`FormattedDisplayName`](/docs/react-intl/components#formatteddisplayname). Puedes usar [este paquete](/docs/polyfills/intl-displaynames) como polyfill.
+
+- (Opcional) `Intl.DurationFormat`: necesaria para [`formatDuration`](/docs/react-intl/api#formatduration),
+  `formatDurationToParts`, [`FormattedDuration`](/docs/react-intl/components#formattedduration) y
+  `FormattedDurationParts`. Puedes usar como polyfill
+  [`@formatjs/intl-durationformat`](/docs/polyfills/intl-durationformat).
+
+Oficialmente, admitimos IE11 y las 2 versiones más recientes de Edge, Chrome y Firefox.
+
+## Node.js
+
+React Intl requiere **Node.js 16 o posterior**, que incluye compatibilidad completa con la internacionalización de forma predeterminada. Si a tu versión de Node.js le falta alguna de las API de `Intl` anteriores, tendrás que usar los polyfills correspondientes.
+
+## React Native
+
+Para las aplicaciones que usan Hermes, recomendamos el [SDK nativo de Hermes Intl](/docs/guides/hermes-intl)
+(los paquetes listos para usar `@formatjs/react-native-hermes-intl` y, de forma opcional,
+`@formatjs/react-native-hermes-temporal` para React Native 0.76+ con
+la nueva arquitectura). Impórtalos al inicio del punto de entrada, antes de
+`react-intl`. Usa la
+[alternativa con polyfills de TypeScript](/docs/guides/react-native-hermes) si no puedes agregar
+código nativo ni volver a compilar tu aplicación.
+
+Para otros entornos de ejecución de React Native, asegúrate de que el tuyo admita `Intl` de forma nativa (como la [variante internacional de JSC](https://github.com/react-native-community/jsc-android-buildscripts#international-variant)). Consulta estas incidencias para obtener más detalles:
+
+- https://github.com/formatjs/formatjs/issues/1356
+- https://github.com/formatjs/formatjs/issues/992
+
+### React Native en iOS sin Hermes
+
+Si no puedes usar la variante Intl de JSC (por ejemplo, en iOS), sigue las instrucciones de [Polyfills](/docs/polyfills) para agregar polyfills para las siguientes API (en este orden):
+
+1. [Intl.getCanonicalLocales](/docs/polyfills/intl-getcanonicallocales)
+1. [Intl.Locale](/docs/polyfills/intl-locale)
+1. [Intl.PluralRules](/docs/polyfills/intl-pluralrules)
+1. [Intl.NumberFormat](/docs/polyfills/intl-numberformat)
+1. [Intl.DateTimeFormat](/docs/polyfills/intl-datetimeformat)

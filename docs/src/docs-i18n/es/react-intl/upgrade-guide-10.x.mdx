@@ -1,0 +1,69 @@
+## Cambios incompatibles en la API
+
+### Eliminación del HOC `injectIntl`
+
+Se eliminó el componente de orden superior `injectIntl`. Usa el hook `useIntl()` en su lugar.
+
+Antes:
+
+```tsx
+import {injectIntl, WrappedComponentProps} from 'react-intl'
+
+class MyComponent extends React.Component<WrappedComponentProps> {
+  render() {
+    const {intl} = this.props
+    return <div>{intl.formatMessage({defaultMessage: 'Hello'})}</div>
+  }
+}
+
+export default injectIntl(MyComponent)
+```
+
+Después:
+
+```tsx
+import {useIntl} from 'react-intl'
+
+function MyComponent() {
+  const intl = useIntl()
+  return <div>{intl.formatMessage({defaultMessage: 'Hello'})}</div>
+}
+
+export default MyComponent
+```
+
+También se eliminaron los tipos `WithIntlProps` y `WrappedComponentProps`.
+
+### Eliminación de `hoist-non-react-statics`
+
+El paquete `hoist-non-react-statics` ya no es una dependencia porque solo lo usaba `injectIntl`.
+
+### Eliminación de `window.__REACT_INTL_CONTEXT__` y `window.__REACT_INTL_BYPASS_GLOBAL_CONTEXT__`
+
+Se eliminó la solución alternativa que usaba el contexto global de window para admitir varias copias de `react-intl`. Si tienes varias copias de `react-intl`, asegúrate de que tu empaquetador elimine los duplicados.
+
+### `IntlProvider` ahora es un componente funcional
+
+`IntlProvider` pasó de ser una clase `PureComponent` a ser un componente funcional. Para la mayoría de los usuarios, el cambio debería ser transparente, pero si dependías de las API de los componentes de clase (por ejemplo, de `ref` para acceder a la instancia), tendrás que actualizar el código.
+
+## Nuevas funciones
+
+### Directiva `"use client"`
+
+El punto de entrada principal de `react-intl` ahora incluye una directiva `"use client"`, lo que lo hace compatible con React Server Components en frameworks como Next.js con App Router.
+
+### Exportación de `react-intl/server`
+
+Hay un nuevo punto de entrada `react-intl/server` para usar en React Server Components:
+
+```tsx
+import {createIntl, createIntlCache, defineMessage} from 'react-intl/server'
+
+const cache = createIntlCache()
+const intl = createIntl({locale: 'en', messages: {}}, cache)
+
+const message = defineMessage({defaultMessage: 'Hello'})
+const formatted = intl.formatMessage(message)
+```
+
+Esta exportación no incluye la directiva `"use client"`, por lo que puedes importarla de forma segura desde componentes de servidor.

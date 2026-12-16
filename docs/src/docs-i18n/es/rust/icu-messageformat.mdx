@@ -1,0 +1,120 @@
+---
+title: ICU MessageFormat (Rust)
+---
+
+`formatjs_icu_messageformat` es el entorno de ejecución de bajo nivel en Rust para ICU
+MessageFormat. Analiza cada mensaje una sola vez y acepta una configuración regional en cada
+llamada de formato, por lo que un único mensaje compilado puede atender solicitudes en muchas configuraciones regionales.
+
+## Instalación
+
+```toml
+[dependencies]
+formatjs_icu_messageformat = "0.1"
+```
+
+## Dar formato a un mensaje
+
+```rust
+use formatjs_icu_messageformat::{IcuMessageFormat, Value, Values};
+use std::collections::HashMap;
+
+fn main() -> Result<(), formatjs_icu_messageformat::Error> {
+    let message = IcuMessageFormat::try_new(
+        "Hello, {name}. You have {count, plural, one {# task} other {# tasks}}.",
+    )?;
+    let values: Values = HashMap::from([
+        ("name".to_owned(), Value::from("Ada")),
+        ("count".to_owned(), Value::from(2_i64)),
+    ]);
+
+    assert_eq!(
+        message.format_to_string("en-US", &values)?,
+        "Hello, Ada. You have 2 tasks."
+    );
+    Ok(())
+}
+```
+
+## Proporcionar la configuración regional en cada solicitud
+
+La configuración regional no forma parte de `IcuMessageFormat::try_new`. Conserva el mensaje compilado en
+el estado compartido de la aplicación y, después, pasa la configuración regional de la solicitud a `format`,
+`format_to_parts` o `format_to_string`:
+
+```rust
+let english = message.format_to_string("en-US", &values)?;
+let french = message.format_to_string("fr-FR", &values)?;
+```
+
+`IcuMessageFormat` es `Send + Sync`, por lo que se puede compartir mediante `Arc` en un
+servidor que atiende varias solicitudes.
+
+## Funcionalidades de mensajes admitidas
+
+- argumentos, `select`, `plural`, `selectordinal`, desplazamientos de plural y `#`
+- números, fechas, horas y reglas de plural adaptados a la configuración regional mediante ICU4X
+- formatos con nombre para números, fechas y horas
+- esqueletos ICU de números y de fecha/hora
+- etiquetas de texto enriquecido mediante `Value::Tag`
+- AST previamente analizados mediante `IcuMessageFormat::from_ast`
+
+Usa `format_to_string` para una salida solo de texto. Usa `format` o
+`format_to_parts` cuando los valores enriquecidos deban conservarse tras el formato.
+
+## Formateadores personalizados
+
+`Options::formatters` acepta una implementación del trait `Formatters`.
+Úsalo cuando necesites un comportamiento de números o de fecha/hora específico de la aplicación.
+Actualmente, ICU4X no ofrece una paridad completa con ECMA-402 en el formato de monedas, unidades y
+zonas horarias.
+
+Consulta la [API de `formatjs_icu_messageformat`](https://docs.rs/formatjs_icu_messageformat) completa.
+
+Los esqueletos que solo contienen el día de la semana (`EEE`, `EEEE`, `EEEEE`) muestran los nombres independientes abreviados,
+completos y estrechos sin añadir campos de fecha. Los enlaces de Python comparten este
+comportamiento. La coincidencia de esqueletos mixtos de fecha/hora sigue limitada a los conjuntos de campos
+de ICU4X existentes.
+
+## Datos de ICU externos
+
+La funcionalidad predeterminada `compiled_data` conserva los constructores existentes. Desactívala
+para proporcionar tú mismo los datos de ICU4X:
+
+```toml
+[dependencies]
+formatjs_icu_messageformat = { version = "0.2", default-features = false }
+icu_provider_blob = { version = "2.1", features = ["alloc"] }
+```
+
+```rust
+use formatjs_icu_messageformat::{IcuMessageFormat, Options, ProviderFormatters};
+use icu_provider_blob::BlobDataProvider;
+use std::sync::Arc;
+
+let provider = BlobDataProvider::try_new_from_blob(bytes.into_boxed_slice())?;
+let options = Options::with_formatters(Arc::new(ProviderFormatters::new(provider)));
+let message = IcuMessageFormat::try_new_with_options("{count, number}", options)?;
+```
+
+Usa las mismas opciones con `from_ast_with_options` para los mensajes precompilados.
+`Options::default_parser_options()` devuelve la configuración del analizador que usan estas opciones,
+para analizar o precompilar mensajes sin construir formateadores.
+Genera un blob compatible con `icu4x-datagen` de ICU4X, incluidas las configuraciones regionales y los
+marcadores necesarios para números, plurales cardinales/ordinales, calendarios, fechas y horas.
+El proveedor debe admitir las configuraciones regionales solicitadas o implementar alternativas de configuración regional
+(por ejemplo, mediante `LocaleFallbackProvider` de ICU4X). Si faltan datos, se devuelve un
+error del formateador; no se usan los datos compilados de forma silenciosa. La compatibilidad con la deserialización
+debe coincidir con el formato del búfer; `icu_provider_blob` habilita la compatibilidad con Postcard.
+
+Los errores de datos indican el formateador y la configuración regional, y conservan el error de ICU4X como
+`source()`. Llama a `Formatters::check_locale` al iniciar para cada configuración regional con la que
+des formato; construye todos los formateadores y devuelve el primero de esos errores. Detrás de
+`LocaleFallbackProvider`, una configuración regional que falta en el proveedor se resuelve con los datos raíz
+(`und`) y supera esta comprobación; `IntlContext::check_catalog` de
+`formatjs_intl` también rechaza ese caso.
+
+Sin `compiled_data`, no están disponibles `DefaultFormatters`, `Options::default()` ni los
+constructores que usan las opciones predeterminadas. Las API con opciones explícitas
+siguen disponibles. Otras dependencias pueden volver a habilitar los datos compilados de ICU mediante
+la unificación de funcionalidades de Cargo; comprueba el grafo de dependencias de la aplicación final.

@@ -1,0 +1,84 @@
+## Actualización a React Intl 12
+
+React Intl 11 fue una versión de transición inestable.
+Actualiza desde la versión 10 u 11 a la última versión de mantenimiento de la serie 12.x y usa TypeScript 5.4 o posterior.
+El comportamiento del formato en JavaScript no cambia.
+
+## Genera los tipos de los mensajes
+
+Habilita esta regla de ESLint y ejecuta `eslint --fix`:
+
+```json
+{
+  "rules": {
+    "formatjs/enforce-message-types": ["error", {"generateTypes": true}]
+  }
+}
+```
+
+La regla lee tus mensajes ICU y agrega los tipos de sus argumentos:
+
+```tsx
+// Before
+const items = defineMessage({defaultMessage: '{count, number} items'})
+
+// After autofix
+const items = defineMessage<{readonly count: number | bigint}>({
+  defaultMessage: '{count, number} items',
+})
+
+intl.$t(items, {count: 2}) // OK
+intl.$t(items, {count: 'two'}) // Type error
+intl.$t(items) // Type error: count is required
+```
+
+Los mensajes sin argumentos no necesitan un parámetro genérico: `defineMessage({defaultMessage:
+'Hello'})` rechaza los valores adicionales de forma predeterminada. La corrección automática elimina los `<{}>` redundantes.
+Los mensajes con argumentos necesitan los tipos generados, incluso si actualizas desde
+una versión de mantenimiento anterior de la serie 12.x.
+
+Mantén habilitada la regla para actualizar los tipos cuando cambien los mensajes. Corrige manualmente los
+diagnósticos pendientes; consulta la [documentación de la regla](/docs/tooling/linter#enforce-message-types)
+para conocer los patrones admitidos.
+
+## Revisa estos cambios incompatibles
+
+### Los genéricos del formateador ahora describen los argumentos del mensaje
+
+El primer parámetro genérico de `formatMessage` y `$t` ahora describe los argumentos ICU.
+El tipo de resultado enriquecido pasa al segundo parámetro genérico y su valor predeterminado es `React.ReactNode`:
+
+```tsx
+// Before
+intl.$t<React.ReactNode>(descriptor, values)
+
+// After
+intl.$t<{name: MessageValue}, React.ReactNode>(descriptor, values)
+```
+
+Importa `MessageValue` de `react-intl`. Si usas los resultados tipados de `defineMessage` o
+`defineMessages`, omite los genéricos en la llamada: el descriptor los proporciona.
+Los descriptores simples sin tipar siguen siendo permisivos.
+
+### Los resultados de las funciones auxiliares son de solo lectura
+
+Crea un descriptor o catálogo nuevo en lugar de modificar el resultado de
+`defineMessage` o `defineMessages`. Esta es una restricción de TypeScript; los objetos
+no se congelan durante la ejecución.
+
+Si necesitas ID literales o metadatos personalizados junto con tipos de argumentos explícitos,
+usa `defineMessage<Values, typeof descriptor>(descriptor)` o
+`defineMessages<Contracts, typeof catalog>(catalog)`. TypeScript no puede inferir
+el segundo parámetro genérico una vez que proporcionas el primero.
+
+Las expresiones de instanciación antiguas de `defineMessages<Key, Descriptor>` necesitan el
+tercer parámetro genérico: `defineMessages<Key, Descriptor, Record<Key, Descriptor>>`.
+
+### FormattedMessage tipado comprueba los valores
+
+`<FormattedMessage {...items} values={{count: 2}} />` comprueba los mismos tipos de argumentos
+que `$t`. Los argumentos obligatorios requieren `values`; las etiquetas de texto enriquecido requieren callbacks.
+Evita ampliar el tipo de los descriptores tipados a `MessageDescriptor`, ya que se perderían estas comprobaciones.
+
+Para las llamadas que solo usan el ID, puedes optar por
+[registrar los argumentos de los mensajes](/docs/react-intl/api#argumentos-de-mensaje-registrados).

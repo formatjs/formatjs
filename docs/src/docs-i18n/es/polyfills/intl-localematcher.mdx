@@ -1,0 +1,126 @@
+Un ponyfill conforme a la especificación para [Intl.LocaleMatcher](https://github.com/tc39/proposal-intl-localematcher). Como la propuesta solo está en la fase 1, este paquete es un ponyfill en lugar de un polyfill.
+
+[![npm Version](https://img.shields.io/npm/v/@formatjs/intl-localematcher.svg?style=flat-square)](https://www.npmjs.org/package/@formatjs/intl-localematcher)
+![size](https://badgen.net/bundlephobia/minzip/@formatjs/intl-localematcher)
+
+## Instalación
+
+<Tabs
+groupId="npm"
+defaultValue="npm"
+values={[
+{label: 'npm', value: 'npm'},
+{label: 'yarn', value: 'yarn'},
+{label: 'pnpm', value: 'pnpm'},
+]}>
+<TabItem value="npm">
+
+```sh
+npm i @formatjs/intl-localematcher
+```
+
+</TabItem>
+<TabItem value="yarn">
+
+```sh
+yarn add @formatjs/intl-localematcher
+```
+
+</TabItem>
+<TabItem value="pnpm">
+
+```sh
+pnpm add @formatjs/intl-localematcher
+```
+
+</TabItem>
+</Tabs>
+
+## Requisitos
+
+- [`Intl.getCanonicalLocales`](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Intl/getCanonicalLocales) o [polyfill](intl-getcanonicallocales)
+- [`Intl.Locale`](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Intl/Locale) o [polyfill](intl-locale)
+
+## Uso
+
+### Uso sencillo
+
+```tsx
+match(['fr-XX', 'en'], ['fr', 'en'], 'en') // 'fr'
+
+match(['zh'], ['fr', 'en'], 'en') // 'en'
+```
+
+### Filtrado de configuraciones regionales admitidas
+
+`LookupSupportedLocales(availableLocales, requestedLocales)` devuelve las etiquetas solicitadas
+admitidas en su orden original, y conserva las subetiquetas de región y las extensiones
+Unicode incluso cuando la coincidencia recurre a una configuración regional principal.
+
+```tsx
+LookupSupportedLocales(['de'], ['de-AT-u-co-phonebk']) // ['de-AT-u-co-phonebk']
+```
+
+`FilterLocales(availableLocales, requestedLocales, matcher)` recibe etiquetas de configuración regional
+canónicas y acepta `'lookup'` o `'best fit'`. Devuelve en orden las etiquetas solicitadas
+que coinciden. El método `supportedLocalesOf` de los formateadores usa best fit de forma predeterminada.
+
+La resolución de la configuración regional usa un registro interno aislado de los setters heredados
+de claves de extensión en `Object.prototype`.
+
+La coincidencia de configuraciones regionales extrae solo la extensión Unicode `u`. Las subetiquetas de uso privado
+se mantienen intactas, incluido el texto que se parece a `u-co-phonebk`; las extensiones finales
+se conservan por separado de las palabras clave Unicode.
+
+### Coincidencia best fit
+
+Best fit sigue los valores predeterminados de ICU4C/J con distancias entre idiomas de CLDR generadas.
+Respeta la prioridad de las configuraciones regionales solicitadas, las alternativas direccionales entre idiomas, los grupos
+regionales y los empates de subetiquetas probables. Las coincidencias inaceptables devuelven `defaultLocale`.
+La coincidencia lookup sigue disponible con `{algorithm: 'lookup'}`.
+
+```tsx
+match(['br'], ['de', 'fr'], 'de') // 'fr': Breton can fall back to French
+match(['fr'], ['de', 'br'], 'de') // 'de': reverse fallback is not allowed
+match(['en-GB', 'sv'], ['en', 'sv'], 'en') // 'en': earlier regional match wins
+```
+
+La coincidencia almacena en caché las listas admitidas y las solicitudes repetidas. Reutiliza los arrays de configuraciones admitidas
+cuando sea posible; los cambios en el contenido de arrays y Set invalidan las cachés correspondientes.
+El `Intl.Locale` del entorno o del polyfill proporciona la canonicalización y las subetiquetas probables.
+
+## Rendimiento medido
+
+### TypeScript y JavaScript nativo
+
+Mediciones del 2026-10-31 en Apple M4 Max, macOS arm64, Node 24.14.0 / ICU 78.2; revisión `56d15e997`. Mediana de siete rondas tras el calentamiento.
+
+| Operación            | TS ops/s | TS con todas las funciones auxiliares, ops/s | JS nativo, ops/s |
+| -------------------- | -------: | -------------------------------------------: | ---------------: |
+| best fit, en         | 917,471† |                                      62,277† |                — |
+| best fit, en-US      |  470,600 |                                       72,354 |                — |
+| best fit, zh-TW      |  455,547 |                                       71,873 |                — |
+| best fit, sr-Latn-BA |  391,251 |                                       71,347 |                — |
+| best fit, en-XZ      |  456,567 |                                       72,177 |                — |
+| array nuevo          |   38,101 |                                       25,985 |                — |
+
+TS usa las funciones auxiliares de Intl del entorno; TS con todas las funciones auxiliares instala todas las API de Intl de FormatJS.
+Se excluyen la carga de módulos y el registro de datos. Las filas de construcción incluyen
+`resolvedOptions()`. Son micropruebas de rendimiento en escritorio; los datos de configuración regional nativos pueden
+variar. † indica filas con alta variabilidad (máx./mín. de las rondas > 1,5). Consulta las [cargas de trabajo, los comandos y los resultados sin procesar](https://github.com/formatjs/formatjs/tree/main/benchmarks/polyfills).
+
+### Núcleo de Rust
+
+| Operación del núcleo de Rust | µs/llamada | Núcleo de Rust, ops/s |
+| ---------------------------- | ---------: | --------------------: |
+| best fit, en                 |      0.213 |             4,701,052 |
+| best fit, en-US              |      0.307 |             3,252,047 |
+| best fit, zh-TW              |      0.302 |             3,313,115 |
+| best fit, sr-Latn-BA         |      0.289 |             3,461,826 |
+| best fit, en-XZ              |      0.294 |             3,396,469 |
+
+Misma máquina y revisión del código, compilación optimizada de Rust, siete rondas tras el calentamiento.
+Los tiempos del núcleo de Rust excluyen el trabajo de Hermes/JSI y la comunicación con JS; las entradas son
+cadenas de Rust o UTF-16 preparadas de antemano. Las diferencias en los datos y en las interfaces de las API impiden cuantificar directamente
+la mejora de velocidad respecto a TS o JS nativo. † indica una relación máx./mín. entre rondas > 1,5.
+[Detalles de la carga de trabajo y resultados sin procesar](https://github.com/formatjs/formatjs/tree/main/benchmarks/polyfills#rust-core-suite).

@@ -1,0 +1,262 @@
+Plugin de compilación universal para FormatJS: admite **Vite**, **Webpack**, **Rollup**, **esbuild**, **Rspack** y **Rsbuild** con una sola base de código.
+
+Procesa los mensajes de texto de los módulos que usan react-intl para su traducción. En concreto:
+
+- Analiza los mensajes y comprueba que se ajusten a ICU y no tengan errores de sintaxis.
+- Elimina `description` del descriptor de mensaje para ahorrar espacio, ya que no se usa durante la ejecución.
+- Ofrece la opción de eliminar `defaultMessage` del descriptor de mensaje para ahorrar espacio, ya que no se usa durante la ejecución.
+- Inserta automáticamente un ID de mensaje según un patrón específico.
+
+Este plugin ofrece las mismas transformaciones que [babel-plugin-formatjs](/docs/tooling/babel-plugin) y [@formatjs/ts-transformer](/docs/tooling/ts-transformer) sin necesidad de Babel ni de transformadores personalizados de TypeScript. Usa `oxc-parser` y `magic-string` para realizar compilaciones rápidas e independientes del compilador.
+
+## Instalación
+
+<Tabs
+groupId="npm"
+defaultValue="npm"
+values={[
+{label: 'npm', value: 'npm'},
+{label: 'yarn', value: 'yarn'},
+{label: 'pnpm', value: 'pnpm'},
+]}>
+<TabItem value="npm">
+
+```sh
+npm i -D @formatjs/unplugin
+```
+
+</TabItem>
+<TabItem value="yarn">
+
+```sh
+yarn add -D @formatjs/unplugin
+```
+
+</TabItem>
+<TabItem value="pnpm">
+
+```sh
+pnpm add -D @formatjs/unplugin
+```
+
+</TabItem>
+</Tabs>
+
+Requiere `unplugin` 3.4.0 o posterior, que se instala automáticamente como dependencia.
+
+## Uso
+
+El plugin procesa los descriptores de mensaje de `defineMessages()`, `defineMessage()`, `intl.formatMessage`, `$t`, `$formatMessage` y `<FormattedMessage>`.
+
+Las llamadas se identifican por el nombre de la función o del método, independientemente del receptor. Esto incluye
+las declaraciones con espacio de nombres y los nombres configurados en `additionalFunctionNames`. Los paréntesis
+y las envolturas de TypeScript (`as`, `satisfies`, aserciones de valor no nulo y aserciones
+con corchetes angulares) son transparentes alrededor de los descriptores en línea, los mapas de `defineMessages`
+y las entradas individuales, incluso en combinaciones anidadas. Las transformaciones conservan
+estas envolturas.
+
+### Vite
+
+```ts
+// vite.config.ts
+import {defineConfig} from 'vite'
+import formatjs from '@formatjs/unplugin/vite'
+
+export default defineConfig({
+  plugins: [
+    formatjs({
+      idInterpolationPattern: '[sha512:contenthash:base64:6]',
+      ast: true,
+    }),
+  ],
+})
+```
+
+### Webpack
+
+```js
+// webpack.config.js
+const formatjs = require('@formatjs/unplugin/webpack').default
+
+module.exports = {
+  plugins: [
+    formatjs({
+      idInterpolationPattern: '[sha512:contenthash:base64:6]',
+      ast: true,
+    }),
+  ],
+}
+```
+
+### Rollup
+
+```js
+// rollup.config.js
+import formatjs from '@formatjs/unplugin/rollup'
+
+export default {
+  plugins: [
+    formatjs({
+      idInterpolationPattern: '[sha512:contenthash:base64:6]',
+      ast: true,
+    }),
+  ],
+}
+```
+
+### esbuild
+
+```js
+import esbuild from 'esbuild'
+import formatjs from '@formatjs/unplugin/esbuild'
+
+esbuild.build({
+  plugins: [
+    formatjs({
+      idInterpolationPattern: '[sha512:contenthash:base64:6]',
+      ast: true,
+    }),
+  ],
+})
+```
+
+### Rspack
+
+```js
+// rspack.config.js
+const formatjs = require('@formatjs/unplugin/rspack').default
+
+module.exports = {
+  plugins: [
+    formatjs({
+      idInterpolationPattern: '[sha512:contenthash:base64:6]',
+      ast: true,
+    }),
+  ],
+}
+```
+
+### Rsbuild
+
+```ts
+// rsbuild.config.ts
+import {defineConfig} from '@rsbuild/core'
+import formatjs from '@formatjs/unplugin/rsbuild'
+
+export default defineConfig({
+  plugins: [
+    formatjs({
+      idInterpolationPattern: '[sha512:contenthash:base64:6]',
+      ast: true,
+    }),
+  ],
+})
+```
+
+Por ejemplo, dado este componente:
+
+```tsx
+<FormattedMessage
+  description="A message"
+  defaultMessage="My name is {name}"
+  values={{
+    name: userName,
+  }}
+/>
+```
+
+El plugin generará lo siguiente:
+
+```js
+React.createElement(FormattedMessage, {
+  id: '179jda',
+  defaultMessage: 'My name is {name}',
+  values: {
+    name: userName,
+  },
+})
+```
+
+<Admonition type="info" title="description">
+  Nuestro plugin también elimina `description` porque solo está destinado a
+  quienes traducen el mensaje, no al usuario final.
+</Admonition>
+
+## Migración desde babel-plugin-formatjs
+
+Sustituye la configuración del plugin de Babel por la importación de `@formatjs/unplugin` correspondiente a tu empaquetador. Las opciones son las mismas.
+
+## Valores de mensaje estáticos
+
+En FreeBSD x64, la evaluación estática usa el paquete opcional `@formatjs/cli-native-freebsd-x64`.
+
+Los campos de los mensajes pueden hacer referencia a cadenas `const` locales, incluidos alias, plantillas,
+concatenaciones de cadenas y condicionales constantes. OXC realiza el análisis de ámbito y la evaluación estática de forma nativa mediante
+`@formatjs/cli-lib`. Las constantes deben inicializarse antes de la referencia. Se respetan el ámbito léxico
+y la ocultación de variables tanto en JSX como en los descriptores de mensaje.
+
+```tsx
+function Greeting() {
+  const greeting = 'Hello'
+  return <FormattedMessage defaultMessage={greeting} />
+}
+```
+
+Los valores importados, los enlaces mutables, los enlaces desestructurados y las expresiones que se evalúan durante la ejecución
+quedan sin resolver. Declara esos campos de mensaje en línea si necesitan ID generados
+o AST precompilados.
+
+La evaluación nativa de expresiones admite macOS arm64, Linux x64/arm64 (glibc y
+musl) y Windows x64.
+
+## Opciones
+
+### **`overrideIdFn`**
+
+Una función con la firma `(id: string, defaultMessage: string, description: string, filePath: string) => string` que permite sobrescribir el ID tanto en el código JavaScript extraído como en los mensajes.
+
+### **`idInterpolationPattern`**
+
+Si algunos descriptores de mensaje no tienen ID, se usará este patrón (`pattern`) para generarlos automáticamente. El valor predeterminado es `[sha512:contenthash:base64:6]`. Consulta [createHash del módulo crypto de Node.js](https://nodejs.org/api/crypto.html#crypto_crypto_createhash_algorithm_options) para conocer los algoritmos de hash y la [documentación de buffer de Node.js](https://nodejs.org/api/buffer.html#buffer_buffers_and_character_encodings) para conocer las codificaciones de los resúmenes.
+
+### **`removeDefaultMessage`**
+
+Elimina el campo `defaultMessage` del código JS generado después de la extracción.
+
+### **`additionalComponentNames`**
+
+Nombres de componentes adicionales de los que se extraerán mensajes, por ejemplo: `['FormattedFooBarMessage']`.
+
+```ts
+formatjs({
+  idInterpolationPattern: '[sha512:contenthash:base64:6]',
+  additionalComponentNames: ['CustomButton'],
+})
+```
+
+### **`additionalFunctionNames`**
+
+Nombres de funciones adicionales de las que se extraerán mensajes, por ejemplo: `['$formatMessage']`.
+
+```ts
+formatjs({
+  idInterpolationPattern: '[sha512:contenthash:base64:6]',
+  additionalFunctionNames: ['t', '$formatMessage'],
+})
+```
+
+### **`ast`**
+
+Preanaliza `defaultMessage` para generar un AST y mejorar el rendimiento durante la ejecución. Esta opción no tiene efecto cuando `removeDefaultMessage` es `true`.
+
+### **`preserveWhitespace`**
+
+Si se establece en true, se desactiva la eliminación de espacios en blanco al principio y al final de los mensajes.
+
+### **`flatten`**
+
+Indica si se deben elevar los selectores y aplanar las oraciones tanto como sea posible antes de generar los ID. El valor predeterminado es `false` para coincidir con `formatjs extract`, `babel-plugin-formatjs` y `@formatjs/ts-transformer`. Establece `flatten: true` cuando uses `formatjs extract --flatten` para que los ID generados sean idénticos.
+
+### **`sourceMap`**
+
+Indica si se deben generar mapas de código fuente para los archivos transformados. El valor predeterminado es `true`. Establece `sourceMap: false` para omitir `MagicString.generateMap()` cuando tu compilación descarte los mapas de código fuente.
