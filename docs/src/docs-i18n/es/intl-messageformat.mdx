@@ -92,10 +92,8 @@ Este paquete supone que el objeto global [`Intl`](https://developer.mozilla.org/
 
 ### Carga de Intl MessageFormat en Node.js
 
-Puedes hacer lo siguiente:
-
 ```tsx
-
+import IntlMessageFormat from 'intl-messageformat'
 ```
 
 **NOTA: Tu Node debe incluir [ICU completo](https://nodejs.org/api/intl.html)**
@@ -104,7 +102,7 @@ Puedes hacer lo siguiente:
 
 ### Constructor `IntlMessageFormat`
 
-Para crear un mensaje al que dar formato, usa el constructor `IntlMessageFormat`. El constructor recibe tres parámetros:
+Para crear un mensaje al que dar formato, usa el constructor `IntlMessageFormat`. El constructor recibe cuatro parámetros:
 
 - **`message: string | AST`** - Mensaje de cadena (o AST previamente analizado) que sirve como patrón de formato.
 

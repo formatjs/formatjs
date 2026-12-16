@@ -16,7 +16,7 @@ Se supone que se agrega una etiqueta `<script>` con datos de configuración regi
 <script src="react-intl/locale-data/fr.js"></script>
 ```
 
-**Con `<script src="react-intl/dist/react-intl.js>`**
+**Con `<script src="react-intl/dist/react-intl.js">`**
 
 ```tsx
 if ('ReactIntl' in window && 'ReactIntlLocaleData' in window) {
@@ -212,7 +212,7 @@ En React Intl v2, cambió ligeramente la forma de especificar el momento de refe
 
 ### En `FormattedRelative`, cambia el nombre de la prop `now` a `initialNow`
 
-En React Intl v2, las instancias de [`<FormattedRelative>`](/docs/react-intl/components#formattedrelative) incorporan una nueva función: ahora «avanzan» con el tiempo y se mantienen actualizadas. Como el tiempo avanza, resultaba confuso tener una prop llamada `now`, por lo que se cambió su nombre a `initialNow`. En todas las instancias de `<FormattedRelative>` que usen `now`, cambia el nombre de la prop a `initialNow`:
+En React Intl v2, las instancias de [`<FormattedRelative>`](/docs/react-intl/components#formattedrelativetime) incorporan una nueva función: ahora «avanzan» con el tiempo y se mantienen actualizadas. Como el tiempo avanza, resultaba confuso tener una prop llamada `now`, por lo que se cambió su nombre a `initialNow`. En todas las instancias de `<FormattedRelative>` que usen `now`, cambia el nombre de la prop a `initialNow`:
 
 **1.0:**
 
@@ -227,7 +227,7 @@ En React Intl v2, las instancias de [`<FormattedRelative>`](/docs/react-intl/com
 ```
 
 <Admonition type="info">
-El componente [`<IntlProvider>`](/docs/react-intl/components#intlprovider) también tiene una prop `initialNow` a la que puedes asignar un valor para fijar el momento de referencia «ahora» de _todas_ las instancias de [`<FormattedRelative>`](/docs/react-intl/components#formattedrelative). Esto resulta útil en aplicaciones universales o isomórficas para que coincidan las sumas de comprobación de React del renderizado inicial en el servidor y en el cliente.
+El componente [`<IntlProvider>`](/docs/react-intl/components#intlprovider) también tiene una prop `initialNow` a la que puedes asignar un valor para fijar el momento de referencia «ahora» de _todas_ las instancias de [`<FormattedRelative>`](/docs/react-intl/components#formattedrelativetime). Esto resulta útil en aplicaciones universales o isomórficas para que coincidan las sumas de comprobación de React del renderizado inicial en el servidor y en el cliente.
 </Admonition>
 
 ### Combina el segundo y el tercer argumento de `formatRelative()`
@@ -251,6 +251,6 @@ let relative = this.props.intl.formatRelative(date, {
 
 <Admonition type="info">
   En React Intl v2, la función
-  [`formatRelative()`](/docs/react-intl/api#formatrelative) se inyecta mediante
-  [`injectIntl()`](/docs/react-intl/api#injectintl).
+  [`formatRelative()`](/docs/react-intl/api#formatrelativetime) se inyecta
+  mediante [`injectIntl()`](/docs/react-intl/api#injectintl).
 </Admonition>

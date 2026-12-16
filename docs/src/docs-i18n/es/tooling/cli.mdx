@@ -443,9 +443,6 @@ Indica si se deben conservar los espacios en blanco y los saltos de línea en la
 
 Indica si se deben elevar los selectores y aplanar las oraciones tanto como sea posible. Por ejemplo:
 
-Se conservan el ámbito de `#` en los plurales y los desplazamientos. Algunos selectores permanecen anidados cuando
-elevarlos cambiaría el número que imprime `#`.
-
 ```
 I have {count, plural, one{a dog} other{many dogs}}
 ```
@@ -455,6 +452,9 @@ se convierte en
 ```
 {count, plural, one{I have a dog} other{I have many dogs}}
 ```
+
+Se conservan el ámbito de `#` en los plurales y los desplazamientos. Algunos selectores permanecen anidados cuando
+elevarlos cambiaría el número que imprime `#`.
 
 El objetivo es ofrecer la mayor cantidad posible de oraciones completas, ya que las oraciones
 fragmentadas dificultan la traducción.
@@ -504,7 +504,7 @@ Indica si se debe comprobar la igualdad estructural de los mensajes entre la con
 
 ### `--message-syntax <syntax>`
 
-Selecciona `icu` (predeterminado), `java-printf` o `apple-printf` para
+Selecciona `icu` (predeterminado), `java-printf`, `apple-printf` o `android` para
 `--structural-equality`. Tanto la CLI de npm como el binario de Rust comparten los validadores
 de printf escritos en Rust.
 

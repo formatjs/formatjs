@@ -223,9 +223,6 @@ extracción falle. Los descriptores omitidos no se modifican.
 
 Indica si se deben elevar los selectores y aplanar las oraciones tanto como sea posible. Por ejemplo:
 
-Se conservan el ámbito de `#` en los plurales y los desplazamientos. Algunos selectores permanecen anidados cuando
-elevarlos cambiaría el número que imprime `#`.
-
 ```
 I have {count, plural, one{a dog} other{many dogs}}
 ```
@@ -235,5 +232,8 @@ se convierte en
 ```
 {count, plural, one{I have a dog} other{I have many dogs}}
 ```
+
+Se conservan el ámbito de `#` en los plurales y los desplazamientos. Algunos selectores permanecen anidados cuando
+elevarlos cambiaría el número que imprime `#`.
 
 El objetivo es ofrecer la mayor cantidad posible de oraciones completas, ya que las oraciones fragmentadas dificultan la traducción. Si usas `overrideIdFn` o `idInterpolationPattern`, esta transformación se aplica antes de generar el ID para garantizar que este se base en el formato aplanado del mensaje.

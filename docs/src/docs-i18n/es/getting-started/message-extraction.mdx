@@ -69,6 +69,13 @@ yarn extract 'src/**/*.ts*' --ignore='**/*.d.ts' --out-file lang/en.json --id-in
 ```
 
 </TabItem>
+<TabItem value="pnpm">
+
+```sh
+pnpm extract 'src/**/*.ts*' --ignore='**/*.d.ts' --out-file lang/en.json --id-interpolation-pattern '[sha512:contenthash:base64:6]'
+```
+
+</TabItem>
 </Tabs>
 
 <Admonition type="caution" title="Patrón de interpolación de ID">
@@ -275,6 +282,13 @@ npm run extract -- "src/**/*.{ts,tsx,vue}" --out-file lang/en.json --id-interpol
 
 ```sh
 yarn extract "src/**/*.{ts,tsx,vue}" --out-file lang/en.json --id-interpolation-pattern '[sha512:contenthash:base64:6]' --format formatter.js
+```
+
+</TabItem>
+<TabItem value="pnpm">
+
+```sh
+pnpm extract "src/**/*.{ts,tsx,vue}" --out-file lang/en.json --id-interpolation-pattern '[sha512:contenthash:base64:6]' --format formatter.js
 ```
 
 </TabItem>
