@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.3.1](https://github.com/formatjs/formatjs/compare/formatjs_linter_v0.3.0...formatjs_linter_v0.3.1) (2026-12-16)
+
+
+### Performance Improvements
+
+* **formatjs_cli:** use mimalloc on non-Windows and fast-path enforce-message-types ([#8482](https://github.com/formatjs/formatjs/issues/8482)) ([746cf4a](https://github.com/formatjs/formatjs/commit/746cf4a7e8ba21cdb7f591c50d2cde7efc0e004d))
+
 ## [0.3.0](https://github.com/formatjs/formatjs/compare/formatjs_linter_v0.2.1...formatjs_linter_v0.3.0) (2026-12-16)
 
 
