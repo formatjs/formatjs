@@ -1,5 +1,7 @@
 # Changelog
 
+## [1.1.14](https://github.com/formatjs/formatjs/compare/@formatjs/cli-native-win32-arm64@1.1.13...@formatjs/cli-native-win32-arm64@1.1.14) (2026-12-16)
+
 ## [1.1.13](https://github.com/formatjs/formatjs/compare/@formatjs/cli-native-win32-arm64@1.1.12...@formatjs/cli-native-win32-arm64@1.1.13) (2026-12-16)
 
 ## [1.1.12](https://github.com/formatjs/formatjs/compare/@formatjs/cli-native-win32-arm64@1.1.11...@formatjs/cli-native-win32-arm64@1.1.12) (2026-12-15)
