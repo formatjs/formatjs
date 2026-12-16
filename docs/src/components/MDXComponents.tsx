@@ -22,7 +22,7 @@ export const mdxComponents: MDXComponents = {
   h1: (props: React.HTMLAttributes<HTMLHeadingElement>) => (
     <h1
       id={props.id}
-      className="text-4xl font-bold mt-8 mb-6 text-white bg-gradient-to-r from-purple-400 to-pink-400 bg-clip-text text-transparent hover:[&_.header-link]:visible"
+      className="scroll-mt-8 text-4xl font-bold mt-8 mb-6 text-white bg-gradient-to-r from-purple-400 to-pink-400 bg-clip-text text-transparent hover:[&_.header-link]:visible"
     >
       {props.children}
     </h1>
@@ -30,7 +30,7 @@ export const mdxComponents: MDXComponents = {
   h2: (props: React.HTMLAttributes<HTMLHeadingElement>) => (
     <h2
       id={props.id}
-      className="text-3xl font-bold mt-10 mb-4 text-white hover:[&_.header-link]:visible border-b border-purple-500/20 pb-3"
+      className="scroll-mt-8 text-3xl font-bold mt-10 mb-4 text-white hover:[&_.header-link]:visible border-b border-purple-500/20 pb-3"
     >
       {props.children}
     </h2>
@@ -38,7 +38,7 @@ export const mdxComponents: MDXComponents = {
   h3: (props: React.HTMLAttributes<HTMLHeadingElement>) => (
     <h3
       id={props.id}
-      className="text-2xl font-semibold mt-8 mb-3 text-purple-300 hover:[&_.header-link]:visible"
+      className="scroll-mt-8 text-2xl font-semibold mt-8 mb-3 text-purple-300 hover:[&_.header-link]:visible"
     >
       {props.children}
     </h3>
@@ -46,7 +46,7 @@ export const mdxComponents: MDXComponents = {
   h4: (props: React.HTMLAttributes<HTMLHeadingElement>) => (
     <h4
       id={props.id}
-      className="text-xl font-semibold mt-6 mb-2 text-purple-200 hover:[&_.header-link]:visible"
+      className="scroll-mt-8 text-xl font-semibold mt-6 mb-2 text-purple-200 hover:[&_.header-link]:visible"
     >
       {props.children}
     </h4>

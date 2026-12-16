@@ -99,6 +99,15 @@ vitest(
 )
 
 vitest(
+    name = "toc_test",
+    srcs = [
+        "src/utils/toc.ts",
+        "tests/toc.test.ts",
+    ],
+    dom = True,
+)
+
+vitest(
     name = "mdx_loader_test",
     srcs = [
         "src/utils/mdx-loader.ts",

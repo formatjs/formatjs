@@ -1,5 +1,5 @@
 import * as React from 'react'
-import {useState} from 'react'
+import {useCallback, useEffect, useRef, useState} from 'react'
 import {Menu} from 'lucide-react'
 import {defineMessages, useIntl} from 'react-intl'
 import {Button} from './ui/button'
@@ -7,6 +7,13 @@ import {Sheet, SheetContent, SheetTrigger} from './ui/sheet'
 import HomeHeader from './home/HomeHeader'
 import Sidebar from './Sidebar'
 import Breadcrumbs from './Breadcrumbs'
+import {TableOfContentsDesktop, TableOfContentsMobile} from './TableOfContents'
+import {usePageContext} from '../utils/page-context'
+import {
+  extractHeadings,
+  getActiveHeadingId,
+  type TocHeading,
+} from '../utils/toc'
 
 const messages = defineMessages({
   docsMenuAria: {
@@ -23,7 +30,90 @@ interface LayoutProps {
 
 export default function Layout({children}: LayoutProps): React.ReactNode {
   const intl = useIntl()
+  const {urlPathname} = usePageContext()
   const [mobileOpen, setMobileOpen] = useState(false)
+  const [headings, setHeadings] = useState<TocHeading[]>([])
+  const [activeId, setActiveId] = useState<string | null>(null)
+  const mainRef = useRef<HTMLElement | null>(null)
+  const contentRef = useRef<HTMLDivElement | null>(null)
+
+  const syncActiveHeading = useCallback((currentHeadings: TocHeading[]) => {
+    const container = mainRef.current
+    if (!container || currentHeadings.length === 0) {
+      setActiveId(null)
+      return
+    }
+    const containerTop = container.getBoundingClientRect().top
+    const positions: Array<{id: string; top: number}> = []
+    for (const heading of currentHeadings) {
+      const el = document.getElementById(heading.id)
+      if (el) {
+        positions.push({
+          id: heading.id,
+          top: el.getBoundingClientRect().top - containerTop,
+        })
+      }
+    }
+    setActiveId(getActiveHeadingId(positions))
+  }, [])
+
+  useEffect(() => {
+    const contentEl = contentRef.current
+    if (!contentEl) {
+      return
+    }
+
+    const update = (): void => {
+      const extracted = extractHeadings(contentEl)
+      setHeadings(extracted)
+      syncActiveHeading(extracted)
+    }
+
+    update()
+
+    if (typeof MutationObserver === 'undefined') {
+      return
+    }
+
+    const observer = new MutationObserver(update)
+    observer.observe(contentEl, {childList: true, subtree: true})
+    return () => observer.disconnect()
+  }, [urlPathname, syncActiveHeading])
+
+  useEffect(() => {
+    const container = mainRef.current
+    if (!container || headings.length === 0) {
+      return
+    }
+
+    let rafId = 0
+    const onScroll = (): void => {
+      if (rafId) {
+        return
+      }
+      rafId = window.requestAnimationFrame(() => {
+        rafId = 0
+        syncActiveHeading(headings)
+      })
+    }
+
+    container.addEventListener('scroll', onScroll, {passive: true})
+    return () => {
+      container.removeEventListener('scroll', onScroll)
+      if (rafId) {
+        window.cancelAnimationFrame(rafId)
+      }
+    }
+  }, [headings, syncActiveHeading])
+
+  const handleSelectHeading = useCallback((id: string) => {
+    const target = document.getElementById(id)
+    if (target) {
+      target.scrollIntoView({behavior: 'smooth', block: 'start'})
+    }
+    window.history.replaceState(null, '', `#${id}`)
+    setActiveId(id)
+  }, [])
 
   return (
     <div className="flex flex-col h-screen pt-[76px] sm:pt-[88px] bg-gradient-to-br from-gray-950 via-background to-gray-950">
@@ -55,12 +145,30 @@ export default function Layout({children}: LayoutProps): React.ReactNode {
           <Sidebar />
         </aside>
 
-        <main className="flex-grow p-6 pt-16 md:p-8 lg:p-10 md:ms-[280px] overflow-auto">
+        <main
+          ref={mainRef}
+          className={`flex-grow p-6 pt-16 md:p-8 lg:p-10 md:ms-[280px] overflow-auto ${
+            headings.length > 0 ? 'xl:me-[240px]' : ''
+          }`}
+        >
           <div className="max-w-4xl mx-auto">
             <Breadcrumbs />
-            <div className="prose prose-invert max-w-none">{children}</div>
+            <TableOfContentsMobile
+              headings={headings}
+              activeId={activeId}
+              onSelectHeading={handleSelectHeading}
+            />
+            <div ref={contentRef} className="prose prose-invert max-w-none">
+              {children}
+            </div>
           </div>
         </main>
+
+        <TableOfContentsDesktop
+          headings={headings}
+          activeId={activeId}
+          onSelectHeading={handleSelectHeading}
+        />
       </div>
     </div>
   )

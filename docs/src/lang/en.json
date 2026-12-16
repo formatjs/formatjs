@@ -15,6 +15,10 @@
     "defaultMessage": "Questions, bugs, proposals",
     "description": "Label above the GitHub Discussions link in the footer"
   },
+  "+x64SrmV3v": {
+    "defaultMessage": "On this page",
+    "description": "Heading and accessible label for the in-page table of contents subnavigation"
+  },
   "/KWgD7HqBn": {
     "defaultMessage": "Advanced Usage",
     "description": "Sidebar navigation item for the advanced usage guide"
