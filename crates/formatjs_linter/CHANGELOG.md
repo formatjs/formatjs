@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.3.0](https://github.com/formatjs/formatjs/compare/formatjs_linter_v0.2.1...formatjs_linter_v0.3.0) (2026-12-16)
+
+
+### Features
+
+* **formatjs_linter:** support generateTypes in enforce-message-types ([#8478](https://github.com/formatjs/formatjs/issues/8478)) ([3b92324](https://github.com/formatjs/formatjs/commit/3b9232453e8212838532ea1e606e86cb2d65b418))
+
 ## [0.2.1](https://github.com/formatjs/formatjs/compare/formatjs_linter_v0.2.0...formatjs_linter_v0.2.1) (2026-12-15)
 
 
