@@ -16,7 +16,7 @@ React Intl v2에서는 로케일 데이터 모듈이 React Intl 내부의 로케
 <script src="react-intl/locale-data/fr.js"></script>
 ```
 
-**`<script src="react-intl/dist/react-intl.js>` 사용**
+**`<script src="react-intl/dist/react-intl.js">` 사용**
 
 ```tsx
 if ('ReactIntl' in window && 'ReactIntlLocaleData' in window) {
@@ -210,7 +210,7 @@ React Intl v2에서는 상대 시간을 포맷할 때 ‘현재’의 기준 시
 
 ### `FormattedRelative`의 `now` 속성 이름을 `initialNow`로 변경
 
-React Intl v2의 [`<FormattedRelative>`](/docs/react-intl/components#formattedrelative) 인스턴스에는 시간이 흐르면 표시 내용을 자동으로 갱신하는 기능이 추가되었습니다. 시간이 계속 흐르기 때문에 `now`라는 속성 이름이 혼동을 줄 수 있어 `initialNow`로 변경했습니다. `<FormattedRelative>` 인스턴스에서 `now`를 사용한다면 모두 속성 이름을 `initialNow`로 변경하세요.
+React Intl v2의 [`<FormattedRelative>`](/docs/react-intl/components#formattedrelativetime) 인스턴스에는 시간이 흐르면 표시 내용을 자동으로 갱신하는 기능이 추가되었습니다. 시간이 계속 흐르기 때문에 `now`라는 속성 이름이 혼동을 줄 수 있어 `initialNow`로 변경했습니다. `<FormattedRelative>` 인스턴스에서 `now`를 사용한다면 모두 속성 이름을 `initialNow`로 변경하세요.
 
 **1.0:**
 
@@ -225,7 +225,7 @@ React Intl v2의 [`<FormattedRelative>`](/docs/react-intl/components#formattedre
 ```
 
 <Admonition type="info">
-[`<IntlProvider>`](/docs/react-intl/components#intlprovider) 컴포넌트에도 `initialNow` 속성이 있습니다. 이 속성에 값을 지정하면 _모든_ [`<FormattedRelative>`](/docs/react-intl/components#formattedrelative) 인스턴스에서 ‘현재’의 기준 시각을 동일하게 유지할 수 있습니다. 유니버설/아이소모픽 앱에서 서버와 클라이언트의 초기 렌더링 결과에 대한 React 체크섬을 일치시킬 때 유용합니다.
+[`<IntlProvider>`](/docs/react-intl/components#intlprovider) 컴포넌트에도 `initialNow` 속성이 있습니다. 이 속성에 값을 지정하면 _모든_ [`<FormattedRelative>`](/docs/react-intl/components#formattedrelativetime) 인스턴스에서 ‘현재’의 기준 시각을 동일하게 유지할 수 있습니다. 유니버설/아이소모픽 앱에서 서버와 클라이언트의 초기 렌더링 결과에 대한 React 체크섬을 일치시킬 때 유용합니다.
 </Admonition>
 
 ### `formatRelative()`의 두 번째 인수와 세 번째 인수 통합
@@ -248,6 +248,7 @@ let relative = this.props.intl.formatRelative(date, {
 ```
 
 <Admonition type="info">
-  React Intl v2에서는 [`formatRelative()`](/docs/react-intl/api#formatrelative)
-  함수를 [`injectIntl()`](/docs/react-intl/api#injectintl)으로 주입합니다.
+  React Intl v2에서는
+  [`formatRelative()`](/docs/react-intl/api#formatrelativetime) 함수를
+  [`injectIntl()`](/docs/react-intl/api#injectintl)으로 주입합니다.
 </Admonition>

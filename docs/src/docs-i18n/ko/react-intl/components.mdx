@@ -52,7 +52,7 @@ React Intl의 `<Formatted*>` 컴포넌트에 사용할 기본 래퍼를 설정�
 
 ### onWarn
 
-사용자 정의 경고 핸들러를 지정할 수 있습니다. 기본적으로 `NODE_ENV`가 `production`으로 설정되어 있지 않으면 `console.warning`을 사용해 경고 메시지를 기록합니다.
+사용자 정의 경고 핸들러를 지정할 수 있습니다. 기본적으로 `NODE_ENV`가 `production`으로 설정되어 있지 않으면 `console.warn`을 사용해 경고 메시지를 기록합니다.
 
 ### wrapRichTextChunksInFragment
 
@@ -266,7 +266,7 @@ props: Intl.DateTimeFormatOptions &
 
 <Admonition type="caution" title="브라우저 지원">
   이 기능에는 3단계 제안인
-  [Intl.RelativeTimeFormat.prototype.formatRange](https://github.com/tc39/proposal-intl-DateTimeFormat-formatRange)
+  [Intl.DateTimeFormat.prototype.formatRange](https://github.com/tc39/proposal-intl-DateTimeFormat-formatRange)
   API가 필요하지만 일부 브라우저에서만 지원합니다. 이 API를 지원하지 않는
   브라우저에서도 사용하려면 [폴리필](/docs/polyfills/intl-datetimeformat)을
   사용하세요.
@@ -345,7 +345,7 @@ props: RelativeTimeFormatOptions &
 _표시 값이 바뀌는 시점_ 은 해당 `unit`을 기준으로 `value`가 다음 정수에 도달하는 시점입니다. 예를 들면 다음과 같습니다.
 
 ```tsx live
-<FormattedRelativeTime value={-50} updateIntervalInSeconds={1} />
+<FormattedRelativeTime value={-59} updateIntervalInSeconds={1} />
 ```
 
 처음에는 `59 seconds ago`를 렌더링하고 1초 후에는 `1 minute ago`를 렌더링합니다. 이후 1분이 지날 때까지 다시 렌더링하지 않다가 1분이 지나면 `2 minutes ago`를 렌더링합니다. `1.2 minutes ago`처럼 소수점이 있는 값은 렌더링하지 않습니다.
@@ -388,7 +388,7 @@ props: NumberFormatOptions &
 
 **`unit`을 사용한 숫자 포맷팅**
 
-이 기능은 현재 ES2020 [NumberFormat](https://tc39.es/ecma402/#numberformat-objects) 표준에 포함되어 있습니다. [여기](/docs/polyfills/intl-numberformat)에서 폴리필을 제공하며, `react-intl` 타입은 [표준에서 허용하는 단위](/docs/polyfills/intl-numberformat#SupportedUnits)를 전달할 수 있도록 정의되어 있습니다. 예를 들면 다음과 같습니다.
+이 기능은 현재 ES2020 [NumberFormat](https://tc39.es/ecma402/#numberformat-objects) 표준에 포함되어 있습니다. [여기](/docs/polyfills/intl-numberformat)에서 폴리필을 제공하며, `react-intl` 타입은 [표준에서 허용하는 단위](/docs/polyfills/intl-numberformat#지원되는-단위)를 전달할 수 있도록 정의되어 있습니다. 예를 들면 다음과 같습니다.
 
 ```tsx live
 <FormattedNumber

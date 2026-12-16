@@ -136,7 +136,8 @@ Node.js에서 React Intl을 사용하려면 기본적으로 국제화 기능을 
 개별 하위 파일에서 가져올 필요 없이 최상위 `index` 파일에서 모든 타입을 가져올 수 있습니다. 예를 들면 다음과 같습니다.
 
 ```ts
-
+import {IntlShape} from 'react-intl' // Correct
+import {IntlShape} from 'react-intl/lib/types' // Incorrect
 ```
 
 최상위 파일에서 가져올 수 없는 인터페이스가 있다면 알려 주세요. 직접 PR을 보내 주셔도 좋습니다 :)
@@ -183,7 +184,7 @@ Node.js에서 React Intl을 사용하려면 기본적으로 국제화 기능을 
 <FormattedRelativeTime value={2} unit="second" style="narrow" />
 ```
 
-5. `updateInterval`은 `updateIntervalInSeconds`로 변경되며 초 단위의 시간 간격만 받습니다. 업데이트 동작은 이전과 같습니다. 예를 들면 다음과 같습니다.
+4. `updateInterval`은 `updateIntervalInSeconds`로 변경되며 초 단위의 시간 간격만 받습니다. 업데이트 동작은 이전과 같습니다. 예를 들면 다음과 같습니다.
 
 ```tsx
 <FormattedRelativeTime
@@ -200,11 +201,11 @@ Node.js에서 React Intl을 사용하려면 기본적으로 국제화 기능을 
 // 60 seconds later: `1m ago`
 ```
 
-6. `initialNow`가 제거되었습니다.
+5. `initialNow`가 제거되었습니다.
 
 마찬가지로 이 컴포넌트에 대응하는 함수 `formatRelative`의 이름도 `formatRelativeTime`으로 변경되었으며, 매개변수도 컴포넌트 속성에 맞게 바뀌었습니다.
 
-7. `FormattedRelative` 동작 구현
+6. `FormattedRelative` 동작 구현
 
 다음과 같이 `@formatjs/intl-utils`를 사용하면 이전과 유사한 동작을 구현할 수 있습니다.
 

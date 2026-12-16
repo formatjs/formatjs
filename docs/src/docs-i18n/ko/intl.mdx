@@ -271,7 +271,7 @@ intl.formatNumber(1000, {style: 'currency', currency: 'USD'})
 
 현재 이 기능은 ES2020 [NumberFormat](https://tc39.es/ecma402/#numberformat-objects)의 일부입니다.
 [여기](/docs/polyfills/intl-numberformat)에서 폴리필을 제공하며, `@formatjs/intl` 타입을 통해 사용자는
-[승인된 단위](/docs/polyfills/intl-numberformat#SupportedUnits)를 전달할 수 있습니다.
+[승인된 단위](/docs/polyfills/intl-numberformat#지원되는-단위)를 전달할 수 있습니다.
 
 ```tsx live
 intl.formatNumber(1000, {
@@ -311,11 +311,11 @@ intl.formatPlural(1)
 ```
 
 ```tsx live
-intl.formatPlural(3, {style: 'ordinal'})
+intl.formatPlural(3, {type: 'ordinal'})
 ```
 
 ```tsx live
-intl.formatPlural(4, {style: 'ordinal'})
+intl.formatPlural(4, {type: 'ordinal'})
 ```
 
 <Admonition type="danger" title="다국어 지원">
@@ -524,7 +524,7 @@ function () {
 }
 ```
 
-위 메시지는 `babel-plugin-formatjs`를 통한 추출을 지원하기 위해 [`defineMessages`](#definemessages)로 정의했지만, Babel 플러그인을 사용하지 않는다면 반드시 그렇게 할 필요는 없습니다.
+위 메시지는 `babel-plugin-formatjs`를 통한 추출을 지원하기 위해 [`defineMessages`](#definemessagesdefinemessage)로 정의했지만, Babel 플러그인을 사용하지 않는다면 반드시 그렇게 할 필요는 없습니다.
 
 <Admonition type="info" title="단순 메시지">
   메시지는 플레이스홀더가 _없는_ 단순한 문자열일 수 있으며, 이것이 가장 흔한

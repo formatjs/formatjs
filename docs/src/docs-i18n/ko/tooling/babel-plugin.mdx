@@ -223,9 +223,6 @@ true로 설정하면 메시지 트리밍이 비활성화됩니다.
 
 선택자를 끌어올리고 문장을 최대한 평탄화할지 여부입니다. 예:
 
-복수형 `#` 범위와 오프셋은 유지됩니다. 선택자를 끌어올리면 `#`이 출력하는 숫자가 바뀌는 경우에는
-일부 선택자가 중첩된 상태로 남습니다.
-
 ```
 I have {count, plural, one{a dog} other{many dogs}}
 ```
@@ -235,5 +232,8 @@ I have {count, plural, one{a dog} other{many dogs}}
 ```
 {count, plural, one{I have a dog} other{I have many dogs}}
 ```
+
+복수형 `#` 범위와 오프셋은 유지됩니다. 선택자를 끌어올리면 `#`이 출력하는 숫자가 바뀌는 경우에는
+일부 선택자가 중첩된 상태로 남습니다.
 
 조각난 문장은 번역가가 다루기 어렵기 때문에 가능한 한 많은 완전한 문장을 제공하는 것이 목표입니다. 이 변환은 `overrideIdFn` 또는 `idInterpolationPattern`을 사용할 때 ID 생성 전에 적용되므로, ID는 평탄화된 메시지 포맷을 기준으로 생성됩니다.

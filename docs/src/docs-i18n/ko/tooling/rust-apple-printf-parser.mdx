@@ -8,7 +8,7 @@ title: Apple Printf Parser (Rust)
 
 ```toml
 [dependencies]
-formatjs_apple_printf_parser = "0.1"
+formatjs_apple_printf_parser = "0.2"
 ```
 
 ```rust
@@ -51,7 +51,7 @@ formatjs verify "Resources/**/*.xcstrings" \
 ```
 
 Apple 모드는 중첩된 기기/복수형
-변형과 이름 있는 치환을 포함한 `.xcstrings` 카탈로그만 허용합니다. 원본 언어는 `sourceLanguage`에서 가져오며,
+변형과 이름 있는 치환을 포함한 `.xcstrings` 카탈로그를 허용합니다. 원본 언어는 `sourceLanguage`에서 가져오며,
 원본 현지화가 없으면 원본 값은 문자열 키로 폴백합니다.
 `%#@name@`과 `%arg`는 `argNum` 및 `formatSpecifier` 메타데이터를 통해 확인됩니다.
 복수형 범주는 로케일마다 다를 수 있으며, 분기에서 선택자 값을 생략할 수 있습니다.
@@ -64,8 +64,8 @@ Apple 모드는 중첩된 기기/복수형
 리터럴로 유지됩니다. 퍼센트 뒤에 공백이 오는 경우는 모호하므로 그것만으로는
 원본을 포맷된 메시지로 표시하지 않습니다. 런타임 포맷팅 의도를 항상 추론할 수 있는 것은 아닙니다.
 여러 숫자 인수가 있는 모호한 루트 복수형과 중첩된 이름 있는
-치환은 명시적으로 실패합니다. 레거시 `.strings`/`.stringsdict` 및 플랫 JSON
-카탈로그는 Apple 모드에서 지원되지 않습니다. [CLI 검증](/docs/tooling/cli#--message-syntax-syntax)을 참고하세요.
+치환은 명시적으로 실패합니다. 네이티브 `.strings`/`.stringsdict` 리소스도
+지원되지만, 플랫 JSON 카탈로그는 지원되지 않습니다. [CLI 검증](/docs/tooling/cli#--message-syntax-syntax)을 참고하세요.
 
 참고 자료: [Apple 형식 지정자](https://developer.apple.com/library/archive/documentation/Cocoa/Conceptual/Strings/Articles/formatSpecifiers.html),
 [Apple printf 문법](https://developer.apple.com/library/archive/documentation/System/Conceptual/ManPages_iPhoneOS/man3/printf.3.html).

@@ -440,9 +440,6 @@ Node.js 추출은 Rayon의 기본값과 마찬가지로 동시 파일 읽기 수
 
 선택자를 끌어올리고 문장을 최대한 평탄화할지 여부입니다. 예:
 
-복수형 `#` 범위와 오프셋은 유지됩니다. 선택자를 끌어올리면 `#`이 출력하는 숫자가 바뀌는 경우에는
-일부 선택자가 중첩된 상태로 남습니다.
-
 ```
 I have {count, plural, one{a dog} other{many dogs}}
 ```
@@ -452,6 +449,9 @@ I have {count, plural, one{a dog} other{many dogs}}
 ```
 {count, plural, one{I have a dog} other{I have many dogs}}
 ```
+
+복수형 `#` 범위와 오프셋은 유지됩니다. 선택자를 끌어올리면 `#`이 출력하는 숫자가 바뀌는 경우에는
+일부 선택자가 중첩된 상태로 남습니다.
 
 조각난 문장은 번역가가 다루기 어렵기 때문에 가능한 한 많은 완전한
 문장을 제공하는 것이 목표입니다.
@@ -501,7 +501,7 @@ yarn formatjs verify [options] <translationFiles>
 
 ### `--message-syntax <syntax>`
 
-`--structural-equality`에 사용할 문법으로 `icu`(기본값), `java-printf`, `apple-printf` 중 하나를
+`--structural-equality`에 사용할 문법으로 `icu`(기본값), `java-printf`, `apple-printf`, `android` 중 하나를
 선택합니다. npm CLI와 Rust 바이너리는 모두 동일한 Rust printf
 검증기를 사용합니다.
 
