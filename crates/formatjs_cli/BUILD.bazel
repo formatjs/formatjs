@@ -137,7 +137,10 @@ rust_binary(
         ":formatjs_cli_lib",
         "@crates//:anyhow",
         "@crates//:clap",
-    ],
+    ] + select({
+        "@platforms//os:windows": [],
+        "//conditions:default": ["@crates//:mimalloc"],
+    }),
 )
 
 formatjs_rust_test(
