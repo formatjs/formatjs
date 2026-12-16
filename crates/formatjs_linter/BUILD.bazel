@@ -22,6 +22,7 @@ rust_library(
         "rules/descriptor_literal.rs",
         "rules/icu.rs",
         "rules/message_types.rs",
+        "rules/message_types_gen.rs",
         "rules/mod.rs",
         "rules/plural_placeholder.rs",
         "util.rs",
