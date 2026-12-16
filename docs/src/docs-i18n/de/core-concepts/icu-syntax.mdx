@@ -1,6 +1,6 @@
 Wenn Sie Texte übersetzen, benötigen Ihre Übersetzer eine Möglichkeit, die Feinheiten von Rechtschreibung, Grammatik und Konjugation jeder einzelnen Sprache auszudrücken. Wir verwenden die [ICU-Nachrichtensyntax](https://unicode-org.github.io/icu/userguide/format_parse/messages), die auch in Java und PHP eingesetzt wird.
 
-Die Bibliothek [`intl-messageformat`](intl-messageformat) nimmt die Nachricht und die Eingabedaten entgegen und erzeugt daraus eine passend formatierte Zeichenkette. Diese Funktion ist in allen von uns bereitgestellten Integrationen enthalten.
+Die Bibliothek [`intl-messageformat`](/docs/intl-messageformat) nimmt die Nachricht und die Eingabedaten entgegen und erzeugt daraus eine passend formatierte Zeichenkette. Diese Funktion ist in allen von uns bereitgestellten Integrationen enthalten.
 
 Die folgenden Abschnitte beschreiben die ICU-Nachrichtensyntax und zeigen, wie Sie diese Funktionen der FormatJS-Bibliotheken nutzen können:
 
@@ -83,16 +83,16 @@ Um nachgestellte Nullen auszugeben, verwenden Sie das Symbol `0`:
   defaultValues='{"num": 123.4}'
 />
 
-Weitere Details finden Sie unter [Fraction Precision](https://unicode-org.github.io/icu/userguide/format_parse/numbers/skeletons.html#fraction-precision).
+Weitere Details finden Sie unter [Nachkommagenauigkeit](https://unicode-org.github.io/icu/userguide/format_parse/numbers/skeletons.html#fraction-precision).
 
 ### Typ `date`
 
 Dieser Typ dient zur gebietsschemaabhängigen Formatierung von Datumsangaben. Er versteht die folgenden Werte für das optionale format-Element des Arguments:
 
-- `short` formatiert Daten so kurz wie möglich
-- `medium` formatiert Daten mit einer kurzen textlichen Darstellung des Monats
-- `long` formatiert Daten mit einer langen textlichen Darstellung des Monats
-- `full` formatiert Daten mit den meisten Details
+- `short` formatiert Datumsangaben so kurz wie möglich
+- `medium` formatiert Datumsangaben mit einer kurzen textlichen Darstellung des Monats
+- `long` formatiert Datumsangaben mit einer langen textlichen Darstellung des Monats
+- `full` formatiert Datumsangaben mit den meisten Details
 
 <IcuEditor
   defaultMessage="Sale begins {start, date, medium}"
@@ -119,7 +119,7 @@ Intern wird die API `Intl.DateTimeFormat` verwendet. Sie können eigene Werte f�
 
 ### Unterstützte DateTime-Skelette
 
-Ähnlich wie beim Typ `number` unterstützen wir auch ICU-DateTime-Skelette. ICU bietet eine [breite Palette an Mustern](https://unicode-org.github.io/icu/userguide/format_parse/datetime/#date-field-symbol-table) zum Anpassen von Datums- und Zeitformaten. Allerdings sind nicht alle davon über die ECMA-402-Intl-API verfügbar. Daher unterstützen wir nur die folgenden Muster
+Ähnlich wie beim Typ `number` unterstützen wir auch ICU-Datums- und Zeitskelette. ICU bietet eine [breite Palette an Mustern](https://unicode-org.github.io/icu/userguide/format_parse/datetime/#date-field-symbol-table) zum Anpassen von Datums- und Zeitformaten. Allerdings sind nicht alle davon über die ECMA-402-Intl-API verfügbar. Daher unterstützen wir nur die folgenden Muster
 
 | Symbol | Bedeutung                         | Hinweise                        |
 | ------ | --------------------------------- | ------------------------------- |
@@ -144,11 +144,11 @@ Intern wird die API `Intl.DateTimeFormat` verwendet. Sie können eigene Werte f�
 
 `{key, select, matches}` wird verwendet, um anhand des Abgleichs eines Werts mit mehreren Optionen eine Ausgabe auszuwählen. (Dies ähnelt der `switch`-Anweisung in einigen Programmiersprachen.) Der `key` wird in den Eingabedaten nachgeschlagen. Der entsprechende Wert wird mit einem der Einträge in `matches` abgeglichen und das zugehörige `output` zurückgegeben. Das `key`-Argument muss [Unicode Pattern_Syntax](https://www.unicode.org/reports/tr31/#Pattern_Syntax) einhalten.
 
-`matches` ist eine durch Leerzeichen getrennte Liste einzelner Vergleichsfälle, wobei jeder Fall das Format `match {output}` hat. (Ein Vergleichsfall ähnelt dem `case`-Zweig eines switch in manchen Programmiersprachen.) `match` ist ein wörtlicher Wert. Stimmt er mit dem Wert von `key` überein, wird das zugehörige `output` verwendet.
+`matches` ist eine durch Leerzeichen getrennte Liste einzelner Vergleichsfälle, wobei jeder Fall das Format `match {output}` hat. (Ein Vergleichsfall ähnelt dem `case`-Zweig einer switch-Anweisung in manchen Programmiersprachen.) `match` ist ein wörtlicher Wert. Stimmt er mit dem Wert von `key` überein, wird das zugehörige `output` verwendet.
 
 `output` ist selbst eine Nachricht und kann daher sowohl eine wörtliche Zeichenkette sein als auch weitere verschachtelte Argumente enthalten.
 
-Der Vergleichsfall `other` ist besonders und wird verwendet, wenn kein anderer Fall zutrifft. (Dies entspricht dem `default`-Zweig eines switch in manchen Programmiersprachen.) Beachten Sie, dass `other` im Vergleichsmuster als reserviertes Schlüsselwort behandelt wird und nicht als Variablenzugriff; es fungiert daher immer als Fallback-Fall, selbst wenn Ihre Eingabedaten ein Feld namens `other` enthalten.
+Der Vergleichsfall `other` ist besonders und wird verwendet, wenn kein anderer Fall zutrifft. (Dies entspricht dem `default`-Zweig einer switch-Anweisung in manchen Programmiersprachen.) Beachten Sie, dass `other` im Vergleichsmuster als reserviertes Schlüsselwort behandelt wird und nicht als Variablenzugriff; es fungiert daher immer als Fallback-Fall, selbst wenn Ihre Eingabedaten ein Feld namens `other` enthalten.
 
 <Admonition type="danger">
   `other` ist gemäß der `icu4j`-Implementierung erforderlich. Wenn `select` ohne
@@ -335,7 +335,7 @@ in `IntlProvider` festlegen, sodass Sie sie nicht für jede Nachricht übergeben
 
 ## Anführungszeichen / Escaping
 
-Das ASCII-Apostroph `'` (U+0027) kann verwendet werden, um Syntaxzeichen im Textteil einer Nachricht zu escapen, was dem [Verhalten von ICUs Quoting/Escaping](https://unicode-org.github.io/icu/userguide/format_parse/messages/#quotingescaping) entspricht.
+Der ASCII-Apostroph `'` (U+0027) kann verwendet werden, um Syntaxzeichen im Textteil einer Nachricht zu escapen, was dem [Verhalten von ICUs Quoting/Escaping](https://unicode-org.github.io/icu/userguide/format_parse/messages/#quotingescaping) entspricht.
 
 <IcuEditor defaultMessage="This is not an interpolation: '{word}" />
 
@@ -345,8 +345,8 @@ Das ASCII-Apostroph `'` (U+0027) kann verwendet werden, um Syntaxzeichen im Text
 
 <IcuEditor defaultMessage="'<notATag>hello</notATag>'" />
 
-Zwei aufeinanderfolgende ASCII-Apostrophe stehen für ein einzelnes ASCII-Apostroph, ähnlich wie `%%` in `printf` für ein einzelnes `%` steht.
-Wir empfehlen jedoch, für menschenlesbare Zeichenketten das typografische Apostroph `’` (U+2019) zu verwenden und das ASCII-Apostroph `'`
+Zwei aufeinanderfolgende ASCII-Apostrophe stehen für einen einzelnen ASCII-Apostroph, ähnlich wie `%%` in `printf` für ein einzelnes `%` steht.
+Wir empfehlen jedoch, für menschenlesbare Zeichenketten den typografischen Apostroph `’` (U+2019) zu verwenden und den ASCII-Apostroph `'`
 (U+0027) nur in der ICU-Nachrichtensyntax einzusetzen.
 
 <IcuEditor defaultMessage="This '{isn''t}' obvious." />

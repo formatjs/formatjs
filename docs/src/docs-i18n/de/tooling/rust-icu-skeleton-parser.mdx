@@ -304,7 +304,7 @@ let time_with_seconds = parse_date_time_skeleton("hmss").unwrap();
 
 ## Integration mit dem Nachrichtenparser
 
-Der ICU MessageFormat-Parser verwendet intern den Skelettparser:
+Der ICU-MessageFormat-Parser verwendet intern den Skelettparser:
 
 ```rust
 use formatjs_icu_messageformat_parser::{Parser, ParserOptions};
@@ -327,6 +327,6 @@ let ast = parser.parse().unwrap();
 
 ## Verwandte Pakete
 
-- [`formatjs_icu_messageformat_parser`](/docs/tooling/rust-icu-messageformat-parser) – ICU MessageFormat-Parser
+- [`formatjs_icu_messageformat_parser`](/docs/tooling/rust-icu-messageformat-parser) – ICU-MessageFormat-Parser
 - [`formatjs_cli`](/docs/tooling/cli#native-cli-rust) – Native Rust-CLI für unterstützte Workflows zur Extraktion, Kompilierung und Überprüfung
 - [`@formatjs/icu-skeleton-parser`](https://www.npmjs.com/package/@formatjs/icu-skeleton-parser) – JavaScript-Implementierung

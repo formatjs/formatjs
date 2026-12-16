@@ -45,7 +45,7 @@ Diagnosen manuell; unterstützte Muster finden Sie in der [Regeldokumentation](/
 ### Formatierer-Generics beschreiben nun Nachrichtenargumente
 
 Der erste generische Typparameter von `formatMessage` und `$t` beschreibt nun ICU-Argumente.
-Die Rich-Ausgabe wandert an die zweite Stelle und verwendet standardmäßig `React.ReactNode`:
+Der Typ für die Rich-Text-Ausgabe steht nun an zweiter Stelle und ist standardmäßig `React.ReactNode`:
 
 ```tsx
 // Before
@@ -57,7 +57,7 @@ intl.$t<{name: MessageValue}, React.ReactNode>(descriptor, values)
 
 Importieren Sie `MessageValue` aus `react-intl`. Lassen Sie bei typisierten Ergebnissen von `defineMessage` oder
 `defineMessages` die Generics am Aufrufort weg — der Deskriptor liefert sie mit.
-Gewöhnliche, nicht typisierte Deskriptoren bleiben nachgiebig.
+Für einfache, nicht typisierte Deskriptoren gelten weiterhin keine strikten Argumentprüfungen.
 
 ### Ergebnisse der Helper sind schreibgeschützt
 
@@ -76,7 +76,7 @@ dritten generischen Typparameter: `defineMessages<Key, Descriptor, Record<Key, D
 ### Typisiertes FormattedMessage prüft Werte
 
 `<FormattedMessage {...items} values={{count: 2}} />` prüft dieselben Argumenttypen
-wie `$t`. Erforderliche Argumente verlangen `values`; Rich-Tags verlangen Callbacks.
+wie `$t`. Erforderliche Argumente verlangen `values`; Rich-Text-Tags verlangen Callbacks.
 Vermeiden Sie es, typisierte Deskriptoren auf `MessageDescriptor` zu erweitern, da diese Prüfungen sonst verloren gehen.
 
 Für Aufrufe nur mit ID können Sie optional

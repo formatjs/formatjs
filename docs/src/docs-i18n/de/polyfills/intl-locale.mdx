@@ -169,7 +169,7 @@ erkennbar. Der alleinige Import des `Locale`-Ponyfills lässt native globale API
 
 ## Tests
 
-Das Bazel-Target `:test262` führt die Upstream-Suite gegen eine geprüfte Fehler-Baseline aus. Eine grüne Baseline-Prüfung bedeutet nicht, dass jeder Test bestanden wurde. Siehe den [Konformitätsbericht](https://github.com/formatjs/formatjs/blob/main/knowledge-base/014-test262-conformance.md); führen Sie `bazel test //packages/intl-locale:test262-strict` aus, um null Fehlschläge zu erzwingen.
+Das Bazel-Target `:test262` führt die Upstream-Suite gegen eine geprüfte Fehler-Baseline aus. Eine grüne Baseline-Prüfung bedeutet nicht, dass jeder Test bestanden wurde. Siehe den [Konformitätsbericht](https://github.com/formatjs/formatjs/blob/main/knowledge-base/014-test262-conformance.md); führen Sie `bazel test //packages/intl-locale:test262-strict` aus, um zu prüfen, ob alle Tests bestehen.
 
 Die Abdeckung von Locale Info umfasst Sortierreihenfolgen, Formatierer-Standardwerte,
 Metadaten zur Schriftrichtung sowie Aliase für Unicode-Erweiterungen. Die isolierte Suite testet die
@@ -196,9 +196,9 @@ wenn keine Region explizit angegeben ist, sowie erkannte `fw`-Überschreibungen 
 
 Locale-Getter und -Methoden erfordern eine echte, initialisierte Locale-Instanz.
 Objekte, die von `Locale.prototype` erben, sowie Proxys um Locale-Instanzen
-werfen einen `TypeError`. Fehlgeschlagene Aufrufe versehen den Receiver nicht mit einem Locale-Brand.
+werfen einen `TypeError`. Fehlgeschlagene Aufrufe kennzeichnen den Empfänger nicht als Locale-Instanz.
 
-Objekt-Gebietsschema-Tags verwenden die standardmäßige Zeichenketten-Konvertierung, einschließlich `Symbol.toPrimitive`
+Als Objekte übergebene Gebietsschema-Tags werden standardmäßig in Zeichenketten konvertiert, einschließlich `Symbol.toPrimitive`
 mit dem String-Hinweis und dem gewöhnlichen `valueOf`-Fallback. Aufrufbare Objekte werden
 akzeptiert; primitive Werte außer Zeichenketten werden abgelehnt.
 
@@ -274,22 +274,22 @@ Territoriumsaliase verwenden den Likely-Language-Fallback: `hye-Latn-SU` wird zu
 
 Gemessen am 2026-10-31 auf Apple M4 Max, macOS arm64, Node 24.14.0 / ICU 78.2; Stand `56d15e997`. Median aus sieben aufgewärmten Durchläufen.
 
-| Operation                   | TS ops/s | TS full helpers ops/s | Native JS ops/s |
-| --------------------------- | -------: | --------------------: | --------------: |
-| construct + resolvedOptions |  153,508 |               212,989 |         495,987 |
-| maximize                    |  129,910 |               167,115 |         926,798 |
+| Operation                      | TS (Op./s) | TS mit allen Hilfsfunktionen (Op./s) | Natives JS (Op./s) |
+| ------------------------------ | ---------: | -----------------------------------: | -----------------: |
+| Konstruktion + resolvedOptions |    153,508 |                              212,989 |            495,987 |
+| maximize                       |    129,910 |                              167,115 |            926,798 |
 
-TS nutzt Host-Intl-Helper; TS full helpers installiert alle FormatJS-Intl-APIs.
-Modulladen und Datenregistrierung sind ausgeschlossen. Konstruktionszeilen enthalten
+TS verwendet die Intl-Hilfsfunktionen des Hosts. Bei TS mit allen Hilfsfunktionen sind alle FormatJS-Intl-APIs installiert.
+Modulladen und Datenregistrierung sind ausgeschlossen. Die Messungen zur Objekterstellung umfassen
 `resolvedOptions()`. Dies sind Desktop-Mikrobenchmarks; native Gebietsschemadaten können
 abweichen. † markiert verrauschte Zeilen (Durchlauf max/min > 1,5). Siehe [Workloads, Befehle und Rohdaten](https://github.com/formatjs/formatjs/tree/main/benchmarks/polyfills).
 
 ### Rust-Kern
 
-| Rust-Kern-Operation         | µs/Aufruf | Rust core ops/s |
-| --------------------------- | --------: | --------------: |
-| construct + resolvedOptions |     0.168 |       5,948,875 |
-| maximize                    |     0.218 |       4,578,961 |
+| Rust-Kern-Operation            | µs/Aufruf | Rust-Kern (Op./s) |
+| ------------------------------ | --------: | ----------------: |
+| Konstruktion + resolvedOptions |     0.168 |         5,948,875 |
+| maximize                       |     0.218 |         4,578,961 |
 
 Dieselbe Maschine und derselbe Quellcode-Stand, optimierter Rust-Build, sieben aufgewärmte Durchläufe.
 Zeitmessungen des Rust-Kerns schließen Hermes/JSI- und JS-Grenzaufwand aus; Eingaben sind vorbereitete

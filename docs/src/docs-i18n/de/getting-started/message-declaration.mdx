@@ -1,4 +1,4 @@
-Obwohl Sie Ihre Nachrichten auch nur mit `id`s deklarieren können, empfehlen wir dringend, `defaultMessage`s aus folgenden Gründen direkt an ihrer Verwendungsstelle zu deklarieren:
+Obwohl Sie Ihre Nachrichten auch nur mit `id`-Werten deklarieren können, empfehlen wir dringend, `defaultMessage`-Werte aus folgenden Gründen direkt an ihrer Verwendungsstelle zu deklarieren:
 
 1. Nachrichten, die direkt bei ihrer Verwendung stehen, verwalten sich selbst: Wenn ihre Verwendung geändert oder entfernt wird, geschieht dies automatisch auch mit den Nachrichten.
 2. Nachrichten sind stark kontextabhängig. Wir haben viele Fälle gesehen, in denen Entwickler beim Schreiben ihrer Nachrichten eine bestimmte Grammatik voraussetzen. Schaltflächen/Call-to-Actions und Beschriftungen werden zudem unterschiedlich übersetzt.
@@ -7,7 +7,7 @@ Obwohl Sie Ihre Nachrichten auch nur mit `id`s deklarieren können, empfehlen wi
 
 Hinweise zu vollständigen Nachrichten, gebietsschemaabhängiger Formatierung, Markennamen und Terminologie finden Sie unter [Best Practices](/docs/guides/best-practices).
 
-Auf hoher Ebene verwenden FormatJS-Nachrichten die [ICU-Syntax](/docs/core-concepts/icu-syntax) mit einigen Erweiterungen, die auch in anderen Nachrichtenformaten wie [Fluent](https://github.com/projectfluent/fluent.js/) üblich sind. Dieser Abschnitt konzentriert sich auf die tatsächlich unterstützten Aufrufarten der `formatjs`-APIs, damit Nachrichten extrahiert werden können.
+Grundsätzlich verwenden FormatJS-Nachrichten die [ICU-Syntax](/docs/core-concepts/icu-syntax) mit einigen Erweiterungen, die auch in anderen Nachrichtenformaten wie [Fluent](https://github.com/projectfluent/fluent.js/) üblich sind. Dieser Abschnitt konzentriert sich auf die tatsächlich unterstützten Aufrufarten der `formatjs`-APIs, damit Nachrichten extrahiert werden können.
 
 ## Imperative API `intl.formatMessage` verwenden
 

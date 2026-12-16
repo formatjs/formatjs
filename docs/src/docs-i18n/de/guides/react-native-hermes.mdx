@@ -57,7 +57,7 @@ unter iOS/macOS, `persist.sys.timezone` unter Android) und installiert
 
 Benutzerdefinierte Teilmengen an Gebietsschemata, `FORMATJS_HERMES_SDK`-Überschreibungen und direkte CMake-Integration sind im [Hermes-Intl-Leitfaden](/docs/guides/hermes-intl) beschrieben. Das
 [React-Native-Beispiel](https://github.com/formatjs/hermes-intl) zeigt die native Integration
-für Android und iOS sowie Tests auf der gerenderten Ausgabe.
+für Android und iOS sowie Tests der gerenderten Ausgabe.
 
 Die folgenden Abschnitte behandeln TypeScript-Polyfills als Fallback, wenn Sie keinen
 nativen Code hinzufügen oder Ihre App nicht neu bauen können.
@@ -71,7 +71,7 @@ Hermes bietet integrierte Unterstützung für einige Intl-APIs, jedoch nicht fü
 | `Intl.NumberFormat`        | Teilweise (einfach)  | `@formatjs/intl-numberformat`                             |
 | `Intl.DateTimeFormat`      | Teilweise (einfach)  | `@formatjs/intl-datetimeformat`                           |
 | `Intl.PluralRules`         | Nein                 | `@formatjs/intl-pluralrules`                              |
-| `Intl.Locale`              | Ja                   | `@formatjs/intl-locale` (für älteres Hermes)              |
+| `Intl.Locale`              | Nein                 | `@formatjs/intl-locale`                                   |
 | `Intl.RelativeTimeFormat`  | Nein                 | `@formatjs/intl-relativetimeformat`                       |
 | `Intl.ListFormat`          | Nein                 | `@formatjs/intl-listformat`                               |
 | `Intl.DisplayNames`        | Nein                 | `@formatjs/intl-displaynames`                             |
@@ -203,7 +203,7 @@ import '@formatjs/intl-datetimeformat/add-golden-tz'
 
 ## Performance des Gebietsschema-Abgleichs
 
-In React Native registrieren einige Polyfills automatisch alle unterstützten Gebietsschemata. Wenn `@formatjs/intl-localematcher` einen Gebietsschema-Abgleich gegen über 700 verfügbare Gebietsschemata durchführt, war der naive Algorithmus extrem langsam (~610 ms unter Hermes).
+In React Native registrieren einige Polyfills automatisch alle unterstützten Gebietsschemata. Beim Abgleich mit über 700 verfügbaren Gebietsschemata war der naive Algorithmus von `@formatjs/intl-localematcher` extrem langsam (~610 ms unter Hermes).
 
 `@formatjs/intl-localematcher` enthält eine dreistufige Optimierung, die dies auf ~1,4 ms verkürzt hat (439-mal schneller):
 
@@ -215,7 +215,7 @@ Diese Optimierung greift automatisch — es ist keine Konfiguration erforderlich
 
 ## Metro-Bundler-Konfiguration
 
-React Native verwendet Metro. Wenn Sie Nachrichten vorab in AST kompilieren und den Parser per Alias entfernen möchten (siehe [Performance-Optimierung](/docs/guides/performance)), konfigurieren Sie den Resolver von Metro:
+React Native verwendet Metro. Wenn Sie Nachrichten in einen AST vorkompilieren und den Parser per Alias entfernen möchten (siehe [Performance-Optimierung](/docs/guides/performance)), konfigurieren Sie den Resolver von Metro:
 
 **metro.config.js**
 

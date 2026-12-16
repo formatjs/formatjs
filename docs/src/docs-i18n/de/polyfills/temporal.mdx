@@ -54,15 +54,16 @@ wiederkehrende Regeln über das Jahr 2100 hinaus. Aktualisieren Sie das Paket, w
 
 Chinesische und Dangi-Kalender verwenden kompakte ICU4X-Daten für 1900–2102 und eine arithmetische
 Näherung außerhalb dieses Bereichs. Der Standard-Einstiegspunkt nutzt Host-Umm-al-Qura-Daten
-für AH 1300–1600, mit ziviler Arithmetik außerhalb dieses Bereichs.
+für AH 1300–1600. Außerhalb dieses Bereichs gelten die Rechenregeln des bürgerlichen islamischen Kalenders.
 
 `Temporal.Now` verwendet die Systemzeitzone. Ohne DateTimeFormat verwendet es
-den aktuellen Offset aus `Date`. Eine fehlgeschlagene Suche oder ein unbrauchbarer Bezeichner fällt
-auf UTC zurück. Wenn eine konfigurierte Uhr eine Ausnahme wirft, nutzt Now die Systemuhr der Laufzeitumgebung.
+den aktuellen Offset aus `Date`. Schlägt die Suche fehl oder ist der Bezeichner unbrauchbar,
+wird UTC verwendet. Wenn eine konfigurierte Uhr eine Ausnahme wirft, nutzt Now die Systemuhr der Laufzeitumgebung.
 Explizite ungültige Zonenargumente werfen weiterhin einen Fehler.
 
-Dauer-Summen mit Kalendereinheiten validieren beide Interpolationsendpunkte. Nahe an
-Datumsgrenzen kann ein exaktes Ergebnis oder eine zonierte Summe von null dennoch einen `RangeError` auslösen.
+Bei der Berechnung einer Gesamtdauer in Kalendereinheiten werden beide Endpunkte der Interpolation geprüft.
+Nahe den Datumsgrenzen kann selbst ein exaktes Ergebnis oder eine unter Berücksichtigung der Zeitzone
+berechnete Gesamtdauer von null einen `RangeError` auslösen.
 
 ## Gebietsschema-Formatierung
 
@@ -96,4 +97,4 @@ Test262 deckt das JavaScript-Verhalten unter Node.js und Hermes ab. Unabhängige
 decken Kalenderarithmetik, Offsets, Übergänge, Rundung und
 Formatierung ab. Kalender-Fixtures verifizieren bestimmte Gültigkeitsbereiche.
 Der [Implementierungsleitfaden](https://github.com/formatjs/formatjs/blob/main/knowledge-base/015-temporal.md)
-verlinkt auf Testprofile, dokumentierte Datenversion-Ausschlüsse und Provider-Einschränkungen.
+verlinkt auf Testprofile, dokumentierte Ausschlüsse bestimmter Datenversionen und Provider-Einschränkungen.

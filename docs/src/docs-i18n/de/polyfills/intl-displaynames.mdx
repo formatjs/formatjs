@@ -8,7 +8,7 @@ Ein Polyfill für [`Intl.DisplayNames`](https://tc39.es/proposal-intl-displaynam
 Sprachnamen umfassen Schrift-, Regions- und Varianten-Subtags. Beispielsweise
 ergibt `de-1901` auf Englisch „German (Traditional German orthography)“. Die Namen folgen der
 CLDR-Dialekt- und Standardsuche mit gebietsschemaspezifischer Zusammensetzung. Mit
-`fallback: 'none'` geben fehlende Namen `undefined` zurück.
+`fallback: 'none'` wird bei fehlenden Namen `undefined` zurückgegeben.
 
 Benutzerdefinierte Gebietsschemadaten können `patterns.separator` bereitstellen, um Zusätze zu verbinden. Ältere
 Gebietsschemadaten verwenden standardmäßig `{0}, {1}`. Die genauen Namen können je nach Version der Gebietsschemadaten variieren.
@@ -225,7 +225,7 @@ Kalendercodes verwenden durch Bindestriche getrennte Unicode-Typbezeichner; Form
 werfen einen `RangeError`. Wenn `fallback: 'code'` greift, gibt `of` den kanonischen
 Code zurück, etwa `ZZZ` für eine unbekannte Währung, die als `zzz` übergeben wurde.
 Fehlende Währungsnamen nutzen den konfigurierten Fallback. Das Feld `dayPeriod`
-gibt die Bezeichnung des Gebietsschemas zurück, beispielsweise `AM/PM` im Englischen.
+gibt die für das Gebietsschema übliche Bezeichnung zurück, beispielsweise `AM/PM` im Englischen.
 
 Das Laden von `und`-Gebietsschemadaten bewahrt vorhandene englische Daten. Root-Muster bleiben
 unabhängig von der Registrierungsreihenfolge von sprachspezifischen Mustern getrennt.
@@ -236,7 +236,7 @@ fünf bis acht ASCII-Buchstaben mit optionalen Schrift-, Regions- und Varianten-
 Kalender-Anzeigenamen verwenden Codes wie `gregory` und `ethioaa`. Der CLDR-Alias
 `ethiopic-amete-alem` wird ebenfalls zum lokalisierten Kalendernamen aufgelöst.
 
-Gebietsschemadaten registrieren CLDR-Default-Content-Varianten, wie `en-US` für Englisch.
+Gebietsschemadaten registrieren CLDR-Default-Content-Varianten wie `en-US` für Englisch.
 Das Laden regionaler Daten bewahrt explizit geladene Sprachdaten.
 
 ## Rust unter Hermes
@@ -252,22 +252,22 @@ Build-Zeit-Flag für Gebietsschemata, um eine benutzerdefinierte Auswahl festzul
 
 Gemessen am 2026-10-31 auf Apple M4 Max, macOS arm64, Node 24.14.0 / ICU 78.2; Stand `56d15e997`. Median aus sieben aufgewärmten Durchläufen.
 
-| Operation                   |  TS ops/s | TS full helpers ops/s | Native JS ops/s |
-| --------------------------- | --------: | --------------------: | --------------: |
-| of language                 | 2,313,876 |               132,623 |         924,125 |
-| construct + resolvedOptions |  434,929† |               434,551 |        342,502† |
+| Operation                      | TS (Op./s) | TS mit allen Hilfsfunktionen (Op./s) | Natives JS (Op./s) |
+| ------------------------------ | ---------: | -----------------------------------: | -----------------: |
+| of (Sprache)                   |  2,313,876 |                              132,623 |            924,125 |
+| Konstruktion + resolvedOptions |   434,929† |                              434,551 |           342,502† |
 
-TS nutzt Host-Intl-Helper; TS full helpers installiert alle FormatJS-Intl-APIs.
-Modulladen und Datenregistrierung sind ausgeschlossen. Konstruktionszeilen enthalten
+TS verwendet die Intl-Hilfsfunktionen des Hosts. Bei TS mit allen Hilfsfunktionen sind alle FormatJS-Intl-APIs installiert.
+Modulladen und Datenregistrierung sind ausgeschlossen. Die Messungen zur Objekterstellung umfassen
 `resolvedOptions()`. Dies sind Desktop-Mikrobenchmarks; native Gebietsschemadaten können
 abweichen. † markiert verrauschte Zeilen (Durchlauf max/min > 1,5). Siehe [Workloads, Befehle und Rohdaten](https://github.com/formatjs/formatjs/tree/main/benchmarks/polyfills).
 
 ### Rust-Kern
 
-| Rust-Kern-Operation         | µs/Aufruf | Rust core ops/s |
-| --------------------------- | --------: | --------------: |
-| of language                 |    0.194† |      5,154,025† |
-| construct + resolvedOptions |     0.039 |      25,669,577 |
+| Rust-Kern-Operation            | µs/Aufruf | Rust-Kern (Op./s) |
+| ------------------------------ | --------: | ----------------: |
+| of (Sprache)                   |    0.194† |        5,154,025† |
+| Konstruktion + resolvedOptions |     0.039 |        25,669,577 |
 
 Dieselbe Maschine und derselbe Quellcode-Stand, optimierter Rust-Build, sieben aufgewärmte Durchläufe.
 Zeitmessungen des Rust-Kerns schließen Hermes/JSI- und JS-Grenzaufwand aus; Eingaben sind vorbereitete

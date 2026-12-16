@@ -10,7 +10,7 @@ Obwohl unsere [Komponenten](/docs/react-intl/components) eine nahtlose Integrati
 
 ## Das `intl`-Objekt
 
-Das Herzstück von `react-intl` ist das `intl`-Objekt (vom Typ [`IntlShape`](#intlshape)), die Instanz, die einen Cache aller `Intl.*`-APIs, Konfigurationen, kompilierten Nachrichten und Ähnlichem speichert. Der Lebenszyklus des `intl`-Objekts ist typischerweise an das `locale` und die darin enthaltene Liste der `messages` gebunden; beim Wechsel von `locale` sollte dieses Objekt daher neu erstellt werden.
+Das Herzstück von `react-intl` ist das `intl`-Objekt (vom Typ [`IntlShape`](#intlshape)), die Instanz, die einen Cache aller `Intl.*`-APIs, Konfigurationen, kompilierten Nachrichten und Ähnlichem speichert. Der Lebenszyklus des `intl`-Objekts ist typischerweise an den Wert von `locale` und die darin enthaltene Liste der `messages` gebunden; beim Wechsel von `locale` sollte dieses Objekt daher neu erstellt werden.
 
 <Admonition type="tip">
   Das `intl`-Objekt sollte aus Performance-Gründen so oft wie möglich
@@ -160,7 +160,7 @@ Das aktuelle Gebietsschema des Nutzers, in dem die App gerendert werden soll. `d
 
 ### defaultLocale and defaultFormats
 
-Standard-Gebietsschema und Standardformate für den Fall, dass eine Nachricht nicht übersetzt ist (in `messages` fehlt). `defaultLocale` sollte das Gebietsschema sein, in dem die `defaultMessage`s deklariert sind, damit ein Satz in einem einheitlichen Gebietsschema stimmig bleibt. Ohne `defaultLocale` oder bei falscher Einstellung kann es vorkommen, dass ein Satz auf Englisch erscheint, ein eingebettetes Datum oder eine Uhrzeit jedoch auf Spanisch formatiert wird.
+Standard-Gebietsschema und Standardformate für den Fall, dass eine Nachricht nicht übersetzt ist (in `messages` fehlt). `defaultLocale` sollte das Gebietsschema sein, in dem die `defaultMessage`-Werte deklariert sind, damit ein Satz in einem einheitlichen Gebietsschema stimmig bleibt. Ohne `defaultLocale` oder bei falscher Einstellung kann es vorkommen, dass ein Satz auf Englisch erscheint, ein eingebettetes Datum oder eine Uhrzeit jedoch auf Spanisch formatiert wird.
 
 ### textComponent
 
@@ -172,7 +172,7 @@ Ermöglicht dem Nutzer die Angabe eines eigenen Fehler-Handlers. Standardmäßig
 
 ### wrapRichTextChunksInFragment
 
-Beim Formatieren von Rich-Text-Nachrichten hat die erzeugte Ausgabe den Typ `Array<string | React.ReactElement>`, was eine Key-Warnung auslöst. Diese Option umschließt die Ausgabe mit einem einzelnen `React.Fragment`, um das zu unterdrücken.
+Beim Formatieren von Rich-Text-Nachrichten hat die erzeugte Ausgabe den Typ `Array<string | React.ReactElement>`, was einen Fehler wegen fehlender Schlüssel auslöst. Diese Option umschließt die Ausgabe mit einem einzelnen `React.Fragment`, um das zu unterdrücken.
 
 ### defaultRichTextElements
 
@@ -192,9 +192,9 @@ Komponenten `FormattedDate`, `FormattedTime`, Parts- und Bereichskomponenten.
 Das `Intl.DateTimeFormat` der Laufzeitumgebung muss Temporal unterstützen, oder verwenden Sie das
 [DateTimeFormat-Polyfill](/docs/polyfills/intl-datetimeformat#temporal-eingaben).
 React Intl reicht Temporal-Objekte direkt durch, ohne sie in `Date` umzuwandeln.
-Plain-Werte behalten ihre lokalen Wanduhr-Felder; Instants verwenden die Zeitzone des Formatierers.
+Bei Plain-Werten bleiben die lokalen Datums- und Uhrzeitfelder unverändert; Instants verwenden die Zeitzone des Formatierers.
 
-Optionen müssen mit dem Temporal-Typ überlappen. `formatTime` verwendet standardmäßig Stunde und Minute;
+Mindestens eines der angeforderten Felder muss im Temporal-Typ vorhanden sein. `formatTime` verwendet standardmäßig Stunde und Minute;
 verwenden Sie daher `PlainTime`, `PlainDateTime` oder `Instant` mit diesen Standardwerten.
 `PlainYearMonth` und `PlainMonthDay` erfordern eine exakt passende Option `calendar`,
 einschließlich `iso8601`. Bereichsendpunkte müssen denselben Temporal-Typ haben.
@@ -509,7 +509,7 @@ type MessageDescriptor = {
 
 ### Fallbacks bei der Nachrichtenformatierung
 
-Die APIs zur Nachrichtenformatierung bieten umfangreiche Fallbacks für häufige Fehlerfälle beim Formatieren; zumindest sollte immer eine nicht-leere Zeichenkette zurückgegeben werden. Der Fallback-Algorithmus bei der Nachrichtenformatierung lautet wie folgt:
+Die APIs zur Nachrichtenformatierung bieten umfangreiche Fallbacks für häufige Fehlerfälle beim Formatieren; zumindest sollte immer eine nicht leere Zeichenkette zurückgegeben werden. Der Fallback-Algorithmus bei der Nachrichtenformatierung lautet wie folgt:
 
 1. Nachschlagen und Formatieren der übersetzten Nachricht unter `id`, die an `<IntlProvider>` übergeben wurde.
 2. Fallback auf das Formatieren von `defaultMessage`.
@@ -540,7 +540,7 @@ intl.$t<{name: MessageValue; b: MessageTag}, React.ReactNode>(
 `MessageValue` steht für einen unformatierten Platzhalter; `MessageTag` steht für ein
 Tag-Callback. Verwenden Sie spezifische Typen wie `number | bigint` für numerische Argumente.
 
-Ohne Generics bleibt ein einfacher Deskriptor freizügig: TypeScript parst die ICU-Zeichenkette
+Bei einfachen Deskriptoren ohne Generics gelten keine strikten Argumentprüfungen: TypeScript parst die ICU-Zeichenkette
 nicht, um Argumente zu erzwingen oder den Typ jedes Platzhalters zu prüfen.
 Beispielsweise wird `intl.$t({defaultMessage: '{count, number}'})` weiterhin kompiliert,
 obwohl fehlende Werte zur Laufzeit einen Formatierungsfehler auslösen können.
@@ -674,7 +674,7 @@ intl.formatDuration({minutes: 3, seconds: 42}, {style: 'long'})
 Übergeben Sie ein Objekt mit Dauereinheiten anstelle eines Zeitstempels oder einer Gesamtzahl
 an Millisekunden. Diese API erfordert native Unterstützung für `Intl.DurationFormat` oder das
 [`@formatjs/intl-durationformat`-Polyfill](/docs/polyfills/intl-durationformat).
-Sie ist auch über `createIntl` verfügbar, einschließlich aus `react-intl/server`.
+Sie ist auch über `createIntl` verfügbar, selbst beim Import aus `react-intl/server`.
 Schlägt die Formatierung fehl, erhält `onError` den Fehler und das Ergebnis ist eine leere Zeichenkette.
 
 ## formatDurationToParts
@@ -691,7 +691,7 @@ intl.formatDurationToParts({minutes: 3, seconds: 42}, {style: 'long'})
 
 ## Registrierte Nachrichtenargumente
 
-Anwendungen können reine ID-Prüfungen aktivieren, indem sie
+Anwendungen können die Argumente bei Aufrufen nur mit ID prüfen lassen, indem sie
 `FormatjsIntl.MessageArguments` erweitern. Sowohl `formatMessage` als auch `$t` nutzen diese Zuordnung
 in `@formatjs/intl` und React Intl:
 

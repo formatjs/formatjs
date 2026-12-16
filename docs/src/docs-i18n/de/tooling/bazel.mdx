@@ -421,8 +421,8 @@ Die native Rust-CLI ist deutlich schneller als die Node.js-basierten Werkzeuge:
 - **CI/CD-freundlich** – schnelle Builds in der Continuous Integration
 
 Die native CLI parallelisiert dateibezogene Arbeit mit Rayon. Standardmäßig nutzt Rayon die
-Anzahl der verfügbaren logischen CPUs. Setzen Sie `RAYON_NUM_THREADS`, um die Worker-Threads zu begrenzen,
-wenn Sie unter eingeschränkten CI-Executorn ausführen.
+Anzahl der verfügbaren logischen CPUs. Setzen Sie `RAYON_NUM_THREADS`, um die Anzahl der Worker-Threads
+auf CI-Systemen mit begrenzten Ressourcen zu beschränken.
 
 Die von diesen Regeln verwendete Rust-CLI deckt die von der nativen Toolchain unterstützten
 FormatJS-Workflows ab. Reines Node.js-Verhalten aus `@formatjs/cli`, wie etwa die
@@ -555,14 +555,14 @@ Vollständig funktionsfähige Beispiele finden Sie im [rules_formatjs-Repository
 ### Aggregation funktioniert nicht
 
 1. Stellen Sie sicher, dass Sie den richtigen Aspekt verwenden: `@rules_formatjs//formatjs:aggregate.bzl%formatjs_aggregate_aspect`
-2. Prüfen Sie, dass alle deps `formatjs_extract`-Targets sind
+2. Prüfen Sie, ob alle Abhängigkeiten `formatjs_extract`-Targets sind
 3. Prüfen Sie, ob `jq` auf Ihrem System verfügbar ist
 4. Verwenden Sie das Flag `--output_groups=aggregated_messages`
 
 ### Langsame Builds
 
 1. Aktivieren Sie Remote-Caching in Ihrer `.bazelrc`
-2. Verwenden Sie `formatjs_aggregate` mit Aspekten statt manuellem Zusammenführen
+2. Verwenden Sie `formatjs_aggregate` mit Aspekten, statt die Nachrichten manuell zusammenzuführen
 3. Stellen Sie sicher, dass die Rust-Toolchain verwendet wird (Bazel-Logs prüfen)
 4. Erwägen Sie, große Quelldatei-Mengen auf mehrere Extract-Targets aufzuteilen
 

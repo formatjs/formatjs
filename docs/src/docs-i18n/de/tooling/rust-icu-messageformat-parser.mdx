@@ -9,7 +9,7 @@ Eine hochperformante Rust-Implementierung des ICU-MessageFormat-Parsers, die nat
 ## Funktionen
 
 - **🚀 Hohe Performance**: 2,3- bis 3,5-mal schneller als der JavaScript-Parser (optimierter Build)
-- **🌐 Vollständige ICU-MessageFormat-Unterstützung**: Vollständige Syntaxunterstützung einschließlich Pluralen, Auswahlen und Formatierung
+- **🌐 Vollständige ICU-MessageFormat-Unterstützung**: Vollständige Syntaxunterstützung einschließlich Plural- und Auswahlausdrücken sowie Formatierung
 - **🔒 Typsicher**: Stark typisierter AST mit umfassender Fehlerbehandlung
 - **🎯 Zero-Copy-Parsing**: Effizientes Parsen mit minimalen Allokationen, wo immer möglich
 - **🧪 Gut getestet**: Umfassende Testsuite zur Sicherstellung der Korrektheit
@@ -142,7 +142,7 @@ if let MessageFormatElement::Plural(plural) = &ast[1] {
 
 ### Parsen mit Skeletten
 
-Gebietsschemaabhängige `j`-Skelette berücksichtigen `u-hc`-Überschreibungen und sprach-/regionsspezifische Stundenpräferenzen, wie das 24-Stunden-Format in `fr-CA`.
+Gebietsschemaabhängige `j`-Skelette berücksichtigen `u-hc`-Überschreibungen und sprach-/regionsspezifische Präferenzen für den Stundenzyklus wie das 24-Stunden-Format in `fr-CA`.
 
 ```rust
 use formatjs_icu_messageformat_parser::{Parser, ParserOptions};

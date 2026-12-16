@@ -128,7 +128,7 @@ Verwenden Sie `{@html}`, um das von `formatMessage` zurückgegebene HTML zu rend
 ```
 
 <Admonition type="caution">
-  `{@html}` rendert unescapetes HTML. Stellen Sie sicher, dass interpolierte
+  `{@html}` rendert HTML ohne Escaping. Stellen Sie sicher, dass interpolierte
   Werte vertrauenswürdig oder bereinigt sind, um XSS-Schwachstellen zu
   vermeiden.
 </Admonition>
@@ -224,7 +224,7 @@ Die CLI extrahiert Nachrichten aus:
 ## Typisierte Nachrichten und Migration
 
 Version 2 erfordert TypeScript 5.4 oder neuer. Nachrichten-Helper teilen nun die
-`@formatjs/intl`-Verträge. Zurückgegebene Deskriptoren und Katalogeinträge sind schreibgeschützt (readonly);
+Argumentverträge mit `@formatjs/intl`. Zurückgegebene Deskriptoren und Katalogeinträge sind schreibgeschützt (readonly);
 erstellen Sie einen neuen Deskriptor, anstatt einen bestehenden zu verändern.
 
 ```ts
@@ -238,11 +238,11 @@ const message = defineMessage<{readonly count: number}>(
 ```
 
 `defineMessages<Contracts>(catalog, {typed: true})` ordnet jedem Katalogeintrag
-einen eigenen Werte-Vertrag zu. Die Helper geben zur Laufzeit die ursprünglichen Objekte zurück.
+einen eigenen Argumentvertrag zu. Die Helper geben zur Laufzeit die ursprünglichen Objekte zurück.
 Der generische Typparameter deklariert den Vertrag; er parst keine ICU-Literale.
 
-Bei `formatMessage` und `$t` ist der erste generische Typparameter der Werte-Vertrag und der
-zweite der Rich-Ausgabetyp. Verschieben Sie einen vorhandenen Ausgabe-Typparameter an die zweite
-Position. Ohne generische Typparameter behalten typisierte Deskriptoren ihre Prüfungen bei; gewöhnliche
-nicht registrierte Deskriptoren bleiben nachgiebig. Vue verwendet seinen konfigurierten VNode-Ausgabetyp;
+Bei `formatMessage` und `$t` ist der erste generische Typparameter der Argumentvertrag und der
+zweite der Ausgabetyp für Rich Text. Verschieben Sie einen vorhandenen Ausgabe-Typparameter an die zweite
+Position. Ohne generische Typparameter behalten typisierte Deskriptoren ihre Prüfungen bei; für einfache,
+nicht registrierte Deskriptoren gelten weiterhin keine strikten Argumentprüfungen. Vue verwendet seinen konfigurierten VNode-Ausgabetyp;
 Svelte verwendet Zeichenketten.

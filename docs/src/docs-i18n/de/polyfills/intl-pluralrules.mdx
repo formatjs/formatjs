@@ -90,8 +90,8 @@ new Intl.PluralRules('en', {trailingZeroDisplay: 'stripToMinimum'}).select(
 ) // "one"
 ```
 
-`stripToMinimum` entfernt nachgestellte Nullen aus der Quelle über die konfigurierten minimalen
-Nachkomma-/signifikanten Stellen hinaus. Maximale Stellenanzahlen begrenzen weiterhin die Genauigkeit. `stripIfInteger`
+`stripToMinimum` entfernt nachgestellte Nullen der Eingabe, die über die festgelegte Mindestanzahl
+an Nachkommastellen bzw. signifikanten Stellen hinausgehen. Die Höchstwerte begrenzen weiterhin die Genauigkeit. `stripIfInteger`
 entfernt den Nachkommateil, wenn der gerundete Wert eine ganze Zahl ist. Beide Modi werden
 von `resolvedOptions()` zurückgegeben. Da es sich um einen Stage-3-Vorschlag handelt, erfordert `shouldPolyfill(locale)`
 ihn standardmäßig nicht; übergeben Sie `shouldPolyfill(locale, {stage3: true})`, um
@@ -164,7 +164,7 @@ import '@formatjs/intl-pluralrules/locale-data/en.js'
 
 ### Dynamischer Import + Fähigkeitserkennung
 
-`shouldPolyfill()` fällt zurück, wenn die Gebietsschema-Abfrage des Hosts fehlt oder einen Fehler wirft.
+`shouldPolyfill()` nutzt den Fallback, wenn die Gebietsschema-Abfrage des Hosts fehlt oder einen Fehler wirft.
 
 ```tsx
 async function polyfill(locale: string) {
@@ -183,7 +183,7 @@ async function polyfill(locale: string) {
 
 `notation` akzeptiert `standard`, `scientific`, `engineering` und `compact`.
 `compactDisplay` wird für jede Notation validiert und nur für `compact` gemeldet.
-Die Kompaktnotation verwendet die gemeinsamen Standardwerte für kompakte Ziffern. `resolvedOptions()`
+Die Kompaktnotation verwendet die gemeinsamen Standardwerte für die Stellenanzahl. `resolvedOptions()`
 gibt ein gewöhnliches Objekt zurück, meldet Notations- und Rundungseinstellungen und listet
 Pluralkategorien in der Reihenfolge `zero`, `one`, `two`, `few`, `many`, `other` auf.
 `selectRange()` akzeptiert unendliche Endpunkte; NaN wirft weiterhin einen `RangeError`.
@@ -191,7 +191,7 @@ Pluralkategorien in der Reihenfolge `zero`, `one`, `two`, `few`, `many`, `other`
 Die kompakte Pluralauswahl verwendet generierte CLDR-Exponententabellen für Gebietsschemata, deren
 Regeln `c`/`e` nutzen. Sie erfordert nicht, dass NumberFormat-Gebietsschemadaten installiert sind.
 
-Gebietsschemadaten registrieren CLDR-Default-Content-Varianten, wie `en-US` für Englisch.
+Gebietsschemadaten registrieren CLDR-Default-Content-Varianten wie `en-US` für Englisch.
 Das Laden regionaler Daten bewahrt explizit geladene Sprachdaten.
 
 ## Rust unter Hermes
@@ -209,24 +209,24 @@ Einzelne Nutzer können weiterhin `:pluralrules` verknüpfen und nach der Kanoni
 
 Gemessen am 2026-10-31 auf Apple M4 Max, macOS arm64, Node 24.14.0 / ICU 78.2; Stand `56d15e997`. Median aus sieben aufgewärmten Durchläufen.
 
-| Operation                   | TS ops/s | TS full helpers ops/s | Native JS ops/s |
-| --------------------------- | -------: | --------------------: | --------------: |
-| select cardinal             |  932,544 |               919,918 |       4,552,086 |
-| select ordinal              |  861,028 |               875,162 |       2,645,170 |
-| construct + resolvedOptions |  685,222 |               621,338 |         316,752 |
+| Operation                      | TS (Op./s) | TS mit allen Hilfsfunktionen (Op./s) | Natives JS (Op./s) |
+| ------------------------------ | ---------: | -----------------------------------: | -----------------: |
+| select (Kardinalzahl)          |    932,544 |                              919,918 |          4,552,086 |
+| select (Ordinalzahl)           |    861,028 |                              875,162 |          2,645,170 |
+| Konstruktion + resolvedOptions |    685,222 |                              621,338 |            316,752 |
 
-TS nutzt Host-Intl-Helper; TS full helpers installiert alle FormatJS-Intl-APIs.
-Modulladen und Datenregistrierung sind ausgeschlossen. Konstruktionszeilen enthalten
+TS verwendet die Intl-Hilfsfunktionen des Hosts. Bei TS mit allen Hilfsfunktionen sind alle FormatJS-Intl-APIs installiert.
+Modulladen und Datenregistrierung sind ausgeschlossen. Die Messungen zur Objekterstellung umfassen
 `resolvedOptions()`. Dies sind Desktop-Mikrobenchmarks; native Gebietsschemadaten können
 abweichen. † markiert verrauschte Zeilen (Durchlauf max/min > 1,5). Siehe [Workloads, Befehle und Rohdaten](https://github.com/formatjs/formatjs/tree/main/benchmarks/polyfills).
 
 ### Rust-Kern
 
-| Rust-Kern-Operation         | µs/Aufruf | Rust core ops/s |
-| --------------------------- | --------: | --------------: |
-| select cardinal             |     0.059 |      16,854,579 |
-| select ordinal              |     0.065 |      15,323,842 |
-| construct + resolvedOptions |     0.073 |      13,781,888 |
+| Rust-Kern-Operation            | µs/Aufruf | Rust-Kern (Op./s) |
+| ------------------------------ | --------: | ----------------: |
+| select (Kardinalzahl)          |     0.059 |        16,854,579 |
+| select (Ordinalzahl)           |     0.065 |        15,323,842 |
+| Konstruktion + resolvedOptions |     0.073 |        13,781,888 |
 
 Dieselbe Maschine und derselbe Quellcode-Stand, optimierter Rust-Build, sieben aufgewärmte Durchläufe.
 Zeitmessungen des Rust-Kerns schließen Hermes/JSI- und JS-Grenzaufwand aus; Eingaben sind vorbereitete

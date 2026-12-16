@@ -1,4 +1,4 @@
-React Intl bietet eine Reihe von React-Komponenten, mit denen Sie deklarativ einen i18n-Kontext einrichten sowie Daten, Zahlen und Zeichenketten für die Darstellung in einer Web-Oberfläche formatieren können. Die Komponenten rendern React-Elemente auf Basis der imperativen [API](api) von React Intl.
+React Intl bietet eine Reihe von React-Komponenten, mit denen Sie deklarativ einen i18n-Kontext einrichten sowie Datumsangaben, Zahlen und Zeichenketten für die Darstellung in einer Web-Oberfläche formatieren können. Die Komponenten rendern React-Elemente auf Basis der imperativen [API](api) von React Intl.
 
 ## Warum Komponenten?
 
@@ -40,7 +40,7 @@ Das aktuelle Gebietsschema des Nutzers, in dem die App gerendert werden soll. `d
 
 ### defaultLocale and defaultFormats
 
-Standard-Gebietsschema und Standardformate für den Fall, dass eine Nachricht nicht übersetzt ist (in `messages` fehlt). `defaultLocale` sollte das Gebietsschema sein, in dem die `defaultMessage`s deklariert sind, damit ein Satz in einem einheitlichen Gebietsschema stimmig bleibt. Ohne `defaultLocale` oder bei falscher Einstellung kann es vorkommen, dass ein Satz auf Englisch erscheint, ein eingebettetes Datum oder eine Uhrzeit jedoch auf Spanisch formatiert wird.
+Standard-Gebietsschema und Standardformate für den Fall, dass eine Nachricht nicht übersetzt ist (in `messages` fehlt). `defaultLocale` sollte das Gebietsschema sein, in dem die `defaultMessage`-Werte deklariert sind, damit ein Satz in einem einheitlichen Gebietsschema stimmig bleibt. Ohne `defaultLocale` oder bei falscher Einstellung kann es vorkommen, dass ein Satz auf Englisch erscheint, ein eingebettetes Datum oder eine Uhrzeit jedoch auf Spanisch formatiert wird.
 
 ### textComponent
 
@@ -56,7 +56,7 @@ Ermöglicht dem Nutzer die Angabe eines eigenen Warnungs-Handlers. Standardmäß
 
 ### wrapRichTextChunksInFragment
 
-Beim Formatieren von Rich-Text-Nachrichten hat die erzeugte Ausgabe den Typ `Array<string | React.ReactElement>`, was eine Key-Warnung auslöst. Diese Option umschließt die Ausgabe mit einem einzelnen `React.Fragment`, um das zu unterdrücken.
+Beim Formatieren von Rich-Text-Nachrichten hat die erzeugte Ausgabe den Typ `Array<string | React.ReactElement>`, was einen Fehler wegen fehlender Schlüssel auslöst. Diese Option umschließt die Ausgabe mit einem einzelnen `React.Fragment`, um das zu unterdrücken.
 
 ### defaultRichTextElements
 
@@ -341,9 +341,10 @@ Standardmäßig rendert `<FormattedRelativeTime>` die formatierte relative Zeit 
 
 <Admonition type="info" title="Maximales Intervall">
   Sie können das maximale Intervall, in dem die Komponente neu gerendert wird,
-  über `updateIntervalInSeconds` anpassen. Ein falsy-Wert deaktiviert die
-  automatische Aktualisierung. Die Aktualisierung ist intelligent und plant die
-  nächste Aktualisierung für den nächsten _interessanten Zeitpunkt_.
+  über `updateIntervalInSeconds` anpassen. Ein als falsch ausgewerteter Wert
+  deaktiviert die automatische Aktualisierung. Die Aktualisierung ist
+  intelligent und plant die nächste Aktualisierung für den nächsten
+  _interessanten Zeitpunkt_.
 </Admonition>
 
 Ein _interessanter Zeitpunkt_ ist definiert als der nächste ganzzahlige `value` für die jeweilige `unit`. Zum Beispiel:
@@ -352,14 +353,14 @@ Ein _interessanter Zeitpunkt_ ist definiert als der nächste ganzzahlige `value`
 <FormattedRelativeTime value={-59} updateIntervalInSeconds={1} />
 ```
 
-Dies rendert zunächst `59 seconds ago`, nach 1 Sekunde `1 minute ago` und rendert erst dann erneut, wenn eine volle Minute vergangen ist, mit `2 minutes ago`. Es wird nicht versucht, `1.2 minutes ago` zu rendern.
+Die Komponente rendert zunächst `59 seconds ago` und nach 1 Sekunde `1 minute ago`. Erst nach einer weiteren vollen Minute rendert sie `2 minutes ago`. Es wird nicht versucht, `1.2 minutes ago` zu rendern.
 
 <Admonition type="caution" title="Einschränkung">
   `updateIntervalInSeconds` kann nicht für eine `unit` aktiviert werden, die
   länger als `hour` ist (also nicht für `day`, `week`, `quarter`, `year`). Das
-  liegt vor allem daran, dass es nicht sinnvoll ist, ein Timeout in `day`s zu
-  planen, und die Anzahl der `ms` in einem Tag größer ist als das maximale
-  Timeout, das `setTimeout` akzeptiert.
+  liegt vor allem daran, dass es nicht sinnvoll ist, ein Timeout in Tagen
+  (`day`) zu planen, und die Anzahl der `ms` in einem Tag größer ist als das
+  maximale Timeout, das `setTimeout` akzeptiert.
 </Admonition>
 
 ## FormattedNumber
@@ -650,7 +651,7 @@ type MessageDescriptor = {
 
 ### Fallbacks bei der Nachrichtenformatierung
 
-Die APIs zur Nachrichtenformatierung bieten umfangreiche Fallbacks für häufige Fehlerfälle beim Formatieren; zumindest sollte immer eine nicht-leere Zeichenkette zurückgegeben werden. Der Fallback-Algorithmus bei der Nachrichtenformatierung lautet wie folgt:
+Die APIs zur Nachrichtenformatierung bieten umfangreiche Fallbacks für häufige Fehlerfälle beim Formatieren; zumindest sollte immer eine nicht leere Zeichenkette zurückgegeben werden. Der Fallback-Algorithmus bei der Nachrichtenformatierung lautet wie folgt:
 
 1. Nachschlagen und Formatieren der übersetzten Nachricht unter `id`, die an [`<IntlProvider>`](#intlprovider) übergeben wurde.
 2. Fallback auf das Formatieren von `defaultMessage`.

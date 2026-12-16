@@ -2,7 +2,7 @@
 
 Verarbeitet Textnachrichten zur Übersetzung aus Modulen, die react-intl verwenden, insbesondere:
 
-- Parst und überprüft, dass Nachrichten ohne Syntaxfehler ICU-konform sind.
+- Parst Nachrichten und prüft, ob sie syntaktisch korrekt und ICU-konform sind.
 - Entfernt `description` aus dem Nachrichtendeskriptor, um Bytes zu sparen, da sie zur Laufzeit nicht benötigt wird.
 - Option zum Entfernen von `defaultMessage` aus dem Nachrichtendeskriptor, um Bytes zu sparen, da sie zur Laufzeit nicht benötigt wird.
 - Injiziert automatisch eine Nachrichten-ID anhand eines festgelegten Musters.
@@ -297,11 +297,11 @@ Parst `defaultMessage` vorab in einen AST für höhere Laufzeit-Performance. Die
 
 ### **`onMsgExtracted(filePath: string, msgs: MessageDescriptor[])`**
 
-Callback, das immer dann ausgelöst wird, wenn eine Nachricht gefunden wird.
+Callback, der immer dann aufgerufen wird, wenn eine Nachricht gefunden wird.
 
 ### **`onMetaExtracted(filePath: string, meta: Record<string, string>)`**
 
-Callback, das immer dann ausgelöst wird, wenn ein `pragma`-Metadatum gefunden wird.
+Callback, der immer dann aufgerufen wird, wenn ein `pragma`-Metadatum gefunden wird.
 
 ### **`preserveWhitespace`**
 
@@ -309,7 +309,7 @@ Legt fest, ob Leerzeichen und Zeilenumbrüche beibehalten werden sollen.
 
 ### **`flatten`**
 
-Legt fest, ob Selektoren hochgezogen und Sätze so weit wie möglich abgeflacht werden sollen. Zum Beispiel:
+Legt fest, ob Selektoren vorgezogen und Verschachtelungen in Sätzen so weit wie möglich aufgelöst werden sollen. Zum Beispiel:
 
 ```
 I have {count, plural, one{a dog} other{many dogs}}

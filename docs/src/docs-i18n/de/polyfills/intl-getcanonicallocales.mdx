@@ -45,11 +45,11 @@ lösen einen `TypeError` aus. NaN und negative Längen ergeben eine leere Liste.
 
 ### Über polyfill-fastly.io
 
-Mit dem [URL-Generator von polyfill-fastly.io](https://polyfill-fastly.io/) können Sie ein Skript-Tag für das Polyfill von `Intl.GetCanonicalLocales` erstellen. Beispiel:
+Mit dem [URL-Generator von polyfill-fastly.io](https://polyfill-fastly.io/) können Sie ein Skript-Tag für das Polyfill von `Intl.getCanonicalLocales` erstellen. Beispiel:
 
 ```html
-<!-- Polyfill Intl.GetCanonicalLocales & its dependencies -->
-<script src="https://polyfill-fastly.io/v3/polyfill.min.js?features=Intl.GetCanonicalLocales"></script>
+<!-- Polyfill Intl.getCanonicalLocales & its dependencies -->
+<script src="https://polyfill-fastly.io/v3/polyfill.min.js?features=Intl.getCanonicalLocales"></script>
 ```
 
 ### Einfache Verwendung
@@ -102,7 +102,7 @@ werden als gewöhnliche arrayähnliche Eingaben behandelt.
 Vor der Suche nach CLDR-Aliasen wird die Groß- und Kleinschreibung der Gebietsschemakennung
 normalisiert, einschließlich der Subtags für Sprache, Schrift, Region und Variante.
 
-Unicode-Erweiterungen und Transformationserweiterungen verwenden BCP 47-Aliase aus CLDR.
+Unicode-Erweiterungen und Transformationserweiterungen verwenden BCP-47-Aliase aus CLDR.
 Transformationserweiterungen akzeptieren eine Sprache, Felder oder beides und behalten Feldwerte
 von `true` bei.
 

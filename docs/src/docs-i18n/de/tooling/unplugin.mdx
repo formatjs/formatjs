@@ -2,7 +2,7 @@ Universelles Build-Plugin für FormatJS — unterstützt **Vite**, **Webpack**, 
 
 Verarbeitet Textnachrichten zur Übersetzung aus Modulen, die react-intl verwenden, insbesondere:
 
-- Parst und überprüft, dass Nachrichten ohne Syntaxfehler ICU-konform sind.
+- Parst Nachrichten und prüft, ob sie syntaktisch korrekt und ICU-konform sind.
 - Entfernt `description` aus dem Nachrichtendeskriptor, um Bytes zu sparen, da sie zur Laufzeit nicht benötigt wird.
 - Option zum Entfernen von `defaultMessage` aus dem Nachrichtendeskriptor, um Bytes zu sparen, da sie zur Laufzeit nicht benötigt wird.
 - Injiziert automatisch eine Nachrichten-ID anhand eines festgelegten Musters.
@@ -50,7 +50,7 @@ Das Plugin verarbeitet Nachrichtendeskriptoren aus: `defineMessages()`, `defineM
 
 Aufrufe werden unabhängig vom Receiver anhand des Funktions- oder Methodennamens erkannt. Dies umfasst
 Deklarationen mit Namespace sowie konfigurierte `additionalFunctionNames`. Klammern
-und TypeScript-Wrapper (`as`, `satisfies`, Non-Null-Assertions und Angle-Bracket-Assertions)
+und TypeScript-Wrapper (`as`, `satisfies`, Non-Null-Assertions und Spitzklammer-Assertions)
 sind um Inline-Deskriptoren, `defineMessages`-Maps und einzelne Einträge herum transparent,
 einschließlich verschachtelter Kombinationen. Transformationen behalten diese Wrapper bei.
 
@@ -190,7 +190,7 @@ Ersetzen Sie Ihre Babel-Plugin-Konfiguration durch den passenden Bundler-Import 
 Unter FreeBSD x64 nutzt die statische Auswertung das optionale Paket `@formatjs/cli-native-freebsd-x64`.
 
 Nachrichtenfelder können auf lokale `const`-Zeichenketten verweisen, einschließlich Aliasen, Templates,
-Zeichenkettenverkettungen und konstanter Bedingungen. OXC führt native Scope-Analyse und statische Auswertung über
+Zeichenkettenverkettungen und konstanten bedingten Ausdrücken. OXC führt native Scope-Analyse und statische Auswertung über
 `@formatjs/cli-lib` durch. Konstanten müssen vor der Referenz initialisiert werden. Lexikalischer Scope
 und Shadowing werden für JSX und Nachrichtendeskriptoren berücksichtigt.
 
@@ -254,7 +254,7 @@ Wenn auf true gesetzt, wird das Trimmen von Nachrichten deaktiviert.
 
 ### **`flatten`**
 
-Legt fest, ob Selektoren hochgezogen und Sätze vor der ID-Generierung so weit wie möglich abgeflacht werden sollen. Standardmäßig `false`, entsprechend `formatjs extract`, `babel-plugin-formatjs` und `@formatjs/ts-transformer`. Setzen Sie `flatten: true`, wenn Sie `formatjs extract --flatten` verwenden, damit die generierten IDs identisch bleiben.
+Legt fest, ob vor der ID-Generierung Selektoren vorgezogen und Verschachtelungen in Sätzen so weit wie möglich aufgelöst werden sollen. Standardmäßig `false`, entsprechend `formatjs extract`, `babel-plugin-formatjs` und `@formatjs/ts-transformer`. Setzen Sie `flatten: true`, wenn Sie `formatjs extract --flatten` verwenden, damit die generierten IDs identisch bleiben.
 
 ### **`sourceMap`**
 

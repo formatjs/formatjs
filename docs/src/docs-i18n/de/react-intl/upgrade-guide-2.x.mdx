@@ -1,6 +1,6 @@
 ## React 0.14 oder 15 verwenden
 
-React Intl v2 hat eine Peer Dependency auf `react@^0.14.0 || ^15.0.0-0`, nutzt nun Funktionen und Änderungen aus React 0.14 und funktioniert auch mit React 15.
+React Intl v2 benötigt als Peer-Abhängigkeit `react@^0.14.0 || ^15.0.0-0`, nutzt nun Funktionen und Änderungen aus React 0.14 und funktioniert auch mit React 15.
 
 ## Aktualisieren, wie Gebietsschemadaten hinzugefügt werden
 
@@ -59,13 +59,13 @@ ReactDOM.render(
 
 <Admonition type="info">
   Die `locale`-Prop steht im **Singular**, ist erforderlich und akzeptiert nur
-  einen String-Wert. Dies ist eine Vereinfachung gegenüber der Plural-Prop
+  eine Zeichenkette. Dies ist eine Vereinfachung gegenüber der Plural-Prop
   `locales`, die vom `IntlMixin` verwendet wurde.
 </Admonition>
 
 ### Auf `injectIntl()` umstellen
 
-Das `IntlMixin` stellte außerdem die imperative API bereit, damit eigene Komponenten die `format*()`-Methoden nutzen konnten – z. B. `formatDate()`, um formatierte Zeichenketten für Stellen wie `title`- und `aria`-Attribute zu erhalten. Entfernen Sie das `IntlMixin` und verwenden Sie stattdessen die Higher-Order-Component-(HOC-)Factory-Funktion [`injectIntl()`](/docs/react-intl/api#injectintl), um die imperative API über `props` zu injizieren.
+Das `IntlMixin` stellte außerdem die imperative API bereit, damit eigene Komponenten die `format*()`-Methoden nutzen konnten – z. B. `formatDate()`, um formatierte Zeichenketten für Stellen wie `title`- und `aria`-Attribute zu erhalten. Entfernen Sie das `IntlMixin` und verwenden Sie stattdessen die Factory-Funktion [`injectIntl()`](/docs/react-intl/api#injectintl) für Higher-Order Components (HOCs), um die imperative API über `props` zu injizieren.
 
 Hier ist ein Beispiel für eine eigene zustandslose `<RelativeTime>`-Komponente, die `injectIntl()` und die imperative API [`formatDate()`](/docs/react-intl/api#formatdate) verwendet:
 

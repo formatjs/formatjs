@@ -118,11 +118,11 @@ Dadurch werden Aufrufe von `intl.formatMessage` und `$formatMessage` sowohl in I
 
 ## Gemeinsame Einstellungen
 
-Diese Einstellungen gelten global für alle formatjs-Regeln, sobald sie angegeben sind. Weitere Details zur Konfiguration finden Sie unter [Shared Settings](https://eslint.org/docs/user-guide/configuring/configuration-files#adding-shared-settings).
+Diese Einstellungen gelten global für alle formatjs-Regeln, sobald sie angegeben sind. Weitere Details zur Konfiguration finden Sie unter [Gemeinsame Einstellungen](https://eslint.org/docs/user-guide/configuring/configuration-files#adding-shared-settings).
 
 ### `formatjs.additionalFunctionNames`
 
-Ähnlich wie bei [babel-plugin-formatjs](/docs/tooling/babel-plugin#additionalfunctionnames) und [@formatjs/ts-transformer](/docs/tooling/ts-transformer#additionalfunctionnames) können Sie hier zusätzliche Funktionsnamen angeben, die neben `formatMessage`, `$formatMessage` und `$t` geprüft werden sollen. Diese Namen erkennen auch Methoden: Die Konfiguration von `customMessage` prüft sowohl `customMessage(...)` als auch `helpers.customMessage(...)`.
+Ähnlich wie bei [babel-plugin-formatjs](/docs/tooling/babel-plugin#additionalfunctionnames) und [@formatjs/ts-transformer](/docs/tooling/ts-transformer#additionalfunctionnames) können Sie hier zusätzliche Funktionsnamen angeben, die neben `formatMessage`, `$formatMessage` und `$t` geprüft werden sollen. Auch Methoden mit diesen Namen werden erkannt: Die Konfiguration von `customMessage` prüft sowohl `customMessage(...)` als auch `helpers.customMessage(...)`.
 
 ### `formatjs.additionalComponentNames`
 
@@ -274,10 +274,10 @@ export default [
 ]
 ```
 
-| Eigenschaft | Typ       | Erforderlich | Beschreibung                                                                 |
-| ----------- | --------- | ------------ | ---------------------------------------------------------------------------- |
-| `minLength` | `integer` | Nein         | Mindestanzahl an Zeichen für die Zeichenkette `description`.                 |
-| `mode`      | `string`  | Nein         | Auf `'literal'` setzen, um zu erzwingen, dass `description` ein Literal ist. |
+| Eigenschaft | Typ       | Erforderlich | Beschreibung                                                                              |
+| ----------- | --------- | ------------ | ----------------------------------------------------------------------------------------- |
+| `minLength` | `integer` | Nein         | Mindestanzahl an Zeichen für die Zeichenkette `description`.                              |
+| `mode`      | `string`  | Nein         | Auf `'literal'` setzen, um zu erzwingen, dass `description` ein Zeichenkettenliteral ist. |
 
 ### `enforce-default-message`
 
@@ -815,7 +815,7 @@ const messages = defineMessages({
 Verwenden Sie keine Platzhalter anderer Template-Syntaxen im Nachrichtentext: `{{name}}` (Mustache, Handlebars, i18next) oder printf-Platzhalter wie `%s`, `%d`, `%1$s` und `%(name)s`. In der strict-Konfiguration enthalten.
 
 Printf-Platzhalter werden auch direkt neben anderem Text erkannt, einschließlich CJK-Zeichen.
-Escapte Prozentpaare (`%%`) bleiben unverändert.
+Doppelte Prozentzeichen (`%%`) bleiben unverändert.
 
 #### Warum
 
@@ -868,11 +868,11 @@ const messages = defineMessages({
 
 ### `no-offset`
 
-Verhindert die Angabe von offset in Pluralregeln Ihrer Nachricht.
+Verhindert die Angabe eines Offsets in Pluralregeln Ihrer Nachricht.
 
 #### Warum
 
-- Offset bringt komplexe logische Auswirkungen mit sich, weshalb einige Übersetzungsanbieter es nicht erlauben.
+- Ein Offset macht die Logik komplexer, weshalb einige Übersetzungsanbieter ihn nicht zulassen.
 
 ```tsx
 const messages = defineMessages({
@@ -967,7 +967,7 @@ export default [
 ```
 
 - `idInterpolationPattern`: Muster, gegen das die ID geprüft wird
-- `idWhitelist`: Ein Array aus Zeichenketten mit regulären Ausdrücken. Über dieses Array lassen sich benutzerdefinierte IDs für Nachrichten freigeben. Zum Beispiel erlaubt '`\\.`' jede ID mit einem Punkt; `'^payment_.*'` erlaubt jede benutzerdefinierte ID mit dem Präfix `payment_`. Beachten Sie, dass jeder als Zeichenkette angegebene Backslash \ mit einem weiteren Backslash escapet werden muss.
+- `idWhitelist`: Ein Array aus Zeichenketten mit regulären Ausdrücken. Über dieses Array lassen sich benutzerdefinierte IDs für Nachrichten freigeben. Zum Beispiel erlaubt '`\\.`' jede ID mit einem Punkt; `'^payment_.*'` erlaubt jede benutzerdefinierte ID mit dem Präfix `payment_`. Beachten Sie, dass jeder als Zeichenkette angegebene Backslash \ durch einen zweiten Backslash maskiert werden muss.
 
 ### `no-invalid-icu`
 
@@ -1025,13 +1025,13 @@ Wir empfehlen aus [diesen Gründen](https://formatjs.github.io/docs/getting-star
 ### `no-complex-selectors`
 
 Stellt sicher, dass ein Satz nicht zu komplex ist.
-Die Komplexität bestimmt sich danach, wie viele Zeichenketten entstehen, wenn wir versuchen, den Satz anhand seiner Selektoren aufzulösen. Zum Beispiel hat:
+Die Komplexität bestimmt sich danach, wie viele Zeichenketten entstehen, wenn wir versuchen, den Satz anhand seiner Selektoren aufzulösen. Zum Beispiel:
 
 ```
 I have {count, plural, one{a dog} other{many dogs}}
 ```
 
-die Komplexität 2, da das Auflösen des Plural-Selektors 2 Sätze ergibt: `I have a dog` und `I have many dogs`.
+Diese Nachricht hat die Komplexität 2, da das Auflösen des Plural-Selektors 2 Sätze ergibt: `I have a dog` und `I have many dogs`.
 Das Standardlimit für die Komplexität ist 20 (mit [Smartling als Referenz](https://help.smartling.com/hc/en-us/articles/360008030994-ICU-MessageFormat)).
 
 #### Optionen
@@ -1139,7 +1139,7 @@ Verwenden Sie eine Opt-in-`allowlist` für kompakte Notationen wie `v{version}` 
 }
 ```
 
-Einträge müssen unter Beachtung der Groß-/Kleinschreibung mit dem gesamten angrenzenden Wort-Token und dem Argumentnamen übereinstimmen. Das Erlauben von `v{version}` erlaubt nicht `previewv{version}`, `v{revision}` oder `v{version}days`. Nur einfache Argumente und Zahlenargumente können auf die Allowlist gesetzt werden. Führende/nachgestellte Leerzeichen, fehlerhaftes ICU und nicht zugehörige Fragmente schlagen weiterhin fehl, auch innerhalb von plural-/select-Zweigen und Rich-Text-Tags. Standardmäßig ist die Allowlist leer.
+Einträge müssen unter Beachtung der Groß-/Kleinschreibung mit dem gesamten angrenzenden Wort-Token und dem Argumentnamen übereinstimmen. Eine Freigabe für `v{version}` gilt nicht für `previewv{version}`, `v{revision}` oder `v{version}days`. Nur einfache Argumente und Zahlenargumente können auf die Allowlist gesetzt werden. Führende/nachgestellte Leerzeichen, fehlerhaftes ICU und nicht zugehörige Fragmente schlagen weiterhin fehl, auch innerhalb von plural-/select-Zweigen und Rich-Text-Tags. Standardmäßig ist die Allowlist leer.
 
 Eine Allowlist lokalisiert keine Notationen. Behalten Sie Quartalsabkürzungen in der übersetzbaren Nachricht, damit Übersetzer die Form ihres Gebietsschemas verwenden können. Bevorzugen Sie für Maßeinheiten ICU-Zahlen-Skelette oder einen `Intl`-Formatierer, statt sie auf die Allowlist zu setzen.
 
@@ -1195,7 +1195,7 @@ I have {
 
 ```icu-message-format
 I won the {ranking}{
-  count, selectordinal,
+  ranking, selectordinal,
     one {st}
     two {nd}
     few {rd}
@@ -1206,8 +1206,8 @@ I won the {ranking}{
 **Gut:**
 
 ```icu-message-format
-I won the {ranking}{
-  count, selectordinal,
+I won the {
+  ranking, selectordinal,
     one {#st}
     two {#nd}
     few {#rd}
@@ -1300,7 +1300,7 @@ const messages = defineMessages<{
 | Rich-Text-Tag         | `MessageTag` (ein Callback beim Formatieren) |
 
 Die Typen umfassen Argumente aus jedem ICU-Zweig. Inkompatible Verwendungen desselben
-Arguments erzeugen eine Diagnosemeldung statt einer automatischen Korrektur. Generierte Eigenschaften sind readonly;
+Arguments erzeugen eine Diagnosemeldung statt einer automatischen Korrektur. Generierte Eigenschaften sind schreibgeschützt;
 Objekte werden zur Laufzeit dadurch nicht eingefroren.
 
 ### Optionen

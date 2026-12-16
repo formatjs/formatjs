@@ -20,9 +20,9 @@ let indices: Vec<_> = elements.iter().filter_map(|element| match element {
 assert_eq!(indices, [2, 1, 1]);
 ```
 
-`parse(&str)` gibt entliehene `Element::Literal`- und `Element::Specifier`-Knoten zurück. Jeder Knoten trägt UTF-8-Byte-Offsets in die ursprüngliche Eingabe. Ein Specifier behält seinen Rohtext, die ursprüngliche Flag-Reihenfolge, den expliziten Index, die aufgelöste 1-basierte Argumentreferenz, Breite, Genauigkeit, Konvertierungsart und Großschreibungsmodus bei. `ParseError` trägt eine strukturierte `ErrorKind` und eine Byte-Spanne.
+`parse(&str)` gibt entliehene `Element::Literal`- und `Element::Specifier`-Knoten zurück. Jeder Knoten enthält UTF-8-Byte-Offsets relativ zum Beginn der Eingabe. Eine Formatangabe behält seinen Rohtext, die ursprüngliche Flag-Reihenfolge, den expliziten Index, die aufgelöste 1-basierte Argumentreferenz, Breite, Genauigkeit, Konvertierungsart und Großschreibungsmodus bei. `ParseError` enthält eine strukturierte Fehlerart (`ErrorKind`) und einen Bytebereich.
 
-Explizite Indizes (`%2$s`) erhöhen den normalen Zähler (`%s`) nicht. Relative Indizierung (`%<s`) verwendet das vorherige verbrauchende Argument erneut. Prozent- (`%%`) und Zeilenumbruch-Konvertierungen (`%n`) verbrauchen nichts und verändern keinen der beiden Zähler. Datums-/Zeitkonvertierungen bewahren die Groß-/Kleinschreibung des Suffixes getrennt vom Präfix `t`/`T`.
+Explizite Indizes (`%2$s`) erhöhen den normalen Zähler (`%s`) nicht. Relative Indizierung (`%<s`) verwendet das zuletzt verbrauchte Argument erneut. Prozent- (`%%`) und Zeilenumbruch-Konvertierungen (`%n`) verbrauchen keine Argumente und verändern keinen der beiden Zähler. Datums-/Zeitkonvertierungen bewahren die Groß-/Kleinschreibung des Suffixes getrennt vom Präfix `t`/`T`.
 
 Der Parser prüft die Java-Grammatik und argumentunabhängige Formatbeschränkungen. Laufzeittypen und -werte bleiben Aufgabe des Aufrufers: `%#s` benötigt beispielsweise ein Java-`Formattable`. Das Parsen vergleicht keine Argumentanforderungen zwischen Quelle und Übersetzung.
 
@@ -40,6 +40,6 @@ formatjs verify "lang/*.json" --source-locale en \
 ```
 
 Der Parser bleibt unabhängig von dieser Richtlinie. Die CLI-Validierung vergleicht aufgelöste
-Argumentindizes und Konvertierungsanforderungen, erlaubt umgeordnete oder wiederholte
+Argumentindizes und die jeweiligen Mengen an Konvertierungsanforderungen, erlaubt umgeordnete oder wiederholte
 Referenzen und meldet Syntaxfehler sowie fehlende, überzählige oder inkompatible Argumente.
 Eingabe- und Kompatibilitätsregeln finden Sie unter [CLI-Überprüfung](/docs/tooling/cli#--message-syntax-syntax).

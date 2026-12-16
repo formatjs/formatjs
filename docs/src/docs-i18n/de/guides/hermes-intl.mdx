@@ -118,7 +118,7 @@ Für einen reinen Bytecode-Start kompilieren Sie `js/extensions.js` mit dem exak
 
 Standard-SDKs kompilieren den UI-Sprachsatz von Chromium Desktop (351 Gebietsschemata, einschließlich
 Regional- und Schriftvarianten) sowie statische IANA-Zeitzonen- und Kalendertabellen direkt in
-Rust mithilfe von verlustfreiem Parent-Locale-Diffing, Deduplizierung gemeinsamer Untertabellen und
+Rust mithilfe von verlustfreier Differenzbildung gegenüber dem übergeordneten Gebietsschema, Deduplizierung gemeinsamer Untertabellen und
 Deflate-Komprimierung (~8,55 MB kompilierte Gebietsschemapakete pro ABI, Dekomprimierung bei
 Bedarf pro Gebietsschema; ~30 MB gesamte verknüpfte Binärdatei pro ABI unter Android / ~31 MB
 installiert / ~15 MB komprimierter Download inklusive IANA-Zeitzonentabellen, Kalenderdaten,
@@ -139,8 +139,8 @@ entpackte Ausgabe zeigen. Build-Befehle für Desktop, Android und Apple finden S
 
 ## Beispiele
 
-- [React-Native-Android-&-iOS-Beispiel](https://github.com/formatjs/hermes-intl):
-  alle APIs auf einem Bildschirm, Assertions auf gerendertem Text, Screenshot-Vergleich.
+- [React-Native-Beispiel für Android und iOS](https://github.com/formatjs/hermes-intl):
+  alle APIs auf einem Bildschirm, Prüfungen des gerenderten Textes, Screenshot-Vergleich.
 - [Eigenständiger Bazel-Consumer](https://github.com/formatjs/formatjs/tree/main/examples/hermes-intl):
   Quellcode- und vorkompiliertes Setup auf echtem Hermes ohne Rust-Kompilierung.
 - [Hermes-Contrib-Integration](https://github.com/formatjs/formatjs/tree/main/native/hermes/package/contrib):

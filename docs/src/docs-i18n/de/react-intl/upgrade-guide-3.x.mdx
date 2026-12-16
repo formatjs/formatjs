@@ -112,7 +112,7 @@ React Intl v3 liefert keine CLDR-Daten mehr mit und stützt sich stattdessen auf
 - [Intl.PluralRules](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/PluralRules): Kann mithilfe [dieses Pakets](https://www.npmjs.com/package/@formatjs/intl-pluralrules) per Polyfill bereitgestellt werden.
 - [Intl.RelativeTimeFormat](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/RelativeTimeFormat): Kann mithilfe [dieses Pakets](https://www.npmjs.com/package/@formatjs/intl-relativetimeformat) per Polyfill bereitgestellt werden.
 
-Dieser Wechsel soll React Intl zukunftssicher machen, da diese APIs alle stabil sind und in modernen Browsern implementiert werden. Das bedeutet auch, dass wir in diesem Paket keine CLDR-Daten mehr bündeln und ausliefern.
+Dieser Wechsel soll React Intl zukunftssicher machen, da diese APIs alle stabil sind und in modernen Browsern implementiert werden. Das bedeutet auch, dass wir in diesem Paket keine CLDR-Daten mehr bündeln und verwenden.
 
 Wenn Sie zuvor `addLocaleData` verwendet haben, um ältere Browser zu unterstützen, empfehlen wir folgendes Vorgehen:
 
@@ -133,7 +133,7 @@ Wenn Sie React Intl in Node.js verwenden, benötigen Sie **Node.js 16 oder neuer
 
 `react-intl` wurde in TypeScript neu geschrieben und bietet daher native TypeScript-Unterstützung. Folglich haben wir auch die Abhängigkeit `prop-types` entfernt und stellen `IntlShape` stattdessen als Interface bereit.
 
-Alle Typen sollten über die oberste `index`-Datei verfügbar sein, ohne aus bestimmten Unterdateien importieren zu müssen. Zum Beispiel:
+Alle Typen sollten über die oberste `index`-Datei verfügbar sein, ohne sie aus einzelnen Untermodulen importieren zu müssen. Zum Beispiel:
 
 ```ts
 import {IntlShape} from 'react-intl' // Correct
@@ -252,7 +252,7 @@ Jetzt können Sie Folgendes schreiben:
 
 Diese Änderung löst mehrere Probleme:
 
-1. Kontextinformationen gingen verloren, wenn ein Teil der Zeichenkette gestylt werden musste: Im obigen Beispiel ist `link` für einen Übersetzer praktisch ein Blackbox-Platzhalter. Er könnte eine Person, ein Tier oder ein Zeitstempel sein. Kontextinformationen über `description` & `placeholder`-Variablen zu vermitteln reicht oft nicht aus, da die Variable beliebig komplex werden kann.
+1. Kontextinformationen gingen verloren, wenn ein Teil der Zeichenkette gestylt werden musste: Im obigen Beispiel ist `link` für einen Übersetzer praktisch ein Blackbox-Platzhalter. Er könnte eine Person, ein Tier oder ein Zeitstempel sein. Kontextinformationen über `description` & `placeholder`-Variablen zu vermitteln, reicht oft nicht aus, da die Variable beliebig komplex werden kann.
 2. Dies schafft Funktionsparität mit anderen Übersetzungsbibliotheken wie [fluent](https://projectfluent.org/) von Mozilla (über Overlays).
 
 Wenn Sie bisher ein `ReactElement` an einen Platzhalter übergeben haben, empfehlen wir dringend, die Struktur so umzubauen, dass möglichst viel Text direkt deklariert wird:

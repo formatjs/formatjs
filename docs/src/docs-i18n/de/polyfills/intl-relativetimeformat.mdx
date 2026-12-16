@@ -191,11 +191,11 @@ Dieses Paket erfordert folgende Fähigkeiten:
 - [`Intl.getCanonicalLocales`](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Intl/getCanonicalLocales) oder [Polyfill](intl-getcanonicallocales)
 - [`Intl.Locale`](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Intl/Locale) oder [Polyfill](intl-locale).
 - [`Intl.PluralRules`](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/PluralRules) oder [Polyfill](intl-pluralrules).
-- `Intl.NumberFormat` mit `formatToParts` und Unterstützung für das gewählte Zahlensystem, oder das [NumberFormat-Polyfill](intl-numberformat).
+- `Intl.NumberFormat` mit `formatToParts` und Unterstützung für das gewählte Zahlensystem oder das [NumberFormat-Polyfill](intl-numberformat).
 
 Die Option `numberingSystem` und die `nu`-Erweiterung des Gebietsschemas unterstützen CLDR-Zahlensysteme.
-Beispielsweise formatiert Englisch mit `numberingSystem: 'arab'` 1234,5 Tage als
-`in ١٬٢٣٤٫٥ days`. Laden Sie das NumberFormat-Polyfill, wenn der Host das gewünschte
+Im Englischen werden beispielsweise mit `numberingSystem: 'arab'` 1234,5 Tage als
+`in ١٬٢٣٤٫٥ days` formatiert. Laden Sie das NumberFormat-Polyfill, wenn der Host das gewünschte
 Zahlensystem nicht unterstützt.
 
 ## Verwendung
@@ -218,7 +218,7 @@ import '@formatjs/intl-relativetimeformat/locale-data/en.js' // locale-data for 
 
 ### Dynamischer Import + Fähigkeitserkennung
 
-`shouldPolyfill()` fällt zurück, wenn die Gebietsschema-Abfrage des Hosts fehlt oder einen Fehler wirft.
+`shouldPolyfill()` nutzt den Fallback, wenn die Gebietsschema-Abfrage des Hosts fehlt oder einen Fehler wirft.
 
 ```tsx
 async function polyfill(locale: string) {
@@ -237,7 +237,7 @@ async function polyfill(locale: string) {
 
 ## Tests
 
-Das Bazel-Target `:test262` führt die Upstream-Suite gegen eine geprüfte Fehler-Baseline aus. Eine grüne Baseline-Prüfung bedeutet nicht, dass jeder Test bestanden wurde. Siehe den [Konformitätsbericht](https://github.com/formatjs/formatjs/blob/main/knowledge-base/014-test262-conformance.md); führen Sie `bazel test //packages/intl-relativetimeformat:test262-strict` aus, um null Fehlschläge zu erzwingen.
+Das Bazel-Target `:test262` führt die Upstream-Suite gegen eine geprüfte Fehler-Baseline aus. Eine grüne Baseline-Prüfung bedeutet nicht, dass jeder Test bestanden wurde. Siehe den [Konformitätsbericht](https://github.com/formatjs/formatjs/blob/main/knowledge-base/014-test262-conformance.md); führen Sie `bazel test //packages/intl-relativetimeformat:test262-strict` aus, um zu prüfen, ob alle Tests bestehen.
 
 Das Laden von `und`-Gebietsschemadaten bewahrt vorhandene englische Daten. Root-Muster bleiben
 unabhängig von der Registrierungsreihenfolge von sprachspezifischen Mustern getrennt.
@@ -245,7 +245,7 @@ unabhängig von der Registrierungsreihenfolge von sprachspezifischen Mustern get
 Interne Zahlen- und Pluralformatierer verwenden das aufgelöste Gebietsschema. Interne Zahlenoptionen
 besitzen keinen Prototyp, sodass fremde geerbte Optionen sie nicht beeinflussen können.
 
-Gebietsschemadaten registrieren CLDR-Default-Content-Varianten, wie `en-US` für Englisch.
+Gebietsschemadaten registrieren CLDR-Default-Content-Varianten wie `en-US` für Englisch.
 Das Laden regionaler Daten bewahrt explizit geladene Sprachdaten.
 
 ## Rust und Hermes
@@ -277,24 +277,24 @@ Das eigenständige SDK enthält `:relativetimeformat`, Header, Adapter-Quellen,
 
 Gemessen am 2026-10-31 auf Apple M4 Max, macOS arm64, Node 24.14.0 / ICU 78.2; Stand `56d15e997`. Median aus sieben aufgewärmten Durchläufen.
 
-| Operation                   |  TS ops/s | TS full helpers ops/s | Native JS ops/s |
-| --------------------------- | --------: | --------------------: | --------------: |
-| format                      | 1,837,679 |             1,279,280 |       5,014,887 |
-| formatToParts               | 1,957,444 |             1,314,708 |       2,128,231 |
-| construct + resolvedOptions |   655,920 |               584,223 |         221,976 |
+| Operation                      | TS (Op./s) | TS mit allen Hilfsfunktionen (Op./s) | Natives JS (Op./s) |
+| ------------------------------ | ---------: | -----------------------------------: | -----------------: |
+| format                         |  1,837,679 |                            1,279,280 |          5,014,887 |
+| formatToParts                  |  1,957,444 |                            1,314,708 |          2,128,231 |
+| Konstruktion + resolvedOptions |    655,920 |                              584,223 |            221,976 |
 
-TS nutzt Host-Intl-Helper; TS full helpers installiert alle FormatJS-Intl-APIs.
-Modulladen und Datenregistrierung sind ausgeschlossen. Konstruktionszeilen enthalten
+TS verwendet die Intl-Hilfsfunktionen des Hosts. Bei TS mit allen Hilfsfunktionen sind alle FormatJS-Intl-APIs installiert.
+Modulladen und Datenregistrierung sind ausgeschlossen. Die Messungen zur Objekterstellung umfassen
 `resolvedOptions()`. Dies sind Desktop-Mikrobenchmarks; native Gebietsschemadaten können
 abweichen. † markiert verrauschte Zeilen (Durchlauf max/min > 1,5). Siehe [Workloads, Befehle und Rohdaten](https://github.com/formatjs/formatjs/tree/main/benchmarks/polyfills).
 
 ### Rust-Kern
 
-| Rust-Kern-Operation         | µs/Aufruf | Rust core ops/s |
-| --------------------------- | --------: | --------------: |
-| format                      |     0.229 |       4,372,361 |
-| formatToParts               |     0.288 |       3,467,085 |
-| construct + resolvedOptions |     0.544 |       1,839,359 |
+| Rust-Kern-Operation            | µs/Aufruf | Rust-Kern (Op./s) |
+| ------------------------------ | --------: | ----------------: |
+| format                         |     0.229 |         4,372,361 |
+| formatToParts                  |     0.288 |         3,467,085 |
+| Konstruktion + resolvedOptions |     0.544 |         1,839,359 |
 
 Dieselbe Maschine und derselbe Quellcode-Stand, optimierter Rust-Build, sieben aufgewärmte Durchläufe.
 Zeitmessungen des Rust-Kerns schließen Hermes/JSI- und JS-Grenzaufwand aus; Eingaben sind vorbereitete

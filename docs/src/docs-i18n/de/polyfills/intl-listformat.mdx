@@ -153,7 +153,7 @@ import '@formatjs/intl-listformat/locale-data/en.js' // locale-data for en
 
 ### Dynamischer Import + Fähigkeitserkennung
 
-`shouldPolyfill()` fällt zurück, wenn die Gebietsschema-Abfrage des Hosts fehlt oder einen Fehler wirft.
+`shouldPolyfill()` nutzt den Fallback, wenn die Gebietsschema-Abfrage des Hosts fehlt oder einen Fehler wirft.
 
 ```tsx
 async function polyfill(locale: string) {
@@ -170,7 +170,7 @@ async function polyfill(locale: string) {
 
 ## Tests
 
-Das Bazel-Target `:test262` führt die Upstream-Suite gegen eine geprüfte Fehler-Baseline aus. Eine grüne Baseline-Prüfung bedeutet nicht, dass jeder Test bestanden wurde. Siehe den [Konformitätsbericht](https://github.com/formatjs/formatjs/blob/main/knowledge-base/014-test262-conformance.md); führen Sie `bazel test //packages/intl-listformat:test262-strict` aus, um null Fehlschläge zu erzwingen.
+Das Bazel-Target `:test262` führt die Upstream-Suite gegen eine geprüfte Fehler-Baseline aus. Eine grüne Baseline-Prüfung bedeutet nicht, dass jeder Test bestanden wurde. Siehe den [Konformitätsbericht](https://github.com/formatjs/formatjs/blob/main/knowledge-base/014-test262-conformance.md); führen Sie `bazel test //packages/intl-listformat:test262-strict` aus, um zu prüfen, ob alle Tests bestehen.
 
 ## Iterierbare Eingaben
 
@@ -184,7 +184,7 @@ unabhängig von der Registrierungsreihenfolge von sprachspezifischen Mustern get
 Das Laden eines Gebietsschemas registriert auch dessen CLDR-Default-Content-Varianten. Beispielsweise
 unterstützen englische Daten `en-US`. Explizit geladene regionale Daten bleiben unabhängig von der
 Ladereihenfolge von den Daten ihrer Sprache getrennt.
-Das erneute Laden eines Pakets aktualisiert seine abgeleiteten Aliase und Eltern für neue Formatierer.
+Das erneute Laden eines Pakets aktualisiert die abgeleiteten Aliase und übergeordneten Gebietsschemata für neue Formatierer.
 
 ## Rust unter Hermes
 
@@ -199,24 +199,24 @@ Build-Zeit-Flag für Gebietsschemata, um eine benutzerdefinierte Auswahl festzul
 
 Gemessen am 2026-10-31 auf Apple M4 Max, macOS arm64, Node 24.14.0 / ICU 78.2; Stand `56d15e997`. Median aus sieben aufgewärmten Durchläufen.
 
-| Operation                   |  TS ops/s | TS full helpers ops/s | Native JS ops/s |
-| --------------------------- | --------: | --------------------: | --------------: |
-| format                      | 3,400,324 |             3,216,479 |       2,220,136 |
-| formatToParts               | 3,097,416 |             3,041,058 |         972,724 |
-| construct + resolvedOptions |   917,700 |               826,297 |         823,913 |
+| Operation                      | TS (Op./s) | TS mit allen Hilfsfunktionen (Op./s) | Natives JS (Op./s) |
+| ------------------------------ | ---------: | -----------------------------------: | -----------------: |
+| format                         |  3,400,324 |                            3,216,479 |          2,220,136 |
+| formatToParts                  |  3,097,416 |                            3,041,058 |            972,724 |
+| Konstruktion + resolvedOptions |    917,700 |                              826,297 |            823,913 |
 
-TS nutzt Host-Intl-Helper; TS full helpers installiert alle FormatJS-Intl-APIs.
-Modulladen und Datenregistrierung sind ausgeschlossen. Konstruktionszeilen enthalten
+TS verwendet die Intl-Hilfsfunktionen des Hosts. Bei TS mit allen Hilfsfunktionen sind alle FormatJS-Intl-APIs installiert.
+Modulladen und Datenregistrierung sind ausgeschlossen. Die Messungen zur Objekterstellung umfassen
 `resolvedOptions()`. Dies sind Desktop-Mikrobenchmarks; native Gebietsschemadaten können
 abweichen. † markiert verrauschte Zeilen (Durchlauf max/min > 1,5). Siehe [Workloads, Befehle und Rohdaten](https://github.com/formatjs/formatjs/tree/main/benchmarks/polyfills).
 
 ### Rust-Kern
 
-| Rust-Kern-Operation         | µs/Aufruf | Rust core ops/s |
-| --------------------------- | --------: | --------------: |
-| format                      |     0.038 |      26,195,586 |
-| formatToParts               |     0.159 |       6,294,216 |
-| construct + resolvedOptions |     0.045 |      22,265,695 |
+| Rust-Kern-Operation            | µs/Aufruf | Rust-Kern (Op./s) |
+| ------------------------------ | --------: | ----------------: |
+| format                         |     0.038 |        26,195,586 |
+| formatToParts                  |     0.159 |         6,294,216 |
+| Konstruktion + resolvedOptions |     0.045 |        22,265,695 |
 
 Dieselbe Maschine und derselbe Quellcode-Stand, optimierter Rust-Build, sieben aufgewärmte Durchläufe.
 Zeitmessungen des Rust-Kerns schließen Hermes/JSI- und JS-Grenzaufwand aus; Eingaben sind vorbereitete

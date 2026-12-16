@@ -36,7 +36,7 @@ Alternativ zur CLI können Sie Nachrichten auch zur Build-Zeit mit einem Bundler
 
 ## Den Parser entfernen (~40 % kleiner)
 
-Wenn **alle** Ihre Nachrichten und `defaultMessage`s vorab als AST kompiliert sind (über die CLI oder ein Bundler-Plugin mit `ast: true`), können Sie `@formatjs/icu-messageformat-parser` auf seine No-Parser-Variante umleiten (Alias). Dadurch wird der Parser-Code vollständig entfernt und `react-intl` schrumpft um ~40 %.
+Wenn **alle** Ihre Nachrichten und `defaultMessage`-Werte vorab als AST kompiliert sind (über die CLI oder ein Bundler-Plugin mit `ast: true`), können Sie `@formatjs/icu-messageformat-parser` auf seine No-Parser-Variante umleiten (Alias). Dadurch wird der Parser-Code vollständig entfernt und `react-intl` schrumpft um ~40 %.
 
 ### webpack / Next.js
 
@@ -68,10 +68,10 @@ export default defineConfig({
 ```
 
 <Admonition type="caution" title="Alle Nachrichten müssen vorkompiliert sein">
-  Wenn irgendeine Nachricht noch eine rohe Zeichenkette (kein AST) ist, schlägt
-  sie zur Laufzeit fehl, weil der Parser entfernt wurde. Stellen Sie sicher,
-  dass jeder Nachrichtenpfad die Vorkompilierung durchläuft, bevor Sie diesen
-  Alias aktivieren.
+  Liegt auch nur eine Nachricht noch als Zeichenkette statt als AST vor, schlägt
+  die Formatierung zur Laufzeit fehl, weil der Parser entfernt wurde. Stellen
+  Sie sicher, dass jeder Nachrichtenpfad die Vorkompilierung durchläuft, bevor
+  Sie diesen Alias aktivieren.
 </Admonition>
 
 ## Tree-Shaking für Gebietsschemadaten
