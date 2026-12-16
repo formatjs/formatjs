@@ -607,4 +607,40 @@ mod tests {
         );
         assert!(lint(&json_opts).is_ok());
     }
+
+    #[test]
+    fn lint_fix_generate_types_contract() {
+        let dir = tempdir().unwrap();
+        let config_path = dir.path().join(".formatjsrc.json");
+        fs::write(
+            &config_path,
+            r#"{
+              "rules": {
+                "formatjs/enforce-message-types": ["error", { "generateTypes": true }]
+              }
+            }"#,
+        )
+        .unwrap();
+        let file = dir.path().join("messages.ts");
+        fs::write(
+            &file,
+            "import { defineMessage } from 'react-intl';\nconst m = defineMessage({ defaultMessage: 'Hello {name}' });\n",
+        )
+        .unwrap();
+
+        let opts = LintOptions {
+            files: vec![file.to_string_lossy().into_owned()],
+            config: Some(config_path),
+            fix: true,
+            ..Default::default()
+        };
+        let res = lint_to_output(&opts).unwrap();
+        assert_eq!(res.error_count, 0, "unexpected errors: {}", res.output);
+        let updated = fs::read_to_string(&file).unwrap();
+        assert!(updated.contains("MessageValue"), "updated:\n{updated}");
+        assert!(
+            updated.contains(r#"defineMessage<{ readonly "name": MessageValue }>("#),
+            "updated:\n{updated}"
+        );
+    }
 }
