@@ -271,7 +271,7 @@ intl.formatNumber(1000, {style: 'currency', currency: 'USD'})
 **Formater un nombre à l'aide de `unit`**
 
 Cela fait actuellement partie d'ES2020 [NumberFormat](https://tc39.es/ecma402/#numberformat-objects).
-Nous fournissons un polyfill [ici](/docs/polyfills/intl-numberformat) et les types de `@formatjs/intl` permettent aux utilisateurs de passer une [unité autorisée](/docs/polyfills/intl-numberformat#SupportedUnits) :
+Nous fournissons un polyfill [ici](/docs/polyfills/intl-numberformat) et les types de `@formatjs/intl` permettent aux utilisateurs de passer une [unité autorisée](/docs/polyfills/intl-numberformat#unités-prises-en-charge) :
 
 ```tsx live
 intl.formatNumber(1000, {
@@ -311,11 +311,11 @@ intl.formatPlural(1)
 ```
 
 ```tsx live
-intl.formatPlural(3, {style: 'ordinal'})
+intl.formatPlural(3, {type: 'ordinal'})
 ```
 
 ```tsx live
-intl.formatPlural(4, {style: 'ordinal'})
+intl.formatPlural(4, {type: 'ordinal'})
 ```
 
 <Admonition type="danger" title="prise en charge multilingue">
@@ -527,7 +527,7 @@ function () {
 }
 ```
 
-Nous avons défini le message à l'aide de [`defineMessages`](#definemessages) pour prendre en charge l'extraction via `babel-plugin-formatjs`, mais ce n'est pas obligatoire si vous n'utilisez pas le plugin Babel.
+Nous avons défini le message à l'aide de [`defineMessages`](#definemessagesdefinemessage) pour prendre en charge l'extraction via `babel-plugin-formatjs`, mais ce n'est pas obligatoire si vous n'utilisez pas le plugin Babel.
 
 <Admonition type="info" title="message simple">
   Les messages peuvent être de simples chaînes _sans_ espaces réservés, et c'est

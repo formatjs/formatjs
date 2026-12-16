@@ -223,9 +223,6 @@ l'extraction échoue. Les descripteurs ignorés restent inchangés.
 
 Indique s'il faut remonter les sélecteurs et aplatir les phrases autant que possible. Par exemple :
 
-La portée de `#` et les décalages de pluriel sont préservés. Certains sélecteurs restent imbriqués lorsque
-les remonter modifierait le nombre affiché par `#`.
-
 ```
 I have {count, plural, one{a dog} other{many dogs}}
 ```
@@ -235,5 +232,8 @@ devient
 ```
 {count, plural, one{I have a dog} other{I have many dogs}}
 ```
+
+La portée de `#` et les décalages de pluriel sont préservés. Certains sélecteurs restent imbriqués lorsque
+les remonter modifierait le nombre affiché par `#`.
 
 L'objectif est de fournir autant de phrases complètes que possible, car les phrases fragmentées ne sont pas adaptées aux traducteurs. Cette transformation est appliquée avant la génération d'identifiants lors de l'utilisation de `overrideIdFn` ou `idInterpolationPattern`, garantissant ainsi que l'identifiant est basé sur le format de message aplati.

@@ -443,9 +443,6 @@ Indique s'il faut préserver les espaces et les sauts de ligne dans la sortie. N
 
 Indique s'il faut remonter les sélecteurs et aplatir les phrases autant que possible. Par exemple :
 
-La portée de `#` et les décalages de pluriel sont préservés. Certains sélecteurs restent imbriqués lorsque
-les remonter modifierait le nombre affiché par `#`.
-
 ```
 I have {count, plural, one{a dog} other{many dogs}}
 ```
@@ -455,6 +452,9 @@ devient
 ```
 {count, plural, one{I have a dog} other{I have many dogs}}
 ```
+
+La portée de `#` et les décalages de pluriel sont préservés. Certains sélecteurs restent imbriqués lorsque
+les remonter modifierait le nombre affiché par `#`.
 
 L'objectif est de fournir autant de phrases complètes que possible, car les phrases fragmentées
 ne sont pas adaptées aux traducteurs.
@@ -504,7 +504,7 @@ Indique s'il faut vérifier l'égalité structurelle des messages entre la local
 
 ### `--message-syntax <syntax>`
 
-Sélectionne `icu` (par défaut), `java-printf` ou `apple-printf` pour
+Sélectionne `icu` (par défaut), `java-printf`, `apple-printf` ou `android` pour
 `--structural-equality`. La CLI npm et le binaire Rust partagent tous deux les validateurs
 printf Rust.
 

@@ -8,7 +8,7 @@ d'exécution ; Rust 1.90 ou ultérieur.
 
 ```toml
 [dependencies]
-formatjs_apple_printf_parser = "0.1"
+formatjs_apple_printf_parser = "0.2"
 ```
 
 ```rust
@@ -50,7 +50,7 @@ formatjs verify "Resources/**/*.xcstrings" \
   --message-syntax apple-printf --structural-equality
 ```
 
-Le mode Apple accepte uniquement les catalogues `.xcstrings`, y compris les variantes
+Le mode Apple accepte les catalogues `.xcstrings`, y compris les variantes
 appareil/pluriel imbriquées et les substitutions nommées. La langue source provient de `sourceLanguage` ;
 les valeurs sources se replient sur les clés de chaînes lorsqu'aucune localisation source n'existe.
 `%#@name@` et `%arg` sont résolus via les métadonnées `argNum` et `formatSpecifier`.
@@ -64,8 +64,8 @@ Les catalogues n'ont pas de drapeau de formatage explicite. La validation dédui
 reste littéral. Un signe pourcent suivi d'une espace est ambigu et ne suffit pas à lui seul à
 marquer une source comme formatée. L'intention de formatage à l'exécution ne peut pas toujours être déduite.
 Les pluriels racines ambigus comportant plusieurs arguments numériques et les substitutions nommées imbriquées
-échouent explicitement. Les anciens formats `.strings`/`.stringsdict` et les catalogues JSON plats
-ne sont pas pris en charge en mode Apple. Voir [la vérification CLI](/docs/tooling/cli#--message-syntax-syntax).
+échouent explicitement. Les ressources natives `.strings`/`.stringsdict` sont également prises en charge ;
+les catalogues JSON plats ne le sont pas. Voir [la vérification CLI](/docs/tooling/cli#--message-syntax-syntax).
 
 Références : [spécificateurs de format Apple](https://developer.apple.com/library/archive/documentation/Cocoa/Conceptual/Strings/Articles/formatSpecifiers.html),
 [grammaire printf Apple](https://developer.apple.com/library/archive/documentation/System/Conceptual/ManPages_iPhoneOS/man3/printf.3.html).

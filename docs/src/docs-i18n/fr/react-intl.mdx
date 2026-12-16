@@ -105,8 +105,8 @@ Nous avons conçu React Intl pour qu'il fonctionne bien avec les bundlers de mod
 
 Que vous utilisiez la version ES6, CommonJS ou UMD de React Intl, toutes fournissent les mêmes exports nommés :
 
-- [`useIntl`](/docs/react-intl/api#useintl)
-- [`defineMessages`](/docs/react-intl/api#definemessages)
+- [`useIntl`](/docs/react-intl/api#hook-useintl)
+- [`defineMessages`](/docs/react-intl/api#definemessagesdefinemessage)
 - [`IntlProvider`](/docs/react-intl/components#intlprovider)
 - [`FormattedDate`](/docs/react-intl/components#formatteddate)
 - [`FormattedTime`](/docs/react-intl/components#formattedtime)
@@ -147,22 +147,24 @@ ReactDOM.render(
 
 React Intl offre deux façons de formater les données : via des [composants React](/docs/react-intl/components) et via son [API](/docs/react-intl/api). Les composants offrent une manière idiomatique en React d'intégrer l'internationalisation dans une application React, et les composants `<Formatted*>` présentent des [avantages](/docs/react-intl/components#pourquoi-des-composants-) par rapport à l'utilisation systématique directe de l'API impérative. L'API doit être utilisée lorsque votre composant React doit formater des données en une chaîne de caractères là où un élément React ne convient pas ; par exemple, un attribut `title` ou `aria`, ou pour un effet de bord dans `componentDidMount`.
 
-L'API impérative de React Intl est accessible via le hook [**`useIntl`**](/docs/react-intl/api#useintl), qui fournit l'objet `intl` contenant toutes les méthodes de formatage.
+L'API impérative de React Intl est accessible via le hook [**`useIntl`**](/docs/react-intl/api#hook-useintl), qui fournit l'objet `intl` contenant toutes les méthodes de formatage.
 
 Voici un exemple utilisant `<IntlProvider>`, les composants `<Formatted*>` et l'API impérative pour mettre en place un contexte i18n et formater des données :
 
 ```tsx
-
 const MS_IN_DAY = 1e3 * 3600 * 24
 
 const PostDate = ({date}) => {
   const intl = useIntl()
   return (
     <span title={intl.formatDate(date)}>
-      <FormattedRelativeTime value={(Date.now() - date)/MS_IN_DAY} unit="day"/>
+      <FormattedRelativeTime
+        value={(Date.now() - date) / MS_IN_DAY}
+        unit="day"
+      />
     </span>
   )
-});
+}
 
 const App = ({post}) => (
   <div>
@@ -172,7 +174,7 @@ const App = ({post}) => (
     </p>
     <div>{post.body}</div>
   </div>
-);
+)
 
 ReactDOM.render(
   <IntlProvider locale={navigator.language}>
@@ -185,7 +187,7 @@ ReactDOM.render(
     />
   </IntlProvider>,
   document.getElementById('container')
-);
+)
 ```
 
 En supposant que `navigator.language` vaut `"en-us"` :
@@ -252,7 +254,7 @@ exclude: /node_modules\/(?!react-intl|intl-messageformat|@formatjs\/icu-messagef
 
 # Applications d'exemple
 
-Il existe plusieurs [**applications d'exemple exécutables**](https://github.com/formatjs/formatjs/tree/master/packages/react-intl/examples) dans ce dépôt Git. C'est un excellent moyen de voir les [concepts fondamentaux](#concepts-fondamentaux) de React Intl en action dans des applications simplifiées.
+Il existe plusieurs [**applications d'exemple exécutables**](https://github.com/formatjs/formatjs/tree/main/packages/react-intl/examples) dans ce dépôt Git. C'est un excellent moyen de voir les [concepts fondamentaux](#concepts-fondamentaux) de React Intl en action dans des applications simplifiées.
 
 # Référence de l'API
 
@@ -343,13 +345,13 @@ const customFormats = {
 
 # Utilisation avancée
 
-Notre guide [Utilisation avancée](guides/advanced-usage) contient des recommandations supplémentaires pour la mise en production dans des environnements où les performances sont importantes.
+Notre guide [Utilisation avancée](/docs/guides/advanced-usage) contient des recommandations supplémentaires pour la mise en production dans des environnements où les performances sont importantes.
 
 # Outillage pris en charge
 
 ## Extraction de messages
 
-Nous avons conçu [@formatjs/cli](tooling/cli) qui vous aide à extraire des messages à partir d'une liste de fichiers. Il utilise [babel-plugin-formatjs](tooling/babel-plugin) en interne et devrait pouvoir extraire les messages si vous les déclarez à l'aide de l'un des mécanismes ci-dessous :
+Nous avons conçu [@formatjs/cli](/docs/tooling/cli) qui vous aide à extraire des messages à partir d'une liste de fichiers. Il utilise [babel-plugin-formatjs](/docs/tooling/babel-plugin) en interne et devrait pouvoir extraire les messages si vous les déclarez à l'aide de l'un des mécanismes ci-dessous :
 
 ```tsx
 defineMessages({
@@ -379,4 +381,4 @@ function Comp(props) {
 
 ## Plugin ESLint
 
-Nous avons également conçu [eslint-plugin-formatjs](tooling/linter) qui aide à appliquer des règles spécifiques sur vos messages si votre prestataire de traduction impose des restrictions.
+Nous avons également conçu [eslint-plugin-formatjs](/docs/tooling/linter) qui aide à appliquer des règles spécifiques sur vos messages si votre prestataire de traduction impose des restrictions.
