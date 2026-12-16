@@ -1,0 +1,62 @@
+## Qu'est-ce que l'internationalisation et pourquoi est-ce important ?
+
+Un logiciel internationalisé prend en charge les langues et les usages culturels des personnes du monde entier. Le Web touche toutes les régions du globe. Les applications web internationalisées offrent une excellente expérience utilisateur à tous, où qu'ils se trouvent.
+
+Un logiciel localisé s'adapte à une langue et à une culture précises : il traduit le texte dans la langue de l'utilisateur et formate les données conformément à ses attentes. Une application est généralement localisée pour un petit ensemble de locales.
+
+La [spécification d'internationalisation JavaScript ECMA-402](https://github.com/tc39/ecma402) en propose une excellente vue d'ensemble.
+
+## Locales : langue et région
+
+Une « locale » désigne les attentes linguistiques et culturelles propres à une région. Elle est représentée par un « code de locale » défini dans [UTS LDML](https://www.unicode.org/reports/tr35/tr35.html#Identifiers).
+
+Ce code se compose de plusieurs parties séparées par des traits d'union (-). La première partie est une courte chaîne représentant la langue. La deuxième partie, facultative, est une courte chaîne représentant la région. Diverses extensions et variantes peuvent en outre être spécifiées.
+
+Pour savoir comment choisir les bons composants de locale, consultez l'[article du W3C sur le choix des étiquettes de langue](https://www.w3.org/International/questions/qa-choosing-language-tags).
+
+En général, les applications web sont localisées uniquement par langue ou par combinaison langue-région. Voici des exemples de tels codes de locale :
+
+- `en` pour l'anglais
+- `en-US` pour l'anglais tel qu'il est parlé aux États-Unis
+- `en-GB` pour l'anglais tel qu'il est parlé au Royaume-Uni
+- `es-AR` pour l'espagnol tel qu'il est parlé en Argentine
+- `ar-001` pour l'arabe tel qu'il est parlé dans le monde entier
+- `ar-AE` pour l'arabe tel qu'il est parlé aux Émirats arabes unis
+
+La plupart des applications internationalisées ne prennent en charge qu'une courte liste de locales.
+
+## Traduire les chaînes
+
+Votre application contient probablement du texte rédigé dans une langue naturelle, comme l'anglais ou le japonais. Pour prendre en charge d'autres locales, vous devrez traduire ces chaînes.
+
+FormatJS fournit un mécanisme qui vous permet d'écrire le cœur « logiciel » de votre application sans code spécifique pour les différentes traductions. Les particularités de chaque locale sont encapsulées dans vos chaînes traduites et dans nos bibliothèques.
+
+```tsx
+const messages = {
+  en: {
+    GREETING: 'Hello {name}',
+  },
+  fr: {
+    GREETING: 'Bonjour {name}',
+  },
+}
+```
+
+Nous utilisons la [syntaxe ICU Message](https://unicode-org.github.io/icu/userguide/format_parse/messages), également employée en [Java](http://docs.oracle.com/javase/7/docs/api/java/text/MessageFormat.html), en C, en PHP et sur diverses autres plateformes.
+
+## Regrouper les chaînes traduites
+
+Il est courant d'organiser ses traductions avant tout par locale, car seules les traductions de la locale courante de l'utilisateur sont nécessaires. Nos intégrations avec les moteurs de templates et les bibliothèques de composants sont conçues pour fonctionner avec les traductions d'une seule locale. Si votre application est complexe, vous pouvez subdiviser davantage vos traductions, par exemple par page ou par section du site.
+
+## Structure du code
+
+Le formatage et la présentation effectifs des données et des chaînes traduites suivent généralement ces étapes :
+
+1. Déterminer la locale de l'utilisateur, comme décrit dans le guide des environnements d'exécution.
+2. Configurer l'une des intégrations de FormatJS avec les données suivantes :
+   - la locale courante de l'utilisateur
+   - les chaînes traduites pour cette locale
+   - éventuellement, des formats personnalisés
+3. Appeler le moteur de templates en lui passant les données à formater.
+
+Pour des conseils pratiques sur la rédaction de messages faciles à traduire, consultez [Bonnes pratiques d'internationalisation](/docs/guides/best-practices).

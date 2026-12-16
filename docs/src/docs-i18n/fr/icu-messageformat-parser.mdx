@@ -1,0 +1,101 @@
+Analyse les [chaînes ICU Message](https://unicode-org.github.io/icu/userguide/format_parse/messages) en un AST via JavaScript.
+
+[![npm Version](https://badgen.net/npm/v/@formatjs/icu-messageformat-parser)](https://www.npmjs.com/package/@formatjs/icu-messageformat-parser)
+[![size](https://badgen.net/bundlephobia/minzip/@formatjs/icu-messageformat-parser)](https://bundlephobia.com/result?p=@formatjs/icu-messageformat-parser)
+
+## Vue d'ensemble
+
+Ce paquet implémente un analyseur en JavaScript qui transforme les [chaînes ICU Message](https://unicode-org.github.io/icu/userguide/format_parse/messages) standard de l'industrie — utilisées pour l'internationalisation — en un AST. L'AST produit peut ensuite être utilisé par un compilateur, tel que [`intl-messageformat`](/docs/intl-messageformat), afin de générer des chaînes formatées et localisées destinées à être affichées aux utilisateurs.
+
+L'analyseur détecte la prise en charge des échappements de propriétés Unicode au démarrage et se replie sur des plages de caractères générées lorsqu'ils ne sont pas disponibles. Aucun polyfill d'expressions régulières n'est requis pour l'analyse des identifiants.
+
+Les balises de texte enrichi et les arguments ICU fonctionnent sur les pages ASP.NET ScriptManager où MicrosoftAjax remplace `String.prototype.startsWith`.
+
+## Utilisation
+
+```ts
+const ast = parse(`this is {count, plural,
+  one{# dog}
+  other{# dogs}
+}`)
+```
+
+### Préserver les échappements
+
+Utilisez `captureEscapes: true` lors de l'analyse de messages destinés à être imprimés ou transformés. Les nœuds littéraux conservent leur `value` décodée et ajoutent une chaîne `rawValue` contenant leur orthographe ICU d'origine :
+
+```ts
+import {parse} from '@formatjs/icu-messageformat-parser'
+import {printAST} from '@formatjs/icu-messageformat-parser/printer.js'
+
+const message = "a''''{name}"
+const ast = parse(message, {captureEscapes: true})
+printAST(ast) // "a''''{name}"
+```
+
+`rawValue` est préservée lors de la sérialisation JSON. Le formatage continue d'utiliser la valeur décodée. L'imprimante valide `rawValue` par rapport à la valeur et au contexte actuels avant de la réutiliser. Une orthographe obsolète ou inadaptée est de nouveau échappée. Déplacer des littéraux dans un autre contexte peut nécessiter des guillemets différents ; l'ordre des sélecteurs et le formatage des arguments restent normalisés. Sans `rawValue`, l'imprimante émet des échappements canoniques équivalents plutôt que de conserver l'orthographe source.
+
+La capture est désactivée par défaut afin de garder les AST d'exécution compacts. Le plugin Babel, le transformateur TypeScript, unplugin et la CLI Rust l'activent lors de l'aplatissement des messages. Les appelants Rust utilisent `ParserOptions { capture_escapes: true, ..Default::default() }`.
+
+Le remontage (hoisting) des sélecteurs préserve la portée et les décalages du `#` de pluriel. Lorsque le déplacement d'un `#` ajusté par un décalage changerait sa signification, l'aplatissement maintient cette partie du message dans sa portée de pluriel d'origine.
+
+### Exemple
+
+```tsx live
+<pre>
+  {JSON.stringify(
+    IcuMessageFormatParser.parse(
+      `On {takenDate, date, short} <bold>{name}</bold> took {numPhotos, plural,
+          =0 {no photos.}
+          =1 {one photo.}
+          other {# photos.}
+        }`
+    ),
+    undefined,
+    2
+  )}
+</pre>
+```
+
+## Squelettes DateTime pris en charge
+
+ICU propose un [large éventail de motifs](https://www.unicode.org/reports/tr35/tr35-dates.html#Date_Field_Symbol_Table) pour personnaliser le format de date et d'heure. Cependant, tous ne sont pas disponibles via l'API Intl d'ECMA-402. Par conséquent, notre analyseur ne prend en charge que les motifs suivants
+
+| Symbole | Signification                     | Remarques                         |
+| ------- | --------------------------------- | --------------------------------- |
+| G       | Indicateur d'ère                  |
+| y       | année                             |
+| M       | mois de l'année                   |
+| L       | mois autonome de l'année          |
+| d       | jour du mois                      |
+| E       | jour de la semaine                |
+| e       | jour local de la semaine          | `e..eee` n'est pas pris en charge |
+| c       | jour local autonome de la semaine | `c..ccc` n'est pas pris en charge |
+| a       | Indicateur AM/PM                  |
+| h       | Heure [1-12]                      |
+| H       | Heure [0-23]                      |
+| K       | Heure [0-11]                      |
+| k       | Heure [1-24]                      |
+| m       | Minute                            |
+| s       | Seconde                           |
+| z       | Fuseau horaire                    |
+
+Avec l'option d'analyse `locale`, `j` utilise le cycle horaire préféré de la locale. Les options `hourCycle` explicites et les extensions `u-hc` ont priorité. L'analyseur prend en charge à la fois `Intl.Locale.getHourCycles()` et l'ancienne propriété `hourCycles`.
+
+## Comparaison structurelle
+
+`isStructurallySame` de `@formatjs/icu-messageformat-parser/manipulator.js` accepte les arguments de date et d'heure partagés tels que `Resets {resetDate, date, ::EEE} at {resetDate, time, short}.` Les traductions peuvent réordonner ces formats, mais doivent conserver les deux rôles.
+
+## Benchmarks
+
+```
+complex_msg AST length 10861
+normal_msg AST length 1665
+simple_msg AST length 364
+string_msg AST length 131
+
+complex_msg x 29,940 ops/sec ±1.23% (89 runs sampled)
+normal_msg x 253,612 ops/sec ±1.01% (92 runs sampled)
+simple_msg x 1,805,642 ops/sec ±0.70% (94 runs sampled)
+string_msg x 2,694,133 ops/sec ±1.05% (95 runs sampled)
+```

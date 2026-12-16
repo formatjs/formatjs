@@ -1,0 +1,73 @@
+---
+title: Apple Printf Parser (Rust)
+---
+
+`formatjs_apple_printf_parser` analyse les chaînes de format Apple Foundation utilisées par
+`NSString`, `CFString` et Swift `String(format:)` sur iOS/macOS. Aucune dépendance
+d'exécution ; Rust 1.90 ou ultérieur.
+
+```toml
+[dependencies]
+formatjs_apple_printf_parser = "0.1"
+```
+
+```rust
+use formatjs_apple_printf_parser::{parse, Element};
+
+let elements = parse("Hello %2$@, %1$ld %%").unwrap();
+let indices: Vec<_> = elements.iter().filter_map(|element| match element {
+    Element::Specifier(specifier) => specifier.argument.map(|argument| argument.index),
+    Element::Literal(_) => None,
+}).collect();
+assert_eq!(indices, [2, 1]);
+```
+
+Les littéraux et spécificateurs empruntés conservent leurs intervalles d'octets UTF-8. Les spécificateurs exposent
+le texte brut, les drapeaux, la largeur et la précision fixes/dynamiques, la longueur, le type de conversion, le
+caractère de conversion d'origine et l'argument de valeur résolu indexé à partir de 1. Le format dynamique `%*.*f`
+consomme la largeur, la précision, puis la valeur. Les arguments positionnels prennent en charge la réorganisation et
+la réutilisation ; l'indexation mixte, les trous, les indices nuls et les dépassements produisent des erreurs structurées.
+CoreFoundation limite les indices explicites à 127.
+`parse_specifier(input, first_argument)` analyse un seul jeton de tête pour les fragments
+de catalogue, avec des indices ordinaires commençant à l'argument fourni. Elle autorise les
+trous positionnels afin que le catalogue englobant puisse les résoudre.
+
+Les significations Foundation s'appliquent : `%@` objets, `%C` unités de code UTF-16, `%S` chaînes
+UTF-16, `%s` chaînes d'octets, `%D/%U/%O` alias d'entiers 32 bits. Les longueurs d'entiers
+`hh h l ll q j z t` et les longueurs flottantes `l L` sont prises en charge. Ces significations diffèrent
+de la libc ; `%lc/%ls` ne sont pas mappés vers UTF-16.
+
+L'analyseur implémente un sous-ensemble strict et documenté. Il rejette `%n`, les références
+`.stringsdict` nommées (`%#@name@`), les annotations de confidentialité de journalisation, le groupement
+par apostrophe et les longueurs sur les conversions d'objet/pointeur/chaîne/caractère. Il n'émule pas
+le repli littéral de Foundation pour les conversions mal formées. Les valeurs d'exécution, les
+différences d'ABI, le décodage plist et l'expansion des pluriels restent à la charge de l'appelant.
+
+## Valider des catalogues de traduction
+
+```sh
+formatjs verify "Resources/**/*.xcstrings" \
+  --message-syntax apple-printf --structural-equality
+```
+
+Le mode Apple accepte uniquement les catalogues `.xcstrings`, y compris les variantes
+appareil/pluriel imbriquées et les substitutions nommées. La langue source provient de `sourceLanguage` ;
+les valeurs sources se replient sur les clés de chaînes lorsqu'aucune localisation source n'existe.
+`%#@name@` et `%arg` sont résolus via les métadonnées `argNum` et `formatSpecifier`.
+Les catégories de pluriel peuvent différer selon la locale ; les branches peuvent omettre leur valeur de sélecteur.
+Chaque branche préserve les exigences de son cas source correspondant, ou du repli source
+`other`. Les types/longueurs d'arguments et les rôles dynamiques de largeur/précision restent
+cohérents. Les catalogues sources doivent identifier les types pour toutes les positions d'arguments.
+
+Les catalogues n'ont pas de drapeau de formatage explicite. La validation déduit les messages formatés
+à partir des spécificateurs d'arguments sources ou des métadonnées de substitution ; un texte de pourcentage simple
+reste littéral. Un signe pourcent suivi d'une espace est ambigu et ne suffit pas à lui seul à
+marquer une source comme formatée. L'intention de formatage à l'exécution ne peut pas toujours être déduite.
+Les pluriels racines ambigus comportant plusieurs arguments numériques et les substitutions nommées imbriquées
+échouent explicitement. Les anciens formats `.strings`/`.stringsdict` et les catalogues JSON plats
+ne sont pas pris en charge en mode Apple. Voir [la vérification CLI](/docs/tooling/cli#--message-syntax-syntax).
+
+Références : [spécificateurs de format Apple](https://developer.apple.com/library/archive/documentation/Cocoa/Conceptual/Strings/Articles/formatSpecifiers.html),
+[grammaire printf Apple](https://developer.apple.com/library/archive/documentation/System/Conceptual/ManPages_iPhoneOS/man3/printf.3.html).
+Les tests dérivent de ces références et de l'analyseur de CoreFoundation ; les tests Linux ne
+revendiquent pas la conformité avec le runtime Darwin.

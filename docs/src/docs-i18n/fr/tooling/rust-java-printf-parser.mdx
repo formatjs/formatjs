@@ -1,0 +1,46 @@
+---
+title: Java Printf Parser (Rust)
+---
+
+`formatjs_java_printf_parser` analyse la syntaxe du [Formatter de Java SE 17](https://docs.oracle.com/en/java/javase/17/docs/api/java.base/java/util/Formatter.html), y compris les espaces réservés de style printf d'Android. Il n'a aucune dépendance d'exécution et nécessite Rust 1.90 ou une version ultérieure.
+
+```toml
+[dependencies]
+formatjs_java_printf_parser = "0.1"
+```
+
+```rust
+use formatjs_java_printf_parser::{parse, Element};
+
+let elements = parse("Hello %2$s, %s %<s %%").unwrap();
+let indices: Vec<_> = elements.iter().filter_map(|element| match element {
+    Element::Specifier(specifier) => specifier.argument.map(|argument| argument.index),
+    Element::Literal(_) => None,
+}).collect();
+assert_eq!(indices, [2, 1, 1]);
+```
+
+`parse(&str)` renvoie des nœuds empruntés `Element::Literal` et `Element::Specifier`. Chaque nœud porte des offsets en octets UTF-8 dans l'entrée d'origine. Un spécificateur conserve son texte brut, l'ordre d'origine de ses drapeaux, son index explicite, la référence d'argument résolue (à partir de un), sa largeur, sa précision, son type de conversion et son mode majuscule. `ParseError` porte un `ErrorKind` structuré et une plage d'octets.
+
+Les index explicites (`%2$s`) ne font pas avancer le compteur ordinaire (`%s`). L'indexation relative (`%<s`) réutilise l'argument consommé précédent. Les conversions pourcentage (`%%`) et saut de ligne (`%n`) ne consomment rien et ne modifient aucun des deux compteurs. Les conversions de date et d'heure conservent la casse du suffixe indépendamment du préfixe `t`/`T`.
+
+L'analyseur vérifie la grammaire Java et les contraintes de format indépendantes des arguments. Les types et valeurs à l'exécution restent à la charge de l'appelant : par exemple, `%#s` nécessite un `Formattable` Java. L'analyse ne compare pas les exigences d'arguments de la source et de la traduction.
+
+Pour Android, décodez d'abord le XML de la ressource et respectez `formatted="false"`. Analysez chaque élément de pluriel ou de tableau indépendamment, car l'indexation des arguments recommence pour chaque chaîne formatée. Le balisage XML, les échappements par barre oblique inversée et les accolades restent du texte littéral. Les modificateurs de longueur du printf C et le `%@` d'iOS sont des dialectes distincts.
+
+Les tests d'oracle basés sur le Formatter de Java couvrent les combinaisons de conversions et de drapeaux ainsi que la sélection des arguments. Java n'est qu'une dépendance de test ; les consommateurs n'ont besoin d'aucune JVM. Release Please et le workflow de release des crates enregistrent cette crate.
+
+## Valider les catalogues de traduction
+
+Les CLI npm et Rust peuvent comparer les exigences d'arguments printf de Java :
+
+```sh
+formatjs verify "lang/*.json" --source-locale en \
+  --message-syntax java-printf --structural-equality
+```
+
+L'analyseur reste indépendant de cette politique. La validation de la CLI compare les index
+d'arguments résolus et les ensembles d'exigences de conversion, autorise les références réordonnées
+ou répétées, et signale les erreurs de syntaxe ainsi que les arguments manquants, en trop ou incompatibles.
+Consultez [la vérification par la CLI](/docs/tooling/cli#--message-syntax-syntax) pour les règles d'entrée et
+de compatibilité.

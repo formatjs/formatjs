@@ -1,0 +1,84 @@
+## Passer à React Intl 12
+
+React Intl 11 était une version de transition instable.
+Passez de la 10 ou de la 11 au dernier correctif 12.x et utilisez TypeScript 5.4 ou une version ultérieure.
+Le comportement du formatage en JavaScript reste inchangé.
+
+## Générer les types des messages
+
+Activez cette règle ESLint et exécutez `eslint --fix` :
+
+```json
+{
+  "rules": {
+    "formatjs/enforce-message-types": ["error", {"generateTypes": true}]
+  }
+}
+```
+
+La règle lit vos messages ICU et ajoute les types de leurs arguments :
+
+```tsx
+// Before
+const items = defineMessage({defaultMessage: '{count, number} items'})
+
+// After autofix
+const items = defineMessage<{readonly count: number | bigint}>({
+  defaultMessage: '{count, number} items',
+})
+
+intl.$t(items, {count: 2}) // OK
+intl.$t(items, {count: 'two'}) // Type error
+intl.$t(items) // Type error: count is required
+```
+
+Les messages sans arguments n'ont besoin d'aucun générique : `defineMessage({defaultMessage:
+'Hello'})` rejette par défaut les valeurs superflues. La correction automatique supprime les `<{}>` redondants.
+Les messages avec arguments ont besoin des types générés, y compris lors d'une mise à niveau depuis
+un correctif 12.x antérieur.
+
+Gardez la règle activée pour mettre à jour les types quand les messages changent. Corrigez manuellement
+les diagnostics restants ; consultez la [documentation de la règle](/docs/tooling/linter#enforce-message-types)
+pour connaître les cas pris en charge.
+
+## Vérifier ces changements avec rupture de compatibilité
+
+### Les génériques des formateurs décrivent désormais les arguments des messages
+
+Le premier générique de `formatMessage` et de `$t` décrit désormais les arguments ICU.
+Le résultat enrichi passe au deuxième générique, dont la valeur par défaut est `React.ReactNode` :
+
+```tsx
+// Before
+intl.$t<React.ReactNode>(descriptor, values)
+
+// After
+intl.$t<{name: MessageValue}, React.ReactNode>(descriptor, values)
+```
+
+Importez `MessageValue` depuis `react-intl`. Avec des résultats typés de `defineMessage` ou de
+`defineMessages`, omettez les génériques à l'appel : le descripteur les fournit.
+Les descripteurs simples, non typés, restent permissifs.
+
+### Les résultats des helpers sont en lecture seule
+
+Créez un nouveau descripteur ou catalogue au lieu de modifier le résultat de
+`defineMessage` ou de `defineMessages`. Il s'agit d'une restriction TypeScript ; les objets
+ne sont pas gelés à l'exécution.
+
+Si vous avez besoin d'ID littéraux ou de métadonnées personnalisées en plus de types d'arguments explicites,
+utilisez `defineMessage<Values, typeof descriptor>(descriptor)` ou
+`defineMessages<Contracts, typeof catalog>(catalog)`. TypeScript ne peut pas inférer
+le deuxième générique une fois que vous avez fourni le premier.
+
+Les expressions d'instanciation héritées `defineMessages<Key, Descriptor>` nécessitent le
+troisième générique : `defineMessages<Key, Descriptor, Record<Key, Descriptor>>`.
+
+### FormattedMessage typé vérifie les valeurs
+
+`<FormattedMessage {...items} values={{count: 2}} />` vérifie les mêmes types d'arguments
+que `$t`. Les arguments obligatoires nécessitent `values` ; les balises enrichies nécessitent des callbacks.
+Évitez d'élargir les descripteurs typés en `MessageDescriptor`, ce qui fait perdre ces vérifications.
+
+Pour les appels par ID uniquement, vous pouvez éventuellement
+[enregistrer les arguments des messages](/docs/react-intl/api#arguments-de-message-enregistrés).

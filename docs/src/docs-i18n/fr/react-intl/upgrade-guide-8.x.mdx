@@ -1,0 +1,74 @@
+## Changements d'API avec rupture de compatibilité
+
+### React 18 et versions antérieures ne sont plus pris en charge
+
+`react-intl` v8 nécessite React 19. Si vous utilisez React 18 ou une version antérieure, restez sur `react-intl` v7.
+
+<Admonition type="warning">
+  À partir de la version
+  [10.1.14](https://github.com/formatjs/formatjs/releases/tag/react-intl%4010.1.14),
+  `react-intl` prend à nouveau en charge React 18.
+</Admonition>
+
+Avant :
+
+```json
+{
+  "dependencies": {
+    "react": "^16.6.0 || ^17 || ^18",
+    "react-intl": "^7"
+  }
+}
+```
+
+Après :
+
+```json
+{
+  "dependencies": {
+    "react": "^19",
+    "react-intl": "^8"
+  }
+}
+```
+
+### Conversion vers ESM
+
+`react-intl` est désormais un paquet purement ESM (`"type": "module"` dans package.json). Si vous utilisez CommonJS, vous devrez utiliser `import()` dynamique ou migrer votre projet vers ESM.
+
+### Le texte enrichi utilise Fragment au lieu de cloneElement
+
+Les éléments de texte enrichi sont désormais enveloppés dans `React.Fragment` au lieu d'utiliser `React.cloneElement`. Cela corrige [#5135](https://github.com/formatjs/formatjs/issues/5135) et évite les avertissements de dépréciation dans React 19 où `cloneElement` est déconseillé.
+
+Si vous vous appuyiez sur la fusion des props via `cloneElement` dans les callbacks de texte enrichi, vous devrez peut-être mettre à jour votre code :
+
+Avant (v7 — utilisait cloneElement en interne) :
+
+```tsx
+intl.formatMessage(
+  {defaultMessage: 'Hello <b>world</b>'},
+  {b: chunks => <strong className="bold">{chunks}</strong>}
+)
+```
+
+Après (v8 — même API, mais l'enveloppement interne utilise Fragment) :
+
+L'API est identique. Il s'agit uniquement d'un changement avec rupture de compatibilité si vous dépendiez du comportement interne de cloneElement pour la fusion des props.
+
+### `@types/react` déplacé vers les peer dependencies
+
+`@types/react` est désormais une peer dependency au lieu d'une dépendance directe. Assurez-vous qu'il est installé dans votre projet :
+
+```bash
+npm install --save-dev @types/react
+```
+
+### Sous-dépendances de polyfills converties vers ESM
+
+Plusieurs dépendances transitives (`@formatjs/intl-getcanonicallocales`, `@formatjs/intl-pluralrules`, `@formatjs/intl-locale`, `@formatjs/intl-numberformat`, `@formatjs/intl-datetimeformat`) ont également été converties vers ESM.
+
+## Nouvelles fonctionnalités
+
+### Typage strict des surcharges de `format`
+
+`FormattedDate`, `FormattedTime`, `FormattedDateParts` et `FormattedTimeParts` prennent désormais en charge le typage strict de la prop `format` via les surcharges globales de type `FormatjsIntl.Formats`. `FormattedTime` et `FormattedTimeParts` utilisent désormais correctement la surcharge Formats `time` au lieu de `date`.

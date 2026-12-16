@@ -1,0 +1,298 @@
+Un polyfill/ponyfill pour Intl.Locale, testé avec la [suite officielle de tests de conformité ECMAScript](https://github.com/tc39/test262)
+
+[![npm Version](https://img.shields.io/npm/v/@formatjs/intl-locale.svg?style=flat-square)](https://www.npmjs.org/package/@formatjs/intl-locale)
+![size](https://badgen.net/bundlephobia/minzip/@formatjs/intl-locale)
+
+## Conformité à la spécification ECMA-402
+
+Ce paquet implémente `Intl.Locale`. Consultez le [rapport de conformité](https://github.com/formatjs/formatjs/blob/main/knowledge-base/014-test262-conformance.md) pour connaître la couverture testée et les limites connues.
+
+`-u-kn-false` définit `numeric` à `false` ; la comparaison des extensions suit
+[ECMA-262 §7.2.9 SameValue](https://tc39.es/ecma262/#sec-samevalue).
+
+### ✅ Fonctionnalités implémentées
+
+#### Propriétés principales
+
+- **`baseName`** - Locale de base sans extensions (par exemple, « en-US »)
+- **`language`** - Sous-étiquette de langue (par exemple, « en »)
+- **`script`** - Sous-étiquette d'écriture (par exemple, « Latn »)
+- **`region`** - Sous-étiquette de région (par exemple, « US »)
+- **`calendar`** - Identifiant de calendrier (par exemple, « gregory »)
+- **`collation`** - Identifiant de collation (par exemple, « emoji »)
+- **`hourCycle`** - Cycle horaire (par exemple, « h12 », « h23 »)
+- **`numberingSystem`** - Système de numération (par exemple, « latn »)
+- **`numeric`** - Indicateur de collation numérique
+- **`caseFirst`** - Option de collation donnant la priorité à la casse
+
+#### Méthodes principales
+
+- **`maximize()`** - Ajoute les sous-étiquettes probables (par exemple, « en » → « en-Latn-US »)
+- **`minimize()`** - Supprime les sous-étiquettes probables (par exemple, « en-Latn-US » → « en »)
+- **`toString()`** - Renvoie la chaîne de locale complète
+- **`getCalendars()`** - Renvoie les calendriers pris en charge pour la locale
+- **`getCollations()`** - Renvoie les collations prises en charge pour la locale
+- **`getHourCycles()`** - Renvoie les cycles horaires pris en charge pour la locale
+- **`getNumberingSystems()`** - Renvoie les systèmes de numération pris en charge pour la locale
+- **`getTimeZones()`** - Renvoie les fuseaux horaires pris en charge pour la région de la locale
+- **`getTextInfo()`** - Renvoie les informations sur le sens d'écriture du texte
+- **`getWeekInfo()`** - Renvoie les informations relatives à la semaine
+
+### Exemples d'utilisation
+
+#### Import global
+
+```js
+import '@formatjs/intl-locale/polyfill.js'
+
+// Create locale
+const locale = new Intl.Locale('en-US')
+locale.language // "en"
+locale.region // "US"
+locale.baseName // "en-US"
+
+// With Unicode extensions
+const localeWithExt = new Intl.Locale('en-US-u-ca-buddhist-nu-thai')
+localeWithExt.calendar // "buddhist"
+localeWithExt.numberingSystem // "thai"
+
+// Maximize/minimize
+const minimal = new Intl.Locale('en')
+const maximized = minimal.maximize()
+maximized.toString() // "en-Latn-US"
+
+const full = new Intl.Locale('en-Latn-US')
+const minimized = full.minimize()
+minimized.toString() // "en"
+
+// Get locale capabilities
+locale.getCalendars() // ["gregory"]
+locale.getNumberingSystems() // ["latn"]
+locale.getHourCycles() // ["h12"]
+locale.getTimeZones() // ["America/Adak", "America/Anchorage", ...]
+
+// Text and week info
+locale.getTextInfo() // {direction: "ltr"}
+locale.getWeekInfo() // {firstDay: 7, weekend: [6, 7]}
+```
+
+<Admonition type="info">
+    L'import global n'inclut pas les déclarations de types TypeScript.
+    Pour les projets TypeScript, nous recommandons plutôt d'utiliser les imports de modules ES.
+
+    Si vous choisissez d'utiliser l'import global, vous devez, pour éviter les erreurs de type, inclure manuellement dans votre projet les fichiers de déclaration de types correspondants (.d.ts).
+
+</Admonition>
+
+#### Modules ES
+
+```js
+import {Locale} from '@formatjs/intl-locale'
+
+// Create locale
+const locale = new Locale('en-US')
+locale.language // "en"
+```
+
+## Installation
+
+<Tabs
+groupId="npm"
+defaultValue="npm"
+values={[
+{label: 'npm', value: 'npm'},
+{label: 'yarn', value: 'yarn'},
+{label: 'pnpm', value: 'pnpm'},
+]}>
+<TabItem value="npm">
+
+```sh
+npm i @formatjs/intl-locale
+```
+
+</TabItem>
+<TabItem value="yarn">
+
+```sh
+yarn add @formatjs/intl-locale
+```
+
+</TabItem>
+<TabItem value="pnpm">
+
+```sh
+pnpm add @formatjs/intl-locale
+```
+
+</TabItem>
+</Tabs>
+
+## Prérequis
+
+- [`Intl.getCanonicalLocales`](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Intl/getCanonicalLocales) ou son [polyfill](intl-getcanonicallocales)
+
+## Utilisation
+
+### Via polyfill-fastly.io
+
+Vous pouvez utiliser le [générateur d'URL de polyfill-fastly.io](https://polyfill-fastly.io/) pour créer une balise script de polyfill pour `Intl.Locale`. Par exemple :
+
+```html
+<!-- Polyfill Intl.Locale & its dependencies -->
+<script src="https://polyfill-fastly.io/v3/polyfill.min.js?features=Intl.Locale"></script>
+```
+
+### Utilisation simple
+
+```tsx
+import '@formatjs/intl-locale/polyfill.js'
+```
+
+### Import dynamique + détection des capacités
+
+```tsx
+async function polyfill() {
+  // This platform already supports Intl.Locale
+  if (shouldPolyfill()) {
+    await import('@formatjs/intl-locale/polyfill.js')
+  }
+  // Alternatively, force the polyfill regardless of support
+  await import('@formatjs/intl-locale/polyfill-force.js')
+}
+```
+
+Lorsque ce paquet installe `Intl.Locale`, il connecte également les valeurs Locale à
+`Intl.getCanonicalLocales`. Si le canonicaliseur installé ne reconnaît pas les
+emplacements privés Locale de FormatJS, l'installation le remplace par le canonicaliseur
+FormatJS importé. Les valeurs Locale natives créées avant le remplacement restent
+reconnues. Importer uniquement le ponyfill `Locale` préserve les API globales natives.
+
+## Tests
+
+La cible Bazel `:test262` exécute la suite amont par rapport à une base d'échecs revue. Une vérification réussie par rapport à cette base ne signifie pas que tous les tests sont passés. Consultez le [rapport de conformité](https://github.com/formatjs/formatjs/blob/main/knowledge-base/014-test262-conformance.md) ; exécutez `bazel test //packages/intl-locale:test262-strict` pour exiger zéro échec.
+
+La couverture de Locale Info inclut l'ordre de collation, les valeurs par défaut des formateurs, les
+métadonnées de sens d'écriture et les alias d'extensions Unicode. La suite isolée teste
+l'installation de Locale, y compris sa connexion au canonicaliseur.
+`bazel test //tools/test262:combined-locale` installe tous les polyfills FormatJS pour
+vérifier leur comportement conjoint.
+
+## Options de jour de la semaine et numériques
+
+`firstDayOfWeek` accepte des identifiants de type Unicode comme `mon`. Les chaînes numériques
+`0` et `7` deviennent toutes deux `sun` ; `1` à `6` deviennent `mon` à `sat`.
+Le mot-clé Unicode numérique vide dans `en-u-kn` définit `numeric` à `true`.
+
+## Compatibilité des informations de semaine
+
+`getWeekInfo()` suit le brouillon actuel d'ECMA-402 : `{firstDay, weekend}` avec
+les numéros de jour de la semaine ISO (lundi = 1, dimanche = 7) et un nouveau tableau weekend à chaque appel.
+**Rupture de compatibilité :** la propriété `minimalDays` de la proposition précédente a été supprimée.
+Les consommateurs qui calculent des numéros de semaine locaux doivent obtenir cette valeur séparément.
+Les données de semaine tiennent compte des surcharges de région `rg` disponibles, des préférences de subdivision `sd`
+en l'absence de région explicite, et des surcharges de premier jour `fw` reconnues.
+
+### Validation du receveur
+
+Les accesseurs et méthodes de Locale exigent une véritable instance Locale initialisée.
+Les objets héritant de `Locale.prototype` et les proxies enveloppant des instances Locale
+lèvent une `TypeError`. Les appels échoués ne confèrent pas la marque Locale au receveur.
+
+Les étiquettes de locale fournies sous forme d'objet utilisent la conversion standard en chaîne, y compris `Symbol.toPrimitive`
+avec l'indication string et le repli ordinaire sur `valueOf`. Les objets appelables sont
+acceptés ; les valeurs primitives autres que les chaînes sont rejetées.
+
+L'option de constructeur `variants` remplace les sous-étiquettes de variante existantes tout en
+préservant les extensions. Les variantes vides, mal formées ou en double lèvent une `RangeError`.
+
+Les étiquettes de locale sont canonicalisées avant l'application des surcharges du constructeur, de sorte que
+la résolution des alias utilise le contexte de langue et d'écriture d'origine.
+
+`minimize()` teste les réductions de la locale maximisée en préservant les variantes et les
+extensions. Par exemple, `und-Thai` est minimisé en `th` et `zh-Hant` en `zh-TW`.
+
+Les préférences de calendrier et de cycle horaire tiennent compte des données de surcharge `rg` disponibles, puis de la
+région explicite, de la subdivision `sd`, de la région probable et du repli mondial. Une surcharge
+sans données se replie sur la région préférée ordinaire.
+
+Les accesseurs d'options de Locale exposent les valeurs Unicode canoniques, cohérentes avec l'étiquette
+sérialisée. Par exemple, l'option de calendrier `islamicc` est résolue en `islamic-civil`.
+
+`maximize()` préserve les composants fournis et laisse inchangées les étiquettes sans correspondance.
+Il ne recherche les candidats de sous-étiquettes probables que pour la langue demandée.
+
+`getCollations()` filtre les candidats globaux en fonction de la locale demandée. Une
+extension `co` explicite renvoie cette valeur ; une locale sans correspondance renvoie
+`emoji` et `eor`.
+
+## Modifications des informations de locale
+
+`getTextInfo()` suit les métadonnées des écritures. Les extensions Unicode ne modifient pas le
+sens d'écriture ; les écritures inconnues ou sans orientation renvoient `{direction: undefined}`.
+Les consommateurs doivent gérer ce cas.
+
+`getNumberingSystems()` renvoie un seul système par défaut pour la locale
+`Intl.NumberFormat` correspondante, sauf si une extension `nu` explicite le restreint.
+En l'absence de locale de formateur correspondante, il renvoie `['latn']`.
+
+## Extension Rust pour Hermes
+
+Le SDK Hermes inclut une implémentation Rust d'`Intl.Locale`. Compilez l'archive
+sous Linux, extrayez-la, puis liez sa cible Bazel `:locale` en plus du runtime
+Hermes. Consultez [l'installation du SDK](https://github.com/formatjs/formatjs/blob/main/native/hermes/package/README.md)
+et l'[exemple autonome](https://github.com/formatjs/formatjs/tree/main/examples/hermes-intl).
+
+```cpp
+#include <formatjs/hermes/canonical_locales.h>
+#include <formatjs/hermes/supported_values.h>
+#include <formatjs/hermes/intl_locale.h>
+
+formatjs::installCanonicalLocales(*runtime);
+// Install any trusted formatter backends here.
+formatjs::installSupportedValuesOf(*runtime);
+formatjs::installLocale(*runtime);
+formatjs::installCanonicalLocales(*runtime); // Capture the new Locale brand.
+```
+
+Pour un démarrage uniquement en bytecode, compilez le `js/extensions.js` du SDK et passez son
+objet de configuration évalué comme second argument à chaque installateur. L'intégration core/contrib
+utilise `js/32-IntlLocale.js` et un enregistrement C++ explicite.
+
+Rust possède les enregistrements Locale jusqu'à ce que leurs instances JS soient collectées. Les métadonnées
+de préférences sont statiques ; les capacités de système de numération et de collation sont interrogées au
+moment de l'appel de méthode. Les instances existantes voient les données de locale des formateurs chargées ultérieurement.
+Sans prise en charge par un formateur, les systèmes de numération se replient sur `latn` et les collations
+sur `emoji`/`eor` ; les restrictions explicites `nu`/`co` s'appliquent toujours.
+
+`getTimeZones()` renvoie des identifiants de fuseaux horaires canoniques uniques. Les alias de
+territoires dépréciés utilisent un repli par langue probable : `hye-Latn-SU` est canonicalisé en
+`hy-Latn-AM`, même sans entrée de sous-étiquettes probables pour `hy-Latn`.
+
+## Performances mesurées
+
+### TypeScript et JavaScript natif
+
+Mesures du 2026-10-31 sur Apple M4 Max, macOS arm64, Node 24.14.0 / ICU 78.2 ; source `56d15e997`. Médiane de sept passes après préchauffage.
+
+| Opération                      | TS ops/s | TS avec helpers complets ops/s | JS natif ops/s |
+| ------------------------------ | -------: | -----------------------------: | -------------: |
+| construction + resolvedOptions |  153,508 |                        212,989 |        495,987 |
+| maximize                       |  129,910 |                        167,115 |        926,798 |
+
+TS utilise les helpers Intl de l'hôte ; TS avec helpers complets installe toutes les API Intl de FormatJS.
+Le chargement des modules et l'enregistrement des données sont exclus. Les lignes de construction incluent
+`resolvedOptions()`. Il s'agit de micro-benchmarks sur ordinateur de bureau ; les données de locale natives peuvent
+différer. † signale les lignes bruitées (rapport max/min entre passes > 1,5). Consultez les [charges de travail, commandes et résultats bruts](https://github.com/formatjs/formatjs/tree/main/benchmarks/polyfills).
+
+### Cœur Rust
+
+| Opération du cœur Rust         | µs/appel | Cœur Rust ops/s |
+| ------------------------------ | -------: | --------------: |
+| construction + resolvedOptions |    0.168 |       5,948,875 |
+| maximize                       |    0.218 |       4,578,961 |
+
+Même machine et même révision des sources, build Rust optimisé, sept passes après préchauffage.
+Les temps du cœur Rust excluent Hermes/JSI et le travail à la frontière JS ; les entrées sont des
+chaînes Rust/UTF-16 préparées à l'avance. Les différences de données et de frontière d'API empêchent de revendiquer
+directement des gains de vitesse par rapport à TS ou au JS natif. † signale un rapport max/min entre passes > 1,5.
+[Détails des charges de travail et résultats bruts](https://github.com/formatjs/formatjs/tree/main/benchmarks/polyfills#rust-core-suite).

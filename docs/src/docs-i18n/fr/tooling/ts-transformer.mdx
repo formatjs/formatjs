@@ -1,0 +1,326 @@
+[![version npm](https://badgen.net/npm/v/@formatjs/ts-transformer)](https://badgen.net/npm/v/@formatjs/ts-transformer)
+
+Traite les messages textuels destinés à la traduction dans les modules qui utilisent react-intl, plus précisément :
+
+- Analyse et vérifie que les messages sont conformes à ICU, sans erreur de syntaxe.
+- Supprime `description` du descripteur de message pour gagner des octets, puisqu'il n'est pas utilisé à l'exécution.
+- Propose de supprimer `defaultMessage` du descripteur de message pour gagner des octets, puisqu'il n'est pas utilisé à l'exécution.
+- Injecte automatiquement l'ID du message selon un motif donné.
+
+## Installation
+
+<Tabs
+groupId="npm"
+defaultValue="npm"
+values={[
+{label: 'npm', value: 'npm'},
+{label: 'yarn', value: 'yarn'},
+{label: 'pnpm', value: 'pnpm'},
+]}>
+<TabItem value="npm">
+
+```sh
+npm i @formatjs/ts-transformer
+```
+
+</TabItem>
+<TabItem value="yarn">
+
+```sh
+yarn add @formatjs/ts-transformer
+```
+
+</TabItem>
+<TabItem value="pnpm">
+
+```sh
+pnpm add @formatjs/ts-transformer
+```
+
+</TabItem>
+</Tabs>
+
+## Utilisation
+
+Les descripteurs de message par défaut, dans la langue par défaut de l'application, sont traités à partir de : `defineMessages()`, `defineMessage()`, `intl.formatMessage` et `<FormattedMessage>`, qui sont tous des exports nommés du paquet React Intl.
+
+### Avec `ts-loader`
+
+```tsx
+module.exports = {
+  ...otherConfigs,
+  module: {
+    rules: [
+      {
+        test: /\.tsx?$/,
+        use: [
+          {
+            loader: 'ts-loader',
+            options: {
+              getCustomTransformers() {
+                return {
+                  before: [
+                    transform({
+                      overrideIdFn: '[sha512:contenthash:base64:6]',
+                    }),
+                  ],
+                }
+              },
+            },
+          },
+        ],
+      },
+    ],
+  },
+}
+```
+
+### Avec `ts-jest` dans `jest.config.js`
+
+<Admonition type="caution">
+  Nécessite `ts-jest@26.4.0` ou une version ultérieure
+</Admonition>
+
+```js
+// jest.config.js
+module.exports = {
+  // [...]
+  transform: {
+    '^.+\\.(ts|tsx)?$': [
+      'ts-jest',
+      {
+        astTransformers: {
+          before: [
+            {
+              path: '@formatjs/ts-transformer/ts-jest-integration.js',
+              options: {
+                // options
+                overrideIdFn: '[sha512:contenthash:base64:6]',
+                ast: true,
+              },
+            },
+          ],
+        },
+      },
+    ],
+  },
+}
+```
+
+### Avec `ts-patch`
+
+```json
+{
+  "compilerOptions": {
+    "plugins": [
+      {
+        "transform": "@formatjs/ts-transformer",
+        "import": "transform",
+        "type": "config",
+        "overrideIdFn": "[sha512:contenthash:base64:6]",
+        "ast": true
+      }
+    ]
+  }
+}
+```
+
+### Avec `rollup-plugin-typescript2`
+
+```ts
+// rollup.config.js
+
+export default {
+  input: './main.ts',
+
+  plugins: [
+    typescript({
+      transformers: () => ({
+        before: [
+          transform({
+            overrideIdFn: '[sha512:contenthash:base64:6]',
+            ast: true,
+          }),
+        ],
+      }),
+    }),
+  ],
+}
+```
+
+## Options
+
+### **`overrideIdFn`**
+
+Une fonction de signature `(id: string, defaultMessage: string, description: string|object) => string` qui permet de remplacer l'ID à la fois dans le JavaScript et dans les messages extraits.
+
+Sinon, `overrideIdFn` peut être une chaîne de template, utilisée uniquement si l'ID du message est vide.
+
+### **`removeDefaultMessage`**
+
+Supprime le champ `defaultMessage` du JS généré après l'extraction.
+
+### **`extractSourceLocation`**
+
+Indique s'il faut extraire les métadonnées sur l'emplacement du message dans le fichier source. Si `true`, les champs `file`, `start` et `end` sont présents pour chaque descripteur de message extrait. Vaut `false` par défaut.
+
+### **`additionalComponentNames`**
+
+Noms de composants supplémentaires à partir desquels extraire les messages, par exemple : `['FormattedFooBarMessage']`.
+
+Cette option est utile pour créer des composants enveloppes intégrant des fonctionnalités de react-intl. Par exemple, si vous avez un composant bouton personnalisé qui utilise `formatMessage` en interne :
+
+```tsx
+// Your wrapper component - must accept same props as FormattedMessage
+function CustomButton({id, defaultMessage, description, values, onClick}) {
+  const intl = useIntl()
+  return (
+    <button onClick={onClick}>
+      {intl.formatMessage({id, defaultMessage, description}, values)}
+    </button>
+  )
+}
+
+// Usage - this will be extracted when CustomButton is in additionalComponentNames
+;<CustomButton
+  defaultMessage="Click me"
+  description="Button text"
+  onClick={handleClick}
+/>
+```
+
+**Configuration avec ts-loader :**
+
+```tsx
+module.exports = {
+  module: {
+    rules: [
+      {
+        test: /\.tsx?$/,
+        use: [
+          {
+            loader: 'ts-loader',
+            options: {
+              getCustomTransformers() {
+                return {
+                  before: [
+                    transform({
+                      overrideIdFn: '[sha512:contenthash:base64:6]',
+                      additionalComponentNames: ['CustomButton'],
+                    }),
+                  ],
+                }
+              },
+            },
+          },
+        ],
+      },
+    ],
+  },
+}
+```
+
+**REMARQUE** : par défaut, nous vérifions que `FormattedMessage` est bien importé depuis `moduleSourceName` afin que les alias de variable fonctionnent. Cette option ne fait pas cette vérification et est donc moins sûre : tout composant portant le nom indiqué est traité, quelle que soit sa provenance.
+
+Pour un guide complet sur la création de composants enveloppes avec génération automatique d'ID, consultez le [guide des composants enveloppes](/docs/guides/wrapper-components).
+
+### **`additionalFunctionNames`**
+
+Noms de fonctions supplémentaires à partir desquelles extraire les messages, par exemple : `['$formatMessage']`.
+
+Cette option est utile si vous souhaitez créer des fonctions enveloppes personnalisées autour de `formatMessage`, ou utiliser des alias plus courts. Par exemple :
+
+```tsx
+// Custom translation hook - wrapper must match formatMessage signature
+function useTranslation() {
+  const intl = useIntl()
+  const t = (descriptor, values) => intl.formatMessage(descriptor, values)
+  return {t}
+}
+
+// Usage - this will be extracted when 't' is in additionalFunctionNames
+function MyComponent() {
+  const {t} = useTranslation()
+  return (
+    <div>{t({defaultMessage: 'Hello world', description: 'Greeting'})}</div>
+  )
+}
+```
+
+**Configuration avec ts-loader :**
+
+```tsx
+module.exports = {
+  module: {
+    rules: [
+      {
+        test: /\.tsx?$/,
+        use: [
+          {
+            loader: 'ts-loader',
+            options: {
+              getCustomTransformers() {
+                return {
+                  before: [
+                    transform({
+                      overrideIdFn: '[sha512:contenthash:base64:6]',
+                      additionalFunctionNames: ['t', '$formatMessage'],
+                    }),
+                  ],
+                }
+              },
+            },
+          },
+        ],
+      },
+    ],
+  },
+}
+```
+
+Pour un guide complet sur la création de fonctions enveloppes avec génération automatique d'ID, consultez le [guide des composants enveloppes](/docs/guides/wrapper-components).
+
+### **`pragma`**
+
+Analyse un pragma personnalisé supplémentaire. Cela permet d'étiqueter certains fichiers avec des métadonnées comme `project`. Par exemple, avec ce fichier :
+
+```tsx
+// @intl-meta project:my-custom-project
+<FormattedMessage defaultMessage="foo" id="bar" />
+```
+
+et avec l'option `{pragma: "@intl-meta"}`, nous extrayons `// @intl-meta project:my-custom-project` sous la forme `{project: 'my-custom-project'}` dans le fichier de résultat.
+
+### **`ast`**
+
+Pré-analyse `defaultMessage` en AST pour de meilleures performances à l'exécution. Cette option n'a aucun effet lorsque `removeDefaultMessage` vaut `true`.
+
+### **`onMsgExtracted(filePath: string, msgs: MessageDescriptor[])`**
+
+Callback déclenché chaque fois qu'un message est rencontré.
+
+### **`onMetaExtracted(filePath: string, meta: Record<string, string>)`**
+
+Callback déclenché chaque fois qu'une métadonnée `pragme` est rencontrée.
+
+### **`preserveWhitespace`**
+
+Indique s'il faut conserver les espaces et les sauts de ligne.
+
+### **`flatten`**
+
+Indique s'il faut remonter les sélecteurs et aplatir les phrases autant que possible. Par exemple :
+
+```
+I have {count, plural, one{a dog} other{many dogs}}
+```
+
+devient
+
+```
+{count, plural, one{I have a dog} other{I have many dogs}}
+```
+
+L'objectif est de fournir autant de phrases complètes que possible, car les phrases fragmentées ne facilitent pas le travail des traducteurs. Cette transformation est appliquée avant la génération des ID lorsque `overrideIdFn` est utilisé, ce qui garantit que l'ID repose sur le format aplati du message.
+
+Consultez [`compile.ts`](https://github.com/formatjs/formatjs/blob/main/packages/ts-transformer/examples/compile.ts) pour un exemple d'intégration.

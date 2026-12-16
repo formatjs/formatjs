@@ -1,0 +1,129 @@
+---
+title: Linter (Rust)
+---
+
+`formatjs_linter` est un linter Rust natif pour FormatJS et `react-intl`, construit sur
+les visiteurs d'AST [OXC](https://oxc.rs). Il implémente l'ensemble des 26 règles de
+[`eslint-plugin-formatjs`](/docs/tooling/linter) avec prise en charge de la correction automatique, des directives
+de désactivation en ligne et de la compatibilité avec la configuration ESLint / `.oxlintrc.json`.
+
+Il alimente la commande CLI [`formatjs lint`](/docs/tooling/cli#linting) et peut
+également être intégré directement dans des outils Rust personnalisés ou des linters basés sur OXC.
+
+## Installation
+
+Ajoutez `formatjs_linter` à votre `Cargo.toml` :
+
+```toml
+[dependencies]
+formatjs_linter = "0.2"
+oxc_span = "0.125"
+```
+
+## Démarrage rapide
+
+Utilisez `lint_source` pour analyser et vérifier un fichier JavaScript ou TypeScript avec un
+préréglage intégré (`LintConfig::recommended()` ou `LintConfig::strict()`) :
+
+```rust
+use formatjs_linter::{LintConfig, apply_fixes, line_col, lint_source};
+use oxc_span::SourceType;
+
+fn main() {
+    let source = r#"
+        import {FormattedMessage} from 'react-intl';
+        export const Greeting = () => (
+            <FormattedMessage defaultMessage="Hello  world" />
+        );
+    "#;
+
+    let config = LintConfig::recommended();
+    let diagnostics = lint_source(source, SourceType::tsx(), &config);
+
+    for diag in &diagnostics {
+        let (line, col) = line_col(source, diag.start);
+        println!("{line}:{col} [{}] {}", diag.rule, diag.message);
+    }
+
+    // Apply all non-overlapping autofixes
+    if let Some(fixed) = apply_fixes(source, &diagnostics) {
+        println!("{fixed}");
+    }
+}
+```
+
+## Intégration dans un visiteur OXC
+
+Si votre outil analyse déjà les fichiers avec `oxc_parser`, passez le `Program` analysé
+directement à `lint_program` (ou intégrez `FormatJsVisitor` via `oxc::ast_visit::Visit`)
+pour éviter d'analyser deux fois :
+
+```rust
+use formatjs_linter::{FormatJsVisitor, LintConfig, lint_program};
+use oxc::ast_visit::Visit;
+use oxc_allocator::Allocator;
+use oxc_parser::Parser;
+use oxc_span::SourceType;
+
+fn lint_existing_ast(source: &str, config: &LintConfig) {
+    let allocator = Allocator::default();
+    let ret = Parser::new(&allocator, source, SourceType::tsx()).parse();
+
+    // Runs FormatJsVisitor and applies inline disable directives
+    let diagnostics = lint_program(&ret.program, source, config);
+    println!("Found {} diagnostic(s)", diagnostics.len());
+
+    // Or drive FormatJsVisitor directly inside a composite AST walk
+    let mut visitor = FormatJsVisitor::new(source, config);
+    visitor.visit_program(&ret.program);
+    let raw_diagnostics = visitor.into_diagnostics();
+    println!("Raw diagnostics before directives: {}", raw_diagnostics.len());
+}
+```
+
+## Configuration
+
+`LintConfig::from_oxlintrc_json` charge des fichiers JSON au format ESLint / `.oxlintrc.json`
+contenant `rules` (clés `"formatjs/<rule>"`), `settings.formatjs`,
+`ignorePatterns` et des `overrides` par chemin :
+
+```rust
+use formatjs_linter::{LintConfig, lint_source};
+use oxc_span::SourceType;
+
+fn lint_with_config(raw_json: &str, rel_path: &str, source: &str) -> anyhow::Result<()> {
+    let root_config = LintConfig::from_oxlintrc_json(raw_json)?;
+    if root_config.is_ignored(rel_path) {
+        return Ok(());
+    }
+
+    let file_config = root_config.for_file(rel_path);
+    let diagnostics = lint_source(source, SourceType::tsx(), &file_config);
+    println!("{rel_path}: {} diagnostic(s)", diagnostics.len());
+    Ok(())
+}
+```
+
+## Directives de désactivation en ligne
+
+`lint_source` et `lint_program` respectent les commentaires de suppression en ligne en JS, TS
+et JSX :
+
+- `// formatjs-disable-next-line [rule, ...]`
+- `// formatjs-disable-line [rule, ...]`
+- `/* formatjs-disable [rule, ...] */` et `/* formatjs-enable [rule, ...] */`
+
+Pour une migration sans friction depuis ESLint ou Oxlint, les directives `oxlint-disable*` et
+`eslint-disable*` ciblant `formatjs/<rule>` sont également reconnues.
+
+## Parité des règles
+
+Toutes les 26 règles de `ALL_RULE_NAMES` correspondent à [`eslint-plugin-formatjs`](/docs/tooling/linter#règles-disponibles)
+et sont vérifiées par une suite de conformité côte à côte couvrant les noms de règles,
+les diagnostics, les corrections automatiques et les préréglages `recommended` / `strict`.
+
+## Documentation de l'API
+
+- [`formatjs_linter` sur docs.rs](https://docs.rs/formatjs_linter)
+- [`formatjs_linter` sur crates.io](https://crates.io/crates/formatjs_linter)
+- [Référence CLI de `formatjs lint`](/docs/tooling/cli#linting)

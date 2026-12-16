@@ -1,0 +1,29 @@
+# Skills d'agent
+
+Les skills d'agent FormatJS relisent et traduisent les interfaces utilisateur localisées et les catalogues de messages.
+
+## Revue de localisation
+
+[Revue de localisation](/docs/skills/localization-review) vérifie les textes destinés aux utilisateurs,
+les traductions et les pull requests pour :
+
+- Une syntaxe ICU MessageFormat et des espaces réservés valides.
+- Un formatage sensible à la locale, des règles de pluriel et l'accessibilité.
+- La conformité au glossaire, les termes protégés et la préparation à la traduction.
+
+La skill de revue signale des constats étayés par des preuves sans modifier de fichiers ni de
+systèmes externes.
+
+## Traduction
+
+[Traduction](/docs/skills/translate) crée ou corrige les textes d'interface utilisateur localisés et les
+catalogues de messages tout en préservant :
+
+- Le sens source et la terminologie produit approuvée.
+- Les arguments ICU, les branches de pluriel et le balisage de texte enrichi.
+- La grammaire, le formatage et le contexte d'accessibilité propres à la locale.
+
+## Découvrir les skills
+
+Les agents peuvent découvrir les skills disponibles via l'[index des skills d'agent](/.well-known/agent-skills/index.json). Les instructions des skills
+se trouvent dans le dépôt FormatJS sous `.agents/skills/`.

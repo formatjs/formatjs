@@ -1,0 +1,262 @@
+Plugin de build universel pour FormatJS : prend en charge **Vite**, **Webpack**, **Rollup**, **esbuild**, **Rspack** et **Rsbuild** avec une seule base de code.
+
+Traite les messages textuels destinés à la traduction dans les modules qui utilisent react-intl, plus précisément :
+
+- Analyse et vérifie que les messages sont conformes à ICU, sans erreur de syntaxe.
+- Supprime `description` du descripteur de message pour gagner des octets, puisqu'il n'est pas utilisé à l'exécution.
+- Propose de supprimer `defaultMessage` du descripteur de message pour gagner des octets, puisqu'il n'est pas utilisé à l'exécution.
+- Injecte automatiquement l'ID du message selon un motif donné.
+
+Ce plugin applique les mêmes transformations que [babel-plugin-formatjs](/docs/tooling/babel-plugin) et [@formatjs/ts-transformer](/docs/tooling/ts-transformer), sans nécessiter Babel ni de transformateurs TypeScript personnalisés. Il utilise `oxc-parser` + `magic-string` pour des builds rapides et indépendants du compilateur.
+
+## Installation
+
+<Tabs
+groupId="npm"
+defaultValue="npm"
+values={[
+{label: 'npm', value: 'npm'},
+{label: 'yarn', value: 'yarn'},
+{label: 'pnpm', value: 'pnpm'},
+]}>
+<TabItem value="npm">
+
+```sh
+npm i -D @formatjs/unplugin
+```
+
+</TabItem>
+<TabItem value="yarn">
+
+```sh
+yarn add -D @formatjs/unplugin
+```
+
+</TabItem>
+<TabItem value="pnpm">
+
+```sh
+pnpm add -D @formatjs/unplugin
+```
+
+</TabItem>
+</Tabs>
+
+Nécessite `unplugin` 3.4.0 ou une version ultérieure, installé automatiquement comme dépendance.
+
+## Utilisation
+
+Le plugin traite les descripteurs de message provenant de : `defineMessages()`, `defineMessage()`, `intl.formatMessage`, `$t`, `$formatMessage` et `<FormattedMessage>`.
+
+Les appels sont reconnus par nom de fonction ou de méthode, quel que soit le receveur. Cela inclut
+les déclarations dans des espaces de noms et les `additionalFunctionNames` configurés. Les parenthèses
+et les enveloppes TypeScript (`as`, `satisfies`, assertions non nulles et assertions à chevrons)
+sont transparentes autour des descripteurs en ligne, des objets `defineMessages`
+et de leurs entrées individuelles, y compris en combinaisons imbriquées. Les transformations préservent
+ces enveloppes.
+
+### Vite
+
+```ts
+// vite.config.ts
+import {defineConfig} from 'vite'
+import formatjs from '@formatjs/unplugin/vite'
+
+export default defineConfig({
+  plugins: [
+    formatjs({
+      idInterpolationPattern: '[sha512:contenthash:base64:6]',
+      ast: true,
+    }),
+  ],
+})
+```
+
+### Webpack
+
+```js
+// webpack.config.js
+const formatjs = require('@formatjs/unplugin/webpack').default
+
+module.exports = {
+  plugins: [
+    formatjs({
+      idInterpolationPattern: '[sha512:contenthash:base64:6]',
+      ast: true,
+    }),
+  ],
+}
+```
+
+### Rollup
+
+```js
+// rollup.config.js
+import formatjs from '@formatjs/unplugin/rollup'
+
+export default {
+  plugins: [
+    formatjs({
+      idInterpolationPattern: '[sha512:contenthash:base64:6]',
+      ast: true,
+    }),
+  ],
+}
+```
+
+### esbuild
+
+```js
+import esbuild from 'esbuild'
+import formatjs from '@formatjs/unplugin/esbuild'
+
+esbuild.build({
+  plugins: [
+    formatjs({
+      idInterpolationPattern: '[sha512:contenthash:base64:6]',
+      ast: true,
+    }),
+  ],
+})
+```
+
+### Rspack
+
+```js
+// rspack.config.js
+const formatjs = require('@formatjs/unplugin/rspack').default
+
+module.exports = {
+  plugins: [
+    formatjs({
+      idInterpolationPattern: '[sha512:contenthash:base64:6]',
+      ast: true,
+    }),
+  ],
+}
+```
+
+### Rsbuild
+
+```ts
+// rsbuild.config.ts
+import {defineConfig} from '@rsbuild/core'
+import formatjs from '@formatjs/unplugin/rsbuild'
+
+export default defineConfig({
+  plugins: [
+    formatjs({
+      idInterpolationPattern: '[sha512:contenthash:base64:6]',
+      ast: true,
+    }),
+  ],
+})
+```
+
+Par exemple, avec ce composant :
+
+```tsx
+<FormattedMessage
+  description="A message"
+  defaultMessage="My name is {name}"
+  values={{
+    name: userName,
+  }}
+/>
+```
+
+Le plugin produit :
+
+```js
+React.createElement(FormattedMessage, {
+  id: '179jda',
+  defaultMessage: 'My name is {name}',
+  values: {
+    name: userName,
+  },
+})
+```
+
+<Admonition type="info" title="description">
+  Notre plugin supprime aussi `description`, car ce champ n'est destiné qu'au
+  traducteur, pas à l'utilisateur final.
+</Admonition>
+
+## Migrer depuis babel-plugin-formatjs
+
+Remplacez la configuration de votre plugin Babel par l'import adapté à votre bundler depuis `@formatjs/unplugin`. Les options sont les mêmes.
+
+## Valeurs statiques des messages
+
+Sur FreeBSD x64, l'évaluation statique utilise le paquet optionnel `@formatjs/cli-native-freebsd-x64`.
+
+Les champs des messages peuvent référencer des chaînes `const` locales, y compris des alias, des templates,
+des concaténations de chaînes et des conditions constantes. OXC effectue l'analyse de portée native et l'évaluation statique via
+`@formatjs/cli-lib`. Les constantes doivent être initialisées avant la référence. La portée lexicale
+et le masquage de variables sont respectés pour le JSX et les descripteurs de message.
+
+```tsx
+function Greeting() {
+  const greeting = 'Hello'
+  return <FormattedMessage defaultMessage={greeting} />
+}
+```
+
+Les valeurs importées, les liaisons modifiables, les liaisons déstructurées et les expressions évaluées à l'exécution
+restent non résolues. Gardez ces champs de message en ligne lorsqu'ils ont besoin d'ID générés
+ou d'AST précompilés.
+
+L'évaluation native des expressions prend en charge macOS arm64, Linux x64/arm64 (glibc et
+musl) et Windows x64.
+
+## Options
+
+### **`overrideIdFn`**
+
+Une fonction de signature `(id: string, defaultMessage: string, description: string, filePath: string) => string` qui permet de remplacer l'ID à la fois dans le JavaScript et dans les messages extraits.
+
+### **`idInterpolationPattern`**
+
+Si certains descripteurs de message n'ont pas d'id, ce `pattern` sert à leur générer automatiquement des ID. Valeur par défaut : `[sha512:contenthash:base64:6]`. Consultez [createHash de crypto dans Node.js](https://nodejs.org/api/crypto.html#crypto_crypto_createhash_algorithm_options) pour les algorithmes de hachage et la [documentation de buffer dans Node.js](https://nodejs.org/api/buffer.html#buffer_buffers_and_character_encodings) pour les encodages du condensat.
+
+### **`removeDefaultMessage`**
+
+Supprime le champ `defaultMessage` du JS généré après l'extraction.
+
+### **`additionalComponentNames`**
+
+Noms de composants supplémentaires à partir desquels extraire les messages, par exemple : `['FormattedFooBarMessage']`.
+
+```ts
+formatjs({
+  idInterpolationPattern: '[sha512:contenthash:base64:6]',
+  additionalComponentNames: ['CustomButton'],
+})
+```
+
+### **`additionalFunctionNames`**
+
+Noms de fonctions supplémentaires à partir desquelles extraire les messages, par exemple : `['$formatMessage']`.
+
+```ts
+formatjs({
+  idInterpolationPattern: '[sha512:contenthash:base64:6]',
+  additionalFunctionNames: ['t', '$formatMessage'],
+})
+```
+
+### **`ast`**
+
+Pré-analyse `defaultMessage` en AST pour de meilleures performances à l'exécution. Cette option n'a aucun effet lorsque `removeDefaultMessage` vaut `true`.
+
+### **`preserveWhitespace`**
+
+Lorsque cette option vaut true, le rognage des messages est désactivé.
+
+### **`flatten`**
+
+Indique s'il faut remonter les sélecteurs et aplatir les phrases autant que possible avant la génération des ID. Vaut `false` par défaut, comme `formatjs extract`, `babel-plugin-formatjs` et `@formatjs/ts-transformer`. Définissez `flatten: true` si vous utilisez `formatjs extract --flatten`, afin que les ID générés restent identiques.
+
+### **`sourceMap`**
+
+Indique s'il faut générer des source maps pour les fichiers transformés. Vaut `true` par défaut. Définissez `sourceMap: false` pour éviter `MagicString.generateMap()` lorsque votre build ignore les source maps.

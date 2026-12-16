@@ -1,0 +1,583 @@
+Règles Bazel pour [FormatJS](https://formatjs.io/) : internationalisez vos applications web grâce à l'intégration au build Bazel.
+
+## Fonctionnalités
+
+- Extraction des messages depuis les fichiers source (TypeScript, JavaScript, JSX, TSX)
+- Compilation des messages pour des performances optimisées à l'exécution
+- Vérification de l'exhaustivité des traductions
+- Agrégation des messages de plusieurs modules
+- Chaîne d'outils CLI native en Rust pour des builds rapides
+- Extraction et compilation des messages avec sûreté des types
+- Aspects Bazel personnalisés pour des analyses avancées
+
+## Installation
+
+Ajoutez `rules_formatjs` à votre `MODULE.bazel` :
+
+```starlark
+bazel_dep(name = "rules_formatjs", version = "0.13.0")
+```
+
+Ou utilisez un commit précis depuis GitHub :
+
+```starlark
+git_override(
+    module_name = "rules_formatjs",
+    remote = "https://github.com/formatjs/rules_formatjs.git",
+    commit = "<commit-sha>",
+)
+```
+
+## Utilisation
+
+### Extraire les messages
+
+Extrayez les messages internationalisés de votre code source :
+
+```starlark
+load("@rules_formatjs//formatjs:defs.bzl", "formatjs_extract")
+
+formatjs_extract(
+    name = "messages_extracted",
+    srcs = glob(["src/**/*.tsx", "src/**/*.ts"]),
+    out = "en.json",
+    id_interpolation_pattern = "[sha512:contenthash:base64:6]",
+)
+```
+
+### Compiler les messages
+
+Compilez les messages extraits pour un runtime optimisé :
+
+```starlark
+load("@rules_formatjs//formatjs:defs.bzl", "formatjs_library")
+
+formatjs_library(
+    name = "messages_compiled",
+    src = ":messages_extracted",
+    out = "en-compiled.json",
+    ast = True,  # Compile to AST for better performance
+)
+```
+
+### Vérifier les traductions
+
+Vérifiez que les traductions sont complètes et correctement formatées :
+
+```starlark
+load("@rules_formatjs//formatjs:defs.bzl", "formatjs_verify")
+
+formatjs_verify(
+    name = "verify_translations",
+    reference = ":messages_extracted",  # Base language
+    translations = [
+        "translations/es.json",
+        "translations/fr.json",
+    ],
+)
+```
+
+### Agréger les messages
+
+Agrégez les messages de plusieurs modules dans un seul fichier :
+
+```starlark
+load("@rules_formatjs//formatjs:defs.bzl", "formatjs_extract", "formatjs_aggregate")
+
+# Extract from multiple modules
+formatjs_extract(name = "module1_msgs", srcs = ["module1/**/*.tsx"])
+formatjs_extract(name = "module2_msgs", srcs = ["module2/**/*.tsx"])
+formatjs_extract(name = "module3_msgs", srcs = ["module3/**/*.tsx"])
+
+# Create aggregation target
+formatjs_aggregate(
+    name = "all_messages",
+    deps = [":module1_msgs", ":module2_msgs", ":module3_msgs"],
+)
+```
+
+Puis lancez le build avec l'aspect :
+
+```bash
+bazel build //:all_messages \
+  --aspects=@rules_formatjs//formatjs:aggregate.bzl%formatjs_aggregate_aspect \
+  --output_groups=aggregated_messages
+```
+
+### Exemple complet
+
+```starlark
+load("@rules_formatjs//formatjs:defs.bzl", "formatjs_extract", "formatjs_library", "formatjs_verify")
+
+# Extract messages from source files
+formatjs_extract(
+    name = "extract_en",
+    srcs = glob([
+        "src/**/*.ts",
+        "src/**/*.tsx",
+    ]),
+    out = "lang/en.json",
+    id_interpolation_pattern = "[sha512:contenthash:base64:6]",
+    extract_from_format_message_call = True,
+)
+
+# Compile for production
+formatjs_library(
+    name = "compile_en",
+    src = ":extract_en",
+    out = "lang/en-compiled.json",
+    ast = True,
+)
+
+# Compile translations
+formatjs_library(
+    name = "compile_es",
+    src = "translations/es.json",
+    out = "lang/es-compiled.json",
+    ast = True,
+)
+
+# Verify translations are complete
+formatjs_verify(
+    name = "verify_es",
+    reference = ":extract_en",
+    translations = ["translations/es.json"],
+)
+```
+
+## Référence de l'API
+
+### formatjs_extract
+
+Extrait les messages des fichiers source. Il s'agit d'une **règle Bazel personnalisée** (et non d'une macro) : vous pouvez donc y attacher des aspects pour analyser finement le graphe de build.
+
+**Attributs :**
+
+| Attribut                           | Type          | Obligatoire | Description                                                                                                                                |
+| ---------------------------------- | ------------- | ----------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
+| `name`                             | `string`      | Oui         | Nom de la cible                                                                                                                            |
+| `srcs`                             | `label_list`  | Oui         | Liste des fichiers source à partir desquels extraire                                                                                       |
+| `out`                              | `string`      | Non         | Fichier JSON de sortie (par défaut `name + ".json"`)                                                                                       |
+| `id_interpolation_pattern`         | `string`      | Non         | Motif de génération des ID de message (par exemple `"[sha512:contenthash:base64:6]"`)                                                      |
+| `extract_from_format_message_call` | `bool`        | Non         | Extraire depuis les appels à `formatMessage()`                                                                                             |
+| `additional_component_names`       | `string_list` | Non         | Noms de composants supplémentaires à partir desquels extraire (voir le [guide des composants enveloppes](/docs/guides/wrapper-components)) |
+| `additional_function_names`        | `string_list` | Non         | Noms de fonctions supplémentaires à partir desquels extraire (voir le [guide des composants enveloppes](/docs/guides/wrapper-components))  |
+| `ignore`                           | `string_list` | Non         | Liste de motifs glob à ignorer                                                                                                             |
+
+**Providers :**
+
+- `DefaultInfo` : contient le fichier JSON des messages extraits
+- `FormatjsExtractInfo` : provider personnalisé contenant :
+  - `messages` : fichier contenant les messages extraits
+  - `srcs` : depset des fichiers source
+  - `id_interpolation_pattern` : motif utilisé pour la génération des ID
+
+**Exemple avec des composants enveloppes :**
+
+```starlark
+formatjs_extract(
+    name = "extract_with_custom_components",
+    srcs = glob(["src/**/*.tsx"]),
+    out = "messages.json",
+    id_interpolation_pattern = "[sha512:contenthash:base64:6]",
+    additional_component_names = ["CustomButton", "TranslatableText"],
+    additional_function_names = ["t", "$formatMessage"],
+)
+```
+
+### formatjs_library
+
+Compile les messages extraits pour un runtime optimisé.
+
+**Attributs :**
+
+| Attribut | Type     | Obligatoire | Description                                                                       |
+| -------- | -------- | ----------- | --------------------------------------------------------------------------------- |
+| `name`   | `string` | Oui         | Nom de la cible                                                                   |
+| `src`    | `label`  | Oui         | Fichier JSON source contenant les messages extraits                               |
+| `out`    | `string` | Non         | Fichier JSON compilé de sortie (par défaut `name + ".json"`)                      |
+| `ast`    | `bool`   | Non         | Compiler au format AST pour de meilleures performances à l'exécution (recommandé) |
+| `format` | `string` | Non         | Format d'entrée : `simple`, `crowdin`, `smartling` ou `transifex`                 |
+
+**Exemple :**
+
+```starlark
+formatjs_library(
+    name = "compile_messages",
+    src = ":extract_en",
+    out = "en-compiled.json",
+    ast = True,
+    format = "simple",
+)
+```
+
+### formatjs_verify
+
+Vérifie que les traductions sont complètes et correctement formatées.
+
+**Attributs :**
+
+| Attribut       | Type         | Obligatoire | Description                                                       |
+| -------------- | ------------ | ----------- | ----------------------------------------------------------------- |
+| `name`         | `string`     | Oui         | Nom de la cible                                                   |
+| `reference`    | `label`      | Oui         | Fichier de messages de référence (généralement la langue de base) |
+| `translations` | `label_list` | Oui         | Liste des fichiers de traduction à vérifier                       |
+
+**Exemple :**
+
+```starlark
+formatjs_verify(
+    name = "verify_translations",
+    reference = ":extract_en",
+    translations = [
+        "translations/es.json",
+        "translations/fr.json",
+        "translations/de.json",
+    ],
+)
+```
+
+### formatjs_aggregate
+
+Crée une cible d'agrégation pour collecter les messages de plusieurs modules.
+
+**Attributs :**
+
+| Attribut | Type         | Obligatoire | Description                                   |
+| -------- | ------------ | ----------- | --------------------------------------------- |
+| `name`   | `string`     | Oui         | Nom de la cible                               |
+| `deps`   | `label_list` | Oui         | Liste des cibles `formatjs_extract` à agréger |
+
+**Exemple :**
+
+```starlark
+formatjs_aggregate(
+    name = "all_messages",
+    deps = [
+        ":module1_msgs",
+        ":module2_msgs",
+        ":module3_msgs",
+    ],
+)
+```
+
+Lancez le build avec l'aspect d'agrégation :
+
+```bash
+bazel build //:all_messages \
+  --aspects=@rules_formatjs//formatjs:aggregate.bzl%formatjs_aggregate_aspect \
+  --output_groups=aggregated_messages
+```
+
+Résultat : `bazel-bin/all_messages_aggregated_messages.json`, qui contient tous les messages fusionnés.
+
+**Stratégie de fusion** : utilise `jq` pour fusionner les objets JSON. En cas de clés en double, les fichiers suivants écrasent les précédents.
+
+## Intégration avec React
+
+Utilisez les messages compilés avec `react-intl` :
+
+```tsx
+import {createIntl, createIntlCache, RawIntlProvider} from 'react-intl'
+import messages from './lang/en-compiled.json'
+
+const cache = createIntlCache()
+const intl = createIntl(
+  {
+    locale: 'en',
+    messages,
+  },
+  cache
+)
+
+function App() {
+  return <RawIntlProvider value={intl}>{/* Your app */}</RawIntlProvider>
+}
+```
+
+## Avancé : utiliser les aspects
+
+Comme `formatjs_extract` est une règle personnalisée, vous pouvez y attacher des aspects Bazel pour des analyses et transformations avancées. C'est utile pour :
+
+- Collecter des statistiques sur les messages extraits
+- Valider le format et l'exhaustivité des messages
+- Agréger les messages de plusieurs cibles
+- Produire des rapports et analyses personnalisés
+
+### Aspect d'agrégation des messages
+
+Le `formatjs_aggregate_aspect` collecte et fusionne, à l'aide de `jq`, les messages extraits d'une cible et de toutes ses dépendances dans un seul fichier JSON.
+
+**Exemple :**
+
+```starlark
+load("@rules_formatjs//formatjs:defs.bzl", "formatjs_extract", "formatjs_aggregate")
+
+# Extract from multiple modules
+formatjs_extract(name = "module1_msgs", srcs = ["module1/**/*.tsx"])
+formatjs_extract(name = "module2_msgs", srcs = ["module2/**/*.tsx"])
+formatjs_extract(name = "module3_msgs", srcs = ["module3/**/*.tsx"])
+
+# Create aggregation target
+formatjs_aggregate(
+    name = "all_messages",
+    deps = [":module1_msgs", ":module2_msgs", ":module3_msgs"],
+)
+```
+
+Puis lancez le build avec l'aspect :
+
+```bash
+bazel build //:all_messages \
+  --aspects=@rules_formatjs//formatjs:aggregate.bzl%formatjs_aggregate_aspect \
+  --output_groups=aggregated_messages
+```
+
+### Exemples d'aspects intégrés
+
+La bibliothèque inclut des aspects de démonstration dans `formatjs/aspects.bzl` :
+
+#### Statistiques des messages
+
+Collectez des statistiques sur les messages extraits :
+
+```bash
+bazel build //path/to:target \
+  --aspects=@rules_formatjs//formatjs:aspects.bzl%message_stats_aspect \
+  --output_groups=message_stats
+```
+
+#### Validation des messages
+
+Validez le format et la structure des messages :
+
+```bash
+bazel build //path/to:target \
+  --aspects=@rules_formatjs//formatjs:aspects.bzl%message_validator_aspect \
+  --output_groups=message_validation
+```
+
+#### Collecte des messages
+
+Collectez les messages de toutes les dépendances :
+
+```bash
+bazel build //path/to:target \
+  --aspects=@rules_formatjs//formatjs:aspects.bzl%message_collector_aspect \
+  --output_groups=all_messages
+```
+
+### Créer des aspects personnalisés
+
+Vous pouvez créer des aspects personnalisés pour analyser et transformer les messages extraits :
+
+```starlark
+load("@rules_formatjs//formatjs:defs.bzl", "FormatjsExtractInfo")
+
+def _my_aspect_impl(target, ctx):
+    if FormatjsExtractInfo not in target:
+        return []
+
+    info = target[FormatjsExtractInfo]
+
+    # Access extracted message file
+    messages_file = info.messages
+
+    # Access source files
+    src_files = info.srcs.to_list()
+
+    # Perform custom analysis...
+    # For example:
+    # - Count messages by type
+    # - Validate message IDs
+    # - Check for missing translations
+    # - Generate reports
+
+    return [OutputGroupInfo(...)]
+
+my_aspect = aspect(
+    implementation = _my_aspect_impl,
+    doc = "My custom aspect for formatjs_extract",
+)
+```
+
+## Chaîne d'outils
+
+rules_formatjs utilise une chaîne d'outils CLI native en Rust, téléchargée automatiquement pour votre plateforme. La chaîne d'outils prend en charge :
+
+- macOS (Apple Silicon et Intel)
+- Linux (x86_64)
+
+La chaîne d'outils est enregistrée automatiquement lorsque vous ajoutez la dépendance dans MODULE.bazel. Les binaires sont récupérés depuis les releases GitHub et mis en cache par Bazel.
+
+### Gains de performances
+
+La CLI native en Rust est nettement plus rapide que les outils basés sur Node.js :
+
+- **Extraction des messages 20.90x plus rapide** dans le benchmark versionné comparant les CLI Rust et TypeScript
+- **Aucun runtime Node.js requis** pour les workflows pris en charge d'extraction, de compilation et de vérification
+- **Empreinte mémoire minimale**
+- **Démarrage instantané** : aucune initialisation de runtime JavaScript
+- **Adaptée à la CI/CD** : builds rapides en intégration continue
+
+La CLI native parallélise le travail par fichier avec Rayon. Par défaut, Rayon utilise
+le nombre de CPU logiques disponibles. Définissez `RAYON_NUM_THREADS` pour limiter le nombre de threads de travail
+sur des exécuteurs de CI aux ressources limitées.
+
+La CLI Rust utilisée par ces règles couvre les workflows FormatJS pris en charge
+par la chaîne d'outils native. Les comportements propres à Node.js de `@formatjs/cli`, comme
+l'extraction depuis les templates des frameworks Vue, Svelte, Handlebars, Glimmer, GTS et
+GJS, ne sont pas disponibles dans le binaire natif autonome. Les fichiers de formateur JavaScript
+personnalisés pour la compilation sont dépréciés dans la CLI Node.js et ne sont pas
+pris en charge par le binaire natif autonome.
+
+## Workflows courants
+
+### Workflow de développement
+
+1. Extraire les messages des fichiers source
+2. Compiler pour le développement (avec AST pour de meilleures performances)
+3. Vérifier que les traductions sont complètes
+
+```starlark
+# BUILD.bazel
+formatjs_extract(
+    name = "extract_dev",
+    srcs = glob(["src/**/*.tsx"]),
+    out = "messages.json",
+    id_interpolation_pattern = "[sha512:contenthash:base64:6]",
+)
+
+formatjs_library(
+    name = "compile_dev",
+    src = ":extract_dev",
+    ast = True,
+)
+
+formatjs_verify(
+    name = "verify_dev",
+    reference = ":extract_dev",
+    translations = glob(["translations/*.json"]),
+)
+```
+
+### Workflow de production
+
+1. Extraire depuis tous les modules
+2. Agréger à l'échelle de toute l'application
+3. Compiler avec l'optimisation AST
+4. Vérifier toutes les traductions
+
+```starlark
+# Multiple module extraction
+formatjs_extract(name = "auth_msgs", srcs = glob(["auth/**/*.tsx"]))
+formatjs_extract(name = "dashboard_msgs", srcs = glob(["dashboard/**/*.tsx"]))
+formatjs_extract(name = "settings_msgs", srcs = glob(["settings/**/*.tsx"]))
+
+# Aggregate all messages
+formatjs_aggregate(
+    name = "all_app_messages",
+    deps = [":auth_msgs", ":dashboard_msgs", ":settings_msgs"],
+)
+
+# Compile with AST
+formatjs_library(
+    name = "compile_prod",
+    src = ":all_app_messages",
+    out = "app-messages.json",
+    ast = True,
+)
+
+# Verify all translations
+formatjs_verify(
+    name = "verify_all",
+    reference = ":all_app_messages",
+    translations = glob(["translations/*.json"]),
+)
+```
+
+Lancez le build des messages agrégés :
+
+```bash
+bazel build //:all_app_messages \
+  --aspects=@rules_formatjs//formatjs:aggregate.bzl%formatjs_aggregate_aspect \
+  --output_groups=aggregated_messages
+```
+
+### Intégration CI/CD
+
+Ajoutez la vérification à votre pipeline de CI :
+
+```bash
+# Extract and verify in one command
+bazel test //...
+
+# Or run specific verification targets
+bazel test //:verify_all //:verify_es //:verify_fr
+```
+
+## Exemples
+
+Des exemples complets et fonctionnels sont disponibles dans le [dépôt rules_formatjs](https://github.com/formatjs/rules_formatjs) :
+
+- [examples/simple](https://github.com/formatjs/rules_formatjs/tree/main/examples/simple) : extraction, compilation et vérification de base des messages
+- [examples/aggregate](https://github.com/formatjs/rules_formatjs/tree/main/examples/aggregate) : agrégation des messages de plusieurs modules
+
+## Comparaison avec d'autres outils
+
+| Fonctionnalité                  | Règles Bazel | CLI         | Plugin Babel | Transformateur TS |
+| ------------------------------- | ------------ | ----------- | ------------ | ----------------- |
+| Intégration au système de build | ✅ Native    | ❌ Externe  | ❌ Externe   | ❌ Externe        |
+| Builds incrémentaux             | ✅ Oui       | ❌ Non      | ⚠️ Partiel   | ⚠️ Partiel        |
+| Mise en cache                   | ✅ Oui       | ❌ Non      | ⚠️ Limitée   | ⚠️ Limitée        |
+| Agrégation des messages         | ✅ Native    | ⚠️ Manuelle | ❌ Non       | ❌ Non            |
+| Vérification des traductions    | ✅ Native    | ✅ Oui      | ❌ Non       | ❌ Non            |
+| Compilation AST                 | ✅ Oui       | ✅ Oui      | ✅ Oui       | ✅ Oui            |
+| Performances                    | ✅ Rust      | ✅ Rust     | ⚠️ Node.js   | ⚠️ Node.js        |
+| Prise en charge multi-module    | ✅ Aspects   | ⚠️ Manuelle | ❌ Non       | ❌ Non            |
+| Analyse personnalisée           | ✅ Aspects   | ❌ Non      | ⚠️ Limitée   | ⚠️ Limitée        |
+
+## Dépannage
+
+### Les messages ne sont pas extraits
+
+1. Vérifiez que votre motif glob `srcs` correspond bien à vos fichiers
+2. Vérifiez que vous utilisez les noms de props standard (voir le [guide des composants enveloppes](/docs/guides/wrapper-components))
+3. Assurez-vous que `extract_from_format_message_call` est activé si vous utilisez `formatMessage()`
+4. Ajoutez des composants ou fonctions personnalisés avec `additional_component_names` et `additional_function_names`
+
+### Erreurs de build
+
+1. Vérifiez que `rules_formatjs` est correctement installé dans MODULE.bazel
+2. Vérifiez que la chaîne d'outils est enregistrée (cela devrait se faire automatiquement)
+3. Vérifiez la compatibilité de la version de Bazel (Bazel 6.0+ requis)
+
+### L'agrégation ne fonctionne pas
+
+1. Assurez-vous d'utiliser le bon aspect : `@rules_formatjs//formatjs:aggregate.bzl%formatjs_aggregate_aspect`
+2. Vérifiez que toutes les deps sont des cibles `formatjs_extract`
+3. Vérifiez que `jq` est disponible sur votre système
+4. Utilisez l'option `--output_groups=aggregated_messages`
+
+### Builds lents
+
+1. Activez le cache distant dans votre `.bazelrc`
+2. Utilisez `formatjs_aggregate` avec des aspects plutôt qu'une fusion manuelle
+3. Assurez-vous que la chaîne d'outils Rust est bien utilisée (consultez les logs de Bazel)
+4. Envisagez de découper les grands ensembles de sources en plusieurs cibles d'extraction
+
+## Ressources
+
+- [Documentation de FormatJS](https://formatjs.io/)
+- [CLI FormatJS](/docs/tooling/cli)
+- [React Intl](/docs/react-intl)
+- [Guide des composants enveloppes](/docs/guides/wrapper-components)
+- [Bazel](https://bazel.build/)
+- [Dépôt GitHub de rules_formatjs](https://github.com/formatjs/rules_formatjs)
+
+## Voir aussi
+
+- [Documentation de la CLI](/docs/tooling/cli) : outils en ligne de commande
+- [Documentation du plugin Babel](/docs/tooling/babel-plugin) : intégration à Babel
+- [Documentation du transformateur TypeScript](/docs/tooling/ts-transformer) : intégration à TypeScript
+- [Guide d'extraction des messages](/docs/getting-started/message-extraction) : concepts généraux de l'extraction

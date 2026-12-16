@@ -1,0 +1,332 @@
+---
+title: ICU Skeleton Parser (Rust)
+---
+
+## Aperçu
+
+Une implémentation Rust haute performance de l'analyseur de squelettes ICU de nombres et de dates/heures. Cette bibliothèque analyse la syntaxe compacte de squelettes utilisée dans ICU MessageFormat pour spécifier les options de formatage des nombres et des dates.
+
+## Fonctionnalités
+
+- **📊 Analyse de squelettes de nombres** : analysez des squelettes ICU de nombres comme `::currency/USD compact-short`
+- **📅 Analyse de squelettes de dates/heures** : analysez des squelettes de dates/heures comme `yMMMd`
+- **🚀 Hautes performances** : implémentation Rust native optimisée pour la vitesse
+- **🔒 Sûreté de typage** : options fortement typées avec validation complète
+- **🎯 Zéro dépendance** : empreinte de dépendances minimale
+- **🧪 Bien testé** : suite de tests complète garantissant la justesse
+
+## Installation
+
+Ajoutez à votre `Cargo.toml` :
+
+```toml
+[dependencies]
+formatjs_icu_skeleton_parser = "0.1"
+```
+
+## Utilisation
+
+### Analyse de squelettes de nombres
+
+```rust
+use formatjs_icu_skeleton_parser::parse_number_skeleton;
+
+// Parse a number skeleton
+let skeleton = "::currency/USD compact-short";
+let options = parse_number_skeleton(skeleton).unwrap();
+
+println!("Style: {:?}", options.style);
+println!("Notation: {:?}", options.notation);
+```
+
+### Analyse de squelettes de dates/heures
+
+```rust
+use formatjs_icu_skeleton_parser::parse_date_time_skeleton;
+
+// Parse a date/time skeleton
+let skeleton = "yMMMd";
+let options = parse_date_time_skeleton(skeleton).unwrap();
+
+println!("Year: {:?}", options.year);
+println!("Month: {:?}", options.month);
+println!("Day: {:?}", options.day);
+```
+
+## Syntaxe des squelettes de nombres
+
+### Exemples de base
+
+```rust
+use formatjs_icu_skeleton_parser::parse_number_skeleton;
+
+// Currency
+let usd = parse_number_skeleton("::currency/USD").unwrap();
+
+// Compact notation
+let compact = parse_number_skeleton("::compact-short").unwrap();
+
+// Scientific notation
+let scientific = parse_number_skeleton("::scientific").unwrap();
+
+// Engineering notation
+let engineering = parse_number_skeleton("::engineering").unwrap();
+
+// Percent
+let percent = parse_number_skeleton("::percent").unwrap();
+
+// Unit
+let unit = parse_number_skeleton("::unit/length-meter").unwrap();
+```
+
+### Options avancées
+
+```rust
+// Precision and rounding
+let precise = parse_number_skeleton("::precision-integer .00").unwrap();
+
+// Sign display
+let signed = parse_number_skeleton("::sign-always").unwrap();
+
+// Grouping
+let grouped = parse_number_skeleton("::group-off").unwrap();
+
+// Multiple options
+let complex = parse_number_skeleton(
+    "::currency/USD compact-short sign-always"
+).unwrap();
+```
+
+### Jetons de squelettes de nombres pris en charge
+
+- **Style** : `currency`, `percent`, `unit`
+- **Notation** : `compact-short`, `compact-long`, `scientific`, `engineering`
+- **Précision** : `precision-integer`, `precision-increment`, `.##`, `.00`
+- **Arrondi** : `rounding-mode-half-up`, `rounding-mode-ceiling`
+- **Signe** : `sign-always`, `sign-never`, `sign-except-zero`, `sign-accounting`
+- **Groupement** : `group-off`, `group-min2`, `group-on-aligned`
+- **Affichage de la devise** : `currency-display-symbol`, `currency-display-code`, `currency-display-name`
+- **Affichage de l'unité** : `unit-width-short`, `unit-width-narrow`, `unit-width-full-name`
+
+## Syntaxe des squelettes de dates/heures
+
+### Exemples de base
+
+```rust
+use formatjs_icu_skeleton_parser::parse_date_time_skeleton;
+
+// Date only
+let date = parse_date_time_skeleton("yMMMd").unwrap();
+// year: numeric, month: short, day: numeric
+
+// Time only
+let time = parse_date_time_skeleton("Hms").unwrap();
+// hour: numeric (24h), minute: numeric, second: numeric
+
+// Date and time
+let datetime = parse_date_time_skeleton("yMMMdjms").unwrap();
+```
+
+### Caractères de motif de squelette
+
+#### Année
+
+- `y` - Année numérique
+- `yy` - Année sur 2 chiffres
+- `yyyy` - Année complète
+
+#### Mois
+
+- `M` - Mois numérique
+- `MM` - Mois sur 2 chiffres
+- `MMM` - Nom court du mois (Jan, Feb)
+- `MMMM` - Nom long du mois (January, February)
+- `MMMMM` - Nom étroit du mois (J, F)
+
+#### Jour
+
+- `d` - Jour numérique
+- `dd` - Jour sur 2 chiffres
+
+#### Jour de la semaine
+
+- `E` - Nom court du jour de la semaine (Mon, Tue)
+- `EEEE` - Nom long du jour de la semaine (Monday, Tuesday)
+- `EEEEE` - Nom étroit du jour de la semaine (M, T)
+
+#### Heure
+
+- `h` - Format 12 heures
+- `H` - Format 24 heures
+- `K` - Format 12 heures (0-11)
+- `k` - Format 24 heures (1-24)
+
+#### Minute
+
+- `m` - Minute numérique
+- `mm` - Minute sur 2 chiffres
+
+#### Seconde
+
+- `s` - Seconde numérique
+- `ss` - Seconde sur 2 chiffres
+
+#### Fuseau horaire
+
+- `z` - Nom court du fuseau horaire
+- `zzzz` - Nom long du fuseau horaire
+- `Z` - Fuseau horaire ISO 8601
+- `v` - Nom générique du fuseau horaire
+- `V` - Identifiant du fuseau horaire
+
+## Référence de l'API
+
+### Analyse des nombres
+
+#### `parse_number_skeleton(skeleton: &str) -> Result<ExtendedNumberFormatOptions>`
+
+Analyse une chaîne de squelette de nombre et renvoie les options de formatage.
+
+**Renvoie :**
+
+- `Ok(ExtendedNumberFormatOptions)` : options analysées en cas de succès
+- `Err(String)` : message d'erreur en cas d'échec
+
+#### `ExtendedNumberFormatOptions`
+
+```rust
+pub struct ExtendedNumberFormatOptions {
+    pub style: Option<NumberFormatOptionsStyle>,
+    pub currency: Option<String>,
+    pub currency_display: Option<NumberFormatOptionsCurrencyDisplay>,
+    pub currency_sign: Option<NumberFormatOptionsCurrencySign>,
+    pub unit: Option<String>,
+    pub unit_display: Option<NumberFormatOptionsUnitDisplay>,
+    pub notation: Option<NumberFormatNotation>,
+    pub compact_display: Option<NumberFormatOptionsCompactDisplay>,
+    pub use_grouping: Option<UseGroupingType>,
+    pub sign_display: Option<NumberFormatOptionsSignDisplay>,
+    pub minimum_integer_digits: Option<u32>,
+    pub minimum_fraction_digits: Option<u32>,
+    pub maximum_fraction_digits: Option<u32>,
+    pub minimum_significant_digits: Option<u32>,
+    pub maximum_significant_digits: Option<u32>,
+    pub rounding_priority: Option<RoundingPriorityType>,
+    pub rounding_increment: Option<u32>,
+    pub rounding_mode: Option<RoundingModeType>,
+    pub trailing_zero_display: Option<TrailingZeroDisplay>,
+}
+```
+
+### Analyse des dates/heures
+
+#### `parse_date_time_skeleton(skeleton: &str) -> Result<DateTimeFormatOptions>`
+
+Analyse une chaîne de squelette de date/heure et renvoie les options de formatage.
+
+**Renvoie :**
+
+- `Ok(DateTimeFormatOptions)` : options analysées en cas de succès
+- `Err(String)` : message d'erreur en cas d'échec
+
+#### `DateTimeFormatOptions`
+
+```rust
+pub struct DateTimeFormatOptions {
+    pub weekday: Option<DateTimeFormatWeekday>,
+    pub era: Option<DateTimeFormatEra>,
+    pub year: Option<DateTimeFormatYear>,
+    pub month: Option<DateTimeFormatMonth>,
+    pub day: Option<DateTimeFormatDay>,
+    pub hour: Option<DateTimeFormatHour>,
+    pub minute: Option<DateTimeFormatMinute>,
+    pub second: Option<DateTimeFormatSecond>,
+    pub hour_cycle: Option<DateTimeFormatHourCycle>,
+    pub time_zone_name: Option<DateTimeFormatTimeZoneName>,
+}
+```
+
+## Exemples
+
+### Formatage des devises
+
+```rust
+use formatjs_icu_skeleton_parser::parse_number_skeleton;
+
+// USD with compact notation
+let options = parse_number_skeleton("::currency/USD compact-short").unwrap();
+assert_eq!(options.currency, Some("USD".to_string()));
+assert_eq!(options.notation, Some(NumberFormatNotation::Compact));
+
+// Euro with narrow symbol
+let options = parse_number_skeleton("::currency/EUR currency-display-narrow").unwrap();
+```
+
+### Pourcentage avec précision
+
+```rust
+let options = parse_number_skeleton("::percent .00").unwrap();
+assert_eq!(options.style, Some(NumberFormatOptionsStyle::Percent));
+assert_eq!(options.minimum_fraction_digits, Some(2));
+assert_eq!(options.maximum_fraction_digits, Some(2));
+```
+
+### Formats de date localisés
+
+```rust
+use formatjs_icu_skeleton_parser::parse_date_time_skeleton;
+
+// Short date: 1/1/2024
+let short_date = parse_date_time_skeleton("yMd").unwrap();
+
+// Medium date: Jan 1, 2024
+let medium_date = parse_date_time_skeleton("yMMMd").unwrap();
+
+// Long date: January 1, 2024
+let long_date = parse_date_time_skeleton("yMMMMd").unwrap();
+
+// Full date with weekday: Monday, January 1, 2024
+let full_date = parse_date_time_skeleton("EEEEyMMMMd").unwrap();
+```
+
+### Formats d'heure
+
+```rust
+// 12-hour with AM/PM: 1:30 PM
+let time_12h = parse_date_time_skeleton("hms").unwrap();
+
+// 24-hour: 13:30
+let time_24h = parse_date_time_skeleton("Hms").unwrap();
+
+// With seconds: 1:30:45 PM
+let time_with_seconds = parse_date_time_skeleton("hmss").unwrap();
+```
+
+## Intégration avec l'analyseur de messages
+
+L'analyseur de squelettes est utilisé en interne par l'analyseur ICU MessageFormat :
+
+```rust
+use formatjs_icu_messageformat_parser::{Parser, ParserOptions};
+
+// The skeleton is parsed automatically
+let message = "Price: {price, number, ::currency/USD}";
+let parser = Parser::new(message, ParserOptions {
+    should_parse_skeletons: true,
+    ..Default::default()
+});
+let ast = parser.parse().unwrap();
+```
+
+## Documentation
+
+- [Documentation de l'API Rust](https://docs.rs/formatjs_icu_skeleton_parser)
+- [Code source](https://github.com/formatjs/formatjs/tree/main/crates/icu_skeleton_parser)
+- [Squelettes de nombres ICU](https://unicode-org.github.io/icu/userguide/format_parse/numbers/skeletons.html)
+- [Motifs de date/heure ICU](https://unicode-org.github.io/icu/userguide/format_parse/datetime/)
+
+## Paquets associés
+
+- [`formatjs_icu_messageformat_parser`](/docs/tooling/rust-icu-messageformat-parser) - Analyseur ICU MessageFormat
+- [`formatjs_cli`](/docs/tooling/cli#cli-native-rust) - CLI Rust native pour les workflows d'extraction, de compilation et de vérification pris en charge
+- [`@formatjs/icu-skeleton-parser`](https://www.npmjs.com/package/@formatjs/icu-skeleton-parser) - Implémentation JavaScript

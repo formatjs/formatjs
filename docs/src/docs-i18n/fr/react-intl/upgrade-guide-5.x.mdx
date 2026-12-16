@@ -1,0 +1,55 @@
+## Changements d'API avec rupture de compatibilité
+
+- La fonction de callback pour le formatage de texte enrichi n'est plus variadique.
+
+Avant :
+
+```tsx
+new IntlMessageFormat('a<b>strong</b>').format({
+  b: (...chunks) => <strong>{chunks}</strong>,
+})
+```
+
+Après :
+
+```tsx
+new IntlMessageFormat('a<b>strong</b>').format({
+  b: chunks => <strong>{chunks}</strong>,
+})
+```
+
+- La render prop de `FormattedMessage` n'est plus variadique.
+
+Avant :
+
+```tsx
+<FormattedMessage defaultMessage="a<b>strong</b>">
+  {(...chunks) => <b>{chunks}</b>}
+</FormattedMessage>
+```
+
+Après :
+
+```tsx
+<FormattedMessage defaultMessage="a<b>strong</b>">
+  {chunks => <b>{chunks}</b>}
+</FormattedMessage>
+```
+
+- L'utilisation de `FormattedMessage` sans contexte `intl` échoue immédiatement (fail fast).
+
+## Pourquoi effectuons-nous ces changements ?
+
+### La fonction de callback pour le formatage de texte enrichi n'est plus variadique
+
+- Nous avons reçu des retours de la communauté indiquant qu'une fonction de callback variadique n'est pas vraiment ergonomique.
+- Il existe également un problème où les `chunks` React ne comportent pas de clés, ce qui provoque un avertissement dans React en développement.
+- Les `chunks` seuls ne suffisent pas pour rendre des balises dupliquées, telles que `<a>link</a> and another <a>link</a>` où vous souhaitez rendre 2 `href` différents pour la balise `<a>`. Dans ce cas, `a: chunks => <a>{chunks}</a>` ne suffit pas, en particulier lorsque le contenu est identique. À l'avenir, nous pourrons ajouter un autre argument susceptible de contenir des métadonnées permettant de distinguer les 2 éléments.
+
+### La render prop de `FormattedMessage` n'est plus variadique
+
+- Mêmes raisons que ci-dessus.
+
+### L'utilisation de `FormattedMessage` sans contexte `intl` échoue immédiatement
+
+- Cela provient également de retours internes des développeurs de Dropbox. `FormattedMessage` dispose d'un moteur de rendu anglais par défaut qui masque les problèmes de configuration du `Provider`, ce qui empêche de les détecter pendant la phase de test.

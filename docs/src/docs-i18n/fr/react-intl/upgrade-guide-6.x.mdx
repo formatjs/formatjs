@@ -1,0 +1,29 @@
+## Changements d'API avec rupture de compatibilité
+
+### Corrections de types pour React 18
+
+`react-intl` v6 corrige des problèmes de compatibilité des types avec React 18. Si vous utilisez TypeScript, de nouvelles erreurs de type peuvent apparaître si vous dépendiez des types précédents (incorrects).
+
+### `@formatjs/cli` empaqueté en un seul fichier
+
+`@formatjs/cli` est désormais empaqueté en un seul fichier. `@vue/compiler-core` a été déplacé dans les `peerDependencies` : si vous utilisez Vue, vous devez donc l'installer manuellement :
+
+```bash
+npm install @vue/compiler-core
+```
+
+## Nouvelles fonctionnalités
+
+### Callback `onWarn`
+
+`IntlProvider` accepte désormais une prop `onWarn` pour traiter les messages d'avertissement (ajoutée dans la 5.25.0, disponible à partir de la 6.x) :
+
+```tsx
+<IntlProvider locale="en" onWarn={msg => console.warn(msg)}>
+  {children}
+</IntlProvider>
+```
+
+### Mémoïsation du contexte global
+
+À partir de la 6.3.0, l'`IntlContext` est mémoïsé dans une variable globale (`window.__REACT_INTL_CONTEXT__`) pour gérer les cas où plusieurs copies de `react-intl` coexistent dans le bundle. Vous pouvez désactiver ce comportement en définissant `window.__REACT_INTL_BYPASS_GLOBAL_CONTEXT__ = true` avant le montage.

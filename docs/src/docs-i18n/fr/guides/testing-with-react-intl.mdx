@@ -1,0 +1,321 @@
+## Prérequis des API `Intl`
+
+React Intl utilise les [API `Intl`](https://mdn.io/intl) intégrées à JavaScript. Assurez-vous que votre environnement satisfait les prérequis indiqués dans [Prérequis des API `Intl`](/docs/guides/runtime-requirements)
+
+### Mocha
+
+Si vous utilisez [Mocha](https://mochajs.org/) comme exécuteur de tests et que vous testez sur d'anciens runtimes JavaScript, vous pouvez charger le polyfill Intl via la CLI ou en ajoutant une balise `<script>` dans le navigateur.
+
+#### Ligne de commande
+
+Exécutez `mocha` et appliquez automatiquement le polyfill au runtime si nécessaire :
+
+```
+$ mocha --recursive test/
+```
+
+#### Navigateur
+
+Vous pouvez soit charger le polyfill dans le navigateur depuis `node_modules`, soit utiliser le service [polyfill-fastly.io](https://polyfill-fastly.io/v2/docs/) du Financial Times :
+
+```html
+<script src="https://polyfill-fastly.io/v2/polyfill.min.js?features=Intl,Intl.~locale.en-US"></script>
+```
+
+## Rendu superficiel (Shallow Rendering)
+
+Le paquet `react-addons-test-utils` de React contient une fonctionnalité de [rendu superficiel](http://facebook.github.io/react/docs/test-utils.html#shallow-rendering) que vous pouvez utiliser pour tester les composants React de votre application. Si un composant que vous testez avec `ReactShallowRenderer` utilise React Intl — en particulier `useIntl()` ou des composants `<Formatted*>` — vous devrez effectuer une configuration supplémentaire, car les composants React Intl s'attendent à être imbriqués dans un `<IntlProvider>`.
+
+### Tester des exemples de composants utilisant React Intl
+
+Les exemples suivants supposent l'utilisation des frameworks de test `mocha`, `expect` et `expect-jsx`.
+
+#### ShortDate (basique)
+
+```tsx
+const ShortDate = props => (
+  <FormattedDate
+    value={props.date}
+    year="numeric"
+    month="short"
+    day="2-digit"
+  />
+)
+
+export default ShortDate
+```
+
+Tester le composant d'exemple `<ShortDate>` ne diffère pas du test de n'importe quel autre composant basique de votre application avec le rendu superficiel de React :
+
+```tsx
+expect.extend(expectJSX)
+
+describe('<ShortDate>', function () {
+  it('renders', function () {
+    const renderer = createRenderer()
+    const date = new Date()
+
+    renderer.render(<ShortDate date={date} />)
+    expect(renderer.getRenderOutput()).toEqualJSX(
+      <FormattedDate value={date} year="numeric" month="short" day="2-digit" />
+    )
+  })
+})
+```
+
+## Rendu DOM
+
+Si vous utilisez le DOM dans vos tests, vous devez fournir le contexte `IntlProvider` à vos composants par composition :
+
+```tsx
+let element = ReactTestUtils.renderIntoDocument(
+  <IntlProvider>
+    <MyComponent />
+  </IntlProvider>
+)
+```
+
+Toutefois, cela implique que la référence `element` pointe désormais vers `IntlProvider` au lieu de votre composant. Nous recommandons d'utiliser `@testing-library/react` comme indiqué ci-dessous pour une expérience de test plus simple.
+
+## @testing-library/react
+
+Nous recommandons d'utiliser [`@testing-library/react`](https://testing-library.com/docs/react-testing-library/intro) pour tester les composants React. Voici une fonction utilitaire permettant d'envelopper vos composants avec `IntlProvider` pour les tests.
+
+### Fonction utilitaire
+
+```tsx
+// test-utils.tsx
+
+interface RenderOptions {
+  locale?: string
+  messages?: Record<string, string>
+  [key: string]: any
+}
+
+function render(
+  ui: React.ReactElement,
+  {
+    locale = 'en',
+    messages: customMessages,
+    ...renderOptions
+  }: RenderOptions = {}
+) {
+  function Wrapper({children}: {children: React.ReactNode}) {
+    return (
+      <IntlProvider locale={locale} messages={customMessages || messages}>
+        {children}
+      </IntlProvider>
+    )
+  }
+  return rtlRender(ui, {wrapper: Wrapper, ...renderOptions})
+}
+
+// re-export everything
+export * from '@testing-library/react'
+
+// override render method
+export {render}
+```
+
+### Utilisation
+
+Créez un fichier contenant la fonction utilitaire ci-dessus, par exemple `test-utils.tsx`, puis importez les méthodes dont vous avez besoin dans vos tests.
+
+```tsx
+const Greeting = ({name}: {name: string}) => (
+  <div data-testid="greeting">
+    <FormattedMessage
+      id="greeting"
+      defaultMessage="Hello {name}!"
+      values={{name}}
+    />
+  </div>
+)
+
+test('it should render FormattedMessage with the name', () => {
+  render(<Greeting name="World" />)
+  expect(screen.getByTestId('greeting')).toHaveTextContent('Hello World!')
+})
+```
+
+## Jest
+
+Les tests avec Jest se répartissent en deux approches : les tests par instantanés (snapshots) et les tests DOM. Les tests par instantanés constituent une fonctionnalité relativement récente qui fonctionne immédiatement sans configuration. Si vous souhaitez effectuer des tests DOM, vous pouvez utiliser `@testing-library/react` comme indiqué ci-dessus ou les TestUtils de React.
+
+### Tests par instantanés (Snapshot Testing)
+
+Les tests par instantanés sont une fonctionnalité de Jest qui génère automatiquement des instantanés texte de vos composants et les enregistre sur le disque afin que, si la sortie de l'interface change, vous soyez averti sans avoir à écrire manuellement d'assertions sur le rendu du composant. Utilisez la fonction utilitaire ou le mock décrit ci-dessous.
+
+#### Fonction utilitaire
+
+```tsx
+const createComponentWithIntl = (children, props = {locale: 'en'}) => {
+  return renderer.create(<IntlProvider {...props}>{children}</IntlProvider>)
+}
+
+export default createComponentWithIntl
+```
+
+#### Utilisation
+
+```tsx
+test('app main should be rendered', () => {
+  const component = createComponentWithIntl(<AppMain />)
+
+  let tree = component.toJSON()
+
+  expect(tree).toMatchSnapshot()
+
+  tree.props.onClick()
+
+  tree = component.toJSON()
+
+  expect(tree).toMatchSnapshot()
+})
+```
+
+Vous trouverez un exemple exécutable [ici](https://github.com/formatjs/formatjs/tree/master/packages/react-intl/examples/jest-snapshot-testing) et davantage d'informations sur Jest [ici](http://facebook.github.io/jest/).
+
+### Tests DOM
+
+Si vous souhaitez utiliser Jest avec des tests DOM, reportez-vous à la section `@testing-library/react` ci-dessus ou consultez la [documentation](http://facebook.github.io/jest/docs/tutorial-react.html#dom-testing) officielle de Jest.
+
+## Vitest
+
+[Vitest](https://vitest.dev/) est un framework de tests unitaires extrêmement rapide propulsé par Vite. Tester des composants React avec `react-intl` dans Vitest fonctionne de manière similaire à Jest, et vous pouvez utiliser les mêmes fonctions utilitaires `@testing-library/react`.
+
+### Installation
+
+Commencez par vérifier que vous disposez des dépendances nécessaires :
+
+```bash
+npm install -D vitest @testing-library/react @testing-library/jest-dom happy-dom
+```
+
+### Configuration
+
+Ajoutez un fichier `vitest.config.ts` à votre projet :
+
+```typescript
+export default defineConfig({
+  plugins: [react()],
+  test: {
+    environment: 'happy-dom',
+    setupFiles: ['./vitest.setup.ts'],
+  },
+})
+```
+
+Créez un fichier `vitest.setup.ts` pour ajouter les utilitaires de test globaux :
+
+```typescript
+import '@testing-library/jest-dom/vitest'
+```
+
+### Tester avec Vitest
+
+Vous pouvez utiliser la même fonction utilitaire de test que dans la section `@testing-library/react`. Voici un exemple complet :
+
+```tsx
+// test-utils.tsx
+
+interface RenderOptions {
+  locale?: string
+  messages?: Record<string, string>
+  [key: string]: any
+}
+
+function render(
+  ui: React.ReactElement,
+  {
+    locale = 'en',
+    messages: customMessages,
+    ...renderOptions
+  }: RenderOptions = {}
+) {
+  function Wrapper({children}: {children: React.ReactNode}) {
+    return (
+      <IntlProvider locale={locale} messages={customMessages || messages}>
+        {children}
+      </IntlProvider>
+    )
+  }
+  return rtlRender(ui, {wrapper: Wrapper, ...renderOptions})
+}
+
+// re-export everything
+export * from '@testing-library/react'
+
+// override render method
+export {render}
+```
+
+```tsx
+// MyComponent.test.tsx
+
+const PriceDisplay = ({amount}: {amount: number}) => (
+  <div>
+    <FormattedMessage id="price.label" defaultMessage="Price:" />{' '}
+    <FormattedNumber value={amount} style="currency" currency="USD" />
+  </div>
+)
+
+describe('PriceDisplay', () => {
+  it('should render price with formatted currency', () => {
+    render(<PriceDisplay amount={99.99} />)
+    expect(screen.getByText(/Price:/i)).toBeInTheDocument()
+    expect(screen.getByText(/\$99\.99/)).toBeInTheDocument()
+  })
+
+  it('should support different locales', () => {
+    render(<PriceDisplay amount={99.99} />, {locale: 'de-DE'})
+    // German locale formatting
+    expect(screen.getByText(/99,99/)).toBeInTheDocument()
+  })
+})
+```
+
+### Tests par instantanés avec Vitest
+
+Vitest prend également en charge les tests par instantanés de la même manière que Jest :
+
+```tsx
+const DateDisplay = ({date}: {date: Date}) => (
+  <FormattedDate value={date} year="numeric" month="long" day="numeric" />
+)
+
+describe('DateDisplay', () => {
+  it('should match snapshot', () => {
+    const {container} = render(<DateDisplay date={new Date('2024-01-15')} />)
+    expect(container).toMatchSnapshot()
+  })
+})
+```
+
+### Exécution des tests
+
+Ajoutez les scripts de test à votre fichier `package.json` :
+
+```json
+{
+  "scripts": {
+    "test": "vitest",
+    "test:ui": "vitest --ui",
+    "test:coverage": "vitest --coverage"
+  }
+}
+```
+
+Puis lancez vos tests :
+
+```bash
+npm run test
+```
+
+Pour plus d'informations, consultez la [documentation de Vitest](https://vitest.dev/).
+
+## Storybook
+
+### Intl
+
+Si vous souhaitez utiliser `react-intl` dans [Storybook](https://storybooks.js.org), vous pouvez utiliser [`storybook-addon-intl`](https://github.com/truffls/storybook-addon-intl), qui fournit un composant enveloppe facile à utiliser pour `react-intl` incluant un sélecteur de locale afin de tester votre composant dans toutes les langues fournies.

@@ -1,0 +1,815 @@
+React Intl propose un ensemble de composants React qui offrent une manière déclarative de mettre en place un contexte i18n et de formater des dates, des nombres et des chaînes à afficher dans une interface web. Ces composants rendent des éléments React en s'appuyant sur l'[API](api) impérative de React Intl.
+
+## Pourquoi des composants ?
+
+Au-delà d'une manière idiomatique d'intégrer l'internationalisation dans une application React, les composants `<Formatted*>` présentent des avantages par rapport à l'utilisation systématique de l'API impérative :
+
+- Ils rendent des éléments React qui se combinent naturellement avec d'autres composants React.
+- Ils prennent en charge le formatage de chaînes et de messages en texte enrichi dans `<FormattedMessage>`.
+- Ils implémentent des fonctionnalités avancées comme la mise à jour au fil du temps de `<FormattedRelativeTime>`.
+- Ils fournissent des définitions de types TypeScript.
+
+## IntlProvider
+
+React Intl utilise le patron provider pour limiter un contexte i18n à un arbre de composants. Cela permet de fournir une configuration, comme la locale courante et l'ensemble des chaînes et messages traduits, à la racine d'un arbre de composants et de la rendre disponible pour les composants `<Formatted*>`. C'est le même principe que celui utilisé par les frameworks Flux comme [Redux](http://redux.js.org/) pour donner accès à un store au sein d'un arbre de composants.
+
+<Admonition type="caution">
+Toutes les applications utilisant React Intl doivent utiliser le composant `<IntlProvider>` ou `<RawIntlProvider>`.
+</Admonition>
+
+Ce composant sert à mettre en place le contexte i18n d'un arbre. En général, il enveloppe le composant racine d'une application, afin que toute l'application se trouve dans le contexte i18n configuré. Voici les props de configuration i18n qui peuvent être définies :
+
+```ts
+interface IntlConfig {
+  locale: string
+  formats: CustomFormats
+  messages: Record<string, string> | Record<string, MessageFormatElement[]>
+  defaultLocale: string
+  defaultFormats: CustomFormats
+  timeZone?: string
+  textComponent?: React.ComponentType | keyof React.JSX.IntrinsicElements
+  wrapRichTextChunksInFragment?: boolean
+  defaultRichTextElements?: Record<string, FormatXMLElementFn<React.ReactNode>>
+  onError(err: string): void
+}
+```
+
+### locale, formats et messages
+
+La locale courante de l'utilisateur, c'est-à-dire celle dans laquelle l'application doit être rendue. `defaultLocale` et `defaultFormats`, eux, servent de valeurs de repli ou pendant le développement, et représentent les valeurs par défaut de l'application. Notez qu'il n'existe pas de `defaultMessages` : en effet, chaque [descripteur de message](#descripteur-de-message) fournit un `defaultMessage`.
+
+### defaultLocale et defaultFormats
+
+Locale et formats par défaut utilisés lorsqu'un message n'est pas traduit (absent de `messages`). `defaultLocale` doit être la locale dans laquelle les `defaultMessage` sont déclarés, afin qu'une phrase reste cohérente dans une seule locale. Sans `defaultLocale`, ou si elle est mal définie, vous risquez de vous retrouver avec une phrase en anglais dont la date ou l'heure intégrée est en espagnol.
+
+### textComponent
+
+Permet de configurer l'élément enveloppe par défaut des composants `<Formatted*>` de React Intl. S'il n'est pas spécifié, [`<React.Fragment>`](https://reactjs.org/docs/fragments.html) est utilisé. Avant la V3, c'était `span` qui était utilisé ; consultez le [guide de migration](upgrade-guide-3.x) pour plus d'informations.
+
+### onError
+
+Permet de fournir un gestionnaire d'erreurs personnalisé. Par défaut, les messages d'erreur sont journalisés avec `console.error` si `NODE_ENV` n'est pas défini à `production`.
+
+### onWarn
+
+Permet de fournir un gestionnaire d'avertissements personnalisé. Par défaut, les messages d'avertissement sont journalisés avec `console.warning` si `NODE_ENV` n'est pas défini à `production`.
+
+### wrapRichTextChunksInFragment
+
+Lors du formatage d'un message en texte enrichi, le résultat produit est de type `Array<string | React.ReactElement>`, ce qui déclenche une erreur de clé. Cette option enveloppe le résultat dans un unique `React.Fragment` pour l'éviter.
+
+### defaultRichTextElements
+
+Un objet associant chaque balise à une fonction de formatage de texte enrichi. Il permet de centraliser le formatage des balises courantes comme `<b>`, `<p>`... ou d'imposer un certain Design System dans le code (par exemple des `<a>` ou `<button>` standardisés...). Consultez https://github.com/formatjs/formatjs/issues/1752 pour plus de contexte.
+
+Ces props de configuration s'ajoutent aux props propres au composant `<IntlProvider>` :
+
+**Props :**
+
+```tsx
+props: IntlConfig &
+  {
+    children: ReactNode,
+  }
+```
+
+Enfin, des éléments enfants _doivent_ être fournis à `<IntlProvider>`.
+
+**Exemple :**
+
+```tsx
+const App = ({importantDate}) => (
+  <div>
+    <FormattedDate
+      value={importantDate}
+      year="numeric"
+      month="long"
+      day="numeric"
+      weekday="long"
+    />
+  </div>
+)
+
+ReactDOM.render(
+  <IntlProvider locale={navigator.language}>
+    <App importantDate={new Date(1459913574887)} />
+  </IntlProvider>,
+  document.getElementById('container')
+)
+```
+
+En supposant que `navigator.language` vaut `"fr"` :
+
+```html
+<div>mardi 5 avril 2016</div>
+```
+
+## RawIntlProvider
+
+Il s'agit de l'objet `React.Context.Provider` sous-jacent utilisé par `IntlProvider`. Il peut être utilisé conjointement avec `createIntl` :
+
+```tsx
+
+// This is optional but highly recommended
+// since it prevents memory leak
+const cache = createIntlCache()
+
+const intl = createIntl({
+  locale: 'fr-FR',
+  messages: {}
+}, cache)
+
+// Pass it to IntlProvider
+<RawIntlProvider value={intl}>{foo}</RawIntlProvider>
+```
+
+## FormattedDate
+
+Les composants de date et d'heure, de parties et de plages acceptent les [entrées Temporal](./api#entrées-temporal)
+lorsque le formateur du runtime les prend en charge.
+
+Ce composant utilise les API [`formatDate`](/docs/react-intl/api#formatdate) et [`Intl.DateTimeFormat`](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/DateTimeFormat), et ses `props` correspondent aux `DateTimeFormatOptions` indiquées ci-dessus.
+
+**Props :**
+
+```ts
+props: Intl.DateTimeFormatOptions &
+  {
+    value: any,
+    format: string,
+    children: (formattedDate: string) => ReactElement,
+  }
+```
+
+Par défaut, `<FormattedDate>` rend la date formatée dans un `<React.Fragment>`. Si vous devez personnaliser le rendu, vous pouvez soit l'envelopper dans un autre élément React (recommandé), soit passer une fonction comme enfant.
+
+**Exemple :**
+
+```tsx live
+<FormattedDate value={new Date(1459832991883)} />
+```
+
+**Exemple avec options :**
+
+```tsx live
+<FormattedDate
+  value={new Date(1459832991883)}
+  year="numeric"
+  month="long"
+  day="2-digit"
+/>
+```
+
+## FormattedDateParts
+
+<Admonition type="caution" title="prise en charge des navigateurs">
+  Ce composant nécessite
+  [Intl.DateTimeFormat.prototype.formatToParts](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Intl/DateTimeFormat/formatToParts),
+  qui n'est pas disponible dans IE11. Utilisez notre
+  [polyfill](/docs/polyfills/intl-datetimeformat) si vous prévoyez de prendre en
+  charge IE11.
+</Admonition>
+
+Ce composant offre davantage de personnalisation que `FormattedDate` en donnant à la fonction enfant accès aux parties sous-jacentes de la date formatée. Les parties disponibles sont listées [ici](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/DateTimeFormat/formatToParts)
+
+**Props :**
+
+```ts
+props: Intl.DateTimeFormatOptions &
+  {
+    value: any,
+    format: string,
+    children: (parts: Intl.DateTimeFormatPart[]) => ReactElement,
+  }
+```
+
+```tsx live
+<FormattedDateParts
+  value={new Date(1459832991883)}
+  year="numeric"
+  month="long"
+  day="2-digit"
+>
+  {parts => (
+    <>
+      <b>{parts[0].value}</b>
+      {parts[1].value}
+      <small>{parts[2].value}</small>
+    </>
+  )}
+</FormattedDateParts>
+```
+
+## FormattedTime
+
+Ce composant utilise les API [`formatTime`](/docs/react-intl/api#formattime) et [`Intl.DateTimeFormat`](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/DateTimeFormat), et ses `props` correspondent aux `DateTimeFormatOptions` indiquées ci-dessus, avec les valeurs par défaut suivantes :
+
+```tsx
+{
+    hour: 'numeric',
+    minute: 'numeric',
+}
+```
+
+**Props :**
+
+```tsx
+props: DateTimeFormatOptions &
+  {
+    value: any,
+    format: string,
+    children: (formattedDate: string) => ReactElement,
+  }
+```
+
+Par défaut, `<FormattedTime>` rend l'heure formatée dans un `React.Fragment`. Si vous devez personnaliser le rendu, vous pouvez soit l'envelopper dans un autre élément React (recommandé), soit passer une fonction comme enfant.
+
+**Exemple :**
+
+```tsx live
+<FormattedTime value={new Date(1459832991883)} />
+```
+
+## FormattedTimeParts
+
+<Admonition type="caution" title="prise en charge des navigateurs">
+  Ce composant nécessite
+  [Intl.DateTimeFormat.prototype.formatToParts](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Intl/DateTimeFormat/formatToParts),
+  qui n'est pas disponible dans IE11. Utilisez notre
+  [polyfill](/docs/polyfills/intl-datetimeformat) si vous prévoyez de prendre en
+  charge IE11.
+</Admonition>
+
+Ce composant offre davantage de personnalisation que `FormattedTime` en donnant à la fonction enfant accès aux parties sous-jacentes de la date formatée. Les parties disponibles sont listées [ici](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/DateTimeFormat/formatToParts)
+
+**Props :**
+
+```ts
+props: Intl.DateTimeFormatOptions &
+  {
+    value: any,
+    format: string,
+    children: (parts: Intl.DateTimeFormatPart[]) => ReactElement,
+  }
+```
+
+```tsx live
+<FormattedTimeParts value={new Date(1459832991883)}>
+  {parts => (
+    <>
+      <b>{parts[0].value}</b>
+      {parts[1].value}
+      <small>{parts[2].value}</small>
+    </>
+  )}
+</FormattedTimeParts>
+```
+
+## FormattedDateTimeRange
+
+<Admonition type="caution" title="prise en charge des navigateurs">
+  Ce composant nécessite l'API de stage 3
+  [Intl.RelativeTimeFormat.prototype.formatRange](https://github.com/tc39/proposal-intl-DateTimeFormat-formatRange),
+  dont la prise en charge par les navigateurs est limitée. Utilisez notre
+  [polyfill](/docs/polyfills/intl-datetimeformat) si vous prévoyez de les
+  prendre en charge.
+</Admonition>
+
+Ce composant utilise les API [`formatDateTimeRange`](/docs/react-intl/api#formatdatetimerange) et [`Intl.DateTimeFormat`](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/DateTimeFormat), et ses `props` correspondent aux `DateTimeFormatOptions` indiquées ci-dessus
+
+**Props :**
+
+```tsx
+props: DateTimeFormatOptions &
+  {
+    from: number | Date,
+    to: number | Date,
+    children: (formattedDate: string) => ReactElement,
+  }
+```
+
+Par défaut, `<FormattedDateTimeRange>` rend l'heure formatée dans un `React.Fragment`. Si vous devez personnaliser le rendu, vous pouvez soit l'envelopper dans un autre élément React (recommandé), soit passer une fonction comme enfant.
+
+**Exemple :**
+
+```tsx live
+<FormattedDateTimeRange
+  from={new Date('2020-1-1')}
+  to={new Date('2020-1-15')}
+/>
+```
+
+## FormattedRelativeTime
+
+<Admonition type="caution" title="prise en charge des navigateurs">
+  Ce composant nécessite
+  [Intl.RelativeTimeFormat](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Intl/RelativeTimeFormat),
+  dont la prise en charge par les navigateurs est limitée. Utilisez notre
+  [polyfill](/docs/polyfills/intl-relativetimeformat) si vous prévoyez de les
+  prendre en charge.
+</Admonition>
+
+Ce composant utilise l'API [`formatRelativeTime`](/docs/react-intl/api#formatrelativetime), et ses `props` correspondent aux options de formatage relatif suivantes :
+
+```ts
+type RelativeTimeFormatOptions = {
+  numeric?: 'always' | 'auto'
+  style?: 'long' | 'short' | 'narrow'
+}
+```
+
+**Types des props :**
+
+```ts
+props: RelativeTimeFormatOptions &
+  {
+    value: number,
+    unit: Unit,
+    format: string,
+    updateIntervalInSeconds: number,
+    children: (formattedDate: string) => ReactElement,
+  }
+```
+
+Par défaut, `<FormattedRelativeTime>` rend le temps relatif formaté dans un `React.Fragment`. Si vous devez personnaliser le rendu, vous pouvez soit l'envelopper dans un autre élément React (recommandé), soit passer une fonction comme enfant.
+
+**Exemple :**
+
+```tsx live
+<FormattedRelativeTime value={0} numeric="auto" updateIntervalInSeconds={1} />
+```
+
+<Admonition type="info" title="intervalle maximal">
+  Vous pouvez ajuster l'intervalle maximal au bout duquel le composant effectue
+  un nouveau rendu en définissant `updateIntervalInSeconds`. Une valeur falsy
+  désactive la mise à jour automatique. La mise à jour est intelligente : elle
+  planifie la prochaine mise à jour au prochain _moment intéressant_.
+</Admonition>
+
+Un _moment intéressant_ correspond à la prochaine `value` non fractionnaire pour cette `unit`. Par exemple :
+
+```tsx live
+<FormattedRelativeTime value={-50} updateIntervalInSeconds={1} />
+```
+
+Ce composant affiche d'abord `59 seconds ago`, puis au bout d'une seconde `1 minute ago`, et n'effectue plus de nouveau rendu avant qu'une minute complète se soit écoulée, où il affichera `2 minutes ago`. Il n'essaiera jamais d'afficher `1.2 minutes ago`.
+
+<Admonition type="caution" title="limitation">
+  `updateIntervalInSeconds` ne peut pas être activé pour une `unit` plus longue
+  que `hour` (donc pas pour `day`, `week`, `quarter`, `year`). C'est
+  principalement parce qu'il n'est pas pertinent de planifier un délai en
+  `day`s, et que le nombre de `ms` dans une journée dépasse le délai maximal
+  accepté par `setTimeout`.
+</Admonition>
+
+## FormattedNumber
+
+Ce composant utilise les API [`formatNumber`](/docs/react-intl/api#formatnumber) et [`Intl.NumberFormat`](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/NumberFormat), et ses `props` correspondent à `Intl.NumberFormatOptions`.
+
+**Props :**
+
+```ts
+props: NumberFormatOptions &
+  {
+    value: number,
+    format: string,
+    children: (formattedNumber: string) => ReactElement,
+  }
+```
+
+Par défaut, `<FormattedNumber>` rend le nombre formaté dans un `React.Fragment`. Si vous devez personnaliser le rendu, vous pouvez soit l'envelopper dans un autre élément React (recommandé), soit passer une fonction comme enfant.
+
+**Exemple :**
+
+```tsx live
+<FormattedNumber value={1000} />
+```
+
+**Exemple de formatage de valeurs monétaires**
+
+```tsx live
+<FormattedNumber value={1000} style="currency" currency="USD" />
+```
+
+**Formater un nombre avec `unit`**
+
+Cette fonctionnalité fait actuellement partie de [NumberFormat](https://tc39.es/ecma402/#numberformat-objects) d'ES2020.
+Nous fournissons un polyfill [ici](/docs/polyfills/intl-numberformat), et les types de `react-intl` permettent de passer
+une [unité autorisée](/docs/polyfills/intl-numberformat#SupportedUnits). Par exemple :
+
+```tsx live
+<FormattedNumber
+  value={1000}
+  style="unit"
+  unit="kilobyte"
+  unitDisplay="narrow"
+/>
+```
+
+```tsx live
+<FormattedNumber
+  value={1000}
+  unit="fahrenheit"
+  unitDisplay="long"
+  style="unit"
+/>
+```
+
+## FormattedNumberParts
+
+<Admonition type="caution" title="prise en charge des navigateurs">
+  Ce composant nécessite
+  [Intl.NumberFormat.prototype.formatToParts](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Intl/NumberFormat/formatToParts),
+  qui n'est pas disponible dans IE11. Utilisez notre
+  [polyfill](/docs/polyfills/intl-numberformat) si vous prévoyez de prendre en
+  charge IE11.
+</Admonition>
+
+Ce composant offre davantage de personnalisation que `FormattedNumber` en donnant à la fonction enfant accès aux parties sous-jacentes du nombre formaté. Les parties disponibles sont listées [ici](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/NumberFormat/formatToParts).
+
+**Props :**
+
+```ts
+props: NumberFormatOptions &
+  {
+    value: number,
+    format: string,
+    children: (parts: Intl.NumberFormatPart[]) => ReactElement,
+  }
+```
+
+**Exemple :**
+
+```tsx live
+<FormattedNumberParts value={1000}>
+  {parts => (
+    <>
+      <b>{parts[0].value}</b>
+      {parts[1].value}
+      <small>{parts[2].value}</small>
+    </>
+  )}
+</FormattedNumberParts>
+```
+
+## FormattedPlural
+
+Ce composant utilise l'API [`formatPlural`](/docs/react-intl/api#formatplural) et [`Intl.PluralRules`](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/PluralRules), et ses `props` correspondent à `Intl.PluralRulesOptions`.
+
+**Props :**
+
+```ts
+props: PluralFormatOptions &
+  {
+    value: any,
+
+    other: ReactElement,
+    zero: ReactElement,
+    one: ReactElement,
+    two: ReactElement,
+    few: ReactElement,
+    many: ReactElement,
+
+    children: (formattedPlural: ReactElement) => ReactElement,
+  }
+```
+
+Par défaut, `<FormattedPlural>` sélectionne une [catégorie de pluriel](http://www.unicode.org/cldr/charts/latest/supplemental/language_plural_rules.html) (`zero`, `one`, `two`, `few`, `many` ou `other`) et rend l'élément React correspondant dans un `React.Fragment`. Si vous devez personnaliser le rendu, vous pouvez soit l'envelopper dans un autre élément React (recommandé), soit passer une fonction comme enfant.
+
+**Exemple :**
+
+```tsx live
+<FormattedPlural value={10} one="message" other="messages" />
+```
+
+## FormattedList
+
+<Admonition type="caution" title="prise en charge des navigateurs">
+  Ce composant nécessite
+  [Intl.ListFormat](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Intl/ListFormat),
+  dont la prise en charge par les navigateurs est limitée. Utilisez notre
+  [polyfill](/docs/polyfills/intl-listformat) si vous prévoyez de les prendre en
+  charge.
+</Admonition>
+
+Ce composant utilise l'API [`formatList`](/docs/react-intl/api#formatlist) et [Intl.ListFormat](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/ListFormat). Ses props correspondent à `Intl.ListFormatOptions`.
+
+**Props :**
+
+```tsx
+props: ListFormatOptions &
+  {
+    children: (chunksOrString: string | React.ReactElement[]) => ReactElement,
+  }
+```
+
+**Exemple :**
+
+Lorsque la locale est `en` :
+
+```tsx live
+<FormattedList type="conjunction" value={['Me', 'myself', 'I']} />
+```
+
+```tsx live
+<FormattedList type="conjunction" value={['Me', <b>myself</b>, 'I']} />
+```
+
+## FormattedListParts
+
+<Admonition type="caution" title="prise en charge des navigateurs">
+  Ce composant nécessite
+  [Intl.ListFormat](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Intl/ListFormat),
+  dont la prise en charge par les navigateurs est limitée. Utilisez notre
+  [polyfill](/docs/polyfills/intl-listformat) si vous prévoyez de les prendre en
+  charge.
+</Admonition>
+
+Ce composant utilise l'API [`formatListToParts`](/docs/react-intl/api#formatlisttoparts) et [Intl.ListFormat](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/ListFormat). Ses props correspondent à `Intl.ListFormatOptions`.
+
+**Props :**
+
+```tsx
+props: ListFormatOptions &
+  {
+    children: (chunks: Array<React.ReactElement | string>) => ReactElement,
+  }
+```
+
+**Exemple :**
+
+Lorsque la locale est `en` :
+
+```tsx live
+<FormattedListParts type="conjunction" value={['Me', 'myself', 'I']}>
+  {parts => (
+    <>
+      <b>{parts[0].value}</b>
+      {parts[1].value}
+      <small>{parts[2].value}</small>
+      {parts[3].value}
+      <small>{parts[4].value}</small>
+    </>
+  )}
+</FormattedListParts>
+```
+
+## FormattedDisplayName
+
+<Admonition type="caution" title="prise en charge des navigateurs">
+  Ce composant nécessite
+  [Intl.DisplayNames](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Intl/DisplayNames),
+  dont la prise en charge par les navigateurs est limitée. Utilisez notre
+  [polyfill](/docs/polyfills/intl-displaynames) si vous prévoyez de les prendre
+  en charge.
+</Admonition>
+
+Ce composant utilise [`formatDisplayName`](/docs/react-intl/api#formatdisplayname) et [`Intl.DisplayNames`](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Intl/DisplayNames),
+et ses `props` correspondent à `DisplayNameOptions`. Vous aurez peut-être besoin d'un [polyfill](/docs/polyfills/intl-displaynames).
+
+**Props :**
+
+```ts
+props: FormatDisplayNameOptions &
+  {
+    value: string | number | (Record<string, unknown>),
+  }
+```
+
+**Exemple :**
+
+Lorsque la locale est `en` :
+
+```tsx live
+<FormattedDisplayName type="language" value="zh-Hans-SG" />
+```
+
+```tsx live
+<FormattedDisplayName type="currency" value="JPY" />
+```
+
+## FormattedMessage
+
+Ce composant utilise l'API [`formatMessage`](/docs/react-intl/api#formatmessage), et ses `props` correspondent à un [descripteur de message](#descripteur-de-message).
+
+**Props :**
+
+```tsx
+props: MessageDescriptor &
+  {
+    values: object,
+    tagName: string,
+    children: (chunks: ReactElement) => ReactElement,
+  }
+```
+
+### Syntaxe des messages
+
+Le formatage de chaînes et de messages est une fonctionnalité essentielle de React Intl ; il s'appuie sur [ICU Message Formatting](https://unicode-org.github.io/icu/userguide/format_parse/messages) en utilisant la [syntaxe des messages ICU](/docs/core-concepts/icu-syntax). Cette syntaxe permet de définir des messages simples comme complexes, de les traduire, puis de les formater à l'exécution.
+
+**Message simple :**
+
+```
+Hello, {name}
+```
+
+**Message complexe :**
+
+```
+Hello, {name}, you have {itemCount, plural,
+    =0 {no items}
+    one {# item}
+    other {# items}
+}.
+```
+
+**Voir :** le [guide de la syntaxe des messages](/docs/core-concepts/icu-syntax).
+
+### Descripteur de message
+
+React Intl repose sur la notion de descripteur de message, qui sert à définir les messages et chaînes par défaut de votre application. Les props de `<FormattedMessage>` correspondent à un descripteur de message. Les descripteurs de message se prêtent très bien à la fourniture des données nécessaires à la traduction des chaînes et messages ; ils contiennent les propriétés suivantes :
+
+- **`id` :** un identifiant unique et stable pour le message
+- **`description` :** du contexte destiné au traducteur sur la manière dont le message est utilisé dans l'interface
+- **`defaultMessage` :** le message par défaut (probablement en anglais)
+
+```tsx
+type MessageDescriptor = {
+  id?: string
+  defaultMessage?: string
+  description?: string
+}
+```
+
+<Admonition type="info" title="compiler les descripteurs de message">
+  Les paquets [babel-plugin-formatjs](/docs/tooling/babel-plugin) et
+  [@formatjs/ts-transformer](/docs/tooling/ts-transformer) permettent de
+  compiler en AST les descripteurs de message définis dans les fichiers source
+  JavaScript, pour de meilleures performances.
+</Admonition>
+
+### Replis lors du formatage des messages
+
+Les API de formatage des messages font tout leur possible pour fournir des solutions de repli dans les situations courantes où le formatage échoue ; au minimum, une chaîne non vide doit toujours être renvoyée. Voici l'algorithme de repli du formatage des messages :
+
+1. Rechercher et formater le message traduit correspondant à l'`id`, passé à [`<IntlProvider>`](#intlprovider).
+2. Se replier sur le formatage du `defaultMessage`.
+3. Se replier sur la source du message traduit correspondant à l'`id`.
+4. Se replier sur la source du `defaultMessage`.
+5. Se replier sur l'`id` littéral du message.
+
+### Utilisation
+
+Par défaut, `<FormattedMessage>` rend la chaîne formatée dans un `<React.Fragment>`. Si vous devez personnaliser le rendu, vous pouvez l'envelopper dans un autre élément React (recommandé), spécifier un autre `tagName` (par exemple `'div'`) ou passer une fonction comme enfant.
+
+**Exemple :**
+
+```tsx live
+<FormattedMessage
+  id="app.greeting"
+  description="Greeting to welcome the user to the app"
+  defaultMessage="Hello, {name}!"
+  values={{
+    name: 'Eric',
+  }}
+/>
+```
+
+**Exemple :** fonction comme enfant
+
+```tsx live
+<FormattedMessage id="title">{txt => <h1>{txt}</h1>}</FormattedMessage>
+```
+
+<Admonition type="info" title="message simple">
+  Les messages peuvent être de simples chaînes _sans_ espaces réservés ; c'est
+  d'ailleurs le type de message le plus courant. Ce cas est fortement optimisé,
+  tout en bénéficiant de la [procédure de
+  repli](#replis-lors-du-formatage-des-messages).
+</Admonition>
+
+### Formatage de texte enrichi
+
+Pour les descripteurs typés, un contrat `MessageTag` infère le paramètre du callback comme
+`React.ReactNode[]` ; aucune annotation du callback n'est nécessaire :
+
+```tsx
+import {defineMessage, FormattedMessage, type MessageTag} from 'react-intl'
+
+const greeting = defineMessage<{b: MessageTag}>(
+  {id: 'greeting', defaultMessage: 'Hello <b>world</b>'},
+  {typed: true}
+)
+
+function Greeting() {
+  return (
+    <FormattedMessage
+      {...greeting}
+      values={{b: chunks => <strong>{chunks}</strong>}}
+    />
+  )
+}
+```
+
+`<FormattedMessage>` prend également en charge le formatage de texte enrichi : il suffit d'indiquer une balise XML dans le message et de résoudre cette balise dans la prop `values`. Voici un exemple :
+
+```tsx live
+<FormattedMessage
+  id="app.greeting"
+  description="Greeting to welcome the user to the app"
+  defaultMessage="Hello, <b>Eric</b> {icon}"
+  values={{
+    b: chunks => <b>{chunks}</b>,
+    icon: <svg />,
+  }}
+/>
+```
+
+En permettant d'intégrer des balises XML, nous voulons nous assurer que les informations de contexte ne sont pas perdues lorsque vous devez styliser une partie de la chaîne. Dans un exemple plus complexe comme :
+
+```tsx live
+<FormattedMessage
+  id="foo"
+  defaultMessage="To buy a shoe, <a>visit our website</a> and <cta>buy a shoe</cta>"
+  values={{
+    a: chunks => (
+      <a
+        class="external_link"
+        target="_blank"
+        href="https://www.example.com/shoe"
+      >
+        {chunks}
+      </a>
+    ),
+    cta: chunks => <strong class="important">{chunks}</strong>,
+  }}
+/>
+```
+
+### Fonction comme enfant
+
+Comme le formatage de texte enrichi permet d'intégrer des `ReactElement`, dans le cas d'une fonction comme enfant, celle-ci reçoit les fragments du message formaté en un seul paramètre.
+
+```tsx live
+<FormattedMessage
+  id="foo"
+  defaultMessage="To buy a shoe, <a>visit our website</a> and <cta>buy a shoe</cta>"
+  values={{
+    a: chunks => (
+      <a
+        class="external_link"
+        target="_blank"
+        href="https://www.example.com/shoe"
+      >
+        {chunks}
+      </a>
+    ),
+    cta: chunks => <strong class="important">{chunks}</strong>,
+  }}
+>
+  {chunks => <h2>{chunks}</h2>}
+</FormattedMessage>
+```
+
+Tout le texte enrichi est traduit d'un seul tenant, ce qui donne un résultat de meilleure qualité. Cela offre aussi la parité fonctionnelle avec d'autres bibliothèques de traduction, comme [fluent](https://projectfluent.org/) de Mozilla (avec le concept d'`overlays`).
+
+Étendre ce mécanisme permet aussi, potentiellement, d'utiliser d'autres formats de texte enrichi, comme [Markdown](https://daringfireball.net/projects/markdown/).
+
+## FormattedDuration
+
+Rend une durée à l'aide de [`formatDuration`](./api#formatduration). Sa `value`
+est un objet contenant des unités de durée. Les options de formatage peuvent être fournies en
+props ou sélectionnées via `format` parmi les `formats.duration` du provider.
+
+```tsx
+<IntlProvider locale="en" formats={{duration: {clock: {style: 'digital'}}}}>
+  <FormattedDuration value={{hours: 1, minutes: 30}} format="clock" />
+  <FormattedDuration value={{minutes: 3, seconds: 42}} style="long">
+    {duration => <strong>{duration}</strong>}
+  </FormattedDuration>
+</IntlProvider>
+```
+
+Sans fonction de rendu, le composant utilise le `textComponent` du provider
+(ou un fragment React). Il se met à jour lorsque la locale ou les formats changent.
+La prise en charge native d'`Intl.DurationFormat` ou le
+[polyfill `@formatjs/intl-durationformat`](/docs/polyfills/intl-durationformat)
+est requis.
+
+## FormattedDurationParts
+
+Appelle [`formatDurationToParts`](./api#formatdurationtoparts) avec les mêmes props
+que `FormattedDuration`. Un enfant de type fonction est obligatoire ; il reçoit les
+parties localisées, y compris les métadonnées d'unité de durée des parties numériques.
+
+```tsx
+<FormattedDurationParts value={{minutes: 3, seconds: 42}} style="long">
+  {parts => (
+    <span>
+      {parts.map((part, index) =>
+        part.type === 'integer' ? <b key={index}>{part.value}</b> : part.value
+      )}
+    </span>
+  )}
+</FormattedDurationParts>
+```

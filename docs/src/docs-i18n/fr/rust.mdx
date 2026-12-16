@@ -1,0 +1,78 @@
+---
+title: Rust
+---
+
+FormatJS fournit des crates Rust pour le formatage de messages, la négociation de locale,
+l'extraction de messages, le linting, les analyseurs ICU, l'analyse de Java Formatter et les opérations Temporal sur les dates et heures.
+
+## Choisir une crate
+
+| Crate                                                                                             | Utilisation                                                                                                                            |
+| ------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------- |
+| [`formatjs_temporal`](/docs/rust/temporal)                                                        | Valeurs Temporal typées, arithmétique calendaire et fuseaux horaires IANA avec un noyau `no_std` sans allocation                       |
+| [`formatjs_intl`](https://crates.io/crates/formatjs_intl)                                         | Descripteurs au niveau applicatif, catalogues de traduction, négociation de locale et mise en cache partagée des messages              |
+| [`formatjs_icu_messageformat`](https://crates.io/crates/formatjs_icu_messageformat)               | Formatage ICU MessageFormat de bas niveau avec une locale fournie à chaque appel                                                       |
+| [`formatjs_intl_macros`](https://crates.io/crates/formatjs_intl_macros)                           | Macro procédurale utilisée par `formatjs_intl::message_descriptor!` ; les applications dépendent normalement plutôt de `formatjs_intl` |
+| [`formatjs_icu_messageformat_parser`](https://crates.io/crates/formatjs_icu_messageformat_parser) | Analyse d'ICU MessageFormat vers un AST fortement typé                                                                                 |
+| [`formatjs_icu_skeleton_parser`](https://crates.io/crates/formatjs_icu_skeleton_parser)           | Analyse de squelettes ICU de nombres et de dates/heures                                                                                |
+| [`formatjs_linter`](/docs/rust/linter)                                                            | Linter Rust natif basé sur OXC avec l'ensemble des 26 règles FormatJS et correction automatique                                        |
+| [`formatjs_cli`](https://crates.io/crates/formatjs_cli)                                           | Extraction, compilation, vérification et linting des messages depuis la commande `formatjs`                                            |
+
+Utilisez [`formatjs_intl`](/docs/rust/intl) pour un backend Rust utilisant des catalogues
+de traduction. Utilisez
+[`formatjs_icu_messageformat`](/docs/rust/icu-messageformat) lorsque la sélection des messages,
+la négociation de locale et le chargement des catalogues s'effectuent déjà ailleurs.
+
+Pour la syntaxe printf de style Android, utilisez
+[`formatjs_java_printf_parser`](/docs/tooling/rust-java-printf-parser). Elle analyse
+la syntaxe Java Formatter sans dépendre d'ICU ni formater de valeurs à l'exécution.
+Pour les formats Foundation iOS/macOS, utilisez
+[`formatjs_apple_printf_parser`](/docs/tooling/rust-apple-printf-parser), prenant en charge
+les espaces réservés d'objets, les modificateurs de longueur et les arguments dynamiques de largeur/précision.
+
+## Couches d'exécution
+
+```text
+formatjs_intl
+├── message_descriptor! and stable message IDs
+├── MessageCatalog and ICU4X locale negotiation
+├── IntlCache shared across requests
+└── formatjs_icu_messageformat
+    ├── ICU MessageFormat parser
+    ├── ICU skeleton parser
+    └── ICU4X number, date/time, and plural formatting
+```
+
+## Workflow des messages en Rust
+
+Déclarez les messages à proximité de leur utilisation :
+
+```rust
+use formatjs_intl::{MessageDescriptor, message_descriptor};
+
+const GREETING: MessageDescriptor = message_descriptor!(
+    default_message: "Hello, {name}!",
+    description: "Greeting shown after sign-in"
+);
+```
+
+Extrayez les descripteurs avec la CLI native :
+
+```sh
+cargo install formatjs_cli
+formatjs extract "src/**/*.rs" --out-file messages.json
+```
+
+Lorsque `id` est omis, la macro et l'extracteur génèrent le même identifiant avec
+`[sha512:contenthash:base64:10]`. Ajoutez `id: "greeting"` lorsque votre application
+utilise des identifiants sémantiques.
+
+## Documentation de l'API
+
+- [`formatjs_temporal`](https://docs.rs/formatjs_temporal)
+- [`formatjs_intl`](https://docs.rs/formatjs_intl)
+- [`formatjs_icu_messageformat`](https://docs.rs/formatjs_icu_messageformat)
+- [`formatjs_icu_messageformat_parser`](https://docs.rs/formatjs_icu_messageformat_parser)
+- [`formatjs_icu_skeleton_parser`](https://docs.rs/formatjs_icu_skeleton_parser)
+- [`formatjs_linter`](https://docs.rs/formatjs_linter)
+- [`formatjs_cli`](https://docs.rs/formatjs_cli)

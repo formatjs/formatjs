@@ -1,0 +1,162 @@
+Un polyfill/ponyfill pour `Intl.Collator`.
+
+[![npm Version](https://img.shields.io/npm/v/@formatjs/intl-collator.svg?style=flat-square)](https://www.npmjs.org/package/@formatjs/intl-collator)
+![size](https://badgen.net/bundlephobia/minzip/@formatjs/intl-collator)
+
+`Intl.Collator` fournit une comparaison de chaînes adaptée à la locale pour le tri et la recherche. Le polyfill FormatJS implémente la surface d'API ECMA-402 et utilise l'algorithme de collation Unicode (UCA) généré ainsi que les données de collation CLDR pour la comparaison à l'exécution.
+
+## Installation
+
+<Tabs
+groupId="npm"
+defaultValue="npm"
+values={[
+{label: 'npm', value: 'npm'},
+{label: 'yarn', value: 'yarn'},
+{label: 'pnpm', value: 'pnpm'},
+]}>
+<TabItem value="npm">
+
+```sh
+npm i @formatjs/intl-collator
+```
+
+</TabItem>
+<TabItem value="yarn">
+
+```sh
+yarn add @formatjs/intl-collator
+```
+
+</TabItem>
+<TabItem value="pnpm">
+
+```sh
+pnpm add @formatjs/intl-collator
+```
+
+</TabItem>
+</Tabs>
+
+## Utilisation
+
+### Polyfill global
+
+Le point d'entrée conditionnel conserve un `Intl.Collator` hôte appelable.
+
+```tsx
+import '@formatjs/intl-collator/polyfill.js'
+
+const collator = new Intl.Collator('sv')
+const sorted = ['ä', 'z', 'å'].sort(collator.compare)
+```
+
+### Forcer le polyfill
+
+```tsx
+import '@formatjs/intl-collator/polyfill-force.js'
+```
+
+### Modules ES
+
+```tsx
+import {Collator} from '@formatjs/intl-collator'
+
+const collator = new Collator('zh-u-co-pinyin', {
+  sensitivity: 'variant',
+})
+```
+
+## Fonctionnalités prises en charge
+
+- `Intl.Collator(locales, options)`
+- `Intl.Collator.supportedLocalesOf(locales, options)`
+- `Intl.Collator.prototype.compare`
+- `Intl.Collator.prototype.resolvedOptions()`
+- Clés d'extension Unicode `co`, `kn` et `kf`
+- `numeric`, `caseFirst`, `sensitivity`, `usage` et `ignorePunctuation`
+- Données de collation CLDR racine ainsi que les métadonnées et personnalisations de collation par locale générées
+- Ordre des accents du français canadien pour `fr-CA`
+- Ordre des écritures CLDR, y compris le grec, le cyrillique et l'arabe avant le latin dans leurs locales respectives
+
+## Modèle de données
+
+Le paquet consomme les données de collation CLDR générées depuis `@formatjs_generated/cldr.collation`. Des scripts exécutés au build analysent les données UCA communes CLDR et les fichiers XML de collation LDML afin que les applications n'aient pas à analyser de XML à l'exécution.
+
+## Tests
+
+Ce paquet est testé avec les tests unitaires FormatJS, des tests d'analyseur et des données de conformité générées à partir d'ICU4J et de `Intl.Collator` natif.
+
+La cible Bazel `:test262` vérifie la suite amont par rapport à une référence d'échecs vérifiée. Consultez le [rapport de conformité](https://github.com/formatjs/formatjs/blob/main/knowledge-base/014-test262-conformance.md) pour les limitations connues ; `bazel test //packages/intl-collator:test262-strict` exige zéro échec.
+
+## Validation des entrées
+
+Les options `collation` mal formées lèvent `RangeError` ; les valeurs bien formées mais non prises en charge déclenchent un repli lors de la négociation de locale. `compare` convertit les arguments en chaînes de gauche à droite et rejette les Symbol avec `TypeError`.
+
+### Descripteurs intégrés
+
+`Collator()` crée une nouvelle instance qu'elle soit appelée avec ou sans `new`.
+
+`resolvedOptions` et `supportedLocalesOf` sont des méthodes modifiables et configurables, mais ne peuvent pas être construites avec `new`. La propriété `prototype` du constructeur n'est pas modifiable ; l'accesseur compare et la fonction liée exposent les noms standard.
+
+La locale résolue et `usage` fournissent les valeurs par défaut pour `caseFirst` et `ignorePunctuation`. Le thaï ignore la ponctuation par défaut. Définissez `ignorePunctuation: false` pour la conserver.
+
+Les données CLDR `root` restent disponibles pour l'héritage de collation, mais sont exclues des identifiants de locale disponibles utilisés lors de la négociation.
+
+Les métadonnées de collation et les clés de personnalisation utilisent les types canoniques BCP 47 de CLDR, tels que `phonebk`, `trad` et `dict`, plutôt que les anciens noms LDML.
+
+`usage: "search"` sélectionne la personnalisation de recherche CLDR indépendamment des mots-clés de collation de tri. Sa collation résolue est `default` ; les comparaisons de recherche sont destinées à la correspondance, et non à un ordre de tri stable.
+
+## Benchmarks
+
+Depuis un clone du dépôt :
+
+```sh
+bazel run //packages/intl-collator/benchmark:run
+```
+
+Le benchmark compare les cas latin, accents, numérique, normalisation, personnalisation suédoise et CJK avec `Intl.Collator` natif. Chaque tâche chronométrée effectue 32 comparaisons ; la construction du formateur et l'initialisation du module sont exclues.
+
+## Cohérence des comparaisons
+
+`numeric: true` conserve la portée des séquences de chiffres non appariées (`x < x1 < x2`). `sensitivity: 'case'` utilise les poids primaires et de casse, de sorte que les variantes de largeur et de ligature ayant la même casse sont considérées comme égales. À la sensibilité variant, un `caseFirst` explicite ordonne la casse avant les autres différences tertiaires, comme les formes encerclées. `ignorePunctuation` préserve les lettres et les chiffres et ignore les accents attachés à la ponctuation ignorée. Les chaînes canoniquement équivalentes sont comparées comme égales, y compris les lettres accentuées précomposées et décomposées. Une marque combinante peut laisser une contraction intacte tout en contribuant à son propre poids d'accent. La sensibilité sélectionne les niveaux UCA après la personnalisation de locale. En suédois, `ä` et `æ` partagent un poids primaire et diffèrent à la sensibilité aux accents.
+
+## Extension Rust Hermes
+
+`crates/intl_collator` porte en Rust le profil de comparaison de tri et de recherche CLDR. ICU4X fournit la normalisation. Les données générées restent statiques, comme dans ce paquet. Les deux implémentations utilisent l'ordre radical-trait CLDR pour le han et trient les points de code non attribués avant les caractères de fin. La collation japonaise standard ordonne le latin, les kana, puis les han. Les marques japonaises de voyelle longue sont comparées selon le kana précédent. Le breton trie `ch`, `c’h`, puis `d`. La collation de recherche utilise les règles de recherche CLDR, y compris la correspondance dans l'ordre logique pour les voyelles thaïes et lao. Le danois et le maltais trient les majuscules en premier par défaut. Le thaï ignore la ponctuation par défaut pour le tri et la conserve comme significative pour la recherche. Les options explicites remplacent ces valeurs par défaut. Lorsqu'une locale hôte se replie sur des données parentes intégrées, la comparaison utilise la collation de ce parent et `resolvedOptions().locale` conserve la locale hôte. Les résultats ICU peuvent varier selon les versions Unicode et les personnalisations de locale.
+
+Suivez le [guide du SDK natif](/docs/guides/hermes-intl) : liez `:collator`, installez après la canonisation, ou enregistrez `js/37-IntlCollator.js` et appelez l'installateur précompilé. Le SDK fournit les en-têtes publics, les sources de l'adaptateur C++, les archives Rust Linux/macOS et un exemple minimal de consommateur indépendant typé. Le guide du SDK couvre également les archives Android et l'exemple React Native.
+
+Les tests couvrent toutes les locales et collations annoncées, le corpus natif/TS existant, les combinaisons d'options, la cohérence des comparateurs, les entrées UTF-16 ainsi que l'intégration source et bytecode optimisé de Hermes.
+
+## Performances mesurées
+
+### TypeScript et JavaScript natif
+
+Mesuré le 2026-10-31 sur Apple M4 Max, macOS arm64, Node 24.14.0 / ICU 78.2 ; source `56d15e997`. Médiane de sept passes à chaud.
+
+| Opération                   |  TS ops/s | TS aides complètes ops/s | JS natif ops/s |
+| --------------------------- | --------: | -----------------------: | -------------: |
+| compare Latin               | 1,737,941 |                1,730,040 |     24,294,971 |
+| compare accent              | 1,518,781 |                1,571,911 |     15,283,545 |
+| compare numeric             | 1,056,659 |                1,087,461 |     10,675,164 |
+| compare normalization       | 1,225,996 |                1,260,143 |     11,569,382 |
+| compare Swedish             |   844,532 |                  833,611 |     17,516,847 |
+| compare CJK                 |     5,823 |                    5,840 |     21,267,978 |
+| construct + resolvedOptions |   751,190 |                  623,669 |        477,774 |
+
+TS utilise les aides Intl hôtes ; TS aides complètes installe toutes les API Intl de FormatJS. Le chargement des modules et l'enregistrement des données sont exclus. Les lignes de construction incluent `resolvedOptions()`. Il s'agit de microbenchmarks sur ordinateur de bureau ; les données de locale natives peuvent différer. † signale les lignes bruitées (max/min de passe > 1.5). Voir les [charges de travail, commandes et résultats bruts](https://github.com/formatjs/formatjs/tree/main/benchmarks/polyfills).
+
+### Cœur Rust
+
+| Opération cœur Rust         | µs/appel | Cœur Rust ops/s |
+| --------------------------- | -------: | --------------: |
+| compare Latin               |    1.039 |         962,836 |
+| compare accent              |    0.923 |       1,083,543 |
+| compare numeric             |    1.358 |         736,517 |
+| compare normalization       |    1.213 |         824,714 |
+| compare Swedish             |    1.905 |         524,860 |
+| compare CJK                 |  124.791 |           8,013 |
+| construct + resolvedOptions |    0.910 |       1,098,627 |
+
+Même machine et même révision source, build Rust optimisé, sept passes à chaud. Les temps du cœur Rust excluent Hermes/JSI et la frontière JS ; les entrées sont des chaînes Rust/UTF-16 préparées. Les différences de données et de frontières d'API empêchent toute comparaison directe d'accélération avec TS/JS natif. † signale un ratio max/min de passe > 1.5. [Détails des charges de travail et résultats bruts](https://github.com/formatjs/formatjs/tree/main/benchmarks/polyfills#rust-core-suite).

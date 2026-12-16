@@ -1,0 +1,155 @@
+`react-intl` et l'écosystème FormatJS sont conçus pour une i18n hautement performante. Ce guide rassemble toutes les techniques permettant d'optimiser la taille du bundle et les performances à l'exécution.
+
+## Précompiler les messages en AST
+
+L'optimisation la plus importante consiste à précompiler les messages ICU en AST au moment du build à l'aide de [`@formatjs/cli compile`](/docs/tooling/cli) :
+
+```sh
+formatjs compile lang/en.json --ast --out-file compiled/en.json
+```
+
+Cela supprime l'analyse des chaînes de messages ICU à l'exécution. Les gains sont les plus sensibles lorsque :
+
+- Vous avez de nombreux messages à la syntaxe ICU complexe (pluriels, select, constructions imbriquées).
+- Vous affichez de nombreux messages formatés au chargement initial (par exemple en SSR ou dans de grands formulaires).
+
+Passez directement le JSON compilé à `IntlProvider` :
+
+```tsx
+import messages from './compiled/en.json'
+;<IntlProvider locale="en" messages={messages}>
+  <App />
+</IntlProvider>
+```
+
+<Admonition type="caution" title="Invalidation du cache">
+  Cette approche utilisant l'AST comme source de données, toute modification de
+  l'AST de `@formatjs/icu-messageformat-parser` nécessite une recompilation.
+</Admonition>
+
+Vous pouvez aussi précompiler au moment du build avec un plugin de bundler plutôt qu'avec la CLI. Tous les plugins de bundler FormatJS prennent en charge une option `ast: true` :
+
+- [babel-plugin-formatjs](/docs/tooling/babel-plugin) — `"ast": true`
+- [Plugin SWC](/docs/tooling/swc-plugin) — `ast: true` (recommandé pour Next.js)
+- [Unplugin (Vite, Webpack, Rollup, esbuild, Rspack)](/docs/tooling/unplugin) — `ast: true`
+- [@formatjs/ts-transformer](/docs/tooling/ts-transformer) — `ast: true`
+
+## Supprimer l'analyseur (~40 % plus léger)
+
+Si **tous** vos messages et `defaultMessage` sont précompilés en AST (via la CLI ou un plugin de bundler avec `ast: true`), vous pouvez créer un alias de `@formatjs/icu-messageformat-parser` vers sa variante sans analyseur. Le code de l'analyseur disparaît alors entièrement et `react-intl` est réduit d'environ 40 %.
+
+### webpack / Next.js
+
+```js
+// next.config.js or webpack.config.js
+module.exports = {
+  webpack(config) {
+    config.resolve.alias['@formatjs/icu-messageformat-parser'] =
+      '@formatjs/icu-messageformat-parser/no-parser.js'
+    return config
+  },
+}
+```
+
+### Vite / Rollup
+
+```ts
+// vite.config.ts
+import {defineConfig} from 'vite'
+
+export default defineConfig({
+  resolve: {
+    alias: {
+      '@formatjs/icu-messageformat-parser':
+        '@formatjs/icu-messageformat-parser/no-parser.js',
+    },
+  },
+})
+```
+
+<Admonition type="caution" title="Tous les messages doivent être précompilés">
+  Si un message est encore une chaîne brute (et non un AST), il échouera à
+  l'exécution, puisque l'analyseur a été supprimé. Assurez-vous que chaque
+  message passe par la précompilation avant d'activer cet alias.
+</Admonition>
+
+## Tree-shaking des données de locale
+
+Les paquets de polyfills (par exemple `@formatjs/intl-numberformat`) incluent des données pour plus de 700 locales. N'importez que les locales réellement prises en charge par votre application :
+
+```ts
+// Good — only loads the locales you need
+import '@formatjs/intl-numberformat/polyfill'
+import '@formatjs/intl-numberformat/locale-data/en'
+import '@formatjs/intl-numberformat/locale-data/fr'
+import '@formatjs/intl-numberformat/locale-data/de'
+```
+
+N'utilisez jamais d'imports globaux comme `@formatjs/intl-numberformat/locale-data/all` en production : ils embarquent toutes les locales et peuvent ajouter des centaines de kilo-octets à votre bundle.
+
+Pour les applications qui prennent en charge de nombreuses locales, chargez les données de locale dynamiquement :
+
+```ts
+async function loadLocaleData(locale: string) {
+  await import(`@formatjs/intl-numberformat/locale-data/${locale}`)
+}
+```
+
+## Polyfills sélectifs
+
+Tous les environnements n'ont pas besoin de tous les polyfills. Vérifiez ce que votre runtime cible prend déjà en charge et ne fournissez de polyfill que pour ce qui manque :
+
+```ts
+import {shouldPolyfill as shouldPolyfillNumberFormat} from '@formatjs/intl-numberformat/should-polyfill'
+import {shouldPolyfill as shouldPolyfillPluralRules} from '@formatjs/intl-pluralrules/should-polyfill'
+
+async function polyfill(locale: string) {
+  if (shouldPolyfillPluralRules(locale)) {
+    await import('@formatjs/intl-pluralrules/polyfill-force')
+    await import(`@formatjs/intl-pluralrules/locale-data/${locale}`)
+  }
+  if (shouldPolyfillNumberFormat(locale)) {
+    await import('@formatjs/intl-numberformat/polyfill-force')
+    await import(`@formatjs/intl-numberformat/locale-data/${locale}`)
+  }
+}
+```
+
+Chaque paquet de polyfill exporte une fonction `shouldPolyfill` qui détecte si le polyfill est nécessaire dans l'environnement courant. C'est particulièrement important pour [React Native + Hermes](/docs/guides/react-native-hermes), où seules certaines API Intl sont disponibles nativement.
+
+## Performances de la correspondance de locales
+
+`@formatjs/intl-localematcher` utilise une optimisation à trois niveaux :
+
+1. **Niveau 1** — correspondance exacte en O(1) via une recherche dans un Set
+2. **Niveau 2** — maximisation de la locale + suppression progressive des sous-étiquettes
+3. **Niveau 3** — calcul complet de la distance CLDR selon UTS #35, avec mémoïsation
+
+Dans la plupart des cas, le niveau 1 ou 2 trouve la correspondance sans jamais atteindre le coûteux niveau 3. Cette optimisation a fait passer la correspondance de locales d'environ 610 ms à environ 1,4 ms (439 fois plus rapide) dans des environnements où plus de 700 locales sont chargées (par exemple React Native avec des données de polyfills chargées automatiquement).
+
+Si vous contrôlez les locales disponibles, listez-les de la plus spécifique à la moins spécifique pour obtenir le meilleur taux de réussite du cache.
+
+## Privilégier les API impératives
+
+Les API impératives comme `intl.formatMessage()` sont plus rapides que les composants `<FormattedMessage>`, car elles évitent de créer des nœuds d'éléments React supplémentaires :
+
+```tsx
+// Faster — no extra React elements
+const title = intl.formatMessage({defaultMessage: 'Welcome, {name}'}, {name})
+
+// Slower — creates wrapper React elements
+<FormattedMessage defaultMessage="Welcome, {name}" values={{name}} />
+```
+
+Les deux offrent les mêmes possibilités. Utilisez les API impératives dans les chemins critiques, dans les boucles ou lorsque vous n'avez pas besoin de texte enrichi (balises XML dans les messages). `<FormattedMessage>` reste le meilleur choix lorsque vous devez interpoler du texte enrichi avec des composants React.
+
+## Liste récapitulative
+
+| Technique                                  | Impact                                      | Effort                                                              |
+| ------------------------------------------ | ------------------------------------------- | ------------------------------------------------------------------- |
+| Précompiler les messages (`ast: true`)     | Élevé — supprime l'analyse à l'exécution    | Faible — une seule modification de configuration                    |
+| Supprimer l'analyseur (alias no-parser)    | Élevé — bundle réduit d'environ 40 %        | Faible — un alias + vérifier que tous les messages sont précompilés |
+| Tree-shaking des données de locale         | Élevé — économise des centaines de Ko       | Faible — imports sélectifs                                          |
+| Polyfills sélectifs (`shouldPolyfill`)     | Moyen — évite les polyfills inutiles        | Faible — imports conditionnels                                      |
+| API impératives dans les chemins critiques | Moyen — moins d'éléments React              | Faible — utiliser `intl.formatMessage()`                            |
+| Correspondance de locales (automatique)    | Élevé sous RN/Hermes — 439 fois plus rapide | Aucun — optimisation intégrée                                       |
