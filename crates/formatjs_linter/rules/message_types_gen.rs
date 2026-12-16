@@ -1160,6 +1160,24 @@ pub(crate) fn check_program_message_types<'p, 'a, 'ctx>(
     ctx: &mut LintContext<'ctx>,
     program: &'p Program<'a>,
 ) -> HashSet<Span> {
+    let has_supported_import = program.body.iter().any(|stmt| {
+        matches!(
+            stmt,
+            Statement::ImportDeclaration(decl)
+                if decl.source.value.as_str().is_some_and(is_supported_module)
+        )
+    });
+    if !has_supported_import
+        && !ctx.source.contains("formatMessage")
+        && !ctx
+            .config
+            .settings
+            .additional_function_names
+            .iter()
+            .any(|f| !f.is_empty() && ctx.source.contains(f.as_str()))
+    {
+        return HashSet::new();
+    }
     let index = ProgramIndex::build(program, &ctx.config.settings);
     let mut walker = MessageTypesGenVisitor {
         ctx,

@@ -51,6 +51,9 @@ ruff_python_ast = { git = "https://github.com/astral-sh/ruff.git", tag = "0.17.6
 ruff_python_parser = { git = "https://github.com/astral-sh/ruff.git", tag = "0.17.6" }
 ruff_text_size = { git = "https://github.com/astral-sh/ruff.git", tag = "0.17.6" }
 
+[target.'cfg(not(target_os = "windows"))'.dependencies]
+mimalloc = "0.1"
+
 [dev-dependencies]
 tempfile = "3.0"
 
