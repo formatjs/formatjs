@@ -1,0 +1,247 @@
+该库为 Svelte 5 提供 FormatJS 国际化绑定。
+
+## 安装
+
+<Tabs
+groupId="npm"
+defaultValue="npm"
+values={[
+{label: 'npm', value: 'npm'},
+{label: 'yarn', value: 'yarn'},
+{label: 'pnpm', value: 'pnpm'},
+]}>
+<TabItem value="npm">
+
+```sh
+npm i -S @formatjs/svelte-intl
+```
+
+</TabItem>
+<TabItem value="yarn">
+
+```sh
+yarn add @formatjs/svelte-intl
+```
+
+</TabItem>
+<TabItem value="pnpm">
+
+```sh
+pnpm add @formatjs/svelte-intl
+```
+
+</TabItem>
+</Tabs>
+
+## 用法
+
+创建一个 intl 实例，并通过 Svelte 的 [Context API](https://svelte.dev/docs/svelte/context) 将其提供给组件树。
+
+### 设置 Provider
+
+在你的根组件中（例如 `App.svelte`）：
+
+```svelte
+<script>
+  import {createIntl, provideIntl} from '@formatjs/svelte-intl'
+
+  const intl = createIntl({
+    locale: 'en',
+    defaultLocale: 'en',
+    messages: {
+      greeting: 'Hello, {name}!',
+    },
+  })
+
+  provideIntl(intl)
+</script>
+
+<slot />
+```
+
+### 使用 intl
+
+在任意后代组件中，使用 `useIntl()` 访问 intl 对象：
+
+```svelte
+<script>
+  import {useIntl} from '@formatjs/svelte-intl'
+
+  const intl = useIntl()
+</script>
+
+<p>
+  {intl.formatMessage({id: 'greeting'}, {name: 'World'})}
+</p>
+<p>
+  {intl.formatNumber(1000, {style: 'currency', currency: 'USD'})}
+</p>
+<p>
+  {intl.formatDate(new Date(), {dateStyle: 'full'})}
+</p>
+```
+
+`IntlShape` 方法的完整列表请参阅 [@formatjs/intl](/docs/intl#intlshape)。
+
+### 独立使用（不依赖 context）
+
+你也可以不借助 Svelte context，直接使用 `createIntl`，这适用于工具函数文件或服务端代码：
+
+```ts
+import {createIntl, createIntlCache} from '@formatjs/svelte-intl'
+
+const cache = createIntlCache()
+const intl = createIntl(
+  {
+    locale: 'en',
+    defaultLocale: 'en',
+    messages: {greeting: 'Hello, {name}!'},
+  },
+  cache
+)
+
+intl.formatMessage({id: 'greeting'}, {name: 'World'})
+```
+
+## 富文本 / HTML 格式化
+
+`react-intl` 使用 React 元素来实现富文本，而 Svelte 没有类似 VNode 的类型。因此有两种做法：
+
+### 使用 `{@html}`（简单）
+
+使用 `{@html}` 渲染 `formatMessage` 返回的 HTML：
+
+```svelte
+<script>
+  import {useIntl} from '@formatjs/svelte-intl'
+
+  const intl = useIntl()
+  // Message: "Welcome, <b>{name}</b>!"
+</script>
+
+<p>
+  {@html intl.formatMessage(
+    {id: 'welcome', defaultMessage: 'Welcome, <b>{name}</b>!'},
+    {name: userName}
+  )}
+</p>
+```
+
+<Admonition type="caution">
+  `{@html}` 会渲染未经转义的 HTML。请确保插值的值是可信的或
+  已经过清理，以避免 XSS 漏洞。
+</Admonition>
+
+### 使用富文本回调（安全）
+
+如需防范 XSS 的富文本，请使用 `formatMessage` 的标签回调将消息拆分为多个部分，然后使用 Svelte 标记分别渲染每个部分：
+
+```svelte
+<script>
+  import {useIntl} from '@formatjs/svelte-intl'
+
+  const intl = useIntl()
+  // Message: "Read the <link>docs</link> for more info."
+
+  const parts = intl.formatMessage(
+    {
+      id: 'info',
+      defaultMessage: 'Read the <link>docs</link> for more info.',
+    },
+    {
+      link: (chunks) => `<a href="/docs">${chunks}</a>`,
+    }
+  )
+</script>
+
+<p>{@html parts}</p>
+```
+
+由于 `@formatjs/svelte-intl` 中 `T = string`，富文本标签回调接收和返回的都是字符串。你仍然需要使用 `{@html}` 来渲染结果，但消息结构对译者而言得以保留。
+
+## 消息声明
+
+使用 `defineMessages` 和 `defineMessage` 以便进行静态分析和提取：
+
+```svelte
+<script>
+  import {defineMessages, useIntl} from '@formatjs/svelte-intl'
+
+  const messages = defineMessages({
+    greeting: {
+      id: 'app.greeting',
+      defaultMessage: 'Hello, {name}!',
+      description: 'Greeting shown on homepage',
+    },
+    farewell: {
+      id: 'app.farewell',
+      defaultMessage: 'Goodbye!',
+    },
+  })
+
+  const intl = useIntl()
+</script>
+
+<h1>{intl.formatMessage(messages.greeting, {name: 'World'})}</h1>
+<p>{intl.formatMessage(messages.farewell)}</p>
+```
+
+## API 参考
+
+| 导出              | 说明                                                             |
+| ----------------- | ---------------------------------------------------------------- |
+| `provideIntl`     | 通过 Svelte 的 `setContext` 设置 intl 上下文。在父组件中调用。   |
+| `useIntl`         | 通过 Svelte 的 `getContext` 获取 intl 上下文。在后代组件中调用。 |
+| `intlKey`         | 用作上下文键的 Symbol。                                          |
+| `createIntl`      | 创建 `IntlShape` 实例。从 `@formatjs/intl` 重新导出。            |
+| `createIntlCache` | 为 `createIntl` 创建缓存。从 `@formatjs/intl` 重新导出。         |
+| `defineMessages`  | 供消息提取工具使用的恒等函数。                                   |
+| `defineMessage`   | 用于提取单条消息的恒等函数。                                     |
+
+`@formatjs/intl` 中的所有类型和错误类也都会被重新导出。
+
+## 工具链
+
+`formatjs` 工具链支持 `.svelte` 文件：
+
+- [eslint-plugin-formatjs](/docs/tooling/linter)：通过 `eslint-plugin-svelte` 支持 `.svelte` 文件。
+- [@formatjs/cli](/docs/tooling/cli)：支持从 `.svelte` SFC 文件中提取消息（包括 `<script>` 块和模板表达式）。
+- [babel-plugin-formatjs](/docs/tooling/babel-plugin)：在使用 `babel` 打包时编译消息。
+- [@formatjs/ts-transformer](/docs/tooling/ts-transformer)：在使用 `TypeScript` 打包时编译消息。
+
+### 提取消息
+
+```sh
+formatjs extract "src/**/*.{ts,svelte}" --out-file lang.json
+```
+
+CLI 会从以下位置提取消息：
+
+- `<script>` 和 `<script module>` 块
+- 模板表达式：`{intl.formatMessage(...)}`、属性绑定、`{#if}`、`{#each}`、`{@const}` 等。
+
+## 带类型的消息与迁移
+
+版本 2 需要 TypeScript 5.4 或更高版本。消息辅助函数现在与
+`@formatjs/intl` 共享同一套类型契约。返回的描述符和消息目录条目都是只读的；
+请构造新的描述符，而不要修改已有的描述符。
+
+```ts
+import {defineMessage} from '@formatjs/svelte-intl'
+
+const message = defineMessage<{readonly count: number}>(
+  {id: 'items', defaultMessage: '{count, number} items'},
+  {typed: true}
+)
+// intl.formatMessage(message, {count: 3})
+```
+
+`defineMessages<Contracts>(catalog, {typed: true})` 会为每个消息目录条目附加一个独立的 values
+契约。这些辅助函数在运行时会返回原始对象。
+泛型参数只用于声明契约，并不会解析 ICU 字面量。
+
+对于 `formatMessage` 和 `$t`，第一个泛型参数是 values 契约，
+第二个是富文本输出类型。请将已有的输出类型泛型参数移到第二个
+位置。在不提供泛型参数时，带类型的描述符仍会保留其检查；普通的
+未注册描述符则保持宽松。Vue 使用其配置的 VNode 输出类型；
+Svelte 使用字符串。

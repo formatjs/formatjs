@@ -1,0 +1,350 @@
+如果你要翻译文本，就需要一种方式，让译者能够表达每种语言在拼写、语法和词形变化方面固有的细微差别。我们使用 [ICU 消息语法](https://unicode-org.github.io/icu/userguide/format_parse/messages)，Java 和 PHP 也使用这种语法。
+
+[`intl-messageformat`](intl-messageformat) 库接收消息和输入数据，并生成格式恰当的字符串。我们提供的所有集成都包含此功能。
+
+以下各节介绍 ICU 消息语法，并展示如何使用 FormatJS 库提供的这些功能：
+
+## 基本原则
+
+最简单的消息转换就是字面量字符串。
+
+```html
+Hello everyone
+```
+
+其他所有转换都通过称为“参数”（argument）的替换来完成。参数用花括号（`{` 和 `}`）括起来，引用输入数据中的某个值。
+
+## 简单参数
+
+你可以使用 `{key}` 参数将某个值放入消息中。系统会在输入数据中查找该 key，并将其值插入到字符串中。
+
+<IcuEditor defaultMessage="Hello {who}" defaultValues='{"who": "Minh"}' />
+
+## 格式化参数
+
+值也可以根据其类型进行格式化。为此，你可以使用 `{key, type, format}` 参数。
+
+该参数的各个元素为：
+
+- `key` 指定在输入数据中的哪个位置查找数据
+- `type` 是可选的，表示如何解释该值（见下文）
+- `format` 是可选的，用于进一步细化该类型数据的显示方式
+
+<IcuEditor
+  defaultMessage="I have {numCats, number} cats."
+  defaultValues='{"numCats": 3}'
+/>
+
+### `number` 类型
+
+此类型用于以对区域设置敏感的方式格式化数字。对于参数中可选的 `format` 元素，它支持以下值：
+
+<IcuEditor
+  defaultMessage="I have {numCats, number} cats."
+  defaultValues='{"numCats": 3}'
+/>
+
+<IcuEditor
+  defaultMessage="Almost {pctBlack, number, ::percent} of them are black."
+  defaultValues='{"pctBlack": 0.33}'
+/>
+
+它在内部使用 Intl.NumberFormat API。你可以为 `format` 元素定义自定义值，这些值会传给 Intl.NumberFormat 构造函数。
+
+有时，将数字的格式化方式直接写在消息中，能为译者提供很好的上下文。我们也使用同样的语法支持 ICU 数字骨架：
+
+对于单位，`unit/fluid-ounce` 和 `unit/kilometer-per-hour` 保留完整的单位标识符。旧式的 `measure-unit/volume-fluid-ounce` 写法则包含类型前缀。
+
+<IcuEditor
+  defaultMessage="The price of this bagel is {num, number, ::sign-always compact-short currency/GBP}"
+  defaultValues='{"num": 10}'
+/>
+
+你可以在[这里](https://unicode-org.github.io/icu/userguide/format_parse/numbers/skeletons.html)了解更多相关信息。
+
+如需精细控制小数精度，可以使用小数精度（Fraction Precision）符号 `#` 和 `0`，它们用于指定要显示的小数位数：
+
+<IcuEditor
+  defaultMessage="The duration is {num, number, ::.##} seconds"
+  defaultValues='{"num": 123.456789}'
+/>
+
+请注意，`#` 符号不会显示末尾的零，如下例所示：
+
+<IcuEditor
+  defaultMessage="The duration is {num, number, ::.##} seconds"
+  defaultValues='{"num": 123}'
+/>
+
+如需显示末尾的零，请使用 `0` 符号：
+
+<IcuEditor
+  defaultMessage="The very precise number is {num, number, ::.00}"
+  defaultValues='{"num": 123.4}'
+/>
+
+更多详情请参阅 [Fraction Precision](https://unicode-org.github.io/icu/userguide/format_parse/numbers/skeletons.html#fraction-precision)。
+
+### `date` 类型
+
+此类型用于以对区域设置敏感的方式格式化日期。对于参数中可选的 format 元素，它支持以下值：
+
+- `short` 用于以最简短的方式格式化日期
+- `medium` 用于格式化日期，月份使用简短的文本表示
+- `long` 用于格式化日期，月份使用完整的文本表示
+- `full` 用于以最详细的方式格式化日期
+
+<IcuEditor
+  defaultMessage="Sale begins {start, date, medium}"
+  defaultValues='{"start": 1705024329653}'
+/>
+
+它在内部使用 `Intl.DateTimeFormat` API。你可以为 format 元素定义自定义值，这些值会传给 `Intl.DateTimeFormat` 构造函数。
+
+### `time` 类型
+
+此类型用于以对区域设置敏感的方式格式化时间。对于参数中可选的 format 元素，它支持以下值：
+
+- `short` 用于格式化包含小时和分钟的时间
+- `medium` 用于格式化包含小时、分钟和秒的时间
+- `long` 用于格式化包含小时、分钟、秒和时区的时间
+- `full` 与 long 相同
+
+<IcuEditor
+  defaultMessage="Coupon expires at {expire, time, short}"
+  defaultValues='{"expire": 1662684029921}'
+/>
+
+它在内部使用 `Intl.DateTimeFormat` API。你可以为 format 元素定义自定义值，这些值会传给 `Intl.DateTimeFormat` 构造函数。
+
+### 支持的日期时间骨架
+
+与 `number` 类型类似，我们也支持 ICU 日期时间骨架。ICU 提供了[大量模式](https://unicode-org.github.io/icu/userguide/format_parse/datetime/#date-field-symbol-table)用于自定义日期时间格式。但是，并非所有模式都能通过 ECMA402 的 Intl API 使用。因此，我们只支持以下模式
+
+| 符号 | 含义             | 备注            |
+| ---- | ---------------- | --------------- |
+| G    | 纪元标识         |
+| y    | 年               |
+| M    | 年中的月份       |
+| L    | 年中的独立月份   |
+| d    | 月中的日         |
+| E    | 星期几           |
+| e    | 本地星期几       | 不支持 `e..eee` |
+| c    | 独立的本地星期几 | 不支持 `c..ccc` |
+| a    | 上午/下午标记    |
+| h    | 小时 [1-12]      |
+| H    | 小时 [0-23]      |
+| K    | 小时 [0-11]      |
+| k    | 小时 [1-24]      |
+| m    | 分钟             |
+| s    | 秒               |
+| z    | 时区             |
+
+### `{select}` 格式
+
+`{key, select, matches}` 用于将某个值与多个选项之一进行匹配，从而选择输出内容。（它类似于某些编程语言中的 `switch` 语句。）系统会在输入数据中查找 `key`，将对应的值与 `matches` 中的某一项进行匹配，并返回对应的 `output`。`key` 参数必须遵循 [Unicode Pattern_Syntax](https://www.unicode.org/reports/tr31/#Pattern_Syntax)。
+
+`matches` 是由空格分隔的各个匹配分支组成的列表，每个匹配分支的格式为 `match {output}`。（匹配分支类似于某些编程语言中 switch 的 `case` 语句。）`match` 是一个字面量值。如果它与 `key` 的值相同，就会使用对应的 `output`。
+
+`output` 本身也是一条消息，因此它可以是字面量字符串，也可以在其中嵌套更多参数。
+
+`other` 匹配分支比较特殊，会在没有其他分支匹配时使用。（这类似于某些编程语言中 switch 的 `default` 分支。）请注意，`other` 在匹配模式中被视为保留关键字，而不是变量查找，因此即使你的输入数据中包含名为 `other` 的字段，它也始终会作为回退分支。
+
+<Admonition type="danger">
+  根据 `icu4j` 的实现，`other` 是必需的。如果使用 `select` 时 没有
+  `other`，我们会抛出错误。
+</Admonition>
+
+<IcuEditor
+  defaultMessage={`{gender, select,
+    male {He will respond shortly.}
+    female {She will respond shortly.}
+    other {They will respond shortly.}
+}`}
+  defaultValues='{"gender": "male"}'
+/>
+
+下面是一个嵌套参数的示例。
+
+<IcuEditor
+  defaultMessage={`{isTaxed, select,
+    yes {An additional {tax, number, percent} tax will be collected.}
+    other {No taxes apply.}
+}`}
+  defaultValues='{"isTaxed": "yes", "tax": 0.4}'
+/>
+
+### `{plural}` 格式
+
+`{key, plural, matches}` 用于根据当前区域设置的复数规则选择输出内容。它与上面的 `{select}` 格式非常相似，不同之处在于其值应为数字，并会被映射到某个复数类别。
+
+match 是一个字面量值，会与以下复数类别之一进行匹配。并非所有语言都会用到所有复数类别。
+
+- `zero`：此类别用于对零个项目有专门语法的语言。（例如阿拉伯语和拉脱维亚语。）
+- `one`：此类别用于对一个（单数）项目有专门语法的语言。许多语言（但并非全部）会使用此复数类别。（许多常见的亚洲语言，例如中文和日语，不使用此类别。）
+- `two`：此类别用于对两个（双数）项目有专门语法的语言。（例如阿拉伯语和威尔士语。）
+- `few`：此类别用于对少量（少数）项目有专门语法的语言。在某些语言中，它用于 2-4 个项目，在另一些语言中用于 3-10 个项目，还有一些语言的规则更加复杂。
+- `many`：此类别用于对较多项目有专门语法的语言。（例如阿拉伯语、波兰语和俄语。）
+- `other`：如果值与其他任何复数类别都不匹配，就会使用此类别。请注意，对于只有简单的“单数”与“复数”二分法的语言（例如英语），此类别用于表示“复数”。
+- `=value`：用于匹配某个特定值，而不考虑当前区域设置的复数类别。
+
+<Admonition type="info">
+  不要用 `=1` 代替 `one`。`one` 并不总是表示 `1`，而是 表示
+  `singular`（单数），在某些区域设置中，它能匹配的不只是数字 `1`。
+  有些区域设置会将所有以 `1` 结尾的数字（例如 1、11、111）都视为 `singular`。
+</Admonition>
+
+<Admonition type="danger">
+  根据 `icu4j` 的实现，`other` 是必需的。如果使用 `plural` 时 没有
+  `other`，我们会抛出错误。
+</Admonition>
+
+<IcuEditor
+  defaultMessage={`{itemCount, plural,
+    one {Cart: {itemCount, number} item}
+    other {Cart: {itemCount, number} items}
+}`}
+  defaultValues='{"itemCount": 123}'
+/>
+
+<IcuEditor
+  defaultMessage={`{itemCount, plural,
+    =0 {You have no items.}
+    one {You have {itemCount, number} item.}
+    other {You have {itemCount, number} items.}
+}`}
+  defaultValues='{"itemCount": 123}'
+/>
+
+在匹配分支的 `output` 中，你可以使用特殊标记 `#` 作为数值的占位符，它会像 `{key, number}` 一样被格式化。这是我们推荐使用的写法。
+
+<IcuEditor
+  defaultMessage={`{itemCount, plural,
+    =0 {You have no items.}
+    one {You have # item.}
+    other {You have # items.}
+}`}
+  defaultValues='{"itemCount": 123}'
+/>
+
+### `{selectordinal}` 格式
+
+`{key, selectordinal, matches}` 用于根据当前区域设置的序数复数规则（1st、2nd、3rd 等）选择输出内容。它与上面的 \{plural\} 格式非常相似，不同之处在于其值会被映射到某个序数复数类别。
+
+match 是一个字面量值，会与以下复数类别之一进行匹配。并非所有语言都会用到所有复数类别。
+
+- `zero`：此类别用于对零个项目有专门语法的语言。（例如阿拉伯语和拉脱维亚语。）
+- `one`：此类别用于对一个项目有专门语法的语言。许多语言（但并非全部）会使用此复数类别。（许多常见的亚洲语言，例如中文和日语，不使用此类别。）
+- `two`：此类别用于对两个项目有专门语法的语言。（例如阿拉伯语和威尔士语。）
+- `few`：此类别用于对少量项目有专门语法的语言。在某些语言中，它用于 2-4 个项目，在另一些语言中用于 3-10 个项目，还有一些语言的规则更加复杂。
+- `many`：此类别用于对较多项目有专门语法的语言。（例如阿拉伯语、波兰语和俄语。）
+- `other`：如果值与其他任何复数类别都不匹配，就会使用此类别。请注意，对于只有简单的“单数”与“复数”二分法的语言（例如英语），此类别用于表示“复数”。
+- `=value`：用于匹配某个特定值，而不考虑当前区域设置的复数类别。
+
+<Admonition type="danger">
+  根据 `icu4j` 的实现，`other` 是必需的。如果使用 `selectordinal` 时 没有
+  `other`，我们会抛出错误。
+</Admonition>
+
+在匹配分支的 `output` 中，可以使用特殊标记 `#` 作为数值的占位符，它会像 `{key, number}` 一样被格式化。
+
+<IcuEditor
+  defaultMessage={`It's my cat's {year, selectordinal,
+    one {#st}
+    two {#nd}
+    few {#rd}
+    other {#th}
+} birthday!`}
+  defaultValues='{"year": 2}'
+/>
+
+## 富文本格式化
+
+我们还支持在消息中使用标签嵌入富文本格式。这样开发者就能尽可能多地嵌入文本，而不必将句子拆分成多个片段。
+
+**注意：这不是 XML/HTML 标签**
+
+### 消息格式
+
+```
+Our price is <boldThis>{price, number, ::currency/USD precision-integer}</boldThis>
+with <link>{pct, number, ::percent} discount</link>
+```
+
+### JavaScript 用法
+
+你需要为每个标签提供处理函数，以指定它们的渲染方式：
+
+```javascript
+import IntlMessageFormat from 'intl-messageformat'
+
+const message = new IntlMessageFormat(
+  `Our price is <boldThis>{price, number, ::currency/USD precision-integer}</boldThis> with <link>{pct, number, ::percent} discount</link>`,
+  'en'
+)
+
+const output = message.format({
+  price: 2,
+  pct: 0.2,
+  // Handler functions for rich text tags
+  boldThis: chunks => `<b>${chunks.join('')}</b>`,
+  link: chunks => `<a href="https://example.com">${chunks.join('')}</a>`,
+})
+
+console.log(output)
+// "<b>$2</b> with <a href="https://example.com">20% discount</a>"
+```
+
+### React 示例
+
+在 React 应用中，你可以从处理函数中返回 React 元素：
+
+```tsx
+import {FormattedMessage} from 'react-intl'
+
+function PriceDisplay() {
+  return (
+    <FormattedMessage
+      id="price.message"
+      defaultMessage="Our price is <boldThis>{price, number, ::currency/USD precision-integer}</boldThis> with <link>{pct, number, ::percent} discount</link>"
+      values={{
+        price: 2,
+        pct: 0.2,
+        boldThis: chunks => <b>{chunks}</b>,
+        link: chunks => <a href="https://example.com">{chunks}</a>,
+      }}
+    />
+  )
+}
+
+// Renders: Our price is <b>$2</b> with <a href="https://example.com">20% discount</a>
+```
+
+<Admonition type="info" title="自定义行为">
+  富文本格式化需要处理函数来处理这些标签。标签
+  名称（例如 `boldThis` 和 `link`）可以任意取——你在
+  消息中定义它们，并在 `values` 对象中提供对应的处理函数。
+
+你还可以通过 `IntlProvider` 中的
+[defaultRichTextElements](/docs/intl/#defaultrichtextelements) 配置全局设置默认处理函数，
+这样就不必为每条消息都传入它们。
+
+</Admonition>
+
+## 引号 / 转义
+
+ASCII 单引号 `'`（U+0027）可用于转义消息文本部分中的语法字符，这模仿了 [ICU 的引号/转义行为](https://unicode-org.github.io/icu/userguide/format_parse/messages/#quotingescaping)。
+
+<IcuEditor defaultMessage="This is not an interpolation: '{word}" />
+
+<IcuEditor defaultMessage="These are not interpolations: '{word1} {word2}'" />
+
+<IcuEditor defaultMessage="'<notATag>" />
+
+<IcuEditor defaultMessage="'<notATag>hello</notATag>'" />
+
+两个连续的 ASCII 单引号表示一个 ASCII 单引号，类似于 `printf` 中用 `%%` 表示一个 `%`。
+不过，我们建议在面向人类阅读的字符串中使用弯引号 `’`（U+2019），只在 ICU 消息语法中使用 ASCII 单引号 `'`
+（U+0027）。
+
+<IcuEditor defaultMessage="This '{isn''t}' obvious." />

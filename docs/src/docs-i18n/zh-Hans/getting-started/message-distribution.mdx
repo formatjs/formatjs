@@ -1,0 +1,215 @@
+现在你已经声明了消息、完成了提取、将其发送给翻译服务商，并且服务商已经返回了相同格式的翻译 JSON，接下来该讨论如何分发和使用这些翻译后的 JSON 了。
+
+## 编译消息
+
+我们沿用[消息提取](/docs/getting-started/message-extraction)中的示例，假设我们正在处理法语版本，文件名为 `lang/fr.json`：
+
+```json
+{
+  "hak27d": {
+    "defaultMessage": "Panneau de configuration",
+    "description": "title of control panel section"
+  },
+  "haqsd": {
+    "defaultMessage": "Supprimer l'utilisateur {name}",
+    "description": "delete button"
+  },
+  "19hjs": {
+    "defaultMessage": "nouveau mot de passe",
+    "description": "placeholder text"
+  },
+  "explicit-id": {
+    "defaultMessage": "Confirmez le mot de passe",
+    "description": "placeholder text"
+  }
+}
+```
+
+我们可以使用 [@formatjs/cli](/docs/tooling/cli) 将其编译为 react-intl 可直接使用的 JSON 文件：
+
+将以下命令添加到 `package.json` 的 `scripts` 中：
+
+```json
+{
+  "scripts": {
+    "compile": "formatjs compile"
+  }
+}
+```
+
+然后使用 `npm` 执行：
+
+<Tabs
+groupId="npm"
+defaultValue="npm"
+values={[
+{label: 'npm', value: 'npm'},
+{label: 'yarn', value: 'yarn'},
+]}>
+<TabItem value="npm">
+
+```sh
+npm run compile -- lang/fr.json --ast --out-file compiled-lang/fr.json
+```
+
+</TabItem>
+<TabItem value="yarn">
+
+```sh
+yarn compile lang/fr.json --ast --out-file compiled-lang/fr.json
+```
+
+</TabItem>
+</Tabs>
+
+<Admonition type="info" title="将消息解析为 AST">
+  我们建议将消息编译为 AST，这样可以在运行时跳过 解析步骤，让你的应用性能更好。
+</Admonition>
+
+## 翻译管理系统（TMS）集成
+
+如果你的 TMS/服务商使用不同的 JSON 格式，请优先使用内置的 `--format` 格式化器名称，或在运行 `@formatjs/cli` 之前对文件进行预处理。向 `compile --format <formatFile>` 传入自定义格式化器文件的做法已被弃用，并且会打印警告。例如，已弃用的格式化器文件流程如下：
+
+如果你的服务商接受如下格式
+
+```json
+{
+  "[id]": {
+    "string": "[message]",
+    "comment": "[description]"
+  }
+}
+```
+
+你可以运行
+
+<Tabs
+groupId="npm"
+defaultValue="npm"
+values={[
+{label: 'npm', value: 'npm'},
+{label: 'yarn', value: 'yarn'},
+]}>
+<TabItem value="npm">
+
+```sh
+npm run compile -- lang/fr.json --ast --out-file compiled-lang/fr.json --format formatter.js
+```
+
+</TabItem>
+<TabItem value="yarn">
+
+```sh
+yarn compile lang/fr.json --ast --out-file compiled-lang/fr.json --format formatter.js
+```
+
+</TabItem>
+</Tabs>
+
+其中 `formatter.js` 为：
+
+```js
+export function compile(msgs) {
+  const results = {}
+  for (const [id, msg] of Object.entries(msgs)) {
+    results[id] = msg.string
+  }
+  return results
+}
+```
+
+对于常见的 TMS，请尽可能使用内置格式化器。
+
+## 分发
+
+虽然每个应用都有各自的分发流水线，但共同点在于都需要能够将区域设置映射到对应的翻译文件。在本示例中，我们假设你的流水线能够识别动态 `import`：
+
+<Tabs
+groupId="engine"
+defaultValue="react"
+values={[
+{label: 'Node', value: 'node'},
+{label: 'React', value: 'react'},
+{label: 'Vue3', value: 'vue'},
+]}>
+
+<TabItem value="node">
+
+```tsx
+function loadLocaleData(locale: string): Promise<Record<string, string>> {
+  switch (locale) {
+    case 'fr':
+      return import('compiled-lang/fr.json')
+    default:
+      return import('compiled-lang/en.json')
+  }
+}
+
+// A single cache instance can be shared for all locales
+const intlCache = createIntlCache()
+
+async function bootstrapApplication(locale) {
+  const messages = await loadLocaleData(locale)
+  const intl = createIntl({locale, messages}, intlCache)
+  // Now the intl object is localized and ready to use
+}
+```
+
+</TabItem>
+
+<TabItem value="react">
+
+```tsx
+function loadLocaleData(locale: string) {
+  switch (locale) {
+    case 'fr':
+      return import('compiled-lang/fr.json')
+    default:
+      return import('compiled-lang/en.json')
+  }
+}
+
+function App(props) {
+  return (
+    <IntlProvider
+      locale={props.locale}
+      defaultLocale="en"
+      messages={props.messages}
+    >
+      <MainApp />
+    </IntlProvider>
+  )
+}
+
+async function bootstrapApplication(locale, mainDiv) {
+  const messages = await loadLocaleData(locale)
+  ReactDOM.render(<App locale={locale} messages={messages} />, mainDiv)
+}
+```
+
+</TabItem>
+<TabItem value="vue">
+
+```tsx
+function loadLocaleData(locale: string) {
+  switch (locale) {
+    case 'fr':
+      return import('compiled-lang/fr.json')
+    default:
+      return import('compiled-lang/en.json')
+  }
+}
+
+async function bootstrapApplication(locale, mainDiv) {
+  const messages = await loadLocaleData(locale)
+  const app = createApp(App)
+  app.use(VueIntl, {
+    locale: 'en',
+    defaultLocale: 'en',
+    messages,
+  })
+}
+```
+
+</TabItem>
+</Tabs>

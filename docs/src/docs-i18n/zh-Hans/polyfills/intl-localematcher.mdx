@@ -1,0 +1,107 @@
+遵循规范的 [Intl.LocaleMatcher](https://github.com/tc39/proposal-intl-localematcher) Ponyfill。由于该提案目前仅处于 Stage 1，因此本包采用 Ponyfill 而非 Polyfill 形式提供。
+
+[![npm Version](https://img.shields.io/npm/v/@formatjs/intl-localematcher.svg?style=flat-square)](https://www.npmjs.org/package/@formatjs/intl-localematcher)
+![size](https://badgen.net/bundlephobia/minzip/@formatjs/intl-localematcher)
+
+## 安装
+
+<Tabs
+groupId="npm"
+defaultValue="npm"
+values={[
+{label: 'npm', value: 'npm'},
+{label: 'yarn', value: 'yarn'},
+{label: 'pnpm', value: 'pnpm'},
+]}>
+<TabItem value="npm">
+
+```sh
+npm i @formatjs/intl-localematcher
+```
+
+</TabItem>
+<TabItem value="yarn">
+
+```sh
+yarn add @formatjs/intl-localematcher
+```
+
+</TabItem>
+<TabItem value="pnpm">
+
+```sh
+pnpm add @formatjs/intl-localematcher
+```
+
+</TabItem>
+</Tabs>
+
+## 依赖要求
+
+- [`Intl.getCanonicalLocales`](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Intl/getCanonicalLocales) 或 [Polyfill](intl-getcanonicallocales)
+- [`Intl.Locale`](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Intl/Locale) 或 [Polyfill](intl-locale)
+
+## 用法
+
+### 简单用法
+
+```tsx
+match(['fr-XX', 'en'], ['fr', 'en'], 'en') // 'fr'
+
+match(['zh'], ['fr', 'en'], 'en') // 'en'
+```
+
+### 受支持区域设置过滤
+
+`LookupSupportedLocales(availableLocales, requestedLocales)` 按原始顺序返回受支持的请求标签；即使匹配时回退到了父级区域设置，也会保留地区子标签和 Unicode 扩展。
+
+```tsx
+LookupSupportedLocales(['de'], ['de-AT-u-co-phonebk']) // ['de-AT-u-co-phonebk']
+```
+
+`FilterLocales(availableLocales, requestedLocales, matcher)` 接受规范的区域设置标签以及 `'lookup'` 或 `'best fit'` 匹配算法，并按顺序返回匹配的请求标签。格式化器的 `supportedLocalesOf` 默认使用 best fit。
+
+区域设置解析使用与 `Object.prototype` 上继承的扩展键 setter 隔离的内部记录。
+
+区域设置匹配仅提取 Unicode `u` 扩展。私有使用子标签保持原样，包括形似 `u-co-phonebk` 的文本；尾部扩展与 Unicode 关键字分开保留。
+
+### 最佳匹配（Best-fit）
+
+最佳匹配使用生成的 CLDR 语言距离数据，遵循 ICU4C/J 的默认行为。它尊重请求区域设置的优先级、有向语言回退、地区簇以及可能子标签（likely-subtag）的平局裁决。若无合适匹配，则返回 `defaultLocale`。你仍可通过 `{algorithm: 'lookup'}` 使用查找匹配。
+
+```tsx
+match(['br'], ['de', 'fr'], 'de') // 'fr': Breton can fall back to French
+match(['fr'], ['de', 'br'], 'de') // 'de': reverse fallback is not allowed
+match(['en-GB', 'sv'], ['en', 'sv'], 'en') // 'en': earlier regional match wins
+```
+
+匹配器会缓存受支持列表和重复请求。请尽可能复用受支持列表数组；数组和 Set 的内容变更会使相关缓存失效。规范化和可能子标签由宿主环境或已安装的 `Intl.Locale` Polyfill 提供。
+
+## 实测性能
+
+### TypeScript 与原生 JavaScript
+
+于 2026-10-31 在 Apple M4 Max、macOS arm64、Node 24.14.0 / ICU 78.2 上测得；源码版本 `56d15e997`。取七轮预热后的中位数。
+
+| 操作                | TS ops/s | TS 完整辅助函数 ops/s | 原生 JS ops/s |
+| ------------------- | -------: | --------------------: | ------------: |
+| best fit en         | 917,471† |               62,277† |             — |
+| best fit en-US      |  470,600 |                72,354 |             — |
+| best fit zh-TW      |  455,547 |                71,873 |             — |
+| best fit sr-Latn-BA |  391,251 |                71,347 |             — |
+| best fit en-XZ      |  456,567 |                72,177 |             — |
+| fresh array         |   38,101 |                25,985 |             — |
+
+TS 使用宿主 Intl 辅助函数；TS 完整辅助函数安装了全部 FormatJS Intl API。统计不包含模块加载和数据注册。构造行包含 `resolvedOptions()`。以上为桌面端微基准测试，原生区域设置数据可能存在差异。† 表示波动较大的行（轮次最大值/最小值 > 1.5）。请参阅[工作负载、命令和原始结果](https://github.com/formatjs/formatjs/tree/main/benchmarks/polyfills)。
+
+### Rust 核心
+
+| Rust 核心操作       | µs/call | Rust 核心 ops/s |
+| ------------------- | ------: | --------------: |
+| best fit en         |   0.213 |       4,701,052 |
+| best fit en-US      |   0.307 |       3,252,047 |
+| best fit zh-TW      |   0.302 |       3,313,115 |
+| best fit sr-Latn-BA |   0.289 |       3,461,826 |
+| best fit en-XZ      |   0.294 |       3,396,469 |
+
+在同一台机器和源码版本下使用优化后的 Rust 构建，取七轮预热后的中位数。Rust 核心计时不包含 Hermes/JSI 及 JS 边界开销，输入为预先准备好的 Rust 字符串/UTF-16。由于数据和 API 边界存在差异，不能直接以此断言相对于 TS/原生 JS 的加速倍数。† 表示轮次最大值/最小值 > 1.5。[工作负载详情和原始结果](https://github.com/formatjs/formatjs/tree/main/benchmarks/polyfills#rust-core-suite)。

@@ -1,0 +1,154 @@
+`react-intl` 和 FormatJS 生态系统专为高性能 i18n 而设计。本指南汇总了优化包体积和运行时性能的所有技巧。
+
+## 将消息预编译为 AST
+
+最重要的单项优化是在构建时使用 [`@formatjs/cli compile`](/docs/tooling/cli) 将 ICU 消息预编译为 AST：
+
+```sh
+formatjs compile lang/en.json --ast --out-file compiled/en.json
+```
+
+这样可以省去运行时对 ICU 消息字符串的解析。在以下情况下收益最为明显：
+
+- 你有大量使用复杂 ICU 语法（复数、选择、嵌套结构）的消息。
+- 你在首次加载时需要渲染大量格式化消息（例如 SSR 或大型表单）。
+
+将编译后的 JSON 直接传给 `IntlProvider`：
+
+```tsx
+import messages from './compiled/en.json'
+;<IntlProvider locale="en" messages={messages}>
+  <App />
+</IntlProvider>
+```
+
+<Admonition type="caution" title="缓存失效">
+  由于这种方式以 AST 作为数据源， `@formatjs/icu-messageformat-parser` 的 AST
+  一旦发生变化，就需要重新编译。
+</Admonition>
+
+你也可以不使用 CLI，而是通过打包工具插件在构建时进行预编译。所有 FormatJS 打包工具插件都支持 `ast: true` 选项：
+
+- [babel-plugin-formatjs](/docs/tooling/babel-plugin) — `"ast": true`
+- [SWC 插件](/docs/tooling/swc-plugin) — `ast: true`（推荐用于 Next.js）
+- [Unplugin（Vite、Webpack、Rollup、esbuild、Rspack）](/docs/tooling/unplugin) — `ast: true`
+- [@formatjs/ts-transformer](/docs/tooling/ts-transformer) — `ast: true`
+
+## 移除解析器（体积缩小约 40%）
+
+如果你的 **所有** 消息和 `defaultMessage` 都已预编译为 AST（通过 CLI 或启用了 `ast: true` 的打包工具插件），就可以将 `@formatjs/icu-messageformat-parser` 设置别名，指向其无解析器版本。这会彻底移除解析器代码，使 `react-intl` 的体积缩小约 40%。
+
+### webpack / Next.js
+
+```js
+// next.config.js or webpack.config.js
+module.exports = {
+  webpack(config) {
+    config.resolve.alias['@formatjs/icu-messageformat-parser'] =
+      '@formatjs/icu-messageformat-parser/no-parser.js'
+    return config
+  },
+}
+```
+
+### Vite / Rollup
+
+```ts
+// vite.config.ts
+import {defineConfig} from 'vite'
+
+export default defineConfig({
+  resolve: {
+    alias: {
+      '@formatjs/icu-messageformat-parser':
+        '@formatjs/icu-messageformat-parser/no-parser.js',
+    },
+  },
+})
+```
+
+<Admonition type="caution" title="所有消息都必须经过预编译">
+  如果仍有任何消息是原始字符串（而非 AST），由于解析器已被移除，
+  它会在运行时失败。在启用此别名之前，请确保每条消息的处理路径 都经过了预编译。
+</Admonition>
+
+## 对区域设置数据进行 tree-shaking
+
+Polyfill 包（例如 `@formatjs/intl-numberformat`）附带了 700 多个区域设置的数据。请只导入你的应用实际支持的区域设置：
+
+```ts
+// Good — only loads the locales you need
+import '@formatjs/intl-numberformat/polyfill'
+import '@formatjs/intl-numberformat/locale-data/en'
+import '@formatjs/intl-numberformat/locale-data/fr'
+import '@formatjs/intl-numberformat/locale-data/de'
+```
+
+切勿在生产环境中使用 `@formatjs/intl-numberformat/locale-data/all` 这样的通配导入——这会引入所有区域设置的数据，可能使你的包体积增加数百 KB。
+
+对于支持大量区域设置的应用，请动态加载区域设置数据：
+
+```ts
+async function loadLocaleData(locale: string) {
+  await import(`@formatjs/intl-numberformat/locale-data/${locale}`)
+}
+```
+
+## 按需 Polyfill
+
+并非所有环境都需要全部 Polyfill。请先检查目标运行时已经支持哪些功能，只为缺失的部分添加 Polyfill：
+
+```ts
+import {shouldPolyfill as shouldPolyfillNumberFormat} from '@formatjs/intl-numberformat/should-polyfill'
+import {shouldPolyfill as shouldPolyfillPluralRules} from '@formatjs/intl-pluralrules/should-polyfill'
+
+async function polyfill(locale: string) {
+  if (shouldPolyfillPluralRules(locale)) {
+    await import('@formatjs/intl-pluralrules/polyfill-force')
+    await import(`@formatjs/intl-pluralrules/locale-data/${locale}`)
+  }
+  if (shouldPolyfillNumberFormat(locale)) {
+    await import('@formatjs/intl-numberformat/polyfill-force')
+    await import(`@formatjs/intl-numberformat/locale-data/${locale}`)
+  }
+}
+```
+
+每个 Polyfill 包都导出了一个 `shouldPolyfill` 函数，用于检测当前环境是否需要该 Polyfill。这对于 [React Native + Hermes](/docs/guides/react-native-hermes) 尤为重要，因为它只原生提供了部分 Intl API。
+
+## 区域设置匹配性能
+
+`@formatjs/intl-localematcher` 采用三级优化：
+
+1. **第 1 级** — 通过 Set 查找实现 O(1) 精确匹配
+2. **第 2 级** — 区域设置最大化 + 逐步移除子标签
+3. **第 3 级** — 带记忆化的完整 UTS #35 CLDR 距离计算
+
+在大多数情况下，第 1 级或第 2 级就能完成匹配，根本不会进入开销较大的第 3 级路径。在加载了 700 多个区域设置的环境中（例如自动加载 Polyfill 数据的 React Native），这项优化将区域设置匹配耗时从约 610ms 降低到约 1.4ms（快了 439 倍）。
+
+如果你可以控制可用的区域设置，请按从最具体到最不具体的顺序列出它们，以获得最佳的缓存命中率。
+
+## 优先使用命令式 API
+
+`intl.formatMessage()` 等命令式 API 比 `<FormattedMessage>` 组件更快，因为它们不会创建额外的 React 元素节点：
+
+```tsx
+// Faster — no extra React elements
+const title = intl.formatMessage({defaultMessage: 'Welcome, {name}'}, {name})
+
+// Slower — creates wrapper React elements
+<FormattedMessage defaultMessage="Welcome, {name}" values={{name}} />
+```
+
+两者的功能完全相同。在热点路径、循环中，或者不需要富文本（消息中的 XML 标签）时，请使用命令式 API。当你需要结合 React 组件进行富文本插值时，`<FormattedMessage>` 仍然是更好的选择。
+
+## 总结清单
+
+| 技巧                              | 影响                         | 工作量                                   |
+| --------------------------------- | ---------------------------- | ---------------------------------------- |
+| 预编译消息（`ast: true`）         | 高——省去运行时解析           | 低——修改一处配置                         |
+| 移除解析器（无解析器别名）        | 高——包体积减少约 40%         | 低——添加一个别名并确认所有消息都已预编译 |
+| 对区域设置数据进行 tree-shaking   | 高——节省数百 KB              | 低——按需导入                             |
+| 按需 Polyfill（`shouldPolyfill`） | 中——跳过不必要的 Polyfill    | 低——条件导入                             |
+| 在热点路径中使用命令式 API        | 中——减少 React 元素          | 低——使用 `intl.formatMessage()`          |
+| 区域设置匹配器（自动）            | 在 RN/Hermes 中高——快 439 倍 | 无——内置优化                             |

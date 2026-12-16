@@ -1,0 +1,55 @@
+## 破坏性 API 变更
+
+- 富文本格式化回调函数不再使用可变参数。
+
+变更前：
+
+```tsx
+new IntlMessageFormat('a<b>strong</b>').format({
+  b: (...chunks) => <strong>{chunks}</strong>,
+})
+```
+
+变更后：
+
+```tsx
+new IntlMessageFormat('a<b>strong</b>').format({
+  b: chunks => <strong>{chunks}</strong>,
+})
+```
+
+- `FormattedMessage` 的 render prop 不再使用可变参数。
+
+变更前：
+
+```tsx
+<FormattedMessage defaultMessage="a<b>strong</b>">
+  {(...chunks) => <b>{chunks}</b>}
+</FormattedMessage>
+```
+
+变更后：
+
+```tsx
+<FormattedMessage defaultMessage="a<b>strong</b>">
+  {chunks => <b>{chunks}</b>}
+</FormattedMessage>
+```
+
+- 在没有 `intl` 上下文的情况下使用 `FormattedMessage` 将会快速失败。
+
+## 为什么要做这些变更？
+
+### 富文本格式化回调函数不再使用可变参数
+
+- 我们收到社区反馈称，可变参数回调函数的易用性不佳。
+- 另外还有一个问题：React `chunks` 不带 key，从而会在开发期间触发 React 警告。
+- 仅凭 `chunks` 本身不足以渲染重复标签，例如 `<a>link</a> and another <a>link</a>`，其中你希望为两个 `<a>` 标签渲染 2 个不同的 `href`。在这种情况下，尤其是内容相同时，`a: chunks => <a>{chunks}</a>` 是不够的。未来我们可以传入另一个包含元数据的参数，以区分这两个元素。
+
+### `FormattedMessage` 的 render prop 不再使用可变参数
+
+- 原因同上。
+
+### 在没有 `intl` 上下文的情况下使用 `FormattedMessage` 将会快速失败
+
+- 这同样来自 Dropbox 内部开发者的反馈。`FormattedMessage` 原先有一个默认的英文渲染器，这会掩盖 `Provider` 的配置问题，导致这些问题在测试阶段未能被发现和处理。

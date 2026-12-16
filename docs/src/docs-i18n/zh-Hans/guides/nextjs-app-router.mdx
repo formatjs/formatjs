@@ -1,0 +1,287 @@
+本指南介绍如何在 Next.js App Router 和 React Server Components（RSC）中使用 `react-intl`。主要难点在于 `react-intl` 的主入口点标记了 `'use client'`，因此 Server Components 需要使用不同的导入路径。
+
+## 架构概览
+
+| 层级              | 导入路径            | 适用场景                                              |
+| ----------------- | ------------------- | ----------------------------------------------------- |
+| Client Components | `react-intl`        | `<IntlProvider>`、`<FormattedMessage>`、`useIntl()`   |
+| Server Components | `react-intl/server` | `createIntl()`、`defineMessage()`、`defineMessages()` |
+
+## 项目配置
+
+### 1. 安装依赖
+
+<Tabs
+groupId="npm"
+defaultValue="npm"
+values={[
+{label: 'npm', value: 'npm'},
+{label: 'yarn', value: 'yarn'},
+{label: 'pnpm', value: 'pnpm'},
+]}>
+<TabItem value="npm">
+
+```sh
+npm i react-intl
+npm i -D @swc/plugin-formatjs @formatjs/cli
+```
+
+</TabItem>
+<TabItem value="yarn">
+
+```sh
+yarn add react-intl
+yarn add -D @swc/plugin-formatjs @formatjs/cli
+```
+
+</TabItem>
+<TabItem value="pnpm">
+
+```sh
+pnpm add react-intl
+pnpm add -D @swc/plugin-formatjs @formatjs/cli
+```
+
+</TabItem>
+</Tabs>
+
+### 2. 配置 SWC 插件
+
+在 Next.js 配置中添加 [SWC 插件](/docs/tooling/swc-plugin)，以启用自动 ID 生成和 AST 预编译：
+
+**next.config.js**
+
+```js
+module.exports = {
+  experimental: {
+    swcPlugins: [
+      [
+        '@swc/plugin-formatjs',
+        {
+          idInterpolationPattern: '[sha512:contenthash:base64:6]',
+          ast: true,
+        },
+      ],
+    ],
+  },
+}
+```
+
+### 3. 组织消息文件
+
+在项目根目录下创建一个 `messages/` 目录：
+
+```
+messages/
+  en.json
+  fr.json
+  de.json
+```
+
+**messages/en.json**
+
+```json
+{
+  "home.title": "Welcome to our app",
+  "home.description": "The best internationalized app"
+}
+```
+
+在生产环境中使用 [`@formatjs/cli`](/docs/tooling/cli) 预编译消息：
+
+```sh
+formatjs compile messages/en.json --ast --out-file compiled-messages/en.json
+```
+
+关于 AST 预编译的更多信息，请参阅[性能调优](/docs/guides/performance)指南。
+
+## 按区域设置加载消息
+
+创建一个辅助函数，用于加载指定区域设置的消息：
+
+**lib/i18n.ts**
+
+```ts
+export async function getMessages(locale: string) {
+  return (await import(`../messages/${locale}.json`)).default
+}
+
+export const locales = ['en', 'fr', 'de'] as const
+export const defaultLocale = 'en'
+```
+
+## 区域设置检测中间件
+
+使用 Next.js 中间件检测用户的区域设置并执行重定向：
+
+**middleware.ts**
+
+```ts
+import {match} from '@formatjs/intl-localematcher'
+import Negotiator from 'negotiator'
+import {type NextRequest, NextResponse} from 'next/server'
+import {defaultLocale, locales} from './lib/i18n'
+
+function getLocale(request: NextRequest): string {
+  const headers = {
+    'accept-language': request.headers.get('accept-language') ?? '',
+  }
+  const languages = new Negotiator({headers}).languages()
+  return match(languages, locales as unknown as string[], defaultLocale)
+}
+
+export function middleware(request: NextRequest) {
+  const {pathname} = request.nextUrl
+  const hasLocale = locales.some(
+    locale => pathname.startsWith(`/${locale}/`) || pathname === `/${locale}`
+  )
+  if (hasLocale) return
+
+  const locale = getLocale(request)
+  request.nextUrl.pathname = `/${locale}${pathname}`
+  return NextResponse.redirect(request.nextUrl)
+}
+
+export const config = {
+  matcher: ['/((?!_next|api|favicon.ico).*)'],
+}
+```
+
+## 使用 IntlProvider 的布局（客户端边界）
+
+由于 `IntlProvider` 是客户端组件，需要用一层轻量的客户端边界将其包装起来：
+
+**app/[locale]/providers.tsx**
+
+```tsx
+'use client'
+
+import {IntlProvider} from 'react-intl'
+
+export default function Providers({
+  locale,
+  messages,
+  children,
+}: {
+  locale: string
+  messages: Record<string, string>
+  children: React.ReactNode
+}) {
+  return (
+    <IntlProvider locale={locale} messages={messages}>
+      {children}
+    </IntlProvider>
+  )
+}
+```
+
+**app/[locale]/layout.tsx**
+
+```tsx
+import {getMessages} from '@/lib/i18n'
+import Providers from './providers'
+
+export default async function LocaleLayout({
+  children,
+  params,
+}: {
+  children: React.ReactNode
+  params: Promise<{locale: string}>
+}) {
+  const {locale} = await params
+  const messages = await getMessages(locale)
+
+  return (
+    <html lang={locale}>
+      <body>
+        <Providers locale={locale} messages={messages}>
+          {children}
+        </Providers>
+      </body>
+    </html>
+  )
+}
+```
+
+## Client Components
+
+Client Components 可以照常通过 `useIntl()` 或 `<FormattedMessage>` 使用 `react-intl`：
+
+**app/[locale]/client-example.tsx**
+
+```tsx
+'use client'
+
+import {FormattedMessage, useIntl} from 'react-intl'
+
+export default function ClientExample() {
+  const intl = useIntl()
+  const title = intl.formatMessage({defaultMessage: 'Hello'})
+
+  return (
+    <div>
+      <h1>{title}</h1>
+      <p>
+        <FormattedMessage defaultMessage="This is a client component" />
+      </p>
+    </div>
+  )
+}
+```
+
+## Server Components
+
+Server Components 无法使用 React context，因此无法访问 `IntlProvider`。请改用从 `react-intl/server` 导入的 `createIntl`：
+
+**app/[locale]/page.tsx**
+
+```tsx
+import {createIntl, createIntlCache} from 'react-intl/server'
+import {getMessages} from '@/lib/i18n'
+import ClientExample from './client-example'
+
+const cache = createIntlCache()
+
+export default async function Home({
+  params,
+}: {
+  params: Promise<{locale: string}>
+}) {
+  const {locale} = await params
+  const messages = await getMessages(locale)
+  const intl = createIntl({locale, messages}, cache)
+
+  return (
+    <main>
+      <h1>{intl.formatMessage({defaultMessage: 'Welcome'})}</h1>
+      <p>
+        {intl.formatMessage(
+          {defaultMessage: 'Today is {date, date, long}'},
+          {date: new Date()}
+        )}
+      </p>
+      <ClientExample />
+    </main>
+  )
+}
+```
+
+<Admonition type="info" title="react-intl/server">
+  `react-intl/server` 导出提供了
+  `createIntl`、`createIntlCache`、`defineMessage` 和
+  `defineMessages`——涵盖命令式格式化所需的全部功能，且不包含 `'use client'`
+  指令。
+</Admonition>
+
+## 为什么提供两个入口点？
+
+`react-intl` 的主入口点标记了 `'use client'`，因为它导出了 React Hooks 和 context provider。如果在 Server Component 中直接导入它，会迫使整个组件树变成客户端边界。
+
+`react-intl/server` 仅重新导出非 React 部分（`createIntl`、`createIntlCache`、`defineMessage`、`defineMessages`），因此可以安全地在 Server Components 中使用，而不会触发客户端打包。
+
+## 性能提示
+
+- 使用启用了 `ast: true` 的 [SWC 插件](/docs/tooling/swc-plugin) 替代 `babel-plugin-formatjs`——它速度更快，且由 Next.js 原生支持。
+- 预编译消息并将解析器设置别名为无解析器构建版本，可使打包体积缩小约 40%。请参阅[性能调优](/docs/guides/performance)指南。
+- 使用动态 `import()` 按区域设置加载消息，确保每个页面的打包产物仅包含当前活动区域设置的消息。
+- 使用 `createIntlCache()` 在 Server Components 的多次 `createIntl` 调用之间共享 Intl 格式缓存。

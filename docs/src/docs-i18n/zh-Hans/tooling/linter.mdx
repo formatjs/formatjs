@@ -1,0 +1,1352 @@
+这个 eslint 插件可以让你在 ICU 消息中强制执行特定规则。
+
+<Admonition type="tip" title="原生 Rust Linter">
+  想要无需 Node.js 运行时、速度更快的 lint 检查？原生 Rust CLI 内置了 [`formatjs
+  lint`](/docs/tooling/cli#代码检查)，它由
+  [`formatjs_linter`](/docs/rust/linter) crate（基于 OXC
+  构建）驱动。它实现了全部 26 条规则并支持自动修复，同时支持 ESLint /
+  `.oxlintrc.json` 配置文件。
+</Admonition>
+
+## 用法
+
+<Tabs
+groupId="npm"
+defaultValue="npm"
+values={[
+{label: 'npm', value: 'npm'},
+{label: 'yarn', value: 'yarn'},
+{label: 'pnpm', value: 'pnpm'},
+]}>
+<TabItem value="npm">
+
+```sh
+npm i -D eslint-plugin-formatjs
+```
+
+</TabItem>
+<TabItem value="yarn">
+
+```sh
+yarn add -D eslint-plugin-formatjs
+```
+
+</TabItem>
+<TabItem value="pnpm">
+
+```sh
+pnpm add -D eslint-plugin-formatjs
+```
+
+</TabItem>
+</Tabs>
+
+然后在你的 eslint 配置中：
+
+```js
+export default [
+  // other configs...
+  {
+    plugins: {
+      formatjs,
+    },
+    rules: {
+      'formatjs/no-offset': 'error',
+    },
+  },
+]
+```
+
+### React
+
+该插件会检查 `formatMessage`、`$formatMessage`、`$t`、`defineMessage`、`defineMessages` 以及 `<FormattedMessage>` 中的消息。函数调用按名称匹配，包括任意接收者上的方法，这一点与 `@formatjs/unplugin` 相同。例如，`wrappedIntl.formatMessage(...)` 和 `messages.defineMessages(...)` 都会被检查，而无需解析导入或接收者的类型：
+
+```tsx
+const messages = defineMessages({
+  foo: {
+    defaultMessage: 'foo',
+    description: 'bar',
+  },
+})
+
+defineMessage({
+  defaultMessage: 'single message',
+})
+```
+
+```tsx
+<FormattedMessage defaultMessage="foo" description="bar" />
+```
+
+```tsx
+function foo() {
+  intl.formatMessage({
+    defaultMessage: 'foo',
+  })
+}
+```
+
+TypeScript 包装语法（`as`、`satisfies`、非空断言，以及 `.ts` 文件中的尖括号
+断言）不会隐藏内联描述符。这同样适用于
+`defineMessages` 映射及其中的各个条目。自动修复会保留
+外层的包装语法。
+
+```tsx
+const wrappedIntl = useIntl()
+wrappedIntl.formatMessage({defaultMessage: 'Hello'} as const)
+
+messages.defineMessages({
+  greeting: {defaultMessage: 'Hello'} satisfies MessageDescriptor,
+} as const)
+```
+
+### Vue
+
+这会检查你的 JS/TS 文件和 SFC `.vue` 文件中的 `intl.formatMessage`、`$formatMessage` 函数调用。例如：
+
+```vue
+<template>
+  <p>
+    {{
+      $formatMessage({
+        defaultMessage: 'today is {now, date}',
+      })
+    }}
+  </p>
+</template>
+```
+
+## 共享设置
+
+这些设置一经指定，就会全局应用于所有 formatjs 规则。关于如何设置，更多详情请参阅[共享设置](https://eslint.org/docs/user-guide/configuring/configuration-files#adding-shared-settings)。
+
+### `formatjs.additionalFunctionNames`
+
+与 [babel-plugin-formatjs](/docs/tooling/babel-plugin#additionalfunctionnames) 和 [@formatjs/ts-transformer](/docs/tooling/ts-transformer#additionalfunctionnames) 类似，此选项允许你指定除 `formatMessage`、`$formatMessage` 和 `$t` 之外需要检查的其他函数名称。这些名称也会匹配方法：配置 `customMessage` 后，`customMessage(...)` 和 `helpers.customMessage(...)` 都会被检查。
+
+### `formatjs.additionalComponentNames`
+
+与 [babel-plugin-formatjs](/docs/tooling/babel-plugin#additionalcomponentnames) 和 [@formatjs/ts-transformer](/docs/tooling/ts-transformer#additionalcomponentnames) 类似，此选项允许你指定除 `FormattedMessage` 之外需要检查的其他组件名称。
+
+## 可共享配置
+
+该插件提供以下两种可共享配置：
+
+1. `recommended`
+1. `strict`
+
+使用这些配置，你可以在简化配置的同时，仍然使用一套符合你
+质量标准的规则。
+
+### 示例
+
+```js
+export default [
+  formatjs.configs.recommended,
+  // Other configs...
+]
+```
+
+## 可用规则
+
+### `blocklist-elements`
+
+此规则禁止在 ICU 消息中使用特定元素。
+
+#### 原因
+
+- 某些翻译服务商无法处理 `selectordinal` 之类的内容
+
+#### 可用元素
+
+```tsx
+enum Element {
+  // literal text, like `defaultMessage: 'some text'`
+  literal = 'literal',
+  // placeholder, like `defaultMessage: '{placeholder} var'`
+  argument = 'argument',
+  // number, like `defaultMessage: '{placeholder, number} var'`
+  number = 'number',
+  // date, like `defaultMessage: '{placeholder, date} var'`
+  date = 'date',
+  // time, like `defaultMessage: '{placeholder, time} var'`
+  time = 'time',
+  // select, like `defaultMessage: '{var, select, foo{one} bar{two}} var'`
+  select = 'select',
+  // selectordinal, like `defaultMessage: '{var, selectordinal, one{one} other{two}} var'`
+  selectordinal = 'selectordinal',
+  // plural, like `defaultMessage: '{var, plural, one{one} other{two}} var'`
+  plural = 'plural',
+}
+```
+
+#### 示例
+
+```js
+export default [
+  {
+    plugins: {
+      formatjs,
+    },
+    rules: {
+      'formatjs/blocklist-elements': [
+        2,
+        [
+          'selectordinal',
+          {
+            type: 'select',
+            allow: {
+              variable: 'gender',
+              options: ['male', 'female', 'other'],
+            },
+          },
+        ],
+      ],
+    },
+  },
+]
+```
+
+字符串条目会禁止该类型的所有元素。对象条目则允许
+指定名称的变量作为例外。当存在 `options` 时，选择器的选项
+必须与该列表完全一致。`recommended` 和 `strict` 都会禁止
+`selectordinal`，并且只允许将 `select` 用于带有 `male`、`female` 和
+`other` 选项的 `gender`。
+
+### `enforce-description`
+
+此规则要求消息描述符中必须包含 `description`。
+
+#### 原因
+
+- description 能为译者提供有用的上下文
+
+```tsx
+const messages = defineMessages({
+  // WORKS
+  foo: {
+    defaultMessage: 'foo',
+    description: 'bar',
+  },
+  // FAILS
+  bar: {
+    defaultMessage: 'bar',
+  },
+})
+```
+
+#### 选项
+
+该规则接受单个选项，可以是字符串，也可以是对象。
+
+**字符串选项：**
+
+```js
+export default [
+  {
+    plugins: {
+      formatjs,
+    },
+    rules: {
+      'formatjs/enforce-description': ['error', 'literal'],
+    },
+  },
+]
+```
+
+设置为 `literal` 会强制要求 `description` 始终是字符串字面量，而不能是函数调用或变量。对于要求 `description` 必须是字面量的提取工具，这一点很有帮助。
+
+**对象选项：**
+
+```js
+export default [
+  {
+    plugins: {
+      formatjs,
+    },
+    rules: {
+      'formatjs/enforce-description': [
+        'error',
+        {minLength: 10, mode: 'literal'},
+      ],
+    },
+  },
+]
+```
+
+| 属性        | 类型      | 必需 | 说明                                                         |
+| ----------- | --------- | ---- | ------------------------------------------------------------ |
+| `minLength` | `integer` | 否   | `description` 字符串的最小字符长度。                         |
+| `mode`      | `string`  | 否   | 设置为 `'literal'` 以要求 `description` 必须是字符串字面量。 |
+
+### `enforce-default-message`
+
+此规则要求消息描述符中必须包含 `defaultMessage`。
+
+#### 原因
+
+- 当我们想从源代码中提取消息用于翻译时，这会很有用。这样可以确保大家不会忘记 defaultMessage
+
+```tsx
+const messages = defineMessages({
+  // WORKS
+  foo: {
+    defaultMessage: 'This is default message',
+    description: 'bar',
+  },
+  // FAILS
+  bar: {
+    description: 'bar',
+  },
+})
+```
+
+#### 选项
+
+```js
+export default [
+  {
+    plugins: {
+      formatjs,
+    },
+    rules: {
+      'formatjs/enforce-default-message': ['error', 'literal'],
+    },
+  },
+]
+```
+
+设置为 `literal` 会强制要求 `defaultMessage` 始终是字符串字面量，而不能是函数调用或变量。对于要求 `defaultMessage` 必须是字面量的提取工具，这一点很有帮助
+
+使用 `anything` 可以要求必须提供 `defaultMessage`，同时允许使用变量和函数调用：
+
+```js
+export default [
+  formatjs.configs.recommended,
+  {
+    rules: {
+      'formatjs/enforce-default-message': ['error', 'anything'],
+    },
+  },
+]
+```
+
+不带选项时，该规则只检查 `defaultMessage` 是否存在。
+`recommended` 和 `strict` 都设置了 `literal`。当覆盖配置只修改严重级别时，ESLint 会保留继承的选项，
+因此 `'error'` 或 `['error']` 不会
+清除 `literal`。如需覆盖，请在预设之后设置 `anything`。设置为 `off`
+会禁用整条规则，包括存在性检查。
+
+### `enforce-placeholders`
+
+对于 JavaScript 或只需要内联占位符检查的项目，请保留此规则。
+它与 [`enforce-message-types`](#enforce-message-types) 共享缺失值/未使用值检查、`ignoreList` 以及解析器设置。
+这两条规则都没有被弃用。
+每个文件只选择其中一条规则，以避免重复的诊断信息。
+
+确保在消息包含占位符（number/date/time/plural/select/selectordinal）时传入所有值。这要求以字面量对象（而不是变量）的形式传入值。
+
+```tsx
+// WORKS, no error
+<FormattedMessage
+  defaultMessage="this is a {placeholder}"
+  values={{placeholder: 'dog'}}
+/>
+
+// WORKS, no error
+intl.formatMessage({
+  defaultMessage: 'this is a {placeholder}'
+}, {placeholder: 'dog'})
+
+// WORKS, error bc no values were provided
+<FormattedMessage
+  defaultMessage="this is a {placeholder}"
+/>
+
+// WORKS, error bc no values were provided
+intl.formatMessage({
+  defaultMessage: 'this is a {placeholder}'
+})
+
+// WORKS, error bc `placeholder` is not passed in
+<FormattedMessage
+  defaultMessage="this is a {placeholder}"
+  values={{foo: 1}}
+/>
+
+// WORKS, error bc `placeholder` is not passed in
+intl.formatMessage({
+  defaultMessage: 'this is a {placeholder}'
+}, {foo: 1})
+
+// DOESN'T WORK
+<FormattedMessage
+  defaultMessage="this is a {placeholder}"
+  values={someVar}
+/>
+
+// DOESN'T WORK
+intl.formatMessage({
+  defaultMessage: 'this is a {placeholder}'
+}, values)
+```
+
+#### 选项
+
+```js
+export default [
+  {
+    plugins: {
+      formatjs,
+    },
+    rules: {
+      'formatjs/enforce-placeholders': [
+        'error',
+        {
+          ignoreList: ['foo'],
+        },
+      ],
+    },
+  },
+]
+```
+
+- `ignoreList`：要忽略的占位符名称列表。它可以与 `react-intl` 中的 `defaultRichTextElements` 配合使用，这样我们就不会对全局环境中的标签格式化产生误报
+
+### `enforce-plural-rules`
+
+强制要求消息中始终指定/禁止使用某些复数规则。
+
+#### 原因
+
+- 建议始终在消息中指定 `other` 作为回退。
+- 某些翻译服务商只接受特定的规则。
+
+#### 可用规则
+
+```tsx
+enum LDML {
+  zero = 'zero',
+  one = 'one',
+  two = 'two',
+  few = 'few',
+  many = 'many',
+  other = 'other',
+}
+```
+
+#### 示例
+
+```js
+export default [
+  {
+    plugins: {
+      formatjs,
+    },
+    rules: {
+      'formatjs/enforce-plural-rules': [
+        2,
+        {
+          one: true,
+          other: true,
+          zero: false,
+        },
+      ],
+    },
+  },
+]
+```
+
+### `no-camel-case`
+
+此规则确保占位符不使用驼峰命名。
+
+#### 原因
+
+- 这是为了避免某些翻译服务商的大小写敏感问题。
+
+```tsx
+const messages = defineMessages({
+  // WORKS
+  foo: {
+    defaultMessage: 'foo {snake_case} {nothing}',
+  },
+  // FAILS
+  bar: {
+    defaultMessage: 'foo {camelCase}',
+  },
+})
+```
+
+### `no-missing-icu-plural-one-placeholders`
+
+形如 `{thing, plural, one {1 thing} other {# things}}` 的消息需要改为 `{thing, plural, one {# thing} other {# things}}`
+
+#### 原因
+
+- one 是一个类别，适用于任何表现得像 1 的数字。因此在某些语言中，例如乌克兰语、俄语和塞尔维亚语，one → 以 1 结尾（例如 1、21、151）但不以 11 结尾（例如 11、111、10311）的数字。[更多信息](https://formatjs.github.io/docs/core-concepts/icu-syntax/#plural-format)
+
+### `no-count-without-plural`
+
+后接名词的计数参数必须使用 ICU plural。包含在 strict 配置中。
+
+#### 原因
+
+- `{count, number} files` 只会本地化数字。其他区域设置会根据最多 6 种复数类别改变名词及其附近词语的词形。
+- 作为独立占位符传入的名词（`{count, number} {label}`）在任何区域设置中都无法与计数保持一致。
+
+计数参数按参数名匹配。默认模式为 `^(?:count|n|num|total|quantity|qty|\w+Count|\w+Total)$`，它会跳过 `{amount}`（通常表示金额）和 `{number}`（通常表示标识符）。已经位于 plural 分支内部的计数会被跳过。
+
+```tsx
+const messages = defineMessages({
+  // WORKS
+  foo: {
+    defaultMessage: '{count, plural, one {# file} other {# files}}',
+  },
+  // FAILS
+  bar: {
+    defaultMessage: '{count} files',
+  },
+  // FAILS
+  baz: {
+    defaultMessage: '{count, number} {label}',
+  },
+})
+```
+
+#### 选项
+
+```json
+{
+  "rules": {
+    "formatjs/no-count-without-plural": [
+      "error",
+      {"countPattern": "^(?:count|\\w+Count)$"}
+    ]
+  }
+}
+```
+
+### `no-emoji`
+
+表情符号检测支持 `@unicode/unicode-17.0.0` 2.x 所附带的 ESM 数据文件。
+
+此规则禁止在消息中使用表情符号（或高于特定 Unicode 版本的表情符号）
+
+```js
+export default [
+  {
+    plugins: {
+      formatjs,
+    },
+    rules: {
+      'formatjs/no-emoji': ['error'],
+    },
+  },
+
+  // OR
+  {
+    plugins: {
+      formatjs,
+    },
+    rules: {
+      'formatjs/no-emoji': ['error', {versionAbove: '12.0'}],
+    },
+  },
+]
+```
+
+#### 原因
+
+- 某些翻译服务商无法处理表情符号。
+- 表情符号的跨平台编码存在问题。
+
+```tsx
+const messages = defineMessages({
+  // WORKS
+  foo: {
+    defaultMessage: 'Smileys & People',
+  },
+  // WORKS with option {versionAbove: '12.0'}
+  foo_bar: {
+    defaultMessage: '😃 Smileys & People',
+  },
+  // FAILS
+  bar: {
+    defaultMessage: '😃 Smileys & People',
+  },
+  // FAILS with option {versionAbove: '12.0'}
+  bar_foo: {
+    defaultMessage: '🥹 Smileys & People',
+  },
+})
+```
+
+### `no-literal-number-symbol`
+
+不要在数字参数旁边写百分号、千分号、正负号、货币符号或度数符号。请使用对应的 ICU 骨架来格式化数字，让区域设置来渲染该符号。包含在 strict 配置中。
+
+| 字面量写法              | 应改用                                             |
+| ----------------------- | -------------------------------------------------- |
+| `{x}%`, `%{x}`, `{x} %` | `{x, number, ::percent}`，并传入比率               |
+| `{x}‰`                  | `{x, number, ::permille}`，并传入比率              |
+| `+{x}`, `-{x}`, `−{x}`  | `{x, number, ::sign-always}` 或 `sign-except-zero` |
+| `${x}`, `{x} €`         | `{x, number, ::currency/USD}`                      |
+| `{x}°C`, `{x}°`         | `{x, number, ::unit/celsius}`、`::unit/degree`     |
+
+#### 原因
+
+- 不同区域设置在符号、间距和位置上各不相同：法语中为 `50 %`，土耳其语中为 `%50`，阿拉伯语中为 `٪٥٠`，还有 `10 €` 与 `€10` 之别。
+- 字面量符号还会固定字形及其位置，而且预先带符号的字符串无法进行复数处理或格式化。
+- 不渲染符号的骨架，例如 `{x, number, ::compact-short}%`，仍然无法通过检查。
+
+范围（`{start}-{end}`）、算术运算（`{a} + {b}`）以及“或更多”（`{count}+`）不会被视为符号。
+
+```tsx
+const messages = defineMessages({
+  // WORKS
+  foo: {
+    defaultMessage:
+      '{amount, number, ::currency/USD sign-always} bonus credits, {ratio, number, ::percent} off',
+  },
+  // FAILS
+  bar: {
+    defaultMessage: '+{amount} bonus credits',
+  },
+  // FAILS
+  baz: {
+    defaultMessage: '{ratio}% off',
+  },
+})
+```
+
+### `no-literal-string-in-jsx`
+
+此规则禁止在 JSX 中出现未翻译的字符串。
+
+#### 原因
+
+- 很容易忘记用翻译函数或组件包裹 JSX 文本。
+- 很容易忘记用翻译函数包裹某些无障碍属性（例如 `aria-label`）。
+
+```tsx
+// WORKS
+<Button>
+  <FormattedMessage defaultMessage="Submit" />
+</Button>
+// WORKS
+<Button>
+  {customTranslateFn("Submit")}
+</Button>
+// WORKS
+<input aria-label={intl.formatMessage({defaultMessage: "Label"})} />
+// WORKS
+<img
+  src="/example.png"
+  alt={intl.formatMessage({defaultMessage: "Image description"})}
+/>
+// FAILS
+<Button>Submit</Button>
+// FAILS
+<Button>{'Submit'}</Button>
+// FAILS
+<Button>{`Te` + 's' + t}</Button>
+// FAILS
+<input aria-label="Untranslated label" />
+// FAILS
+<img src="/example.png" alt="Image description" />
+// FAILS
+<input aria-label={`Untranslated label`} />
+```
+
+此 linter 会报告 JSX 子元素中的文本字面量或字符串表达式，包括字符串
+拼接表达式。它还会检查某些可自定义的 JSX
+属性。
+
+#### 示例
+
+```js
+export default [
+  {
+    plugins: {
+      formatjs,
+    },
+    rules: {
+      'formatjs/no-literal-string-in-jsx': [
+        2,
+        {
+          // Include or exclude additional prop checks (merged with the default checks)
+          props: {
+            include: [
+              // picomatch style glob pattern for tag name and prop name.
+              // check `name` prop of `UI.Button` tag.
+              ['UI.Button', 'name'],
+              // check `message` of any component.
+              ['*', 'message'],
+            ],
+            // Exclude will always override include.
+            exclude: [
+              // do not check `message` of the `Foo` tag.
+              ['Foo', 'message'],
+              // do not check aria-label and aria-description of `Bar` tag.
+              ['Bar', 'aria-{label,description}'],
+            ],
+          },
+        },
+      ],
+    },
+  },
+]
+```
+
+默认的属性检查如下：
+
+```js
+{
+  include: [
+    // check aria attributes that the screen reader announces.
+    ['*', 'aria-{label,description,details,errormessage}'],
+    // check placeholder and title attribute of all native DOM elements.
+    ['[a-z]*([a-z0-9])', '(placeholder|title)'],
+    // check alt attribute of the img tag.
+    ['img', 'alt'],
+  ],
+  exclude: []
+}
+```
+
+### `no-literal-string-in-object`
+
+此规则禁止在指定的对象属性中出现未翻译的字符串。
+
+#### 原因
+
+- 当字面量字符串定义在 `{label: "Untranslated label"}` 这样的对象字段中时，很容易忘记用翻译函数包裹它们。
+
+```tsx
+const options = () => [
+  // FAILS
+  {value: 'chocolate', label: 'Chocolate'},
+  // WORKS
+  {
+    value: 'strawberry',
+    label: intl.formatMessage({defaultMessage: 'Strawberry'}),
+  },
+  // WORKS, custom translation function
+  {
+    value: 'mint',
+    label: customTranslateFn('Mint'),
+  },
+  // FAILS, string concatenation
+  {
+    value: 'coconut',
+    label: 'Coconut' + intl.formatMessage({defaultMessage: 'Ice Cream'}),
+  },
+  // FAILS, template literal
+  {
+    value: 'mango',
+    label: `Mango ${intl.formatMessage({defaultMessage: 'Ice Cream'})}`,
+  },
+  // FAILS, conditional rendering
+  {
+    value: 'recommended',
+    label: feelLikeSour
+      ? intl.formatMessage({defaultMessage: 'Lime'})
+      : 'Vanilla',
+  },
+]
+
+const MyComponent = () => <Select options={options()} />
+```
+
+此 linter 会报告可自定义的对象属性中的文本字面量或字符串表达式，包括字符串拼接表达式。
+
+#### 示例
+
+```js
+export default [
+  {
+    plugins: {
+      formatjs,
+    },
+    rules: {
+      'formatjs/no-literal-string-in-object': [
+        'warn',
+        {
+          // The object properties to check for untranslated literal strings, default: ['label']
+          include: ['label'],
+        },
+      ],
+    },
+  },
+]
+```
+
+### `no-multiple-whitespaces`
+
+此规则禁止在消息中使用多个连续的空白字符。
+
+#### 原因
+
+- 不同区域设置对连续空白字符的处理方式不同。
+- 避免在 JS 字符串中使用 `\` 换行，因为这会导致不自然的空白。
+
+```tsx
+const messages = defineMessages({
+  // WORKS
+  foo: {
+    defaultMessage: 'Smileys & People',
+  },
+  // FAILS
+  bar: {
+    defaultMessage: 'Smileys &   People',
+  },
+  // FAILS
+  baz: {
+    defaultMessage:
+      'this message is too long \
+    so I wanna line break it.',
+  },
+})
+```
+
+### `no-literal-template-placeholder`
+
+不要在消息文本中使用其他模板语法的占位符：`{{name}}`（Mustache、Handlebars、i18next）或 printf 的 `%s`、`%d`、`%1$s` 和 `%(name)s`。包含在 strict 配置中。
+
+与其他文本（包括 CJK 字符）相邻的 printf 占位符也会被检测到。
+转义的百分号对（`%%`）保持为字面量。
+
+#### 原因
+
+- ICU 只会将它们解析为字面量文本，通常还带有引号（`'{{name}}'`），因此译者会把它们看作需要保留或翻译的词语。
+- 在翻译后用 `.replace()` 填充这些占位符的代码，一旦译者调整了句子语序或翻译了标记周围的词语，就会失效。
+- 使用 ICU 参数可以让值按区域设置进行格式化，例如 `{price, number, ::currency/USD}`。
+
+```tsx
+const messages = defineMessages({
+  // WORKS
+  foo: {
+    defaultMessage: 'Its recent {direction} to {price, number, ::currency/USD}',
+  },
+  // FAILS
+  bar: {
+    defaultMessage: "Its recent '{{direction}}' to '{{event_value}}'",
+  },
+  // FAILS
+  baz: {
+    defaultMessage: 'Uploaded %s files',
+  },
+})
+```
+
+### `no-multiple-plurals`
+
+此规则禁止在消息中指定多个复数。
+
+#### 原因
+
+- 嵌套的复数很难在各种语言之间翻译，因此某些翻译服务商不允许这样做。
+
+```tsx
+
+const messages = defineMessages({
+    // WORKS
+    foo: {
+        defaultMessage: '{p1, plural, one{one}}',
+    },
+    // FAILS
+    bar: {
+        defaultMessage: '{p1, plural, one{one}} {p2, plural, one{two}}',
+    }
+    // ALSO FAILS
+    bar2: {
+        defaultMessage: '{p1, plural, one{{p2, plural, one{two}}}}',
+    }
+})
+```
+
+### `no-offset`
+
+此规则禁止在消息的复数规则中指定 offset。
+
+#### 原因
+
+- offset 的逻辑含义较为复杂，因此某些翻译服务商不允许使用。
+
+```tsx
+const messages = defineMessages({
+  // PASS
+  foo: {
+    defaultMessage: '{var, plural, one{one} other{other}}',
+  },
+  // FAILS
+  bar: {
+    defaultMessage: '{var, plural, offset:1 one{one} other{other}}',
+  },
+})
+```
+
+### `no-plural-one-without-count`
+
+`plural` 或 `selectordinal` 的 `one` 分支必须显示计数，可以使用 `#` 或该 plural 自身的参数。只适用于恰好一个的措辞（例如 "Someone" 或 "Delete file"）请放在 `=1 {…}` 中，并为需要它的区域设置保留一个带计数的 `one`（strict 配置中的 `enforce-plural-rules` 要求必须有 `one`）。包含在 strict 配置中。
+
+嵌套 plural 中的 `#` 表示该嵌套 plural 的计数，因此不能满足外层 plural 的要求。
+
+#### 原因
+
+- `one` 并不是“恰好为 1”。俄语和乌克兰语会将其用于 21、31 和 101，法语则用于 0 和 1.5。如果译文保留了这种分支结构，就会告诉 21 个人“someone”加入了。
+- [`no-missing-icu-plural-one-placeholders`](#no-missing-icu-plural-one-placeholders) 会捕获 `one {1 thing}`。本规则则会捕获完全不含数字的 `one` 分支。
+
+```tsx
+const messages = defineMessages({
+  // WORKS
+  foo: {
+    defaultMessage:
+      '{count, plural, =1 {Someone joined} one {# member joined} other {# members joined}}',
+  },
+  // WORKS
+  bar: {
+    defaultMessage:
+      '{count, plural, =1 {Delete file} one {Delete # file} other {Delete # files}}',
+  },
+  // FAILS
+  baz: {
+    defaultMessage:
+      '{count, plural, one {Someone joined} other {# members joined}}',
+  },
+})
+```
+
+### `enforce-id`
+
+此规则要求在 `MessageDescriptor` 中必须设置生成的 ID。
+
+#### 原因
+
+流水线可以在 linter 层面强制执行自动/手动 ID 生成（通过自动修复插入自动生成的 ID），此规则正是为了保证这一点。
+
+```tsx
+
+const messages = defineMessages({
+  // PASS
+  foo: {
+    id: '19shaf'
+    defaultMessage: '{var, plural, one{one} other{other}}',
+  },
+  // FAILS
+  bar: {
+    id: 'something',
+    defaultMessage: '{var, plural, offset:1 one{one} other{other}}',
+  },
+  // FAILS
+  bar: {
+    defaultMessage: '{var, plural, offset:1 one{one} other{other}}',
+  },
+});
+```
+
+#### 选项
+
+```js
+export default [
+  {
+    plugins: {
+      formatjs,
+    },
+    rules: {
+      'formatjs/enforce-id': [
+        'error',
+        {
+          idInterpolationPattern: '[sha512:contenthash:base64:6]',
+        },
+      ],
+    },
+  },
+]
+```
+
+- `idInterpolationPattern`：用于校验 ID 的模式
+- `idWhitelist`：由正则表达式字符串组成的数组。该数组允许将消息的自定义 id 加入允许列表。例如 '`\\.`' 允许任何包含点号的 id；`'^payment_.*'` - 允许任何以 `payment_` 为前缀的自定义 id。请注意，通过字符串提供的任何反斜杠 \ 都必须再用一个反斜杠进行转义。
+
+### `no-invalid-icu`
+
+此规则禁止在 `defaultMessage` 中使用语法无效的字符串。
+
+#### 原因
+
+有些字符串在开发者看来是正确的，但实际上却是语法无效的 ICU 字符串，这很容易被忽略。例如，以下代码会导致 eslint 错误：
+
+```typescript
+formatMessage(
+  {
+    defaultMessage: '{count, plural one {#} other {# more}}', //Missing a comma!
+  },
+  {
+    count: 1,
+  }
+)
+```
+
+#### 选项
+
+你可以配置 `requiresOtherClause`，以控制 `select`、`plural` 和 `selectordinal` 参数是否必须包含 `other` 子句（默认均为 `true`，与 ICU MessageFormat 一致）。传入布尔值可以同时切换这三者，传入对象则可以针对特定参数类型禁用：
+
+```js
+export default [
+  {
+    plugins: {
+      formatjs,
+    },
+    rules: {
+      'formatjs/no-invalid-icu': [
+        'error',
+        {
+          requiresOtherClause: {
+            select: false,
+            plural: true,
+            selectordinal: true,
+          },
+        },
+      ],
+    },
+  },
+]
+```
+
+### `no-id`
+
+此规则禁止在 `MessageDescriptor` 中显式指定 ID。
+
+#### 原因
+
+出于[这些原因](https://formatjs.github.io/docs/getting-started/message-declaration)，我们通常鼓励自动生成 ID。此规则可确保不会设置显式 ID。
+
+### `no-complex-selectors`
+
+确保句子不会过于复杂。
+复杂度取决于根据句子中的选择器将其展开后会产生多少个字符串。例如：
+
+```
+I have {count, plural, one{a dog} other{many dogs}}
+```
+
+的复杂度为 2，因为展开该 plural 选择器后会得到 2 个句子：`I have a dog` 和 `I have many dogs`。
+默认的复杂度上限为 20（以 [Smartling 作为参考](https://help.smartling.com/hc/en-us/articles/360008030994-ICU-MessageFormat)）
+
+#### 选项
+
+```js
+export default [
+  {
+    plugins: {
+      formatjs,
+    },
+    rules: {
+      'formatjs/no-complex-selectors': [
+        'error',
+        {
+          limit: 3,
+        },
+      ],
+    },
+  },
+]
+```
+
+### `no-useless-message`
+
+此规则禁止不需要翻译的消息。
+
+#### 原因
+
+像 `{test}` 这样的消息，译者无法对其进行任何处理。代码应直接引用 `test`。
+
+### `prefer-formatted-message`
+
+在适用的情况下，请使用 `<FormattedMessage>`，而不是命令式的 `intl.formatMessage(...)`。
+
+```tsx
+// Bad
+<p>
+  {intl.formatMessage({defaultMessage: 'hello'})}
+</p>
+
+// Good
+<p>
+  <FormattedMessage defaultMessage="hello" />
+</p>
+```
+
+#### 原因
+
+让 JSX 中的代码风格保持一致，并减少语法上的杂乱。
+
+`--fix` 会转换来自 `useIntl()` 绑定的直接 JSX 子元素，并管理
+`FormattedMessage` 的导入。只有简单的内联描述符会被修复；不安全的
+情况仍然只报告。hook 调用会被保留。
+
+### `prefer-full-sentence`
+
+消息应当是自包含的；完整的标签和有意为之的记法也是有效的。消息中的前导或尾随空白表明它是一个要与其他字符串拼接的片段，而这对本地化来说是一种反模式。直接与词语相连的占位符（例如 `{count}day`）同样无法通过检查，因为单位和间距因区域设置而异。
+
+#### 原因
+
+- 字符串拼接会破坏翻译，因为不同语言有不同的语序、语法规则和句子结构。
+- 译者需要完整的句子才能给出准确的翻译。
+- 前导/尾随空白是一种代码异味，表明该消息是一个片段。
+- 单位应使用 ICU 数字骨架或 `Intl` 格式化器，而不是直接与占位符相连。
+
+```tsx
+const messages = defineMessages({
+  // WORKS
+  foo: {
+    defaultMessage: 'Hello {name}, welcome back!',
+  },
+  // FAILS — leading whitespace
+  bar: {
+    defaultMessage: ' items in your cart',
+  },
+  // FAILS — trailing whitespace
+  baz: {
+    defaultMessage: 'You have ',
+  },
+  // FAILS — placeholder joined to a unit
+  qux: {
+    defaultMessage: '{duration}day',
+  },
+})
+```
+
+#### 有意为之的记法
+
+`selectordinal` 分支中 `#` 上的词缀是有效的，例如英语中的 `#st` 或日语中的 `#日`。译者可以控制整个分支。此例外遵循最近的复数上下文；像 `#items` 这样的基数连接仍然无法通过检查。
+
+对于 `v{version}` 或 `Q{quarter, number}` 这样的紧凑记法，可以使用需主动启用的 `allowlist`。每个条目指定一个 ICU `argument`，以及一个 `prefix` 或 `suffix`：
+
+```json
+{
+  "formatjs/prefer-full-sentence": [
+    "error",
+    {
+      "allowlist": [
+        {"argument": "version", "prefix": "v"},
+        {"argument": "quarter", "prefix": "Q"},
+        {"argument": "generation", "suffix": "G"}
+      ]
+    }
+  ]
+}
+```
+
+条目会区分大小写地匹配完整的相邻词元和参数名。允许 `v{version}` 并不会允许 `previewv{version}`、`v{revision}` 或 `v{version}days`。只有普通参数和数字参数可以加入允许列表。前导/尾随空白、格式错误的 ICU 以及无关的片段仍然无法通过检查，包括位于 plural/select 分支和富文本标签内部的情况。默认的允许列表为空。
+
+允许列表并不会对记法进行本地化。请将季度缩写保留在可翻译的消息中，以便译者使用其区域设置的形式。对于度量单位，请优先使用 ICU 数字骨架或 `Intl` 格式化器，而不是将其加入允许列表。
+
+### `prefer-pound-in-plural`
+
+在复数参数中使用 `#` 来引用计数，而不是重复该参数。
+
+**错误：**
+
+```icu-message-format
+I have {count} {
+  count, plural,
+    one {apple}
+    other {apples}
+  }
+}
+```
+
+**错误：**
+
+```icu-message-format
+I have {count} {
+  count, plural,
+    one {apple}
+    other {apples}
+  }
+}
+```
+
+**正确：**
+
+```icu-message-format
+I have {
+  count, plural,
+    one {# apple}
+    other {# apples}
+  }
+}
+```
+
+**错误：**
+
+```icu-message-format
+I have {
+  count, plural,
+    one {{count} apple}
+    other {{count} apples}
+  }
+}
+```
+
+**正确：**
+
+```icu-message-format
+I have {
+  count, plural,
+    one {# apple}
+    other {# apples}
+  }
+}
+```
+
+**错误：**
+
+```icu-message-format
+I won the {ranking}{
+  count, selectordinal,
+    one {st}
+    two {nd}
+    few {rd}
+    other {th}
+} place.
+```
+
+**正确：**
+
+```icu-message-format
+I won the {ranking}{
+  count, selectordinal,
+    one {#st}
+    two {#nd}
+    few {#rd}
+    other {#th}
+} place.
+```
+
+#### 原因
+
+1. 消息更简洁。
+2. 确保计数被正确地格式化为数字。
+
+## enforce-message-types
+
+检查消息的值，并使 TypeScript 参数类型与 ICU
+消息保持同步。在 JavaScript 和未指定类型的调用中，它会像
+[`enforce-placeholders`](#enforce-placeholders) 一样检查内联值。带类型的调用还能让 TypeScript
+检查变量、缺失的参数以及错误的值类型。
+
+### 设置
+
+使用支持 TypeScript 的 ESLint 解析器，启用该规则，然后运行 `eslint --fix`：
+
+```js
+{
+  'formatjs/enforce-message-types': ['error', {generateTypes: true}]
+}
+```
+
+该规则未包含在 recommended 或 strict 预设中。请保持启用：
+TypeScript 会检查生成的类型，但只有 linter 会检查这些类型是否仍然
+与你的消息文本相匹配。
+
+```ts
+// Before
+const items = defineMessage({defaultMessage: '{count, number} items'})
+
+// After autofix
+const items = defineMessage<{readonly count: number | bigint}>({
+  defaultMessage: '{count, number} items',
+})
+
+intl.formatMessage(items, {count: 2}) // OK
+intl.formatMessage(items, {count: 'two'}) // Type error
+intl.formatMessage(items) // Type error: count is required
+```
+
+### 自动修复支持的内容
+
+- 来自 `@formatjs/intl`、`react-intl` 或
+  `react-intl/server` 的 `defineMessage` 和 `defineMessages`。
+- 内联的 `formatMessage`、`$t` 和 `$formatMessage` 调用。
+- 来自 `intl-messageformat` 的 `new IntlMessageFormat`。
+- 引用现有消息的目录条目，包括标识符键和
+  枚举成员键。引用使用 `MessageValuesOf<typeof message>`。
+- 仅被消息辅助函数和格式化器调用使用的本地 `const` 描述符。
+
+自动修复会更新第一个泛型参数（包括手写的类型），并保留
+可选的第二个泛型参数。它会按需添加类型导入。辅助函数默认
+不带参数，因此空消息不需要 `<{}>` 或 `{typed: true}` 选项。
+需要显式空契约的混合目录和内联调用会使用
+`NoMessageValues`，它从对应的 FormatJS 包中导入。该类型为
+`Record<never, never>`，因此生成的契约可以与
+`@typescript-eslint/no-empty-object-type` 配合使用，而无需禁用该规则。
+
+```ts
+import {
+  defineMessages,
+  type NoMessageValues,
+  type MessageValue,
+} from 'react-intl'
+
+const messages = defineMessages<{
+  readonly hello: NoMessageValues
+  readonly welcome: {readonly name: MessageValue}
+}>({
+  hello: {defaultMessage: 'Hello'},
+  welcome: {defaultMessage: 'Welcome, {name}'},
+})
+```
+
+### 生成的参数类型
+
+| ICU 参数         | 类型                               |
+| ---------------- | ---------------------------------- |
+| Number 或 plural | `number \| bigint`                 |
+| Date 或 time     | `number \| Date`                   |
+| Select           | `string`                           |
+| 普通占位符       | `MessageValue`                     |
+| 富文本标签       | `MessageTag`（格式化时为回调函数） |
+
+类型包含来自每个 ICU 分支的参数。同一参数的不兼容用法
+会产生诊断信息，而不是修复。生成的属性是只读的；
+但这不会在运行时冻结对象。
+
+### 选项
+
+- **`generateTypes`**（默认为 `false`）：为未指定类型的 TypeScript 消息添加类型。
+  即使关闭此选项，现有的带类型消息仍会被检查和刷新。
+- **`ignoreList`**：由你的包装函数提供的参数名称。内联检查会忽略
+  它们；生成的类型会将它们设为可选，并允许列出的额外键。提供这些值时，
+  它们仍需具有正确的类型。此选项不会在运行时
+  提供这些值。
+- **`moduleSource`**：用于内联格式化器调用时从中导入类型的包。
+  可选择 `@formatjs/intl`、`react-intl` 或 `react-intl/server`。默认情况下，
+  该规则使用第一个匹配的导入，并回退到 `@formatjs/intl`。当你的
+  格式化器来自应用自身的包装层时，请显式设置此选项。
+
+### 显式注解和动态键
+
+自动修复会将宽泛的 `MessageDescriptor` 注解替换为
+`TypedMessageDescriptor` 类型，包括目录中每条消息各自的类型。它
+支持本地别名、导入的描述符别名、`Record` 类型、属性
+映射以及 `Readonly` 包装。这些注解可以与 `isolatedDeclarations` 配合使用。
+
+**目录键会变得精确：** 宽泛的索引签名和可选条目会被
+替换为实际存在的消息。在索引之前，请将动态键收窄为
+`keyof typeof messages`。被选中的消息所需的值必须对
+它可能引用的每条消息都有效。
+
+### 限制
+
+类型生成需要静态的消息文本。它无法从仅含 ID 的
+消息、动态字符串、展开语法或任意计算属性中推导类型。构造函数的
+修复支持静态的 `ignoreTag` 选项，但不支持已解析的 AST 输入或动态的
+解析器选项。不受支持的带类型声明会产生诊断信息，而不是
+猜测类型；描述符断言保持不变。
+
+通过包装层传递消息时，请保留生成的类型。将类型拓宽为
+`MessageDescriptor` 或 `any` 会使检查失效。此规则不会生成 JavaScript
+类型，也不会校验已翻译的目录。

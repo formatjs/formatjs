@@ -1,0 +1,74 @@
+## 破坏性 API 变更
+
+### 不再支持 React 18 及更低版本
+
+`react-intl` v8 需要 React 19。如果你正在使用 React 18 或更低版本，请停留在 `react-intl` v7。
+
+<Admonition type="warning">
+  从
+  [10.1.14](https://github.com/formatjs/formatjs/releases/tag/react-intl%4010.1.14)
+  开始，`react-intl` 再次支持 React 18。
+</Admonition>
+
+变更前：
+
+```json
+{
+  "dependencies": {
+    "react": "^16.6.0 || ^17 || ^18",
+    "react-intl": "^7"
+  }
+}
+```
+
+变更后：
+
+```json
+{
+  "dependencies": {
+    "react": "^19",
+    "react-intl": "^8"
+  }
+}
+```
+
+### 转为 ESM
+
+`react-intl` 现已改为纯 ESM 包（package.json 中包含 `"type": "module"`）。如果你正在使用 CommonJS，则需要使用动态 `import()` 或将项目升级为 ESM。
+
+### 富文本改用 Fragment 而非 cloneElement 进行包裹
+
+富文本元素现在使用 `React.Fragment` 包裹，而不再使用 `React.cloneElement`。这修复了 [#5135](https://github.com/formatjs/formatjs/issues/5135)，并避免了在不再推荐使用 `cloneElement` 的 React 19 中出现弃用警告。
+
+如果你此前在富文本回调中依赖通过 `cloneElement` 合并 props，可能需要更新你的代码：
+
+变更前（v7 —— 内部使用 cloneElement）：
+
+```tsx
+intl.formatMessage(
+  {defaultMessage: 'Hello <b>world</b>'},
+  {b: chunks => <strong className="bold">{chunks}</strong>}
+)
+```
+
+变更后（v8 —— API 相同，但内部包裹改用 Fragment）：
+
+API 保持不变。仅当你依赖内部 cloneElement 的属性合并行为时，这才会构成破坏性变更。
+
+### `@types/react` 移至 peer dependencies
+
+`@types/react` 现已从直接依赖移至 peer dependency。请确保在你的项目中安装了它：
+
+```bash
+npm install --save-dev @types/react
+```
+
+### Polyfill 子依赖转为 ESM
+
+多个传递依赖（`@formatjs/intl-getcanonicallocales`、`@formatjs/intl-pluralrules`、`@formatjs/intl-locale`、`@formatjs/intl-numberformat`、`@formatjs/intl-datetimeformat`）也已转为 ESM。
+
+## 新特性
+
+### `format` 覆盖项的严格类型检查
+
+`FormattedDate`、`FormattedTime`、`FormattedDateParts` 和 `FormattedTimeParts` 现已支持通过全局 `FormatjsIntl.Formats` 类型覆盖对 `format` 属性进行严格类型检查。`FormattedTime` 和 `FormattedTimeParts` 现在会正确使用 `time` 的 Formats 覆盖项，而不是 `date`。

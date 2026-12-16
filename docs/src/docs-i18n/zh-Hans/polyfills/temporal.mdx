@@ -1,0 +1,98 @@
+# Temporal
+
+`@formatjs/temporal` 在 JavaScript 中提供了 Temporal 的八种值类型、`Now` 以及 16 种
+日历。
+
+## 安装
+
+```sh
+npm install @formatjs/temporal
+```
+
+对于运行在 Hermes 上的 React Native 应用（0.76+ 且启用新架构），请改用由 Rust 驱动的原生
+`@formatjs/react-native-hermes-temporal` 包装库；请参阅
+[Hermes Intl 与 Temporal 指南](/docs/guides/hermes-intl#temporal)。
+
+导入命名空间，而不修改全局对象：
+
+```ts
+import {Temporal} from '@formatjs/temporal'
+
+const meeting = Temporal.ZonedDateTime.from(
+  '2020-03-07T12:00-05:00[America/New_York]'
+)
+meeting.add({days: 1}).toString()
+// '2020-03-08T12:00:00-04:00[America/New_York]'
+
+meeting.add({hours: 24}).toString()
+// '2020-03-08T13:00:00-04:00[America/New_York]'
+```
+
+当时区偏移量发生变化时，一个日历日可能不等于 24 小时。
+
+## 选择入口
+
+| 入口                                   | 用途                                                 |
+| -------------------------------------- | ---------------------------------------------------- |
+| `@formatjs/temporal`                   | 使用已安装 Intl 数据的隔离命名空间                   |
+| `@formatjs/temporal/polyfill.js`       | 当宿主环境的 Temporal API 缺失或不完整时进行全局安装 |
+| `@formatjs/temporal/polyfill-force.js` | 无条件进行全局安装                                   |
+| `@formatjs/temporal/standalone.js`     | 内置日历和时区数据的隔离命名空间                     |
+
+这些安装入口还会提供 `Date.prototype.toTemporalInstant`。
+
+## 日历与时区数据
+
+请在 **导入 Temporal 之前** 加载所需的 Intl Polyfill 及其数据。
+默认入口会捕获已安装的 DateTimeFormat，用于命名时区和
+Umm al-Qura（乌姆库拉）历数据。UTC 和数字偏移量无需 Intl 即可使用。
+
+偏移量由原生 Intl 提供，因此默认入口会对其进行采样以查找
+时区转换。如果某个采样区间两端的偏移量相同，间隔很近的多次变化可能无法被检测到。
+如需内置的 IANA 历史数据以及 2100 年以后的周期性规则，请使用 standalone 入口。当这些规则发生变化时，请更新该包。
+
+中国农历（Chinese）和檀纪历（Dangi）在 1900–2102 年范围内使用精简的 ICU4X 数据，超出该范围则使用算术
+近似。默认入口在 AH 1300–1600 范围内使用宿主环境的 Umm al-Qura 数据，
+超出该范围则使用民用历算法。
+
+`Temporal.Now` 使用系统时区。在没有 DateTimeFormat 的情况下，它会使用
+`Date` 提供的当前偏移量。如果查找失败或标识符不可用，则会回退
+到 UTC。如果配置的时钟抛出异常，Now 会使用运行时的挂钟时间。
+显式传入的无效时区参数仍然会抛出异常。
+
+以日历单位计算的 Duration 总量会同时校验插值的两个端点。在接近日期
+极限时，精确结果或带时区的零总量仍可能抛出 `RangeError`。
+
+## 区域设置格式化
+
+```ts
+import '@formatjs/temporal/polyfill.js'
+
+Temporal.PlainDate.from('2026-11-17').toLocaleString('en', {
+  dateStyle: 'long',
+})
+// 'November 17, 2026'
+```
+
+日期和时间值使用 [DateTimeFormat](/docs/polyfills/intl-datetimeformat)。
+Duration 使用 [DurationFormat](/docs/polyfills/intl-durationformat)。如果
+格式化器不可用，`toLocaleString()` 会返回 ISO 表示形式。
+
+请在全局安装 Temporal 之后再创建格式化器。如需在 FormatJS 格式化器中使用隔离
+命名空间，请在所使用的 FormatJS 类上通过
+`DateTimeFormat.__addTemporalNamespace(Temporal)` 或
+`DurationFormat.__addTemporalNamespace(Temporal)` 注册该命名空间。
+
+## Hermes 与 Rust
+
+在 Hermes 上可以使用 TypeScript 实现，或者使用
+[原生 Hermes SDK](/docs/guides/hermes-intl#temporal) 重新构建应用，以获得由 Rust 驱动的 Temporal。
+对于原生 Rust 应用，请参阅 [Rust 版 Temporal](/docs/rust/temporal)。
+
+## 一致性与验证
+
+Test262 覆盖了 Node.js 和 Hermes 上的 JavaScript 行为。独立的 ICU
+测试夹具覆盖了日历运算、偏移量、时区转换、舍入以及
+格式化。日历测试夹具会验证特定权威数据源的适用范围。
+[实现指南](https://github.com/formatjs/formatjs/blob/main/knowledge-base/015-temporal.md)
+提供了测试配置、已记录的数据版本排除项以及数据提供方限制的链接。

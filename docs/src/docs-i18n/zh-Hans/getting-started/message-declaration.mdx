@@ -1,0 +1,79 @@
+虽然你可以只使用 `id` 来声明消息，但我们强烈建议将 `defaultMessage` 以内联方式与其使用处声明在一起，原因如下：
+
+1. 与使用处放在一起的消息可以实现自我管理：当使用处发生变更或被移除时，消息也会随之变更或移除。
+2. 消息高度依赖上下文。我们见过很多开发者在编写消息时预设了某种语法结构的情况。按钮/行动号召（Call-To-Action）和标签的翻译方式也各不相同。
+3. 文本样式同样取决于消息本身。截断、大小写之类的处理……必然会影响消息本身。
+4. 与工具链的集成更好。大多数工具链无法通过跨文件引用来校验语法和用法。
+
+关于完整消息、感知区域设置的格式化、品牌名称和术语方面的指导，请参阅[国际化最佳实践](/docs/guides/best-practices)。
+
+总体而言，formatjs 消息使用 [ICU 语法](/docs/core-concepts/icu-syntax)，并加入了其他消息格式（例如 [Fluent](https://github.com/projectfluent/fluent.js/)）中常见的一些增强功能。本节重点介绍调用 `formatjs` API 的实际受支持方式，以确保消息能够被提取。
+
+## 使用命令式 API `intl.formatMessage`
+
+```tsx
+// Method must be exactly `intl.formatMessage`
+intl.formatMessage(
+  {
+    description: 'A message', // Description should be a string literal
+    defaultMessage: 'My name is {name}', // Message should be a string literal
+  },
+  {
+    name: userName,
+  } // Values should be an object literal, but not necessarily every value inside
+)
+```
+
+## 使用 React API `<FormattedMessage/>`
+
+```tsx
+<FormattedMessage
+  description="A message" // Description should be a string literal
+  defaultMessage="My name is {name}" // Message should be a string literal
+  values={
+    {
+      name: userName,
+    } // Values should be an object literal, but not necessarily every value inside
+  }
+/>
+```
+
+## 使用 Vue API 及 `$formatMessage` 等模板方法
+
+```vue
+<template>
+  <p>{{ $formatNumber(3, {style: 'currency', currency: 'USD'}) }}</p>
+</template>
+```
+
+## 使用 `defineMessage` 预先声明以供稍后使用（不太推荐）
+
+```tsx
+const message = defineMessage({
+  description: 'A message', // Description should be a string literal
+  defaultMessage: 'My name is {name}', // Message should be a string literal
+})
+
+intl.formatMessage(message, {name: 'John'}) // My name is John
+
+<FormattedMessage
+  {...message}
+  values={{
+    name: 'John',
+  }}
+/> // My name is John
+```
+
+<Admonition type="caution">
+  我们依赖 AST 从代码库中提取消息，因此请确保你调用的是
+  `intl.formatMessage()`、使用的是我们内置的 React 组件或 Vue 方法，
+  或者在我们的 [CLI](/docs/tooling/cli) 中正确配置了
+  `--additionalFunctionNames`/`--additionalComponentNames`。
+</Admonition>
+
+<Admonition type="caution">
+  你可以使用 `defineMessage` 声明一条消息而不立即对其进行格式化，
+  我们的提取器仍然能够提取它。但是， 我们的
+  [enforce-placeholders](/docs/tooling/linter#enforce-placeholders) Linter
+  规则将无法对其进行分析。
+</Admonition>

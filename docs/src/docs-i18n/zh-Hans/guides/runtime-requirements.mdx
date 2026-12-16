@@ -1,0 +1,53 @@
+## 浏览器
+
+<Admonition type="info" title="浏览器支持">
+  我们支持 **IE11** 以及 **Edge、Chrome、Firefox 和 Safari 的最近 2
+  个版本**。如果你需要支持更旧的浏览器，可以看看
+  [polyfill-library](https://github.com/Financial-Times/polyfill-library)，它
+  同样使用了 `formatjs`，并且预先打包了我们用到的其他 Polyfill。
+</Admonition>
+
+React Intl 依赖以下 `Intl` API：
+
+- [Intl.NumberFormat](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/NumberFormat)：IE11+ 可用
+- [Intl.DateTimeFormat](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/DateTimeFormat)：IE11+ 可用
+- [Intl.PluralRules](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/PluralRules)：可以使用[这个包](/docs/polyfills/intl-pluralrules)进行 Polyfill。
+- （可选）[Intl.RelativeTimeFormat](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/RelativeTimeFormat)：如果你使用 [`formatRelativeTime`](/docs/react-intl/api#formatrelativetime)
+  或 [`FormattedRelativeTime`](/docs/react-intl/components#formattedrelativetime)，则需要此 API。可以使用[这个包](/docs/polyfills/intl-relativetimeformat)进行 Polyfill。
+- （可选）[Intl.DisplayNames](https://tc39.es/proposal-intl-displaynames/)：如果你使用 [`formatDisplayName`](/docs/react-intl/api#formatdisplayname)
+  或 [`FormattedDisplayName`](/docs/react-intl/components#formatteddisplayname)，则需要此 API。可以使用[这个包](/docs/polyfills/intl-displaynames)进行 Polyfill。
+
+- （可选）`Intl.DurationFormat`：[`formatDuration`](/docs/react-intl/api#formatduration)、
+  `formatDurationToParts`、[`FormattedDuration`](/docs/react-intl/components#formattedduration) 和
+  `FormattedDurationParts` 需要此 API。可以使用
+  [`@formatjs/intl-durationformat`](/docs/polyfills/intl-durationformat) 进行 Polyfill。
+
+我们正式支持 IE11 以及 Edge、Chrome 和 Firefox 的最近 2 个版本。
+
+## Node.js
+
+React Intl 需要 **Node.js 16 或更高版本**，这些版本默认包含完整的国际化支持。如果你的 Node.js 版本缺少上述任何 `Intl` API，你需要相应地进行 Polyfill。
+
+## React Native
+
+对于 Hermes 应用，我们推荐使用原生的 [Hermes Intl SDK](/docs/guides/hermes-intl)
+（即开即用的 `@formatjs/react-native-hermes-intl` 包，以及可选的
+`@formatjs/react-native-hermes-temporal` 包，适用于启用
+新架构的 React Native 0.76+）。请在入口文件顶部、
+`react-intl` 之前导入它们。如果你无法添加原生代码或重新构建应用，请使用
+[TypeScript Polyfill 回退方案](/docs/guides/react-native-hermes)。
+
+对于其他 React Native 运行时，请确保你的运行时内置 `Intl` 支持（类似于 [JSC 国际化变体](https://github.com/react-native-community/jsc-android-buildscripts#international-variant)）。更多详情请参阅以下 issue：
+
+- https://github.com/formatjs/formatjs/issues/1356
+- https://github.com/formatjs/formatjs/issues/992
+
+### 不使用 Hermes 的 iOS 版 React Native
+
+如果你无法使用 JSC 的 Intl 变体（例如在 iOS 上），请按照 [Polyfill](/docs/polyfills) 中的说明，按以下顺序为这些 API 添加 Polyfill：
+
+1. [Intl.getCanonicalLocales](/docs/polyfills/intl-getcanonicallocales)
+1. [Intl.Locale](/docs/polyfills/intl-locale)
+1. [Intl.PluralRules](/docs/polyfills/intl-pluralrules)
+1. [Intl.NumberFormat](/docs/polyfills/intl-numberformat)
+1. [Intl.DateTimeFormat](/docs/polyfills/intl-datetimeformat)

@@ -1,0 +1,276 @@
+[`Intl.DisplayNames`](https://tc39.es/proposal-intl-displaynames) 的 Polyfill。
+
+[![npm Version](https://img.shields.io/npm/v/@formatjs/intl-displaynames.svg?style=flat-square)](https://www.npmjs.org/package/@formatjs/intl-displaynames)
+![size](https://badgen.net/bundlephobia/minzip/@formatjs/intl-displaynames)
+
+## 语言子标签
+
+语言名称包含书写系统、地区和变体子标签。例如，
+`de-1901` 在英语中显示为 “German (Traditional German orthography)”。名称遵循
+CLDR 的方言名称和标准名称查找规则，并采用特定于区域设置的组合方式。使用
+`fallback: 'none'` 时，缺失的名称会返回 `undefined`。
+
+自定义区域设置数据可以提供 `patterns.separator`，用于连接各限定词。较旧的
+区域设置数据默认使用 `{0}, {1}`。具体名称可能因区域设置数据的版本而异。
+
+## ECMA-402 规范符合性
+
+本包实现了 `Intl.DisplayNames`。已测试的覆盖范围和已知限制请参阅[一致性报告](https://github.com/formatjs/formatjs/blob/main/knowledge-base/014-test262-conformance.md)。
+
+### 规范详情
+
+- **TC39 提案**：[Intl.DisplayNames](https://github.com/tc39/proposal-intl-displaynames)
+- **阶段**：Stage 4（已定稿）
+
+### ✅ 已实现的功能
+
+#### 核心方法
+
+- **`of(code)`** - 返回某个代码的本地化显示名称
+- **`resolvedOptions()`** - 返回解析后的选项。仅在语言名称中包含 `languageDisplay`。
+- **`supportedLocalesOf(locales)`** - 返回受支持的区域设置
+
+#### 显示名称类型
+
+支持全部 6 种代码类型：
+
+- **`'language'`** - 语言显示名称（例如 "en" → "English"）
+- **`'region'`** - 地区/国家显示名称（例如 "US" → "United States"）
+- **`'script'`** - 书写系统显示名称（例如 "Latn" → "Latin"）
+- **`'currency'`** - 货币显示名称（例如 "USD" → "US Dollar"）
+- **`'calendar'`** - 日历显示名称（例如 "gregory" → "Gregorian Calendar"）
+- **`'dateTimeField'`** - 日期/时间字段名称（例如 "hour" → "Hour"）
+
+#### 显示样式
+
+- **`'long'`**（默认）- 完整显示名称（例如 "United States"）
+- **`'short'`** - 缩写显示名称（例如 "US"）
+- **`'narrow'`** - 最紧凑的形式（例如 "U"）
+
+#### 语言显示选项
+
+对于 `type: 'language'`，`languageDisplay` 选项用于控制方言的格式：
+
+- **`'dialect'`**（默认）- 显示方言（例如 "Canadian French"）
+- **`'standard'`** - 显示标准形式（例如 "French"）
+
+### 使用示例
+
+#### 全局导入
+
+```js
+import '@formatjs/intl-displaynames/polyfill.js'
+
+// Language names
+const languageNames = new Intl.DisplayNames(['en'], {type: 'language'})
+languageNames.of('en') // "English"
+languageNames.of('fr') // "French"
+languageNames.of('zh') // "Chinese"
+
+// Region names
+const regionNames = new Intl.DisplayNames(['en'], {type: 'region'})
+regionNames.of('US') // "United States"
+regionNames.of('GB') // "United Kingdom"
+regionNames.of('JP') // "Japan"
+
+// Currency names
+const currencyNames = new Intl.DisplayNames(['en'], {type: 'currency'})
+currencyNames.of('USD') // "US Dollar"
+currencyNames.of('EUR') // "Euro"
+currencyNames.of('JPY') // "Japanese Yen"
+
+// Script names
+const scriptNames = new Intl.DisplayNames(['en'], {type: 'script'})
+scriptNames.of('Latn') // "Latin"
+scriptNames.of('Arab') // "Arabic"
+scriptNames.of('Hans') // "Simplified Chinese"
+
+// Calendar names
+const calendarNames = new Intl.DisplayNames(['en'], {type: 'calendar'})
+calendarNames.of('gregory') // "Gregorian Calendar"
+calendarNames.of('islamic') // "Islamic Calendar"
+
+// Date/time field names
+const fieldNames = new Intl.DisplayNames(['en'], {type: 'dateTimeField'})
+fieldNames.of('hour') // "hour"
+fieldNames.of('minute') // "minute"
+fieldNames.of('day') // "day"
+
+// Different styles
+const shortRegions = new Intl.DisplayNames(['en'], {
+  type: 'region',
+  style: 'short',
+})
+shortRegions.of('US') // "US"
+
+const narrowRegions = new Intl.DisplayNames(['en'], {
+  type: 'region',
+  style: 'narrow',
+})
+narrowRegions.of('US') // "🇺🇸" (or similar compact form)
+
+// Language display options
+const dialectNames = new Intl.DisplayNames(['en'], {
+  type: 'language',
+  languageDisplay: 'dialect',
+})
+dialectNames.of('en-CA') // "Canadian English"
+
+const standardNames = new Intl.DisplayNames(['en'], {
+  type: 'language',
+  languageDisplay: 'standard',
+})
+standardNames.of('en-CA') // "English"
+```
+
+<Admonition type="info">
+    全局导入不包含 TypeScript 类型声明。
+    对于 TypeScript 项目，我们建议改用 ES 模块导入。
+
+    如果你选择使用全局导入，为了避免类型错误，你必须在项目中手动引入相应的类型声明文件（.d.ts）。
+
+</Admonition>
+
+#### ES 模块
+
+```js
+import {DisplayNames} from '@formatjs/intl-displaynames'
+
+// Language names
+const languageNames = new DisplayNames(['en'], {type: 'language'})
+languageNames.of('en') // "English"
+```
+
+## 安装
+
+<Tabs
+groupId="npm"
+defaultValue="npm"
+values={[
+{label: 'npm', value: 'npm'},
+{label: 'yarn', value: 'yarn'},
+{label: 'pnpm', value: 'pnpm'},
+]}>
+<TabItem value="npm">
+
+```sh
+npm i @formatjs/intl-displaynames
+```
+
+</TabItem>
+<TabItem value="yarn">
+
+```sh
+yarn add @formatjs/intl-displaynames
+```
+
+</TabItem>
+<TabItem value="pnpm">
+
+```sh
+pnpm add @formatjs/intl-displaynames
+```
+
+</TabItem>
+</Tabs>
+
+## 要求
+
+- [`Intl.getCanonicalLocales`](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Intl/getCanonicalLocales) 或其 [Polyfill](intl-getcanonicallocales)
+- [`Intl.Locale`](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Intl/Locale) 或其 [Polyfill](intl-locale)。
+
+## 功能
+
+完整实现 [intl-displaynames 提案](https://github.com/tc39/proposal-intl-displaynames)中的所有内容。
+
+## 用法
+
+### 通过 polyfill-fastly.io
+
+你可以使用 [polyfill-fastly.io URL 生成器](https://polyfill-fastly.io/)为 `Intl.DisplayNames` 创建 Polyfill 的 script 标签。默认情况下，生成的 URL 不包含任何区域设置数据。如需添加区域设置数据，请将 `Intl.DisplayNames.~locale.<locale>` 追加到功能列表中。例如：
+
+```html
+<!-- Polyfill Intl.DisplayNames, its dependencies & `en` locale data -->
+<script src="https://polyfill-fastly.io/v3/polyfill.min.js?features=Intl.DisplayNames,Intl.DisplayNames.~locale.en"></script>
+```
+
+### 简单用法
+
+```tsx
+import '@formatjs/intl-displaynames/polyfill.js'
+import '@formatjs/intl-displaynames/locale-data/en.js' // locale-data for en
+```
+
+### 动态导入 + 能力检测
+
+当宿主环境的探测抛出异常时，`shouldPolyfill()` 会返回需要加载的区域设置数据包。
+
+```tsx
+async function polyfill(locale: string) {
+  const unsupportedLocale = shouldPolyfill(locale)
+  // This locale is supported
+  if (!unsupportedLocale) {
+    return
+  }
+  // Load the polyfill 1st BEFORE loading data
+  await import('@formatjs/intl-displaynames/polyfill-force.js')
+  const dataLocale = unsupportedLocale === true ? 'en' : unsupportedLocale
+  await import(`@formatjs/intl-displaynames/locale-data/${dataLocale}.js`)
+}
+```
+
+## 代码校验与回退
+
+日历代码使用以连字符分隔的 Unicode 类型标识符；使用下划线的形式
+会抛出 `RangeError`。在应用 `fallback: 'code'` 时，`of` 会返回规范化后的
+代码，例如对于以 `zzz` 传入的未知货币，会返回 `ZZZ`。
+缺失的货币名称会使用所配置的回退方式。`dayPeriod` 字段
+返回该区域设置的标签，例如英语中的 `AM/PM`。
+
+加载 `und` 区域设置数据时会保留已有的英语数据。无论注册顺序如何，根模式始终
+与特定语言的模式相互独立。
+
+语言显示名称代码接受由两个、三个或
+五到八个 ASCII 字母组成的 Unicode 语言子标签，并可选择附带书写系统、地区和变体子标签。
+
+日历显示名称使用 `gregory`、`ethioaa` 等代码。CLDR 别名
+`ethiopic-amete-alem` 也会解析为本地化的日历名称。
+
+区域设置数据会注册 CLDR 默认内容变体，例如英语对应的 `en-US`。
+加载地区数据时会保留显式加载的语言数据。
+
+## 在 Hermes 上使用 Rust
+
+[Hermes Intl SDK](/docs/guides/hermes-intl) 包含 Rust 版 DisplayNames 以及
+源码/字节码安装器。区域设置数据已编译进压缩包中；如需选择自定义的区域设置集合，请使用
+构建时的区域设置标志。单独的使用方可以链接
+`:displaynames`，并在完成规范化后调用 `formatjs::installDisplayNames(runtime)`。
+
+## 性能实测
+
+### TypeScript 与原生 JavaScript
+
+测量于 2026-10-31，环境为 Apple M4 Max、macOS arm64、Node 24.14.0 / ICU 78.2；源码版本 `56d15e997`。取七轮预热后测量的中位数。
+
+| 操作                   |  TS ops/s | TS 完整辅助函数 ops/s | 原生 JS ops/s |
+| ---------------------- | --------: | --------------------: | ------------: |
+| of 语言                | 2,313,876 |               132,623 |       924,125 |
+| 构造 + resolvedOptions |  434,929† |               434,551 |      342,502† |
+
+“TS”使用宿主环境的 Intl 辅助函数；“TS 完整辅助函数”会安装所有 FormatJS Intl API。
+模块加载和数据注册不计入测量。构造相关的行包含
+`resolvedOptions()`。这些都是桌面端微基准测试；原生区域设置数据可能
+有所不同。† 标记噪声较大的行（各轮最大值/最小值 > 1.5）。请参阅[工作负载、命令和原始结果](https://github.com/formatjs/formatjs/tree/main/benchmarks/polyfills)。
+
+### Rust 核心
+
+| Rust 核心操作          | µs/调用 | Rust 核心 ops/s |
+| ---------------------- | ------: | --------------: |
+| of 语言                |  0.194† |      5,154,025† |
+| 构造 + resolvedOptions |   0.039 |      25,669,577 |
+
+测量机器与源码版本相同，使用优化的 Rust 构建，七轮预热。
+Rust 核心耗时不包括 Hermes/JSI 以及 JS 边界的开销；输入为预先准备好的
+Rust 字符串/UTF-16。由于数据和 API 边界存在差异，无法直接与 TS/原生 JS
+比较加速比。† 标记各轮最大值/最小值 > 1.5 的行。
+[工作负载详情和原始结果](https://github.com/formatjs/formatjs/tree/main/benchmarks/polyfills#rust-core-suite)。

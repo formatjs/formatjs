@@ -1,0 +1,135 @@
+`Intl.supportedValuesOf` 的 Polyfill/Ponyfill。
+
+[![npm Version](https://img.shields.io/npm/v/@formatjs/intl-supportedvaluesof.svg?style=flat-square)](https://www.npmjs.org/package/@formatjs/intl-supportedvaluesof)
+![size](https://badgen.net/bundlephobia/minzip/@formatjs/intl-supportedvaluesof)
+
+## 安装
+
+<Tabs
+groupId="npm"
+defaultValue="npm"
+values={[
+{label: 'npm', value: 'npm'},
+{label: 'yarn', value: 'yarn'},
+{label: 'pnpm', value: 'pnpm'},
+]}>
+<TabItem value="npm">
+
+```sh
+npm i @formatjs/intl-supportedvaluesof
+```
+
+</TabItem>
+<TabItem value="yarn">
+
+```sh
+yarn add @formatjs/intl-supportedvaluesof
+```
+
+</TabItem>
+<TabItem value="pnpm">
+
+```sh
+pnpm add @formatjs/intl-supportedvaluesof
+```
+
+</TabItem>
+</Tabs>
+
+## 依赖要求
+
+- [`Intl.Collator`](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Intl/Collator)
+- [`Intl.DateTimeFormat`](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Intl/DateTimeFormat) 或 [Polyfill](intl-datetimeformat)
+- [`Intl.NumberFormat`](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Intl/NumberFormat) 或 [Polyfill](intl-numberformat)。
+
+## 用法
+
+时区枚举使用固定版本的 IANA/CLDR 主 ID，包括国家/地区专属 ID（例如 `Africa/Accra`），同时省略别名（例如 `America/Yellowknife`）。列表中始终包含 `UTC`。配合 FormatJS DateTimeFormat 使用时，列表还会反映已加载的时区数据包及内置的固定 IANA 时区。时区枚举在加载区域设置数据之前即可使用。较旧的宿主环境可能会将某个主 ID 解析为旧拼写形式。
+
+### 简单用法
+
+```tsx
+import '@formatjs/intl-supportedvaluesof/polyfill.js'
+```
+
+### 动态导入 + 能力检测
+
+```tsx
+import {shouldPolyfill} from '@formatjs/intl-supportedvaluesof/should-polyfill.js'
+
+async function polyfill() {
+  if (shouldPolyfill()) {
+    await import('@formatjs/intl-supportedvaluesof/polyfill-force.js')
+  }
+}
+```
+
+## 原生 Hermes SDK
+
+[共享 Hermes SDK](intl-getcanonicallocales#原生-hermes-sdk) 同样提供 `Intl.supportedValuesOf`。在 Linux 上构建并解压后，在使用方中链接 `@formatjs_intl_getcanonicallocales_hermes//:supported_values`。其中包含预构建的 Rust 静态库，使用方只需 Hermes 和 C++ 工具链，无需 Rust 编译器。关于桌面端与 Android 包以及全部十二个 API 的安装说明，请参阅 [SDK 指南](/docs/guides/hermes-intl)。
+
+请先安装可信的 `Intl.DateTimeFormat`、`Intl.NumberFormat` 和 `Intl.Collator` 实现。Rust 会根据这些格式化器的实际能力过滤 CLDR/IANA 候选项。安装器无需依赖格式化器即可提供 `UTC`、`iso8601` 以及必需的单位和计数系统。
+
+```cpp
+#include <formatjs/hermes/supported_values.h>
+
+formatjs::installSupportedValuesOf(*runtime);
+```
+
+若采用纯字节码扩展启动方式，请使用匹配的 `hermesc` 编译 SDK 的 `js/extensions.js`，求值获得 `extensions` 对象后调用：
+
+```cpp
+formatjs::installSupportedValuesOf(*runtime, extensions);
+```
+
+若用于 Hermes core/contrib 注册，请将 `js/31-IntlSupportedValuesOf.js` 加入扩展源码列表，并在其 C++ 分发器中调用相同的双参数安装器。请参阅 [SDK 说明](https://github.com/formatjs/formatjs/blob/main/native/hermes/package/README.md)和[独立使用方示例](https://github.com/formatjs/formatjs/tree/main/examples/hermes-intl)。
+
+## 测试
+
+Bazel `:test262` 目标会对照经过评审的失败基线运行上游测试套件。基线检查通过并不意味着所有测试均已通过。请参阅[一致性报告](https://github.com/formatjs/formatjs/blob/main/knowledge-base/014-test262-conformance.md)；运行 `bazel test //packages/intl-supportedvaluesof:test262-strict` 可要求零失败。
+
+`//packages/intl-supportedvaluesof:rust_conformance_test` 会结合真实宿主格式化器的观测结果，将每个 Rust 输出列表与 TypeScript 进行对比。`//native/hermes/tests:supported_values_conformance_test` 会在 Hermes 内使用真实 TS 格式化器重复该对比，并检查类型转换、异常标识、函数描述符和新建结果数组。Linux BuildBuddy 负责构建/测试 SDK 并交叉编译独立使用方；macOS 仅运行下载得到的可执行文件与字节码。
+
+## 键的类型转换
+
+`Intl.supportedValuesOf` 在校验类别之前会先将其键转换为字符串。接受字符串包装对象；Symbol 会抛出 `TypeError`。
+
+`Intl.supportedValuesOf` 可调用，但不能作为构造函数使用。
+
+配合 FormatJS DateTimeFormat 使用时，日历结果会反映跨所有区域设置已加载的日历数据，并使用规范标识符。
+
+`unit` 类别会返回所有规范允许的单位，而不依赖格式化器的支持情况。[ECMA-402 §6.6.3](https://tc39.es/ecma402/#sec-availablecanonicalunits)
+
+`numberingSystem` 类别包含 Table 30 中的每一种计数系统。其他系统需要 NumberFormat、DateTimeFormat 和 RelativeTimeFormat 的支持。Polyfill 会检查英语以及 CLDR 中与该系统关联的区域设置。[ECMA-402 §6.7.1](https://tc39.es/ecma402/#sec-availablecanonicalnumberingsystems)
+
+货币代码会根据 NumberFormat 以及（若已安装）DisplayNames 进行检查。当 CLDR 缺少英文名称时，Polyfill 会探测其他 CLDR 区域设置。FormatJS 还会为 `XAD` 提供已注册的英文名称。[ECMA-402 §6.4](https://tc39.es/ecma402/#sec-availablecanonicalcurrencies) [ISO 4217 amendment 179](https://www.six-group.com/dam/download/financial-information/data-center/iso-currrency/amendments/dl-currency-iso-amendment-179.pdf)
+
+FormatJS DateTimeFormat 会直接提供其已加载的日历列表。对于其他格式化器，日历探测会尝试英语以及 CLDR 中与各日历关联的区域设置。[ECMA-402 §6.9.1](https://tc39.es/ecma402/#sec-availablecalendars)
+
+除洲际转换时区外，时区候选项还包括固定版本 IANA 的 `etcetera` Zone 记录和 `UTC`。运行时过滤会保留主标识符并省略诸如 `Etc/UTC` 的别名。
+
+排序规则枚举会针对每种类型探测来自 CLDR 的候选区域设置，包括特定于区域设置的排序规则（如德语的 `phonebk` 和西班牙语的 `trad`），仅返回已安装 Collator 接受的排序规则。
+
+## 实测性能
+
+### TypeScript 与原生 JavaScript
+
+于 2026-10-31 在 Apple M4 Max、macOS arm64、Node 24.14.0 / ICU 78.2 上测得；源码版本 `56d15e997`。取七轮预热后的中位数。
+
+| 操作     | TS ops/s | TS 完整辅助函数 ops/s | 原生 JS ops/s |
+| -------- | -------: | --------------------: | ------------: |
+| calendar |   29,875 |                45,964 |      319,540† |
+| timeZone |    1,193 |                 1,702 |        16,757 |
+| unit     |   10,122 |                39,207 |       519,946 |
+
+TS 使用宿主 Intl 辅助函数；TS 完整辅助函数安装了全部 FormatJS Intl API。统计不包含模块加载和数据注册。构造行包含 `resolvedOptions()`。以上为桌面端微基准测试，原生区域设置数据可能存在差异。† 表示波动较大的行（轮次最大值/最小值 > 1.5）。请参阅[工作负载、命令和原始结果](https://github.com/formatjs/formatjs/tree/main/benchmarks/polyfills)。
+
+### Rust 核心
+
+| Rust 核心操作 |   µs/call | Rust 核心 ops/s |
+| ------------- | --------: | --------------: |
+| calendar      |   878.891 |           1,138 |
+| timeZone      | 20653.490 |              48 |
+| unit          |    60.491 |          16,531 |
+
+在同一台机器和源码版本下使用优化后的 Rust 构建，取七轮预热后的中位数。Rust 核心计时不包含 Hermes/JSI 及 JS 边界开销，输入为预先准备好的 Rust 字符串/UTF-16。由于数据和 API 边界存在差异，不能直接以此断言相对于 TS/原生 JS 的加速倍数。† 表示轮次最大值/最小值 > 1.5。[工作负载详情和原始结果](https://github.com/formatjs/formatjs/tree/main/benchmarks/polyfills#rust-core-suite)。

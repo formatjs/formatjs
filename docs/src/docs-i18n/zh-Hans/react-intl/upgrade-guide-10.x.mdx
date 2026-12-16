@@ -1,0 +1,69 @@
+## 破坏性 API 变更
+
+### 移除 `injectIntl` HOC
+
+`injectIntl` 高阶组件已被移除。请改用 `useIntl()` hook。
+
+变更前：
+
+```tsx
+import {injectIntl, WrappedComponentProps} from 'react-intl'
+
+class MyComponent extends React.Component<WrappedComponentProps> {
+  render() {
+    const {intl} = this.props
+    return <div>{intl.formatMessage({defaultMessage: 'Hello'})}</div>
+  }
+}
+
+export default injectIntl(MyComponent)
+```
+
+变更后：
+
+```tsx
+import {useIntl} from 'react-intl'
+
+function MyComponent() {
+  const intl = useIntl()
+  return <div>{intl.formatMessage({defaultMessage: 'Hello'})}</div>
+}
+
+export default MyComponent
+```
+
+`WithIntlProps` 和 `WrappedComponentProps` 类型也已被移除。
+
+### 移除 `hoist-non-react-statics`
+
+`hoist-non-react-statics` 包不再是依赖项，因为它只被 `injectIntl` 使用。
+
+### 移除 `window.__REACT_INTL_CONTEXT__` 和 `window.__REACT_INTL_BYPASS_GLOBAL_CONTEXT__`
+
+针对存在多份 `react-intl` 副本的全局 window 上下文变通方案已被移除。如果你的项目中存在多份 `react-intl` 副本，请确保在打包工具中对其进行去重。
+
+### `IntlProvider` 现在是函数组件
+
+`IntlProvider` 已从 `PureComponent` 类组件改为函数组件。对大多数用户来说，这一变更应该是无感的；但如果你依赖了类组件的 API（例如通过 `ref` 访问实例），则需要更新代码。
+
+## 新功能
+
+### `"use client"` 指令
+
+`react-intl` 主入口现在包含 `"use client"` 指令，因此可以与 Next.js App Router 等框架中的 React Server Components 兼容。
+
+### `react-intl/server` 导出
+
+新增了 `react-intl/server` 入口，可在 React Server Components 中使用：
+
+```tsx
+import {createIntl, createIntlCache, defineMessage} from 'react-intl/server'
+
+const cache = createIntlCache()
+const intl = createIntl({locale: 'en', messages: {}}, cache)
+
+const message = defineMessage({defaultMessage: 'Hello'})
+const formatted = intl.formatMessage(message)
+```
+
+该导出不包含 `"use client"` 指令，因此可以安全地在服务端组件中导入。

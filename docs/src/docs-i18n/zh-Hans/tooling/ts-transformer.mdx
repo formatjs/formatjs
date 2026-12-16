@@ -1,0 +1,324 @@
+[![npm version](https://badgen.net/npm/v/@formatjs/ts-transformer)](https://badgen.net/npm/v/@formatjs/ts-transformer)
+
+处理使用 react-intl 的模块中待翻译的字符串消息，具体包括：
+
+- 解析并验证消息符合 ICU 规范，不存在任何语法问题。
+- 从消息描述符中移除 `description` 以节省字节，因为它在运行时不会被使用。
+- 可选择从消息描述符中移除 `defaultMessage` 以节省字节，因为它在运行时不会被使用。
+- 根据指定的模式自动注入消息 ID。
+
+## 安装
+
+<Tabs
+groupId="npm"
+defaultValue="npm"
+values={[
+{label: 'npm', value: 'npm'},
+{label: 'yarn', value: 'yarn'},
+{label: 'pnpm', value: 'pnpm'},
+]}>
+<TabItem value="npm">
+
+```sh
+npm i @formatjs/ts-transformer
+```
+
+</TabItem>
+<TabItem value="yarn">
+
+```sh
+yarn add @formatjs/ts-transformer
+```
+
+</TabItem>
+<TabItem value="pnpm">
+
+```sh
+pnpm add @formatjs/ts-transformer
+```
+
+</TabItem>
+</Tabs>
+
+## 用法
+
+应用默认语言的默认消息描述符将从以下调用中处理：`defineMessages()`、`defineMessage()`、`intl.formatMessage` 和 `<FormattedMessage>`；它们都是 React Intl 包的具名导出。
+
+### 通过 `ts-loader`
+
+```tsx
+module.exports = {
+  ...otherConfigs,
+  module: {
+    rules: [
+      {
+        test: /\.tsx?$/,
+        use: [
+          {
+            loader: 'ts-loader',
+            options: {
+              getCustomTransformers() {
+                return {
+                  before: [
+                    transform({
+                      overrideIdFn: '[sha512:contenthash:base64:6]',
+                    }),
+                  ],
+                }
+              },
+            },
+          },
+        ],
+      },
+    ],
+  },
+}
+```
+
+### 通过 `jest.config.js` 中的 `ts-jest`
+
+<Admonition type="caution">这需要 `ts-jest@26.4.0` 或更高版本</Admonition>
+
+```js
+// jest.config.js
+module.exports = {
+  // [...]
+  transform: {
+    '^.+\\.(ts|tsx)?$': [
+      'ts-jest',
+      {
+        astTransformers: {
+          before: [
+            {
+              path: '@formatjs/ts-transformer/ts-jest-integration.js',
+              options: {
+                // options
+                overrideIdFn: '[sha512:contenthash:base64:6]',
+                ast: true,
+              },
+            },
+          ],
+        },
+      },
+    ],
+  },
+}
+```
+
+### 通过 `ts-patch`
+
+```json
+{
+  "compilerOptions": {
+    "plugins": [
+      {
+        "transform": "@formatjs/ts-transformer",
+        "import": "transform",
+        "type": "config",
+        "overrideIdFn": "[sha512:contenthash:base64:6]",
+        "ast": true
+      }
+    ]
+  }
+}
+```
+
+### 通过 `rollup-plugin-typescript2`
+
+```ts
+// rollup.config.js
+
+export default {
+  input: './main.ts',
+
+  plugins: [
+    typescript({
+      transformers: () => ({
+        before: [
+          transform({
+            overrideIdFn: '[sha512:contenthash:base64:6]',
+            ast: true,
+          }),
+        ],
+      }),
+    }),
+  ],
+}
+```
+
+## 选项
+
+### **`overrideIdFn`**
+
+一个签名为 `(id: string, defaultMessage: string, description: string|object) => string` 的函数，可用于同时覆盖提取出的 JavaScript 和消息中的 ID。
+
+此外，`overrideIdFn` 也可以是一个模板字符串，仅在消息 ID 为空时使用。
+
+### **`removeDefaultMessage`**
+
+提取完成后，从生成的 js 中移除 `defaultMessage` 字段。
+
+### **`extractSourceLocation`**
+
+是否提取消息在源文件中的位置元数据。如果为 `true`，则每个提取出的消息描述符都会包含 `file`、`start` 和 `end` 字段。默认为 `false`。
+
+### **`additionalComponentNames`**
+
+要从中提取消息的其他组件名称，例如：`['FormattedFooBarMessage']`。
+
+此选项适用于创建内置 react-intl 功能的包装组件。例如，如果你有一个在内部使用 `formatMessage` 的自定义按钮组件：
+
+```tsx
+// Your wrapper component - must accept same props as FormattedMessage
+function CustomButton({id, defaultMessage, description, values, onClick}) {
+  const intl = useIntl()
+  return (
+    <button onClick={onClick}>
+      {intl.formatMessage({id, defaultMessage, description}, values)}
+    </button>
+  )
+}
+
+// Usage - this will be extracted when CustomButton is in additionalComponentNames
+;<CustomButton
+  defaultMessage="Click me"
+  description="Button text"
+  onClick={handleClick}
+/>
+```
+
+**使用 ts-loader 的配置：**
+
+```tsx
+module.exports = {
+  module: {
+    rules: [
+      {
+        test: /\.tsx?$/,
+        use: [
+          {
+            loader: 'ts-loader',
+            options: {
+              getCustomTransformers() {
+                return {
+                  before: [
+                    transform({
+                      overrideIdFn: '[sha512:contenthash:base64:6]',
+                      additionalComponentNames: ['CustomButton'],
+                    }),
+                  ],
+                }
+              },
+            },
+          },
+        ],
+      },
+    ],
+  },
+}
+```
+
+**注意**：默认情况下，我们会检查 `FormattedMessage` 是否从 `moduleSourceName` 导入，以确保变量别名能够正常工作。此选项不会执行该检查，因此安全性较低——任何具有指定名称的组件都会被处理，无论它是从哪里导入的。
+
+关于创建支持自动生成 ID 的包装组件的完整指南，请参阅[包装组件指南](/docs/guides/wrapper-components)。
+
+### **`additionalFunctionNames`**
+
+要从中提取消息的其他函数名称，例如：`['$formatMessage']`。
+
+当你想围绕 `formatMessage` 创建自定义函数包装，或使用更简短的别名时，此选项会很有用。例如：
+
+```tsx
+// Custom translation hook - wrapper must match formatMessage signature
+function useTranslation() {
+  const intl = useIntl()
+  const t = (descriptor, values) => intl.formatMessage(descriptor, values)
+  return {t}
+}
+
+// Usage - this will be extracted when 't' is in additionalFunctionNames
+function MyComponent() {
+  const {t} = useTranslation()
+  return (
+    <div>{t({defaultMessage: 'Hello world', description: 'Greeting'})}</div>
+  )
+}
+```
+
+**使用 ts-loader 的配置：**
+
+```tsx
+module.exports = {
+  module: {
+    rules: [
+      {
+        test: /\.tsx?$/,
+        use: [
+          {
+            loader: 'ts-loader',
+            options: {
+              getCustomTransformers() {
+                return {
+                  before: [
+                    transform({
+                      overrideIdFn: '[sha512:contenthash:base64:6]',
+                      additionalFunctionNames: ['t', '$formatMessage'],
+                    }),
+                  ],
+                }
+              },
+            },
+          },
+        ],
+      },
+    ],
+  },
+}
+```
+
+关于创建支持自动生成 ID 的函数包装的完整指南，请参阅[包装组件指南](/docs/guides/wrapper-components)。
+
+### **`pragma`**
+
+解析指定的额外自定义 pragma。这样你就可以为某些文件标记 `project` 等元数据。例如，对于以下文件：
+
+```tsx
+// @intl-meta project:my-custom-project
+<FormattedMessage defaultMessage="foo" id="bar" />
+```
+
+在使用选项 `{pragma: "@intl-meta"}` 时，我们会将 `// @intl-meta project:my-custom-project` 解析为结果文件中的 `{project: 'my-custom-project'}`。
+
+### **`ast`**
+
+将 `defaultMessage` 预先解析为 AST，以提升运行时性能。当 `removeDefaultMessage` 为 `true` 时，此标志不起任何作用。
+
+### **`onMsgExtracted(filePath: string, msgs: MessageDescriptor[])`**
+
+每当遇到一条消息时触发的回调。
+
+### **`onMetaExtracted(filePath: string, meta: Record<string, string>)`**
+
+每当遇到 `pragme` 元数据时触发的回调。
+
+### **`preserveWhitespace`**
+
+是否保留空白和换行符。
+
+### **`flatten`**
+
+是否尽可能提升选择器并展平句子。例如：
+
+```
+I have {count, plural, one{a dog} other{many dogs}}
+```
+
+会变成
+
+```
+{count, plural, one{I have a dog} other{I have many dogs}}
+```
+
+这样做的目的是尽可能提供完整的句子，因为零碎的句子对译者并不友好。使用 `overrideIdFn` 时，此转换会在生成 ID 之前执行，从而确保 ID 基于展平后的消息格式。
+
+集成示例请参阅 [`compile.ts`](https://github.com/formatjs/formatjs/blob/main/packages/ts-transformer/examples/compile.ts)。

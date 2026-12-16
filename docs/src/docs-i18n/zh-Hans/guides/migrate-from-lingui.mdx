@@ -1,0 +1,241 @@
+本指南帮助你从 [Lingui](https://lingui.dev/) 迁移到 FormatJS / `react-intl`。两者都使用 ICU MessageFormat 作为消息语法，因此与其他 i18n 库相比，迁移过程相对直接。
+
+## 概念映射
+
+| Lingui                    | FormatJS                           | 说明                   |
+| ------------------------- | ---------------------------------- | ---------------------- |
+| `<I18nProvider>`          | `<IntlProvider>`                   | React context provider |
+| `<Trans>` 宏              | `<FormattedMessage>`               | 声明式组件             |
+| `t` 宏                    | `intl.formatMessage()`             | 命令式 API             |
+| `useLingui()`             | `useIntl()`                        | React Hook             |
+| `@lingui/cli extract`     | `@formatjs/cli extract`            | 消息提取               |
+| `@lingui/cli compile`     | `@formatjs/cli compile`            | 消息编译               |
+| `lingui.config.ts`        | 打包工具插件配置                   | SWC、Babel、Vite       |
+| `.po` / `.json` 消息目录  | `.json` 消息文件                   | FormatJS 使用扁平 JSON |
+| `@lingui/macro`（编译时） | `babel-plugin-formatjs` / SWC 插件 | 构建时转换             |
+| `plural()` 宏             | ICU `{count, plural, ...}` 语法    | 相同的 ICU 标准        |
+| `select()` 宏             | ICU `{val, select, ...}` 语法      | 相同的 ICU 标准        |
+
+## 语法对比
+
+由于两个库都使用 ICU MessageFormat，运行时消息语法几乎完全一致。主要区别在于你在源代码中编写消息的方式。
+
+### 简单消息
+
+```tsx
+// Lingui — uses macros that are compiled away
+import {Trans, t} from '@lingui/macro'
+;<Trans>Hello, world!</Trans>
+const msg = t`Hello, world!`
+
+// FormatJS — uses components and imperative API
+import {FormattedMessage, useIntl} from 'react-intl'
+;<FormattedMessage defaultMessage="Hello, world!" />
+const intl = useIntl()
+const msg = intl.formatMessage({defaultMessage: 'Hello, world!'})
+```
+
+### 插值
+
+```tsx
+// Lingui
+<Trans>Hello, {name}!</Trans>
+
+// FormatJS
+<FormattedMessage defaultMessage="Hello, {name}!" values={{name}} />
+```
+
+### 复数
+
+```tsx
+// Lingui — plural() macro
+import {plural} from '@lingui/macro'
+const msg = plural(count, {
+  one: '# item',
+  other: '# items',
+})
+
+// FormatJS — ICU syntax in message string
+const msg = intl.formatMessage(
+  {defaultMessage: '{count, plural, one {# item} other {# items}}'},
+  {count}
+)
+```
+
+### 富文本
+
+```tsx
+// Lingui
+<Trans>
+  Read the <a href="/docs">documentation</a>
+</Trans>
+
+// FormatJS
+<FormattedMessage
+  defaultMessage="Read the <link>documentation</link>"
+  values={{
+    link: chunks => <a href="/docs">{chunks}</a>,
+  }}
+/>
+```
+
+Lingui 宏允许直接在 `<Trans>` 中编写 JSX 元素。FormatJS 则在消息字符串中使用类 XML 标签，并通过 `values` 中的渲染函数进行处理。
+
+## CLI 对比
+
+### 提取
+
+```sh
+# Lingui
+lingui extract
+
+# FormatJS
+formatjs extract 'src/**/*.{ts,tsx}' --out-file messages/en.json --id-interpolation-pattern '[sha512:contenthash:base64:6]'
+```
+
+### 编译
+
+```sh
+# Lingui — compiles .po to optimized JS catalogs
+lingui compile
+
+# FormatJS — compiles JSON to AST-optimized JSON
+formatjs compile messages/en.json --ast --out-file compiled/en.json
+```
+
+FormatJS 全程使用 JSON。Lingui 支持 PO（gettext）、PO + JSON 以及其自身的 JSON 格式。
+
+## 分步迁移
+
+### 1. 安装 FormatJS
+
+<Tabs
+groupId="npm"
+defaultValue="npm"
+values={[
+{label: 'npm', value: 'npm'},
+{label: 'yarn', value: 'yarn'},
+{label: 'pnpm', value: 'pnpm'},
+]}>
+<TabItem value="npm">
+
+```sh
+npm i react-intl
+npm i -D @formatjs/cli
+```
+
+</TabItem>
+<TabItem value="yarn">
+
+```sh
+yarn add react-intl
+yarn add -D @formatjs/cli
+```
+
+</TabItem>
+<TabItem value="pnpm">
+
+```sh
+pnpm add react-intl
+pnpm add -D @formatjs/cli
+```
+
+</TabItem>
+</Tabs>
+
+### 2. 转换消息目录
+
+如果你使用的是 PO 文件，请将其转换为 FormatJS JSON：
+
+```sh
+# Export from Lingui to JSON first (if using PO)
+lingui extract --format json
+
+# Then reshape the JSON to FormatJS flat format:
+# Lingui: { "messageId": { "message": "Hello", "origin": [...] } }
+# FormatJS: { "messageId": "Hello" }
+```
+
+如果你已经在使用 Lingui 的 JSON 格式，转换过程非常直接：只需从每个条目中提取 `message` 字段即可。
+
+### 3. 替换 Provider
+
+```diff
+- import {I18nProvider} from '@lingui/react'
+- import {i18n} from '@lingui/core'
++ import {IntlProvider} from 'react-intl'
++ import messages from './messages/en.json'
+
+  function App() {
+    return (
+-     <I18nProvider i18n={i18n}>
++     <IntlProvider locale="en" messages={messages}>
+        <MyApp />
+-     </I18nProvider>
++     </IntlProvider>
+    )
+  }
+```
+
+### 4. 将宏替换为组件和 Hooks
+
+```diff
+- import {Trans, t} from '@lingui/macro'
+- import {useLingui} from '@lingui/react'
++ import {FormattedMessage, useIntl} from 'react-intl'
+
+  function MyComponent() {
+-   const {i18n} = useLingui()
++   const intl = useIntl()
+
+    return (
+      <div>
+-       <Trans>Welcome back</Trans>
++       <FormattedMessage defaultMessage="Welcome back" />
+-       <p>{t`You have ${count} notifications`}</p>
++       <p>
++         {intl.formatMessage(
++           {defaultMessage: 'You have {count} notifications'},
++           {count}
++         )}
++       </p>
+      </div>
+    )
+  }
+```
+
+### 5. 配置打包工具插件
+
+将 Lingui 的 Babel/SWC 插件替换为对应的 FormatJS 插件：
+
+- **Babel**：[babel-plugin-formatjs](/docs/tooling/babel-plugin)
+- **SWC (Next.js)**：[@swc/plugin-formatjs](/docs/tooling/swc-plugin)
+- **Vite**：[@formatjs/unplugin](/docs/tooling/unplugin)
+
+这些插件负责自动生成 ID 和 AST 预编译（配合 `ast: true`）。
+
+### 6. 更新提取脚本
+
+```diff
+  // package.json scripts
+  {
+-   "extract": "lingui extract",
+-   "compile": "lingui compile"
++   "extract": "formatjs extract 'src/**/*.{ts,tsx}' --out-file messages/en.json --id-interpolation-pattern '[sha512:contenthash:base64:6]'",
++   "compile": "formatjs compile messages/en.json --ast --out-file compiled/en.json"
+  }
+```
+
+### 7. 渐进式迁移
+
+在迁移期间，两个库可以共存：
+
+1. 在组件树中同时保留 `@lingui/react` 和 `react-intl` 的 Provider。
+2. 逐个迁移组件：将 `<Trans>` 替换为 `<FormattedMessage>`，将 `t` 宏调用替换为 `intl.formatMessage()`。
+3. 所有组件迁移完成后，移除 `@lingui/core`、`@lingui/react`、`@lingui/macro` 和 `lingui.config.ts`。
+
+<Admonition type="info" title="共享的 ICU 语法">
+  由于 Lingui 和 FormatJS 都使用 ICU
+  MessageFormat，你已翻译的消息字符串（即实际译文）通常不需要修改语法，只需转换外层文件格式（PO
+  与 JSON）和键结构即可。
+</Admonition>

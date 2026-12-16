@@ -1,0 +1,254 @@
+## 使用 React 0.14 或 15
+
+React Intl v2 对 `react@^0.14.0 || ^15.0.0-0` 有对等依赖，现在会利用 React 0.14 中的功能和变更，同时也兼容 React 15。
+
+## 更新添加区域设置数据的方式
+
+React Intl v2 中的区域设置数据模块经过了重构，改为 _提供_ 数据，而不再修改 React Intl 内部的区域设置数据注册表。`react-intl/locale-data/*` 文件也与 `ReactIntl` 全局变量解耦，转而提供 UMD 模块，并使用新的 `ReactIntlLocaleData` 全局变量。这些变更意味着应用需要更新在浏览器中注册所需区域设置数据的方式。
+
+### 在浏览器中添加对 `addLocaleData()` 的调用
+
+现在新增了一个 [`addLocaleData()`](/docs/react-intl/api#addlocaledata) 函数，需要使用已加载的区域设置数据来调用它。你可以在客户端 JavaScript 主入口中这样做：
+
+这里假设会根据请求添加对应区域设置数据的 `<script>`；例如，对于说法语的用户：
+
+```html
+<script src="react-intl/locale-data/fr.js"></script>
+```
+
+**使用 `<script src="react-intl/dist/react-intl.js>`**
+
+```tsx
+if ('ReactIntl' in window && 'ReactIntlLocaleData' in window) {
+  Object.keys(ReactIntlLocaleData).forEach(lang => {
+    ReactIntl.addLocaleData(ReactIntlLocaleData[lang])
+  })
+}
+```
+
+**使用 Browserify/Webpack 加载 React Intl**
+
+```tsx
+if ('ReactIntlLocaleData' in window) {
+  Object.keys(ReactIntlLocaleData).forEach(lang => {
+    addLocaleData(ReactIntlLocaleData[lang])
+  })
+}
+```
+
+<Admonition type="info">
+库与区域设置数据的这种解耦，使得这些文件可以通过 `<script async>` 加载。使用异步脚本时，你的客户端启动代码（包括上面的代码）需要等待 `load` 事件。
+</Admonition>
+
+## 移除 Intl Mixin
+
+**React Intl v2 已移除 `IntlMixin`**。该 mixin 负责两件事：自动在应用的层级结构中传播 `locales`、`formats` 和 `messages`，以及通过 `format*()` 函数提供命令式 API。现在这两项工作分别由 [`<IntlProvider>`](/docs/react-intl/components#intlprovider) 和 [`injectIntl()`](/docs/react-intl/api#injection-api) 负责：
+
+### 改用 `IntlProvider`
+
+在 React Intl v1 中，你会将 `IntlMixin` 添加到根组件（例如 `<App>`）上。请移除 `IntlMixin`，改为使用 [`<IntlProvider>`](/docs/react-intl/components#intlprovider) 包裹根组件：
+
+```tsx
+ReactDOM.render(
+  <IntlProvider locale="en">
+    <App />
+  </IntlProvider>,
+  document.getElementById('container')
+)
+```
+
+<Admonition type="info">
+  `locale` 属性是 **单数** 形式，为必填项，并且只接受字符串值。 这是对
+  `IntlMixin` 所用的复数形式 `locales` 属性的简化。
+</Admonition>
+
+### 改用 `injectIntl()`
+
+`IntlMixin` 还为自定义组件提供了使用 `format*()` 方法的命令式 API；例如使用 `formatDate()` 获取格式化后的字符串，用于 `title` 和 `aria` 属性等位置。请移除 `IntlMixin`，改为使用 [`injectIntl()`](/docs/react-intl/api#injectintl) 高阶组件（HOC）工厂函数，通过 `props` 注入命令式 API。
+
+下面是一个自定义 `<RelativeTime>` 无状态组件的示例，它使用了 `injectIntl()` 和命令式的 [`formatDate()`](/docs/react-intl/api#formatdate) API：
+
+```tsx
+const to2Digits = num => `${num < 10 ? `0${num}` : num}`
+
+const RelativeTime = ({date, intl}) => {
+  date = new Date(date)
+
+  let year = date.getFullYear()
+  let month = date.getMonth() + 1
+  let day = date.getDate()
+
+  let formattedDate = intl.formatDate(date, {
+    year: 'long',
+    month: 'numeric',
+    day: 'numeric',
+  })
+
+  return (
+    <time
+      dateTime={`${year}-${to2Digits(month)}-${to2Digits(day)}`}
+      title={formattedDate}
+    >
+      <FormattedRelative value={date} />
+    </time>
+  )
+}
+
+export default injectIntl(RelativeTime)
+```
+
+`injectIntl()` 类似于 Flux 框架中用于将组件连接到 store 的 `connect()` HOC 工厂函数。
+
+## 更改消息的格式化方式
+
+**React Intl v2 中字符串消息的格式化方式发生了重大变化**！这是从 v1 升级到 v2 时影响最大的一组变更，但它带来了许多出色的新功能。
+
+React Intl v2 引入了新的[**消息描述符**](/docs/react-intl/api#消息描述符)概念，可用于定义应用的默认字符串消息。消息描述符是一个具有以下属性的对象，其中 `id` 是唯一必需的属性：
+
+- **`id`**：消息的唯一且稳定的标识符
+- **`description`**：为译者提供的上下文，说明该消息在 UI 中的用法
+- **`defaultMessage`**：默认消息（通常为英语）
+
+<Admonition type="info">
+  本升级指南将重点介绍仅包含 `id` 属性的 消息描述符的用法。
+</Admonition>
+
+### 展平 `messages` 对象
+
+React Intl v2 不再支持嵌套的 `messages` 对象，传给 [`<IntlProvider>`](/docs/react-intl/components#intlprovider) 的翻译字符串消息集合必须是扁平的。这是一项有意为之的设计决策，在简化使用的同时提高了灵活性。React Intl v2 不会对带点号的字符串（例如 `"namespaced.string_id"`）赋予任何特殊语义。
+
+使用嵌套 `messages` 对象结构的应用，可以使用以下函数按照 React Intl v1 的语义展平对象：
+
+```tsx
+function flattenMessages(nestedMessages, prefix = '') {
+  return Object.keys(nestedMessages).reduce((messages, key) => {
+    let value = nestedMessages[key]
+    let prefixedKey = prefix ? `${prefix}.${key}` : key
+
+    if (typeof value === 'string') {
+      messages[prefixedKey] = value
+    } else {
+      Object.assign(messages, flattenMessages(value, prefixedKey))
+    }
+
+    return messages
+  }, {})
+}
+
+let messages = flattenMessages(nestedMessages)
+```
+
+<Admonition type="info">
+  消息 id 仍然可以包含 `"."`，因此 id 本身保持不变， 需要更改的只是 `messages`
+  对象的结构。
+</Admonition>
+
+### 用消息描述符替换 `getIntlMessage()` 调用
+
+React Intl v2 移除了 `IntlMixin` 提供的 `getIntlMessage()` 方法。它只是一个辅助函数，用于解释带有 `"."` 的消息 id 字符串，在嵌套的 `messages` 对象中查找对应的翻译消息。随着 `IntlMixin` 被移除以及 `messages` 对象改为扁平结构，该方法也被移除了。
+
+所有对 `getIntlMessage()` 的调用都需要替换为消息描述符。
+
+**将：**
+
+```tsx
+this.getIntlMessage('some.message.id')
+```
+
+**替换为：**
+
+```tsx
+{
+  id: 'some.message.id'
+}
+```
+
+### 更新 `formatMessage()` 调用
+
+调用 `formatMessage()` 时的一种典型模式是在其中嵌套调用 `getIntlMessage()`。这类调用很容易更新：
+
+**1.0：**
+
+```tsx
+let message = this.formatMessage(this.getIntlMessage('some.message.id'), values)
+```
+
+**2.0：**
+
+```tsx
+let message = this.props.intl.formatMessage({id: 'some.message.id'}, values)
+```
+
+<Admonition type="info">
+  在 React Intl v2 中，[`formatMessage()`](/docs/react-intl/api#formatmessage)
+  函数通过 [`injectIntl()`](/docs/react-intl/api#injectintl) 注入。
+</Admonition>
+
+### 更新 `FormattedMessage` 和 `FormattedHTMLMessage` 实例
+
+在 React Intl v2 中，这两个组件的属性已完全改变。[`<FormattedMessage>`](/docs/react-intl/components#formattedmessage) 和 [`<FormattedHTMLMessage>`](/docs/react-intl/components#formattedhtmlmessage) 不再接受 `message` 属性并将其他所有属性视为填充消息占位符的值，而是改为接受与消息描述符相同的属性，外加一个新的 `values` 属性。
+
+新的 `values` 属性会将消息的所有占位符值组合到一个对象中。
+
+以下示例展示了如何更新 `<FormattedMessage>` 实例以使用新属性，并移除对 `getIntlMessage()` 的调用：
+
+**1.0：**
+
+```tsx
+<FormattedMessage message={this.getIntlMessage('greeting')} name="Eric" />
+```
+
+**2.0：**
+
+```tsx
+<FormattedMessage id="greeting" values={{name: 'Eric'}} />
+```
+
+## 更新相对时间的格式化方式
+
+在 React Intl v2 中，格式化相对时间时指定“当前”参考时间的方式有一些小的变化。除了测试代码之外，很少会指定这个值，因此你的应用中可能并不存在这种用法。
+
+### 将 `FormattedRelative` 的 `now` 属性重命名为 `initialNow`
+
+React Intl v2 为 [`<FormattedRelative>`](/docs/react-intl/components#formattedrelative) 实例添加了一项新功能：它们现在会定时“刷新”并保持最新。由于时间在不断前进，名为 `now` 的属性容易引起混淆，因此已将其重命名为 `initialNow`。所有使用 `now` 的 `<FormattedRelative>` 实例都应将属性名更新为 `initialNow`：
+
+**1.0：**
+
+```tsx
+<FormattedRelative value={date} now={otherDate} />
+```
+
+**2.0：**
+
+```tsx
+<FormattedRelative value={date} initialNow={otherDate} />
+```
+
+<Admonition type="info">
+[`<IntlProvider>`](/docs/react-intl/components#intlprovider) 组件也有一个 `initialNow` 属性，为其赋值可以为 _所有_ [`<FormattedRelative>`](/docs/react-intl/components#formattedrelative) 实例固定“当前”参考时间。这对于通用/同构应用很有用，可以确保服务端与客户端首次渲染之间的 React 校验和一致。
+</Admonition>
+
+### 合并 `formatRelative()` 的第二个和第三个参数
+
+`formatRelative()` 函数的签名已与其他 `format*()` 函数保持一致，在 React Intl v2 中它只接受两个参数：`value` 和 `options`。如需指定“当前”参考时间，请将其添加到 `options` 参数中，并移除第三个参数 `formatOptions`：
+
+**1.0：**
+
+```tsx
+let relative = this.formatRelative(date, {units: 'hour'}, {now: otherDate})
+```
+
+**2.0：**
+
+```tsx
+let relative = this.props.intl.formatRelative(date, {
+  units: 'hour',
+  now: otherDate,
+})
+```
+
+<Admonition type="info">
+  在 React Intl v2 中，
+  [`formatRelative()`](/docs/react-intl/api#formatrelative) 函数通过
+  [`injectIntl()`](/docs/react-intl/api#injectintl) 注入。
+</Admonition>

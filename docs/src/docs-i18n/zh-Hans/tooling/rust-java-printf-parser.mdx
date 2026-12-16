@@ -1,0 +1,45 @@
+---
+title: Java Printf Parser (Rust)
+---
+
+`formatjs_java_printf_parser` 用于解析 [Java SE 17 Formatter](https://docs.oracle.com/en/java/javase/17/docs/api/java.base/java/util/Formatter.html) 语法，包括 Android 的 printf 风格占位符。它没有运行时依赖，需要 Rust 1.90 或更高版本。
+
+```toml
+[dependencies]
+formatjs_java_printf_parser = "0.1"
+```
+
+```rust
+use formatjs_java_printf_parser::{parse, Element};
+
+let elements = parse("Hello %2$s, %s %<s %%").unwrap();
+let indices: Vec<_> = elements.iter().filter_map(|element| match element {
+    Element::Specifier(specifier) => specifier.argument.map(|argument| argument.index),
+    Element::Literal(_) => None,
+}).collect();
+assert_eq!(indices, [2, 1, 1]);
+```
+
+`parse(&str)` 返回借用的 `Element::Literal` 和 `Element::Specifier` 节点。每个节点都带有指向原始输入的 UTF-8 字节偏移量。说明符会保留其原始文本、原始标志顺序、显式索引、解析后的从 1 开始的参数引用、宽度、精度、转换类型以及大写模式。`ParseError` 带有结构化的 `ErrorKind` 和字节范围。
+
+显式索引（`%2$s`）不会推进普通计数器（`%s`）。相对索引（`%<s`）会复用上一个消耗参数的引用。百分号（`%%`）和换行符（`%n`）转换不消耗任何参数，也不会改变任一计数器。日期/时间转换会将后缀的大小写与 `t`/`T` 前缀分开保留。
+
+解析器会检查 Java 语法以及与参数无关的格式约束。运行时类型和值仍由调用方负责：例如，`%#s` 需要 Java 的 `Formattable`。解析过程不会比较源文本与译文的参数要求。
+
+对于 Android，请先解码资源 XML，并遵循 `formatted="false"`。由于每个格式化字符串的参数索引都会重新开始，请分别解析每个复数项或数组项。XML 标记、反斜杠转义和花括号都保留为字面文本。C printf 长度修饰符和 iOS `%@` 属于不同的方言。
+
+以 Java Formatter 为参照的对照测试覆盖了各种转换/标志组合以及参数选择。Java 仅是测试依赖，使用方无需 JVM。Release Please 和 crates 发布工作流负责注册此 crate。
+
+## 校验翻译目录
+
+npm 和 Rust CLI 都可以比较 Java printf 的参数要求：
+
+```sh
+formatjs verify "lang/*.json" --source-locale en \
+  --message-syntax java-printf --structural-equality
+```
+
+解析器本身独立于此策略。CLI 校验会比较解析后的
+参数索引和转换要求集合，允许引用被重新排序或重复使用，
+并报告语法错误以及缺失、多余或不兼容的参数。
+有关输入和兼容性规则，请参阅 [CLI 校验](/docs/tooling/cli#--message-syntax-syntax)。

@@ -1,0 +1,172 @@
+在大规模应用或 monorepo 中，并非所有组件/库都位于同一个仓库/项目里，它们的分发方式也可能各不相同。虽然解决这个问题的方法有很多，但本指南旨在提供一种我们观察到在大型工程组织中效果相当不错的做法。
+
+## 总体思路
+
+翻译字符串本质上是一种资源，就像 CSS、静态配置或图片一样。总体结构通常包含以下几层：
+
+- 带有翻译字符串的可复用组件/库，它们之间可以相互嵌套。
+- 使用这些组件/库的上层应用。
+
+![分发层级结构](/img/distribute-libs.svg)
+
+每个功能模块/库负责：
+
+- [声明自己的消息](/docs/getting-started/message-declaration)。
+- 接入[翻译流水线](/docs/getting-started/application-workflow)。
+- 通过[类似 package.json 的清单文件](https://docs.npmjs.com/files/package.json)、约定（始终输出到特定位置），或两者结合的方式，声明其已翻译并汇总的字符串。
+
+## 在 package.json 中声明
+
+这类似于使用 `style` 属性来声明 CSS。你可以这样声明：
+
+```json
+{
+  "name": "my-library",
+  "version": "1.0.0",
+  "lang": "my-strings",
+  "supportedLocales": ["en", "en-GB", "ja"]
+}
+```
+
+其中 `my-strings` 是存放 `supportedLocales` 中各区域设置翻译字符串的文件夹：
+
+```
+my-strings
+|- en.json
+|- en-GB.json
+|- ja.json
+```
+
+使用方应用可以遍历 `node_modules`，查找带有这些字段的 `package.json` 文件，将字符串汇总到一个（或多个）包中，并以任意方式提供这些 JSON。
+
+这种方式很灵活，只要在 `package.json` 中声明好，就可以将翻译输出到任意位置。但它也会在应用层面带来额外的处理开销，并且容易导致输出位置不一致。
+
+## 通过约定声明
+
+这与[在 package.json 中声明](#在-packagejson-中声明)类似，区别在于翻译始终输出到 `lang/{locale}.json`。上游应用可以执行
+
+```sh
+formatjs compile "node_modules/**/lang/en.json" --ast --out-file lang/en.json
+```
+
+来汇总其所有库中预先翻译好的字符串。
+
+```
+my-lib
+|- src
+|- lang
+    |- en.json
+    |- en-GB.json
+    |- ja.json
+|- node_modules
+    |- library1
+        |- lang
+            |- en.json
+            |- en-GB.json
+            |- ja.json
+    |- library2
+        |- lang
+            |- en.json
+            |- en-GB.json
+            |- ja.json
+```
+
+这种方式保证了一致性，并能最大限度地减少处理各种清单文件的开销，但灵活性较差。
+
+<Admonition type="info">
+  我们观察到，由于能够强制执行约定和结构，`convention` 方式在大型工程组织中
+  效果更好；而 `manifest` 方式则适用于 更开放的环境。
+</Admonition>
+
+## 向下传递 `intl` 对象
+
+i18n 应用的核心是 `intl` 对象，它包含预编译的消息、区域设置配置、格式配置和缓存。因此，它只应在应用的顶层初始化。
+
+组件库可以将 `intl: IntlShape` 声明为一个 prop，然后像下面这样直接向下传递：
+
+<Tabs
+groupId="engine"
+defaultValue="react"
+values={[
+{label: 'React', value: 'react'},
+{label: 'Vue3', value: 'vue'},
+]}>
+
+<TabItem value="react">
+
+```tsx
+interface Props {
+  intl: IntlShape
+}
+
+function MyFeature(props: Props) {
+  return (
+    <div>
+      <MyButton intl={props.intl} />
+      <MyForm intl={props.intl} />
+    </div>
+  )
+}
+```
+
+或者使用 `RawIntlProvider` 通过 `context` 向下传递：
+
+```tsx
+interface Props {
+  intl: IntlShape
+}
+
+function MyFeature(props: Props) {
+  return (
+    <RawIntlProvider value={props.intl}>
+      <MyButton />
+      <MyForm />
+    </RawIntlProvider>
+  )
+}
+```
+
+</TabItem>
+
+<TabItem value="vue">
+
+```ts
+const MyFeature = {
+  setup() {
+    const intl = useIntl()
+    return () =>
+      h(
+        'p',
+        {},
+        intl.formatMessage({
+          id: 'foo',
+          defaultMessage: 'Hello',
+        })
+      )
+  },
+}
+```
+
+或者通过 `provideIntl` 向下传递
+
+```ts
+const Ancestor = {
+  setup() {
+    provideIntl(
+      createIntl({
+        locale: 'en',
+        defaultLocale: 'en',
+        messages: {
+          foo: 'Composed',
+        },
+      })
+    )
+  },
+  render() {
+    return h(MyFeature)
+  },
+}
+```
+
+</TabItem>
+</Tabs>

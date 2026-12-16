@@ -1,0 +1,91 @@
+---
+title: ICU MessageFormat (Rust)
+---
+
+`formatjs_icu_messageformat` 是面向 ICU MessageFormat 的底层 Rust 运行时。每条消息只需解析一次，并在每次格式化调用时接收一个区域设置，因此一条编译后的消息即可服务多个区域设置的请求。
+
+## 安装
+
+```toml
+[dependencies]
+formatjs_icu_messageformat = "0.1"
+```
+
+## 格式化消息
+
+```rust
+use formatjs_icu_messageformat::{IcuMessageFormat, Value, Values};
+use std::collections::HashMap;
+
+fn main() -> Result<(), formatjs_icu_messageformat::Error> {
+    let message = IcuMessageFormat::try_new(
+        "Hello, {name}. You have {count, plural, one {# task} other {# tasks}}.",
+    )?;
+    let values: Values = HashMap::from([
+        ("name".to_owned(), Value::from("Ada")),
+        ("count".to_owned(), Value::from(2_i64)),
+    ]);
+
+    assert_eq!(
+        message.format_to_string("en-US", &values)?,
+        "Hello, Ada. You have 2 tasks."
+    );
+    Ok(())
+}
+```
+
+## 按请求提供区域设置
+
+区域设置不属于 `IcuMessageFormat::try_new` 的一部分。可以将编译后的消息保存在共享的应用状态中，然后在调用 `format`、`format_to_parts` 或 `format_to_string` 时传入请求的区域设置：
+
+```rust
+let english = message.format_to_string("en-US", &values)?;
+let french = message.format_to_string("fr-FR", &values)?;
+```
+
+`IcuMessageFormat` 实现了 `Send + Sync`，因此可以通过 `Arc` 在多请求服务器中共享。
+
+## 支持的消息特性
+
+- 参数、`select`、`plural`、`selectordinal`、复数偏移量以及 `#`
+- 通过 ICU4X 实现的区域设置感知的数字、日期、时间和复数规则
+- 命名数字、日期和时间格式
+- ICU 数字与日期/时间骨架
+- 通过 `Value::Tag` 实现的富文本标签
+- 通过 `IcuMessageFormat::from_ast` 支持预解析的 AST
+
+纯文本输出请使用 `format_to_string`。当格式化过程中需要保留富文本值时，请使用 `format` 或 `format_to_parts`。
+
+## 自定义格式化器
+
+`Options::formatters` 接受 `Formatters` trait 的实现。当需要应用专属的数字或日期/时间行为时可以使用它。ICU4X 目前在货币、单位和时区格式化方面尚未提供完整的 ECMA-402 对等能力。
+
+请参阅完整的 [`formatjs_icu_messageformat` API](https://docs.rs/formatjs_icu_messageformat)。
+
+仅包含星期的骨架（`EEE`、`EEEE`、`EEEEE`）会渲染独立的缩写、完整和窄幅星期名称，而不会附加日期字段。Python 绑定共享此行为。混合日期/时间骨架匹配仍仅限于现有的 ICU4X 字段集。
+
+## 外部 ICU 数据
+
+默认的 `compiled_data` 特性会保留现有构造函数。禁用该特性即可自行提供 ICU4X 数据：
+
+```toml
+[dependencies]
+formatjs_icu_messageformat = { version = "0.2", default-features = false }
+icu_provider_blob = { version = "2.1", features = ["alloc"] }
+```
+
+```rust
+use formatjs_icu_messageformat::{IcuMessageFormat, Options, ProviderFormatters};
+use icu_provider_blob::BlobDataProvider;
+use std::sync::Arc;
+
+let provider = BlobDataProvider::try_new_from_blob(bytes.into_boxed_slice())?;
+let options = Options::with_formatters(Arc::new(ProviderFormatters::new(provider)));
+let message = IcuMessageFormat::try_new_with_options("{count, number}", options)?;
+```
+
+对于预编译消息，请配合 `from_ast_with_options` 使用相同的选项。`Options::default_parser_options()` 返回这些选项所使用的解析器配置，适用于在不构建格式化器的情况下解析或预编译消息。使用 ICU4X `icu4x-datagen` 生成兼容的二进制块，并包含数字、基数/序数复数、日历、日期和时间所需的区域设置与标记。数据提供器必须支持所请求的区域设置或实现区域设置回退（例如通过 ICU4X 的 `LocaleFallbackProvider`）。缺失数据时会返回格式化器错误，而不会静默使用编译内置数据。反序列化支持必须与缓冲区格式匹配；`icu_provider_blob` 会启用 Postcard 支持。
+
+数据错误会标明格式化器和区域设置，并将 ICU4X 错误保留在 `source()` 中。请在启动时对每个要格式化的区域设置调用 `Formatters::check_locale`；它会构建每个格式化器并返回遇到的第一个此类错误。在 `LocaleFallbackProvider` 之后，提供器中缺失的区域设置会解析为根（`und`）数据并通过此检查；`formatjs_intl` 的 `IntlContext::check_catalog` 也会拒绝这种情况。
+
+禁用 `compiled_data` 后，`DefaultFormatters`、`Options::default()` 以及使用默认选项的构造函数将不可用。显式传参的选项 API 仍然可用。其他依赖项可能通过 Cargo 特性合并重新启用 ICU 编译数据；请检查最终应用的依赖图。

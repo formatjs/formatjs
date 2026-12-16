@@ -1,0 +1,118 @@
+经[官方 ECMAScript 一致性测试套件](https://github.com/tc39/test262)验证的 `Intl.getCanonicalLocales` Polyfill/Ponyfill。
+
+[![npm Version](https://img.shields.io/npm/v/@formatjs/intl-getcanonicallocales.svg?style=flat-square)](https://www.npmjs.org/package/@formatjs/intl-getcanonicallocales)
+![size](https://badgen.net/bundlephobia/minzip/@formatjs/intl-getcanonicallocales)
+
+## 安装
+
+<Tabs
+groupId="npm"
+defaultValue="npm"
+values={[
+{label: 'npm', value: 'npm'},
+{label: 'yarn', value: 'yarn'},
+{label: 'pnpm', value: 'pnpm'},
+]}>
+<TabItem value="npm">
+
+```sh
+npm i @formatjs/intl-getcanonicallocales
+```
+
+</TabItem>
+<TabItem value="yarn">
+
+```sh
+yarn add @formatjs/intl-getcanonicallocales
+```
+
+</TabItem>
+<TabItem value="pnpm">
+
+```sh
+pnpm add @formatjs/intl-getcanonicallocales
+```
+
+</TabItem>
+</Tabs>
+
+## 用法
+
+类数组区域设置列表只会读取并强制转换一次 `length`。非 Locale 对象条目会使用字符串转换提示，包括类似 `document.all` 的宿主对象。BigInt 或 Symbol 类型的长度会抛出 `TypeError`；NaN 和负数长度会返回空列表。
+
+### 通过 polyfill-fastly.io
+
+你可以使用 [polyfill-fastly.io URL Builder](https://polyfill-fastly.io/) 为 `Intl.GetCanonicalLocales` 生成 Polyfill 脚本标签。例如：
+
+```html
+<!-- Polyfill Intl.GetCanonicalLocales & its dependencies -->
+<script src="https://polyfill-fastly.io/v3/polyfill.min.js?features=Intl.GetCanonicalLocales"></script>
+```
+
+### 简单用法
+
+```tsx
+import '@formatjs/intl-getcanonicallocales/polyfill.js'
+```
+
+### 动态导入 + 能力检测
+
+`shouldPolyfill()` 会检测缺失的实现以及已知的规范化缺陷。正常安装会替换那些会从无关键中剥离 `yes`（如 `en-u-aa-yes`）或无法规范化布尔别名（如将 `en-u-kn-yes` 转为 `en-u-kn`）的实现。
+
+```tsx
+import {shouldPolyfill} from '@formatjs/intl-getcanonicallocales/should-polyfill.js'
+
+async function polyfill() {
+  if (shouldPolyfill()) {
+    await import('@formatjs/intl-getcanonicallocales/polyfill.js')
+  }
+  // Alternatively, force the polyfill regardless of support
+  await import('@formatjs/intl-getcanonicallocales/polyfill-force.js')
+}
+```
+
+## 原生 Hermes SDK
+
+Hermes 嵌入方可以通过 JSI 使用由 Rust 驱动的实现。[Hermes Intl SDK](/docs/guides/hermes-intl) 介绍了预构建桌面端/Android 静态库、单次调用安装以及编译后的区域设置数据。独立使用方仍可调用 `formatjs::installCanonicalLocales(runtime)`。
+
+## 测试
+
+Bazel `:test262` 目标会对照经过评审的失败基线运行上游测试套件。基线检查通过并不意味着所有测试均已通过。请参阅[一致性报告](https://github.com/formatjs/formatjs/blob/main/knowledge-base/014-test262-conformance.md)；运行 `bazel test //packages/intl-getcanonicallocales:test262-strict` 可要求零失败。
+
+## 区域设置列表转换
+
+`getCanonicalLocales` 会拒绝 `null`，使用 `ToLength` 对类数组长度执行一次转换，并接受可转为字符串的对象条目。原生 Locale 值以及已安装的 Locale Polyfill 创建的值会使用其内建区域设置标签，忽略被覆写的实例属性。品牌读取器在包初始化阶段建立连接，即使跨独立打包的多份 FormatJS 副本也是如此。之后替换 `Intl.Locale` 或其原型方法不会影响这些品牌检查。仅暴露 `language` 和 `baseName` 的普通对象会被当作常规类数组输入处理。
+
+在查找 CLDR 别名之前，会先规范化区域设置标识符的大小写，包括语言、文字、地区和变体子标签。
+
+Unicode 扩展和转换扩展使用 CLDR BCP 47 别名。转换扩展接受语言、字段或两者兼有，并保留 `true` 字段值。
+
+`rg` 和 `sd` Unicode 键会解析 CLDR 行政区划别名。地区替换会附带必需的 `zzzz` 后缀；存在多个替换项时使用第一个。
+
+CLDR 复合别名会移除匹配的子标签、保留无关字段，并优先应用最具体的规则，包括与语言无关的变体。
+
+规范化过程直接创建列表元素，不会调用被覆写的 `Array.prototype.push`，包括在解析和输出扩展时。
+
+区域设置解析直接检查 ASCII 子标签，并保留旧版 RegExp 静态属性。扩展单字符标识符匹配不区分大小写，包括重复检测。
+
+在对其他扩展进行排序时，私有使用序列会保持在末尾。例如，`en-z-foo-u-kn-x-private` 会变为 `en-u-kn-z-foo-x-private`；除大小写外，私有使用载荷保持不变。
+
+## 实测性能
+
+### TypeScript 与原生 JavaScript
+
+于 2026-10-31 在 Apple M4 Max、macOS arm64、Node 24.14.0 / ICU 78.2 上测得；源码版本 `56d15e997`。取七轮预热后的中位数。
+
+| 操作                    | TS ops/s | TS 完整辅助函数 ops/s | 原生 JS ops/s |
+| ----------------------- | -------: | --------------------: | ------------: |
+| aliases + deduplication |   49,249 |                49,423 |       200,113 |
+
+TS 使用宿主 Intl 辅助函数；TS 完整辅助函数安装了全部 FormatJS Intl API。统计不包含模块加载和数据注册。构造行包含 `resolvedOptions()`。以上为桌面端微基准测试，原生区域设置数据可能存在差异。† 表示波动较大的行（轮次最大值/最小值 > 1.5）。请参阅[工作负载、命令和原始结果](https://github.com/formatjs/formatjs/tree/main/benchmarks/polyfills)。
+
+### Rust 核心
+
+| Rust 核心操作 | µs/call | Rust 核心 ops/s |
+| ------------- | ------: | --------------: |
+| aliases       |   0.758 |       1,319,086 |
+
+在同一台机器和源码版本下使用优化后的 Rust 构建，取七轮预热后的中位数。Rust 核心计时不包含 Hermes/JSI 及 JS 边界开销，输入为预先准备好的 Rust 字符串/UTF-16。由于数据和 API 边界存在差异，不能直接以此断言相对于 TS/原生 JS 的加速倍数。† 表示轮次最大值/最小值 > 1.5。[工作负载详情和原始结果](https://github.com/formatjs/formatjs/tree/main/benchmarks/polyfills#rust-core-suite)。

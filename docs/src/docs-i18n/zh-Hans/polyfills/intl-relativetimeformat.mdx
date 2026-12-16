@@ -1,0 +1,303 @@
+Intl.RelativeTimeFormat 的 Polyfill，已通过[官方 ECMAScript 一致性测试套件](https://github.com/tc39/test262)的测试
+
+[![npm Version](https://img.shields.io/npm/v/@formatjs/intl-relativetimeformat.svg?style=flat-square)](https://www.npmjs.org/package/@formatjs/intl-relativetimeformat)
+![size](https://badgen.net/bundlephobia/minzip/@formatjs/intl-relativetimeformat)
+
+## ECMA-402 规范符合性
+
+本包实现了 `Intl.RelativeTimeFormat`。已测试的覆盖范围和已知限制请参阅[一致性报告](https://github.com/formatjs/formatjs/blob/main/knowledge-base/014-test262-conformance.md)。
+
+内部的区域设置模式解析遵循 [ECMA-402 §9.2.15](https://tc39.es/ecma402/#sec-partitionpattern)，
+并使用预先捕获的字符串操作。格式化器的完整符合性情况仍记录在
+上述报告中。
+
+### 规范详情
+
+- **TC39 提案**：[Intl.RelativeTimeFormat](https://tc39.es/proposal-intl-relative-time/)
+- **阶段**：Stage 4（已定稿）
+- **规范章节**：ECMA-402
+
+### ✅ 已实现全部功能
+
+#### 核心方法
+
+- **`format(value, unit)`** - 将相对时间值格式化为本地化字符串
+- **`formatToParts(value, unit)`** - 格式化相对时间值并返回由各部分组成的数组
+- **`resolvedOptions()`** - 返回解析后的格式化选项
+- **`supportedLocalesOf(locales)`** - 检查哪些区域设置受支持
+
+#### 样式选项
+
+支持全部 3 种样式值：
+
+- **`'long'`**（默认）- 完整文本格式（例如 "in 3 days"、"3 days ago"）
+- **`'short'`** - 缩写格式（例如 "in 3 days"、"3 days ago"）
+- **`'narrow'`** - 最紧凑的格式（例如 "in 3d"、"3d ago"）
+
+#### 数字选项
+
+- **`'always'`**（默认）- 始终使用数字格式（例如 "in 1 day"）
+- **`'auto'`** - 在可用时使用自然语言表达（例如用 "tomorrow" 代替 "in 1 day"）
+
+当 `numeric: 'auto'` 时，-1、0、1 等特殊值会使用本地化的字面表达：
+
+- `format(-1, 'day')` → "yesterday"
+- `format(0, 'day')` → "today"
+- `format(1, 'day')` → "tomorrow"
+- `format(-1, 'week')` → "last week"
+- `format(1, 'week')` → "next week"
+
+#### 时间单位
+
+完全支持全部 8 种时间单位（单数和复数形式均可）：
+
+- **`'year'` / `'years'`** - 年
+- **`'quarter'` / `'quarters'`** - 季度（3 个月为一个周期）
+- **`'month'` / `'months'`** - 月
+- **`'week'` / `'weeks'`** - 周
+- **`'day'` / `'days'`** - 天
+- **`'hour'` / `'hours'`** - 小时
+- **`'minute'` / `'minutes'`** - 分钟
+- **`'second'` / `'seconds'`** - 秒
+
+#### 复数规则集成
+
+该实现会使用 `Intl.PluralRules` 自动处理复数形式：
+
+- 选择正确的复数类别（`zero`、`one`、`two`、`few`、`many`、`other`）
+- 适用于 700 多个区域设置的所有 LDML 复数规则
+- 确保在所有语言中输出符合语法的结果
+
+#### 数字系统支持
+
+- 支持其他数字系统（例如阿拉伯-印度数字、泰文数字、天城文数字）
+- 自动继承区域设置的数字系统，也可以显式设置
+- 按照 ECMA-402 规范校验数字系统标识符
+
+### 使用示例
+
+#### 全局导入
+
+```js
+import '@formatjs/intl-relativetimeformat/polyfill.js'
+
+// Basic usage with numeric: 'always' (default)
+const rtf = new Intl.RelativeTimeFormat('en', {style: 'long'})
+rtf.format(-1, 'day') // "1 day ago"
+rtf.format(2, 'week') // "in 2 weeks"
+rtf.format(-3, 'month') // "3 months ago"
+
+// Using numeric: 'auto' for natural language
+const rtfAuto = new Intl.RelativeTimeFormat('en', {
+  numeric: 'auto',
+  style: 'long',
+})
+rtfAuto.format(-1, 'day') // "yesterday"
+rtfAuto.format(0, 'day') // "today"
+rtfAuto.format(1, 'day') // "tomorrow"
+rtfAuto.format(-5, 'day') // "5 days ago" (no special literal)
+
+// Short style
+const rtfShort = new Intl.RelativeTimeFormat('en', {style: 'short'})
+rtfShort.format(3, 'hour') // "in 3 hr."
+
+// Narrow style
+const rtfNarrow = new Intl.RelativeTimeFormat('en', {style: 'narrow'})
+rtfNarrow.format(-2, 'year') // "2y ago"
+
+// formatToParts for custom rendering
+const parts = rtf.formatToParts(3, 'day')
+// [
+//   {type: "literal", value: "in "},
+//   {type: "integer", value: "3", unit: "day"},
+//   {type: "literal", value: " days"}
+// ]
+
+// Different languages with proper plural rules
+const rtfFr = new Intl.RelativeTimeFormat('fr')
+rtfFr.format(-1, 'day') // "il y a 1 jour"
+rtfFr.format(-5, 'day') // "il y a 5 jours"
+
+const rtfAr = new Intl.RelativeTimeFormat('ar')
+rtfAr.format(1, 'day') // "خلال يوم واحد"
+rtfAr.format(2, 'day') // "خلال يومين" (dual form)
+rtfAr.format(3, 'day') // "خلال ٣ أيام" (plural form)
+```
+
+<Admonition type="info">
+    全局导入不包含 TypeScript 类型声明。
+    对于 TypeScript 项目，我们建议改用 ES 模块导入。
+
+    如果你选择使用全局导入，为了避免类型错误，你必须在项目中手动引入相应的类型声明文件（.d.ts）。
+
+</Admonition>
+
+#### ES 模块
+
+```js
+import {RelativeTimeFormat} from '@formatjs/intl-relativetimeformat'
+
+// Basic usage with numeric: 'always' (default)
+const rtf = new RelativeTimeFormat('en', {style: 'long'})
+rtf.format(-1, 'day') // "1 day ago"
+```
+
+### 区域设置数据
+
+本 Polyfill 包含来自 CLDR 的 700 多个区域设置的完整数据，可确保：
+
+- 所有语言都具有准确的复数规则
+- 正确的相对时间模式（过去/将来）
+- 常用值的自然语言字面表达
+- 每个区域设置都支持全部三种样式变体
+
+## 安装
+
+<Tabs
+groupId="npm"
+defaultValue="npm"
+values={[
+{label: 'npm', value: 'npm'},
+{label: 'yarn', value: 'yarn'},
+{label: 'pnpm', value: 'pnpm'},
+]}>
+<TabItem value="npm">
+
+```sh
+npm i @formatjs/intl-relativetimeformat
+```
+
+</TabItem>
+<TabItem value="yarn">
+
+```sh
+yarn add @formatjs/intl-relativetimeformat
+```
+
+</TabItem>
+<TabItem value="pnpm">
+
+```sh
+pnpm add @formatjs/intl-relativetimeformat
+```
+
+</TabItem>
+</Tabs>
+
+## 要求
+
+本包需要以下能力：
+
+- [`Intl.getCanonicalLocales`](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Intl/getCanonicalLocales) 或其 [Polyfill](intl-getcanonicallocales)
+- [`Intl.Locale`](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Intl/Locale) 或其 [Polyfill](intl-locale)。
+- [`Intl.PluralRules`](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/PluralRules) 或其 [Polyfill](intl-pluralrules)。
+- 支持 `formatToParts` 以及所选数字系统的 `Intl.NumberFormat`，或者 [NumberFormat Polyfill](intl-numberformat)。
+
+`numberingSystem` 选项和区域设置的 `nu` 扩展支持 CLDR 中的数字
+系统。例如，使用 `numberingSystem: 'arab'` 的英语会将 1234.5 天格式化为
+`in ١٬٢٣٤٫٥ days`。当宿主环境缺少所请求的数字系统时，请加载 NumberFormat
+Polyfill。
+
+## 用法
+
+### 通过 polyfill-fastly.io
+
+你可以使用 [polyfill-fastly.io URL 生成器](https://polyfill-fastly.io/)为 `Intl.RelativeTimeFormat` 创建 Polyfill 的 script 标签。默认情况下，生成的 URL 不包含任何区域设置数据。如需添加区域设置数据，请将 `Intl.RelativeTimeFormat.~locale.<locale>` 追加到功能列表中。例如：
+
+```html
+<!-- Polyfill Intl.RelativeTimeFormat, its dependencies & `en` locale data -->
+<script src="https://polyfill-fastly.io/v3/polyfill.min.js?features=Intl.RelativeTimeFormat,Intl.RelativeTimeFormat.~locale.en"></script>
+```
+
+### 简单用法
+
+```tsx
+import '@formatjs/intl-relativetimeformat/polyfill.js'
+import '@formatjs/intl-relativetimeformat/locale-data/en.js' // locale-data for en
+```
+
+### 动态导入 + 能力检测
+
+当宿主环境缺少区域设置查询功能或查询抛出异常时，`shouldPolyfill()` 会执行回退。
+
+```tsx
+async function polyfill(locale: string) {
+  const unsupportedLocale = shouldPolyfill(locale)
+  // This locale is supported
+  if (!unsupportedLocale) {
+    return
+  }
+  // Load the polyfill 1st BEFORE loading data
+  await import('@formatjs/intl-relativetimeformat/polyfill-force.js')
+  await import(
+    `@formatjs/intl-relativetimeformat/locale-data/${unsupportedLocale}.js`
+  )
+}
+```
+
+## 测试
+
+Bazel `:test262` 目标会基于经过审查的失败基线运行上游测试套件。基线检查通过并不意味着所有测试都已通过。请参阅[一致性报告](https://github.com/formatjs/formatjs/blob/main/knowledge-base/014-test262-conformance.md)；如需要求零失败，请运行 `bazel test //packages/intl-relativetimeformat:test262-strict`。
+
+加载 `und` 区域设置数据时会保留已有的英语数据。无论注册顺序如何，根模式始终
+与特定语言的模式相互独立。
+
+内部的数字和复数格式化器使用解析后的区域设置。内部数字
+选项对象没有原型，因此无关的继承选项不会影响它们。
+
+区域设置数据会注册 CLDR 默认内容变体，例如英语对应的 `en-US`。
+加载地区数据时会保留显式加载的语言数据。
+
+## Rust 与 Hermes
+
+实验性的 `formatjs_intl_relativetimeformat` crate 支持所有相对
+时间单位、long/short/narrow 样式、numeric 的 always/auto 以及格式化的各部分（parts）。
+[Hermes Intl SDK](/docs/guides/hermes-intl) 会编译所选的区域设置记录。
+自定义 Rust 提供方可以使用未编译的注册表以及
+`//crates/intl_relativetimeformat:locale_data` 来注册 JSON 数据包。每个数据包都包含相对时间模式以及其自有的
+数字和复数数据。不需要宿主 ICU 或全局 JS 格式化器。
+
+Rust 调用方使用所请求的区域设置标签和类型化选项创建实例，
+然后对规范化后的 Number 文本和单位进行格式化。已有实例在之后有新的注册时
+仍会保留其原有数据。一个自有的 C ABI 将区域设置解析与
+最终创建分离开来，并保留 UTF-16 单位校验。
+
+Hermes 应用需要链接 `//native/hermes:relativetimeformat`，安装
+规范化功能，然后调用 `formatjs::installRelativeTimeFormat(runtime)`。
+该 SDK 不需要应用加载区域设置。仍然可以通过
+`Intl.RelativeTimeFormat.__addLocaleData` 进行显式覆盖。
+独立 SDK 包含 `:relativetimeformat`、头文件、适配器源码、
+用于预编译安装的 `js/39-IntlRelativeTimeFormat.js`、已编译的区域设置以及
+`examples/relativetimeformat-smoke.ts`。请参阅
+[SDK 指南](https://github.com/formatjs/formatjs/blob/main/native/hermes/package/README.md)。
+
+## 性能实测
+
+### TypeScript 与原生 JavaScript
+
+测量于 2026-10-31，环境为 Apple M4 Max、macOS arm64、Node 24.14.0 / ICU 78.2；源码版本 `56d15e997`。取七轮预热后测量的中位数。
+
+| 操作                   |  TS ops/s | TS 完整辅助函数 ops/s | 原生 JS ops/s |
+| ---------------------- | --------: | --------------------: | ------------: |
+| format                 | 1,837,679 |             1,279,280 |     5,014,887 |
+| formatToParts          | 1,957,444 |             1,314,708 |     2,128,231 |
+| 构造 + resolvedOptions |   655,920 |               584,223 |       221,976 |
+
+“TS”使用宿主环境的 Intl 辅助函数；“TS 完整辅助函数”会安装所有 FormatJS Intl API。
+模块加载和数据注册不计入测量。构造相关的行包含
+`resolvedOptions()`。这些都是桌面端微基准测试；原生区域设置数据可能
+有所不同。† 标记噪声较大的行（各轮最大值/最小值 > 1.5）。请参阅[工作负载、命令和原始结果](https://github.com/formatjs/formatjs/tree/main/benchmarks/polyfills)。
+
+### Rust 核心
+
+| Rust 核心操作          | µs/调用 | Rust 核心 ops/s |
+| ---------------------- | ------: | --------------: |
+| format                 |   0.229 |       4,372,361 |
+| formatToParts          |   0.288 |       3,467,085 |
+| 构造 + resolvedOptions |   0.544 |       1,839,359 |
+
+测量机器与源码版本相同，使用优化的 Rust 构建，七轮预热。
+Rust 核心耗时不包括 Hermes/JSI 以及 JS 边界的开销；输入为预先准备好的
+Rust 字符串/UTF-16。由于数据和 API 边界存在差异，无法直接与 TS/原生 JS
+比较加速比。† 标记各轮最大值/最小值 > 1.5 的行。
+[工作负载详情和原始结果](https://github.com/formatjs/formatjs/tree/main/benchmarks/polyfills#rust-core-suite)。

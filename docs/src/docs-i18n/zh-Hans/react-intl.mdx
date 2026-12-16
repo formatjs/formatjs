@@ -1,0 +1,372 @@
+[![npm Version](https://img.shields.io/npm/v/react-intl.svg?style=flat-square)](https://www.npmjs.org/package/react-intl)
+
+**欢迎来到 React Intl 文档！这里是查阅 React Intl 文档的地方**。欢迎提交 pull request，共同完善文档。
+
+## 运行时要求
+
+**我们支持 IE11 以及 Edge、Chrome、Firefox 和 Safari 的最近 2 个版本。**
+
+React Intl 依赖以下 `Intl` API：
+
+- [Intl.NumberFormat](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/NumberFormat)：支持 IE11+
+- [Intl.DateTimeFormat](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/DateTimeFormat)：支持 IE11+
+- [Intl.PluralRules](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/PluralRules)：可使用[此包](/docs/polyfills/intl-pluralrules)提供 Polyfill。
+- [Intl.RelativeTimeFormat](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/RelativeTimeFormat)：可使用[此包](/docs/polyfills/intl-relativetimeformat)提供 Polyfill。
+- （可选）[Intl.DisplayNames](https://tc39.es/proposal-intl-displaynames/)：如果你使用 [`formatDisplayName`](/docs/react-intl/api#formatdisplayname) 或 [`FormattedDisplayName`](/docs/react-intl/components#formatteddisplayname) 则为必需。可使用[此包](/docs/polyfills/intl-displaynames)提供 Polyfill。
+
+如果你需要支持较旧的浏览器，我们建议执行以下操作：
+
+1. 如果你需要支持不含 `Intl` 的浏览器，请在构建中引入此 [Polyfill](/docs/polyfills/intl-getcanonicallocales)。
+2. 使用 [`@formatjs/intl-numberformat`](/docs/polyfills/intl-numberformat) 为 `Intl.NumberFormat` 提供 Polyfill。
+3. 使用 [`@formatjs/intl-datetimeformat`](/docs/polyfills/intl-datetimeformat) 为 `Intl.DateTimeFormat` 提供 Polyfill
+4. 如果你需要支持不含 [`Intl.PluralRules`](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/PluralRules) 的浏览器（例如 IE11 和 Safari 12 及以下），请在构建中引入此 [Polyfill](/docs/polyfills/intl-pluralrules)。
+
+5. 如果你需要支持不含 [Intl.RelativeTimeFormat](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/RelativeTimeFormat) 的浏览器（例如 IE11、Edge、Safari 12 及以下），请在构建中引入此 [Polyfill](/docs/polyfills/intl-relativetimeformat)，并为每个支持的区域设置加载对应的 CLDR 数据。
+
+6. 如果你需要 `Intl.DisplayNames`，请在构建中引入此 [Polyfill](/docs/polyfills/intl-displaynames)，并为每个支持的区域设置加载对应的 CLDR 数据。
+
+### Node.js
+
+React Intl 需要 **Node.js 16 或更高版本**，该版本默认包含完整的国际化支持。如果你的 Node.js 版本缺少上述任何 `Intl` API，你需要相应地提供 Polyfill。
+
+### React Native
+
+对于 Hermes 应用，我们推荐使用原生的 [Hermes Intl SDK](/docs/guides/hermes-intl)（适用于启用新架构的 React Native 0.76+ 的即插即用包 `@formatjs/react-native-hermes-intl` 以及可选的 `@formatjs/react-native-hermes-temporal`）。请在入口文件顶部、`react-intl` 之前导入它们。如果你无法添加原生代码或重新构建应用，请使用 [TypeScript Polyfill 回退方案](/docs/guides/react-native-hermes)。
+
+对于其他 React Native 运行时，请确保你的运行时内置了 `Intl` 支持（类似于 [JSC International 变体](https://github.com/react-native-community/jsc-android-buildscripts#international-variant)）。更多详情请参阅以下 issue：
+
+- https://github.com/formatjs/formatjs/issues/1356
+- https://github.com/formatjs/formatjs/issues/992
+
+#### 不使用 Hermes 的 iOS React Native
+
+如果你无法使用 JSC 的 Intl 变体（例如在 iOS 上），请按照[运行时要求](#运行时要求)中的说明相应地为这些 API 提供 Polyfill。
+
+## `react-intl` 包
+
+通过 npm 安装 [`react-intl` npm 包](https://www.npmjs.com/package/react-intl)：
+
+<Tabs
+groupId="npm"
+defaultValue="npm"
+values={[
+{label: 'npm', value: 'npm'},
+{label: 'yarn', value: 'yarn'},
+{label: 'pnpm', value: 'pnpm'},
+]}>
+<TabItem value="npm">
+
+```sh
+npm i -S react-intl
+```
+
+</TabItem>
+<TabItem value="yarn">
+
+```sh
+yarn add react-intl
+```
+
+</TabItem>
+<TabItem value="pnpm">
+
+```sh
+pnpm add react-intl
+```
+
+</TabItem>
+</Tabs>
+
+`react-intl` npm 包分发以下模块（链接来自 [unpkg](https://unpkg.com/)）：
+
+- [**CommonJS**](https://unpkg.com/react-intl@latest/index.js)：
+  未打包依赖，`package.json` 中的 `"main"`，开发环境包含警告。
+- [**ES6**](https://unpkg.com/react-intl@latest/lib/index.js)：
+  未打包依赖，`package.json` 中的 `"module"`，开发环境包含警告。
+
+### 模块打包工具
+
+我们确保了 React Intl 能够与 Browserify、Webpack 或 Rollup 等模块打包工具良好协作，用于将 React Intl 打包到浏览器环境中：
+
+- `package.json` 中指定了 `"browser"` 字段，以便在打包时仅包含基础英语区域设置数据。这样在 Node 中使用 `"main"` 模块时会加载全部区域设置数据，而在为浏览器打包时会忽略它们。
+
+- React Intl 的 ES6 版本在 `package.json` 中以 `"jsnext:main"` 和 `"module"` 提供，可用于 Rollup。
+
+- 开发时警告使用 `process.env.NODE_ENV !== 'production'` 包裹，这样你可以在打包和压缩时指定 `NODE_ENV` 以移除这些代码块。
+
+## React Intl 模块
+
+无论你使用 ES6、CommonJS 还是 UMD 版本的 React Intl，它们都提供相同的具名导出：
+
+- [`useIntl`](/docs/react-intl/api#useintl)
+- [`defineMessages`](/docs/react-intl/api#definemessages)
+- [`IntlProvider`](/docs/react-intl/components#intlprovider)
+- [`FormattedDate`](/docs/react-intl/components#formatteddate)
+- [`FormattedTime`](/docs/react-intl/components#formattedtime)
+- [`FormattedRelativeTime`](/docs/react-intl/components#formattedrelativetime)
+- [`FormattedNumber`](/docs/react-intl/components#formattednumber)
+- [`FormattedPlural`](/docs/react-intl/components#formattedplural)
+- [`FormattedMessage`](/docs/react-intl/components#formattedmessage)
+
+<Admonition type="danger" title="react">
+  在*不*使用模块系统的情况下使用 UMD 版本的 React Intl 时，它会假定 `react`
+  存在于全局变量 **`React`** 上，并将上述具名导出挂载到全局变量 **`ReactIntl`**
+  上。
+</Admonition>
+
+## 创建 I18n 上下文
+
+现在 React Intl 及其区域设置数据已经加载，可以为你的 React 应用创建 i18n 上下文了。
+
+React Intl 使用 Provider 模式将 i18n 上下文的作用域限定到一棵组件树中。这使得当前区域设置以及翻译后的字符串/消息集合等配置可以在组件树的根节点提供，并可供 `<Formatted*>` 组件使用。这与 [Redux](http://redux.js.org/) 等 Flux 框架在组件树中提供 store 访问的概念相同。
+
+**所有使用 React Intl 的应用都必须使用 [`<IntlProvider>` 组件](/docs/react-intl/components#intlprovider)。**
+
+最常见的用法是用 `<IntlProvider>` 包裹你的根 React 组件，并为其配置用户的当前区域设置和对应的翻译字符串/消息：
+
+```tsx
+ReactDOM.render(
+  <IntlProvider locale={usersLocale} messages={translationsForUsersLocale}>
+    <App />
+  </IntlProvider>,
+  document.getElementById('container')
+)
+```
+
+**另请参阅：**[**`<IntlProvider>` 文档**](/docs/react-intl/components#intlprovider)以了解更多详情。
+
+## 格式化数据
+
+React Intl 提供两种格式化数据的方式：通过 [React 组件](/docs/react-intl/components)及其 [API](/docs/react-intl/api)。组件提供了符合 React 惯用法的国际化集成方式，相比总是直接使用命令式 API，`<Formatted*>` 组件具有多项[优势](/docs/react-intl/components#为什么使用组件)。当你的 React 组件需要将数据格式化为字符串值、而不适合使用 React 元素时（例如 `title` 或 `aria` 属性，或者在 `componentDidMount` 中执行副作用时），应使用 API。
+
+React Intl 的命令式 API 通过 [**`useIntl`**](/docs/react-intl/api#useintl) Hook 访问，该 Hook 会提供包含所有格式化方法的 `intl` 对象。
+
+下面是一个同时使用 `<IntlProvider>`、`<Formatted*>` 组件和命令式 API 来设置 i18n 上下文并格式化数据的示例：
+
+```tsx
+
+const MS_IN_DAY = 1e3 * 3600 * 24
+
+const PostDate = ({date}) => {
+  const intl = useIntl()
+  return (
+    <span title={intl.formatDate(date)}>
+      <FormattedRelativeTime value={(Date.now() - date)/MS_IN_DAY} unit="day"/>
+    </span>
+  )
+});
+
+const App = ({post}) => (
+  <div>
+    <h1>{post.title}</h1>
+    <p>
+      <PostDate date={post.date} />
+    </p>
+    <div>{post.body}</div>
+  </div>
+);
+
+ReactDOM.render(
+  <IntlProvider locale={navigator.language}>
+    <App
+      post={{
+        title: 'Hello, World!',
+        date: new Date(1459913574887),
+        body: 'Amazing content.',
+      }}
+    />
+  </IntlProvider>,
+  document.getElementById('container')
+);
+```
+
+假设 `navigator.language` 为 `"en-us"`：
+
+```html
+<div>
+  <h1>Hello, World!</h1>
+  <p><span title="4/5/2016">yesterday</span></p>
+  <div>Amazing content.</div>
+</div>
+```
+
+**另请参阅：**[**API 文档**](/docs/react-intl/api)和[**组件文档**](/docs/react-intl/components)以了解更多详情。
+
+# ESM 构建
+
+`react-intl` 及其底层库（`@formatjs/icu-messageformat-parser`、`intl-messageformat`、`@formatjs/intl-relativetimeformat`）导出的是 ESM 产物。这意味着你应该配置构建工具链以转译这些库。
+
+### Jest
+
+添加 `transformIgnorePatterns` 以始终包含这些库，例如：
+
+```tsx
+{
+  transformIgnorePatterns: [
+    '/node_modules/(?!intl-messageformat|@formatjs/icu-messageformat-parser).+\\.js$',
+  ],
+}
+```
+
+### webpack
+
+如果你正在使用 `babel-loader` 或 `ts-loader`，可以采用以下两种方式之一：
+
+1. 将这些库添加到 `include` 中：
+
+```ts
+{
+  include: [
+    path.join(__dirname, 'node_modules/react-intl'),
+    path.join(__dirname, 'node_modules/intl-messageformat'),
+    path.join(__dirname, 'node_modules/@formatjs/icu-messageformat-parser'),
+  ]
+}
+```
+
+或者
+
+2. 将这些库添加到 `exclude` 中：
+
+```tsx
+exclude: /node_modules\/(?!react-intl|intl-messageformat|@formatjs\/icu-messageformat-parser)/,
+```
+
+# 核心概念
+
+- 格式化器（日期、数字、消息、相对时间）
+- Provider 与 Injector
+- API 与组件
+- 消息描述符
+- 消息语法
+- 为提取定义默认消息
+- 自定义命名格式
+
+# 示例应用
+
+在这个 Git 仓库中有多个[**可运行的示例应用**](https://github.com/formatjs/formatjs/tree/master/packages/react-intl/examples)。它们是在简化应用中了解 React Intl [核心概念](#核心概念)实际运作方式的绝佳途径。
+
+# API 参考
+
+React Intl 提供并构建于若干 API 层之上。使用 React Intl 时，你将与 `Intl` 内置对象、React Intl 的 API 及其 React 组件打交道：
+
+- [ECMAScript 国际化 API](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Intl)
+- [React Intl API](/docs/react-intl/api)
+- [React Intl 组件](/docs/react-intl/components)
+
+# TypeScript 用法
+
+`react-intl` 使用 TypeScript 编写，需要 TypeScript 5.4 或更高版本。即使未启用强类型消息，其类型声明也会使用 `NoInfer` 内置工具类型。
+
+要在 TypeScript 中使用 `react-intl`，请确保你的 `compilerOptions` 中的 `lib` 配置包含 `["esnext.intl", "es2017.intl", "es2018.intl"]`。
+
+## 为消息 ID 和区域设置添加类型
+
+默认情况下，`<FormattedMessage>` 和 `formatMessage` 的 `id` 属性类型为 `string`。不过，你可以设置更严格的类型以获得自动补全和错误检查。为此，请使用所有消息 ID 的联合类型覆盖以下全局命名空间。你可以在代码中的任意位置加入以下声明：
+
+```ts
+declare global {
+  namespace FormatjsIntl {
+    interface Message {
+      ids: keyof typeof messages
+    }
+  }
+}
+```
+
+其中 `messages` 是你通常会传递给 `<IntlProvider>` 的对象，结构大致如下：
+
+```ts
+const messages = {
+  greeting: 'Hello',
+  planet: 'World',
+  // ...
+}
+```
+
+你还可以覆盖以下全局声明，为区域设置使用自定义类型
+
+```ts
+declare global {
+  namespace FormatjsIntl {
+    interface IntlConfig {
+      locale: 'en' | 'fr'
+    }
+  }
+}
+```
+
+## 为自定义格式添加类型
+
+默认情况下，`<FormattedDate>`、`<FormattedDateParts>`、`<FormattedTime>` 和 `<FormattedTimeParts>` 的 `format` 属性类型为 `string`。`formatDate`、`formatDateParts`、`formatTime` 和 `formatTimeParts` 的 `format` 配置也是如此。不过，你可以设置更严格的类型以获得自动补全和错误检查。为此，请使用所有自定义格式名称的联合类型覆盖以下全局命名空间。你可以在代码中的任意位置加入以下声明：
+
+```ts
+declare global {
+  namespace FormatjsIntl {
+    interface Formats {
+      date: keyof (typeof customFormats)['date']
+      time: keyof (typeof customFormats)['time']
+    }
+  }
+}
+```
+
+其中 `customFormats` 是你通常会传递给 `<IntlProvider>` 的对象，结构大致如下：
+
+```ts
+const customFormats = {
+  date: {
+    short: {
+      month: 'numeric',
+      day: 'numeric',
+      year: '2-digit',
+    },
+  },
+  time: {
+    short: {
+      hour: 'numeric',
+      minute: 'numeric',
+    },
+  },
+}
+```
+
+# 高级用法
+
+我们的[高级用法](guides/advanced-usage)提供了更多针对性能敏感型生产环境配置的指南。
+
+# 支持的工具链
+
+## 消息提取
+
+我们构建了 [@formatjs/cli](tooling/cli)，用于帮助你从文件列表中提取消息。它在底层使用 [babel-plugin-formatjs](tooling/babel-plugin)，只要你使用以下任意一种机制声明消息，就能完成提取：
+
+```tsx
+defineMessages({
+  foo: {
+    id: 'foo',
+    defaultMessage: 'foo',
+    description: 'bar',
+  },
+})
+```
+
+```tsx
+<FormattedMessage id="foo" defaultMessage="foo" description="bar" />
+```
+
+```tsx
+function Comp(props) {
+  const {intl} = props
+  return intl.formatMessage({
+    // The whole `intl.formatMessage` is required so we can extract
+    id: 'foo',
+    defaultMessage: 'foo',
+    description: 'bar',
+  })
+}
+```
+
+## ESLint 插件
+
+我们还构建了 [eslint-plugin-formatjs](tooling/linter)，用于在翻译服务商存在格式限制时对你的消息强制执行特定规则。

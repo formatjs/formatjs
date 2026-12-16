@@ -1,0 +1,176 @@
+本库包含我们面向 Vue 的插件。
+
+## 安装
+
+<Tabs
+groupId="npm"
+defaultValue="npm"
+values={[
+{label: 'npm', value: 'npm'},
+{label: 'yarn', value: 'yarn'},
+{label: 'pnpm', value: 'pnpm'},
+]}>
+<TabItem value="npm">
+
+```sh
+npm i -S vue-intl
+```
+
+</TabItem>
+<TabItem value="yarn">
+
+```sh
+yarn add vue-intl
+```
+
+</TabItem>
+<TabItem value="pnpm">
+
+```sh
+pnpm add vue-intl
+```
+
+</TabItem>
+</Tabs>
+
+## 用法
+
+使用 [@formatjs/intl](/docs/intl#intlshape) 中记载的相同 `IntlConfig` 初始化 `VueIntl` 插件。
+
+```tsx
+const app = createApp(App)
+app.use(
+  createIntl({
+    locale: 'en',
+    defaultLocale: 'en',
+    messages: {
+      foo: 'bar',
+    },
+  })
+)
+```
+
+之后你可以用 2 种方式使用我们的 API：
+
+### inject
+
+通过指定 `inject: {intl: intlKey}`，你可以使用 [@formatjs/intl](/docs/intl#intlshape) 中记载的完整 `IntlFormatters` API。
+
+注意：`intlKey` 需要从 `vue-intl` 导入。
+
+### 组合式 API
+
+我们还通过 `provideIntl` 和 `useIntl` 支持 Vue 的[组合式 API](https://composition-api.vuejs.org/)。
+
+```ts
+const Ancestor = {
+  setup() {
+    provideIntl(
+      createIntl({
+        locale: 'en',
+        defaultLocale: 'en',
+        messages: {
+          foo: 'Composed',
+        },
+      })
+    )
+  },
+  render() {
+    return h(Descendant)
+  },
+}
+
+const Descendant = {
+  setup() {
+    const intl = useIntl()
+    return () =>
+      h(
+        'p',
+        {},
+        intl.formatMessage({
+          id: 'foo',
+          defaultMessage: 'Hello',
+        })
+      )
+  },
+}
+```
+
+### 方法
+
+你也可以在 Vue 模板中通过添加 `$` 前缀来使用我们的格式化器，如下所示：
+
+```vue
+<template>
+  <p>{{ $formatNumber(3, {style: 'currency', currency: 'USD'}) }}</p>
+</template>
+```
+
+我们目前支持：
+
+- `$formatMessage`
+- `$formatDate`
+- `$formatTime`
+- `$formatRelativeTime`
+- `$formatTimeRange`
+- `$formatDisplayName`
+- `$formatList`
+
+完整的 API 签名列表请参阅 [@formatjs/intl](/docs/intl)。
+
+## 工具链
+
+`formatjs` 工具链完全支持 `vue`：
+
+- [eslint-plugin-formatjs](/docs/tooling/linter)：完全支持 `.vue` 以及 JS/TS。
+- [@formatjs/cli](/docs/tooling/cli)：现已支持从 `.vue` SFC 文件中提取消息。
+- [babel-plugin-formatjs](/docs/tooling/babel-plugin)：在使用 `babel` 打包期间编译消息。
+- [@formatjs/ts-transformer](/docs/tooling/ts-transformer)：在使用 `TypeScript` 打包期间编译消息。
+
+## 注意事项
+
+### 在 Vue SFC 中使用 ICU
+
+由于 `}}` 和 `{{` 在 `.vue` 的 `<template>` 中是特殊标记，这可能会与 ICU MessageFormat 语法产生潜在冲突，例如：
+
+```html
+<template>
+  <p>
+    {{ $formatMessage({ defaultMessage: '{count, selectordinal, offset:1 one {#}
+    other {# more}}', }) }}
+  </p>
+</template>
+```
+
+请注意结尾为 `}}` 的 `{# more}}`。这会在你的 `vue` 模板中引发解析问题。为了解决该问题，我们建议使用空格将 `}}` 改写为 `} }`。
+
+```vue
+<template>
+  <p>
+    {{
+      $formatMessage({
+        defaultMessage:
+          '{count, selectordinal, offset:1 one {#} other {# more} }',
+      })
+    }}
+  </p>
+</template>
+```
+
+## 强类型消息与迁移
+
+版本 8 需要 TypeScript 5.4 或更高版本。消息辅助函数现已共享 `@formatjs/intl` 的契约。返回的描述符和目录条目均为只读；请构造新的描述符，而不要修改现有描述符。
+
+```ts
+import {defineMessage} from 'vue-intl'
+
+const message = defineMessage<{readonly count: number}>(
+  {id: 'items', defaultMessage: '{count, number} items'},
+  {typed: true}
+)
+// intl.formatMessage(message, {count: 3})
+```
+
+`defineMessages<Contracts>(catalog, {typed: true})` 会为每个目录条目附加各自的值契约。辅助函数在运行时返回原始对象。泛型仅用于声明契约，并不会解析 ICU 字面量。
+
+对于 `formatMessage` 和 `$t`，第一个泛型参数为值契约，第二个为富文本输出类型。请将现有的输出泛型移至第二个位置。不传泛型时，强类型描述符会保留其检查；未注册的普通描述符保持宽松模式。Vue 使用其配置的 VNode 输出；Svelte 使用字符串。

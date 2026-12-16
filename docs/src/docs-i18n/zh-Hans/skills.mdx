@@ -1,0 +1,25 @@
+# Agent 技能
+
+FormatJS Agent 技能用于审查和翻译本地化 UI 及消息目录。
+
+## 本地化审查
+
+[本地化审查](/docs/skills/localization-review)会检查面向用户的文案、翻译和 pull request，涵盖以下方面：
+
+- 有效的 ICU MessageFormat 语法和占位符。
+- 区域设置感知的格式化、复数规则和无障碍性。
+- 术语表合规性、受保护术语以及可翻译就绪度。
+
+该审查技能仅报告有依据的发现，不会修改文件或外部系统。
+
+## 翻译
+
+[翻译](/docs/skills/translate)用于创建或修复本地化 UI 文案和消息目录，同时保留：
+
+- 源文含义及经批准的产品术语。
+- ICU 参数、复数分支和富文本标记。
+- 特定于区域设置的语法、格式和无障碍上下文。
+
+## 发现技能
+
+Agent 可通过 [Agent 技能索引](/.well-known/agent-skills/index.json)发现可用技能。技能说明位于 FormatJS 仓库的 `.agents/skills/` 目录下。

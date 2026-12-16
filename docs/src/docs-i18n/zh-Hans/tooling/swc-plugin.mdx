@@ -1,0 +1,199 @@
+处理使用 react-intl 的模块中的字符串消息以供翻译，具体包括：
+
+- 解析并校验消息是否符合 ICU 规范，无任何语法问题。
+- 从消息描述符中移除 `description` 以节省字节数，因为它在运行时不会被使用。
+- 可选地从消息描述符中移除 `defaultMessage` 以节省字节数，因为它在运行时不会被使用。
+- 根据指定模式自动注入消息 ID。
+
+此插件已迁移至 SWC 仓库并由 SWC 团队维护。它提供与 [babel-plugin-formatjs](/docs/tooling/babel-plugin) 和 [@formatjs/ts-transformer](/docs/tooling/ts-transformer) 相同的转换能力，但在 SWC 内部原生运行 —— 速度显著更快，也是 Next.js 项目的推荐选择。
+
+## 安装
+
+<Tabs
+groupId="npm"
+defaultValue="npm"
+values={[
+{label: 'npm', value: 'npm'},
+{label: 'yarn', value: 'yarn'},
+{label: 'pnpm', value: 'pnpm'},
+]}>
+<TabItem value="npm">
+
+```sh
+npm i -D @swc/plugin-formatjs
+```
+
+</TabItem>
+<TabItem value="yarn">
+
+```sh
+yarn add -D @swc/plugin-formatjs
+```
+
+</TabItem>
+<TabItem value="pnpm">
+
+```sh
+pnpm add -D @swc/plugin-formatjs
+```
+
+</TabItem>
+</Tabs>
+
+<Admonition type="caution" title="版本兼容性">
+  SWC 插件必须与你的工具链所使用的 `@swc/core` 版本精确匹配。如果你使用
+  Next.js， 请安装与你的 Next.js 版本内置 SWC
+  版本相对应的插件版本。兼容性矩阵请参阅 [SWC plugin-formatjs
+  发布记录](https://github.com/nicolo-ribaudo/swc-plugin-formatjs/releases)。
+</Admonition>
+
+## 在 Next.js 中使用
+
+Next.js 默认使用 SWC。请在你的 Next.js 配置中的 `experimental.swcPlugins` 数组里添加该插件：
+
+**next.config.js**
+
+```js
+module.exports = {
+  experimental: {
+    swcPlugins: [
+      [
+        '@swc/plugin-formatjs',
+        {
+          idInterpolationPattern: '[sha512:contenthash:base64:6]',
+          ast: true,
+        },
+      ],
+    ],
+  },
+}
+```
+
+例如，给定以下组件：
+
+```tsx
+<FormattedMessage
+  description="A message"
+  defaultMessage="My name is {name}"
+  values={{
+    name: userName,
+  }}
+/>
+```
+
+该插件会生成：
+
+```js
+React.createElement(FormattedMessage, {
+  id: '179jda',
+  defaultMessage: 'My name is {name}',
+  values: {
+    name: userName,
+  },
+})
+```
+
+<Admonition type="info" title="description">
+  该插件还会移除 `description`，因为它仅供译者参考，不面向最终用户。
+</Admonition>
+
+## 配合 .swcrc 使用
+
+如果你直接使用 SWC（而非 Next.js），请在 `.swcrc` 文件中配置该插件：
+
+**.swcrc**
+
+```json
+{
+  "jsc": {
+    "experimental": {
+      "plugins": [
+        [
+          "@swc/plugin-formatjs",
+          {
+            "idInterpolationPattern": "[sha512:contenthash:base64:6]",
+            "ast": true
+          }
+        ]
+      ]
+    }
+  }
+}
+```
+
+## 选项
+
+### **`idInterpolationPattern`**
+
+如果某些消息描述符没有 id，将使用此 `pattern` 自动为其生成 ID。默认值为 `[sha512:contenthash:base64:6]`。哈希算法请参阅 [nodejs crypto createHash](https://nodejs.org/api/crypto.html#crypto_crypto_createhash_algorithm_options)，摘要编码请参阅 [nodejs buffer 文档](https://nodejs.org/api/buffer.html#buffer_buffers_and_character_encodings)。
+
+### **`removeDefaultMessage`**
+
+提取后在生成的 js 中移除 `defaultMessage` 字段。
+
+### **`additionalComponentNames`**
+
+用于提取消息的额外组件名称，例如：`['FormattedFooBarMessage']`。
+
+```js
+// next.config.js
+module.exports = {
+  experimental: {
+    swcPlugins: [
+      [
+        '@swc/plugin-formatjs',
+        {
+          idInterpolationPattern: '[sha512:contenthash:base64:6]',
+          additionalComponentNames: ['CustomButton'],
+        },
+      ],
+    ],
+  },
+}
+```
+
+### **`additionalFunctionNames`**
+
+用于提取消息的额外函数名称，例如：`['$formatMessage']`。
+
+### **`ast`**
+
+将 `defaultMessage` 预解析为 AST 以提升运行时性能。当 `removeDefaultMessage` 为 `true` 时，此标志不生效。有关 AST 预编译如何提升运行时性能的详细信息，请参阅[性能调优指南](/docs/guides/performance)。
+
+### **`preserveWhitespace`**
+
+设置为 true 时，将禁用消息首尾空白修剪。
+
+### **`extractSourceLocation`**
+
+设置为 true 时，提取每条消息的源文件位置元数据。
+
+## 从 babel-plugin-formatjs 迁移
+
+如果你目前正在使用 `babel-plugin-formatjs` 并希望切换到 SWC 插件：
+
+1. 安装 `@swc/plugin-formatjs` 并移除 `babel-plugin-formatjs`。
+2. 将你的插件选项从 `babel.config.json` 迁移到 `next.config.js`（或 `.swcrc`）。
+3. 选项保持一致，只有一个例外：由于 SWC 插件无法接收 JavaScript 函数，因此不支持将 `overrideIdFn` 作为函数传入。请改用 `idInterpolationPattern`。
+
+```diff
+- // babel.config.json
+- {
+-   "plugins": [
+-     ["formatjs", { "idInterpolationPattern": "[sha512:contenthash:base64:6]", "ast": true }]
+-   ]
+- }
++ // next.config.js
++ module.exports = {
++   experimental: {
++     swcPlugins: [
++       ['@swc/plugin-formatjs', { idInterpolationPattern: '[sha512:contenthash:base64:6]', ast: true }],
++     ],
++   },
++ }
+```
+
+<Admonition type="caution" title="overrideIdFn">
+  SWC 插件不支持将 `overrideIdFn` 作为 JavaScript 函数传入。请改用
+  `idInterpolationPattern` 实现自动 ID 生成。
+</Admonition>

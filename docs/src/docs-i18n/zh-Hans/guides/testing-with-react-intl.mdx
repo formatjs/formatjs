@@ -1,0 +1,321 @@
+## `Intl` API 要求
+
+React Intl 使用 JavaScript 内置的 [`Intl` API](https://mdn.io/intl)。请确保你的运行环境满足[`Intl` API 要求](/docs/guides/runtime-requirements)中列出的条件。
+
+### Mocha
+
+如果你使用 [Mocha](https://mochajs.org/) 作为测试运行器并在较旧的 JavaScript 运行时上进行测试，可以通过 CLI 或在浏览器中添加 `<script>` 来加载 Intl Polyfill。
+
+#### 命令行
+
+运行 `mocha`，并在需要时自动为运行时应用 Polyfill：
+
+```
+$ mocha --recursive test/
+```
+
+#### 浏览器
+
+你可以从 `node_modules` 在浏览器中加载 Polyfill，或者使用 Financial Times 提供的 [polyfill-fastly.io](https://polyfill-fastly.io/v2/docs/) 服务：
+
+```html
+<script src="https://polyfill-fastly.io/v2/polyfill.min.js?features=Intl,Intl.~locale.en-US"></script>
+```
+
+## 浅渲染
+
+React 的 `react-addons-test-utils` 包提供了[浅渲染](http://facebook.github.io/react/docs/test-utils.html#shallow-rendering)功能，你可能会用它来测试应用的 React 组件。如果你尝试使用 `ReactShallowRenderer` 测试的组件使用了 React Intl——特别是 `useIntl()` 或 `<Formatted*>` 组件——你需要进行额外配置，因为 React Intl 组件期望嵌套在 `<IntlProvider>` 内部。
+
+### 测试使用 React Intl 的示例组件
+
+以下示例假定使用 `mocha`、`expect` 和 `expect-jsx` 测试框架。
+
+#### ShortDate（基础示例）
+
+```tsx
+const ShortDate = props => (
+  <FormattedDate
+    value={props.date}
+    year="numeric"
+    month="short"
+    day="2-digit"
+  />
+)
+
+export default ShortDate
+```
+
+使用 React 浅渲染测试 `<ShortDate>` 示例组件与测试应用中的其他基础组件没有任何区别：
+
+```tsx
+expect.extend(expectJSX)
+
+describe('<ShortDate>', function () {
+  it('renders', function () {
+    const renderer = createRenderer()
+    const date = new Date()
+
+    renderer.render(<ShortDate date={date} />)
+    expect(renderer.getRenderOutput()).toEqualJSX(
+      <FormattedDate value={date} year="numeric" month="short" day="2-digit" />
+    )
+  })
+})
+```
+
+## DOM 渲染
+
+如果你在测试中使用 DOM，需要通过组件组合为组件提供 `IntlProvider` 上下文：
+
+```tsx
+let element = ReactTestUtils.renderIntoDocument(
+  <IntlProvider>
+    <MyComponent />
+  </IntlProvider>
+)
+```
+
+但这意味着 `element` 引用指向的是 `IntlProvider` 而非你的组件。我们推荐按照下文所示使用 `@testing-library/react`，以获得更简洁的测试体验。
+
+## @testing-library/react
+
+我们推荐使用 [`@testing-library/react`](https://testing-library.com/docs/react-testing-library/intro) 来测试 React 组件。下面是一个辅助函数，用于在测试中为组件包裹 `IntlProvider`。
+
+### 辅助函数
+
+```tsx
+// test-utils.tsx
+
+interface RenderOptions {
+  locale?: string
+  messages?: Record<string, string>
+  [key: string]: any
+}
+
+function render(
+  ui: React.ReactElement,
+  {
+    locale = 'en',
+    messages: customMessages,
+    ...renderOptions
+  }: RenderOptions = {}
+) {
+  function Wrapper({children}: {children: React.ReactNode}) {
+    return (
+      <IntlProvider locale={locale} messages={customMessages || messages}>
+        {children}
+      </IntlProvider>
+    )
+  }
+  return rtlRender(ui, {wrapper: Wrapper, ...renderOptions})
+}
+
+// re-export everything
+export * from '@testing-library/react'
+
+// override render method
+export {render}
+```
+
+### 用法
+
+创建一个包含上述辅助函数的文件（例如 `test-utils.tsx`），然后在测试中导入所需的方法。
+
+```tsx
+const Greeting = ({name}: {name: string}) => (
+  <div data-testid="greeting">
+    <FormattedMessage
+      id="greeting"
+      defaultMessage="Hello {name}!"
+      values={{name}}
+    />
+  </div>
+)
+
+test('it should render FormattedMessage with the name', () => {
+  render(<Greeting name="World" />)
+  expect(screen.getByTestId('greeting')).toHaveTextContent('Hello World!')
+})
+```
+
+## Jest
+
+使用 Jest 进行测试可分为两种方式：快照测试和 DOM 测试。快照测试是一项较新的功能，开箱即用。如果你需要进行 DOM 测试，可以使用上文介绍的 `@testing-library/react` 或 React 的 TestUtils。
+
+### 快照测试
+
+快照测试是 Jest 的一项新功能，它会自动生成组件的文本快照并保存到磁盘中，这样当 UI 输出发生变化时你会收到通知，无需手动针对组件输出编写断言。可按如下方式使用辅助函数或 mock。
+
+#### 辅助函数
+
+```tsx
+const createComponentWithIntl = (children, props = {locale: 'en'}) => {
+  return renderer.create(<IntlProvider {...props}>{children}</IntlProvider>)
+}
+
+export default createComponentWithIntl
+```
+
+#### 用法
+
+```tsx
+test('app main should be rendered', () => {
+  const component = createComponentWithIntl(<AppMain />)
+
+  let tree = component.toJSON()
+
+  expect(tree).toMatchSnapshot()
+
+  tree.props.onClick()
+
+  tree = component.toJSON()
+
+  expect(tree).toMatchSnapshot()
+})
+```
+
+你可以在[这里](https://github.com/formatjs/formatjs/tree/master/packages/react-intl/examples/jest-snapshot-testing)找到可运行的示例，并在[这里](http://facebook.github.io/jest/)了解更多关于 Jest 的信息。
+
+### DOM 测试
+
+如果你想将 Jest 用于 DOM 测试，请参阅上文的 `@testing-library/react` 章节，或查看 Jest 官方[文档](http://facebook.github.io/jest/docs/tutorial-react.html#dom-testing)。
+
+## Vitest
+
+[Vitest](https://vitest.dev/) 是一个由 Vite 驱动的高速单元测试框架。在 Vitest 中测试使用 `react-intl` 的 React 组件与在 Jest 中非常相似，你可以复用相同的 `@testing-library/react` 辅助函数。
+
+### 安装配置
+
+首先，确保已安装必要的依赖：
+
+```bash
+npm install -D vitest @testing-library/react @testing-library/jest-dom happy-dom
+```
+
+### 配置
+
+在项目中添加 `vitest.config.ts` 文件：
+
+```typescript
+export default defineConfig({
+  plugins: [react()],
+  test: {
+    environment: 'happy-dom',
+    setupFiles: ['./vitest.setup.ts'],
+  },
+})
+```
+
+创建 `vitest.setup.ts` 文件以添加全局测试工具：
+
+```typescript
+import '@testing-library/jest-dom/vitest'
+```
+
+### 使用 Vitest 测试
+
+你可以直接使用 `@testing-library/react` 章节中的同一个测试辅助函数。下面是一个完整示例：
+
+```tsx
+// test-utils.tsx
+
+interface RenderOptions {
+  locale?: string
+  messages?: Record<string, string>
+  [key: string]: any
+}
+
+function render(
+  ui: React.ReactElement,
+  {
+    locale = 'en',
+    messages: customMessages,
+    ...renderOptions
+  }: RenderOptions = {}
+) {
+  function Wrapper({children}: {children: React.ReactNode}) {
+    return (
+      <IntlProvider locale={locale} messages={customMessages || messages}>
+        {children}
+      </IntlProvider>
+    )
+  }
+  return rtlRender(ui, {wrapper: Wrapper, ...renderOptions})
+}
+
+// re-export everything
+export * from '@testing-library/react'
+
+// override render method
+export {render}
+```
+
+```tsx
+// MyComponent.test.tsx
+
+const PriceDisplay = ({amount}: {amount: number}) => (
+  <div>
+    <FormattedMessage id="price.label" defaultMessage="Price:" />{' '}
+    <FormattedNumber value={amount} style="currency" currency="USD" />
+  </div>
+)
+
+describe('PriceDisplay', () => {
+  it('should render price with formatted currency', () => {
+    render(<PriceDisplay amount={99.99} />)
+    expect(screen.getByText(/Price:/i)).toBeInTheDocument()
+    expect(screen.getByText(/\$99\.99/)).toBeInTheDocument()
+  })
+
+  it('should support different locales', () => {
+    render(<PriceDisplay amount={99.99} />, {locale: 'de-DE'})
+    // German locale formatting
+    expect(screen.getByText(/99,99/)).toBeInTheDocument()
+  })
+})
+```
+
+### 使用 Vitest 进行快照测试
+
+Vitest 同样支持与 Jest 类似的快照测试：
+
+```tsx
+const DateDisplay = ({date}: {date: Date}) => (
+  <FormattedDate value={date} year="numeric" month="long" day="numeric" />
+)
+
+describe('DateDisplay', () => {
+  it('should match snapshot', () => {
+    const {container} = render(<DateDisplay date={new Date('2024-01-15')} />)
+    expect(container).toMatchSnapshot()
+  })
+})
+```
+
+### 运行测试
+
+在 `package.json` 中添加测试脚本：
+
+```json
+{
+  "scripts": {
+    "test": "vitest",
+    "test:ui": "vitest --ui",
+    "test:coverage": "vitest --coverage"
+  }
+}
+```
+
+然后运行测试：
+
+```bash
+npm run test
+```
+
+更多信息请参阅 [Vitest 文档](https://vitest.dev/)。
+
+## Storybook
+
+### Intl
+
+如果你想在 [Storybook](https://storybooks.js.org) 中使用 `react-intl`，可以使用 [`storybook-addon-intl`](https://github.com/truffls/storybook-addon-intl)，它为 `react-intl` 提供了易用的封装并内置区域设置切换器，方便你在所有提供的语言中测试组件。

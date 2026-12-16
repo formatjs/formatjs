@@ -1,0 +1,298 @@
+Intl.Locale 的 Polyfill/Ponyfill，已通过[官方 ECMAScript 一致性测试套件](https://github.com/tc39/test262)的测试
+
+[![npm Version](https://img.shields.io/npm/v/@formatjs/intl-locale.svg?style=flat-square)](https://www.npmjs.org/package/@formatjs/intl-locale)
+![size](https://badgen.net/bundlephobia/minzip/@formatjs/intl-locale)
+
+## ECMA-402 规范符合性
+
+本包实现了 `Intl.Locale`。已测试的覆盖范围和已知限制请参阅[一致性报告](https://github.com/formatjs/formatjs/blob/main/knowledge-base/014-test262-conformance.md)。
+
+`-u-kn-false` 会将 `numeric` 设置为 `false`；扩展比较遵循
+[ECMA-262 §7.2.9 SameValue](https://tc39.es/ecma262/#sec-samevalue)。
+
+### ✅ 已实现的功能
+
+#### 核心属性
+
+- **`baseName`** - 不含扩展的基础区域设置（例如 "en-US"）
+- **`language`** - 语言子标签（例如 "en"）
+- **`script`** - 书写系统子标签（例如 "Latn"）
+- **`region`** - 地区子标签（例如 "US"）
+- **`calendar`** - 日历标识符（例如 "gregory"）
+- **`collation`** - 排序规则标识符（例如 "emoji"）
+- **`hourCycle`** - 小时制（例如 "h12"、"h23"）
+- **`numberingSystem`** - 数字系统（例如 "latn"）
+- **`numeric`** - 数字排序标志
+- **`caseFirst`** - 大小写优先排序选项
+
+#### 核心方法
+
+- **`maximize()`** - 添加可能的子标签（例如 "en" → "en-Latn-US"）
+- **`minimize()`** - 移除可能的子标签（例如 "en-Latn-US" → "en"）
+- **`toString()`** - 返回完整的区域设置字符串
+- **`getCalendars()`** - 返回该区域设置支持的日历
+- **`getCollations()`** - 返回该区域设置支持的排序规则
+- **`getHourCycles()`** - 返回该区域设置支持的小时制
+- **`getNumberingSystems()`** - 返回该区域设置支持的数字系统
+- **`getTimeZones()`** - 返回该区域设置所在地区支持的时区
+- **`getTextInfo()`** - 返回文本方向信息
+- **`getWeekInfo()`** - 返回与星期相关的信息
+
+### 使用示例
+
+#### 全局导入
+
+```js
+import '@formatjs/intl-locale/polyfill.js'
+
+// Create locale
+const locale = new Intl.Locale('en-US')
+locale.language // "en"
+locale.region // "US"
+locale.baseName // "en-US"
+
+// With Unicode extensions
+const localeWithExt = new Intl.Locale('en-US-u-ca-buddhist-nu-thai')
+localeWithExt.calendar // "buddhist"
+localeWithExt.numberingSystem // "thai"
+
+// Maximize/minimize
+const minimal = new Intl.Locale('en')
+const maximized = minimal.maximize()
+maximized.toString() // "en-Latn-US"
+
+const full = new Intl.Locale('en-Latn-US')
+const minimized = full.minimize()
+minimized.toString() // "en"
+
+// Get locale capabilities
+locale.getCalendars() // ["gregory"]
+locale.getNumberingSystems() // ["latn"]
+locale.getHourCycles() // ["h12"]
+locale.getTimeZones() // ["America/Adak", "America/Anchorage", ...]
+
+// Text and week info
+locale.getTextInfo() // {direction: "ltr"}
+locale.getWeekInfo() // {firstDay: 7, weekend: [6, 7]}
+```
+
+<Admonition type="info">
+    全局导入不包含 TypeScript 类型声明。
+    对于 TypeScript 项目，我们建议改用 ES 模块导入。
+
+    如果你选择使用全局导入，为了避免类型错误，你必须在项目中手动引入相应的类型声明文件（.d.ts）。
+
+</Admonition>
+
+#### ES 模块
+
+```js
+import {Locale} from '@formatjs/intl-locale'
+
+// Create locale
+const locale = new Locale('en-US')
+locale.language // "en"
+```
+
+## 安装
+
+<Tabs
+groupId="npm"
+defaultValue="npm"
+values={[
+{label: 'npm', value: 'npm'},
+{label: 'yarn', value: 'yarn'},
+{label: 'pnpm', value: 'pnpm'},
+]}>
+<TabItem value="npm">
+
+```sh
+npm i @formatjs/intl-locale
+```
+
+</TabItem>
+<TabItem value="yarn">
+
+```sh
+yarn add @formatjs/intl-locale
+```
+
+</TabItem>
+<TabItem value="pnpm">
+
+```sh
+pnpm add @formatjs/intl-locale
+```
+
+</TabItem>
+</Tabs>
+
+## 要求
+
+- [`Intl.getCanonicalLocales`](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Intl/getCanonicalLocales) 或其 [Polyfill](intl-getcanonicallocales)
+
+## 用法
+
+### 通过 polyfill-fastly.io
+
+你可以使用 [polyfill-fastly.io URL 生成器](https://polyfill-fastly.io/)为 `Intl.Locale` 创建 Polyfill 的 script 标签。例如：
+
+```html
+<!-- Polyfill Intl.Locale & its dependencies -->
+<script src="https://polyfill-fastly.io/v3/polyfill.min.js?features=Intl.Locale"></script>
+```
+
+### 简单用法
+
+```tsx
+import '@formatjs/intl-locale/polyfill.js'
+```
+
+### 动态导入 + 能力检测
+
+```tsx
+async function polyfill() {
+  // This platform already supports Intl.Locale
+  if (shouldPolyfill()) {
+    await import('@formatjs/intl-locale/polyfill.js')
+  }
+  // Alternatively, force the polyfill regardless of support
+  await import('@formatjs/intl-locale/polyfill-force.js')
+}
+```
+
+当本包安装 `Intl.Locale` 时，它还会将 Locale 值与
+`Intl.getCanonicalLocales` 关联起来。如果已安装的规范化函数无法识别
+FormatJS 的私有 Locale 槽，安装过程会将其替换为导入的
+FormatJS 规范化函数。替换之前创建的原生 Locale 值仍然
+可以被识别。单独导入 `Locale` ponyfill 则会保留原生的全局 API。
+
+## 测试
+
+Bazel `:test262` 目标会基于经过审查的失败基线运行上游测试套件。基线检查通过并不意味着所有测试都已通过。请参阅[一致性报告](https://github.com/formatjs/formatjs/blob/main/knowledge-base/014-test262-conformance.md)；如需要求零失败，请运行 `bazel test //packages/intl-locale:test262-strict`。
+
+Locale Info 的测试覆盖包括排序规则顺序、格式化器默认值、书写系统
+方向元数据以及 Unicode 扩展别名。隔离测试套件会测试
+Locale 的安装过程，包括其与规范化函数的关联。
+`bazel test //tools/test262:combined-locale` 会安装所有 FormatJS Polyfill，
+以检查它们共同运行时的行为。
+
+## 星期与数字选项
+
+`firstDayOfWeek` 接受 `mon` 等 Unicode 类型标识符。数字字符串
+`0` 和 `7` 都会变为 `sun`；`1` 到 `6` 分别变为 `mon` 到 `sat`。
+`en-u-kn` 中空的 Unicode numeric 关键字会将 `numeric` 设置为 `true`。
+
+## 星期信息兼容性
+
+`getWeekInfo()` 遵循当前的 ECMA-402 草案：返回 `{firstDay, weekend}`，其中使用
+ISO 星期编号（星期一 = 1，星期日 = 7），并且每次调用都会返回新的 weekend 数组。
+**破坏性变更**：已移除早期提案中的 `minimalDays` 属性。
+需要计算本地周数的使用方必须另行获取该值。
+星期数据会遵循可用的 `rg` 地区覆盖设置；在未显式指定地区时，会遵循 `sd` 行政区划偏好；
+此外还会遵循可识别的 `fw` 每周首日覆盖设置。
+
+### 接收者校验
+
+Locale 的 getter 和方法要求接收者必须是真正经过初始化的 Locale 实例。
+继承自 `Locale.prototype` 的对象以及包装 Locale 实例的代理都会
+抛出 `TypeError`。调用失败不会让接收者获得 Locale 标记。
+
+对象形式的区域设置标签使用标准的字符串强制转换，包括带字符串提示的 `Symbol.toPrimitive`
+以及常规的 `valueOf` 回退。可调用对象也会被
+接受；除字符串以外的原始值会被拒绝。
+
+构造函数选项 `variants` 会替换现有的变体子标签，同时
+保留扩展部分。空的、格式错误的以及重复的变体会抛出 `RangeError`。
+
+区域设置标签会在应用构造函数覆盖选项之前进行规范化，因此
+别名解析使用的是原始的语言和书写系统上下文。
+
+`minimize()` 会尝试对最大化后的区域设置进行缩减，同时保留变体和
+扩展。例如，`und-Thai` 会最小化为 `th`，`zh-Hant` 会最小化为 `zh-TW`。
+
+日历和小时制偏好会依次遵循可用的 `rg` 覆盖数据、
+显式指定的地区、`sd` 行政区划、可能的地区，最后是全球回退值。没有对应数据的覆盖设置
+会回退到常规的首选地区。
+
+Locale 选项的 getter 会返回规范化的 Unicode 值，与
+序列化后的标签保持一致。例如，日历选项 `islamicc` 会解析为 `islamic-civil`。
+
+`maximize()` 会保留已提供的组成部分，对于无法匹配的标签则保持不变。
+它只会在所请求语言的可能子标签候选中进行搜索。
+
+`getCollations()` 会根据所请求的区域设置筛选全局候选项。如果有
+显式的 `co` 扩展，则返回该值；对于无法匹配的区域设置，则返回
+`emoji` 和 `eor`。
+
+## 区域设置信息的变更
+
+`getTextInfo()` 遵循书写系统元数据。Unicode 扩展不会改变
+文本方向；未知的或没有方向的书写系统会返回 `{direction: undefined}`。
+使用方必须处理这种可能性。
+
+`getNumberingSystems()` 会为匹配到的
+`Intl.NumberFormat` 区域设置返回一个默认数字系统，除非有显式的 `nu` 扩展对其进行限制。
+如果没有匹配的格式化器区域设置，则返回 `['latn']`。
+
+## Rust Hermes 扩展
+
+Hermes SDK 包含 Rust 版的 `Intl.Locale` 实现。请在 Linux 上构建
+压缩包，解压后将其 Bazel `:locale` 目标与 Hermes
+运行时一起链接。请参阅 [SDK 安装](https://github.com/formatjs/formatjs/blob/main/native/hermes/package/README.md)
+和[独立示例](https://github.com/formatjs/formatjs/tree/main/examples/hermes-intl)。
+
+```cpp
+#include <formatjs/hermes/canonical_locales.h>
+#include <formatjs/hermes/supported_values.h>
+#include <formatjs/hermes/intl_locale.h>
+
+formatjs::installCanonicalLocales(*runtime);
+// Install any trusted formatter backends here.
+formatjs::installSupportedValuesOf(*runtime);
+formatjs::installLocale(*runtime);
+formatjs::installCanonicalLocales(*runtime); // Capture the new Locale brand.
+```
+
+如果启动时只使用字节码，请编译 SDK 的 `js/extensions.js`，并将其
+求值得到的 setup 对象作为第二个参数传给每个安装器。Core/contrib
+集成使用 `js/32-IntlLocale.js` 以及显式的 C++ 注册。
+
+在对应的 JS 实例被回收之前，Locale 记录由 Rust 持有。偏好
+元数据是静态的；数字系统和排序规则能力会在
+方法调用时查询。已有的实例也能看到之后加载的格式化器区域设置数据。
+如果没有格式化器支持，数字系统会回退到 `latn`，排序规则会回退
+到 `emoji`/`eor`；显式的 `nu`/`co` 限制仍然有效。
+
+`getTimeZones()` 返回唯一的规范化时区标识符。已弃用的
+地区别名会使用可能语言回退：即使没有 `hy-Latn` 的可能子标签条目，`hye-Latn-SU` 也会规范化为
+`hy-Latn-AM`。
+
+## 性能实测
+
+### TypeScript 与原生 JavaScript
+
+测量于 2026-10-31，环境为 Apple M4 Max、macOS arm64、Node 24.14.0 / ICU 78.2；源码版本 `56d15e997`。取七轮预热后测量的中位数。
+
+| 操作                   | TS ops/s | TS 完整辅助函数 ops/s | 原生 JS ops/s |
+| ---------------------- | -------: | --------------------: | ------------: |
+| 构造 + resolvedOptions |  153,508 |               212,989 |       495,987 |
+| maximize               |  129,910 |               167,115 |       926,798 |
+
+“TS”使用宿主环境的 Intl 辅助函数；“TS 完整辅助函数”会安装所有 FormatJS Intl API。
+模块加载和数据注册不计入测量。构造相关的行包含
+`resolvedOptions()`。这些都是桌面端微基准测试；原生区域设置数据可能
+有所不同。† 标记噪声较大的行（各轮最大值/最小值 > 1.5）。请参阅[工作负载、命令和原始结果](https://github.com/formatjs/formatjs/tree/main/benchmarks/polyfills)。
+
+### Rust 核心
+
+| Rust 核心操作          | µs/调用 | Rust 核心 ops/s |
+| ---------------------- | ------: | --------------: |
+| 构造 + resolvedOptions |   0.168 |       5,948,875 |
+| maximize               |   0.218 |       4,578,961 |
+
+测量机器与源码版本相同，使用优化的 Rust 构建，七轮预热。
+Rust 核心耗时不包括 Hermes/JSI 以及 JS 边界的开销；输入为预先准备好的
+Rust 字符串/UTF-16。由于数据和 API 边界存在差异，无法直接与 TS/原生 JS
+比较加速比。† 标记各轮最大值/最小值 > 1.5 的行。
+[工作负载详情和原始结果](https://github.com/formatjs/formatjs/tree/main/benchmarks/polyfills#rust-core-suite)。

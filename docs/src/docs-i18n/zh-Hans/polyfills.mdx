@@ -1,0 +1,62 @@
+我们的目标之一是让开发者能够使用最新的 ECMA-402 Intl API。因此，FormatJS 套件还提供了多个高质量的 Polyfill，它们都经过了[官方 ECMAScript 一致性测试套件](https://github.com/tc39/test262)的完整测试。
+
+目前提供的 Polyfill 包括：
+
+- [Temporal](/docs/polyfills/temporal)，用于处理日期、时间、日历和时区
+- [Intl.PluralRules](/docs/polyfills/intl-pluralrules)
+- [Intl.RelativeTimeFormat](/docs/polyfills/intl-relativetimeformat)
+- [Intl.ListFormat](/docs/polyfills/intl-listformat)
+- [Intl.DisplayNames](/docs/polyfills/intl-displaynames)
+- [Intl.NumberFormat](/docs/polyfills/intl-numberformat)（ES2020）
+- [Intl.Collator](/docs/polyfills/intl-collator)
+- [Intl.Locale](/docs/polyfills/intl-locale)
+- [Intl.LocaleMatcher](/docs/polyfills/intl-localematcher)
+- [Intl.getCanonicalLocales](/docs/polyfills/intl-getcanonicallocales)
+- [Intl.DateTimeFormat](/docs/polyfills/intl-datetimeformat)（ES2020）
+- [Intl.Segmenter](/docs/polyfills/intl-segmenter)
+- [Intl.DurationFormat](/docs/polyfills/intl-durationformat)
+- [Intl.supportedValuesOf](/docs/polyfills/intl-supportedvaluesof)
+
+![Polyfill 层级结构](/img/polyfills.svg)
+
+# 区域设置数据
+
+Polyfill 数据使用 [CLDR 49](https://cldr.unicode.org/downloads/cldr-49)。
+DateTimeFormat、NumberFormat、DisplayNames、ListFormat 和 RelativeTimeFormat
+共提供 657 个区域设置数据文件。与 CLDR 48.2 相比，上游新增了 5 个区域设置，
+移除了 114 个；已移除区域设置的导入（例如 `locale-data/aa`）
+将不再可用。升级时请检查可用的区域设置数据文件。
+本地化名称和格式化模式也可能随 CLDR 版本发布而变化。
+
+区域设置脚本会在 Polyfill 已安装时立即注册数据，否则会将数据排入队列，
+等到安装后再注册。每个脚本只包含一份数据载荷，并将临时
+变量限制在局部作用域内，因此可以同时加载多个区域设置脚本。
+
+# 数值输入
+
+DateTimeFormat、RelativeTimeFormat、时长字段以及数值选项使用
+ECMAScript Number 转换，并会拒绝 BigInt 输入。NumberFormat 和
+PluralRules 在格式化值时通过各自独立的
+数学值转换支持 BigInt。
+
+# polyfill-fastly.io 集成
+
+对于基本用例，我们建议使用 [polyfill-fastly.io](https://polyfill-fastly.io/) 或 [polyfill-library](https://github.com/Financial-Times/polyfill-library) 来生成 Polyfill 包，因为它们会自动为你解析上述依赖关系。
+
+## 一致性测试
+
+仓库会分别在单独安装每个 Polyfill 以及
+同时安装全部十二个 Polyfill 的情况下运行 Test262。组合测试覆盖了各 Polyfill 之间的交互，否则隔离测试可能会把这些交互委托给原生 Intl 实现。
+
+运行 `bazel test //tools/test262:combined` 可执行组合回归检查。
+经过审查的失败基线并不代表完全符合规范；如需零失败检查，请使用包的
+`test262-strict` 目标或 `//tools/test262:combined-<polyfill>-strict`。
+相关计数和剩余失败项记录在
+[`knowledge-base/014-test262-conformance.md`](https://github.com/formatjs/formatjs/blob/main/knowledge-base/014-test262-conformance.md) 中。
+
+组合测试套件使用四个测试工具 worker，并预留相应数量的 CPU。这样
+既能让完整套件在 CI 时间限制内执行完毕，又能保留每个测试的
+进程隔离以及完整的测试选择。
+
+Test262 前置脚本会加载共享的区域设置测试夹具，用于提供上游区域设置元数据，
+其中包括同时安装所有 Polyfill 时所用到的依赖。

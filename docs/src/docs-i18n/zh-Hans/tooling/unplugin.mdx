@@ -1,0 +1,261 @@
+FormatJS 的通用构建插件——只需一套代码即可支持 **Vite**、**Webpack**、**Rollup**、**esbuild**、**Rspack** 和 **Rsbuild**。
+
+处理使用 react-intl 的模块中待翻译的字符串消息，具体包括：
+
+- 解析并验证消息符合 ICU 规范，不存在任何语法问题。
+- 从消息描述符中移除 `description` 以节省字节，因为它在运行时不会被使用。
+- 可选择从消息描述符中移除 `defaultMessage` 以节省字节，因为它在运行时不会被使用。
+- 根据指定的模式自动注入消息 ID。
+
+该插件提供与 [babel-plugin-formatjs](/docs/tooling/babel-plugin) 和 [@formatjs/ts-transformer](/docs/tooling/ts-transformer) 相同的转换，且无需 Babel 或 TypeScript 自定义转换器。它使用 `oxc-parser` + `magic-string`，以实现快速且不依赖特定编译器的构建。
+
+## 安装
+
+<Tabs
+groupId="npm"
+defaultValue="npm"
+values={[
+{label: 'npm', value: 'npm'},
+{label: 'yarn', value: 'yarn'},
+{label: 'pnpm', value: 'pnpm'},
+]}>
+<TabItem value="npm">
+
+```sh
+npm i -D @formatjs/unplugin
+```
+
+</TabItem>
+<TabItem value="yarn">
+
+```sh
+yarn add -D @formatjs/unplugin
+```
+
+</TabItem>
+<TabItem value="pnpm">
+
+```sh
+pnpm add -D @formatjs/unplugin
+```
+
+</TabItem>
+</Tabs>
+
+需要 `unplugin` 3.4.0 或更高版本，它会作为依赖项自动安装。
+
+## 用法
+
+该插件会处理来自以下调用的消息描述符：`defineMessages()`、`defineMessage()`、`intl.formatMessage`、`$t`、`$formatMessage` 以及 `<FormattedMessage>`。
+
+调用按函数名或方法名进行匹配，与接收者无关。这包括
+带命名空间的声明以及所配置的 `additionalFunctionNames`。对于内联描述符、`defineMessages` 映射
+及其中的各个条目（包括嵌套组合），括号
+和 TypeScript 包装（`as`、`satisfies`、非空断言以及尖括号
+断言）都是透明的。转换过程会保留
+这些包装。
+
+### Vite
+
+```ts
+// vite.config.ts
+import {defineConfig} from 'vite'
+import formatjs from '@formatjs/unplugin/vite'
+
+export default defineConfig({
+  plugins: [
+    formatjs({
+      idInterpolationPattern: '[sha512:contenthash:base64:6]',
+      ast: true,
+    }),
+  ],
+})
+```
+
+### Webpack
+
+```js
+// webpack.config.js
+const formatjs = require('@formatjs/unplugin/webpack').default
+
+module.exports = {
+  plugins: [
+    formatjs({
+      idInterpolationPattern: '[sha512:contenthash:base64:6]',
+      ast: true,
+    }),
+  ],
+}
+```
+
+### Rollup
+
+```js
+// rollup.config.js
+import formatjs from '@formatjs/unplugin/rollup'
+
+export default {
+  plugins: [
+    formatjs({
+      idInterpolationPattern: '[sha512:contenthash:base64:6]',
+      ast: true,
+    }),
+  ],
+}
+```
+
+### esbuild
+
+```js
+import esbuild from 'esbuild'
+import formatjs from '@formatjs/unplugin/esbuild'
+
+esbuild.build({
+  plugins: [
+    formatjs({
+      idInterpolationPattern: '[sha512:contenthash:base64:6]',
+      ast: true,
+    }),
+  ],
+})
+```
+
+### Rspack
+
+```js
+// rspack.config.js
+const formatjs = require('@formatjs/unplugin/rspack').default
+
+module.exports = {
+  plugins: [
+    formatjs({
+      idInterpolationPattern: '[sha512:contenthash:base64:6]',
+      ast: true,
+    }),
+  ],
+}
+```
+
+### Rsbuild
+
+```ts
+// rsbuild.config.ts
+import {defineConfig} from '@rsbuild/core'
+import formatjs from '@formatjs/unplugin/rsbuild'
+
+export default defineConfig({
+  plugins: [
+    formatjs({
+      idInterpolationPattern: '[sha512:contenthash:base64:6]',
+      ast: true,
+    }),
+  ],
+})
+```
+
+例如，对于以下组件：
+
+```tsx
+<FormattedMessage
+  description="A message"
+  defaultMessage="My name is {name}"
+  values={{
+    name: userName,
+  }}
+/>
+```
+
+该插件将生成：
+
+```js
+React.createElement(FormattedMessage, {
+  id: '179jda',
+  defaultMessage: 'My name is {name}',
+  values: {
+    name: userName,
+  },
+})
+```
+
+<Admonition type="info" title="description">
+  我们的插件还会移除 `description`，因为它只供译者参考，而不面向 最终用户。
+</Admonition>
+
+## 从 babel-plugin-formatjs 迁移
+
+将 Babel 插件配置替换为从 `@formatjs/unplugin` 导入的对应打包工具插件即可。选项完全相同。
+
+## 静态消息值
+
+在 FreeBSD x64 上，静态求值会使用可选的 `@formatjs/cli-native-freebsd-x64` 包。
+
+消息字段可以引用局部 `const` 字符串，包括别名、模板字符串、
+字符串拼接以及常量条件表达式。OXC 通过
+`@formatjs/cli-lib` 执行原生作用域分析和静态求值。常量必须在引用之前初始化。对于 JSX 和消息描述符，
+会遵循词法作用域和变量遮蔽规则。
+
+```tsx
+function Greeting() {
+  const greeting = 'Hello'
+  return <FormattedMessage defaultMessage={greeting} />
+}
+```
+
+导入的值、可变绑定、解构绑定以及运行时表达式
+仍然无法解析。如果这些消息字段需要生成 ID
+或预编译 AST，请将其保持为内联形式。
+
+原生表达式求值支持 macOS arm64、Linux x64/arm64（glibc 和
+musl）以及 Windows x64。
+
+## 选项
+
+### **`overrideIdFn`**
+
+一个签名为 `(id: string, defaultMessage: string, description: string, filePath: string) => string` 的函数，可用于同时覆盖提取出的 JavaScript 和消息中的 ID。
+
+### **`idInterpolationPattern`**
+
+如果某些消息描述符没有 id，将使用此 `pattern` 自动为其生成 ID。默认为 `[sha512:contenthash:base64:6]`。哈希算法请参阅 [nodejs crypto createHash](https://nodejs.org/api/crypto.html#crypto_crypto_createhash_algorithm_options)，摘要编码请参阅 [nodejs buffer 文档](https://nodejs.org/api/buffer.html#buffer_buffers_and_character_encodings)。
+
+### **`removeDefaultMessage`**
+
+提取完成后，从生成的 js 中移除 `defaultMessage` 字段。
+
+### **`additionalComponentNames`**
+
+要从中提取消息的其他组件名称，例如：`['FormattedFooBarMessage']`。
+
+```ts
+formatjs({
+  idInterpolationPattern: '[sha512:contenthash:base64:6]',
+  additionalComponentNames: ['CustomButton'],
+})
+```
+
+### **`additionalFunctionNames`**
+
+要从中提取消息的其他函数名称，例如：`['$formatMessage']`。
+
+```ts
+formatjs({
+  idInterpolationPattern: '[sha512:contenthash:base64:6]',
+  additionalFunctionNames: ['t', '$formatMessage'],
+})
+```
+
+### **`ast`**
+
+将 `defaultMessage` 预先解析为 AST，以提升运行时性能。当 `removeDefaultMessage` 为 `true` 时，此标志不起任何作用。
+
+### **`preserveWhitespace`**
+
+设置为 true 时，将禁用消息裁剪（trim）。
+
+### **`flatten`**
+
+是否在生成 ID 之前尽可能提升选择器并展平句子。默认为 `false`，以便与 `formatjs extract`、`babel-plugin-formatjs` 和 `@formatjs/ts-transformer` 保持一致。使用 `formatjs extract --flatten` 时，请设置 `flatten: true`，以确保生成的 ID 保持一致。
+
+### **`sourceMap`**
+
+是否为转换后的文件生成 source map。默认为 `true`。如果你的构建会丢弃 source map，请设置 `sourceMap: false` 以跳过 `MagicString.generateMap()`。

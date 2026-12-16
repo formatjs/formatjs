@@ -1,0 +1,39 @@
+## 破坏性 API 变更
+
+- 指定的所有标签都必须有对应的值，否则将抛出错误，例如：
+
+```tsx
+new IntlMessageFormat('a<b>strong</b>').format({
+  b: (...chunks) => <strong>{chunks}</strong>,
+})
+```
+
+- 我们不允许格式化自闭合标签，因为我们已为此使用 ICU `{placeholder}` 语法。
+- XML/HTML 标签与其他 ICU 语法结构一样，使用单引号进行转义。
+- 移除了对 DOMParser 的依赖以及对 `<link>` 等空元素的限制。这实际上意味着你不再需要在 Node 中为 DOMParser 提供 Polyfill。
+- 移除了 `FormattedHTMLMessage` 和 `intl.formatHTMLMessage`，因为 `FormattedMessage` 现已完全支持嵌入 HTML 标签。
+
+## 为什么要做这些变更？
+
+- `FormattedHTMLMessage` 和 `intl.formatHTMLMessage` 最初是在 React 还相当新时创建的。这些组件有助于简化从原始 HTML 迁移到 JSX 的过程。考虑到如今 React 的普及程度，以及 `FormattedMessage` 已允许渲染嵌入的 HTML 标签，它们不再是必需的。
+- 在最初支持嵌入 HTML 的第一版迭代中，我们允许任何没有对应格式化器的标签直接渲染为原始 HTML。我们收到内部反馈称，允许嵌入 HTML 标签在未经净化处理的情况下按原样渲染存在 XSS 安全风险。因此，若要允许原始 HTML 标签，你必须使用单引号显式转义以主动启用。我们也会相应更新我们的 Linter 来检查这一点。
+
+## 从消息中的嵌入 HTML 迁移
+
+为了恢复 `FormattedHTMLMessage` 和 `intl.formatHTMLMessage` 的原有行为，我们建议你按如下方式使用富文本格式化特性：
+
+旧方式：
+
+```ts
+intl.formatHTMLMessage('This is a <a href="foo">link</a>')
+```
+
+新方式：
+
+```tsx
+intl.formatMessage('This is a <a>link</a>', {
+  a: (...chunks) => sanitizeHTML(`<a href="foo">${chunks.join('')}</a>`),
+})
+```
+
+这会强制开发者始终对其渲染的 HTML 和内容片段进行净化处理，从而最大程度降低 XSS 风险。
