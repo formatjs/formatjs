@@ -81,11 +81,11 @@ const collator = new Collator('zh-u-co-pinyin', {
 
 ## 数据模型
 
-本包使用由 `@formatjs_generated/cldr.collation` 生成的 CLDR 排序数据。构建期脚本会解析 CLDR 通用 UCA 数据和 LDML 排序 XML，因此应用无需在运行时解析 XML。
+本包使用来自 `@formatjs_generated/cldr.collation` 的生成 CLDR 排序数据。构建期脚本会解析 CLDR 通用 UCA 数据和 LDML 排序 XML，因此应用无需在运行时解析 XML。
 
 ## 测试
 
-本包通过了 FormatJS 单元测试、解析器测试，以及基于 ICU4J 和原生 `Intl.Collator` 生成的一致性数据测试。
+本包使用 FormatJS 单元测试、解析器测试，以及基于 ICU4J 和原生 `Intl.Collator` 生成的一致性数据进行测试。
 
 Bazel `:test262` 目标会对照经过评审的失败基线检查上游测试套件。关于已知限制，请参阅[一致性报告](https://github.com/formatjs/formatjs/blob/main/knowledge-base/014-test262-conformance.md)；运行 `bazel test //packages/intl-collator:test262-strict` 则要求零失败。
 
@@ -119,7 +119,7 @@ bazel run //packages/intl-collator/benchmark:run
 
 ## 比较一致性
 
-`numeric: true` 会保持未匹配数字串的有效比较顺序（`x < x1 < x2`）。`sensitivity: 'case'` 使用一级权重和大小写权重，因此相同大小写的全半角和连字变体会比较为相等。在 variant 敏感度下，显式设置的 `caseFirst` 会在其他三级差异（如带圈字符）之前优先比较大小写。`ignorePunctuation` 保留字母和数字，并忽略附着在被忽略标点上的重音。规范等价的字符串比较为相等，包括预组合和分解形式的带重音字母。组合标记可以在不破坏缩合字符的同时贡献自身的重音权重。敏感度在区域设置定制规则之后选择 UCA 级别。在瑞典语中，`ä` 和 `æ` 共享一级权重，但在重音敏感度下存在差异。
+`numeric: true` 会让未匹配的数字串仍参与比较（`x < x1 < x2`）。`sensitivity: 'case'` 使用一级权重和大小写权重，因此相同大小写的全半角和连字变体会比较为相等。在 variant 敏感度下，显式设置的 `caseFirst` 会在其他三级差异（如带圈字符）之前优先比较大小写。`ignorePunctuation` 保留字母和数字，并忽略附着在被忽略标点上的重音。规范等价的字符串比较为相等，包括预组合和分解形式的带重音字母。组合标记可以在不破坏缩合字符的同时贡献自身的重音权重。敏感度在区域设置定制规则之后选择 UCA 级别。在瑞典语中，`ä` 和 `æ` 共享一级权重，但在重音敏感度下存在差异。
 
 ## Rust Hermes 扩展
 
@@ -159,4 +159,4 @@ TS 使用宿主 Intl 辅助函数；TS 完整辅助函数安装了全部 FormatJ
 | compare CJK                 | 124.791 |           8,013 |
 | construct + resolvedOptions |   0.910 |       1,098,627 |
 
-在同一台机器和源码版本下使用优化后的 Rust 构建，取七轮预热后的中位数。Rust 核心计时不包含 Hermes/JSI 及 JS 边界开销，输入为预先准备好的 Rust 字符串/UTF-16。由于数据和 API 边界存在差异，不能直接以此断言相对于 TS/原生 JS 的加速倍数。† 表示轮次最大值/最小值 > 1.5。[工作负载详情和原始结果](https://github.com/formatjs/formatjs/tree/main/benchmarks/polyfills#rust-core-suite)。
+在同一台机器和源码版本下使用优化后的 Rust 构建，预热后测量七轮。Rust 核心计时不包含 Hermes/JSI 及 JS 边界开销，输入为预先准备好的 Rust 字符串/UTF-16。由于数据和 API 边界存在差异，不能直接以此断言相对于 TS/原生 JS 的加速倍数。† 表示轮次最大值/最小值 > 1.5。[工作负载详情和原始结果](https://github.com/formatjs/formatjs/tree/main/benchmarks/polyfills#rust-core-suite)。

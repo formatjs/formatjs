@@ -7,9 +7,7 @@ Intl.RelativeTimeFormat 的 Polyfill，已通过[官方 ECMAScript 一致性测�
 
 本包实现了 `Intl.RelativeTimeFormat`。已测试的覆盖范围和已知限制请参阅[一致性报告](https://github.com/formatjs/formatjs/blob/main/knowledge-base/014-test262-conformance.md)。
 
-内部的区域设置模式解析遵循 [ECMA-402 §9.2.15](https://tc39.es/ecma402/#sec-partitionpattern)，
-并使用预先捕获的字符串操作。格式化器的完整符合性情况仍记录在
-上述报告中。
+内部的区域设置模式解析遵循 [ECMA-402 §9.2.15](https://tc39.es/ecma402/#sec-partitionpattern)，并使用预先捕获的字符串操作。格式化器的完整符合性情况仍记录在上述报告中。
 
 ### 规范详情
 
@@ -193,8 +191,7 @@ pnpm add @formatjs/intl-relativetimeformat
 - [`Intl.PluralRules`](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/PluralRules) 或其 [Polyfill](intl-pluralrules)。
 - 支持 `formatToParts` 以及所选数字系统的 `Intl.NumberFormat`，或者 [NumberFormat Polyfill](intl-numberformat)。
 
-`numberingSystem` 选项和区域设置的 `nu` 扩展支持 CLDR 中的数字
-系统。例如，使用 `numberingSystem: 'arab'` 的英语会将 1234.5 天格式化为
+`numberingSystem` 选项和区域设置的 `nu` 扩展支持 CLDR 中的数字系统。例如，使用 `numberingSystem: 'arab'` 的英语会将 1234.5 天格式化为
 `in ١٬٢٣٤٫٥ days`。当宿主环境缺少所请求的数字系统时，请加载 NumberFormat
 Polyfill。
 
@@ -239,35 +236,22 @@ async function polyfill(locale: string) {
 
 Bazel `:test262` 目标会基于经过审查的失败基线运行上游测试套件。基线检查通过并不意味着所有测试都已通过。请参阅[一致性报告](https://github.com/formatjs/formatjs/blob/main/knowledge-base/014-test262-conformance.md)；如需要求零失败，请运行 `bazel test //packages/intl-relativetimeformat:test262-strict`。
 
-加载 `und` 区域设置数据时会保留已有的英语数据。无论注册顺序如何，根模式始终
-与特定语言的模式相互独立。
+加载 `und` 区域设置数据时会保留已有的英语数据。无论注册顺序如何，根模式始终与特定语言的模式相互独立。
 
-内部的数字和复数格式化器使用解析后的区域设置。内部数字
-选项对象没有原型，因此无关的继承选项不会影响它们。
+内部的数字和复数格式化器使用解析后的区域设置。内部数字选项对象没有原型，因此无关的继承选项不会影响它们。
 
-区域设置数据会注册 CLDR 默认内容变体，例如英语对应的 `en-US`。
-加载地区数据时会保留显式加载的语言数据。
+区域设置数据会注册 CLDR 默认内容变体，例如英语对应的 `en-US`。加载地区数据时会保留显式加载的语言数据。
 
 ## Rust 与 Hermes
 
-实验性的 `formatjs_intl_relativetimeformat` crate 支持所有相对
-时间单位、long/short/narrow 样式、numeric 的 always/auto 以及格式化的各部分（parts）。
-[Hermes Intl SDK](/docs/guides/hermes-intl) 会编译所选的区域设置记录。
-自定义 Rust 提供方可以使用未编译的注册表以及
-`//crates/intl_relativetimeformat:locale_data` 来注册 JSON 数据包。每个数据包都包含相对时间模式以及其自有的
-数字和复数数据。不需要宿主 ICU 或全局 JS 格式化器。
+实验性的 `formatjs_intl_relativetimeformat` crate 支持所有相对时间单位、long/short/narrow 样式、numeric 的 always/auto 以及格式化的各部分（parts）。
+[Hermes Intl SDK](/docs/guides/hermes-intl) 会编译所选的区域设置记录。自定义 Rust 提供方可以使用未编译的注册表以及
+`//crates/intl_relativetimeformat:locale_data` 来注册 JSON 数据包。每个数据包都包含相对时间模式以及其自有的数字和复数数据。不需要宿主 ICU 或全局 JS 格式化器。
 
-Rust 调用方使用所请求的区域设置标签和类型化选项创建实例，
-然后对规范化后的 Number 文本和单位进行格式化。已有实例在之后有新的注册时
-仍会保留其原有数据。一个自有的 C ABI 将区域设置解析与
-最终创建分离开来，并保留 UTF-16 单位校验。
+Rust 调用方使用所请求的区域设置标签和类型化选项创建实例，然后对规范化后的 Number 文本和单位进行格式化。已有实例在之后有新的注册时仍会保留其原有数据。一个自有的 C ABI 将区域设置解析与最终创建分离开来，并保留 UTF-16 单位校验。
 
-Hermes 应用需要链接 `//native/hermes:relativetimeformat`，安装
-规范化功能，然后调用 `formatjs::installRelativeTimeFormat(runtime)`。
-该 SDK 不需要应用加载区域设置。仍然可以通过
-`Intl.RelativeTimeFormat.__addLocaleData` 进行显式覆盖。
-独立 SDK 包含 `:relativetimeformat`、头文件、适配器源码、
-用于预编译安装的 `js/39-IntlRelativeTimeFormat.js`、已编译的区域设置以及
+Hermes 应用需要链接 `//native/hermes:relativetimeformat`，安装规范化功能，然后调用 `formatjs::installRelativeTimeFormat(runtime)`。该 SDK 不需要应用加载区域设置。仍然可以通过
+`Intl.RelativeTimeFormat.__addLocaleData` 进行显式覆盖。独立 SDK 包含 `:relativetimeformat`、头文件、适配器源码、用于预编译安装的 `js/39-IntlRelativeTimeFormat.js`、已编译的区域设置以及
 `examples/relativetimeformat-smoke.ts`。请参阅
 [SDK 指南](https://github.com/formatjs/formatjs/blob/main/native/hermes/package/README.md)。
 
@@ -283,10 +267,8 @@ Hermes 应用需要链接 `//native/hermes:relativetimeformat`，安装
 | formatToParts          | 1,957,444 |             1,314,708 |     2,128,231 |
 | 构造 + resolvedOptions |   655,920 |               584,223 |       221,976 |
 
-“TS”使用宿主环境的 Intl 辅助函数；“TS 完整辅助函数”会安装所有 FormatJS Intl API。
-模块加载和数据注册不计入测量。构造相关的行包含
-`resolvedOptions()`。这些都是桌面端微基准测试；原生区域设置数据可能
-有所不同。† 标记噪声较大的行（各轮最大值/最小值 > 1.5）。请参阅[工作负载、命令和原始结果](https://github.com/formatjs/formatjs/tree/main/benchmarks/polyfills)。
+“TS”使用宿主环境的 Intl 辅助函数；“TS 完整辅助函数”会安装所有 FormatJS Intl API。模块加载和数据注册不计入测量。构造相关的行包含
+`resolvedOptions()`。这些都是桌面端微基准测试；原生区域设置数据可能有所不同。† 标记噪声较大的行（各轮最大值/最小值 > 1.5）。请参阅[工作负载、命令和原始结果](https://github.com/formatjs/formatjs/tree/main/benchmarks/polyfills)。
 
 ### Rust 核心
 

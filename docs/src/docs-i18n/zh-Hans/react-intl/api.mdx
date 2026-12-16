@@ -182,8 +182,7 @@ TypeScript 6.0+ 内置了原生的 Temporal 类型声明。在 `tsconfig.json` �
 API 和组件的输入类型。
 
 日期/时间 API（包括 parts 和范围）接受 `Temporal.PlainDate`、
-`PlainDateTime`、`PlainTime`、`PlainYearMonth`、`PlainMonthDay` 和 `Instant`。
-这包括 `useIntl()`、客户端/服务端的 `createIntl()`，以及对应的
+`PlainDateTime`、`PlainTime`、`PlainYearMonth`、`PlainMonthDay` 和 `Instant`。这包括 `useIntl()`、客户端/服务端的 `createIntl()`，以及对应的
 `FormattedDate`、`FormattedTime`、parts 和范围组件。
 
 运行时的 `Intl.DateTimeFormat` 必须支持 Temporal，否则请使用
@@ -191,19 +190,15 @@ API 和组件的输入类型。
 React Intl 会直接传递 Temporal 对象，而不会将其转换为 `Date`。
 Plain 类型的值会保留其挂钟时间字段；instant 则使用格式化器的时区。
 
-选项必须与 Temporal 类型有交集。`formatTime` 默认使用小时和分钟，
-因此在使用这些默认值时，请使用 `PlainTime`、`PlainDateTime` 或 `Instant`。
-`PlainYearMonth` 和 `PlainMonthDay` 需要完全匹配的 `calendar` 选项，
-包括 `iso8601`。范围的两个端点必须是相同的 Temporal 类型。
-不支持 `ZonedDateTime`；请先将其转换为 `Instant` 或某种 plain 类型。
+选项必须与 Temporal 类型有交集。`formatTime` 默认使用小时和分钟，因此在使用这些默认值时，请使用 `PlainTime`、`PlainDateTime` 或 `Instant`。
+`PlainYearMonth` 和 `PlainMonthDay` 需要完全匹配的 `calendar` 选项，包括 `iso8601`。范围的两个端点必须是相同的 Temporal 类型。不支持 `ZonedDateTime`；请先将其转换为 `Instant` 或某种 plain 类型。
 
 ```tsx
 <FormattedDate value={Temporal.PlainDate.from('2026-11-17')} />
 <FormattedTime value={Temporal.PlainTime.from('12:30')} />
 ```
 
-当运行时的 `Intl.DurationFormat` 支持 Temporal 集成时，
-时长 API 和组件可以接受 `Temporal.Duration` 和 ISO 时长字符串。
+当运行时的 `Intl.DurationFormat` 支持 Temporal 集成时，时长 API 和组件可以接受 `Temporal.Duration` 和 ISO 时长字符串。
 
 ## formatDate
 
@@ -329,8 +324,7 @@ intl.formatNumber(1000, {style: 'currency', currency: 'USD'})
 
 **使用 `unit` 格式化数字**
 
-目前这是 ES2020 [NumberFormat](https://tc39.es/ecma402/#numberformat-objects) 的一部分。
-我们在[这里](/docs/polyfills/intl-numberformat)提供了 Polyfill，并且 `react-intl` 的类型允许用户传入
+目前这是 ES2020 [NumberFormat](https://tc39.es/ecma402/#numberformat-objects) 的一部分。我们在[这里](/docs/polyfills/intl-numberformat)提供了 Polyfill，并且 `react-intl` 的类型允许用户传入
 [认可的单位](/docs/polyfills/intl-numberformat#支持的单位)：
 
 ```tsx live
@@ -379,7 +373,7 @@ intl.formatPlural(4, {type: 'ordinal'})
 ```
 
 <Admonition type="danger" title="多语言支持">
-  此函数只应在只需支持一种语言的应用中使用。 如果你的应用支持多种语言，请改用
+  此函数只应在只需支持一种语言的应用中使用。如果你的应用支持多种语言，请改用
   [`formatMessage`](#formatmessage)。
 </Admonition>
 
@@ -517,8 +511,7 @@ type MessageDescriptor = {
 的第一个泛型参数接受 ICU 参数类型。可选的第二个泛型参数默认为
 `React.ReactNode`；对于常规的 React 富文本输出，可以省略它。
 
-`$t` 与 `formatMessage` 共享所有重载，包括在不带泛型的调用中
-为富文本回调提供上下文类型推断。
+`$t` 与 `formatMessage` 共享所有重载，包括在不带泛型的调用中为富文本回调提供上下文类型推断。
 
 ```tsx
 import {type MessageTag, type MessageValue} from 'react-intl'
@@ -529,23 +522,14 @@ intl.$t<{name: MessageValue; b: MessageTag}, React.ReactNode>(
 )
 ```
 
-`MessageValue` 表示未格式化的占位符；`MessageTag` 表示
-标签回调。对于数值参数，请使用 `number | bigint` 等具体类型。
+`MessageValue` 表示未格式化的占位符；`MessageTag` 表示标签回调。对于数值参数，请使用 `number | bigint` 等具体类型。
 
 在不传入泛型时，普通描述符保持宽松：TypeScript 不会解析
-ICU 字符串来要求必需参数，也不会检查每个占位符的类型。
-例如，`intl.$t({defaultMessage: '{count, number}'})` 仍能通过编译，
-尽管缺失的值可能导致运行时格式化错误。
+ICU 字符串来要求必需参数，也不会检查每个占位符的类型。例如，`intl.$t({defaultMessage: '{count, number}'})` 仍能通过编译，尽管缺失的值可能导致运行时格式化错误。
 
 由 `defineMessage<Values>(descriptor)` 或
-`defineMessages<Contracts>(messages)` 生成的描述符会将其契约带入
-不带泛型的调用中。不带泛型的辅助函数会附带一个空契约；之后的
-格式化调用会拒绝多余的值。`TypedMessageDescriptor` 同样默认为
-该空契约。对于包含参数的消息，请提供契约，或启用
-`formatjs/enforce-message-types` 并配合 `generateTypes: true`。
-手写的契约必须与消息匹配；TypeScript 不会验证二者是否
-匹配。运行时格式化行为不变。同样的规则也适用于来自 `react-intl/server` 的格式化器和
-带类型的辅助函数。
+`defineMessages<Contracts>(messages)` 生成的描述符会将其契约带入不带泛型的调用中。不带泛型的辅助函数会附带一个空契约；之后的格式化调用会拒绝多余的值。`TypedMessageDescriptor` 同样默认为该空契约。对于包含参数的消息，请提供契约，或启用
+`formatjs/enforce-message-types` 并配合 `generateTypes: true`。手写的契约必须与消息匹配；TypeScript 不会验证二者是否匹配。运行时格式化行为不变。同样的规则也适用于来自 `react-intl/server` 的格式化器和带类型的辅助函数。
 
 关于从之前的泛型位置迁移，请参阅 [12.x 升级指南](/docs/react-intl/upgrade-guide-12.x)。
 
@@ -613,7 +597,7 @@ intl.formatMessage(messages.greeting, {name: 'Eric', bold: str => <b>{str}</b>})
 我们使用 [`defineMessages`](#definemessagesdefinemessage) 定义消息，是为了支持通过 `babel-plugin-formatjs` 进行提取；如果你不使用该 Babel 插件，则无需这样做。
 
 <Admonition type="info" title="简单消息">
-  消息可以是 _不含_ 占位符的简单字符串，这也是最常见的 消息类型。
+  消息可以是 _不含_ 占位符的简单字符串，这也是最常见的消息类型。
 </Admonition>
 
 ## defineMessages/defineMessage
@@ -632,7 +616,7 @@ function defineMessages(
 function defineMessage(messageDescriptor: MessageDescriptor): MessageDescriptor
 ```
 
-这些函数由 `react-intl` 包导出，本质上只是供我们的 CLI 及 Babel/TS 插件在编译 JavaScript 源文件中定义的默认消息时使用的 _钩子_ 。该函数仅原样返回传入的消息描述符映射对象。
+这些函数由 `react-intl` 包导出，本质上只是供我们的 CLI 及 Babel/TS 插件在编译 JavaScript 源文件中定义的默认消息时使用的 _钩子_。该函数仅原样返回传入的消息描述符映射对象。
 
 ```ts
 const messages = defineMessages({
@@ -653,8 +637,7 @@ const msg = defineMessage({
 ## formatDuration
 
 使用 provider 的区域设置格式化时长对象。接受除 `localeMatcher` 之外的
-`Intl.DurationFormatOptions`，外加来自 `formats.duration` 的 `format` 名称。
-显式选项会覆盖具名格式。
+`Intl.DurationFormatOptions`，外加来自 `formats.duration` 的 `format` 名称。显式选项会覆盖具名格式。
 
 ```tsx
 const intl = useIntl()
@@ -663,17 +646,12 @@ intl.formatDuration({minutes: 3, seconds: 42}, {style: 'long'})
 ```
 
 请传入包含各时长单位的对象，而不是时间戳或总毫秒数。此 API 需要原生的 `Intl.DurationFormat` 支持或
-[`@formatjs/intl-durationformat` Polyfill](/docs/polyfills/intl-durationformat)。
-它也可以通过 `createIntl` 使用，包括从 `react-intl/server` 中使用。
-如果格式化失败，`onError` 会收到错误，且返回值为空字符串。
+[`@formatjs/intl-durationformat` Polyfill](/docs/polyfills/intl-durationformat)。它也可以通过 `createIntl` 使用，包括从 `react-intl/server` 中使用。如果格式化失败，`onError` 会收到错误，且返回值为空字符串。
 
 ## formatDurationToParts
 
 接受与 `formatDuration` 相同的参数，并返回
-`Intl.DurationFormat.prototype.formatToParts()` 的输出，其中数值部分包含单位元数据。
-可以用它来自定义格式化结果中的各个片段。
-如果格式化失败，`onError` 会收到错误，且返回值为
-空数组。
+`Intl.DurationFormat.prototype.formatToParts()` 的输出，其中数值部分包含单位元数据。可以用它来自定义格式化结果中的各个片段。如果格式化失败，`onError` 会收到错误，且返回值为空数组。
 
 ```tsx
 intl.formatDurationToParts({minutes: 3, seconds: 42}, {style: 'long'})
@@ -701,12 +679,7 @@ intl.$t({id: 'cart.empty'})
 intl.$t({id: 'cart.total'})
 ```
 
-对于已知的字面量 ID，会检查必需参数、空契约以及富文本回调。
-联合类型的 ID 要求所提供的值对每一条可能的已注册消息都有效。
-动态字符串和未注册的 ID 保留旧有行为；此映射不会
-取代单独的 `FormatjsIntl.Message.ids` 限制。
-显式的参数泛型和带类型的描述符会保留各自的契约。
-运行时不会进行任何 ICU 解析、注册或冻结操作。
+对于已知的字面量 ID，会检查必需参数、空契约以及富文本回调。联合类型的 ID 要求所提供的值对每一条可能的已注册消息都有效。动态字符串和未注册的 ID 保留旧有行为；此映射不会取代单独的 `FormatjsIntl.Message.ids` 限制。显式的参数泛型和带类型的描述符会保留各自的契约。运行时不会进行任何 ICU 解析、注册或冻结操作。
 
 对于已经带有生成契约的目录，可以使用来自任一包的
 `MessageArgumentsFromCatalog<typeof messages>`：
@@ -724,15 +697,11 @@ declare global {
 }
 ```
 
-目录条目必须保留字面量 ID。必要时，请使用辅助函数中显式的描述符
-元数据泛型；被拓宽为 `string` 的 ID 会被忽略。请保持 ID 唯一：
-重复的目录 ID 会合并它们的契约。此 API 使用的是现有的带类型
-目录或应用声明；它不会新增 CLI 声明生成器。
+目录条目必须保留字面量 ID。必要时，请使用辅助函数中显式的描述符元数据泛型；被拓宽为 `string` 的 ID 会被忽略。请保持 ID 唯一：重复的目录 ID 会合并它们的契约。此 API 使用的是现有的带类型目录或应用声明；它不会新增 CLI 声明生成器。
 
 ### 共享纯文本格式化器
 
-对于既可接受核心格式化器也可接受 React 格式化器、并生成文本的辅助函数（例如页面标题和元数据），
-请使用 `TextMessageFormatter`。它从
+对于既可接受核心格式化器也可接受 React 格式化器、并生成文本的辅助函数（例如页面标题和元数据），请使用 `TextMessageFormatter`。它从
 `@formatjs/intl`、`react-intl` 和 `react-intl/server` 中导出。
 
 ```ts
@@ -749,14 +718,9 @@ pageTitle(coreIntl.formatMessage, 2)
 pageTitle(reactIntl.$t, 2)
 ```
 
-此类型会保留显式的参数契约、带类型的描述符以及已注册的
-消息 ID。富文本回调接收 `string[]`，并且必须返回字符串；
-不接受 React 元素。它不会添加任何运行时包装，也不会改变
-用于渲染富内容的完整格式化器类型。
+此类型会保留显式的参数契约、带类型的描述符以及已注册的消息 ID。富文本回调接收 `string[]`，并且必须返回字符串；不接受 React 元素。它不会添加任何运行时包装，也不会改变用于渲染富内容的完整格式化器类型。
 
 ### 品牌化消息文本
 
-启用[品牌化消息文本](/docs/intl#品牌化消息文本)后，
-纯文本的 `formatMessage`、`$t` 和 `TextMessageFormatter`
-调用会返回 `FormattedText`。两个 React 入口都导出此类型以及 `MessageTextOutput`。
-富文本和 `<FormattedMessage>` 保持不变。
+启用[品牌化消息文本](/docs/intl#品牌化消息文本)后，纯文本的 `formatMessage`、`$t` 和 `TextMessageFormatter`
+调用会返回 `FormattedText`。两个 React 入口都导出此类型以及 `MessageTextOutput`。富文本和 `<FormattedMessage>` 保持不变。

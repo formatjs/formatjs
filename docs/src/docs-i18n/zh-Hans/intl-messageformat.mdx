@@ -252,13 +252,13 @@ new IntlMessageFormat('hello').format() // prints out hello
 new IntlMessageFormat(parse('hello')).format() // prints out hello
 ```
 
-由于 `AST` 可以缓存，这对 SSR 或支持预加载/预编译的平台能够显著提升性能。
+由于 `AST` 可以缓存，这有助于提升 SSR 或支持预加载/预编译的平台的性能。
 
 如果所有消息都已是 AST，请将 `@formatjs/icu-messageformat-parser` 设置别名为 `@formatjs/icu-messageformat-parser/no-parser.js` 以排除解析器。请参阅[打包工具配置](/docs/guides/advanced-usage#不含解析器的-react-intl)。
 
 ### 格式化器
 
-对于复杂消息，初始化 `Intl.*` 构造函数的开销可能较高。因此，我们允许用户传入 `formatters` 以提供这些 `Intl` 对象的记忆化实例。根据下方的基准测试结果，将该选项与[传入 AST](#传入-ast) 以及 `fast-memoize` 结合使用，性能最高可提升 30 倍。
+对于复杂消息，初始化 `Intl.*` 构造函数的开销可能较高。因此，我们允许用户传入 `formatters` 以提供这些 `Intl` 对象的记忆化实例。根据下方的基准测试结果，将该选项与[传入 AST](#传入-ast) 以及 `fast-memoize` 结合使用，性能可提升 30 倍。
 
 例如：
 

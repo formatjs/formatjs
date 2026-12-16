@@ -48,12 +48,7 @@ pnpm add -D @formatjs/unplugin
 
 该插件会处理来自以下调用的消息描述符：`defineMessages()`、`defineMessage()`、`intl.formatMessage`、`$t`、`$formatMessage` 以及 `<FormattedMessage>`。
 
-调用按函数名或方法名进行匹配，与接收者无关。这包括
-带命名空间的声明以及所配置的 `additionalFunctionNames`。对于内联描述符、`defineMessages` 映射
-及其中的各个条目（包括嵌套组合），括号
-和 TypeScript 包装（`as`、`satisfies`、非空断言以及尖括号
-断言）都是透明的。转换过程会保留
-这些包装。
+调用按函数名或方法名进行匹配，与接收者无关。这包括带命名空间的声明以及所配置的 `additionalFunctionNames`。对于内联描述符、`defineMessages` 映射及其中的各个条目（包括嵌套组合），括号和 TypeScript 包装（`as`、`satisfies`、非空断言以及尖括号断言）都是透明的。转换过程会保留这些包装。
 
 ### Vite
 
@@ -178,7 +173,7 @@ React.createElement(FormattedMessage, {
 ```
 
 <Admonition type="info" title="description">
-  我们的插件还会移除 `description`，因为它只供译者参考，而不面向 最终用户。
+  我们的插件还会移除 `description`，因为它只供译者参考，而不面向最终用户。
 </Admonition>
 
 ## 从 babel-plugin-formatjs 迁移
@@ -189,10 +184,8 @@ React.createElement(FormattedMessage, {
 
 在 FreeBSD x64 上，静态求值会使用可选的 `@formatjs/cli-native-freebsd-x64` 包。
 
-消息字段可以引用局部 `const` 字符串，包括别名、模板字符串、
-字符串拼接以及常量条件表达式。OXC 通过
-`@formatjs/cli-lib` 执行原生作用域分析和静态求值。常量必须在引用之前初始化。对于 JSX 和消息描述符，
-会遵循词法作用域和变量遮蔽规则。
+消息字段可以引用局部 `const` 字符串，包括别名、模板字符串、字符串拼接以及常量条件表达式。OXC 通过
+`@formatjs/cli-lib` 执行原生作用域分析和静态求值。常量必须在引用之前初始化。对于 JSX 和消息描述符，会遵循词法作用域和变量遮蔽规则。
 
 ```tsx
 function Greeting() {
@@ -201,8 +194,7 @@ function Greeting() {
 }
 ```
 
-导入的值、可变绑定、解构绑定以及运行时表达式
-仍然无法解析。如果这些消息字段需要生成 ID
+导入的值、可变绑定、解构绑定以及运行时表达式仍然无法解析。如果这些消息字段需要生成 ID
 或预编译 AST，请将其保持为内联形式。
 
 原生表达式求值支持 macOS arm64、Linux x64/arm64（glibc 和

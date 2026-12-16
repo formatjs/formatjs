@@ -1,6 +1,6 @@
 如果你要翻译文本，就需要一种方式，让译者能够表达每种语言在拼写、语法和词形变化方面固有的细微差别。我们使用 [ICU 消息语法](https://unicode-org.github.io/icu/userguide/format_parse/messages)，Java 和 PHP 也使用这种语法。
 
-[`intl-messageformat`](intl-messageformat) 库接收消息和输入数据，并生成格式恰当的字符串。我们提供的所有集成都包含此功能。
+[`intl-messageformat`](/docs/intl-messageformat) 库接收消息和输入数据，并生成格式恰当的字符串。我们提供的所有集成都包含此功能。
 
 以下各节介绍 ICU 消息语法，并展示如何使用 FormatJS 库提供的这些功能：
 
@@ -83,7 +83,7 @@ Hello everyone
   defaultValues='{"num": 123.4}'
 />
 
-更多详情请参阅 [Fraction Precision](https://unicode-org.github.io/icu/userguide/format_parse/numbers/skeletons.html#fraction-precision)。
+更多详情请参阅[小数精度](https://unicode-org.github.io/icu/userguide/format_parse/numbers/skeletons.html#fraction-precision)。
 
 ### `date` 类型
 
@@ -151,7 +151,7 @@ Hello everyone
 `other` 匹配分支比较特殊，会在没有其他分支匹配时使用。（这类似于某些编程语言中 switch 的 `default` 分支。）请注意，`other` 在匹配模式中被视为保留关键字，而不是变量查找，因此即使你的输入数据中包含名为 `other` 的字段，它也始终会作为回退分支。
 
 <Admonition type="danger">
-  根据 `icu4j` 的实现，`other` 是必需的。如果使用 `select` 时 没有
+  根据 `icu4j` 的实现，`other` 是必需的。如果使用 `select` 时没有
   `other`，我们会抛出错误。
 </Admonition>
 
@@ -189,13 +189,13 @@ match 是一个字面量值，会与以下复数类别之一进行匹配。并�
 - `=value`：用于匹配某个特定值，而不考虑当前区域设置的复数类别。
 
 <Admonition type="info">
-  不要用 `=1` 代替 `one`。`one` 并不总是表示 `1`，而是 表示
+  不要用 `=1` 代替 `one`。`one` 并不总是表示 `1`，而是表示
   `singular`（单数），在某些区域设置中，它能匹配的不只是数字 `1`。
   有些区域设置会将所有以 `1` 结尾的数字（例如 1、11、111）都视为 `singular`。
 </Admonition>
 
 <Admonition type="danger">
-  根据 `icu4j` 的实现，`other` 是必需的。如果使用 `plural` 时 没有
+  根据 `icu4j` 的实现，`other` 是必需的。如果使用 `plural` 时没有
   `other`，我们会抛出错误。
 </Admonition>
 
@@ -242,7 +242,7 @@ match 是一个字面量值，会与以下复数类别之一进行匹配。并�
 - `=value`：用于匹配某个特定值，而不考虑当前区域设置的复数类别。
 
 <Admonition type="danger">
-  根据 `icu4j` 的实现，`other` 是必需的。如果使用 `selectordinal` 时 没有
+  根据 `icu4j` 的实现，`other` 是必需的。如果使用 `selectordinal` 时没有
   `other`，我们会抛出错误。
 </Admonition>
 
@@ -326,8 +326,7 @@ function PriceDisplay() {
   消息中定义它们，并在 `values` 对象中提供对应的处理函数。
 
 你还可以通过 `IntlProvider` 中的
-[defaultRichTextElements](/docs/intl#defaultrichtextelements) 配置全局设置默认处理函数，
-这样就不必为每条消息都传入它们。
+[defaultRichTextElements](/docs/intl#defaultrichtextelements) 配置全局设置默认处理函数，这样就不必为每条消息都传入它们。
 
 </Admonition>
 
@@ -343,8 +342,7 @@ ASCII 单引号 `'`（U+0027）可用于转义消息文本部分中的语法字�
 
 <IcuEditor defaultMessage="'<notATag>hello</notATag>'" />
 
-两个连续的 ASCII 单引号表示一个 ASCII 单引号，类似于 `printf` 中用 `%%` 表示一个 `%`。
-不过，我们建议在面向人类阅读的字符串中使用弯引号 `’`（U+2019），只在 ICU 消息语法中使用 ASCII 单引号 `'`
+两个连续的 ASCII 单引号表示一个 ASCII 单引号，类似于 `printf` 中用 `%%` 表示一个 `%`。不过，我们建议在面向人类阅读的字符串中使用弯单引号 `’`（U+2019），只在 ICU 消息语法中使用 ASCII 单引号 `'`
 （U+0027）。
 
 <IcuEditor defaultMessage="This '{isn''t}' obvious." />

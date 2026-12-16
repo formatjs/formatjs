@@ -420,16 +420,13 @@ rules_formatjs 使用原生 Rust CLI 工具链，该工具链会针对你的平�
 - **即时启动**——无需初始化 JavaScript 运行时
 - **适合 CI/CD**——在持续集成中构建迅速
 
-原生 CLI 使用 Rayon 并行处理每个文件的工作。默认情况下，Rayon 使用
-可用的逻辑 CPU 数量。在资源受限的 CI 执行器上运行时，可以设置 `RAYON_NUM_THREADS`
+原生 CLI 使用 Rayon 并行处理每个文件的工作。默认情况下，Rayon 使用可用的逻辑 CPU 数量。在资源受限的 CI 执行器上运行时，可以设置 `RAYON_NUM_THREADS`
 来限制工作线程数。
 
 这些规则所使用的 Rust CLI 覆盖了原生工具链所支持的
 FormatJS 工作流。`@formatjs/cli` 中仅限 Node.js 的行为，例如
-Vue、Svelte、Handlebars、Glimmer、GTS 和 GJS 的框架模板提取，
-在独立的原生二进制文件中不可用。用于编译的自定义 JavaScript
-格式化器文件在 Node.js CLI 中已被弃用，
-独立的原生二进制文件也不支持它们。
+Vue、Svelte、Handlebars、Glimmer、GTS 和 GJS 的框架模板提取，在独立的原生二进制文件中不可用。用于编译的自定义 JavaScript
+格式化器文件在 Node.js CLI 中已被弃用，独立的原生二进制文件也不支持它们。
 
 ## 常见工作流
 

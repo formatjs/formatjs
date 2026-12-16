@@ -86,10 +86,8 @@ function foo() {
 }
 ```
 
-TypeScript 包装语法（`as`、`satisfies`、非空断言，以及 `.ts` 文件中的尖括号
-断言）不会隐藏内联描述符。这同样适用于
-`defineMessages` 映射及其中的各个条目。自动修复会保留
-外层的包装语法。
+TypeScript 包装语法（`as`、`satisfies`、非空断言，以及 `.ts` 文件中的尖括号断言）不会隐藏内联描述符。这同样适用于
+`defineMessages` 映射及其中的各个条目。自动修复会保留外层的包装语法。
 
 ```tsx
 const wrappedIntl = useIntl()
@@ -135,8 +133,7 @@ messages.defineMessages({
 1. `recommended`
 1. `strict`
 
-使用这些配置，你可以在简化配置的同时，仍然使用一套符合你
-质量标准的规则。
+使用这些配置，你可以在简化配置的同时，仍然使用一套符合你质量标准的规则。
 
 ### 示例
 
@@ -207,9 +204,7 @@ export default [
 ]
 ```
 
-字符串条目会禁止该类型的所有元素。对象条目则允许
-指定名称的变量作为例外。当存在 `options` 时，选择器的选项
-必须与该列表完全一致。`recommended` 和 `strict` 都会禁止
+字符串条目会禁止该类型的所有元素。对象条目则允许指定名称的变量作为例外。当存在 `options` 时，选择器的选项必须与该列表完全一致。`recommended` 和 `strict` 都会禁止
 `selectordinal`，并且只允许将 `select` 用于带有 `male`、`female` 和
 `other` 选项的 `gender`。
 
@@ -332,17 +327,12 @@ export default [
 ```
 
 不带选项时，该规则只检查 `defaultMessage` 是否存在。
-`recommended` 和 `strict` 都设置了 `literal`。当覆盖配置只修改严重级别时，ESLint 会保留继承的选项，
-因此 `'error'` 或 `['error']` 不会
-清除 `literal`。如需覆盖，请在预设之后设置 `anything`。设置为 `off`
+`recommended` 和 `strict` 都设置了 `literal`。当覆盖配置只修改严重级别时，ESLint 会保留继承的选项，因此 `'error'` 或 `['error']` 不会清除 `literal`。如需覆盖，请在预设之后设置 `anything`。设置为 `off`
 会禁用整条规则，包括存在性检查。
 
 ### `enforce-placeholders`
 
-对于 JavaScript 或只需要内联占位符检查的项目，请保留此规则。
-它与 [`enforce-message-types`](#enforce-message-types) 共享缺失值/未使用值检查、`ignoreList` 以及解析器设置。
-这两条规则都没有被弃用。
-每个文件只选择其中一条规则，以避免重复的诊断信息。
+对于 JavaScript 或只需要内联占位符检查的项目，请保留此规则。它与 [`enforce-message-types`](#enforce-message-types) 共享缺失值/未使用值检查、`ignoreList` 以及解析器设置。这两条规则都没有被弃用。每个文件只选择其中一条规则，以避免重复的诊断信息。
 
 确保在消息包含占位符（number/date/time/plural/select/selectordinal）时传入所有值。这要求以字面量对象（而不是变量）的形式传入值。
 
@@ -659,8 +649,7 @@ const messages = defineMessages({
 <input aria-label={`Untranslated label`} />
 ```
 
-此 linter 会报告 JSX 子元素中的文本字面量或字符串表达式，包括字符串
-拼接表达式。它还会检查某些可自定义的 JSX
+此 linter 会报告 JSX 子元素中的文本字面量或字符串表达式，包括字符串拼接表达式。它还会检查某些可自定义的 JSX
 属性。
 
 #### 示例
@@ -814,8 +803,7 @@ const messages = defineMessages({
 
 不要在消息文本中使用其他模板语法的占位符：`{{name}}`（Mustache、Handlebars、i18next）或 printf 的 `%s`、`%d`、`%1$s` 和 `%(name)s`。包含在 strict 配置中。
 
-与其他文本（包括 CJK 字符）相邻的 printf 占位符也会被检测到。
-转义的百分号对（`%%`）保持为字面量。
+与其他文本（包括 CJK 字符）相邻的 printf 占位符也会被检测到。转义的百分号对（`%%`）保持为字面量。
 
 #### 原因
 
@@ -1024,15 +1012,13 @@ export default [
 
 ### `no-complex-selectors`
 
-确保句子不会过于复杂。
-复杂度取决于根据句子中的选择器将其展开后会产生多少个字符串。例如：
+确保句子不会过于复杂。复杂度取决于根据句子中的选择器将其展开后会产生多少个字符串。例如：
 
 ```
 I have {count, plural, one{a dog} other{many dogs}}
 ```
 
-的复杂度为 2，因为展开该 plural 选择器后会得到 2 个句子：`I have a dog` 和 `I have many dogs`。
-默认的复杂度上限为 20（以 [Smartling 作为参考](https://help.smartling.com/hc/en-us/articles/360008030994-ICU-MessageFormat)）
+的复杂度为 2，因为展开该 plural 选择器后会得到 2 个句子：`I have a dog` 和 `I have many dogs`。默认的复杂度上限为 20（以 [Smartling 作为参考](https://help.smartling.com/hc/en-us/articles/360008030994-ICU-MessageFormat)）
 
 #### 选项
 
@@ -1083,8 +1069,7 @@ export default [
 让 JSX 中的代码风格保持一致，并减少语法上的杂乱。
 
 `--fix` 会转换来自 `useIntl()` 绑定的直接 JSX 子元素，并管理
-`FormattedMessage` 的导入。只有简单的内联描述符会被修复；不安全的
-情况仍然只报告。hook 调用会被保留。
+`FormattedMessage` 的导入。只有简单的内联描述符会被修复；不安全的情况仍然只报告。hook 调用会被保留。
 
 ### `prefer-full-sentence`
 
@@ -1195,7 +1180,7 @@ I have {
 
 ```icu-message-format
 I won the {ranking}{
-  count, selectordinal,
+  ranking, selectordinal,
     one {st}
     two {nd}
     few {rd}
@@ -1206,8 +1191,8 @@ I won the {ranking}{
 **正确：**
 
 ```icu-message-format
-I won the {ranking}{
-  count, selectordinal,
+I won the {
+  ranking, selectordinal,
     one {#st}
     two {#nd}
     few {#rd}
@@ -1238,8 +1223,7 @@ I won the {ranking}{
 ```
 
 该规则未包含在 recommended 或 strict 预设中。请保持启用：
-TypeScript 会检查生成的类型，但只有 linter 会检查这些类型是否仍然
-与你的消息文本相匹配。
+TypeScript 会检查生成的类型，但只有 linter 会检查这些类型是否仍然与你的消息文本相匹配。
 
 ```ts
 // Before
@@ -1265,10 +1249,7 @@ intl.formatMessage(items) // Type error: count is required
   枚举成员键。引用使用 `MessageValuesOf<typeof message>`。
 - 仅被消息辅助函数和格式化器调用使用的本地 `const` 描述符。
 
-自动修复会更新第一个泛型参数（包括手写的类型），并保留
-可选的第二个泛型参数。它会按需添加类型导入。辅助函数默认
-不带参数，因此空消息不需要 `<{}>` 或 `{typed: true}` 选项。
-需要显式空契约的混合目录和内联调用会使用
+自动修复会更新第一个泛型参数（包括手写的类型），并保留可选的第二个泛型参数。它会按需添加类型导入。辅助函数默认不带参数，因此空消息不需要 `<{}>` 或 `{typed: true}` 选项。需要显式空契约的混合目录和内联调用会使用
 `NoMessageValues`，它从对应的 FormatJS 包中导入。该类型为
 `Record<never, never>`，因此生成的契约可以与
 `@typescript-eslint/no-empty-object-type` 配合使用，而无需禁用该规则。
@@ -1299,9 +1280,7 @@ const messages = defineMessages<{
 | 普通占位符       | `MessageValue`                     |
 | 富文本标签       | `MessageTag`（格式化时为回调函数） |
 
-类型包含来自每个 ICU 分支的参数。同一参数的不兼容用法
-会产生诊断信息，而不是修复。生成的属性是只读的；
-但这不会在运行时冻结对象。
+类型包含来自每个 ICU 分支的参数。同一参数的不兼容用法会产生诊断信息，而不是修复。生成的属性是只读的；但这不会在运行时冻结对象。
 
 ### 选项
 
@@ -1319,22 +1298,14 @@ const messages = defineMessages<{
 ### 显式注解和动态键
 
 自动修复会将宽泛的 `MessageDescriptor` 注解替换为
-`TypedMessageDescriptor` 类型，包括目录中每条消息各自的类型。它
-支持本地别名、导入的描述符别名、`Record` 类型、属性
-映射以及 `Readonly` 包装。这些注解可以与 `isolatedDeclarations` 配合使用。
+`TypedMessageDescriptor` 类型，包括目录中每条消息各自的类型。它支持本地别名、导入的描述符别名、`Record` 类型、属性映射以及 `Readonly` 包装。这些注解可以与 `isolatedDeclarations` 配合使用。
 
-**目录键会变得精确：** 宽泛的索引签名和可选条目会被
-替换为实际存在的消息。在索引之前，请将动态键收窄为
-`keyof typeof messages`。被选中的消息所需的值必须对
-它可能引用的每条消息都有效。
+**目录键会变得精确：** 宽泛的索引签名和可选条目会被替换为实际存在的消息。在索引之前，请将动态键收窄为
+`keyof typeof messages`。被选中的消息所需的值必须对它可能引用的每条消息都有效。
 
 ### 限制
 
-类型生成需要静态的消息文本。它无法从仅含 ID 的
-消息、动态字符串、展开语法或任意计算属性中推导类型。构造函数的
-修复支持静态的 `ignoreTag` 选项，但不支持已解析的 AST 输入或动态的
-解析器选项。不受支持的带类型声明会产生诊断信息，而不是
-猜测类型；描述符断言保持不变。
+类型生成需要静态的消息文本。它无法从仅含 ID 的消息、动态字符串、展开语法或任意计算属性中推导类型。构造函数的修复支持静态的 `ignoreTag` 选项，但不支持已解析的 AST 输入或动态的解析器选项。不受支持的带类型声明会产生诊断信息，而不是猜测类型；描述符断言保持不变。
 
 通过包装层传递消息时，请保留生成的类型。将类型拓宽为
 `MessageDescriptor` 或 `any` 会使检查失效。此规则不会生成 JavaScript

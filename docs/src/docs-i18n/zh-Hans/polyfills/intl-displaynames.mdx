@@ -6,12 +6,11 @@
 ## 语言子标签
 
 语言名称包含书写系统、地区和变体子标签。例如，
-`de-1901` 在英语中显示为 “German (Traditional German orthography)”。名称遵循
+`de-1901` 在英语中显示为“German (Traditional German orthography)”。名称遵循
 CLDR 的方言名称和标准名称查找规则，并采用特定于区域设置的组合方式。使用
 `fallback: 'none'` 时，缺失的名称会返回 `undefined`。
 
-自定义区域设置数据可以提供 `patterns.separator`，用于连接各限定词。较旧的
-区域设置数据默认使用 `{0}, {1}`。具体名称可能因区域设置数据的版本而异。
+自定义区域设置数据可以提供 `patterns.separator`，用于连接各限定词。较旧的区域设置数据默认使用 `{0}, {1}`。具体名称可能因区域设置数据的版本而异。
 
 ## ECMA-402 规范符合性
 
@@ -221,29 +220,20 @@ async function polyfill(locale: string) {
 
 ## 代码校验与回退
 
-日历代码使用以连字符分隔的 Unicode 类型标识符；使用下划线的形式
-会抛出 `RangeError`。在应用 `fallback: 'code'` 时，`of` 会返回规范化后的
-代码，例如对于以 `zzz` 传入的未知货币，会返回 `ZZZ`。
-缺失的货币名称会使用所配置的回退方式。`dayPeriod` 字段
-返回该区域设置的标签，例如英语中的 `AM/PM`。
+日历代码使用以连字符分隔的 Unicode 类型标识符；使用下划线的形式会抛出 `RangeError`。在应用 `fallback: 'code'` 时，`of` 会返回规范化后的代码，例如对于以 `zzz` 传入的未知货币，会返回 `ZZZ`。缺失的货币名称会使用所配置的回退方式。`dayPeriod` 字段返回该区域设置的标签，例如英语中的 `AM/PM`。
 
-加载 `und` 区域设置数据时会保留已有的英语数据。无论注册顺序如何，根模式始终
-与特定语言的模式相互独立。
+加载 `und` 区域设置数据时会保留已有的英语数据。无论注册顺序如何，根模式始终与特定语言的模式相互独立。
 
-语言显示名称代码接受由两个、三个或
-五到八个 ASCII 字母组成的 Unicode 语言子标签，并可选择附带书写系统、地区和变体子标签。
+语言显示名称代码接受由两个、三个或五到八个 ASCII 字母组成的 Unicode 语言子标签，并可选择附带书写系统、地区和变体子标签。
 
 日历显示名称使用 `gregory`、`ethioaa` 等代码。CLDR 别名
 `ethiopic-amete-alem` 也会解析为本地化的日历名称。
 
-区域设置数据会注册 CLDR 默认内容变体，例如英语对应的 `en-US`。
-加载地区数据时会保留显式加载的语言数据。
+区域设置数据会注册 CLDR 默认内容变体，例如英语对应的 `en-US`。加载地区数据时会保留显式加载的语言数据。
 
 ## 在 Hermes 上使用 Rust
 
-[Hermes Intl SDK](/docs/guides/hermes-intl) 包含 Rust 版 DisplayNames 以及
-源码/字节码安装器。区域设置数据已编译进压缩包中；如需选择自定义的区域设置集合，请使用
-构建时的区域设置标志。单独的使用方可以链接
+[Hermes Intl SDK](/docs/guides/hermes-intl) 包含 Rust 版 DisplayNames 以及源码/字节码安装器。区域设置数据已编译进压缩包中；如需选择自定义的区域设置集合，请使用构建时的区域设置标志。单独的使用方可以链接
 `:displaynames`，并在完成规范化后调用 `formatjs::installDisplayNames(runtime)`。
 
 ## 性能实测
@@ -257,10 +247,8 @@ async function polyfill(locale: string) {
 | of 语言                | 2,313,876 |               132,623 |       924,125 |
 | 构造 + resolvedOptions |  434,929† |               434,551 |      342,502† |
 
-“TS”使用宿主环境的 Intl 辅助函数；“TS 完整辅助函数”会安装所有 FormatJS Intl API。
-模块加载和数据注册不计入测量。构造相关的行包含
-`resolvedOptions()`。这些都是桌面端微基准测试；原生区域设置数据可能
-有所不同。† 标记噪声较大的行（各轮最大值/最小值 > 1.5）。请参阅[工作负载、命令和原始结果](https://github.com/formatjs/formatjs/tree/main/benchmarks/polyfills)。
+“TS”使用宿主环境的 Intl 辅助函数；“TS 完整辅助函数”会安装所有 FormatJS Intl API。模块加载和数据注册不计入测量。构造相关的行包含
+`resolvedOptions()`。这些都是桌面端微基准测试；原生区域设置数据可能有所不同。† 标记噪声较大的行（各轮最大值/最小值 > 1.5）。请参阅[工作负载、命令和原始结果](https://github.com/formatjs/formatjs/tree/main/benchmarks/polyfills)。
 
 ### Rust 核心
 

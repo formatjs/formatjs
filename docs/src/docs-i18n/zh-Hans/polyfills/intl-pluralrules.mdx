@@ -75,9 +75,7 @@ pr.select(0) // "other"
 
 ## 保留末尾零（Stage 3）
 
-实现了[保留末尾零草案](https://tc39.es/proposal-intl-keep-trailing-zeros/)。
-字符串的精度会影响可见的复数操作数；Number 和 BigInt 输入
-保持原有行为不变。
+实现了[保留末尾零草案](https://tc39.es/proposal-intl-keep-trailing-zeros/)。字符串的精度会影响可见的复数操作数；Number 和 BigInt 输入保持原有行为不变。
 
 ```js
 const pr = new Intl.PluralRules('en')
@@ -90,12 +88,10 @@ new Intl.PluralRules('en', {trailingZeroDisplay: 'stripToMinimum'}).select(
 ) // "one"
 ```
 
-`stripToMinimum` 会去除源数据中超出所配置的最小小数位数/有效数字位数的
-末尾零。数字位数的最大值仍会限制精度。`stripIfInteger`
+`stripToMinimum` 会去除源数据中超出所配置的最小小数位数/有效数字位数的末尾零。数字位数的最大值仍会限制精度。`stripIfInteger`
 会在舍入后的值为整数时去除小数部分。这两种模式都会由
 `resolvedOptions()` 返回。由于这是一个 Stage 3 提案，`shouldPolyfill(locale)`
-默认不将其视为必需；如需检测是否缺少原生支持，请传入 `shouldPolyfill(locale, {stage3: true})`，
-或者导入 `@formatjs/intl-pluralrules/polyfill-force.js`。
+默认不将其视为必需；如需检测是否缺少原生支持，请传入 `shouldPolyfill(locale, {stage3: true})`，或者导入 `@formatjs/intl-pluralrules/polyfill-force.js`。
 
 ## 安装
 
@@ -181,26 +177,19 @@ async function polyfill(locale: string) {
 
 ## 草案选项与范围行为
 
-`notation` 接受 `standard`、`scientific`、`engineering` 和 `compact`。
-无论使用哪种 notation，都会校验 `compactDisplay`，但只有在 `compact` 时才会在结果中报告它。
-紧凑记数法使用共享的紧凑数字默认值。`resolvedOptions()`
+`notation` 接受 `standard`、`scientific`、`engineering` 和 `compact`。无论使用哪种 notation，都会校验 `compactDisplay`，但只有在 `compact` 时才会在结果中报告它。紧凑记数法使用共享的紧凑数字默认值。`resolvedOptions()`
 返回一个普通对象，报告 notation 和舍入设置，并按
 `zero`、`one`、`two`、`few`、`many`、`other` 的顺序列出复数类别。
 `selectRange()` 接受无穷大端点；NaN 仍会抛出 `RangeError`。
 
-对于规则中使用 `c`/`e` 的区域设置，紧凑记数法的复数选择会使用生成的 CLDR 指数表。
-它不要求安装 NumberFormat 的区域设置数据。
+对于规则中使用 `c`/`e` 的区域设置，紧凑记数法的复数选择会使用生成的 CLDR 指数表。它不要求安装 NumberFormat 的区域设置数据。
 
-区域设置数据会注册 CLDR 默认内容变体，例如英语对应的 `en-US`。
-加载地区数据时会保留显式加载的语言数据。
+区域设置数据会注册 CLDR 默认内容变体，例如英语对应的 `en-US`。加载地区数据时会保留显式加载的语言数据。
 
 ## 在 Hermes 上使用 Rust
 
-[Hermes Intl SDK](/docs/guides/hermes-intl) 包含 Rust 版 PluralRules。
-默认区域设置数据已编译进压缩包中；应用脚本无需
-加载 JSON 数据包。可以使用 `--//crates/intl_data:locales=en,fr` 构建自定义 SDK。
-Rust 负责区域设置匹配、精确的数值舍入以及 ICU4X 规则选择。
-单独的使用方仍然可以链接 `:pluralrules`，并在完成规范化后调用
+[Hermes Intl SDK](/docs/guides/hermes-intl) 包含 Rust 版 PluralRules。默认区域设置数据已编译进压缩包中；应用脚本无需加载 JSON 数据包。可以使用 `--//crates/intl_data:locales=en,fr` 构建自定义 SDK。
+Rust 负责区域设置匹配、精确的数值舍入以及 ICU4X 规则选择。单独的使用方仍然可以链接 `:pluralrules`，并在完成规范化后调用
 `formatjs::installPluralRules(runtime)`。
 
 ## 性能实测
@@ -215,10 +204,8 @@ Rust 负责区域设置匹配、精确的数值舍入以及 ICU4X 规则选择�
 | select 序数            |  861,028 |               875,162 |     2,645,170 |
 | 构造 + resolvedOptions |  685,222 |               621,338 |       316,752 |
 
-“TS”使用宿主环境的 Intl 辅助函数；“TS 完整辅助函数”会安装所有 FormatJS Intl API。
-模块加载和数据注册不计入测量。构造相关的行包含
-`resolvedOptions()`。这些都是桌面端微基准测试；原生区域设置数据可能
-有所不同。† 标记噪声较大的行（各轮最大值/最小值 > 1.5）。请参阅[工作负载、命令和原始结果](https://github.com/formatjs/formatjs/tree/main/benchmarks/polyfills)。
+“TS”使用宿主环境的 Intl 辅助函数；“TS 完整辅助函数”会安装所有 FormatJS Intl API。模块加载和数据注册不计入测量。构造相关的行包含
+`resolvedOptions()`。这些都是桌面端微基准测试；原生区域设置数据可能有所不同。† 标记噪声较大的行（各轮最大值/最小值 > 1.5）。请参阅[工作负载、命令和原始结果](https://github.com/formatjs/formatjs/tree/main/benchmarks/polyfills)。
 
 ### Rust 核心
 

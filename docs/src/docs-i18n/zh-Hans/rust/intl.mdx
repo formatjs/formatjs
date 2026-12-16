@@ -146,7 +146,7 @@ fn render(intl: &Intl, file: &SelectedFile) -> FormattedMessage {
 
 其他替换值支持嵌套的 `FormattedMessage` 值（包括借用的消息）、数字、布尔值以及 `formatjs_icu_messageformat::DateTimeValue`。对于可复用的替换映射，请使用 `MessageValues` 并传入 `values: &values`。对于静态描述符，`Intl::format_message_typed` 返回 `Result<FormattedMessage>`，而 `format_message_typed_or_default` 还能在基础设施故障时使用描述符默认值恢复。在最终展示阶段，可使用 `as_str()` 读取结果，或使用 `into_string()` 消费它。
 
-迁移说明：`FormattedMessage::verbatim(...)` 已被移除。请将允许的未翻译来源移至领域自有的 `VerbatimSource` 实现之后，并在编写的消息中使用 `Verbatim::new(&source)` 进行插值。切勿用万能字符串包装器或转发诊断信息的 `"{detail}"` 消息来替代旧构造函数。
+迁移说明：`FormattedMessage::verbatim(...)` 已被移除。请将允许的未翻译来源改为通过领域自有的 `VerbatimSource` 实现提供，并在编写的消息中使用 `Verbatim::new(&source)` 进行插值。切勿用万能字符串包装器或转发诊断信息的 `"{detail}"` 消息来替代旧构造函数。
 
 该类型记录的是格式化路径；它并不保证翻译覆盖率、插值成功、HTML 转义或内容净化。它独立于现有的底层 `formatjs_icu_messageformat::FormattedMessage<T>` 富文本结果。现有的字符串和富文本格式化接口保持不变。
 

@@ -164,18 +164,15 @@ async function polyfill() {
 当本包安装 `Intl.Locale` 时，它还会将 Locale 值与
 `Intl.getCanonicalLocales` 关联起来。如果已安装的规范化函数无法识别
 FormatJS 的私有 Locale 槽，安装过程会将其替换为导入的
-FormatJS 规范化函数。替换之前创建的原生 Locale 值仍然
-可以被识别。单独导入 `Locale` ponyfill 则会保留原生的全局 API。
+FormatJS 规范化函数。替换之前创建的原生 Locale 值仍然可以被识别。单独导入 `Locale` ponyfill 则会保留原生的全局 API。
 
 ## 测试
 
 Bazel `:test262` 目标会基于经过审查的失败基线运行上游测试套件。基线检查通过并不意味着所有测试都已通过。请参阅[一致性报告](https://github.com/formatjs/formatjs/blob/main/knowledge-base/014-test262-conformance.md)；如需要求零失败，请运行 `bazel test //packages/intl-locale:test262-strict`。
 
-Locale Info 的测试覆盖包括排序规则顺序、格式化器默认值、书写系统
-方向元数据以及 Unicode 扩展别名。隔离测试套件会测试
+Locale Info 的测试覆盖包括排序规则顺序、格式化器默认值、书写系统方向元数据以及 Unicode 扩展别名。隔离测试套件会测试
 Locale 的安装过程，包括其与规范化函数的关联。
-`bazel test //tools/test262:combined-locale` 会安装所有 FormatJS Polyfill，
-以检查它们共同运行时的行为。
+`bazel test //tools/test262:combined-locale` 会安装所有 FormatJS Polyfill，以检查它们共同运行时的行为。
 
 ## 星期与数字选项
 
@@ -187,58 +184,40 @@ Locale 的安装过程，包括其与规范化函数的关联。
 
 `getWeekInfo()` 遵循当前的 ECMA-402 草案：返回 `{firstDay, weekend}`，其中使用
 ISO 星期编号（星期一 = 1，星期日 = 7），并且每次调用都会返回新的 weekend 数组。
-**破坏性变更**：已移除早期提案中的 `minimalDays` 属性。
-需要计算本地周数的使用方必须另行获取该值。
-星期数据会遵循可用的 `rg` 地区覆盖设置；在未显式指定地区时，会遵循 `sd` 行政区划偏好；
-此外还会遵循可识别的 `fw` 每周首日覆盖设置。
+**破坏性变更**：已移除早期提案中的 `minimalDays` 属性。需要计算本地周数的使用方必须另行获取该值。星期数据会遵循可用的 `rg` 地区覆盖设置；在未显式指定地区时，会遵循 `sd` 行政区划偏好；此外还会遵循可识别的 `fw` 每周首日覆盖设置。
 
 ### 接收者校验
 
-Locale 的 getter 和方法要求接收者必须是真正经过初始化的 Locale 实例。
-继承自 `Locale.prototype` 的对象以及包装 Locale 实例的代理都会
-抛出 `TypeError`。调用失败不会让接收者获得 Locale 标记。
+Locale 的 getter 和方法要求接收者必须是真正经过初始化的 Locale 实例。继承自 `Locale.prototype` 的对象以及包装 Locale 实例的代理都会抛出 `TypeError`。调用失败不会让接收者获得 Locale 标记。
 
 对象形式的区域设置标签使用标准的字符串强制转换，包括带字符串提示的 `Symbol.toPrimitive`
-以及常规的 `valueOf` 回退。可调用对象也会被
-接受；除字符串以外的原始值会被拒绝。
+以及常规的 `valueOf` 回退。可调用对象也会被接受；除字符串以外的原始值会被拒绝。
 
-构造函数选项 `variants` 会替换现有的变体子标签，同时
-保留扩展部分。空的、格式错误的以及重复的变体会抛出 `RangeError`。
+构造函数选项 `variants` 会替换现有的变体子标签，同时保留扩展部分。空的、格式错误的以及重复的变体会抛出 `RangeError`。
 
-区域设置标签会在应用构造函数覆盖选项之前进行规范化，因此
-别名解析使用的是原始的语言和书写系统上下文。
+区域设置标签会在应用构造函数覆盖选项之前进行规范化，因此别名解析使用的是原始的语言和书写系统上下文。
 
-`minimize()` 会尝试对最大化后的区域设置进行缩减，同时保留变体和
-扩展。例如，`und-Thai` 会最小化为 `th`，`zh-Hant` 会最小化为 `zh-TW`。
+`minimize()` 会尝试对最大化后的区域设置进行缩减，同时保留变体和扩展。例如，`und-Thai` 会最小化为 `th`，`zh-Hant` 会最小化为 `zh-TW`。
 
-日历和小时制偏好会依次遵循可用的 `rg` 覆盖数据、
-显式指定的地区、`sd` 行政区划、可能的地区，最后是全球回退值。没有对应数据的覆盖设置
-会回退到常规的首选地区。
+日历和小时制偏好会依次遵循可用的 `rg` 覆盖数据、显式指定的地区、`sd` 行政区划、可能的地区，最后是全球回退值。没有对应数据的覆盖设置会回退到常规的首选地区。
 
-Locale 选项的 getter 会返回规范化的 Unicode 值，与
-序列化后的标签保持一致。例如，日历选项 `islamicc` 会解析为 `islamic-civil`。
+Locale 选项的 getter 会返回规范化的 Unicode 值，与序列化后的标签保持一致。例如，日历选项 `islamicc` 会解析为 `islamic-civil`。
 
-`maximize()` 会保留已提供的组成部分，对于无法匹配的标签则保持不变。
-它只会在所请求语言的可能子标签候选中进行搜索。
+`maximize()` 会保留已提供的组成部分，对于无法匹配的标签则保持不变。它只会在所请求语言的可能子标签候选中进行搜索。
 
-`getCollations()` 会根据所请求的区域设置筛选全局候选项。如果有
-显式的 `co` 扩展，则返回该值；对于无法匹配的区域设置，则返回
+`getCollations()` 会根据所请求的区域设置筛选全局候选项。如果有显式的 `co` 扩展，则返回该值；对于无法匹配的区域设置，则返回
 `emoji` 和 `eor`。
 
 ## 区域设置信息的变更
 
-`getTextInfo()` 遵循书写系统元数据。Unicode 扩展不会改变
-文本方向；未知的或没有方向的书写系统会返回 `{direction: undefined}`。
-使用方必须处理这种可能性。
+`getTextInfo()` 遵循书写系统元数据。Unicode 扩展不会改变文本方向；未知的或没有方向的书写系统会返回 `{direction: undefined}`。使用方必须处理这种可能性。
 
 `getNumberingSystems()` 会为匹配到的
-`Intl.NumberFormat` 区域设置返回一个默认数字系统，除非有显式的 `nu` 扩展对其进行限制。
-如果没有匹配的格式化器区域设置，则返回 `['latn']`。
+`Intl.NumberFormat` 区域设置返回一个默认数字系统，除非有显式的 `nu` 扩展对其进行限制。如果没有匹配的格式化器区域设置，则返回 `['latn']`。
 
 ## Rust Hermes 扩展
 
-Hermes SDK 包含 Rust 版的 `Intl.Locale` 实现。请在 Linux 上构建
-压缩包，解压后将其 Bazel `:locale` 目标与 Hermes
+Hermes SDK 包含 Rust 版的 `Intl.Locale` 实现。请在 Linux 上构建压缩包，解压后将其 Bazel `:locale` 目标与 Hermes
 运行时一起链接。请参阅 [SDK 安装](https://github.com/formatjs/formatjs/blob/main/native/hermes/package/README.md)
 和[独立示例](https://github.com/formatjs/formatjs/tree/main/examples/hermes-intl)。
 
@@ -254,18 +233,12 @@ formatjs::installLocale(*runtime);
 formatjs::installCanonicalLocales(*runtime); // Capture the new Locale brand.
 ```
 
-如果启动时只使用字节码，请编译 SDK 的 `js/extensions.js`，并将其
-求值得到的 setup 对象作为第二个参数传给每个安装器。Core/contrib
+如果启动时只使用字节码，请编译 SDK 的 `js/extensions.js`，并将其求值得到的 setup 对象作为第二个参数传给每个安装器。Core/contrib
 集成使用 `js/32-IntlLocale.js` 以及显式的 C++ 注册。
 
-在对应的 JS 实例被回收之前，Locale 记录由 Rust 持有。偏好
-元数据是静态的；数字系统和排序规则能力会在
-方法调用时查询。已有的实例也能看到之后加载的格式化器区域设置数据。
-如果没有格式化器支持，数字系统会回退到 `latn`，排序规则会回退
-到 `emoji`/`eor`；显式的 `nu`/`co` 限制仍然有效。
+在对应的 JS 实例被回收之前，Locale 记录由 Rust 持有。偏好元数据是静态的；数字系统和排序规则能力会在方法调用时查询。已有的实例也能看到之后加载的格式化器区域设置数据。如果没有格式化器支持，数字系统会回退到 `latn`，排序规则会回退到 `emoji`/`eor`；显式的 `nu`/`co` 限制仍然有效。
 
-`getTimeZones()` 返回唯一的规范化时区标识符。已弃用的
-地区别名会使用可能语言回退：即使没有 `hy-Latn` 的可能子标签条目，`hye-Latn-SU` 也会规范化为
+`getTimeZones()` 返回唯一的规范化时区标识符。已弃用的地区别名会使用可能语言回退：即使没有 `hy-Latn` 的可能子标签条目，`hye-Latn-SU` 也会规范化为
 `hy-Latn-AM`。
 
 ## 性能实测
@@ -279,10 +252,8 @@ formatjs::installCanonicalLocales(*runtime); // Capture the new Locale brand.
 | 构造 + resolvedOptions |  153,508 |               212,989 |       495,987 |
 | maximize               |  129,910 |               167,115 |       926,798 |
 
-“TS”使用宿主环境的 Intl 辅助函数；“TS 完整辅助函数”会安装所有 FormatJS Intl API。
-模块加载和数据注册不计入测量。构造相关的行包含
-`resolvedOptions()`。这些都是桌面端微基准测试；原生区域设置数据可能
-有所不同。† 标记噪声较大的行（各轮最大值/最小值 > 1.5）。请参阅[工作负载、命令和原始结果](https://github.com/formatjs/formatjs/tree/main/benchmarks/polyfills)。
+“TS”使用宿主环境的 Intl 辅助函数；“TS 完整辅助函数”会安装所有 FormatJS Intl API。模块加载和数据注册不计入测量。构造相关的行包含
+`resolvedOptions()`。这些都是桌面端微基准测试；原生区域设置数据可能有所不同。† 标记噪声较大的行（各轮最大值/最小值 > 1.5）。请参阅[工作负载、命令和原始结果](https://github.com/formatjs/formatjs/tree/main/benchmarks/polyfills)。
 
 ### Rust 核心
 

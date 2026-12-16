@@ -281,7 +281,7 @@ yarn extract "src/**/*.{ts,tsx,vue,svelte}" --out-file lang.json
 
 <Admonition type="caution">
   你应该始终使用引号（`"` 或 `'`）包裹 glob 模式（例如 `"src/**/*"`），以避免
-  shell 自动展开这些 glob —— 不同
+  shell 自动展开这些 glob——不同
   shell（`zsh`、`fish`、`bash`）的展开行为各不相同。
 </Admonition>
 
@@ -352,7 +352,7 @@ formatjs extract "src/**/*.{ts,tsx}" \
   --additional-component-names CustomButton,TranslatableText
 ```
 
-**注意**：默认情况下，我们会检查 `FormattedMessage` 是否从 `moduleSourceName` 导入，以确保变量别名能正常工作。此选项不会执行该检查，因此安全性较低 —— 任何具有指定名称的组件无论从何处导入都会被处理。
+**注意**：默认情况下，我们会检查 `FormattedMessage` 是否从 `moduleSourceName` 导入，以确保变量别名能正常工作。此选项不会执行该检查，因此安全性较低——任何具有指定名称的组件无论从何处导入都会被处理。
 
 有关创建支持自动 ID 生成的包装组件的完整指南，请参阅[包装组件指南](/docs/guides/wrapper-components)。
 
@@ -526,7 +526,7 @@ formatjs verify 'Resources/**/*.strings*' --source-locale en \
 ## 代码检查
 
 <Admonition type="info">
-  `formatjs lint` 在[原生 Rust CLI](#原生-clirust)（`formatjs_cli`）中可用， 由
+  `formatjs lint` 在[原生 Rust CLI](#原生-clirust)（`formatjs_cli`）中可用，由
   [`formatjs_linter`](/docs/rust/linter) crate 驱动。
 </Admonition>
 
@@ -722,8 +722,8 @@ rm temp.json
 groupId="json"
 defaultValue="extracted"
 values={[
-{label: 'Extracted messages', value: 'extracted'},
-{label: 'Compiled messages', value: 'compiled'},
+{label: '提取的消息', value: 'extracted'},
+{label: '编译后的消息', value: 'compiled'},
 ]}>
 <TabItem value="extracted">
 
@@ -866,7 +866,7 @@ export const compareMessages: Comparator = () => {}
 
 <Admonition type="caution">
   `compile` 和 `compileAndWrite` API 与 `formatjs compile`
-  具有相同的原生绑定要求。 `extract` 和 `extractAndWrite` API 不需要原生绑定。
+  具有相同的原生绑定要求。`extract` 和 `extractAndWrite` API 不需要原生绑定。
 </Admonition>
 
 <Tabs

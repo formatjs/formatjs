@@ -17,13 +17,11 @@
 ## 使用 React 16.3 及以上版本
 
 React Intl v3 支持新的 context API，修复了各种树更新问题 :tada:
-此外，它还使用了新的生命周期钩子（并移除了[已弃用](https://reactjs.org/blog/2018/03/27/update-on-async-rendering.html)的生命周期钩子）。
-它还支持新的 `React.forwardRef()`，让用户可以通过标准的 `ref` 属性直接访问 ref（详见下文）。
+此外，它还使用了新的生命周期钩子（并移除了[已弃用](https://reactjs.org/blog/2018/03/27/update-on-async-rendering.html)的生命周期钩子）。它还支持新的 `React.forwardRef()`，让用户可以通过标准的 `ref` 属性直接访问 ref（详见下文）。
 
 ## 将 withRef 迁移到 forwardRef
 
-随着升级到 React `>= 16.3`，我们可以使用新的 `React.forwardRef()` 功能，因此弃用了 `injectIntl` HOC 的 `withRef` 选项，转而使用 `forwardRef`。
-当 `forwardRef` 设置为 true 时，你完全可以当作这个 HOC 不存在一样使用组件。
+随着升级到 React `>= 16.3`，我们可以使用新的 `React.forwardRef()` 功能，因此弃用了 `injectIntl` HOC 的 `withRef` 选项，转而使用 `forwardRef`。当 `forwardRef` 设置为 true 时，你完全可以当作这个 HOC 不存在一样使用组件。
 
 Intl v2：
 

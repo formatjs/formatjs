@@ -42,11 +42,11 @@ pnpm add @formatjs/intl-getcanonicallocales
 
 ### 通过 polyfill-fastly.io
 
-你可以使用 [polyfill-fastly.io URL Builder](https://polyfill-fastly.io/) 为 `Intl.GetCanonicalLocales` 生成 Polyfill 脚本标签。例如：
+你可以使用 [polyfill-fastly.io URL Builder](https://polyfill-fastly.io/) 为 `Intl.getCanonicalLocales` 生成 Polyfill 脚本标签。例如：
 
 ```html
-<!-- Polyfill Intl.GetCanonicalLocales & its dependencies -->
-<script src="https://polyfill-fastly.io/v3/polyfill.min.js?features=Intl.GetCanonicalLocales"></script>
+<!-- Polyfill Intl.getCanonicalLocales & its dependencies -->
+<script src="https://polyfill-fastly.io/v3/polyfill.min.js?features=Intl.getCanonicalLocales"></script>
 ```
 
 ### 简单用法
@@ -115,4 +115,4 @@ TS 使用宿主 Intl 辅助函数；TS 完整辅助函数安装了全部 FormatJ
 | ------------- | ------: | --------------: |
 | aliases       |   0.758 |       1,319,086 |
 
-在同一台机器和源码版本下使用优化后的 Rust 构建，取七轮预热后的中位数。Rust 核心计时不包含 Hermes/JSI 及 JS 边界开销，输入为预先准备好的 Rust 字符串/UTF-16。由于数据和 API 边界存在差异，不能直接以此断言相对于 TS/原生 JS 的加速倍数。† 表示轮次最大值/最小值 > 1.5。[工作负载详情和原始结果](https://github.com/formatjs/formatjs/tree/main/benchmarks/polyfills#rust-core-suite)。
+在同一台机器和源码版本下使用优化后的 Rust 构建，预热后测量七轮。Rust 核心计时不包含 Hermes/JSI 及 JS 边界开销，输入为预先准备好的 Rust 字符串/UTF-16。由于数据和 API 边界存在差异，不能直接以此断言相对于 TS/原生 JS 的加速倍数。† 表示轮次最大值/最小值 > 1.5。[工作负载详情和原始结果](https://github.com/formatjs/formatjs/tree/main/benchmarks/polyfills#rust-core-suite)。

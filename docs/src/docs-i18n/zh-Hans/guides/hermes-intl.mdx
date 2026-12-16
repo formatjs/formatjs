@@ -4,8 +4,7 @@ Rust 库和区域设置数据均已预先构建好，使用方无需安装 Rust
 
 ## React Native（推荐）
 
-对于使用新架构和 Hermes 的 React Native 0.76+ 应用，请安装支持
-自动链接的包装包：
+对于使用新架构和 Hermes 的 React Native 0.76+ 应用，请安装支持自动链接的包装包：
 
 ```sh
 npm install @formatjs/react-native-hermes-intl @formatjs/react-native-hermes-temporal
@@ -20,12 +19,10 @@ import '@formatjs/react-native-hermes-intl'
 import '@formatjs/react-native-hermes-temporal'
 ```
 
-Gradle 和 CocoaPods 会自动为当前平台下载对应的预构建 SDK 压缩包，进行 SHA-256 校验并
-缓存。如需让任一包装包改用本地或自定义区域设置的 SDK 构建，请设置 `FORMATJS_HERMES_SDK`
+Gradle 和 CocoaPods 会自动为当前平台下载对应的预构建 SDK 压缩包，进行 SHA-256 校验并缓存。如需让任一包装包改用本地或自定义区域设置的 SDK 构建，请设置 `FORMATJS_HERMES_SDK`
 指向该构建。
 
-之后即可照常使用 `IntlProvider` 和 `react-intl`。如果你无法添加原生
-代码或重新构建应用，请使用
+之后即可照常使用 `IntlProvider` 和 `react-intl`。如果你无法添加原生代码或重新构建应用，请使用
 [TypeScript Polyfill 回退方案](/docs/guides/react-native-hermes)。
 
 ## 包含的 API
@@ -51,12 +48,10 @@ Array.from(new Intl.Segmenter('en').segment('A🙂B'), part => part.segment)
 （`globalThis.Temporal` 和 `Date.prototype.toTemporalInstant`），它使用 SDK
 内置的日历和时区数据，无需 WebAssembly。
 
-在 React Native 中，`@formatjs/react-native-hermes-temporal` 会自动读取设备
-当前的 IANA 时区（iOS/macOS 上使用 `CFTimeZoneCopySystem`，
+在 React Native 中，`@formatjs/react-native-hermes-temporal` 会自动读取设备当前的 IANA 时区（iOS/macOS 上使用 `CFTimeZoneCopySystem`，
 Android 上使用 `persist.sys.timezone`）。
 
-如需直接通过 CMake 集成，请将 Temporal 适配器与 Intl 一起链接，
-并在应用脚本运行之前，在 JavaScript 线程上安装这两者：
+如需直接通过 CMake 集成，请将 Temporal 适配器与 Intl 一起链接，并在应用脚本运行之前，在 JavaScript 线程上安装这两者：
 
 ```cmake
 formatjs_intl(appmodules)
@@ -107,29 +102,22 @@ formatjs_intl(appmodules)
 formatjs::installIntl(runtime);
 ```
 
-如果启动时只使用字节码，请使用与你的运行时完全匹配的 `hermesc` 编译 `js/extensions.js`，
-将其求值为一个 setup 对象，然后传给
+如果启动时只使用字节码，请使用与你的运行时完全匹配的 `hermesc` 编译 `js/extensions.js`，将其求值为一个 setup 对象，然后传给
 `formatjs::installIntl(runtime, extensions)`。
 
 ## 自定义区域设置数据
 
-默认 SDK 会将 Chromium 桌面版的 UI 语言集（351 个区域设置，包括
-地区/书写系统变体）以及静态 IANA 时区/日历表直接编译进
+默认 SDK 会将 Chromium 桌面版的 UI 语言集（351 个区域设置，包括地区/书写系统变体）以及静态 IANA 时区/日历表直接编译进
 Rust，并采用无损的父级区域设置差分、共享子映射去重以及
-deflate 压缩（每个 ABI 的已编译区域设置包约 8.55 MB，按区域设置
-按需解压；加上 IANA 时区表、日历数据、
-排序/分段器/ICU4X 表以及原生代码后，Android 上每个 ABI 链接后的二进制文件总计约 30 MB，安装后约 31 MB，压缩下载包约 15 MB），
-运行时无需解析 JSON，也无需导入区域设置。仍然可以通过
+deflate 压缩（每个 ABI 的已编译区域设置包约 8.55 MB，按区域设置按需解压；加上 IANA 时区表、日历数据、排序/分段器/ICU4X 表以及原生代码后，Android 上每个 ABI 链接后的二进制文件总计约 30 MB，安装后约 31 MB，压缩下载包约 15 MB），运行时无需解析 JSON，也无需导入区域设置。仍然可以通过
 `Intl.DateTimeFormat.__addTZData` 在运行时覆盖时区数据。
 
 如果你需要全部 657 个 CLDR 区域设置且不想从源码构建，请使用预构建的
-`*-all-locales.tar.gz` 压缩包（每个 ABI 的已编译区域设置包约 19.95 MB，每个 ABI 链接后的二进制文件
-总计约 41 MB）。在 React Native 中，请在运行 `pod install` 或 Gradle 之前设置
+`*-all-locales.tar.gz` 压缩包（每个 ABI 的已编译区域设置包约 19.95 MB，每个 ABI 链接后的二进制文件总计约 41 MB）。在 React Native 中，请在运行 `pod install` 或 Gradle 之前设置
 `FORMATJS_HERMES_SDK_LOCALES=all`，这样包装包就会下载并缓存 `all-locales` 变体。
 
 如需发布自定义的区域设置子集（例如 `en,fr`），请使用
-`--//crates/intl_data:locales=en,fr` 从源码构建 SDK，并将 `FORMATJS_HERMES_SDK` 指向
-解压后的输出目录。桌面、Android 和 Apple 平台的构建命令请参阅
+`--//crates/intl_data:locales=en,fr` 从源码构建 SDK，并将 `FORMATJS_HERMES_SDK` 指向解压后的输出目录。桌面、Android 和 Apple 平台的构建命令请参阅
 [SDK 指南](https://github.com/formatjs/formatjs/tree/main/native/hermes/package#build-from-source)。
 
 ## 示例

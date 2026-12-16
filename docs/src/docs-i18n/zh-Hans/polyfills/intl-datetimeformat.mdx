@@ -254,7 +254,7 @@ async function polyfill(locale: string) {
 
 ### 添加 IANA 时区数据库
 
-时区数据使用 IANA tzdb 2026f。古巴在 2027 年 11 月 7 日前保持 UTC-04；此版本同时修正了巴西 1965 年和 1966 年的时区变更记录。
+时区数据使用 IANA tzdb 2026f。古巴将一直保持 UTC-04 至 2027 年 11 月 7 日；此版本同时修正了巴西 1965 年和 1966 年的时区变更记录。
 
 我们提供了 2 套预处理的 IANA 时区数据：
 
@@ -434,4 +434,4 @@ TS 使用宿主 Intl 辅助函数；TS 完整辅助函数安装了全部 FormatJ
 | format zone name            |   2.599 |         384,765 |
 | construct + resolvedOptions |  44.814 |          22,314 |
 
-在同一台机器和源码版本下使用优化后的 Rust 构建，取七轮预热后的中位数。Rust 核心计时不包含 Hermes/JSI 及 JS 边界开销，输入为预先准备好的 Rust 字符串/UTF-16。由于数据和 API 边界存在差异，不能直接以此断言相对于 TS/原生 JS 的加速倍数。† 表示轮次最大值/最小值 > 1.5。[工作负载详情和原始结果](https://github.com/formatjs/formatjs/tree/main/benchmarks/polyfills#rust-core-suite)。
+在同一台机器和源码版本下使用优化后的 Rust 构建，预热后测量七轮。Rust 核心计时不包含 Hermes/JSI 及 JS 边界开销，输入为预先准备好的 Rust 字符串/UTF-16。由于数据和 API 边界存在差异，不能直接以此断言相对于 TS/原生 JS 的加速倍数。† 表示轮次最大值/最小值 > 1.5。[工作负载详情和原始结果](https://github.com/formatjs/formatjs/tree/main/benchmarks/polyfills#rust-core-suite)。

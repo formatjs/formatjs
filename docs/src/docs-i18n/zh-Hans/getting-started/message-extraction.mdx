@@ -82,7 +82,7 @@ pnpm extract 'src/**/*.ts*' --ignore='**/*.d.ts' --out-file lang/en.json --id-in
   如果你在[使用 formatjs
   打包](https://formatjs.github.io/docs/guides/bundler-plugins)中使用了
   `babel-plugin-formatjs` 或 `@formatjs/ts-transformer`，请确保此模式与
-  `idInterpolationPattern` 一致， 否则你会遇到 `MISSING_TRANSLATION` 错误。
+  `idInterpolationPattern` 一致，否则你会遇到 `MISSING_TRANSLATION` 错误。
 </Admonition>
 
 假设有一个包含以下消息的文件：
@@ -236,8 +236,8 @@ export default {
 ```
 
 <Admonition type="info" title="消息 ID">
-  在提取过程中，我们会保留显式声明的 ID，并为没有 ID 的消息插入一个哈希值 作为
-  ID。我们不建议使用显式 ID，因为它可能 导致冲突。
+  在提取过程中，我们会保留显式声明的 ID，并为没有 ID 的消息插入一个哈希值作为
+  ID。我们不建议使用显式 ID，因为它可能导致冲突。
 </Admonition>
 
 ## 自动生成 ID

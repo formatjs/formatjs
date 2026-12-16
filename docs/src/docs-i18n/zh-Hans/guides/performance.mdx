@@ -23,7 +23,7 @@ import messages from './compiled/en.json'
 ```
 
 <Admonition type="caution" title="缓存失效">
-  由于这种方式以 AST 作为数据源， `@formatjs/icu-messageformat-parser` 的 AST
+  由于这种方式以 AST 作为数据源，`@formatjs/icu-messageformat-parser` 的 AST
   一旦发生变化，就需要重新编译。
 </Admonition>
 
@@ -69,7 +69,7 @@ export default defineConfig({
 
 <Admonition type="caution" title="所有消息都必须经过预编译">
   如果仍有任何消息是原始字符串（而非 AST），由于解析器已被移除，
-  它会在运行时失败。在启用此别名之前，请确保每条消息的处理路径 都经过了预编译。
+  它会在运行时失败。在启用此别名之前，请确保每条消息的处理路径都经过了预编译。
 </Admonition>
 
 ## 对区域设置数据进行 tree-shaking

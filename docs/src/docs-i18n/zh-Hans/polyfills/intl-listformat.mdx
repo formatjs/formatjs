@@ -7,9 +7,7 @@ Intl.ListFormat 的 Polyfill，已通过[官方 ECMAScript 一致性测试套件
 
 本包实现了 `Intl.ListFormat`。已测试的覆盖范围和已知限制请参阅[一致性报告](https://github.com/formatjs/formatjs/blob/main/knowledge-base/014-test262-conformance.md)。
 
-内部的区域设置模式解析遵循 [ECMA-402 §9.2.15](https://tc39.es/ecma402/#sec-partitionpattern)，
-并使用预先捕获的字符串操作。格式化器的完整符合性情况仍记录在
-上述报告中。
+内部的区域设置模式解析遵循 [ECMA-402 §9.2.15](https://tc39.es/ecma402/#sec-partitionpattern)，并使用预先捕获的字符串操作。格式化器的完整符合性情况仍记录在上述报告中。
 
 ### ✅ 已实现的功能
 
@@ -174,23 +172,15 @@ Bazel `:test262` 目标会基于经过审查的失败基线运行上游测试套
 
 ## 可迭代输入
 
-`format` 和 `formatToParts` 接受由字符串组成的可迭代对象，包括按单个码位迭代的
-字符串。`undefined` 会生成空列表。非可迭代对象和
-非字符串元素会抛出 `TypeError`；遇到无效元素时还会关闭迭代器。
+`format` 和 `formatToParts` 接受由字符串组成的可迭代对象，包括按单个码位迭代的字符串。`undefined` 会生成空列表。非可迭代对象和非字符串元素会抛出 `TypeError`；遇到无效元素时还会关闭迭代器。
 
-加载 `und` 区域设置数据时会保留已有的英语数据。无论注册顺序如何，根模式始终
-与特定语言的模式相互独立。
+加载 `und` 区域设置数据时会保留已有的英语数据。无论注册顺序如何，根模式始终与特定语言的模式相互独立。
 
-加载某个区域设置时，还会注册其 CLDR 默认内容变体。例如，
-英语数据支持 `en-US`。无论加载顺序如何，显式加载的地区数据始终独立于
-其所属语言的数据。
-重新加载数据包会为新创建的格式化器更新其推断出的别名和父级区域设置。
+加载某个区域设置时，还会注册其 CLDR 默认内容变体。例如，英语数据支持 `en-US`。无论加载顺序如何，显式加载的地区数据始终独立于其所属语言的数据。重新加载数据包会为新创建的格式化器更新其推断出的别名和父级区域设置。
 
 ## 在 Hermes 上使用 Rust
 
-[Hermes Intl SDK](/docs/guides/hermes-intl) 包含 Rust 版 ListFormat 以及
-源码/字节码安装器。区域设置数据已编译进压缩包中；如需选择自定义的区域设置集合，请使用
-构建时的区域设置标志。单独的使用方可以链接
+[Hermes Intl SDK](/docs/guides/hermes-intl) 包含 Rust 版 ListFormat 以及源码/字节码安装器。区域设置数据已编译进压缩包中；如需选择自定义的区域设置集合，请使用构建时的区域设置标志。单独的使用方可以链接
 `:listformat`，并在完成规范化后调用 `formatjs::installListFormat(runtime)`。
 
 ## 性能实测
@@ -205,10 +195,8 @@ Bazel `:test262` 目标会基于经过审查的失败基线运行上游测试套
 | formatToParts          | 3,097,416 |             3,041,058 |       972,724 |
 | 构造 + resolvedOptions |   917,700 |               826,297 |       823,913 |
 
-“TS”使用宿主环境的 Intl 辅助函数；“TS 完整辅助函数”会安装所有 FormatJS Intl API。
-模块加载和数据注册不计入测量。构造相关的行包含
-`resolvedOptions()`。这些都是桌面端微基准测试；原生区域设置数据可能
-有所不同。† 标记噪声较大的行（各轮最大值/最小值 > 1.5）。请参阅[工作负载、命令和原始结果](https://github.com/formatjs/formatjs/tree/main/benchmarks/polyfills)。
+“TS”使用宿主环境的 Intl 辅助函数；“TS 完整辅助函数”会安装所有 FormatJS Intl API。模块加载和数据注册不计入测量。构造相关的行包含
+`resolvedOptions()`。这些都是桌面端微基准测试；原生区域设置数据可能有所不同。† 标记噪声较大的行（各轮最大值/最小值 > 1.5）。请参阅[工作负载、命令和原始结果](https://github.com/formatjs/formatjs/tree/main/benchmarks/polyfills)。
 
 ### Rust 核心
 

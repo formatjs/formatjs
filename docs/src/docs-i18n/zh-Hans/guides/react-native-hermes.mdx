@@ -2,8 +2,7 @@
 
 ## 原生 Hermes SDK（推荐）
 
-对于使用新架构和 Hermes 的 React Native 0.76+ 应用，请安装支持自动链接的
-包装包，以获得十二个由 Rust 驱动的 Intl API，以及可选的、由
+对于使用新架构和 Hermes 的 React Native 0.76+ 应用，请安装支持自动链接的包装包，以获得十二个由 Rust 驱动的 Intl API，以及可选的、由
 Rust 驱动的 `Temporal`：
 
 <Tabs
@@ -48,18 +47,15 @@ import '@formatjs/react-native-hermes-intl'
 import '@formatjs/react-native-hermes-temporal'
 ```
 
-Gradle 和 CocoaPods 会自动为当前平台下载对应的预构建 SDK 压缩包，进行 SHA-256 校验并
-缓存。Temporal 包装包会自动读取设备当前的 IANA 时区（iOS/macOS 上使用 `CFTimeZoneCopySystem`，
+Gradle 和 CocoaPods 会自动为当前平台下载对应的预构建 SDK 压缩包，进行 SHA-256 校验并缓存。Temporal 包装包会自动读取设备当前的 IANA 时区（iOS/macOS 上使用 `CFTimeZoneCopySystem`，
 Android 上使用 `persist.sys.timezone`），并安装
 `globalThis.Temporal` 和 `Date.prototype.toTemporalInstant`。
 
-关于自定义区域设置子集、`FORMATJS_HERMES_SDK` 覆盖以及直接通过 CMake 集成，
-请参阅 [Hermes Intl SDK 指南](/docs/guides/hermes-intl)。
+关于自定义区域设置子集、`FORMATJS_HERMES_SDK` 覆盖以及直接通过 CMake 集成，请参阅 [Hermes Intl SDK 指南](/docs/guides/hermes-intl)。
 [React Native 示例](https://github.com/formatjs/hermes-intl)展示了 Android
 和 iOS 的原生集成以及渲染输出测试。
 
-其余各节介绍在你无法添加原生代码或重新构建应用时，
-作为回退方案使用的 TypeScript Polyfill。
+其余各节介绍在你无法添加原生代码或重新构建应用时，作为回退方案使用的 TypeScript Polyfill。
 
 ## Hermes 的 Intl 支持
 
@@ -70,7 +66,7 @@ Hermes 内置支持部分 Intl API，但并非全部。下表列出了哪些 API
 | `Intl.NumberFormat`        | 部分（基础） | `@formatjs/intl-numberformat`                               |
 | `Intl.DateTimeFormat`      | 部分（基础） | `@formatjs/intl-datetimeformat`                             |
 | `Intl.PluralRules`         | 否           | `@formatjs/intl-pluralrules`                                |
-| `Intl.Locale`              | 是           | `@formatjs/intl-locale`（适用于较旧的 Hermes）              |
+| `Intl.Locale`              | 否           | `@formatjs/intl-locale`                                     |
 | `Intl.RelativeTimeFormat`  | 否           | `@formatjs/intl-relativetimeformat`                         |
 | `Intl.ListFormat`          | 否           | `@formatjs/intl-listformat`                                 |
 | `Intl.DisplayNames`        | 否           | `@formatjs/intl-displaynames`                               |

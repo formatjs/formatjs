@@ -42,8 +42,8 @@ FormatJS 的 Temporal 安装器会自动完成注册。请在修改 Temporal 的
 
 支持全部 4 种样式值：
 
-- **`'long'`**（默认）- 完整格式（例如“3 hours, 25 minutes”）
-- **`'short'`** - 缩写格式（例如“3 hr, 25 min”）
+- **`'long'`** - 完整格式（例如“3 hours, 25 minutes”）
+- **`'short'`**（默认）- 缩写格式（例如“3 hr, 25 min”）
 - **`'narrow'`** - 最紧凑格式（例如“3h 25m”）
 - **`'digital'`** - 数字时钟格式（例如“3:25:00”）
 
@@ -261,4 +261,4 @@ TS 使用宿主 Intl 辅助函数；TS 完整辅助函数安装了全部 FormatJ
 | formatToParts digital       |   1.628 |         614,293 |
 | construct + resolvedOptions |   0.806 |       1,241,261 |
 
-在同一台机器和源码版本下使用优化后的 Rust 构建，取七轮预热后的中位数。Rust 核心计时不包含 Hermes/JSI 及 JS 边界开销，输入为预先准备好的 Rust 字符串/UTF-16。由于数据和 API 边界存在差异，不能直接以此断言相对于 TS/原生 JS 的加速倍数。† 表示轮次最大值/最小值 > 1.5。[工作负载详情和原始结果](https://github.com/formatjs/formatjs/tree/main/benchmarks/polyfills#rust-core-suite)。
+在同一台机器和源码版本下使用优化后的 Rust 构建，预热后测量七轮。Rust 核心计时不包含 Hermes/JSI 及 JS 边界开销，输入为预先准备好的 Rust 字符串/UTF-16。由于数据和 API 边界存在差异，不能直接以此断言相对于 TS/原生 JS 的加速倍数。† 表示轮次最大值/最小值 > 1.5。[工作负载详情和原始结果](https://github.com/formatjs/formatjs/tree/main/benchmarks/polyfills#rust-core-suite)。

@@ -73,7 +73,7 @@ props: IntlConfig &
   }
 ```
 
-最后， _必须_ 为 `<IntlProvider>` 提供子元素。
+最后，_必须_ 为 `<IntlProvider>` 提供子元素。
 
 **示例：**
 
@@ -337,7 +337,7 @@ props: RelativeTimeFormatOptions &
 <Admonition type="info" title="最大间隔">
   你可以通过设置 `updateIntervalInSeconds` 来调整组件重新渲染的
   最大间隔。设置为假值（falsy）会关闭自动更新。
-  更新机制很智能，会将下一次更新安排在下一个 _有意义的时刻_ 。
+  更新机制很智能，会将下一次更新安排在下一个 _有意义的时刻_。
 </Admonition>
 
 _有意义的时刻_ 定义为该 `unit` 下一个非小数的 `value`。例如：
@@ -349,9 +349,9 @@ _有意义的时刻_ 定义为该 `unit` 下一个非小数的 `value`。例如�
 这会先渲染 `59 seconds ago`，1 秒后渲染 `1 minute ago`，然后直到整整一分钟过去之前都不会重新渲染，届时会渲染 `2 minutes ago`。它不会尝试渲染 `1.2 minutes ago`。
 
 <Admonition type="caution" title="限制">
-  对于比 `hour` 更长的 `unit`（即 `day`、`week`、`quarter`、`year`）， 无法启用
+  对于比 `hour` 更长的 `unit`（即 `day`、`week`、`quarter`、`year`），无法启用
   `updateIntervalInSeconds`。这主要是因为以 `day` 为单位
-  安排超时没有意义，而且一天的 `ms` 数 超过了 `setTimeout` 所接受的最大超时值。
+  安排超时没有意义，而且一天的 `ms` 数超过了 `setTimeout` 所接受的最大超时值。
 </Admonition>
 
 ## FormattedNumber
@@ -385,8 +385,7 @@ props: NumberFormatOptions &
 
 **使用 `unit` 格式化数字**
 
-目前这是 ES2020 [NumberFormat](https://tc39.es/ecma402/#numberformat-objects) 的一部分。
-我们在[这里](/docs/polyfills/intl-numberformat)提供了 Polyfill，并且 `react-intl` 的类型允许用户传入
+目前这是 ES2020 [NumberFormat](https://tc39.es/ecma402/#numberformat-objects) 的一部分。我们在[这里](/docs/polyfills/intl-numberformat)提供了 Polyfill，并且 `react-intl` 的类型允许用户传入
 [认可的单位](/docs/polyfills/intl-numberformat#支持的单位)。例如：
 
 ```tsx live
@@ -552,8 +551,7 @@ props: ListFormatOptions &
   [Polyfill](/docs/polyfills/intl-displaynames)。
 </Admonition>
 
-此组件使用 [`formatDisplayName`](/docs/react-intl/api#formatdisplayname) 和 [`Intl.DisplayNames`](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Intl/DisplayNames)，
-其 `props` 与 `DisplayNameOptions` 相对应。你可能需要一个 [Polyfill](/docs/polyfills/intl-displaynames)。
+此组件使用 [`formatDisplayName`](/docs/react-intl/api#formatdisplayname) 和 [`Intl.DisplayNames`](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Intl/DisplayNames)，其 `props` 与 `DisplayNameOptions` 相对应。你可能需要一个 [Polyfill](/docs/polyfills/intl-displaynames)。
 
 **属性：**
 
@@ -631,8 +629,8 @@ type MessageDescriptor = {
 
 <Admonition type="info" title="编译消息描述符">
   [babel-plugin-formatjs](/docs/tooling/babel-plugin) 和
-  [@formatjs/ts-transformer](/docs/tooling/ts-transformer) 包可用于 将
-  JavaScript 源文件中定义的消息描述符编译为 AST， 以提升性能。
+  [@formatjs/ts-transformer](/docs/tooling/ts-transformer) 包可用于将 JavaScript
+  源文件中定义的消息描述符编译为 AST，以提升性能。
 </Admonition>
 
 ### 消息格式化回退机制
@@ -676,7 +674,7 @@ type MessageDescriptor = {
 
 ### 富文本格式化
 
-对于带类型的描述符，`MessageTag` 约定会将回调参数推断为
+对于带类型的描述符，`MessageTag` 契约会将回调参数推断为
 `React.ReactNode[]`；无需为回调添加类型注解：
 
 ```tsx
@@ -764,8 +762,7 @@ function Greeting() {
 ## FormattedDuration
 
 使用 [`formatDuration`](./api#formatduration) 渲染一个时长。其 `value`
-是一个包含各时长单位的对象。格式化选项可以通过属性提供，
-也可以通过 `format` 从 provider 的 `formats.duration` 中选择。
+是一个包含各时长单位的对象。格式化选项可以通过属性提供，也可以通过 `format` 从 provider 的 `formats.duration` 中选择。
 
 ```tsx
 <IntlProvider locale="en" formats={{duration: {clock: {style: 'digital'}}}}>
@@ -777,15 +774,12 @@ function Greeting() {
 ```
 
 在没有渲染函数的情况下，该组件会使用 provider 的 `textComponent`
-（或 React fragment）。当区域设置或格式发生变化时，它会更新。
-需要原生的 `Intl.DurationFormat` 支持或
+（或 React fragment）。当区域设置或格式发生变化时，它会更新。需要原生的 `Intl.DurationFormat` 支持或
 [`@formatjs/intl-durationformat` Polyfill](/docs/polyfills/intl-durationformat)。
 
 ## FormattedDurationParts
 
-使用与 `FormattedDuration` 相同的属性调用 [`formatDurationToParts`](./api#formatdurationtoparts)。
-必须提供一个函数作为子元素，它会接收本地化后的
-各个部分，其中数值部分还包含时长单位的元数据。
+使用与 `FormattedDuration` 相同的属性调用 [`formatDurationToParts`](./api#formatdurationtoparts)。必须提供一个函数作为子元素，它会接收本地化后的各个部分，其中数值部分还包含时长单位的元数据。
 
 ```tsx
 <FormattedDurationParts value={{minutes: 3, seconds: 42}} style="long">

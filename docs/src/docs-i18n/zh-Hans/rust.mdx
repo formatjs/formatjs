@@ -19,7 +19,7 @@ FormatJS 提供用于消息格式化、区域设置协商、消息提取、代�
 
 对于使用翻译目录的 Rust 后端，请使用 [`formatjs_intl`](/docs/rust/intl)。当消息选择、区域设置协商和目录加载已在其他地方完成时，请使用 [`formatjs_icu_messageformat`](/docs/rust/icu-messageformat)。
 
-对于 Android 风格的 printf 语法，请使用 [`formatjs_java_printf_parser`](/docs/tooling/rust-java-printf-parser)。它可以解析 Java Formatter 语法，无需依赖 ICU 或格式化运行时值。对于 iOS/macOS Foundation 格式，请使用 [`formatjs_apple_printf_parser`](/docs/tooling/rust-apple-printf-parser)，支持对象占位符、长度修饰符以及动态宽度/精度参数。
+对于 Android 风格的 printf 语法，请使用 [`formatjs_java_printf_parser`](/docs/tooling/rust-java-printf-parser)。它可以解析 Java Formatter 语法，不依赖 ICU，也不会格式化运行时值。对于 iOS/macOS Foundation 格式，请使用 [`formatjs_apple_printf_parser`](/docs/tooling/rust-apple-printf-parser)，支持对象占位符、长度修饰符以及动态宽度/精度参数。
 
 ## 运行时分层
 

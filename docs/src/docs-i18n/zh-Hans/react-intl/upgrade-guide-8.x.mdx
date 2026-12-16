@@ -2,7 +2,7 @@
 
 ### 不再支持 React 18 及更低版本
 
-`react-intl` v8 需要 React 19。如果你正在使用 React 18 或更低版本，请停留在 `react-intl` v7。
+`react-intl` v8 需要 React 19。如果你正在使用 React 18 或更低版本，请继续使用 `react-intl` v7。
 
 <Admonition type="warning">
   从
@@ -42,7 +42,7 @@
 
 如果你此前在富文本回调中依赖通过 `cloneElement` 合并 props，可能需要更新你的代码：
 
-变更前（v7 —— 内部使用 cloneElement）：
+变更前（v7——内部使用 cloneElement）：
 
 ```tsx
 intl.formatMessage(
@@ -51,7 +51,7 @@ intl.formatMessage(
 )
 ```
 
-变更后（v8 —— API 相同，但内部包裹改用 Fragment）：
+变更后（v8——API 相同，但内部包裹改用 Fragment）：
 
 API 保持不变。仅当你依赖内部 cloneElement 的属性合并行为时，这才会构成破坏性变更。
 

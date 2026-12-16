@@ -223,8 +223,7 @@ CLI 会从以下位置提取消息：
 ## 带类型的消息与迁移
 
 版本 2 需要 TypeScript 5.4 或更高版本。消息辅助函数现在与
-`@formatjs/intl` 共享同一套类型契约。返回的描述符和消息目录条目都是只读的；
-请构造新的描述符，而不要修改已有的描述符。
+`@formatjs/intl` 共享同一套类型契约。返回的描述符和消息目录条目都是只读的；请构造新的描述符，而不要修改已有的描述符。
 
 ```ts
 import {defineMessage} from '@formatjs/svelte-intl'
@@ -237,11 +236,7 @@ const message = defineMessage<{readonly count: number}>(
 ```
 
 `defineMessages<Contracts>(catalog, {typed: true})` 会为每个消息目录条目附加一个独立的 values
-契约。这些辅助函数在运行时会返回原始对象。
-泛型参数只用于声明契约，并不会解析 ICU 字面量。
+契约。这些辅助函数在运行时会返回原始对象。泛型参数只用于声明契约，并不会解析 ICU 字面量。
 
-对于 `formatMessage` 和 `$t`，第一个泛型参数是 values 契约，
-第二个是富文本输出类型。请将已有的输出类型泛型参数移到第二个
-位置。在不提供泛型参数时，带类型的描述符仍会保留其检查；普通的
-未注册描述符则保持宽松。Vue 使用其配置的 VNode 输出类型；
+对于 `formatMessage` 和 `$t`，第一个泛型参数是 values 契约，第二个是富文本输出类型。请将已有的输出类型泛型参数移到第二个位置。在不提供泛型参数时，带类型的描述符仍会保留其检查；普通的未注册描述符则保持宽松。Vue 使用其配置的 VNode 输出类型；
 Svelte 使用字符串。
