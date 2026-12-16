@@ -52,7 +52,7 @@ interface IntlConfig {
 
 ### onWarn
 
-允许用户提供自定义警告处理函数。默认情况下，如果 `NODE_ENV` 未设置为 `production`，警告消息会通过 `console.warning` 输出。
+允许用户提供自定义警告处理函数。默认情况下，如果 `NODE_ENV` 未设置为 `production`，警告消息会通过 `console.warn` 输出。
 
 ### wrapRichTextChunksInFragment
 
@@ -266,7 +266,7 @@ props: Intl.DateTimeFormatOptions &
 
 <Admonition type="caution" title="浏览器支持">
   此功能需要 stage-3 API
-  [Intl.RelativeTimeFormat.prototype.formatRange](https://github.com/tc39/proposal-intl-DateTimeFormat-formatRange)，
+  [Intl.DateTimeFormat.prototype.formatRange](https://github.com/tc39/proposal-intl-DateTimeFormat-formatRange)，
   其浏览器支持有限。如果你计划支持这些浏览器，请使用我们的
   [Polyfill](/docs/polyfills/intl-datetimeformat)。
 </Admonition>
@@ -343,7 +343,7 @@ props: RelativeTimeFormatOptions &
 _有意义的时刻_ 定义为该 `unit` 下一个非小数的 `value`。例如：
 
 ```tsx live
-<FormattedRelativeTime value={-50} updateIntervalInSeconds={1} />
+<FormattedRelativeTime value={-59} updateIntervalInSeconds={1} />
 ```
 
 这会先渲染 `59 seconds ago`，1 秒后渲染 `1 minute ago`，然后直到整整一分钟过去之前都不会重新渲染，届时会渲染 `2 minutes ago`。它不会尝试渲染 `1.2 minutes ago`。
@@ -387,7 +387,7 @@ props: NumberFormatOptions &
 
 目前这是 ES2020 [NumberFormat](https://tc39.es/ecma402/#numberformat-objects) 的一部分。
 我们在[这里](/docs/polyfills/intl-numberformat)提供了 Polyfill，并且 `react-intl` 的类型允许用户传入
-[认可的单位](/docs/polyfills/intl-numberformat#SupportedUnits)。例如：
+[认可的单位](/docs/polyfills/intl-numberformat#支持的单位)。例如：
 
 ```tsx live
 <FormattedNumber

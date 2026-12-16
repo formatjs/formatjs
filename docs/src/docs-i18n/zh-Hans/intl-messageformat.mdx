@@ -92,10 +92,8 @@ new IntlMessageFormat(
 
 ### 在 Node.js 中加载 Intl MessageFormat
 
-可以采用以下方式：
-
 ```tsx
-
+import IntlMessageFormat from 'intl-messageformat'
 ```
 
 **注意：你的 Node 必须包含[完整 ICU](https://nodejs.org/api/intl.html)**
@@ -104,7 +102,7 @@ new IntlMessageFormat(
 
 ### `IntlMessageFormat` 构造函数
 
-要创建待格式化的消息，请使用 `IntlMessageFormat` 构造函数。该构造函数接受以下参数：
+要创建待格式化的消息，请使用 `IntlMessageFormat` 构造函数。该构造函数接受四个参数：
 
 - **`message: string | AST`** - 作为格式化模板的字符串消息（或预解析的 AST）。
 

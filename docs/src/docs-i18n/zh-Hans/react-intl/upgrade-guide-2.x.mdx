@@ -16,7 +16,7 @@ React Intl v2 中的区域设置数据模块经过了重构，改为 _提供_ �
 <script src="react-intl/locale-data/fr.js"></script>
 ```
 
-**使用 `<script src="react-intl/dist/react-intl.js>`**
+**使用 `<script src="react-intl/dist/react-intl.js">`**
 
 ```tsx
 if ('ReactIntl' in window && 'ReactIntlLocaleData' in window) {
@@ -210,7 +210,7 @@ let message = this.props.intl.formatMessage({id: 'some.message.id'}, values)
 
 ### 将 `FormattedRelative` 的 `now` 属性重命名为 `initialNow`
 
-React Intl v2 为 [`<FormattedRelative>`](/docs/react-intl/components#formattedrelative) 实例添加了一项新功能：它们现在会定时“刷新”并保持最新。由于时间在不断前进，名为 `now` 的属性容易引起混淆，因此已将其重命名为 `initialNow`。所有使用 `now` 的 `<FormattedRelative>` 实例都应将属性名更新为 `initialNow`：
+React Intl v2 为 [`<FormattedRelative>`](/docs/react-intl/components#formattedrelativetime) 实例添加了一项新功能：它们现在会定时“刷新”并保持最新。由于时间在不断前进，名为 `now` 的属性容易引起混淆，因此已将其重命名为 `initialNow`。所有使用 `now` 的 `<FormattedRelative>` 实例都应将属性名更新为 `initialNow`：
 
 **1.0：**
 
@@ -225,7 +225,7 @@ React Intl v2 为 [`<FormattedRelative>`](/docs/react-intl/components#formattedr
 ```
 
 <Admonition type="info">
-[`<IntlProvider>`](/docs/react-intl/components#intlprovider) 组件也有一个 `initialNow` 属性，为其赋值可以为 _所有_ [`<FormattedRelative>`](/docs/react-intl/components#formattedrelative) 实例固定“当前”参考时间。这对于通用/同构应用很有用，可以确保服务端与客户端首次渲染之间的 React 校验和一致。
+[`<IntlProvider>`](/docs/react-intl/components#intlprovider) 组件也有一个 `initialNow` 属性，为其赋值可以为 _所有_ [`<FormattedRelative>`](/docs/react-intl/components#formattedrelativetime) 实例固定“当前”参考时间。这对于通用/同构应用很有用，可以确保服务端与客户端首次渲染之间的 React 校验和一致。
 </Admonition>
 
 ### 合并 `formatRelative()` 的第二个和第三个参数
@@ -249,6 +249,6 @@ let relative = this.props.intl.formatRelative(date, {
 
 <Admonition type="info">
   在 React Intl v2 中，
-  [`formatRelative()`](/docs/react-intl/api#formatrelative) 函数通过
+  [`formatRelative()`](/docs/react-intl/api#formatrelativetime) 函数通过
   [`injectIntl()`](/docs/react-intl/api#injectintl) 注入。
 </Admonition>

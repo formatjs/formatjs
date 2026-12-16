@@ -144,7 +144,7 @@ interface IntlFormatters {
 type IntlShape = IntlConfig & IntlFormatters
 ```
 
-此接口由 `react-intl` 包导出，表示由 [`useIntl`](#useintl) hook 或 [`createIntl`](#createintl) 返回的 `intl` 对象。
+此接口由 `react-intl` 包导出，表示由 [`useIntl`](#useintl-hook) hook 或 [`createIntl`](#createintl) 返回的 `intl` 对象。
 
 它由两部分组成：
 
@@ -331,7 +331,7 @@ intl.formatNumber(1000, {style: 'currency', currency: 'USD'})
 
 目前这是 ES2020 [NumberFormat](https://tc39.es/ecma402/#numberformat-objects) 的一部分。
 我们在[这里](/docs/polyfills/intl-numberformat)提供了 Polyfill，并且 `react-intl` 的类型允许用户传入
-[认可的单位](/docs/polyfills/intl-numberformat#SupportedUnits)：
+[认可的单位](/docs/polyfills/intl-numberformat#支持的单位)：
 
 ```tsx live
 intl.formatNumber(1000, {
@@ -371,11 +371,11 @@ intl.formatPlural(1)
 ```
 
 ```tsx live
-intl.formatPlural(3, {style: 'ordinal'})
+intl.formatPlural(3, {type: 'ordinal'})
 ```
 
 ```tsx live
-intl.formatPlural(4, {style: 'ordinal'})
+intl.formatPlural(4, {type: 'ordinal'})
 ```
 
 <Admonition type="danger" title="多语言支持">
@@ -610,7 +610,7 @@ const messages = defineMessages({
 intl.formatMessage(messages.greeting, {name: 'Eric', bold: str => <b>{str}</b>})
 ```
 
-我们使用 [`defineMessages`](#definemessages) 定义消息，是为了支持通过 `babel-plugin-formatjs` 进行提取；如果你不使用该 Babel 插件，则无需这样做。
+我们使用 [`defineMessages`](#definemessagesdefinemessage) 定义消息，是为了支持通过 `babel-plugin-formatjs` 进行提取；如果你不使用该 Babel 插件，则无需这样做。
 
 <Admonition type="info" title="简单消息">
   消息可以是 _不含_ 占位符的简单字符串，这也是最常见的 消息类型。

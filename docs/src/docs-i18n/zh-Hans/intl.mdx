@@ -266,7 +266,7 @@ intl.formatNumber(1000, {style: 'currency', currency: 'USD'})
 
 **使用 `unit` 格式化数字**
 
-该功能目前属于 ES2020 [NumberFormat](https://tc39.es/ecma402/#numberformat-objects) 规范的一部分。我们在[此处](/docs/polyfills/intl-numberformat)提供了 Polyfill，`@formatjs/intl` 的类型定义允许用户传入[规范允许的单位](/docs/polyfills/intl-numberformat#SupportedUnits)：
+该功能目前属于 ES2020 [NumberFormat](https://tc39.es/ecma402/#numberformat-objects) 规范的一部分。我们在[此处](/docs/polyfills/intl-numberformat)提供了 Polyfill，`@formatjs/intl` 的类型定义允许用户传入[规范允许的单位](/docs/polyfills/intl-numberformat#支持的单位)：
 
 ```tsx live
 intl.formatNumber(1000, {
@@ -306,11 +306,11 @@ intl.formatPlural(1)
 ```
 
 ```tsx live
-intl.formatPlural(3, {style: 'ordinal'})
+intl.formatPlural(3, {type: 'ordinal'})
 ```
 
 ```tsx live
-intl.formatPlural(4, {style: 'ordinal'})
+intl.formatPlural(4, {type: 'ordinal'})
 ```
 
 <Admonition type="danger" title="多语言支持">
@@ -517,7 +517,7 @@ function () {
 }
 ```
 
-我们这里使用 [`defineMessages`](#definemessages) 定义消息以支持通过 `babel-plugin-formatjs` 提取；如果你不使用 Babel 插件，则不强制要求这样写。
+我们这里使用 [`defineMessages`](#definemessagesdefinemessage) 定义消息以支持通过 `babel-plugin-formatjs` 提取；如果你不使用 Babel 插件，则不强制要求这样写。
 
 <Admonition type="info" title="简单消息">
   消息可以是*不包含*占位符的简单字符串，而且这也是最常见的消息类型。

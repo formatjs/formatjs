@@ -420,8 +420,6 @@ Node.js 提取会将并发文件读取数限制为可用 CPU 数量，与 Rayon 
 
 是否尽可能提升选择器并扁平化句子。例如：
 
-复数 `#` 的作用域和偏移量会被保留。如果提升某些选择器会改变 `#` 输出的数字，这些选择器将保持嵌套。
-
 ```
 I have {count, plural, one{a dog} other{many dogs}}
 ```
@@ -431,6 +429,8 @@ I have {count, plural, one{a dog} other{many dogs}}
 ```
 {count, plural, one{I have a dog} other{I have many dogs}}
 ```
+
+复数 `#` 的作用域和偏移量会被保留。如果提升某些选择器会改变 `#` 输出的数字，这些选择器将保持嵌套。
 
 其目标是尽可能提供完整的句子，因为支离破碎的句子对译者不够友好。
 
@@ -476,7 +476,7 @@ yarn formatjs verify [options] <translationFiles>
 
 ### `--message-syntax <syntax>`
 
-为 `--structural-equality` 选择 `icu`（默认）、`java-printf` 或 `apple-printf`。npm CLI 和 Rust 二进制文件共享同一套 Rust printf 校验器。
+为 `--structural-equality` 选择 `icu`（默认）、`java-printf`、`apple-printf` 或 `android`。npm CLI 和 Rust 二进制文件共享同一套 Rust printf 校验器。
 
 ```sh
 formatjs verify "lang/*.json" --source-locale en \

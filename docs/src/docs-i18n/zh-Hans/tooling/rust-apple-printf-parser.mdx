@@ -6,7 +6,7 @@ title: Apple Printf Parser (Rust)
 
 ```toml
 [dependencies]
-formatjs_apple_printf_parser = "0.1"
+formatjs_apple_printf_parser = "0.2"
 ```
 
 ```rust
@@ -33,8 +33,8 @@ formatjs verify "Resources/**/*.xcstrings" \
   --message-syntax apple-printf --structural-equality
 ```
 
-Apple 模式仅接受 `.xcstrings` 目录，包括嵌套的设备/复数变体和命名替换项。源语言取自 `sourceLanguage`；当不存在源本地化内容时，源值会回退到字符串键。`%#@name@` 和 `%arg` 通过 `argNum` 和 `formatSpecifier` 元数据进行解析。不同区域设置的复数类别可以不同；分支可以省略其选择器值。每个分支都会保留其匹配的源分支或源 `other` 回退分支的要求。参数类型/长度和动态宽度/精度角色保持一致。源目录必须为所有参数位置指明类型。
+Apple 模式接受 `.xcstrings` 目录，包括嵌套的设备/复数变体和命名替换项。源语言取自 `sourceLanguage`；当不存在源本地化内容时，源值会回退到字符串键。`%#@name@` 和 `%arg` 通过 `argNum` 和 `formatSpecifier` 元数据进行解析。不同区域设置的复数类别可以不同；分支可以省略其选择器值。每个分支都会保留其匹配的源分支或源 `other` 回退分支的要求。参数类型/长度和动态宽度/精度角色保持一致。源目录必须为所有参数位置指明类型。
 
-目录本身没有显式的格式化标志。校验过程会从源参数说明符或替换元数据推断已格式化的消息；普通百分比文本保持字面量。百分号后跟空格存在歧义，单独出现时不会将源标记为已格式化。运行时格式化意图并非总能推断出来。带有多个数值参数的歧义根复数以及嵌套命名替换项会明确报错。Apple 模式不支持旧版 `.strings`/`.stringsdict` 和扁平 JSON 目录。请参阅 [CLI 验证](/docs/tooling/cli#--message-syntax-syntax)。
+目录本身没有显式的格式化标志。校验过程会从源参数说明符或替换元数据推断已格式化的消息；普通百分比文本保持字面量。百分号后跟空格存在歧义，单独出现时不会将源标记为已格式化。运行时格式化意图并非总能推断出来。带有多个数值参数的歧义根复数以及嵌套命名替换项会明确报错。原生 `.strings`/`.stringsdict` 资源同样受支持，扁平 JSON 目录则不受支持。请参阅 [CLI 验证](/docs/tooling/cli#--message-syntax-syntax)。
 
 参考资料：[Apple 格式说明符](https://developer.apple.com/library/archive/documentation/Cocoa/Conceptual/Strings/Articles/formatSpecifiers.html)、[Apple printf 语法](https://developer.apple.com/library/archive/documentation/System/Conceptual/ManPages_iPhoneOS/man3/printf.3.html)。测试用例基于这些参考资料与 CoreFoundation 解析器构建；Linux 测试不代表对 Darwin 运行时一致性的保证。

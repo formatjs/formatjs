@@ -136,7 +136,8 @@ require('@formatjs/intl-relativetimeformat/locale-data/de') // Add locale data f
 所有类型都可以从顶层 `index` 文件获取，无需从特定的子文件导入。例如：
 
 ```ts
-
+import {IntlShape} from 'react-intl' // Correct
+import {IntlShape} from 'react-intl/lib/types' // Incorrect
 ```
 
 如果我们遗漏了任何接口的顶层导出，请告诉我们，当然也非常欢迎提交 PR :)
@@ -183,7 +184,7 @@ require('@formatjs/intl-relativetimeformat/locale-data/de') // Add locale data f
 <FormattedRelativeTime value={2} unit="second" style="narrow" />
 ```
 
-5. `updateInterval` 变为 `updateIntervalInSeconds`，并且只接受以秒为单位的时间差。更新行为保持不变，例如：
+4. `updateInterval` 变为 `updateIntervalInSeconds`，并且只接受以秒为单位的时间差。更新行为保持不变，例如：
 
 ```tsx
 <FormattedRelativeTime
@@ -200,11 +201,11 @@ require('@formatjs/intl-relativetimeformat/locale-data/de') // Add locale data f
 // 60 seconds later: `1m ago`
 ```
 
-6. `initialNow` 已被移除。
+5. `initialNow` 已被移除。
 
 同样，该组件对应的函数式 API `formatRelative` 已重命名为 `formatRelativeTime`，其参数也已相应修改，以与该组件的属性保持一致。
 
-7. 实现 `FormattedRelative` 的行为
+6. 实现 `FormattedRelative` 的行为
 
 你可以使用 `@formatjs/intl-utils` 来实现与之前相近的行为，如下所示：
 

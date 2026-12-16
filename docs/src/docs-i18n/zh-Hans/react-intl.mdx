@@ -98,8 +98,8 @@ pnpm add react-intl
 
 无论你使用 ES6、CommonJS 还是 UMD 版本的 React Intl，它们都提供相同的具名导出：
 
-- [`useIntl`](/docs/react-intl/api#useintl)
-- [`defineMessages`](/docs/react-intl/api#definemessages)
+- [`useIntl`](/docs/react-intl/api#useintl-hook)
+- [`defineMessages`](/docs/react-intl/api#definemessagesdefinemessage)
 - [`IntlProvider`](/docs/react-intl/components#intlprovider)
 - [`FormattedDate`](/docs/react-intl/components#formatteddate)
 - [`FormattedTime`](/docs/react-intl/components#formattedtime)
@@ -139,22 +139,24 @@ ReactDOM.render(
 
 React Intl 提供两种格式化数据的方式：通过 [React 组件](/docs/react-intl/components)及其 [API](/docs/react-intl/api)。组件提供了符合 React 惯用法的国际化集成方式，相比总是直接使用命令式 API，`<Formatted*>` 组件具有多项[优势](/docs/react-intl/components#为什么使用组件)。当你的 React 组件需要将数据格式化为字符串值、而不适合使用 React 元素时（例如 `title` 或 `aria` 属性，或者在 `componentDidMount` 中执行副作用时），应使用 API。
 
-React Intl 的命令式 API 通过 [**`useIntl`**](/docs/react-intl/api#useintl) Hook 访问，该 Hook 会提供包含所有格式化方法的 `intl` 对象。
+React Intl 的命令式 API 通过 [**`useIntl`**](/docs/react-intl/api#useintl-hook) Hook 访问，该 Hook 会提供包含所有格式化方法的 `intl` 对象。
 
 下面是一个同时使用 `<IntlProvider>`、`<Formatted*>` 组件和命令式 API 来设置 i18n 上下文并格式化数据的示例：
 
 ```tsx
-
 const MS_IN_DAY = 1e3 * 3600 * 24
 
 const PostDate = ({date}) => {
   const intl = useIntl()
   return (
     <span title={intl.formatDate(date)}>
-      <FormattedRelativeTime value={(Date.now() - date)/MS_IN_DAY} unit="day"/>
+      <FormattedRelativeTime
+        value={(Date.now() - date) / MS_IN_DAY}
+        unit="day"
+      />
     </span>
   )
-});
+}
 
 const App = ({post}) => (
   <div>
@@ -164,7 +166,7 @@ const App = ({post}) => (
     </p>
     <div>{post.body}</div>
   </div>
-);
+)
 
 ReactDOM.render(
   <IntlProvider locale={navigator.language}>
@@ -177,7 +179,7 @@ ReactDOM.render(
     />
   </IntlProvider>,
   document.getElementById('container')
-);
+)
 ```
 
 假设 `navigator.language` 为 `"en-us"`：
@@ -244,7 +246,7 @@ exclude: /node_modules\/(?!react-intl|intl-messageformat|@formatjs\/icu-messagef
 
 # 示例应用
 
-在这个 Git 仓库中有多个[**可运行的示例应用**](https://github.com/formatjs/formatjs/tree/master/packages/react-intl/examples)。它们是在简化应用中了解 React Intl [核心概念](#核心概念)实际运作方式的绝佳途径。
+在这个 Git 仓库中有多个[**可运行的示例应用**](https://github.com/formatjs/formatjs/tree/main/packages/react-intl/examples)。它们是在简化应用中了解 React Intl [核心概念](#核心概念)实际运作方式的绝佳途径。
 
 # API 参考
 
@@ -333,13 +335,13 @@ const customFormats = {
 
 # 高级用法
 
-我们的[高级用法](guides/advanced-usage)提供了更多针对性能敏感型生产环境配置的指南。
+我们的[高级用法](/docs/guides/advanced-usage)提供了更多针对性能敏感型生产环境配置的指南。
 
 # 支持的工具链
 
 ## 消息提取
 
-我们构建了 [@formatjs/cli](tooling/cli)，用于帮助你从文件列表中提取消息。它在底层使用 [babel-plugin-formatjs](tooling/babel-plugin)，只要你使用以下任意一种机制声明消息，就能完成提取：
+我们构建了 [@formatjs/cli](/docs/tooling/cli)，用于帮助你从文件列表中提取消息。它在底层使用 [babel-plugin-formatjs](/docs/tooling/babel-plugin)，只要你使用以下任意一种机制声明消息，就能完成提取：
 
 ```tsx
 defineMessages({
@@ -369,4 +371,4 @@ function Comp(props) {
 
 ## ESLint 插件
 
-我们还构建了 [eslint-plugin-formatjs](tooling/linter)，用于在翻译服务商存在格式限制时对你的消息强制执行特定规则。
+我们还构建了 [eslint-plugin-formatjs](/docs/tooling/linter)，用于在翻译服务商存在格式限制时对你的消息强制执行特定规则。
