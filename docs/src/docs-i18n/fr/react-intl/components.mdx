@@ -779,7 +779,7 @@ Tout le texte enrichi est traduit d'un seul tenant, ce qui donne un résultat de
 
 Rend une durée à l'aide de [`formatDuration`](./api#formatduration). Sa `value`
 est un objet contenant des unités de durée. Les options de formatage peuvent être fournies en
-props ou sélectionnées via `format` parmi les `formats.duration` du provider.
+props ou sélectionnées via `format` parmi les `formats.duration` du fournisseur.
 
 ```tsx
 <IntlProvider locale="en" formats={{duration: {clock: {style: 'digital'}}}}>
@@ -790,7 +790,7 @@ props ou sélectionnées via `format` parmi les `formats.duration` du provider.
 </IntlProvider>
 ```
 
-Sans fonction de rendu, le composant utilise le `textComponent` du provider
+Sans fonction de rendu, le composant utilise le `textComponent` du fournisseur
 (ou un fragment React). Il se met à jour lorsque la locale ou les formats changent.
 La prise en charge native d'`Intl.DurationFormat` ou le
 [polyfill `@formatjs/intl-durationformat`](/docs/polyfills/intl-durationformat)

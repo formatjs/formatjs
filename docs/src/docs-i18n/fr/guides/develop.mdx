@@ -134,7 +134,7 @@ Le workflow de publication ne compile que les artefacts des paquets sélectionn�
 
 Les événements de publication de crates publient les dépendances locales manquantes avant les crates qui en dépendent. Les versions déjà publiées sont ignorées ; chaque téléversement doit apparaître dans l'index crates.io avant la poursuite de la publication. Les erreurs de registre interrompent l'exécution.
 
-Relancez les publications échouées via `crates-release.yml` en sélectionnant le crate concerné. Laissez `dry_run` activé pour valider les crates manquants sans les téléverser ; désactivez-le pour publier. Les données générées proviennent toujours de l'assemblage de paquets Bazel.
+Relancez les publications échouées via `crates-release.yml` en sélectionnant la crate concernée. Laissez `dry_run` activé pour valider les crates manquantes sans les téléverser ; désactivez-le pour publier. Les données générées proviennent toujours de l'assemblage de paquets Bazel.
 
 ## Maintenance des fichiers BUILD Rust
 
@@ -148,4 +148,4 @@ bazel test //crates/... //packages/icu-messageformat-parser/integration-tests:in
 
 Conservez les racines de crates Rust (`lib.rs`, `main.rs`) à côté des fichiers BUILD. Placez les tests dans des fichiers autonomes `*.test.rs` et importez l'API publique de la bibliothèque. Gazelle découvre ces fichiers ; la macro de test génère un point d'entrée agrégé par cible. Placez les utilitaires de test dans des modules de test frères, sans ajouter d'API publiques réservées aux tests.
 
-Les imports internes sont résolus par nom de crate. Les déclarations de dépendances Cargo racine et le fichier de verrouillage sélectionnent les alias abrégés externes. Conservez les feature flags, les paramètres de l'éditeur de liens natif, les cibles de publication et les données de test dans les fichiers BUILD. Les manifestes Cargo continuent de décrire les crates publiés ; Bazel gère les builds et les tests du dépôt.
+Les imports internes sont résolus par nom de crate. Les déclarations de dépendances Cargo racine et le fichier de verrouillage sélectionnent les alias abrégés externes. Conservez les feature flags, les paramètres de l'éditeur de liens natif, les cibles de publication et les données de test dans les fichiers BUILD. Les manifestes Cargo continuent de décrire les crates publiées ; Bazel gère les builds et les tests du dépôt.

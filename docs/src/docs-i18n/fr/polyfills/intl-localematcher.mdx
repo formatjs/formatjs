@@ -53,7 +53,7 @@ match(['zh'], ['fr', 'en'], 'en') // 'en'
 
 ### Filtrage des locales prises en charge
 
-`LookupSupportedLocales(availableLocales, requestedLocales)` retourne les balises demandées prises en charge dans leur ordre d'origine, en conservant les sous-balises de région et les extensions Unicode même lorsque la correspondance se replie sur une locale parente.
+`LookupSupportedLocales(availableLocales, requestedLocales)` retourne les balises demandées prises en charge dans leur ordre d'origine, en conservant les sous-étiquettes de région et les extensions Unicode même lorsque la correspondance se replie sur une locale parente.
 
 ```tsx
 LookupSupportedLocales(['de'], ['de-AT-u-co-phonebk']) // ['de-AT-u-co-phonebk']
@@ -63,11 +63,11 @@ LookupSupportedLocales(['de'], ['de-AT-u-co-phonebk']) // ['de-AT-u-co-phonebk']
 
 La résolution de locale utilise un enregistrement interne isolé des mutateurs de clés d'extension hérités sur `Object.prototype`.
 
-La correspondance de locale extrait uniquement l'extension Unicode `u`. Les sous-balises à usage privé restent intactes, y compris les textes ressemblant à `u-co-phonebk` ; les extensions de fin sont conservées séparément des mots-clés Unicode.
+La correspondance de locale extrait uniquement l'extension Unicode `u`. Les sous-étiquettes à usage privé restent intactes, y compris les textes ressemblant à `u-co-phonebk` ; les extensions de fin sont conservées séparément des mots-clés Unicode.
 
 ### Correspondance au plus proche (Best-fit)
 
-La correspondance au plus proche suit les valeurs par défaut d'ICU4C/J à l'aide des distances linguistiques CLDR générées. Elle respecte la priorité des locales demandées, les replis linguistiques directionnels, les groupes régionaux et le départage par sous-balises probables. Les correspondances inacceptables retournent `defaultLocale`. La correspondance par recherche directe reste disponible avec `{algorithm: 'lookup'}`.
+La correspondance au plus proche suit les valeurs par défaut d'ICU4C/J à l'aide des distances linguistiques CLDR générées. Elle respecte la priorité des locales demandées, les replis linguistiques directionnels, les groupes régionaux et le départage par sous-étiquettes probables. Les correspondances inacceptables retournent `defaultLocale`. La correspondance par recherche directe reste disponible avec `{algorithm: 'lookup'}`.
 
 ```tsx
 match(['br'], ['de', 'fr'], 'de') // 'fr': Breton can fall back to French
@@ -75,33 +75,40 @@ match(['fr'], ['de', 'br'], 'de') // 'de': reverse fallback is not allowed
 match(['en-GB', 'sv'], ['en', 'sv'], 'en') // 'en': earlier regional match wins
 ```
 
-La correspondance met en cache les listes prises en charge et les requêtes répétées. Réutilisez les tableaux pris en charge lorsque c'est possible ; les modifications du contenu des tableaux et des Set invalident les caches concernés. L'implémentation hôte ou polyfillée de `Intl.Locale` fournit la canonisation et les sous-balises probables.
+La correspondance met en cache les listes prises en charge et les requêtes répétées. Réutilisez les tableaux pris en charge lorsque c'est possible ; les modifications du contenu des tableaux et des Set invalident les caches concernés. L'implémentation hôte ou polyfillée de `Intl.Locale` fournit la canonisation et les sous-étiquettes probables.
 
 ## Performances mesurées
 
 ### TypeScript et JavaScript natif
 
-Mesuré le 2026-10-31 sur Apple M4 Max, macOS arm64, Node 24.14.0 / ICU 78.2 ; source `56d15e997`. Médiane de sept passes à chaud.
+Mesuré le 2026-10-31 sur Apple M4 Max, macOS arm64, Node 24.14.0 / ICU 78.2 ; source `56d15e997`. Médiane de sept passes après préchauffage.
 
-| Opération           | TS ops/s | TS aides complètes ops/s | JS natif ops/s |
-| ------------------- | -------: | -----------------------: | -------------: |
-| best fit en         | 917,471† |                  62,277† |              — |
-| best fit en-US      |  470,600 |                   72,354 |              — |
-| best fit zh-TW      |  455,547 |                   71,873 |              — |
-| best fit sr-Latn-BA |  391,251 |                   71,347 |              — |
-| best fit en-XZ      |  456,567 |                   72,177 |              — |
-| fresh array         |   38,101 |                   25,985 |              — |
+| Opération           | TS ops/s | TS avec helpers complets ops/s | JS natif ops/s |
+| ------------------- | -------: | -----------------------------: | -------------: |
+| best fit en         | 917,471† |                        62,277† |              — |
+| best fit en-US      |  470,600 |                         72,354 |              — |
+| best fit zh-TW      |  455,547 |                         71,873 |              — |
+| best fit sr-Latn-BA |  391,251 |                         71,347 |              — |
+| best fit en-XZ      |  456,567 |                         72,177 |              — |
+| fresh array         |   38,101 |                         25,985 |              — |
 
-TS utilise les aides Intl hôtes ; TS aides complètes installe toutes les API Intl de FormatJS. Le chargement des modules et l'enregistrement des données sont exclus. Les lignes de construction incluent `resolvedOptions()`. Il s'agit de microbenchmarks sur ordinateur de bureau ; les données de locale natives peuvent différer. † signale les lignes bruitées (max/min de passe > 1.5). Voir les [charges de travail, commandes et résultats bruts](https://github.com/formatjs/formatjs/tree/main/benchmarks/polyfills).
+TS utilise les helpers Intl de l'hôte ; TS avec helpers complets installe toutes les API Intl de FormatJS.
+Le chargement des modules et l'enregistrement des données sont exclus. Les lignes de construction incluent
+`resolvedOptions()`. Il s'agit de micro-benchmarks sur ordinateur de bureau ; les données de locale natives peuvent
+différer. † signale les lignes bruitées (rapport max/min entre passes > 1,5). Consultez les [charges de travail, commandes et résultats bruts](https://github.com/formatjs/formatjs/tree/main/benchmarks/polyfills).
 
 ### Cœur Rust
 
-| Opération cœur Rust | µs/appel | Cœur Rust ops/s |
-| ------------------- | -------: | --------------: |
-| best fit en         |    0.213 |       4,701,052 |
-| best fit en-US      |    0.307 |       3,252,047 |
-| best fit zh-TW      |    0.302 |       3,313,115 |
-| best fit sr-Latn-BA |    0.289 |       3,461,826 |
-| best fit en-XZ      |    0.294 |       3,396,469 |
+| Opération du cœur Rust | µs/appel | Cœur Rust ops/s |
+| ---------------------- | -------: | --------------: |
+| best fit en            |    0.213 |       4,701,052 |
+| best fit en-US         |    0.307 |       3,252,047 |
+| best fit zh-TW         |    0.302 |       3,313,115 |
+| best fit sr-Latn-BA    |    0.289 |       3,461,826 |
+| best fit en-XZ         |    0.294 |       3,396,469 |
 
-Même machine et même révision source, build Rust optimisé, sept passes à chaud. Les temps du cœur Rust excluent Hermes/JSI et la frontière JS ; les entrées sont des chaînes Rust/UTF-16 préparées. Les différences de données et de frontières d'API empêchent toute comparaison directe d'accélération avec TS/JS natif. † signale un ratio max/min de passe > 1.5. [Détails des charges de travail et résultats bruts](https://github.com/formatjs/formatjs/tree/main/benchmarks/polyfills#rust-core-suite).
+Même machine et même révision des sources, build Rust optimisé, sept passes après préchauffage.
+Les temps du cœur Rust excluent Hermes/JSI et le travail à la frontière JS ; les entrées sont des
+chaînes Rust/UTF-16 préparées à l'avance. Les différences de données et de frontière d'API empêchent de revendiquer
+directement des gains de vitesse par rapport à TS ou au JS natif. † signale un rapport max/min entre passes > 1,5.
+[Détails des charges de travail et résultats bruts](https://github.com/formatjs/formatjs/tree/main/benchmarks/polyfills#rust-core-suite).

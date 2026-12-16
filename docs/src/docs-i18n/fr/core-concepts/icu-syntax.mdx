@@ -1,6 +1,6 @@
 Si vous traduisez du texte, vos traducteurs ont besoin d'un moyen d'exprimer les subtilités d'orthographe, de grammaire et de conjugaison propres à chaque langue. Nous utilisons la [syntaxe ICU Message](https://unicode-org.github.io/icu/userguide/format_parse/messages), également employée en Java et en PHP.
 
-La bibliothèque [`intl-messageformat`](intl-messageformat) prend le message et les données d'entrée, puis crée une chaîne correctement formatée. Cette fonctionnalité est incluse dans toutes les intégrations que nous proposons.
+La bibliothèque [`intl-messageformat`](/docs/intl-messageformat) prend le message et les données d'entrée, puis crée une chaîne correctement formatée. Cette fonctionnalité est incluse dans toutes les intégrations que nous proposons.
 
 Les sections suivantes décrivent la syntaxe ICU Message et montrent comment utiliser ces fonctionnalités fournies par les bibliothèques FormatJS :
 
@@ -83,7 +83,7 @@ Pour afficher les zéros de fin, utilisez le symbole `0` :
   defaultValues='{"num": 123.4}'
 />
 
-Pour plus de détails, consultez [Fraction Precision](https://unicode-org.github.io/icu/userguide/format_parse/numbers/skeletons.html#fraction-precision).
+Pour plus de détails, consultez [Précision fractionnaire](https://unicode-org.github.io/icu/userguide/format_parse/numbers/skeletons.html#fraction-precision).
 
 ### Type `date`
 
@@ -230,7 +230,7 @@ Dans l'`output` d'une correspondance, vous pouvez utiliser le jeton spécial `#`
 
 ### Format `{selectordinal}`
 
-`{key, selectordinal, matches}` sert à choisir le résultat en fonction des règles de pluriel ordinal (1st, 2nd, 3rd, etc.) de la locale courante. Il est très proche du format \{plural\} ci-dessus, à ceci près que la valeur est associée à une catégorie de pluriel ordinal.
+`{key, selectordinal, matches}` sert à choisir le résultat en fonction des règles de pluriel ordinal (1er, 2e, 3e, etc.) de la locale courante. Il est très proche du format \{plural\} ci-dessus, à ceci près que la valeur est associée à une catégorie de pluriel ordinal.
 
 La correspondance est une valeur littérale associée à l'une des catégories de pluriel suivantes. Toutes les langues n'utilisent pas toutes les catégories de pluriel.
 

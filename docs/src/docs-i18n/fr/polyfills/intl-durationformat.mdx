@@ -42,8 +42,8 @@ L'installateur Temporal de FormatJS s'enregistre automatiquement. Effectuez l'en
 
 Les 4 valeurs de style sont prises en charge :
 
-- **`'long'`** (par défaut) - Format complet (par exemple, « 3 hours, 25 minutes »)
-- **`'short'`** - Format abrégé (par exemple, « 3 hr, 25 min »)
+- **`'long'`** - Format complet (par exemple, « 3 hours, 25 minutes »)
+- **`'short'`** (par défaut) - Format abrégé (par exemple, « 3 hr, 25 min »)
 - **`'narrow'`** - Format le plus compact (par exemple, « 3h 25m »)
 - **`'digital'`** - Format d'horloge numérique (par exemple, « 3:25:00 »)
 
@@ -240,21 +240,24 @@ Les métadonnées de locale de durée et de séparateur horaire restent statique
 
 ### TypeScript et JavaScript natif
 
-Mesuré le 2026-10-31 sur Apple M4 Max, macOS arm64, Node 24.14.0 / ICU 78.2 ; source `56d15e997`. Médiane de sept passes à chaud.
+Mesuré le 2026-10-31 sur Apple M4 Max, macOS arm64, Node 24.14.0 / ICU 78.2 ; source `56d15e997`. Médiane de sept passes après préchauffage.
 
-| Opération                   | TS ops/s | TS aides complètes ops/s | JS natif ops/s |
-| --------------------------- | -------: | -----------------------: | -------------: |
-| format long                 |   89,664 |                   89,675 |         31,950 |
-| formatToParts long          |   91,340 |                   89,470 |         29,683 |
-| format digital              |  132,696 |                  176,617 |         77,434 |
-| formatToParts digital       |  134,372 |                  172,715 |         65,289 |
-| construct + resolvedOptions |  184,968 |                  175,152 |         33,707 |
+| Opération                   | TS ops/s | TS avec helpers complets ops/s | JS natif ops/s |
+| --------------------------- | -------: | -----------------------------: | -------------: |
+| format long                 |   89,664 |                         89,675 |         31,950 |
+| formatToParts long          |   91,340 |                         89,470 |         29,683 |
+| format digital              |  132,696 |                        176,617 |         77,434 |
+| formatToParts digital       |  134,372 |                        172,715 |         65,289 |
+| construct + resolvedOptions |  184,968 |                        175,152 |         33,707 |
 
-TS utilise les aides Intl hôtes ; TS aides complètes installe toutes les API Intl de FormatJS. Le chargement des modules et l'enregistrement des données sont exclus. Les lignes de construction incluent `resolvedOptions()`. Il s'agit de microbenchmarks sur ordinateur de bureau ; les données de locale natives peuvent différer. † signale les lignes bruitées (max/min de passe > 1.5). Voir les [charges de travail, commandes et résultats bruts](https://github.com/formatjs/formatjs/tree/main/benchmarks/polyfills).
+TS utilise les helpers Intl de l'hôte ; TS avec helpers complets installe toutes les API Intl de FormatJS.
+Le chargement des modules et l'enregistrement des données sont exclus. Les lignes de construction incluent
+`resolvedOptions()`. Il s'agit de micro-benchmarks sur ordinateur de bureau ; les données de locale natives peuvent
+différer. † signale les lignes bruitées (rapport max/min entre passes > 1,5). Consultez les [charges de travail, commandes et résultats bruts](https://github.com/formatjs/formatjs/tree/main/benchmarks/polyfills).
 
 ### Cœur Rust
 
-| Opération cœur Rust         | µs/appel | Cœur Rust ops/s |
+| Opération du cœur Rust      | µs/appel | Cœur Rust ops/s |
 | --------------------------- | -------: | --------------: |
 | format long                 |    4.084 |         244,837 |
 | formatToParts long          |    3.996 |         250,227 |
@@ -262,4 +265,8 @@ TS utilise les aides Intl hôtes ; TS aides complètes installe toutes les API I
 | formatToParts digital       |    1.628 |         614,293 |
 | construct + resolvedOptions |    0.806 |       1,241,261 |
 
-Même machine et même révision source, build Rust optimisé, sept passes à chaud. Les temps du cœur Rust excluent Hermes/JSI et la frontière JS ; les entrées sont des chaînes Rust/UTF-16 préparées. Les différences de données et de frontières d'API empêchent toute comparaison directe d'accélération avec TS/JS natif. † signale un ratio max/min de passe > 1.5. [Détails des charges de travail et résultats bruts](https://github.com/formatjs/formatjs/tree/main/benchmarks/polyfills#rust-core-suite).
+Même machine et même révision des sources, build Rust optimisé, sept passes après préchauffage.
+Les temps du cœur Rust excluent Hermes/JSI et le travail à la frontière JS ; les entrées sont des
+chaînes Rust/UTF-16 préparées à l'avance. Les différences de données et de frontière d'API empêchent de revendiquer
+directement des gains de vitesse par rapport à TS ou au JS natif. † signale un rapport max/min entre passes > 1,5.
+[Détails des charges de travail et résultats bruts](https://github.com/formatjs/formatjs/tree/main/benchmarks/polyfills#rust-core-suite).

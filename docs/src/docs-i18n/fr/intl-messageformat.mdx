@@ -313,7 +313,7 @@ message.formatToParts() // TypeScript error: missing count
 
 Le contrat fonctionne aussi bien avec les chaînes de message qu'avec les AST analysés. La règle opt-in [`formatjs/enforce-message-types`](/docs/tooling/linter#enforce-message-types) génère et actualise le paramètre générique pour les chaînes statiques à l'aide de l'analyseur ICU. TypeScript lui-même ne vérifie pas qu'un contrat écrit manuellement correspond au message.
 
-`MessageValue` décrit un argument non formaté. `MessageTag` décrit une fonction de rappel de texte enrichi. Pour des objets enrichis, fournissez le type de sortie à `format<T>` ou `formatToParts<T>` :
+`MessageValue` décrit un argument non formaté. `MessageTag` décrit un callback de texte enrichi. Pour des objets enrichis, fournissez le type de sortie à `format<T>` ou `formatToParts<T>` :
 
 ```ts
 import IntlMessageFormat, {type MessageTag} from 'intl-messageformat'

@@ -804,8 +804,8 @@ Vous pouvez voir ici la différence entre les formats de fichiers extraits (avec
 groupId="json"
 defaultValue="extracted"
 values={[
-{label: 'Extracted messages', value: 'extracted'},
-{label: 'Compiled messages', value: 'compiled'},
+{label: 'Messages extraits', value: 'extracted'},
+{label: 'Messages compilés', value: 'compiled'},
 ]}>
 <TabItem value="extracted">
 
@@ -1093,7 +1093,7 @@ un texte développé équivalent.
 #### Préserver le balisage natif et les références de ressources
 
 En mode Android, `--structural-equality` compare également les noms d'éléments en ligne, les attributs,
-les quantités et l'imbrication dans chaque élément correspondant. La réorganisation entre frères est autorisée ;
+leur nombre et l'imbrication dans chaque élément correspondant. La réorganisation entre éléments frères est autorisée ;
 les enveloppes XLIFF sont des métadonnées et n'affectent pas cette comparaison. L'orthographe du préfixe d'espace de noms XML
 et l'ordre des attributs n'ont pas d'importance. Le HTML échappé et le CDATA restent du
 texte ; leur contenu HTML n'est pas analysé. Les positions texte-vers-span ne sont pas comparées.

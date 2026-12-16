@@ -119,7 +119,7 @@ Le benchmark compare les cas latin, accents, numérique, normalisation, personna
 
 ## Cohérence des comparaisons
 
-`numeric: true` conserve la portée des séquences de chiffres non appariées (`x < x1 < x2`). `sensitivity: 'case'` utilise les poids primaires et de casse, de sorte que les variantes de largeur et de ligature ayant la même casse sont considérées comme égales. À la sensibilité variant, un `caseFirst` explicite ordonne la casse avant les autres différences tertiaires, comme les formes encerclées. `ignorePunctuation` préserve les lettres et les chiffres et ignore les accents attachés à la ponctuation ignorée. Les chaînes canoniquement équivalentes sont comparées comme égales, y compris les lettres accentuées précomposées et décomposées. Une marque combinante peut laisser une contraction intacte tout en contribuant à son propre poids d'accent. La sensibilité sélectionne les niveaux UCA après la personnalisation de locale. En suédois, `ä` et `æ` partagent un poids primaire et diffèrent à la sensibilité aux accents.
+`numeric: true` conserve le caractère significatif des séquences de chiffres non appariées (`x < x1 < x2`). `sensitivity: 'case'` utilise les poids primaires et de casse, de sorte que les variantes de largeur et de ligature ayant la même casse sont considérées comme égales. À la sensibilité variant, un `caseFirst` explicite ordonne la casse avant les autres différences tertiaires, comme les formes encerclées. `ignorePunctuation` préserve les lettres et les chiffres et ignore les accents attachés à la ponctuation ignorée. Les chaînes canoniquement équivalentes sont comparées comme égales, y compris les lettres accentuées précomposées et décomposées. Une marque combinante peut laisser une contraction intacte tout en contribuant à son propre poids d'accent. La sensibilité sélectionne les niveaux UCA après la personnalisation de locale. En suédois, `ä` et `æ` partagent un poids primaire et diffèrent à la sensibilité aux accents.
 
 ## Extension Rust Hermes
 
@@ -133,23 +133,26 @@ Les tests couvrent toutes les locales et collations annoncées, le corpus natif/
 
 ### TypeScript et JavaScript natif
 
-Mesuré le 2026-10-31 sur Apple M4 Max, macOS arm64, Node 24.14.0 / ICU 78.2 ; source `56d15e997`. Médiane de sept passes à chaud.
+Mesuré le 2026-10-31 sur Apple M4 Max, macOS arm64, Node 24.14.0 / ICU 78.2 ; source `56d15e997`. Médiane de sept passes après préchauffage.
 
-| Opération                   |  TS ops/s | TS aides complètes ops/s | JS natif ops/s |
-| --------------------------- | --------: | -----------------------: | -------------: |
-| compare Latin               | 1,737,941 |                1,730,040 |     24,294,971 |
-| compare accent              | 1,518,781 |                1,571,911 |     15,283,545 |
-| compare numeric             | 1,056,659 |                1,087,461 |     10,675,164 |
-| compare normalization       | 1,225,996 |                1,260,143 |     11,569,382 |
-| compare Swedish             |   844,532 |                  833,611 |     17,516,847 |
-| compare CJK                 |     5,823 |                    5,840 |     21,267,978 |
-| construct + resolvedOptions |   751,190 |                  623,669 |        477,774 |
+| Opération                   |  TS ops/s | TS avec helpers complets ops/s | JS natif ops/s |
+| --------------------------- | --------: | -----------------------------: | -------------: |
+| compare Latin               | 1,737,941 |                      1,730,040 |     24,294,971 |
+| compare accent              | 1,518,781 |                      1,571,911 |     15,283,545 |
+| compare numeric             | 1,056,659 |                      1,087,461 |     10,675,164 |
+| compare normalization       | 1,225,996 |                      1,260,143 |     11,569,382 |
+| compare Swedish             |   844,532 |                        833,611 |     17,516,847 |
+| compare CJK                 |     5,823 |                          5,840 |     21,267,978 |
+| construct + resolvedOptions |   751,190 |                        623,669 |        477,774 |
 
-TS utilise les aides Intl hôtes ; TS aides complètes installe toutes les API Intl de FormatJS. Le chargement des modules et l'enregistrement des données sont exclus. Les lignes de construction incluent `resolvedOptions()`. Il s'agit de microbenchmarks sur ordinateur de bureau ; les données de locale natives peuvent différer. † signale les lignes bruitées (max/min de passe > 1.5). Voir les [charges de travail, commandes et résultats bruts](https://github.com/formatjs/formatjs/tree/main/benchmarks/polyfills).
+TS utilise les helpers Intl de l'hôte ; TS avec helpers complets installe toutes les API Intl de FormatJS.
+Le chargement des modules et l'enregistrement des données sont exclus. Les lignes de construction incluent
+`resolvedOptions()`. Il s'agit de micro-benchmarks sur ordinateur de bureau ; les données de locale natives peuvent
+différer. † signale les lignes bruitées (rapport max/min entre passes > 1,5). Consultez les [charges de travail, commandes et résultats bruts](https://github.com/formatjs/formatjs/tree/main/benchmarks/polyfills).
 
 ### Cœur Rust
 
-| Opération cœur Rust         | µs/appel | Cœur Rust ops/s |
+| Opération du cœur Rust      | µs/appel | Cœur Rust ops/s |
 | --------------------------- | -------: | --------------: |
 | compare Latin               |    1.039 |         962,836 |
 | compare accent              |    0.923 |       1,083,543 |
@@ -159,4 +162,8 @@ TS utilise les aides Intl hôtes ; TS aides complètes installe toutes les API I
 | compare CJK                 |  124.791 |           8,013 |
 | construct + resolvedOptions |    0.910 |       1,098,627 |
 
-Même machine et même révision source, build Rust optimisé, sept passes à chaud. Les temps du cœur Rust excluent Hermes/JSI et la frontière JS ; les entrées sont des chaînes Rust/UTF-16 préparées. Les différences de données et de frontières d'API empêchent toute comparaison directe d'accélération avec TS/JS natif. † signale un ratio max/min de passe > 1.5. [Détails des charges de travail et résultats bruts](https://github.com/formatjs/formatjs/tree/main/benchmarks/polyfills#rust-core-suite).
+Même machine et même révision des sources, build Rust optimisé, sept passes après préchauffage.
+Les temps du cœur Rust excluent Hermes/JSI et le travail à la frontière JS ; les entrées sont des
+chaînes Rust/UTF-16 préparées à l'avance. Les différences de données et de frontière d'API empêchent de revendiquer
+directement des gains de vitesse par rapport à TS ou au JS natif. † signale un rapport max/min entre passes > 1,5.
+[Détails des charges de travail et résultats bruts](https://github.com/formatjs/formatjs/tree/main/benchmarks/polyfills#rust-core-suite).

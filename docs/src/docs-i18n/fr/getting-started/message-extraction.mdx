@@ -80,7 +80,7 @@ pnpm extract 'src/**/*.ts*' --ignore='**/*.d.ts' --out-file lang/en.json --id-in
 
 <Admonition type="caution" title="Motif d'interpolation des ID">
   Veillez à ce que ce motif corresponde à `idInterpolationPattern` lorsque vous
-  utilisez `babel-plugin-formatjs` ou `@formatjs/ts-transformer` dans [Bundler
+  utilisez `babel-plugin-formatjs` ou `@formatjs/ts-transformer` dans [Bundling
   avec formatjs](https://formatjs.github.io/docs/guides/bundler-plugins), sinon
   vous obtiendrez une erreur `MISSING_TRANSLATION`.
 </Admonition>
@@ -243,7 +243,7 @@ l'exécution de la commande ci-dessus crée un fichier nommé `lang/en.json` :
 
 ## Génération automatique des ID
 
-Les ID manuels étant déconseillés, nous fournissons un plugin `babel` et un transformateur d'AST `TypeScript` qui insèrent automatiquement les ID de message dans votre code transpilé. Pour plus de détails, consultez [Bundler avec formatjs](https://formatjs.github.io/docs/guides/bundler-plugins).
+Les ID manuels étant déconseillés, nous fournissons un plugin `babel` et un transformateur d'AST `TypeScript` qui insèrent automatiquement les ID de message dans votre code transpilé. Pour plus de détails, consultez [Bundling avec formatjs](https://formatjs.github.io/docs/guides/bundler-plugins).
 
 ## Intégration avec un système de gestion des traductions (TMS)
 

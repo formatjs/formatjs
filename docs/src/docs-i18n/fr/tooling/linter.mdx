@@ -118,7 +118,7 @@ Le plugin vérifie les appels aux fonctions `intl.formatMessage` et `$formatMess
 
 ## Paramètres partagés
 
-Une fois définis, ces paramètres s'appliquent globalement à toutes les règles formatjs. Consultez [Shared Settings](https://eslint.org/docs/user-guide/configuring/configuration-files#adding-shared-settings) pour savoir comment les définir.
+Une fois définis, ces paramètres s'appliquent globalement à toutes les règles formatjs. Consultez [Paramètres partagés](https://eslint.org/docs/user-guide/configuring/configuration-files#adding-shared-settings) pour savoir comment les définir.
 
 ### `formatjs.additionalFunctionNames`
 
@@ -1195,7 +1195,7 @@ I have {
 
 ```icu-message-format
 I won the {ranking}{
-  count, selectordinal,
+  ranking, selectordinal,
     one {st}
     two {nd}
     few {rd}
@@ -1206,8 +1206,8 @@ I won the {ranking}{
 **Bon :**
 
 ```icu-message-format
-I won the {ranking}{
-  count, selectordinal,
+I won the {
+  ranking, selectordinal,
     one {#st}
     two {#nd}
     few {#rd}

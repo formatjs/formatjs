@@ -349,6 +349,7 @@ type Unit =
   | 'megabit'
   | 'megabyte'
   | 'meter'
+  | 'microsecond'
   | 'mile'
   | 'mile-scandinavian'
   | 'millimeter'
@@ -356,6 +357,7 @@ type Unit =
   | 'millisecond'
   | 'minute'
   | 'month'
+  | 'nanosecond'
   | 'ounce'
   | 'percent'
   | 'petabyte'
@@ -438,11 +440,11 @@ Les bundles de locale générés incluent des motifs numériques préparés part
 
 ## Extension Rust Hermes
 
-Le crate expérimental `formatjs_intl_numberformat` implémente le formatage, les parties, les plages et les options résolues avec les mêmes données CLDR générées que le polyfill TypeScript. Il prend en charge les styles décimal, pourcentage, devise et unité, y compris les notations compacte, scientifique et ingénieur.
+La crate expérimentale `formatjs_intl_numberformat` implémente le formatage, les parties, les plages et les options résolues avec les mêmes données CLDR générées que le polyfill TypeScript. Elle prend en charge les styles décimal, pourcentage, devise et unité, y compris les notations compacte, scientifique et ingénieur.
 
 Le [SDK Hermes Intl](/docs/guides/hermes-intl) compile les données de locale sélectionnées dans Rust. Pour les fournisseurs Rust personnalisés, compilez `//crates/intl_numberformat:locale_data` et utilisez `Registry::add_locale_data` ; le registre non compilé démarre vide. Les formateurs existants conservent leurs enregistrements de locale lorsqu'un pack de remplacement est enregistré. `add_unit_data` met explicitement à jour les motifs d'unités partagés.
 
-`Registry::create` accepte les balises de locale et les options typées. Les méthodes de formatage acceptent les chaînes ToIntlMathematicalValue normalisées de l'hôte, préservant les entiers BigInt exacts. La façade Hermes gère la conversion JavaScript observable et l'ordre des accesseurs d'options. L'ABI C propriétaire capture la résolution de locale séparément des options de formatage ultérieures, préservant les instances existantes lors du remplacement ou de la destruction du registre. Liez la cible SDK `:numberformat` et appelez `formatjs::installNumberFormat` après la canonisation. Pour une configuration précompilée, utilisez `js/38-IntlNumberFormat.js` et la surcharge de l'installateur prenant l'objet de configuration. Pour des surcharges explicites à l'exécution, utilisez `Intl.NumberFormat.__addLocaleData(jsonText)` ; leurs règles de pluriel propriétaires ne nécessitent aucune installation JS de PluralRules. Le SDK inclut les archives Linux/macOS, les en-têtes publics, les sources de l'adaptateur et un exemple minimal de consommateur indépendant typé. Consultez le [guide du SDK Hermes](/docs/guides/hermes-intl).
+`Registry::create` accepte les balises de locale et les options typées. Les méthodes de formatage acceptent les chaînes ToIntlMathematicalValue normalisées de l'hôte, préservant les entiers BigInt exacts. La façade Hermes gère la conversion JavaScript observable et l'ordre des accesseurs d'options. L'ABI C, qui possède ses propres données, capture la résolution de locale séparément des options de formatage ultérieures, préservant les instances existantes lors du remplacement ou de la destruction du registre. Liez la cible SDK `:numberformat` et appelez `formatjs::installNumberFormat` après la canonisation. Pour une configuration précompilée, utilisez `js/38-IntlNumberFormat.js` et la surcharge de l'installateur prenant l'objet de configuration. Pour des surcharges explicites à l'exécution, utilisez `Intl.NumberFormat.__addLocaleData(jsonText)` ; leurs propres règles de pluriel ne nécessitent aucune installation JS de PluralRules. Le SDK inclut les archives Linux/macOS, les en-têtes publics, les sources de l'adaptateur et un exemple minimal de consommateur indépendant typé. Consultez le [guide du SDK Hermes](/docs/guides/hermes-intl).
 
 Les exposants scientifiques utilisent des chiffres localisés, indépendamment des incréments d'arrondi de la mantisse. Les traductions manquantes de noms de devises se replient sur le code de devise.
 
@@ -450,28 +452,31 @@ Les exposants scientifiques utilisent des chiffres localisés, indépendamment d
 
 ### TypeScript et JavaScript natif
 
-Mesuré le 2026-10-31 sur Apple M4 Max, macOS arm64, Node 24.14.0 / ICU 78.2 ; source `56d15e997`. Médiane de sept passes à chaud.
+Mesuré le 2026-10-31 sur Apple M4 Max, macOS arm64, Node 24.14.0 / ICU 78.2 ; source `56d15e997`. Médiane de sept passes après préchauffage.
 
-| Opération                   |  TS ops/s | TS aides complètes ops/s | JS natif ops/s |
-| --------------------------- | --------: | -----------------------: | -------------: |
-| format decimal              | 1,599,170 |                1,587,734 |      3,831,639 |
-| formatToParts               | 1,485,792 |                1,448,501 |        830,322 |
-| formatRange                 |   585,925 |                  584,530 |         63,138 |
-| formatRangeToParts          |   621,251 |                  627,891 |         55,439 |
-| time values x60             |    79,629 |                   80,705 |         98,065 |
-| format currency             | 1,212,590 |                1,200,218 |      3,460,517 |
-| format unit                 |   847,284 |                  510,565 |      3,103,808 |
-| format percent              | 1,484,939 |                1,473,882 |      3,439,826 |
-| format scientific           |   821,324 |                  831,359 |      3,729,988 |
-| format compact              |   320,403 |                  271,129 |      3,385,488 |
-| format significant digits   |   728,792 |                  760,763 |      3,430,845 |
-| construct + resolvedOptions |   414,271 |                  388,558 |        212,664 |
+| Opération                   |  TS ops/s | TS avec helpers complets ops/s | JS natif ops/s |
+| --------------------------- | --------: | -----------------------------: | -------------: |
+| format decimal              | 1,599,170 |                      1,587,734 |      3,831,639 |
+| formatToParts               | 1,485,792 |                      1,448,501 |        830,322 |
+| formatRange                 |   585,925 |                        584,530 |         63,138 |
+| formatRangeToParts          |   621,251 |                        627,891 |         55,439 |
+| time values x60             |    79,629 |                         80,705 |         98,065 |
+| format currency             | 1,212,590 |                      1,200,218 |      3,460,517 |
+| format unit                 |   847,284 |                        510,565 |      3,103,808 |
+| format percent              | 1,484,939 |                      1,473,882 |      3,439,826 |
+| format scientific           |   821,324 |                        831,359 |      3,729,988 |
+| format compact              |   320,403 |                        271,129 |      3,385,488 |
+| format significant digits   |   728,792 |                        760,763 |      3,430,845 |
+| construct + resolvedOptions |   414,271 |                        388,558 |        212,664 |
 
-TS utilise les aides Intl hôtes ; TS aides complètes installe toutes les API Intl de FormatJS. Le chargement des modules et l'enregistrement des données sont exclus. Les lignes de construction incluent `resolvedOptions()`. Il s'agit de microbenchmarks sur ordinateur de bureau ; les données de locale natives peuvent différer. † signale les lignes bruitées (max/min de passe > 1.5). Voir les [charges de travail, commandes et résultats bruts](https://github.com/formatjs/formatjs/tree/main/benchmarks/polyfills).
+TS utilise les helpers Intl de l'hôte ; TS avec helpers complets installe toutes les API Intl de FormatJS.
+Le chargement des modules et l'enregistrement des données sont exclus. Les lignes de construction incluent
+`resolvedOptions()`. Il s'agit de micro-benchmarks sur ordinateur de bureau ; les données de locale natives peuvent
+différer. † signale les lignes bruitées (rapport max/min entre passes > 1,5). Consultez les [charges de travail, commandes et résultats bruts](https://github.com/formatjs/formatjs/tree/main/benchmarks/polyfills).
 
 ### Cœur Rust
 
-| Opération cœur Rust         | µs/appel | Cœur Rust ops/s |
+| Opération du cœur Rust      | µs/appel | Cœur Rust ops/s |
 | --------------------------- | -------: | --------------: |
 | format decimal              |    0.430 |       2,326,815 |
 | formatToParts               |    0.409 |       2,442,026 |
@@ -486,4 +491,8 @@ TS utilise les aides Intl hôtes ; TS aides complètes installe toutes les API I
 | format significant digits   |    0.483 |       2,068,331 |
 | construct + resolvedOptions |    1.057 |         945,655 |
 
-Même machine et même révision source, build Rust optimisé, sept passes à chaud. Les temps du cœur Rust excluent Hermes/JSI et la frontière JS ; les entrées sont des chaînes Rust/UTF-16 préparées. Les différences de données et de frontières d'API empêchent toute comparaison directe d'accélération avec TS/JS natif. † signale un ratio max/min de passe > 1.5. [Détails des charges de travail et résultats bruts](https://github.com/formatjs/formatjs/tree/main/benchmarks/polyfills#rust-core-suite).
+Même machine et même révision des sources, build Rust optimisé, sept passes après préchauffage.
+Les temps du cœur Rust excluent Hermes/JSI et le travail à la frontière JS ; les entrées sont des
+chaînes Rust/UTF-16 préparées à l'avance. Les différences de données et de frontière d'API empêchent de revendiquer
+directement des gains de vitesse par rapport à TS ou au JS natif. † signale un rapport max/min entre passes > 1,5.
+[Détails des charges de travail et résultats bruts](https://github.com/formatjs/formatjs/tree/main/benchmarks/polyfills#rust-core-suite).

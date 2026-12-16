@@ -408,24 +408,27 @@ Exécutez `bazel run //packages/intl-datetimeformat:benchmark` depuis le dépôt
 
 ### TypeScript et JavaScript natif
 
-Mesuré le 2026-10-31 sur Apple M4 Max, macOS arm64, Node 24.14.0 / ICU 78.2 ; source `56d15e997`. Médiane de sept passes à chaud.
+Mesuré le 2026-10-31 sur Apple M4 Max, macOS arm64, Node 24.14.0 / ICU 78.2 ; source `56d15e997`. Médiane de sept passes après préchauffage.
 
-| Opération                   | TS ops/s | TS aides complètes ops/s | JS natif ops/s |
-| --------------------------- | -------: | -----------------------: | -------------: |
-| format date                 |  849,803 |                  772,347 |      2,578,151 |
-| formatToParts               |  822,550 |                  727,054 |        996,306 |
-| formatRange                 |  306,935 |                  286,979 |         90,907 |
-| formatRangeToParts          |  296,790 |                  286,306 |         81,258 |
-| format date time            |  600,028 |                  507,938 |      1,761,259 |
-| format fractional seconds   |  673,757 |                  586,938 |      1,965,520 |
-| format zone name            |  448,480 |                  394,450 |        990,488 |
-| construct + resolvedOptions |    2,837 |                    3,085 |         43,700 |
+| Opération                   | TS ops/s | TS avec helpers complets ops/s | JS natif ops/s |
+| --------------------------- | -------: | -----------------------------: | -------------: |
+| format date                 |  849,803 |                        772,347 |      2,578,151 |
+| formatToParts               |  822,550 |                        727,054 |        996,306 |
+| formatRange                 |  306,935 |                        286,979 |         90,907 |
+| formatRangeToParts          |  296,790 |                        286,306 |         81,258 |
+| format date time            |  600,028 |                        507,938 |      1,761,259 |
+| format fractional seconds   |  673,757 |                        586,938 |      1,965,520 |
+| format zone name            |  448,480 |                        394,450 |        990,488 |
+| construct + resolvedOptions |    2,837 |                          3,085 |         43,700 |
 
-TS utilise les aides Intl hôtes ; TS aides complètes installe toutes les API Intl de FormatJS. Le chargement des modules et l'enregistrement des données sont exclus. Les lignes de construction incluent `resolvedOptions()`. Il s'agit de microbenchmarks sur ordinateur de bureau ; les données de locale natives peuvent différer. † signale les lignes bruitées (max/min de passe > 1.5). Voir les [charges de travail, commandes et résultats bruts](https://github.com/formatjs/formatjs/tree/main/benchmarks/polyfills).
+TS utilise les helpers Intl de l'hôte ; TS avec helpers complets installe toutes les API Intl de FormatJS.
+Le chargement des modules et l'enregistrement des données sont exclus. Les lignes de construction incluent
+`resolvedOptions()`. Il s'agit de micro-benchmarks sur ordinateur de bureau ; les données de locale natives peuvent
+différer. † signale les lignes bruitées (rapport max/min entre passes > 1,5). Consultez les [charges de travail, commandes et résultats bruts](https://github.com/formatjs/formatjs/tree/main/benchmarks/polyfills).
 
 ### Cœur Rust
 
-| Opération cœur Rust         | µs/appel | Cœur Rust ops/s |
+| Opération du cœur Rust      | µs/appel | Cœur Rust ops/s |
 | --------------------------- | -------: | --------------: |
 | format date                 |    1.151 |         868,526 |
 | formatToParts               |    1.153 |         867,064 |
@@ -436,4 +439,8 @@ TS utilise les aides Intl hôtes ; TS aides complètes installe toutes les API I
 | format zone name            |    2.599 |         384,765 |
 | construct + resolvedOptions |   44.814 |          22,314 |
 
-Même machine et même révision source, build Rust optimisé, sept passes à chaud. Les temps du cœur Rust excluent Hermes/JSI et la frontière JS ; les entrées sont des chaînes Rust/UTF-16 préparées. Les différences de données et de frontières d'API empêchent toute comparaison directe d'accélération avec TS/JS natif. † signale un ratio max/min de passe > 1.5. [Détails des charges de travail et résultats bruts](https://github.com/formatjs/formatjs/tree/main/benchmarks/polyfills#rust-core-suite).
+Même machine et même révision des sources, build Rust optimisé, sept passes après préchauffage.
+Les temps du cœur Rust excluent Hermes/JSI et le travail à la frontière JS ; les entrées sont des
+chaînes Rust/UTF-16 préparées à l'avance. Les différences de données et de frontière d'API empêchent de revendiquer
+directement des gains de vitesse par rapport à TS ou au JS natif. † signale un rapport max/min entre passes > 1,5.
+[Détails des charges de travail et résultats bruts](https://github.com/formatjs/formatjs/tree/main/benchmarks/polyfills#rust-core-suite).

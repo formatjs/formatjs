@@ -114,22 +114,29 @@ L'énumération des collations sonde les locales candidates dérivées de CLDR p
 
 ### TypeScript et JavaScript natif
 
-Mesuré le 2026-10-31 sur Apple M4 Max, macOS arm64, Node 24.14.0 / ICU 78.2 ; source `56d15e997`. Médiane de sept passes à chaud.
+Mesuré le 2026-10-31 sur Apple M4 Max, macOS arm64, Node 24.14.0 / ICU 78.2 ; source `56d15e997`. Médiane de sept passes après préchauffage.
 
-| Opération | TS ops/s | TS aides complètes ops/s | JS natif ops/s |
-| --------- | -------: | -----------------------: | -------------: |
-| calendar  |   29,875 |                   45,964 |       319,540† |
-| timeZone  |    1,193 |                    1,702 |         16,757 |
-| unit      |   10,122 |                   39,207 |        519,946 |
+| Opération | TS ops/s | TS avec helpers complets ops/s | JS natif ops/s |
+| --------- | -------: | -----------------------------: | -------------: |
+| calendar  |   29,875 |                         45,964 |       319,540† |
+| timeZone  |    1,193 |                          1,702 |         16,757 |
+| unit      |   10,122 |                         39,207 |        519,946 |
 
-TS utilise les aides Intl hôtes ; TS aides complètes installe toutes les API Intl de FormatJS. Le chargement des modules et l'enregistrement des données sont exclus. Les lignes de construction incluent `resolvedOptions()`. Il s'agit de microbenchmarks sur ordinateur de bureau ; les données de locale natives peuvent différer. † signale les lignes bruitées (max/min de passe > 1.5). Voir les [charges de travail, commandes et résultats bruts](https://github.com/formatjs/formatjs/tree/main/benchmarks/polyfills).
+TS utilise les helpers Intl de l'hôte ; TS avec helpers complets installe toutes les API Intl de FormatJS.
+Le chargement des modules et l'enregistrement des données sont exclus. Les lignes de construction incluent
+`resolvedOptions()`. Il s'agit de micro-benchmarks sur ordinateur de bureau ; les données de locale natives peuvent
+différer. † signale les lignes bruitées (rapport max/min entre passes > 1,5). Consultez les [charges de travail, commandes et résultats bruts](https://github.com/formatjs/formatjs/tree/main/benchmarks/polyfills).
 
 ### Cœur Rust
 
-| Opération cœur Rust |  µs/appel | Cœur Rust ops/s |
-| ------------------- | --------: | --------------: |
-| calendar            |   878.891 |           1,138 |
-| timeZone            | 20653.490 |              48 |
-| unit                |    60.491 |          16,531 |
+| Opération du cœur Rust |  µs/appel | Cœur Rust ops/s |
+| ---------------------- | --------: | --------------: |
+| calendar               |   878.891 |           1,138 |
+| timeZone               | 20653.490 |              48 |
+| unit                   |    60.491 |          16,531 |
 
-Même machine et même révision source, build Rust optimisé, sept passes à chaud. Les temps du cœur Rust excluent Hermes/JSI et la frontière JS ; les entrées sont des chaînes Rust/UTF-16 préparées. Les différences de données et de frontières d'API empêchent toute comparaison directe d'accélération avec TS/JS natif. † signale un ratio max/min de passe > 1.5. [Détails des charges de travail et résultats bruts](https://github.com/formatjs/formatjs/tree/main/benchmarks/polyfills#rust-core-suite).
+Même machine et même révision des sources, build Rust optimisé, sept passes après préchauffage.
+Les temps du cœur Rust excluent Hermes/JSI et le travail à la frontière JS ; les entrées sont des
+chaînes Rust/UTF-16 préparées à l'avance. Les différences de données et de frontière d'API empêchent de revendiquer
+directement des gains de vitesse par rapport à TS ou au JS natif. † signale un rapport max/min entre passes > 1,5.
+[Détails des charges de travail et résultats bruts](https://github.com/formatjs/formatjs/tree/main/benchmarks/polyfills#rust-core-suite).
