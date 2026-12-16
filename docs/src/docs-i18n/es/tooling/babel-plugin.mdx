@@ -1,4 +1,4 @@
-Procesa los mensajes de cadena para traducir de los módulos que usan react-intl; en concreto:
+Prepara para su traducción las cadenas de mensajes de los módulos que usan react-intl; en concreto:
 
 - Analiza y verifica que los mensajes cumplan con ICU, sin ningún problema de sintaxis.
 - Elimina `description` del descriptor de mensaje para ahorrar bytes, ya que no se usa en tiempo de ejecución.
@@ -48,7 +48,7 @@ Este plugin no habilita ninguna sintaxis por sí mismo. Para extraer mensajes de
 
 Con el análisis de TypeScript habilitado, los valores de los mensajes y los descriptores en línea pueden usar
 `satisfies`, `as`, aserciones de no nulo y aserciones de tipo. Estos envoltorios también
-funcionan alrededor de los mapas y las entradas de `defineMessages`, incluidos los envoltorios anidados:
+se pueden aplicar a los mapas y las entradas de `defineMessages`, incluidos los envoltorios anidados:
 
 ```tsx
 ;<FormattedMessage defaultMessage={`Hello` satisfies string} />

@@ -10,7 +10,7 @@ Este paquete implementa `Intl.Segmenter`. Consulta el [informe de conformidad](h
 Las implementaciones de Rust y TypeScript comparten una matriz de pruebas independiente de ICU4C/ICU4J
 para los límites UTF-16 y la clasificación de palabras. Hermes ejecuta ambas
 implementaciones en los modos de código fuente y de bytecode, incluidas las comprobaciones de `containing()` y
-de las propiedades de los registros. La segmentación por diccionario y la supresión de abreviaturas en oraciones
+de las propiedades de los registros. La segmentación por diccionario y la supresión de saltos de oración tras abreviaturas
 pueden diferir entre las implementaciones.
 
 ### Detalles de la especificación
@@ -32,7 +32,7 @@ pueden diferir entre las implementaciones.
 Se admiten las 3 granularidades de segmentación:
 
 - **`'grapheme'`** - Límites de clústeres de grafemas (caracteres tal como los percibe el usuario)
-  - Gestiona marcas combinables, emoji, etc.
+  - Gestiona marcas combinantes, emoji, etc.
   - Ejemplo: "👨‍👩‍👧‍👦" es un solo grafema
 - **`'word'`** - Límites de palabras con clasificación de palabra/puntuación
   - Identifica palabras, espacios y signos de puntuación
@@ -59,7 +59,7 @@ Cada segmento tiene:
 - **`input`** - La cadena de entrada original
 - **`isWordLike`** - (solo con la granularidad de palabra) Indica si el segmento es una palabra
 
-### Example Usage
+### Ejemplo de uso
 
 #### Importación global
 
@@ -220,11 +220,11 @@ Los valores BigInt lanzan `TypeError`, incluidos los BigInt envueltos y los obje
 se convierten en BigInt. Los errores lanzados durante la conversión se propagan sin cambios.
 
 Las configuraciones regionales sin una adaptación (tailoring) propia de CLDR usan las reglas de segmentación Unicode raíz.
-Las configuraciones regionales de región conservan la adaptación de su idioma, incluidas las supresiones de oraciones.
+Las variantes regionales conservan las adaptaciones de su idioma, incluidas las reglas que evitan ciertos saltos de oración.
 
 ## Extensión de Rust para Hermes
 
-El port experimental de Rust usa los modelos de grafemas, palabras y oraciones de ICU4X. Instala
+La versión experimental en Rust usa los modelos de grafemas, palabras y oraciones de ICU4X. Instala
 el destino `:segmenter` del SDK después de la canonicalización, siguiendo la
 [guía del SDK nativo](/docs/guides/hermes-intl). Registra
 `js/36-IntlSegmenter.js` para la configuración precompilada de la extensión de Hermes. El SDK incluye

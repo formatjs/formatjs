@@ -149,7 +149,7 @@ export const config = {
 
 ## Layout con IntlProvider (frontera de cliente)
 
-Como `IntlProvider` es un componente de cliente, envuélvelo en una frontera de cliente ligera:
+Como `IntlProvider` es un componente de cliente, envuélvelo en un componente mínimo que delimite el código del cliente:
 
 **app/[locale]/providers.tsx**
 
@@ -274,7 +274,7 @@ export default async function Home({
 
 ## ¿Por qué dos puntos de entrada?
 
-El punto de entrada principal de `react-intl` está marcado con `'use client'` porque exporta hooks de React y proveedores de contexto. Importarlo en un componente de servidor obligaría a que todo el árbol de componentes se convirtiera en una frontera de cliente.
+El punto de entrada principal de `react-intl` está marcado con `'use client'` porque exporta hooks de React y proveedores de contexto. Importarlo en un componente de servidor haría que todo el árbol de componentes pasara al lado del cliente.
 
 `react-intl/server` vuelve a exportar solo las partes que no dependen de React (`createIntl`, `createIntlCache`, `defineMessage`, `defineMessages`), por lo que es seguro usarlo en componentes de servidor sin provocar que se incluyan en el bundle del cliente.
 

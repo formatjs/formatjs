@@ -5,7 +5,7 @@
 También puedes precompilar todos los mensajes a `AST` con el comando `compile` de [`@formatjs/cli`](/docs/tooling/cli) y pasar el resultado a `IntlProvider`. Esto es especialmente rápido, ya que nos ahorra el tiempo de analizar el `string` para convertirlo en `AST`. Los casos de uso de esta funcionalidad son:
 
 1. Renderizado del lado del servidor o precompilación, donde puedes almacenar en caché el AST y no tienes que pagar el costo de compilación varias veces.
-2. Aplicaciones de escritorio con Electron o CEF, donde puedes precargar o precompilar recursos de antemano, antes del tiempo de ejecución.
+2. Aplicaciones de escritorio con Electron o CEF, donde puedes precargar o precompilar recursos antes de ejecutar la aplicación.
 
 <Admonition type="caution" title="Caché">
   Como este enfoque usa el `AST` como fuente de datos, los cambios en el `AST`
@@ -63,7 +63,7 @@ module.exports = {
 }
 ```
 
-En el futuro, nos orientaremos a que este sea el comportamiento predeterminado.
+En el futuro, nuestro objetivo es que este sea el comportamiento predeterminado.
 
 ## API imperativas
 

@@ -51,7 +51,7 @@ enlace WASI incluido si no se puede cargar. WASI requiere Node.js 20.19, 22.12 o
 versiones posteriores con soporte. Establece `FORMATJS_FORCE_WASI=1` para probar la alternativa
 en una plataforma que tenga enlace nativo. En Windows, la compilación con WASI lee
 archivos de la unidad o del recurso compartido UNC desde donde se cargó el enlace por primera vez.
-La CI ejecuta pruebas de humo de la alternativa automática a WASI en NetBSD y OpenBSD.
+La CI ejecuta pruebas de humo del uso automático de WASI como alternativa en NetBSD y OpenBSD.
 
 Actualmente, los paquetes de npm incluyen enlaces nativos para:
 
@@ -179,7 +179,7 @@ formatjs lint "src/**/*.{ts,tsx}" --fix
 ```
 
 La extracción de JavaScript y TypeScript acepta descriptores de mensaje en línea envueltos
-en paréntesis, `as`, `satisfies`, aserciones no nulas y aserciones con
+en paréntesis, `as`, `satisfies`, aserciones de no nulidad y aserciones con
 corchetes angulares. Esto incluye los mapas de `defineMessages` y sus entradas. Las claves de los
 descriptores, como `defaultMessage`, `description` e `id`, pueden ser cadenas entre comillas.
 
@@ -217,7 +217,7 @@ La mayoría de las opciones habituales de extracción, compilación y verificaci
 
 ---
 
-Hemos creado esta [CLI](https://www.npmjs.com/package/@formatjs/cli), que te ayuda a extraer mensajes de una lista de archivos. Internamente usa [`@formatjs/ts-transformer`](ts-transformer) y debería poder extraer los mensajes si los declaras mediante 1 de los mecanismos siguientes:
+Hemos creado esta [CLI](https://www.npmjs.com/package/@formatjs/cli), que te ayuda a extraer mensajes de una lista de archivos. Internamente usa [`@formatjs/ts-transformer`](ts-transformer) y debería poder extraer los mensajes si los declaras mediante uno de los mecanismos siguientes:
 
 ```tsx
 defineMessages({
@@ -556,7 +556,7 @@ provoca un fallo. Que dos tipos tengan el mismo tamaño en la ABI no los hace in
 `--missing-keys` comprueba las configuraciones regionales de destino conocidas en todos los catálogos proporcionados
 y omite `shouldTranslate: false`. Las configuraciones regionales de destino se deducen de las localizaciones
 del catálogo. `--extra-keys` no añade ninguna comprobación, porque un catálogo ya comparte un mismo
-conjunto de claves entre configuraciones regionales. Los metadatos de estado de traducción no son una comprobación de completitud.
+conjunto de claves entre configuraciones regionales. Los metadatos del estado de la traducción no permiten comprobar si está completa.
 
 Los catálogos no incluyen una marca de formato explícita. Los especificadores de argumentos del origen o
 los metadatos de sustitución identifican los mensajes con formato; los porcentajes simples se mantienen
@@ -579,7 +579,7 @@ El ámbito de las claves es el directorio de recursos y el nombre de la tabla; l
 de una misma tabla se verifican juntos. Las entradas de plural sustituyen a las alternativas simples correspondientes,
 igual que en Foundation. Las claves duplicadas dentro de un archivo son errores.
 Las claves ausentes o adicionales se comprueban con respecto a la configuración regional de origen de esa tabla, incluidos los archivos
-de configuración regional vacíos. Las configuraciones regionales de otras tablas no generan requisitos de claves ausentes.
+de configuración regional vacíos. Las configuraciones regionales de otras tablas no se tienen en cuenta al comprobar si faltan claves.
 
 Los recursos de texto admiten UTF-8 con BOM opcional y UTF-16 marcado con BOM, cadenas entre comillas y
 sin comillas, comentarios, secuencias de escape Unicode/octales y diccionarios plist en XML.
@@ -622,17 +622,17 @@ formatjs lint --list-rules
 
 ### Opciones
 
-| Opción                           | Descripción                                                                                                                                            |
-| -------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `--preset <recommended\|strict>` | Conjunto predefinido de reglas integrado que se usa cuando se omite `--config` (valor predeterminado: `recommended`).                                  |
-| `--config <PATH>`                | Ruta a un archivo JSON de configuración del linter (`rules`, `settings.formatjs`, `ignorePatterns`, `overrides`).                                      |
-| `--fix`                          | Aplica en el propio archivo las correcciones automáticas disponibles (se ejecuta de forma iterativa, hasta 10 pasadas, hasta que no quedan problemas). |
-| `--format <text\|json>`          | Formato de salida de los diagnósticos (valor predeterminado: `text`).                                                                                  |
-| `--ignore <GLOB>`                | Patrón glob que se excluirá (se puede repetir).                                                                                                        |
-| `--additional-component-names`   | Nombres de componentes separados por comas que se analizarán además de `FormattedMessage`.                                                             |
-| `--additional-function-names`    | Nombres de funciones separados por comas que se analizarán además de `formatMessage`, `$formatMessage` y `$t`.                                         |
-| `--ignore-tag`                   | Trata las etiquetas HTML/XML como literales de cadena al analizar los mensajes ICU.                                                                    |
-| `--list-rules`                   | Imprime los nombres de las 26 reglas admitidas (respeta `--format`) y termina.                                                                         |
+| Opción                           | Descripción                                                                                                                              |
+| -------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
+| `--preset <recommended\|strict>` | Conjunto predefinido de reglas integrado que se usa cuando se omite `--config` (valor predeterminado: `recommended`).                    |
+| `--config <PATH>`                | Ruta a un archivo JSON de configuración del linter (`rules`, `settings.formatjs`, `ignorePatterns`, `overrides`).                        |
+| `--fix`                          | Aplica en el propio archivo las correcciones automáticas disponibles (se repite hasta que no queden problemas o se alcancen 10 pasadas). |
+| `--format <text\|json>`          | Formato de salida de los diagnósticos (valor predeterminado: `text`).                                                                    |
+| `--ignore <GLOB>`                | Patrón glob que se excluirá (se puede repetir).                                                                                          |
+| `--additional-component-names`   | Nombres de componentes separados por comas que se analizarán además de `FormattedMessage`.                                               |
+| `--additional-function-names`    | Nombres de funciones separados por comas que se analizarán además de `formatMessage`, `$formatMessage` y `$t`.                           |
+| `--ignore-tag`                   | Trata las etiquetas HTML/XML como literales de cadena al analizar los mensajes ICU.                                                      |
+| `--list-rules`                   | Imprime los nombres de las 26 reglas admitidas (respeta `--format`) y termina.                                                           |
 
 ### Archivo de configuración
 
@@ -803,8 +803,8 @@ Aquí puedes ver la diferencia entre el formato del archivo extraído (con el fo
 groupId="json"
 defaultValue="extracted"
 values={[
-{label: 'Extracted messages', value: 'extracted'},
-{label: 'Compiled messages', value: 'compiled'},
+{label: 'Mensajes extraídos', value: 'extracted'},
+{label: 'Mensajes compilados', value: 'compiled'},
 ]}>
 <TabItem value="extracted">
 
@@ -1040,7 +1040,7 @@ son catálogos distintos, sin resolución de superposiciones de Android.
 
 Las entidades XML (incluidas las entidades internas declaradas) se decodifican antes de procesar las comillas,
 las secuencias de escape con barra invertida y los espacios en blanco de Android. Se aceptan los apóstrofos entre comillas, `\'`, U+2019 y
-los espacios de no separación numéricos. Las entidades no declaradas, el XML mal formado,
+las referencias numéricas a espacios de no separación. Las entidades no declaradas, el XML mal formado,
 los apóstrofos sin escapar y las secuencias de escape Unicode no válidas provocan un fallo. Las entidades externas
 nunca se descargan. La verificación nunca reescribe el XML ni impone reglas de tipografía, de escritura de marcas ni de escritura
 de CDATA. La igualdad estructural también conserva las referencias a entidades personalizadas.
@@ -1095,14 +1095,14 @@ En Android, `--structural-equality` también compara los nombres, los atributos,
 el número y el anidamiento de los elementos en línea de cada elemento correspondiente. Se permite reordenar elementos hermanos;
 los envoltorios XLIFF son metadatos y no afectan a esta comparación. La forma de escribir los prefijos de los espacios de nombres
 XML y el orden de los atributos no importan. El HTML con secuencias de escape y el CDATA siguen siendo
-texto; su contenido HTML no se analiza. No se comparan las posiciones del texto respecto a los spans.
+texto; su contenido HTML no se analiza. No se comparan las posiciones del texto respecto a los segmentos con estilo.
 
 Las referencias a recursos de valor completo, como `@string/name`, `@android:string/ok` y
 `?attr/name`, deben mantener sus destinos. También se conservan `@null` y `@empty`.
 La forma abreviada de tema `?name` equivale a `?attr/name`; los prefijos de paquete se resuelven
 mediante las declaraciones de espacios de nombres de recursos de Android. La detección usa el texto
 decodificado del XML antes de quitar las secuencias de escape de Android: `\@string/name` y `"@string/name"` son texto
-literal, por lo que ninguno de ellos puede sustituir a una referencia real. Los spans con estilo nativos también fuerzan
+literal, por lo que ninguno de ellos puede sustituir a una referencia real. Los segmentos de texto con estilos nativos también fuerzan
 la interpretación como texto, igual que en AAPT2. La búsqueda y el enlazado de recursos siguen siendo tarea de AAPT2.
 
 Estas comprobaciones se aplican a las cadenas, los elementos de array y los elementos de plural, incluso con

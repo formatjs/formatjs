@@ -81,13 +81,13 @@ const collator = new Collator('zh-u-co-pinyin', {
 - Datos de intercalación raíz de CLDR, además de metadatos de intercalación y adaptaciones
   (tailorings) generados para cada configuración regional
 - Ordenación de acentos del francés canadiense para `fr-CA`
-- Ordenación de escrituras de CLDR, incluidos el griego, el cirílico y el árabe antes del latín en
+- Ordenación de escrituras de CLDR, incluidos el griego, el cirílico y el árabe antes del alfabeto latino en
   sus respectivas configuraciones regionales
 
 ## Modelo de datos
 
 El paquete consume los datos de intercalación de CLDR generados en
-`@formatjs_generated/cldr.collation`. Los scripts de tiempo de compilación analizan los datos UCA comunes de CLDR
+`@formatjs_generated/cldr.collation`. Los scripts que se ejecutan durante la compilación analizan los datos UCA comunes de CLDR
 y el XML de intercalación LDML para que las aplicaciones no tengan que analizar XML en tiempo de ejecución.
 
 ## Pruebas
@@ -95,7 +95,7 @@ y el XML de intercalación LDML para que las aplicaciones no tengan que analizar
 Este paquete se prueba con las pruebas unitarias de FormatJS, las pruebas del analizador y
 datos de conformidad generados a partir de ICU4J y del `Intl.Collator` nativo.
 
-El destino `:test262` de Bazel comprueba la suite de upstream contra una línea base de fallos
+El destino `:test262` de Bazel compara los resultados de las pruebas originales con una línea base de fallos
 revisada. Consulta el [informe de conformidad](https://github.com/formatjs/formatjs/blob/main/knowledge-base/014-test262-conformance.md)
 para conocer las limitaciones conocidas; `bazel test //packages/intl-collator:test262-strict`
 exige cero fallos.
@@ -136,7 +136,7 @@ Desde una copia del repositorio:
 bazel run //packages/intl-collator/benchmark:run
 ```
 
-La prueba de rendimiento compara casos de latín, acentos, números, normalización, adaptación al sueco
+La prueba de rendimiento compara casos de escritura latina, acentos, números, normalización, adaptación al sueco
 y CJK con el `Intl.Collator` nativo. Cada tarea cronometrada realiza 32 comparaciones;
 se excluyen la construcción del formateador y la inicialización de los módulos.
 
@@ -160,7 +160,7 @@ la sensibilidad accent.
 ICU4X proporciona la normalización. Los datos generados siguen siendo
 estáticos, igual que en este paquete. Ambas implementaciones usan el orden por radical y trazos de CLDR
 para los caracteres han y ordenan los puntos de código no asignados antes de los caracteres finales.
-La intercalación estándar del japonés ordena primero el latín, luego el kana y después el han.
+La intercalación estándar del japonés ordena primero el alfabeto latino, luego el kana y después el han.
 Las marcas de vocal larga del japonés se comparan usando el kana anterior.
 El bretón ordena `ch`, `c’h` y luego `d`.
 La intercalación de búsqueda usa las reglas de búsqueda de CLDR, incluida la coincidencia en orden lógico para
@@ -190,7 +190,7 @@ Mediciones del 2026-10-31 en Apple M4 Max, macOS arm64, Node 24.14.0 / ICU 78.2;
 
 | Operación                      |  TS ops/s | TS con todas las funciones auxiliares, ops/s | JS nativo, ops/s |
 | ------------------------------ | --------: | -------------------------------------------: | ---------------: |
-| compare, latín                 | 1,737,941 |                                    1,730,040 |       24,294,971 |
+| compare, alfabeto latino       | 1,737,941 |                                    1,730,040 |       24,294,971 |
 | compare, acentos               | 1,518,781 |                                    1,571,911 |       15,283,545 |
 | compare, numérico              | 1,056,659 |                                    1,087,461 |       10,675,164 |
 | compare, normalización         | 1,225,996 |                                    1,260,143 |       11,569,382 |
@@ -207,7 +207,7 @@ variar. † indica filas con alta variabilidad (máx./mín. de las rondas > 1,5)
 
 | Operación del núcleo de Rust   | µs/llamada | Núcleo de Rust, ops/s |
 | ------------------------------ | ---------: | --------------------: |
-| compare, latín                 |      1.039 |               962,836 |
+| compare, alfabeto latino       |      1.039 |               962,836 |
 | compare, acentos               |      0.923 |             1,083,543 |
 | compare, numérico              |      1.358 |               736,517 |
 | compare, normalización         |      1.213 |               824,714 |

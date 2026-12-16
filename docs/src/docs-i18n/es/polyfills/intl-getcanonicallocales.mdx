@@ -44,11 +44,11 @@ Symbol lanzan `TypeError`; las longitudes NaN y negativas producen una lista vac
 
 ### Mediante polyfill-fastly.io
 
-Puedes usar el [generador de URL de polyfill-fastly.io](https://polyfill-fastly.io/) para crear una etiqueta de script de polyfill para `Intl.GetCanonicalLocales`. Por ejemplo:
+Puedes usar el [generador de URL de polyfill-fastly.io](https://polyfill-fastly.io/) para crear una etiqueta de script de polyfill para `Intl.getCanonicalLocales`. Por ejemplo:
 
 ```html
-<!-- Polyfill Intl.GetCanonicalLocales & its dependencies -->
-<script src="https://polyfill-fastly.io/v3/polyfill.min.js?features=Intl.GetCanonicalLocales"></script>
+<!-- Polyfill Intl.getCanonicalLocales & its dependencies -->
+<script src="https://polyfill-fastly.io/v3/polyfill.min.js?features=Intl.getCanonicalLocales"></script>
 ```
 
 ### Uso sencillo
@@ -85,7 +85,7 @@ pueden seguir llamando a `formatjs::installCanonicalLocales(runtime)`.
 
 ## Pruebas
 
-El destino `:test262` de Bazel ejecuta la suite de upstream y compara los resultados con una línea base de fallos revisada. Superar esta comprobación no significa que todas las pruebas hayan pasado. Consulta el [informe de conformidad](https://github.com/formatjs/formatjs/blob/main/knowledge-base/014-test262-conformance.md); ejecuta `bazel test //packages/intl-getcanonicallocales:test262-strict` para exigir que no haya fallos.
+El destino `:test262` de Bazel ejecuta las pruebas originales y compara los resultados con una línea base de fallos revisada. Superar esta comprobación no significa que todas las pruebas hayan pasado. Consulta el [informe de conformidad](https://github.com/formatjs/formatjs/blob/main/knowledge-base/014-test262-conformance.md); ejecuta `bazel test //packages/intl-getcanonicallocales:test262-strict` para exigir que no haya fallos.
 
 ## Conversión de listas de configuraciones regionales
 

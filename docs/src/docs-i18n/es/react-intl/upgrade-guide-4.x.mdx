@@ -10,7 +10,7 @@ new IntlMessageFormat('a<b>strong</b>').format({
 
 - No permitimos dar formato a etiquetas de cierre automático porque ya usamos la sintaxis ICU `{placeholder}` para eso.
 - Las etiquetas XML/HTML se escapan con apóstrofos, igual que las demás construcciones de ICU.
-- Se elimina la dependencia de DOMParser y las restricciones sobre elementos vacíos como `<link>`. En la práctica, esto significa que ya no necesitas un polyfill de DOMParser en Node.
+- Se eliminan la dependencia de DOMParser y las restricciones sobre elementos vacíos como `<link>`. En la práctica, esto significa que ya no necesitas un polyfill de DOMParser en Node.
 - Se han eliminado `FormattedHTMLMessage` e `intl.formatHTMLMessage`, ya que `FormattedMessage` ahora admite por completo las etiquetas HTML incrustadas.
 
 ## ¿Por qué hacemos estos cambios?

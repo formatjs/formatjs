@@ -17,7 +17,7 @@ los cambios legales posteriores requieren datos de zonas horarias actualizados.
 
 ## Conformidad con la especificación ECMA-402
 
-Las cachés de slots privados, de configuraciones regionales y de patrones capturan sus métodos de WeakMap cuando
+Las cachés de campos privados, de configuraciones regionales y de patrones capturan sus métodos de WeakMap cuando
 se cargan los módulos.
 
 Este paquete implementa `Intl.DateTimeFormat`. Consulta el [informe de conformidad](https://github.com/formatjs/formatjs/blob/main/knowledge-base/014-test262-conformance.md) para conocer la cobertura probada y las limitaciones conocidas.
@@ -70,7 +70,7 @@ Los rangos colapsados reutilizan la salida de una sola fecha. Los campos compart
 Cuando `globalThis.Temporal` está disponible antes de importar este polyfill, los cuatro
 métodos de formato aceptan valores `Temporal.PlainDate`, `PlainDateTime`, `PlainTime`,
 `PlainYearMonth`, `PlainMonthDay` e `Instant`. Los valores Plain usan sus
-campos de hora de reloj; `Instant` usa la zona horaria del formateador. Los extremos de un rango deben
+campos de hora local; `Instant` usa la zona horaria del formateador. Los extremos de un rango deben
 tener el mismo tipo de Temporal. `ZonedDateTime` se rechaza, tal como exige la
 [integración de Temporal con Intl](https://tc39.es/proposal-temporal/#sec-temporal-handledatetimevalue).
 El formateo lee los intrínsecos de Temporal capturados, ignora las sobrescrituras en las instancias
@@ -85,7 +85,7 @@ import '@formatjs/intl-datetimeformat/polyfill-force'
 import '@formatjs/intl-datetimeformat/locale-data/en'
 ```
 
-Las opciones seleccionan solo los campos relevantes para el tipo de entrada. Las opciones sin solapamiento
+Las opciones seleccionan solo los campos relevantes para el tipo de entrada. Las opciones que no incluyen ningún campo del tipo de entrada
 lanzan `TypeError`; los calendarios incompatibles lanzan `RangeError`. Los calendarios admitidos son `gregory`, `iso8601`, `buddhist`, `coptic`,
 `ethiopic`, `ethioaa`, `roc`, `indian`, `islamic-civil`, `islamic-tbla`, `islamic-umalqura`, `persian`,
 `japanese`, `hebrew`, `chinese` y `dangi`. `PlainYearMonth` y `PlainMonthDay`
@@ -197,7 +197,7 @@ Este paquete requiere las siguientes capacidades:
 - [`Intl.Locale`](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Intl/Locale) o su [polyfill](intl-locale).
 - [`Intl.NumberFormat`](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/NumberFormat) con `formatToParts` y compatibilidad con el sistema de numeración seleccionado, o el [polyfill de NumberFormat](intl-numberformat).
 
-La opción `numberingSystem` y la extensión `nu` de la configuración regional admiten los sistemas numéricos
+La opción `numberingSystem` y la extensión `nu` de la configuración regional admiten los sistemas de numeración
 de CLDR, incluidos los dígitos suplementarios como los del adlam. Los campos de dos dígitos conservan
 dos dígitos completos. Carga el polyfill de NumberFormat cuando el entorno no disponga del
 sistema de numeración solicitado.
@@ -284,7 +284,7 @@ Estos paquetes no instalan `globalThis.Temporal`.
 
 Los proveedores personalizados pueden usar las mismas API de registro. `__addCalendarData` acepta
 `{calendar, dateFromTime}`; el callback recibe los milisegundos ajustados a la zona horaria
-y devuelve `{era, year, month, day}` (mes basado en cero, día basado en uno, año dentro de
+y devuelve `{era, year, month, day}` (mes contado desde cero, día contado desde uno, año dentro de
 la era). `__addCalendarLocaleData` acepta `{locale, calendar, data, formats}`
 con los nombres y patrones de estilo CLDR de ese calendario. Ambos registros deben estar cargados
 antes de poder seleccionar el calendario. Esta API de proveedores es una extensión de FormatJS.
@@ -342,7 +342,7 @@ import '@formatjs/intl-datetimeformat/add-golden-tz.js'
 ```
 
 Usa campos de fecha con `timeZoneName` para obtener una etiqueta como `Jan 15, 2026, EST`.
-Las zonas con nombre explícitas que tienen transiciones requieren el paquete de datos correspondiente. Un
+Las zonas con transiciones que se especifican por nombre requieren el paquete de datos correspondiente. Un
 nombre o alias no disponible lanza `RangeError`.
 
 ### Zonas horarias con desplazamiento UTC
@@ -416,7 +416,7 @@ if ('__setDefaultTimeZone' in Intl.DateTimeFormat) {
 
 ## Pruebas
 
-El destino `:test262` de Bazel ejecuta la suite de upstream contra una línea base de fallos revisada. Que la comprobación de la línea base esté en verde no significa que se hayan superado todas las pruebas. Consulta el [informe de conformidad](https://github.com/formatjs/formatjs/blob/main/knowledge-base/014-test262-conformance.md); ejecuta `bazel test //packages/intl-datetimeformat:test262-strict` para exigir cero fallos.
+El destino `:test262` de Bazel ejecuta las pruebas originales y compara los resultados con una línea base de fallos revisada. Que la comprobación de la línea base esté en verde no significa que se hayan superado todas las pruebas. Consulta el [informe de conformidad](https://github.com/formatjs/formatjs/blob/main/knowledge-base/014-test262-conformance.md); ejecuta `bazel test //packages/intl-datetimeformat:test262-strict` para exigir cero fallos.
 
 ## Zonas horarias con desplazamiento
 
@@ -430,7 +430,7 @@ separados de los patrones específicos de cada idioma, independientemente del or
 ## Marcas de tiempo fraccionarias
 
 Al dar formato, las marcas de tiempo con fracciones de milisegundo se truncan hacia cero antes de
-la conversión de calendario. Por ejemplo, `-0.9` se formatea como el epoch de Unix, igual que `0`.
+la conversión de calendario. Por ejemplo, `-0.9` se formatea como el inicio de la época Unix, igual que `0`.
 La misma regla se aplica a ambos extremos de un rango. Los argumentos numéricos usan una única conversión
 estándar `ToNumber`; los valores BigInt y Symbol lanzan `TypeError`. Si se omite
 la fecha en `format()` o `formatToParts()`, se usa la hora actual.
@@ -461,7 +461,7 @@ Los desplazamientos UTC cero se normalizan a `+00:00`. La coincidencia de zonas 
 las mayúsculas y minúsculas de las letras ASCII; los caracteres no ASCII de aspecto similar se rechazan.
 
 Siguiendo el comportamiento de zonas horarias de Temporal en la fase 4, `resolvedOptions().timeZone`
-conserva los identificadores con nombre con el uso de mayúsculas de IANA: `asia/calcutta` se convierte en
+conserva los nombres de las zonas con las mayúsculas y minúsculas de IANA: `asia/calcutta` se convierte en
 `Asia/Calcutta`, y `Etc/GMT` se mantiene como `Etc/GMT`. El formato usa los datos de transición
 y los nombres localizados de la zona enlazada. `__setDefaultTimeZone` también conserva los nombres.
 `shouldPolyfill()` acepta la canonicalización nativa de alias, incluida la de `Etc/UTC`
@@ -473,7 +473,7 @@ las entradas de Temporal y la conservación de los identificadores.
 Las opciones del constructor se leen una sola vez en el orden de la especificación. Los campos de fecha predeterminados
 se aplican a los registros internos sin escribir en las opciones de quien llama.
 
-Los paquetes de configuración regional heredados sin un conector “a las” usan su conector
+Los paquetes de configuración regional heredados sin un conector «a las» usan su conector
 estándar de fecha y hora.
 
 Todas las configuraciones regionales admiten los ciclos horarios explícitos `h11`, `h12`, `h23` y `h24` mediante
@@ -492,7 +492,7 @@ El formato de rangos compara los extremos con la precisión mostrada y mantiene 
 alternativa compartidos de la configuración regional entre las instancias del formateador.
 
 La opción `dayPeriod` usa los periodos del día localizados de CLDR, incluidos el mediodía y
-periodos variables como “por la tarde”. Los nombres siguen el ancho solicitado.
+periodos variables como «por la tarde». Los nombres siguen el ancho solicitado.
 
 El espaciado de AM/PM sigue los patrones predeterminados de CLDR de la configuración regional, incluidos los espacios
 estrechos de no separación cuando se especifican.
@@ -508,11 +508,11 @@ Un `hourCycle: "h24"` explícito formatea la medianoche como `24` tanto para fec
 como para rangos. Usa `h23` para que la medianoche sea `00`; `hour12: false` selecciona `h23`.
 
 El formato de rangos ignora los límites ocultos de AM/PM y de los periodos del día flexibles.
-Los cambios ocultos de tarde o noche ya no obligan a repetir la fecha en los rangos de 24 horas
+Los cambios ocultos de tarde o noche ya no obligan a repetir la fecha en los rangos en formato de 24 horas
 dentro del mismo día.
 
 Los anchos de campo de los rangos siguen el patrón de intervalo de la configuración regional seleccionada. Por ejemplo,
-los intervalos de 12 horas pueden usar horas sin relleno, mientras que `format()` y `resolvedOptions()`
+los intervalos en formato de 12 horas pueden mostrar la hora sin cero inicial, mientras que `format()` y `resolvedOptions()`
 conservan `hour: '2-digit'`. Los estilos combinados de fecha y hora comparten la fecha en los intervalos
 horarios del mismo día cuando los datos de configuración regional proporcionan un patrón coincidente.
 

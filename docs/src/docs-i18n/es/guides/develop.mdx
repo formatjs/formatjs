@@ -33,7 +33,7 @@ pnpm add -D eslint-plugin-formatjs eslint
 </TabItem>
 </Tabs>
 
-Luego, en tu configuración de eslint:
+Luego, en tu configuración de ESLint:
 
 ```json
 {
@@ -75,15 +75,15 @@ y no hay ningún formateador para `customCurrency`.
 
 ### `INVALID_CONFIG`
 
-Cuando algunos valores de configuración están mal configurados, por ejemplo, si falta `locale`.
+Cuando hay valores de configuración incorrectos, por ejemplo, si falta `locale`.
 
 ### `MISSING_DATA`
 
-Cuando algunas API nativas de Intl no admiten ciertas configuraciones regionales, o falta `locale-data` cuando hay polyfills configurados. Esto suele ocurrir cuando ejecutas en navegadores o versiones de Node antiguos, o cuando intentas usar API nuevas en navegadores que todavía no las admiten.
+Cuando algunas API nativas de Intl no admiten ciertas configuraciones regionales, o falta `locale-data` cuando hay polyfills configurados. Esto suele ocurrir cuando usas versiones antiguas de los navegadores o de Node, o cuando intentas usar API nuevas en navegadores que todavía no las admiten.
 
 ### `MISSING_TRANSLATION`
 
-Se activa cada vez que intentamos buscar un mensaje traducido en `messages` para un `id` determinado, este no existe y tampoco hay un `defaultMessage` de respaldo para ese `id`.
+Se produce cuando buscamos un mensaje traducido en `messages` para un `id` determinado y no encontramos ni la traducción ni un `defaultMessage` alternativo para ese `id`.
 
 <Admonition type="caution" title="verbosidad">
   Este error se activará con mucha frecuencia, ya que ocurre con cada mensaje
@@ -115,20 +115,20 @@ intl.formatMessage({
 
 Cada polyfill de Intl tiene tres destinos de Bazel:
 
-- `:test262` ejecuta la suite fijada completa contra una línea base de fallos revisada.
+- `:test262` ejecuta la versión fijada del conjunto completo de pruebas y compara los resultados con una línea base de fallos revisada.
 - `:test262-strict` exige que todas las ejecuciones pasen.
-- `:test262-native` ejecuta la misma suite contra el entorno de ejecución de Node fijado, sin el polyfill.
+- `:test262-native` ejecuta las mismas pruebas con la versión fijada de Node, sin el polyfill.
 
 Las comprobaciones de línea base informan los fallos por separado y rechazan fallos nuevos, diagnósticos
-modificados, ejecuciones faltantes y aprobaciones inesperadas. Que una comprobación de línea base esté en verde
-no implica afirmar conformidad total. Los realms secundarios también reciben el polyfill;
-todos los modos del arnés usan Node 26.8.1 fijado, con compatibilidad estable con Temporal. Las herramientas de compilación
+modificados, ejecuciones faltantes y pruebas que pasan de forma inesperada. Que una comprobación de línea base esté en verde
+no implica que la implementación cumpla por completo la especificación. Los realms secundarios también reciben el polyfill;
+todos los modos del entorno de pruebas usan la versión fijada de Node, 26.8.1, con compatibilidad estable con Temporal. Las herramientas de compilación
 mantienen Node 24.14.0. La cobertura de la instalación combinada de polyfills sigue siendo un trabajo aparte.
 
-Los destinos strict/native de Test262 usan la regla de prueba de arnés generada por rules_js.
-Las pruebas de línea base invocan el binario del arnés generado y validan su JSON y su
+Los destinos strict/native de Test262 usan la regla de prueba del entorno de pruebas generada por rules_js.
+Las pruebas de línea base invocan el binario generado del entorno de pruebas y validan su JSON y su
 código de salida dentro de la misma prueba. Los informes son salidas de prueba; usa
-`--nocache_test_results` para volver a ejecutar el arnés. Los preludios de realm siguen siendo
+`--nocache_test_results` para volver a ejecutar el entorno de pruebas. Los scripts de inicialización de cada realm siguen siendo
 entradas generadas.
 
 ## Recuperación de versiones en npm
@@ -166,7 +166,7 @@ bazel test //crates/... //packages/icu-messageformat-parser/integration-tests:in
 
 Mantén las raíces de los crates de Rust (`lib.rs`, `main.rs`) junto a los archivos BUILD. Coloca las pruebas en
 archivos `*.test.rs` independientes e importa la API pública de la biblioteca. Gazelle detecta
-esos archivos; la macro de pruebas genera un único main agregado por destino. Mantén los helpers de
+esos archivos; la macro de pruebas genera un único main agregado por destino. Mantén las funciones auxiliares de
 prueba en módulos de prueba hermanos, sin agregar API públicas exclusivas para pruebas.
 
 Las importaciones internas se resuelven por nombre de crate. Las declaraciones de dependencias de Cargo en la raíz y

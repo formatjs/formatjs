@@ -151,7 +151,7 @@ El paquete `react-intl` exporta esta interfaz, que representa el objeto `intl` q
 
 Consta de dos partes:
 
-- **`IntlConfig`:** Los metadatos de intl que se pasan como props al componente principal `<IntlProvider>`.
+- **`IntlConfig`:** Los metadatos de intl que se pasan como props al componente padre `<IntlProvider>`.
 - **`IntlFormatters`:** La API imperativa de formato que se describe a continuación.
 
 ### locale, formats y messages
@@ -526,7 +526,7 @@ reciben primero los tipos de los argumentos ICU. El segundo parámetro genérico
 `React.ReactNode`; omítelo para obtener el resultado habitual de texto enriquecido de React.
 
 `$t` comparte todas las sobrecargas de `formatMessage`, incluido el tipado contextual de
-las callbacks de texto enriquecido en llamadas sin genéricos.
+los callbacks de texto enriquecido en llamadas sin genéricos.
 
 ```tsx
 import {type MessageTag, type MessageValue} from 'react-intl'

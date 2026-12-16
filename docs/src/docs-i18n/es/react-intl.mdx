@@ -40,7 +40,7 @@ nueva arquitectura). Impórtalos al principio de tu punto de entrada, antes de
 [alternativa de polyfills de TypeScript](/docs/guides/react-native-hermes) si no puedes añadir
 código nativo ni volver a compilar tu aplicación.
 
-Para otros entornos de ejecución de React Native, asegúrate de que tu entorno de ejecución tenga compatibilidad integrada con `Intl` (similar a la [variante International de JSC](https://github.com/react-native-community/jsc-android-buildscripts#international-variant)). Consulta estas issues para obtener más detalles:
+Para otros entornos de ejecución de React Native, asegúrate de que tu entorno de ejecución tenga compatibilidad integrada con `Intl` (similar a la [variante International de JSC](https://github.com/react-native-community/jsc-android-buildscripts#international-variant)). Consulta estas incidencias para obtener más detalles:
 
 - https://github.com/formatjs/formatjs/issues/1356
 - https://github.com/formatjs/formatjs/issues/992
@@ -144,7 +144,7 @@ ReactDOM.render(
 
 ## Dar formato a datos
 
-React Intl tiene dos formas de dar formato a los datos: mediante [componentes de React](/docs/react-intl/components) y mediante su [API](/docs/react-intl/api). Los componentes ofrecen una forma idiomática de React de integrar la internacionalización en una aplicación de React, y los componentes `<Formatted*>` tienen [ventajas](/docs/react-intl/components#por-qué-usar-componentes) frente a usar siempre directamente la API imperativa. La API debe usarse cuando tu componente de React necesite dar formato a datos como un valor de cadena en un lugar donde un elemento de React no sea adecuado; por ejemplo, un atributo `title` o `aria`, o para un efecto secundario en `componentDidMount`.
+React Intl tiene dos formas de dar formato a los datos: mediante [componentes de React](/docs/react-intl/components) y mediante su [API](/docs/react-intl/api). Los componentes permiten integrar la internacionalización siguiendo las convenciones de React, y los componentes `<Formatted*>` tienen [ventajas](/docs/react-intl/components#por-qué-usar-componentes) frente a usar siempre directamente la API imperativa. La API debe usarse cuando tu componente de React necesite dar formato a datos como un valor de cadena en un lugar donde un elemento de React no sea adecuado; por ejemplo, un atributo `title` o `aria`, o para un efecto secundario en `componentDidMount`.
 
 A la API imperativa de React Intl se accede mediante el hook [**`useIntl`**](/docs/react-intl/api#hook-useintl), que proporciona el objeto `intl` con todos los métodos de formato.
 
@@ -219,7 +219,7 @@ Añade `transformIgnorePatterns` para incluir siempre esas bibliotecas; por ejem
 
 ### webpack
 
-Si usas `babel-loader` o `ts-loader`, puedes hacer una de las siguientes opciones:
+Si usas `babel-loader` o `ts-loader`, puedes elegir una de las siguientes opciones:
 
 1. Añadir esas bibliotecas en `include`:
 
@@ -295,7 +295,7 @@ const messages = {
 }
 ```
 
-También puedes sobrescribir el siguiente global para usar un tipo personalizado para la configuración regional
+También puedes sobrescribir la siguiente declaración global para usar un tipo personalizado para la configuración regional
 
 ```ts
 declare global {

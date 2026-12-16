@@ -103,7 +103,7 @@ y el [consumidor independiente](https://github.com/formatjs/formatjs/tree/main/e
 
 ## Pruebas
 
-El destino `:test262` de Bazel ejecuta la suite de upstream y compara los resultados con una línea base de fallos revisada. Superar esta comprobación no significa que todas las pruebas hayan pasado. Consulta el [informe de conformidad](https://github.com/formatjs/formatjs/blob/main/knowledge-base/014-test262-conformance.md); ejecuta `bazel test //packages/intl-supportedvaluesof:test262-strict` para exigir que no haya fallos.
+El destino `:test262` de Bazel ejecuta las pruebas originales y compara los resultados con una línea base de fallos revisada. Superar esta comprobación no significa que todas las pruebas hayan pasado. Consulta el [informe de conformidad](https://github.com/formatjs/formatjs/blob/main/knowledge-base/014-test262-conformance.md); ejecuta `bazel test //packages/intl-supportedvaluesof:test262-strict` para exigir que no haya fallos.
 
 `//packages/intl-supportedvaluesof:rust_conformance_test` compara cada lista de salida de Rust
 con TypeScript usando observaciones reales de los formateadores del entorno.

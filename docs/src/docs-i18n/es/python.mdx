@@ -82,14 +82,14 @@ Los campos de fecha y hora se formatean tal como se proporcionan. Convierte los 
 zona horaria de presentación deseada antes de darles formato.
 
 Al igual que `@formatjs/intl`, el formato devuelve directamente el valor formateado.
-Las traducciones ausentes recuperadas y los errores de formato se envían a `on_error`.
+Los casos de traducciones ausentes y errores de formato de los que se recupera el sistema se notifican a `on_error`.
 
 `Intl` también expone formateadores de valores independientes (`format_number`,
 `format_number_to_parts`, `format_date`, `format_date_to_parts`, `format_time`,
 `format_time_to_parts`, `format_date_time_range`, `format_relative_time`,
 `format_plural`, `format_list`, `format_list_to_parts`, `format_display_name`,
 `format_duration`, `format_duration_to_parts`) que usan la configuración regional negociada y la
-opción `time_zone` opcional:
+zona horaria opcional `time_zone`:
 
 ```python
 from datetime import date, timedelta

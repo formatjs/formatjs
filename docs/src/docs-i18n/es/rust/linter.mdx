@@ -4,7 +4,7 @@ title: Linter (Rust)
 
 `formatjs_linter` es un linter nativo en Rust para FormatJS y `react-intl` basado en
 los visitantes de AST de [OXC](https://oxc.rs). Implementa las 26 reglas de
-[`eslint-plugin-formatjs`](/docs/tooling/linter) con compatibilidad con la corrección automática, directivas
+[`eslint-plugin-formatjs`](/docs/tooling/linter) con corrección automática, directivas
 de desactivación en línea y compatibilidad con la configuración de ESLint / `.oxlintrc.json`.
 
 Es la base del comando de la CLI [`formatjs lint`](/docs/tooling/cli#análisis-con-el-linter) y también se puede
@@ -17,7 +17,7 @@ Añade `formatjs_linter` a tu `Cargo.toml`:
 ```toml
 [dependencies]
 formatjs_linter = "0.3"
-oxc_span = "0.125"
+oxc_span = "0.162"
 ```
 
 ## Inicio rápido

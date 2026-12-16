@@ -166,9 +166,9 @@ Un mapa de etiquetas a funciones de formato de texto enriquecido. Su objetivo es
 
 El valor predeterminado es `true`.
 
-Esta opción booleana puede ser útil si quieres proporcionar intencionadamente valores vacíos para ciertas configuraciones regionales mediante cadenas vacías. Cuando `fallbackOnEmptyString` es `false`, se devuelven cadenas vacías en lugar de activar el procedimiento de alternativa. Puedes aprovechar este comportamiento para "omitir" contenido en configuraciones regionales específicas.
+Esta opción booleana puede ser útil si quieres proporcionar intencionadamente valores vacíos para ciertas configuraciones regionales mediante cadenas vacías. Cuando `fallbackOnEmptyString` es `false`, se devuelven cadenas vacías en lugar de recurrir a una alternativa. Puedes aprovechar este comportamiento para "omitir" contenido en configuraciones regionales específicas.
 
-Consulta [este issue](https://github.com/formatjs/formatjs/issues/607) para obtener más contexto.
+Consulta [esta incidencia](https://github.com/formatjs/formatjs/issues/607) para obtener más contexto.
 
 ## formatDate
 
@@ -347,7 +347,7 @@ function formatList(
 ): string | React.ReactNode[]
 ```
 
-Esta función te permite unir una lista de elementos de forma segura para la i18n. Por ejemplo, cuando la configuración regional es `en`:
+Esta función te permite unir los elementos de una lista respetando las reglas de internacionalización. Por ejemplo, cuando la configuración regional es `en`:
 
 ```tsx live
 intl.formatList(['Me', 'myself', 'I'], {type: 'conjunction'})
@@ -571,7 +571,7 @@ const msg = defineMessage({
 
 ## formatDuration
 
-Da formato a un objeto de duración con la configuración regional configurada y `Intl.DurationFormat`.
+Da formato a un objeto de duración con la configuración regional seleccionada y `Intl.DurationFormat`.
 Los valores son objetos con unidades, como `{hours: 1, minutes: 30}`, no marcas de tiempo
 ni un número total de milisegundos.
 
@@ -625,7 +625,7 @@ predeterminada); un tipo de salida explícito debe ajustarse a ese tipo.
 Sin genéricos, un descriptor simple mantiene la API permisiva: TypeScript comprueba
 el descriptor y los tipos de valores admitidos, pero no infiere los nombres de los marcadores de posición
 obligatorios ni sus tipos a partir de la cadena ICU. La falta de valores puede seguir provocando fallos en tiempo de ejecución.
-Un descriptor creado con un helper tipado lleva consigo su contrato, por lo que no se necesita ningún genérico en el punto de llamada.
+Un descriptor creado con una función auxiliar tipada lleva consigo su contrato, por lo que no se necesita ningún genérico en el punto de llamada.
 
 ```ts
 import {defineMessage} from '@formatjs/intl'
@@ -650,7 +650,7 @@ intl.$t(count) // TypeScript error: missing count
 ```
 
 `defineMessages<Contracts>(catalog, {typed: true})` funciona igual para un
-mapa de mensajes. Sin genéricos, los helpers llevan un contrato ICU vacío y rechazan
+mapa de mensajes. Sin genéricos, las funciones auxiliares tienen un contrato ICU vacío y rechazan
 los valores adicionales en los puntos donde se da formato. `TypedMessageDescriptor` también usa de forma predeterminada un
 contrato vacío. Para los mensajes con argumentos, proporciona el contrato o genéralo
 con `formatjs/enforce-message-types` y `generateTypes: true`.
@@ -694,7 +694,7 @@ pageTitle('Home') // TypeScript error: plain strings lack the brand.
 
 Todas las integraciones con frameworks exportan el mismo tipo `FormattedText`. Sigue funcionando
 donde se espera un `string`, pero las operaciones con cadenas generalmente pierden la marca.
-El texto de alternativa también cumple el tipo: este tipo no garantiza la traducción ni la seguridad.
+El texto alternativo también es válido: este tipo no garantiza que el texto esté traducido ni que sea seguro.
 
 Activa esta opción en aplicaciones, no en bibliotecas reutilizables: afecta a todo el programa
 de TypeScript. El comportamiento en tiempo de ejecución, el texto enriquecido, los demás formateadores, `IntlMessageFormat.format()`

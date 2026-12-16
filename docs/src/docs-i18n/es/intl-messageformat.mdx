@@ -7,7 +7,7 @@ Da formato a cadenas de mensajes ICU con marcadores de posición de número, fec
 
 ### Objetivos
 
-El objetivo de este paquete es ofrecerte una forma de gestionar los mensajes de cadena de tu aplicación JavaScript y darles formato como cadenas localizadas para las personas que la usan. Puedes usar este paquete en el navegador y en el servidor mediante Node.js.
+El objetivo de este paquete es ofrecerte una forma de gestionar los mensajes de texto de tu aplicación JavaScript y darles formato como cadenas localizadas para las personas que la usan. Puedes usar este paquete en el navegador y en el servidor mediante Node.js.
 
 Esta implementación se basa en la [propuesta Strawman](http://wiki.ecmascript.org/doku.php?id=globalization:messageformatting), aunque se aparta de ella en algunos puntos.
 
@@ -58,7 +58,7 @@ new IntlMessageFormat(
 
 ### Sintaxis de los mensajes
 
-La sintaxis de mensajes que usa este paquete no es propietaria; de hecho, es una sintaxis estándar y común que funciona en distintos lenguajes de programación y que los traductores profesionales conocen bien. Este paquete usa la **[sintaxis de mensajes ICU](https://unicode-org.github.io/icu/userguide/format_parse/messages)** y funciona con todos los [idiomas de CLDR](http://cldr.unicode.org/) que tienen reglas de pluralización definidas.
+La sintaxis de mensajes que usa este paquete no es propietaria; de hecho, es una sintaxis estándar y común que funciona en distintos lenguajes de programación y que los traductores profesionales conocen bien. Este paquete usa la **[sintaxis de mensajes ICU](https://unicode-org.github.io/icu/userguide/format_parse/messages)** y funciona con todos los [idiomas de CLDR](http://cldr.unicode.org/) que tienen reglas de plural definidas.
 
 ### Características
 
@@ -104,13 +104,13 @@ import IntlMessageFormat from 'intl-messageformat'
 
 Para crear un mensaje al que dar formato, usa el constructor `IntlMessageFormat`. El constructor recibe cuatro parámetros:
 
-- **`message: string | AST`** - Mensaje de cadena (o AST previamente analizado) que sirve como patrón de formato.
+- **`message: string | AST`** - Mensaje de texto (o AST previamente analizado) que sirve como patrón de formato.
 
-- **`locales: string | string[]`** - Una cadena con una etiqueta de idioma BCP 47 o un array de esas cadenas. Si no proporcionas una configuración regional, se usará la configuración regional predeterminada. Cuando se proporciona un array de configuraciones regionales, se comprueba cada elemento y sus configuraciones regionales ancestras, y se devuelve la primera que tenga datos de configuración regional registrados. **Consulta [Resolución de la configuración regional](#resolución-de-la-configuración-regional) para obtener más detalles.**
+- **`locales: string | string[]`** - Una cadena con una etiqueta de idioma BCP 47 o un array de esas cadenas. Si no proporcionas una configuración regional, se usará la configuración regional predeterminada. Cuando se proporciona un array de configuraciones regionales, se comprueba cada elemento y las configuraciones regionales de las que hereda, y se devuelve la primera que tenga datos de configuración regional registrados. **Consulta [Resolución de la configuración regional](#resolución-de-la-configuración-regional) para obtener más detalles.**
 
 - **`formats?: object`** - Objeto opcional con opciones definidas por el usuario para los estilos de formato.
 
-- **`opts?: { formatters?: Formatters, ignoreTag?: boolean }`** - Opciones opcionales.
+- **`opts?: { formatters?: Formatters, ignoreTag?: boolean }`** - Parámetro opcional de configuración.
   - `formatters`: mapa que contiene formateadores memoizados para mejorar el rendimiento.
   - `ignoreTag`: indica si las etiquetas HTML/XML se tratan como literales de cadena en lugar de analizarse como tokens de etiqueta. Cuando es `false`, solo permitimos etiquetas simples sin atributos
 
@@ -340,7 +340,7 @@ no depende de React ni de los descriptores de mensaje.
 A diferencia de los métodos de los frameworks, esta clase recibe `Values` en
 `IntlMessageFormat<Values>` y la salida enriquecida en `format<RichOutput>` o
 `formatToParts<RichOutput>`. Consulta las guías de
-[Intl principal](/docs/intl#argumentos-de-mensaje-tipados) y
+[núcleo de Intl](/docs/intl#argumentos-de-mensaje-tipados) y
 [React Intl](/docs/react-intl/api#argumentos-de-mensaje-tipados) para
 `formatMessage<Values, RichOutput>` y `$t<Values, RichOutput>`.
 

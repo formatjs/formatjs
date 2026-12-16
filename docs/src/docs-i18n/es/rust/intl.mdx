@@ -254,7 +254,7 @@ no cambian; reutiliza el contexto entre solicitudes para compartir los mensajes 
 
 Genera los datos de inglés y francés con una
 [versión de datagen de ICU4X](https://icu4x.unicode.org/2_3/tutorials/data-management/) compatible,
-y conserva solo los marcadores que usa tu binario de release:
+y conserva solo los marcadores que usa tu binario de producción:
 
 ```sh
 cargo build --release
@@ -311,7 +311,7 @@ configuración regional y el formateador cuando los datos específicos de un idi
 detecta datos de fecha/hora o de plural que faltan parcialmente. Las alternativas regionales, los valores predeterminados
 de región, los datos globales y `und` explícito siguen siendo válidos. Las alternativas en tiempo de ejecución
 no cambian. Genera los blobs con `--deduplication none` o
-`retain-base-languages`; `maximal` elimina los datos de configuración regional idénticos a los raíz que esta
+`retain-base-languages`; `maximal` elimina los datos de configuración regional idénticos a los datos raíz que esta
 comprobación necesita.
 
 Sin `compiled_data`, usa `Intl::try_new_with_context` e

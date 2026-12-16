@@ -1,4 +1,4 @@
-Procesa los mensajes de cadena para traducir de los módulos que usan react-intl; en concreto:
+Prepara para su traducción las cadenas de mensajes de los módulos que usan react-intl; en concreto:
 
 - Analiza y verifica que los mensajes cumplan con ICU, sin ningún problema de sintaxis.
 - Elimina `description` del descriptor de mensaje para ahorrar bytes, ya que no se usa en tiempo de ejecución.
@@ -44,9 +44,8 @@ pnpm add -D @swc/plugin-formatjs
   Los plugins de SWC deben coincidir exactamente con la versión de `@swc/core`
   que usa tu cadena de herramientas. Si usas Next.js, instala la versión del
   plugin que corresponda a la versión de SWC integrada en tu versión de Next.js.
-  Consulta las [versiones publicadas de SWC
-  plugin-formatjs](https://github.com/swc-project/plugins/releases) para ver la
-  matriz de compatibilidad.
+  Consulta la matriz de compatibilidad en
+  [plugins.swc.rs](https://plugins.swc.rs/).
 </Admonition>
 
 ## Uso con Next.js

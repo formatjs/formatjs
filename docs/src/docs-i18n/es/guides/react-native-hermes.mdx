@@ -72,7 +72,7 @@ Hermes admite de forma nativa algunas API de Intl, pero no todas. La siguiente t
 | `Intl.NumberFormat`        | Parcial (básica)          | `@formatjs/intl-numberformat`                                              |
 | `Intl.DateTimeFormat`      | Parcial (básica)          | `@formatjs/intl-datetimeformat`                                            |
 | `Intl.PluralRules`         | No                        | `@formatjs/intl-pluralrules`                                               |
-| `Intl.Locale`              | Sí                        | `@formatjs/intl-locale` (para versiones anteriores de Hermes)              |
+| `Intl.Locale`              | No                        | `@formatjs/intl-locale`                                                    |
 | `Intl.RelativeTimeFormat`  | No                        | `@formatjs/intl-relativetimeformat`                                        |
 | `Intl.ListFormat`          | No                        | `@formatjs/intl-listformat`                                                |
 | `Intl.DisplayNames`        | No                        | `@formatjs/intl-displaynames`                                              |
@@ -183,7 +183,7 @@ export async function loadPolyfills(locale: string) {
 
 ## Selección de datos de configuración regional
 
-Cada polyfill incluye datos de más de 700 configuraciones regionales. En React Native, **incluye en el bundle cada archivo de datos de configuración regional que importes**: no hay tree shaking a nivel de archivo.
+Cada polyfill incluye datos de más de 700 configuraciones regionales. En React Native, **cada archivo de datos de configuración regional que importes se incluye en el bundle**: no hay tree shaking a nivel de archivo.
 
 Importa solo las configuraciones regionales que admita tu aplicación:
 

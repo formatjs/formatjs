@@ -109,7 +109,7 @@ debe coincidir con el formato del búfer; `icu_provider_blob` habilita la compat
 
 Los errores de datos indican el formateador y la configuración regional, y conservan el error de ICU4X como
 `source()`. Llama a `Formatters::check_locale` al iniciar para cada configuración regional con la que
-des formato; construye todos los formateadores y devuelve el primero de esos errores. Detrás de
+des formato; construye todos los formateadores y devuelve el primero de esos errores. Al usar
 `LocaleFallbackProvider`, una configuración regional que falta en el proveedor se resuelve con los datos raíz
 (`und`) y supera esta comprobación; `IntlContext::check_catalog` de
 `formatjs_intl` también rechaza ese caso.

@@ -87,10 +87,10 @@ function foo() {
 }
 ```
 
-Las envolturas de TypeScript (`as`, `satisfies`, aserciones de valor no nulo y aserciones con corchetes
+Los envoltorios de TypeScript (`as`, `satisfies`, aserciones de valor no nulo y aserciones con corchetes
 angulares en archivos `.ts`) no ocultan los descriptores en línea. Esto también se aplica a los
-mapas de `defineMessages` y a sus entradas individuales. Las correcciones automáticas conservan las
-envolturas que los rodean.
+mapas de `defineMessages` y a sus entradas individuales. Las correcciones automáticas conservan los
+envoltorios que los rodean.
 
 ```tsx
 const wrappedIntl = useIntl()
@@ -1196,7 +1196,7 @@ I have {
 
 ```icu-message-format
 I won the {ranking}{
-  count, selectordinal,
+  ranking, selectordinal,
     one {st}
     two {nd}
     few {rd}
@@ -1207,8 +1207,8 @@ I won the {ranking}{
 **Correcto:**
 
 ```icu-message-format
-I won the {ranking}{
-  count, selectordinal,
+I won the {
+  ranking, selectordinal,
     one {#st}
     two {#nd}
     few {#rd}
@@ -1308,21 +1308,21 @@ esto no congela los objetos durante la ejecución.
 
 - **`generateTypes`** (valor predeterminado: `false`): agrega tipos a los mensajes de TypeScript sin tipar.
   Los mensajes ya tipados se comprueban y actualizan incluso con esta opción desactivada.
-- **`ignoreList`**: nombres de los argumentos que proporciona tu componente envolvente. Las comprobaciones en línea los
+- **`ignoreList`**: nombres de los argumentos que proporciona tu envoltorio. Las comprobaciones en línea los
   ignoran; los tipos generados los hacen opcionales y permiten las claves adicionales de la lista. Los valores
   deben seguir teniendo los tipos correctos cuando se proporcionan. Esta opción no proporciona valores
   durante la ejecución.
 - **`moduleSource`**: paquete del que se importan los tipos para las llamadas en línea a formateadores.
   Elige `@formatjs/intl`, `react-intl` o `react-intl/server`. De forma predeterminada, la
   regla usa la primera importación coincidente y recurre a `@formatjs/intl` como alternativa. Establece esta opción
-  explícitamente si el formateador proviene de una envoltura de la aplicación.
+  explícitamente si el formateador proviene de un envoltorio de la aplicación.
 
 ### Anotaciones explícitas y claves dinámicas
 
 La corrección automática sustituye las anotaciones generales de `MessageDescriptor` por
 tipos `TypedMessageDescriptor`, incluidos los tipos por mensaje en los catálogos. Admite
 alias locales, alias de descriptores importados, tipos `Record`, mapas de
-propiedades y envolturas `Readonly`. Estas anotaciones funcionan con `isolatedDeclarations`.
+propiedades y envoltorios `Readonly`. Estas anotaciones funcionan con `isolatedDeclarations`.
 
 **Las claves de catálogo pasan a ser exactas:** las firmas de índice generales y las entradas opcionales se
 sustituyen por los mensajes presentes. Restringe el tipo de las claves dinámicas a
@@ -1337,6 +1337,6 @@ admiten una opción `ignoreTag` estática, pero no un AST ya analizado como entr
 dinámicas del analizador. Las declaraciones tipadas no admitidas generan diagnósticos en lugar de
 tipos inferidos sin fundamento; las aserciones de descriptores no se modifican.
 
-Conserva los tipos generados al pasar mensajes a través de envolturas. Al ampliar el tipo a
+Conserva los tipos generados al pasar mensajes a través de envoltorios. Al ampliar el tipo a
 `MessageDescriptor` o `any`, se pierden las comprobaciones. Esta regla no genera tipos de JavaScript
 ni valida los catálogos traducidos.

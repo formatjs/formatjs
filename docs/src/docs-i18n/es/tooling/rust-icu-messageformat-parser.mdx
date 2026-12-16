@@ -6,7 +6,7 @@ title: ICU MessageFormat Parser (Rust)
 
 Una implementación de alto rendimiento en Rust del analizador de ICU MessageFormat que ofrece análisis nativo a las aplicaciones en Rust.
 
-## Funciones
+## Funcionalidades
 
 - **🚀 Alto rendimiento**: entre 2,3 y 3,5 veces más rápido que el analizador de JavaScript (compilación optimizada)
 - **🌐 Compatibilidad total con ICU MessageFormat**: admite toda la sintaxis, incluidos los plurales, las selecciones y los formatos
@@ -110,7 +110,7 @@ let are_same = is_structurally_same(
 
 `is_structurally_same` acepta argumentos compartidos de fecha y hora como
 `Resets {resetDate, date, ::EEE} at {resetDate, time, short}.`
-Las traducciones pueden reordenar esos formatos, pero deben conservar ambas funciones.
+Las traducciones pueden reordenar esos formatos, pero deben conservar ambos roles.
 
 ### Impresión del AST
 
@@ -199,7 +199,7 @@ Ejecuta las pruebas con: `bazel run -c opt //crates/icu_messageformat_parser:par
 - **Velocidad de análisis**: entre 2,3 y 3,5 veces más rápido que el analizador de JavaScript en la prueba de rendimiento incluida en el repositorio
 - **Uso de memoria**: menor consumo gracias a la asignación eficiente
 - **Optimizaciones**: indicaciones para la predicción de saltos, vectores preasignados y análisis sin copias
-- **Nota**: Usa siempre `-c opt` en las compilaciones de publicación para habilitar las optimizaciones
+- **Nota**: usa siempre `-c opt` en las compilaciones de publicación para habilitar las optimizaciones
 
 ## Compilación desde el código fuente
 

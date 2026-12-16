@@ -177,7 +177,7 @@ También se admiten **unidades compuestas** (por ejemplo, `'meter-per-second'`, 
 - `'short'` - Unidad abreviada (por ejemplo, "12.34 m")
 - `'narrow'` - La forma más compacta (por ejemplo, "12.34m")
 
-### Example Usage
+### Ejemplo de uso
 
 #### Importación global
 
@@ -284,7 +284,7 @@ Este paquete requiere las siguientes capacidades:
 
 Todo lo incluido en la especificación de la API de internacionalización de ES2020 (https://tc39.es/ecma402).
 
-Se admiten los sistemas de numeración numéricos de CLDR mediante la opción `numberingSystem`
+Se admiten los sistemas de numeración basados en dígitos de CLDR mediante la opción `numberingSystem`
 o la extensión `nu` de la configuración regional. El formato usa los dígitos, los símbolos
 y los patrones de la configuración regional de cada sistema, incluidos los dígitos del plano suplementario, como los de Adlam:
 
@@ -371,6 +371,7 @@ type Unit =
   | 'megabit'
   | 'megabyte'
   | 'meter'
+  | 'microsecond'
   | 'mile'
   | 'mile-scandinavian'
   | 'millimeter'
@@ -378,6 +379,7 @@ type Unit =
   | 'millisecond'
   | 'minute'
   | 'month'
+  | 'nanosecond'
   | 'ounce'
   | 'percent'
   | 'petabyte'
@@ -413,7 +415,7 @@ new Intl.NumberFormat('en', options).format(1.234) // '1.23'
 
 ## Pruebas de conformidad
 
-El destino `:test262` del repositorio ejecuta las pruebas de upstream y las compara con una línea base
+El destino `:test262` del repositorio ejecuta las pruebas originales y las compara con una línea base
 explícita de fallos conocidos. Superar esta comprobación no significa que todas las pruebas hayan pasado.
 Ejecuta `bazel test //packages/intl-numberformat:test262-strict` para exigir que no haya
 fallos. Ambos modos informan por separado del número de ejecuciones correctas y fallidas.
@@ -475,7 +477,7 @@ Cargar datos regionales conserva los datos de idioma cargados explícitamente.
 Los intervalos de números conservan los separadores específicos de la configuración regional. `formatRangeToParts` etiqueta los afijos compartidos
 como `shared`; los signos distintos de los extremos se mantienen separados.
 
-Los intervalos cuyos extremos tienen el mismo formato usan un signo de aproximación adaptado a la configuración regional,
+Los intervalos cuyos extremos producen el mismo texto al darles formato usan un signo de aproximación adaptado a la configuración regional,
 por ejemplo `~$3` en inglés. Su posición sigue el patrón de signos de la configuración regional.
 
 Los signos coincidentes pueden compartir un afijo de moneda o de unidad en todo el intervalo; los signos mixtos
@@ -503,7 +505,7 @@ existentes conservan sus registros de configuración regional cuando se registra
 `Registry::create` acepta etiquetas de configuración regional y opciones tipadas. Los métodos de formato
 aceptan las cadenas ToIntlMathematicalValue normalizadas por el entorno, y conservan los enteros
 BigInt exactos. La fachada de Hermes gestiona la conversión observable de JavaScript y el orden de los getters de opciones.
-La ABI de C con propiedad captura la resolución de la configuración regional por separado de las opciones de formato
+La ABI de C, que gestiona sus propios datos, captura la resolución de la configuración regional por separado de las opciones de formato
 posteriores, y conserva las instancias existentes aunque el registro se sustituya o se destruya.
 Enlaza el destino `:numberformat` del SDK y llama a `formatjs::installNumberFormat` después de
 la canonicalización. Para una configuración precompilada, usa `js/38-IntlNumberFormat.js` y la

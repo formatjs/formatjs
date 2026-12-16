@@ -39,10 +39,10 @@ printAST(ast) // "a''''{name}"
 ```
 
 `rawValue` se conserva tras la serialización a JSON. El formateo sigue usando el valor decodificado.
-El printer valida `rawValue` frente al valor y el contexto actuales antes de
+El generador de texto valida `rawValue` frente al valor y el contexto actuales antes de
 reutilizarlo. Una escritura obsoleta o inadecuada se vuelve a escapar. Mover literales a otro contexto puede requerir
 un entrecomillado diferente; el orden de los selectores y el formato de los argumentos siguen normalizados.
-Sin `rawValue`, el printer emite escapes canónicos equivalentes en lugar de
+Sin `rawValue`, el generador de texto emite escapes canónicos equivalentes en lugar de
 conservar la escritura del código fuente.
 
 La captura está desactivada de forma predeterminada para que los AST en tiempo de ejecución sean compactos. El plugin de Babel,

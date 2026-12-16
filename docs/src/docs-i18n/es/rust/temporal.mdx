@@ -58,7 +58,7 @@ let date = context.parse_date("2026-11-17")?;
 
 Para usar tus propios datos, pasa un `CalendarRegistry` y un `TimeZoneRegistry` a
 `TemporalContext::new`. Los registros toman prestadas las tablas subyacentes y los
-registros de transiciones. Mantén ese almacenamiento vivo mientras los valores lo usen.
+registros de transiciones. Conserva esos datos en memoria mientras los valores lo usen.
 Los registros de zonas horarias deben estar ordenados por identificador principal y sin duplicados.
 La carga y la decodificación de los datos corren a cargo de quien llama.
 
@@ -69,7 +69,7 @@ resolver. `Now` de Rust recibe un reloj y un proveedor de zonas horarias de la
 aplicación que lo integra.
 
 Los totales en unidades de calendario validan ambos extremos de la interpolación. Los resultados exactos
-y los totales cero con zona horaria pueden fallar cerca de los límites de fecha. Los totales cero simples devuelven cero.
+y los totales cero con zona horaria pueden fallar cerca de los límites de fecha. Los totales cero sin zona horaria devuelven cero.
 
 ## JavaScript y Hermes
 
@@ -80,6 +80,6 @@ tipadas a Rust, mientras que JavaScript gestiona la conversión, el orden de las
 ## Verificación
 
 La [guía de implementación](https://github.com/formatjs/formatjs/blob/main/knowledge-base/015-temporal.md)
-enlaza con las pruebas de conformidad actuales y con los rangos de las autoridades de calendario.
+enlaza con las pruebas de conformidad actuales y con los intervalos de fechas avalados por las autoridades de cada calendario.
 Consulta la [referencia de la API de Rust](https://docs.rs/formatjs_temporal) para conocer los tipos y
 métodos.

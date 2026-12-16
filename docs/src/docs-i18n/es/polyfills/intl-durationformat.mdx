@@ -47,8 +47,8 @@ los métodos públicos o los getters de Temporal; el formato usa los intrínseco
 
 Se admiten los 4 valores de estilo:
 
-- **`'long'`** (predeterminado) - Formato completo (por ejemplo, "3 horas, 25 minutos")
-- **`'short'`** - Formato abreviado (por ejemplo, "3 h, 25 min")
+- **`'long'`** - Formato completo (por ejemplo, "3 horas, 25 minutos")
+- **`'short'`** (predeterminado) - Formato abreviado (por ejemplo, "3 h, 25 min")
 - **`'narrow'`** - Formato más compacto (por ejemplo, "3h 25m")
 - **`'digital'`** - Formato de reloj digital (por ejemplo, "3:25:00")
 
@@ -219,7 +219,7 @@ Cada campo de duración se lee una sola vez en el orden de ECMA-402. Los campos 
 enteros finitos con el mismo signo. Los campos numéricos no válidos lanzan `RangeError`;
 un registro vacío lanza `TypeError`. Los valores absolutos de años, meses y semanas deben ser
 menores que `2 ** 32`; el valor absoluto de los segundos normalizados debe ser menor que `2 ** 53`.
-Las contribuciones de fracciones de segundo participan exactamente en la comparación con el límite.
+Al comparar el valor con el límite, se tienen en cuenta las fracciones de segundo sin perder precisión.
 
 ## Metadatos integrados
 
@@ -264,14 +264,14 @@ Sin Temporal, los objetos de tipo duración siguen siendo compatibles; las caden
 
 ## Extensión de Rust para Hermes
 
-El port nativo implementa en Rust la validación de duraciones, la resolución de la configuración regional y de las opciones, y
+La versión nativa implementa en Rust la validación de duraciones, la resolución de la configuración regional y de las opciones, y
 el formato. La fachada de Hermes conserva el orden de los getters, la conversión de
 primitivos, las marcas del receptor y los intrínsecos de Temporal capturados. Los instaladores de código fuente y de bytecode
 usan la misma factoría; ambos se comparan con este paquete de TypeScript.
 
 Los metadatos de configuración regional de duración y de separadores de hora siguen siendo estáticos. Las dependencias nativas de NumberFormat y
 ListFormat usan los datos de configuración regional compilados del SDK; no se necesitan callbacks públicos de
-formateadores en JS. Consulta la [guía de Hermes Intl](/docs/guides/hermes-intl)
+formateadores en JS. Consulta la [guía del SDK de Hermes](/docs/guides/hermes-intl)
 para conocer la instalación, los hooks de datos, el orden de carga de Temporal y el consumidor independiente.
 
 ## Rendimiento medido

@@ -55,7 +55,7 @@ match(['zh'], ['fr', 'en'], 'en') // 'en'
 
 `LookupSupportedLocales(availableLocales, requestedLocales)` devuelve las etiquetas solicitadas
 admitidas en su orden original, y conserva las subetiquetas de región y las extensiones
-Unicode incluso cuando la coincidencia recurre a una configuración regional principal.
+Unicode incluso cuando la coincidencia recurre a una configuración regional padre.
 
 ```tsx
 LookupSupportedLocales(['de'], ['de-AT-u-co-phonebk']) // ['de-AT-u-co-phonebk']
