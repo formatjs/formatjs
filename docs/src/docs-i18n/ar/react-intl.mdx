@@ -1,0 +1,383 @@
+[![npm Version](https://img.shields.io/npm/v/react-intl.svg?style=flat-square)](https://www.npmjs.org/package/react-intl)
+
+**مرحباً بك في توثيق React Intl! هذا هو المكان المناسب للعثور على توثيق React Intl**. لا تتردد في فتح طلب سحب (pull request) والمساهمة في تحسين التوثيق.
+
+## متطلبات بيئة التشغيل
+
+**ندعم آخر إصدارين من Edge وChrome وFirefox وSafari.**
+
+تعتمد React Intl على واجهات برمجة `Intl` التالية:
+
+- [Intl.NumberFormat](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/NumberFormat)
+- [Intl.DateTimeFormat](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/DateTimeFormat)
+- [Intl.PluralRules](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/PluralRules): يمكن توفير مكتبة تكميلية لها باستخدام [هذه الحزمة](/docs/polyfills/intl-pluralrules).
+- [Intl.RelativeTimeFormat](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/RelativeTimeFormat): يمكن توفير مكتبة تكميلية لها باستخدام [هذه الحزمة](/docs/polyfills/intl-relativetimeformat).
+- (اختياري) [Intl.DisplayNames](https://tc39.es/proposal-intl-displaynames/): مطلوبة إذا كنت تستخدم [`formatDisplayName`](/docs/react-intl/api#formatdisplayname)
+  أو [`FormattedDisplayName`](/docs/react-intl/components#formatteddisplayname). يمكن توفير مكتبة تكميلية لها باستخدام [هذه الحزمة](/docs/polyfills/intl-displaynames).
+
+إذا كنت بحاجة إلى دعم متصفحات أقدم، فنوصيك باتباع الخطوات التالية:
+
+1. إذا كنت تدعم متصفحات لا تحتوي على `Intl`، فضمّن هذه [المكتبة التكميلية](/docs/polyfills/intl-getcanonicallocales) في عملية البناء الخاصة بك.
+2. وفّر مكتبة تكميلية لـ `Intl.NumberFormat` باستخدام [`@formatjs/intl-numberformat`](/docs/polyfills/intl-numberformat).
+3. وفّر مكتبة تكميلية لـ `Intl.DateTimeFormat` باستخدام [`@formatjs/intl-datetimeformat`](/docs/polyfills/intl-datetimeformat)
+4. إذا كنت تدعم متصفحات لا تحتوي على [`Intl.PluralRules`](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/PluralRules) (مثل Safari 12 وما قبله)، فضمّن هذه [المكتبة التكميلية](/docs/polyfills/intl-pluralrules) في عملية البناء الخاصة بك.
+
+5. إذا كنت تدعم متصفحات لا تحتوي على [Intl.RelativeTimeFormat](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/RelativeTimeFormat) (مثل Safari 12 وما قبله)، فضمّن هذه [المكتبة التكميلية](/docs/polyfills/intl-relativetimeformat) في عملية البناء مع بيانات CLDR الفردية لكل لغة محلية تدعمها.
+
+6. إذا كنت بحاجة إلى `Intl.DisplayNames`، فضمّن هذه [المكتبة التكميلية](/docs/polyfills/intl-displaynames) في عملية البناء مع بيانات CLDR الفردية لكل لغة محلية تدعمها.
+
+### Node.js
+
+تتطلب React Intl إصدار **Node.js 16 أو أحدث**، والذي يتضمن دعماً كاملاً للتدويل افتراضياً. إذا كان إصدار Node.js لديك يفتقر إلى أي من واجهات برمجة `Intl` المذكورة أعلاه، فستحتاج إلى توفير مكتبات تكميلية لها وفقاً لذلك.
+
+### React Native
+
+لتطبيقات Hermes، نوصي باستخدام [Hermes Intl SDK](/docs/guides/hermes-intl) الأصلية
+(حزمة `@formatjs/react-native-hermes-intl` الجاهزة للاستخدام المباشر وحزمة
+`@formatjs/react-native-hermes-temporal` الاختيارية لـ React Native 0.76+ مع
+البنية الجديدة). استوردها في أعلى نقطة الدخول قبل
+`react-intl`. واستخدم
+[بديل المكتبات التكميلية لـ TypeScript](/docs/guides/react-native-hermes) إذا لم تتمكن من إضافة
+شيفرة أصلية أو إعادة بناء تطبيقك.
+
+أما لبيئات تشغيل React Native الأخرى، فتأكد من أن بيئة التشغيل تتضمن دعماً مدمجاً لـ `Intl` (على غرار [نسخة JSC الدولية](https://github.com/react-native-community/jsc-android-buildscripts#international-variant)). راجع هذه التذاكر لمزيد من التفاصيل:
+
+- https://github.com/formatjs/formatjs/issues/1356
+- https://github.com/formatjs/formatjs/issues/992
+
+#### React Native على iOS بدون Hermes
+
+إذا لم تتمكن من استخدام النسخة الدولية من JSC (مثلاً على iOS)، فاتبع التعليمات في [متطلبات بيئة التشغيل](#متطلبات-بيئة-التشغيل) لتوفير المكتبات التكميلية لتلك الواجهات وفقاً لذلك.
+
+## حزمة `react-intl`
+
+ثبّت [حزمة `react-intl` من npm](https://www.npmjs.com/package/react-intl) عبر npm:
+
+<Tabs
+groupId="npm"
+defaultValue="npm"
+values={[
+{label: 'npm', value: 'npm'},
+{label: 'yarn', value: 'yarn'},
+{label: 'pnpm', value: 'pnpm'},
+]}>
+<TabItem value="npm">
+
+```sh
+npm i -S react-intl
+```
+
+</TabItem>
+<TabItem value="yarn">
+
+```sh
+yarn add react-intl
+```
+
+</TabItem>
+<TabItem value="pnpm">
+
+```sh
+pnpm add react-intl
+```
+
+</TabItem>
+</Tabs>
+
+توزّع حزمة `react-intl` على npm كوحدات ES مع نقاط الدخول التالية (الروابط من [unpkg](https://unpkg.com/)):
+
+- [**`react-intl`**](https://unpkg.com/react-intl@latest/index.js):
+  اعتماديات غير مجمّعة، `"."` في `"exports"` في `package.json`، تحذيرات في وضع التطوير.
+- [**`react-intl/server`**](https://unpkg.com/react-intl@latest/server.js):
+  الأجزاء غير المعتمدة على React لـ [مكوّنات الخادم (Server Components)](/docs/guides/nextjs-app-router)، `"./server"` في `"exports"` في `package.json`.
+
+### أدوات تجميع الوحدات
+
+جعلنا React Intl تعمل بسلاسة مع أدوات تجميع الوحدات مثل Browserify أو Webpack أو Rollup التي يمكن استخدامها لتجميع React Intl للمتصفح:
+
+- تم تحديد الحقل `"browser"` في `package.json` بحيث لا تُضمَّن سوى بيانات اللغة الإنجليزية الأساسية عند التجميع. بهذه الطريقة، عند استخدام الوحدة `"main"` في Node تُحمَّل جميع بيانات اللغات المحلية، لكنها تُتجاهل عند التجميع للمتصفح.
+
+- يتم توفير نسخة ES6 من React Intl عبر `"jsnext:main"` و`"module"` في `package.json` ويمكن استخدامها مع Rollup.
+
+- تُغلّف تحذيرات وقت التطوير بشرط `process.env.NODE_ENV !== 'production'`، مما يتيح لك تحديد `NODE_ENV` أثناء التجميع والتصغير لإزالة كتل الشيفرة هذه.
+
+## وحدة React Intl
+
+سواء استخدمت نسخة ES6 أو CommonJS أو UMD من React Intl، فإنها جميعاً توفر الصادرات المسمّاة نفسها:
+
+- [`useIntl`](/docs/react-intl/api#الخطاف-useintl)
+- [`defineMessages`](/docs/react-intl/api#definemessagesdefinemessage)
+- [`IntlProvider`](/docs/react-intl/components#intlprovider)
+- [`FormattedDate`](/docs/react-intl/components#formatteddate)
+- [`FormattedTime`](/docs/react-intl/components#formattedtime)
+- [`FormattedRelativeTime`](/docs/react-intl/components#formattedrelativetime)
+- [`FormattedNumber`](/docs/react-intl/components#formattednumber)
+- [`FormattedPlural`](/docs/react-intl/components#formattedplural)
+- [`FormattedMessage`](/docs/react-intl/components#formattedmessage)
+
+<Admonition type="danger" title="react">
+  عند استخدام نسخة UMD من React Intl _دون_ نظام وحدات، ستتوقع وجود `react` على
+  المتغير العام: **`React`**، وستضع الصادرات المسمّاة أعلاه على المتغير العام:
+  **`ReactIntl`**.
+</Admonition>
+
+## إنشاء سياق التدويل (I18n)
+
+الآن بعد تحميل React Intl وبيانات اللغة المحلية الخاصة بها، يمكن إنشاء سياق تدويل (i18n) لتطبيق React الخاص بك.
+
+تستخدم React Intl نمط المزوّد (provider) لتحديد نطاق سياق التدويل لشجرة من المكوّنات. يتيح هذا توفير الإعدادات مثل اللغة المحلية الحالية ومجموعة السلاسل/الرسائل المترجمة عند جذر شجرة المكوّنات وإتاحتها لمكوّنات `<Formatted*>`. وهذا هو المفهوم نفسه الذي تستخدمه أطر Flux مثل [Redux](http://redux.js.org/) لتوفير الوصول إلى المخزن داخل شجرة المكوّنات.
+
+**يجب على جميع التطبيقات التي تستخدم React Intl استخدام [مكوّن `<IntlProvider>`](/docs/react-intl/components#intlprovider).**
+
+الاستخدام الأكثر شيوعاً هو تغليف مكوّن React الجذري بـ `<IntlProvider>` وتهيئته باللغة المحلية الحالية للمستخدم والسلاسل/الرسائل المترجمة المقابلة:
+
+```tsx
+ReactDOM.render(
+  <IntlProvider locale={usersLocale} messages={translationsForUsersLocale}>
+    <App />
+  </IntlProvider>,
+  document.getElementById('container')
+)
+```
+
+**انظر:** [**توثيق `<IntlProvider>`**](/docs/react-intl/components#intlprovider) لمزيد من التفاصيل.
+
+## تنسيق البيانات
+
+توفر React Intl طريقتين لتنسيق البيانات، من خلال [مكوّنات React](/docs/react-intl/components) ومن خلال [واجهة البرمجة (API)](/docs/react-intl/api). توفر المكوّنات طريقة أصيلة لـ React لدمج التدويل في تطبيق React، كما أن لمكوّنات `<Formatted*>` [مزايا](/docs/react-intl/components#لماذا-المكوّنات) مقارنةً بالاستخدام الدائم لواجهة البرمجة الأمرية مباشرةً. وينبغي استخدام واجهة البرمجة عندما يحتاج مكوّن React إلى تنسيق البيانات إلى قيمة نصية حيث لا يكون عنصر React مناسباً؛ مثل سمة `title` أو `aria`، أو لتأثير جانبي في `componentDidMount`.
+
+يتم الوصول إلى واجهة البرمجة الأمرية في React Intl عبر خطاف [**`useIntl`**](/docs/react-intl/api#الخطاف-useintl)، الذي يوفر كائن `intl` مع جميع دوال التنسيق.
+
+فيما يلي مثال يستخدم `<IntlProvider>` ومكوّنات `<Formatted*>` وواجهة البرمجة الأمرية لإعداد سياق تدويل وتنسيق البيانات:
+
+```tsx
+const MS_IN_DAY = 1e3 * 3600 * 24
+
+const PostDate = ({date}) => {
+  const intl = useIntl()
+  return (
+    <span title={intl.formatDate(date)}>
+      <FormattedRelativeTime
+        value={(Date.now() - date) / MS_IN_DAY}
+        unit="day"
+      />
+    </span>
+  )
+}
+
+const App = ({post}) => (
+  <div>
+    <h1>{post.title}</h1>
+    <p>
+      <PostDate date={post.date} />
+    </p>
+    <div>{post.body}</div>
+  </div>
+)
+
+ReactDOM.render(
+  <IntlProvider locale={navigator.language}>
+    <App
+      post={{
+        title: 'Hello, World!',
+        date: new Date(1459913574887),
+        body: 'Amazing content.',
+      }}
+    />
+  </IntlProvider>,
+  document.getElementById('container')
+)
+```
+
+بافتراض أن `navigator.language` هو `"en-us"`:
+
+```html
+<div>
+  <h1>Hello, World!</h1>
+  <p><span title="4/5/2016">yesterday</span></p>
+  <div>Amazing content.</div>
+</div>
+```
+
+**انظر:** [**توثيق واجهة البرمجة**](/docs/react-intl/api) و[**توثيق المكوّنات**](/docs/react-intl/components) لمزيد من التفاصيل.
+
+# بناء ESM
+
+تصدّر `react-intl` ومكتباتها الأساسية (`@formatjs/icu-messageformat-parser` و`intl-messageformat` و`@formatjs/intl-relativetimeformat`) مخرجات ESM. يعني هذا أنه يجب عليك تهيئة سلسلة أدوات البناء لتحويل تلك المكتبات.
+
+### Jest
+
+أضف `transformIgnorePatterns` لتضمين تلك المكتبات دائماً، مثل:
+
+```tsx
+{
+  transformIgnorePatterns: [
+    '/node_modules/(?!intl-messageformat|@formatjs/icu-messageformat-parser).+\\.js$',
+  ],
+}
+```
+
+### webpack
+
+إذا كنت تستخدم `babel-loader` أو `ts-loader`، فيمكنك القيام بأحد الأمرين التاليين:
+
+1. إضافة تلك المكتبات في `include`:
+
+```ts
+{
+  include: [
+    path.join(__dirname, 'node_modules/react-intl'),
+    path.join(__dirname, 'node_modules/intl-messageformat'),
+    path.join(__dirname, 'node_modules/@formatjs/icu-messageformat-parser'),
+  ]
+}
+```
+
+أو
+
+2. إضافة تلك المكتبات في `exclude`:
+
+```tsx
+exclude: /node_modules\/(?!react-intl|intl-messageformat|@formatjs\/icu-messageformat-parser)/,
+```
+
+# المفاهيم الأساسية
+
+- المنسّقات (التاريخ، الرقم، الرسالة، الزمن النسبي)
+- المزوّد والحاقن (Provider and Injector)
+- واجهة البرمجة والمكوّنات
+- واصف الرسالة
+- صيغة الرسائل
+- تعريف الرسائل الافتراضية للاستخراج
+- التنسيقات المسمّاة والمخصصة
+
+# تطبيقات أمثلة
+
+توجد عدة [**تطبيقات أمثلة قابلة للتشغيل**](https://github.com/formatjs/formatjs/tree/main/packages/react-intl/examples) في مستودع Git هذا. وتُعد وسيلة رائعة لرؤية [المفاهيم الأساسية](#المفاهيم-الأساسية) لـ React Intl قيد التطبيق في برامج مبسّطة.
+
+# مرجع واجهة البرمجة (API)
+
+توجد عدة طبقات لواجهة البرمجة توفرها React Intl وتُبنى عليها. عند استخدام React Intl ستتفاعل مع واجهات `Intl` المدمجة وواجهة برمجة React Intl ومكوّنات React الخاصة بها:
+
+- [واجهة برمجة التدويل في ECMAScript](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Intl)
+- [واجهة برمجة React Intl](/docs/react-intl/api)
+- [مكوّنات React Intl](/docs/react-intl/components)
+
+# الاستخدام مع TypeScript
+
+كُتبت `react-intl` بلغة TypeScript وتتطلب TypeScript 5.4 أو أحدث.
+تستخدم تصريحاتها النوع الجوهري `NoInfer`، حتى عندما لا تكون الرسائل ذات الأنواع المحدّدة
+مفعّلة.
+
+لاستخدام `react-intl` في TypeScript، تأكد من أن إعداد `lib` في `compilerOptions` يتضمن `["esnext.intl", "es2017.intl", "es2018.intl"]`.
+
+## تحديد أنواع معرّفات الرسائل واللغة المحلية
+
+افتراضياً، يكون نوع الخاصية `id` في `<FormattedMessage>` و`formatMessage` هو `string`. ومع ذلك، يمكنك تعيين نوع أكثر تقييداً للحصول على الإكمال التلقائي وفحص الأخطاء. للقيام بذلك، تجاوز مساحة الأسماء العامة التالية بنوع اتحاد جميع معرّفات رسائلك. يمكنك فعل ذلك بتضمين الشيفرة التالية في مكان ما في مشروعك:
+
+```ts
+declare global {
+  namespace FormatjsIntl {
+    interface Message {
+      ids: keyof typeof messages
+    }
+  }
+}
+```
+
+حيث `messages` هو الكائن الذي تمرره عادةً إلى `<IntlProvider>`، وسيبدو مشابهاً لما يلي:
+
+```ts
+const messages = {
+  greeting: 'Hello',
+  planet: 'World',
+  // ...
+}
+```
+
+يمكنك أيضاً تجاوز مساحة الأسماء العامة التالية لاستخدام نوع مخصص للغة المحلية
+
+```ts
+declare global {
+  namespace FormatjsIntl {
+    interface IntlConfig {
+      locale: 'en' | 'fr'
+    }
+  }
+}
+```
+
+## تحديد أنواع التنسيقات المخصصة
+
+افتراضياً، يكون نوع الخاصية `format` في `<FormattedDate>` و`<FormattedDateParts>` و`<FormattedTime>` و`<FormattedTimeParts>` هو `string`. وينطبق الأمر نفسه على إعداد `format` في `formatDate` و`formatDateParts` و`formatTime` و`formatTimeParts`. ومع ذلك، يمكنك تعيين نوع أكثر تقييداً للحصول على الإكمال التلقائي وفحص الأخطاء. للقيام بذلك، تجاوز مساحة الأسماء العامة التالية بنوع اتحاد جميع أسماء التنسيقات المخصصة لديك. يمكنك فعل ذلك بتضمين الشيفرة التالية في مكان ما في مشروعك:
+
+```ts
+declare global {
+  namespace FormatjsIntl {
+    interface Formats {
+      date: keyof (typeof customFormats)['date']
+      time: keyof (typeof customFormats)['time']
+    }
+  }
+}
+```
+
+حيث `customFormats` هو الكائن الذي تمرره عادةً إلى `<IntlProvider>`، وسيبدو مشابهاً لما يلي:
+
+```ts
+const customFormats = {
+  date: {
+    short: {
+      month: 'numeric',
+      day: 'numeric',
+      year: '2-digit',
+    },
+  },
+  time: {
+    short: {
+      hour: 'numeric',
+      minute: 'numeric',
+    },
+  },
+}
+```
+
+# الاستخدام المتقدم
+
+يحتوي دليل [الاستخدام المتقدم](/docs/guides/advanced-usage) لدينا على مزيد من الإرشادات لإعداد بيئة الإنتاج حيث يكون الأداء مهماً.
+
+# الأدوات المدعومة
+
+## استخراج الرسائل
+
+قمنا ببناء [@formatjs/cli](/docs/tooling/cli) التي تساعدك في استخراج الرسائل من قائمة ملفات. وهي تستخدم [babel-plugin-formatjs](/docs/tooling/babel-plugin) داخلياً ويمكنها استخراج الرسائل إذا كنت تصرّح عنها باستخدام إحدى الآليات أدناه:
+
+```tsx
+defineMessages({
+  foo: {
+    id: 'foo',
+    defaultMessage: 'foo',
+    description: 'bar',
+  },
+})
+```
+
+```tsx
+<FormattedMessage id="foo" defaultMessage="foo" description="bar" />
+```
+
+```tsx
+function Comp(props) {
+  const {intl} = props
+  return intl.formatMessage({
+    // The whole `intl.formatMessage` is required so we can extract
+    id: 'foo',
+    defaultMessage: 'foo',
+    description: 'bar',
+  })
+}
+```
+
+## إضافة ESLint
+
+قمنا أيضاً ببناء [eslint-plugin-formatjs](/docs/tooling/linter) التي تساعد في فرض قواعد محددة على رسائلك إذا كان لدى مزوّد خدمات الترجمة الخاص بك قيود معينة.

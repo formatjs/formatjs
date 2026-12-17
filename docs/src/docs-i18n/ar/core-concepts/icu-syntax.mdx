@@ -1,0 +1,350 @@
+إذا كنت تترجم نصوصًا، فستحتاج إلى طريقة تتيح لمترجميك التعبير عن الدقائق الإملائية والنحوية والصرفية الكامنة في كل لغة. ونحن نستخدم [صيغة ICU Message](https://unicode-org.github.io/icu/userguide/format_parse/messages)، المستخدمة أيضًا في Java وPHP.
+
+تأخذ المكتبة [`intl-messageformat`](/docs/intl-messageformat) الرسالة وبيانات الإدخال، وتنشئ سلسلة نصية منسّقة على النحو المناسب. وهذه الميزة مضمَّنة في جميع عمليات التكامل التي نوفّرها.
+
+تصف الأقسام التالية صيغة ICU Message، وتوضّح كيفية استخدام هذه الميزات التي توفّرها مكتبات FormatJS:
+
+## المبادئ الأساسية
+
+أبسط تحويل للرسالة هو سلسلة نصية حرفية.
+
+```html
+Hello everyone
+```
+
+تُنفَّذ جميع التحويلات الأخرى باستخدام بدائل تُسمّى "الوسائط" (arguments). وتُحاط هذه الوسائط بأقواس معقوصة (`{` و`}`)، وتشير إلى قيمة في بيانات الإدخال.
+
+## الوسيط البسيط
+
+يمكنك استخدام الوسيط `{key}` لوضع قيمة داخل الرسالة. ويُبحث عن المفتاح في بيانات الإدخال، ثم تُدرَج قيمته في السلسلة النصية.
+
+<IcuEditor defaultMessage="Hello {who}" defaultValues='{"who": "Minh"}' />
+
+## الوسيط المنسَّق
+
+يمكن أيضًا تنسيق القيم بناءً على نوعها. ولذلك تستخدم الوسيط `{key, type, format}`.
+
+عناصر الوسيط هي:
+
+- `key` هو الموضع الذي توجد فيه البيانات ضمن بيانات الإدخال
+- `type` اختياري، ويحدد كيفية تفسير القيمة (انظر أدناه)
+- `format` اختياري، وهو تدقيق إضافي لطريقة عرض هذا النوع من البيانات
+
+<IcuEditor
+  defaultMessage="I have {numCats, number} cats."
+  defaultValues='{"numCats": 3}'
+/>
+
+### النوع `number`
+
+يُستخدم هذا النوع لتنسيق الأرقام بطريقة تراعي اللغة المحلية. ويفهم القيم التالية للعنصر الاختياري `format` في الوسيط:
+
+<IcuEditor
+  defaultMessage="I have {numCats, number} cats."
+  defaultValues='{"numCats": 3}'
+/>
+
+<IcuEditor
+  defaultMessage="Almost {pctBlack, number, ::percent} of them are black."
+  defaultValues='{"pctBlack": 0.33}'
+/>
+
+يستخدم داخليًا الواجهة البرمجية Intl.NumberFormat. ويمكنك تعريف قيم مخصّصة للعنصر `format`، تُمرَّر إلى المُنشئ Intl.NumberFormat.
+
+أحيانًا يوفّر تضمين طريقة تنسيق الرقم سياقًا مفيدًا جدًا للمترجمين. لذا ندعم أيضًا هياكل الأرقام في ICU (ICU Number Skeletons) باستخدام الصيغة نفسها:
+
+بالنسبة إلى الوحدات، تحتفظ `unit/fluid-ounce` و`unit/kilometer-per-hour` بمعرّف الوحدة الكامل. أما الكتابة القديمة `measure-unit/volume-fluid-ounce` فتتضمن بدلًا من ذلك بادئة للنوع.
+
+<IcuEditor
+  defaultMessage="The price of this bagel is {num, number, ::sign-always compact-short currency/GBP}"
+  defaultValues='{"num": 10}'
+/>
+
+يمكنك قراءة المزيد عن هذا [هنا](https://unicode-org.github.io/icu/userguide/format_parse/numbers/skeletons.html).
+
+للتحكم الدقيق في دقة الكسور العشرية، يمكنك استخدام رمزي دقة الكسور (Fraction Precision) `#` و`0`، اللذين يحددان عدد المنازل العشرية المعروضة:
+
+<IcuEditor
+  defaultMessage="The duration is {num, number, ::.##} seconds"
+  defaultValues='{"num": 123.456789}'
+/>
+
+لاحظ أن الرمز `#` لا يعرض الأصفار اللاحقة، كما يظهر في هذا المثال:
+
+<IcuEditor
+  defaultMessage="The duration is {num, number, ::.##} seconds"
+  defaultValues='{"num": 123}'
+/>
+
+لعرض الأصفار اللاحقة، استخدم الرمز `0`:
+
+<IcuEditor
+  defaultMessage="The very precise number is {num, number, ::.00}"
+  defaultValues='{"num": 123.4}'
+/>
+
+لمزيد من التفاصيل، راجع [دقة الكسور (Fraction Precision)](https://unicode-org.github.io/icu/userguide/format_parse/numbers/skeletons.html#fraction-precision).
+
+### النوع `date`
+
+يُستخدم هذا النوع لتنسيق التواريخ بطريقة تراعي اللغة المحلية. ويفهم القيم التالية لعنصر التنسيق الاختياري في الوسيط:
+
+- `short` يُستخدم لتنسيق التواريخ بأقصر طريقة ممكنة
+- `medium` يُستخدم لتنسيق التواريخ مع تمثيل نصي قصير للشهر
+- `long` يُستخدم لتنسيق التواريخ مع تمثيل نصي طويل للشهر
+- `full` يُستخدم لتنسيق التواريخ بأكبر قدر من التفاصيل
+
+<IcuEditor
+  defaultMessage="Sale begins {start, date, medium}"
+  defaultValues='{"start": 1705024329653}'
+/>
+
+يستخدم داخليًا الواجهة البرمجية `Intl.DateTimeFormat`. ويمكنك تعريف قيم مخصّصة لعنصر التنسيق، تُمرَّر إلى المُنشئ `Intl.DateTimeFormat`.
+
+### النوع `time`
+
+يُستخدم هذا النوع لتنسيق الأوقات بطريقة تراعي اللغة المحلية. ويفهم القيم التالية لعنصر التنسيق الاختياري في الوسيط:
+
+- `short` يُستخدم لتنسيق الأوقات بالساعات والدقائق
+- `medium` يُستخدم لتنسيق الأوقات بالساعات والدقائق والثواني
+- `long` يُستخدم لتنسيق الأوقات بالساعات والدقائق والثواني والمنطقة الزمنية
+- `full` مماثل لـ long
+
+<IcuEditor
+  defaultMessage="Coupon expires at {expire, time, short}"
+  defaultValues='{"expire": 1662684029921}'
+/>
+
+يستخدم داخليًا الواجهة البرمجية `Intl.DateTimeFormat`. ويمكنك تعريف قيم مخصّصة لعنصر التنسيق، تُمرَّر إلى المُنشئ `Intl.DateTimeFormat`.
+
+### هياكل التاريخ والوقت المدعومة
+
+على غرار النوع `number`، ندعم أيضًا هياكل التاريخ والوقت في ICU (ICU DateTime skeleton). وتوفّر ICU [مجموعة واسعة من الأنماط](https://unicode-org.github.io/icu/userguide/format_parse/datetime/#date-field-symbol-table) لتخصيص تنسيق التاريخ والوقت. غير أنها ليست جميعها متاحة عبر واجهة Intl البرمجية في ECMA402. لذلك لا ندعم إلا الأنماط التالية
+
+| الرمز | المعنى                           | ملاحظات            |
+| ----- | -------------------------------- | ------------------ |
+| G     | مُحدِّد الحقبة                      |
+| y     | السنة                            |
+| M     | الشهر في السنة                   |
+| L     | الشهر في السنة (صيغة مستقلة)     |
+| d     | اليوم في الشهر                   |
+| E     | يوم الأسبوع                      |
+| e     | يوم الأسبوع المحلي               | `e..eee` غير مدعوم |
+| c     | يوم الأسبوع المحلي (صيغة مستقلة) | `c..ccc` غير مدعوم |
+| a     | علامة AM/PM                      |
+| h     | الساعة [1-12]                    |
+| H     | الساعة [0-23]                    |
+| K     | الساعة [0-11]                    |
+| k     | الساعة [1-24]                    |
+| m     | الدقيقة                          |
+| s     | الثانية                          |
+| z     | المنطقة الزمنية                  |
+
+### التنسيق `{select}`
+
+يُستخدم `{key, select, matches}` لاختيار الناتج عبر مطابقة قيمة مع أحد خيارات متعددة. (وهو يشبه عبارة `switch` المتاحة في بعض لغات البرمجة.) ويُبحث عن `key` في بيانات الإدخال، ثم تُطابَق القيمة المقابلة مع إحدى `matches`، ويُعاد `output` المقابل. ويجب أن يتبع الوسيط `key` قواعد [Unicode Pattern_Syntax](https://www.unicode.org/reports/tr31/#Pattern_Syntax).
+
+`matches` قائمة من حالات المطابقة المنفردة مفصولة بمسافات، ولكل حالة مطابقة الصيغة `match {output}`. (وحالة المطابقة تشبه عبارة `case` في switch الموجودة في بعض لغات البرمجة.) و`match` قيمة حرفية، فإذا كانت مساوية لقيمة `key` فسيُستخدم `output` المقابل.
+
+`output` نفسه رسالة، لذا يمكن أن يكون سلسلة نصية حرفية، أو أن يحتوي أيضًا على وسائط أخرى متداخلة داخله.
+
+حالة المطابقة `other` خاصة، وتُستخدم إذا لم يتطابق أي شيء آخر. (وهي تشبه الحالة `default` في switch الموجودة في بعض لغات البرمجة.) لاحظ أن `other` تُعامَل بوصفها كلمة مفتاحية محجوزة في نمط المطابقة، وليس بوصفها بحثًا عن متغير، لذا ستعمل دائمًا بوصفها الحالة الاحتياطية حتى لو احتوت بيانات الإدخال لديك على حقل باسم `other`.
+
+<Admonition type="danger">
+  `other` مطلوبة وفقًا لتطبيق `icu4j`. وسنُطلق خطأً إذا استُخدم `select` دون
+  `other`.
+</Admonition>
+
+<IcuEditor
+  defaultMessage={`{gender, select,
+    male {He will respond shortly.}
+    female {She will respond shortly.}
+    other {They will respond shortly.}
+}`}
+  defaultValues='{"gender": "male"}'
+/>
+
+إليك مثالًا على الوسائط المتداخلة.
+
+<IcuEditor
+  defaultMessage={`{isTaxed, select,
+    yes {An additional {tax, number, percent} tax will be collected.}
+    other {No taxes apply.}
+}`}
+  defaultValues='{"isTaxed": "yes", "tax": 0.4}'
+/>
+
+### التنسيق `{plural}`
+
+يُستخدم `{key, plural, matches}` لاختيار الناتج بناءً على قواعد الجمع في اللغة المحلية الحالية. وهو يشبه كثيرًا التنسيق `{select}` أعلاه، إلا أن القيمة يُتوقَّع أن تكون رقمًا، وتُربَط بفئة جمع.
+
+المطابقة قيمة حرفية، وتُطابَق مع إحدى فئات الجمع هذه. ولا تستخدم جميع اللغات جميع فئات الجمع.
+
+- `zero`: تُستخدم هذه الفئة للغات التي لها قواعد نحوية مخصّصة تحديدًا لعدد صفري من العناصر. (من أمثلتها العربية واللاتفية.)
+- `one`: تُستخدم هذه الفئة للغات التي لها قواعد نحوية مخصّصة تحديدًا لعنصر واحد (المفرد). وتستخدم لغات كثيرة، وليس جميعها، فئة الجمع هذه. (ولا تستخدم هذه الفئة كثيرٌ من اللغات الآسيوية الشائعة، مثل الصينية واليابانية.)
+- `two`: تُستخدم هذه الفئة للغات التي لها قواعد نحوية مخصّصة تحديدًا لعنصرين (المثنى). (من أمثلتها العربية والويلزية.)
+- `few`: تُستخدم هذه الفئة للغات التي لها قواعد نحوية مخصّصة تحديدًا لعدد قليل من العناصر (القِلّة). ففي بعض اللغات تُستخدم لـ 2-4 عناصر، وفي بعضها لـ 3-10 عناصر، ولدى لغات أخرى قواعد أكثر تعقيدًا.
+- `many`: تُستخدم هذه الفئة للغات التي لها قواعد نحوية مخصّصة تحديدًا لعدد أكبر من العناصر. (من أمثلتها العربية والبولندية والروسية.)
+- `other`: تُستخدم هذه الفئة إذا لم تطابق القيمة أيًّا من فئات الجمع الأخرى. لاحظ أنها تُستخدم لـ "الجمع" في اللغات (مثل الإنجليزية) التي لديها ثنائية بسيطة من "المفرد" مقابل "الجمع".
+- `=value`: يُستخدم لمطابقة قيمة محددة بصرف النظر عن فئات الجمع في اللغة المحلية الحالية.
+
+<Admonition type="info">
+  لا تستخدم `=1` بدلًا من `one`. فـ `one` لا تعني دائمًا `1`، بل تعني `singular`
+  (المفرد)، الذي قد يطابق أكثر من الرقم `1` في بعض اللغات المحلية. فبعض اللغات
+  المحلية تعدّ جميع الأرقام المنتهية بـ `1` (مثل 1 و11 و111) `singular`.
+</Admonition>
+
+<Admonition type="danger">
+  `other` مطلوبة وفقًا لتطبيق `icu4j`. وسنُطلق خطأً إذا استُخدم `plural` دون
+  `other`.
+</Admonition>
+
+<IcuEditor
+  defaultMessage={`{itemCount, plural,
+    one {Cart: {itemCount, number} item}
+    other {Cart: {itemCount, number} items}
+}`}
+  defaultValues='{"itemCount": 123}'
+/>
+
+<IcuEditor
+  defaultMessage={`{itemCount, plural,
+    =0 {You have no items.}
+    one {You have {itemCount, number} item.}
+    other {You have {itemCount, number} items.}
+}`}
+  defaultValues='{"itemCount": 123}'
+/>
+
+في `output` الخاص بالمطابقة، يمكنك استخدام الرمز الخاص `#` بوصفه عنصرًا نائبًا للقيمة الرقمية، وسيُنسَّق كما لو كان `{key, number}`. وهذا هو الأسلوب الذي نفضّل استخدامه.
+
+<IcuEditor
+  defaultMessage={`{itemCount, plural,
+    =0 {You have no items.}
+    one {You have # item.}
+    other {You have # items.}
+}`}
+  defaultValues='{"itemCount": 123}'
+/>
+
+### التنسيق `{selectordinal}`
+
+يُستخدم `{key, selectordinal, matches}` لاختيار الناتج بناءً على قواعد الجمع الترتيبية (الأول، والثاني، والثالث، وهكذا) في اللغة المحلية الحالية. وهو يشبه كثيرًا التنسيق \{plural\} أعلاه، إلا أن القيمة تُربَط بفئة جمع ترتيبية.
+
+المطابقة قيمة حرفية، وتُطابَق مع إحدى فئات الجمع هذه. ولا تستخدم جميع اللغات جميع فئات الجمع.
+
+- `zero`: تُستخدم هذه الفئة للغات التي لها قواعد نحوية مخصّصة تحديدًا لعدد صفري من العناصر. (من أمثلتها العربية واللاتفية.)
+- `one`: تُستخدم هذه الفئة للغات التي لها قواعد نحوية مخصّصة تحديدًا لعنصر واحد. وتستخدم لغات كثيرة، وليس جميعها، فئة الجمع هذه. (ولا تستخدم هذه الفئة كثيرٌ من اللغات الآسيوية الشائعة، مثل الصينية واليابانية.)
+- `two`: تُستخدم هذه الفئة للغات التي لها قواعد نحوية مخصّصة تحديدًا لعنصرين. (من أمثلتها العربية والويلزية.)
+- `few`: تُستخدم هذه الفئة للغات التي لها قواعد نحوية مخصّصة تحديدًا لعدد قليل من العناصر. ففي بعض اللغات تُستخدم لـ 2-4 عناصر، وفي بعضها لـ 3-10 عناصر، ولدى لغات أخرى قواعد أكثر تعقيدًا.
+- `many`: تُستخدم هذه الفئة للغات التي لها قواعد نحوية مخصّصة تحديدًا لعدد أكبر من العناصر. (من أمثلتها العربية والبولندية والروسية.)
+- `other`: تُستخدم هذه الفئة إذا لم تطابق القيمة أيًّا من فئات الجمع الأخرى. لاحظ أنها تُستخدم لـ "الجمع" في اللغات (مثل الإنجليزية) التي لديها ثنائية بسيطة من "المفرد" مقابل "الجمع".
+- `=value`: يُستخدم لمطابقة قيمة محددة بصرف النظر عن فئات الجمع في اللغة المحلية الحالية.
+
+<Admonition type="danger">
+  `other` مطلوبة وفقًا لتطبيق `icu4j`. وسنُطلق خطأً إذا استُخدم `selectordinal` دون
+  `other`.
+</Admonition>
+
+في `output` الخاص بالمطابقة، يمكن استخدام الرمز الخاص `#` بوصفه عنصرًا نائبًا للقيمة الرقمية، وسيُنسَّق كما لو كان `{key, number}`.
+
+<IcuEditor
+  defaultMessage={`It's my cat's {year, selectordinal,
+    one {#st}
+    two {#nd}
+    few {#rd}
+    other {#th}
+} birthday!`}
+  defaultValues='{"year": 2}'
+/>
+
+## تنسيق النص المنسّق (Rich Text)
+
+ندعم أيضًا تنسيق النص المنسّق المضمَّن في رسائلنا باستخدام الوسوم. ويتيح هذا للمطورين تضمين أكبر قدر ممكن من النص، حتى لا تُضطر الجمل إلى التجزئة إلى أجزاء.
+
+**ملاحظة: هذه ليست وسوم XML/HTML**
+
+### صيغة الرسالة
+
+```
+Our price is <boldThis>{price, number, ::currency/USD precision-integer}</boldThis>
+with <link>{pct, number, ::percent} discount</link>
+```
+
+### الاستخدام في JavaScript
+
+تحتاج إلى توفير دوال معالجة لكل وسم لتحديد طريقة عرضه:
+
+```javascript
+import IntlMessageFormat from 'intl-messageformat'
+
+const message = new IntlMessageFormat(
+  `Our price is <boldThis>{price, number, ::currency/USD precision-integer}</boldThis> with <link>{pct, number, ::percent} discount</link>`,
+  'en'
+)
+
+const output = message.format({
+  price: 2,
+  pct: 0.2,
+  // Handler functions for rich text tags
+  boldThis: chunks => `<b>${chunks.join('')}</b>`,
+  link: chunks => `<a href="https://example.com">${chunks.join('')}</a>`,
+})
+
+console.log(output)
+// "<b>$2</b> with <a href="https://example.com">20% discount</a>"
+```
+
+### مثال React
+
+في تطبيقات React، يمكنك إعادة عناصر React من دوال المعالجة:
+
+```tsx
+import {FormattedMessage} from 'react-intl'
+
+function PriceDisplay() {
+  return (
+    <FormattedMessage
+      id="price.message"
+      defaultMessage="Our price is <boldThis>{price, number, ::currency/USD precision-integer}</boldThis> with <link>{pct, number, ::percent} discount</link>"
+      values={{
+        price: 2,
+        pct: 0.2,
+        boldThis: chunks => <b>{chunks}</b>,
+        link: chunks => <a href="https://example.com">{chunks}</a>,
+      }}
+    />
+  )
+}
+
+// Renders: Our price is <b>$2</b> with <a href="https://example.com">20% discount</a>
+```
+
+<Admonition type="info" title="سلوك مخصّص">
+  يتطلب تنسيق النص المنسّق دوال معالجة لمعالجة الوسوم. وأسماء
+  الوسوم (مثل `boldThis` و`link`) اعتباطية، إذ تعرّفها أنت في رسالتك
+  وتوفّر دوال المعالجة المقابلة في الكائن `values`.
+
+يمكنك أيضًا ضبط دوال معالجة افتراضية على المستوى العام باستخدام
+الإعداد [defaultRichTextElements](/docs/intl#defaultrichtextelements)
+في `IntlProvider`، حتى لا تضطر إلى تمريرها مع كل رسالة.
+
+</Admonition>
+
+## الاقتباس / الهروب
+
+يمكن استخدام الفاصلة العليا في ASCII `'` (U+0027) لتهريب محارف الصيغة في الجزء النصي من الرسالة، وهو ما يحاكي [سلوك الاقتباس/الهروب في ICU](https://unicode-org.github.io/icu/userguide/format_parse/messages/#quotingescaping).
+
+<IcuEditor defaultMessage="This is not an interpolation: '{word}" />
+
+<IcuEditor defaultMessage="These are not interpolations: '{word1} {word2}'" />
+
+<IcuEditor defaultMessage="'<notATag>" />
+
+<IcuEditor defaultMessage="'<notATag>hello</notATag>'" />
+
+تمثّل فاصلتان عُلويّتان متتاليتان في ASCII فاصلةً عليا واحدة في ASCII، على غرار تمثيل `%%` في `printf` لمحرف `%` واحد.
+ومع ذلك، نوصي باستخدام الفاصلة العليا المنحنية `’` (U+2019) في السلاسل النصية المقروءة للبشر، وعدم استخدام الفاصلة العليا في ASCII `'`
+(U+0027) إلا في صيغة ICU message.
+
+<IcuEditor defaultMessage="This '{isn''t}' obvious." />

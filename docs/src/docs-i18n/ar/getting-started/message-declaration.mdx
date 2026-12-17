@@ -1,0 +1,79 @@
+مع أنه يمكنك التصريح عن رسائلك باستخدام المعرّفات (`id`) فقط، فإننا نوصي بشدة بالتصريح عن قيم `defaultMessage` مباشرةً في مواضع استخدامها، وذلك للأسباب التالية:
+
+1. تصبح الرسائل الموضوعة بجوار مواضع استخدامها ذاتية الإدارة؛ فعندما تتغير مواضع استخدامها أو تُزال، تتغير الرسائل أو تُزال معها.
+2. الرسائل شديدة الارتباط بسياقها. فقد رأينا حالات كثيرة يفترض فيها المطورون بنية نحوية معيّنة عند كتابة رسائلهم. كما تُترجَم الأزرار ودعوات الإجراء (Call-To-Action) والتسميات بطرق مختلفة.
+3. يعتمد تنسيق النص أيضًا على الرسالة نفسها. فأمور مثل الاقتطاع واستخدام الأحرف الكبيرة... تؤثر بلا شك في الرسائل ذاتها.
+4. تكامل أفضل مع سلاسل الأدوات. إذ لا تستطيع معظم سلاسل الأدوات التحقق من المراجع بين الملفات للتأكد من صحة الصيغة أو الاستخدام.
+
+راجع [أفضل ممارسات التدويل](/docs/guides/best-practices) للاطلاع على إرشادات حول الرسائل الكاملة، والتنسيق المراعي للغة المحلية، وأسماء العلامات التجارية، والمصطلحات.
+
+بشكل عام، تستخدم رسائل formatjs [صيغة ICU](/docs/core-concepts/icu-syntax) مع بعض التحسينات الشائعة في صيغ الرسائل الأخرى مثل [Fluent](https://github.com/projectfluent/fluent.js/). يركّز هذا القسم على الطرق المدعومة فعليًا لاستدعاء واجهات `formatjs` البرمجية بحيث يمكن استخراج الرسائل.
+
+## استخدام الواجهة البرمجية الأمرية `intl.formatMessage`
+
+```tsx
+// Method must be exactly `intl.formatMessage`
+intl.formatMessage(
+  {
+    description: 'A message', // Description should be a string literal
+    defaultMessage: 'My name is {name}', // Message should be a string literal
+  },
+  {
+    name: userName,
+  } // Values should be an object literal, but not necessarily every value inside
+)
+```
+
+## استخدام واجهة React البرمجية `<FormattedMessage/>`
+
+```tsx
+<FormattedMessage
+  description="A message" // Description should be a string literal
+  defaultMessage="My name is {name}" // Message should be a string literal
+  values={
+    {
+      name: userName,
+    } // Values should be an object literal, but not necessarily every value inside
+  }
+/>
+```
+
+## استخدام واجهة Vue البرمجية ودوال القوالب مثل `$formatMessage`
+
+```vue
+<template>
+  <p>{{ $formatNumber(3, {style: 'currency', currency: 'USD'}) }}</p>
+</template>
+```
+
+## التصريح المسبق باستخدام `defineMessage` للاستخدام لاحقًا (أقل تفضيلًا)
+
+```tsx
+const message = defineMessage({
+  description: 'A message', // Description should be a string literal
+  defaultMessage: 'My name is {name}', // Message should be a string literal
+})
+
+intl.formatMessage(message, {name: 'John'}) // My name is John
+
+<FormattedMessage
+  {...message}
+  values={{
+    name: 'John',
+  }}
+/> // My name is John
+```
+
+<Admonition type="caution">
+  نعتمد على شجرة AST لاستخراج الرسائل من قاعدة الشيفرة، لذا تأكد من استدعاء
+  `intl.formatMessage()`، أو استخدام مكوّنات React المدمجة لدينا، أو استخدام دوال
+  Vue الخاصة بنا، أو ضبط
+  `--additionalFunctionNames`/`--additionalComponentNames` في
+  [CLI](/docs/tooling/cli) الخاصة بنا بشكل صحيح.
+</Admonition>
+
+<Admonition type="caution">
+  يمكنك التصريح عن رسالة دون تنسيقها فورًا باستخدام `defineMessage`، وسيظل بإمكان
+  أداة الاستخراج لدينا استخراجها. ومع ذلك، لن تتمكن قاعدة الفحص
+  [enforce-placeholders](/docs/tooling/linter#enforce-placeholders) من تحليلها.
+</Admonition>

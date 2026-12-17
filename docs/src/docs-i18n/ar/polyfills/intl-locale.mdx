@@ -1,0 +1,298 @@
+مكتبة تكميلية (polyfill/ponyfill) لـ Intl.Locale مختبَرة باستخدام [مجموعة اختبارات التوافق الرسمية لـ ECMAScript](https://github.com/tc39/test262)
+
+[![npm Version](https://img.shields.io/npm/v/@formatjs/intl-locale.svg?style=flat-square)](https://www.npmjs.org/package/@formatjs/intl-locale)
+![size](https://badgen.net/bundlephobia/minzip/@formatjs/intl-locale)
+
+## التوافق مع مواصفات ECMA-402
+
+تطبّق هذه الحزمة `Intl.Locale`. راجع [تقرير التوافق](https://github.com/formatjs/formatjs/blob/main/knowledge-base/014-test262-conformance.md) للاطلاع على التغطية المختبَرة والقيود المعروفة.
+
+يضبط `-u-kn-false` قيمة `numeric` على `false`؛ وتتبع مقارنة الامتدادات
+[ECMA-262 §7.2.9 SameValue](https://tc39.es/ecma262/#sec-samevalue).
+
+### ✅ الميزات المطبَّقة
+
+#### الخصائص الأساسية
+
+- **`baseName`** - اللغة المحلية الأساسية دون امتدادات (مثل "en-US")
+- **`language`** - الوسم الفرعي للغة (مثل "en")
+- **`script`** - الوسم الفرعي لنظام الكتابة (مثل "Latn")
+- **`region`** - الوسم الفرعي للمنطقة (مثل "US")
+- **`calendar`** - معرّف التقويم (مثل "gregory")
+- **`collation`** - معرّف الترتيب الأبجدي (collation) (مثل "emoji")
+- **`hourCycle`** - دورة الساعات (مثل "h12" و"h23")
+- **`numberingSystem`** - نظام الترقيم (مثل "latn")
+- **`numeric`** - علم الترتيب الرقمي
+- **`caseFirst`** - خيار الترتيب حسب أولوية حالة الأحرف
+
+#### الدوال الأساسية
+
+- **`maximize()`** - إضافة الوسوم الفرعية المرجّحة (مثل "en" → "en-Latn-US")
+- **`minimize()`** - إزالة الوسوم الفرعية المرجّحة (مثل "en-Latn-US" → "en")
+- **`toString()`** - تُعيد سلسلة اللغة المحلية الكاملة
+- **`getCalendars()`** - تُعيد التقاويم المدعومة للغة المحلية
+- **`getCollations()`** - تُعيد أنواع الترتيب الأبجدي المدعومة للغة المحلية
+- **`getHourCycles()`** - تُعيد دورات الساعات المدعومة للغة المحلية
+- **`getNumberingSystems()`** - تُعيد أنظمة الترقيم المدعومة للغة المحلية
+- **`getTimeZones()`** - تُعيد المناطق الزمنية المدعومة لمنطقة اللغة المحلية
+- **`getTextInfo()`** - تُعيد معلومات اتجاه النص
+- **`getWeekInfo()`** - تُعيد المعلومات المتعلقة بالأسبوع
+
+### مثال على الاستخدام
+
+#### الاستيراد العام
+
+```js
+import '@formatjs/intl-locale/polyfill.js'
+
+// Create locale
+const locale = new Intl.Locale('en-US')
+locale.language // "en"
+locale.region // "US"
+locale.baseName // "en-US"
+
+// With Unicode extensions
+const localeWithExt = new Intl.Locale('en-US-u-ca-buddhist-nu-thai')
+localeWithExt.calendar // "buddhist"
+localeWithExt.numberingSystem // "thai"
+
+// Maximize/minimize
+const minimal = new Intl.Locale('en')
+const maximized = minimal.maximize()
+maximized.toString() // "en-Latn-US"
+
+const full = new Intl.Locale('en-Latn-US')
+const minimized = full.minimize()
+minimized.toString() // "en"
+
+// Get locale capabilities
+locale.getCalendars() // ["gregory"]
+locale.getNumberingSystems() // ["latn"]
+locale.getHourCycles() // ["h12"]
+locale.getTimeZones() // ["America/Adak", "America/Anchorage", ...]
+
+// Text and week info
+locale.getTextInfo() // {direction: "ltr"}
+locale.getWeekInfo() // {firstDay: 7, weekend: [6, 7]}
+```
+
+<Admonition type="info">
+    لا يتضمن الاستيراد العام تصريحات أنواع TypeScript.
+    لمشاريع TypeScript، نوصي باستخدام استيرادات وحدات ES بدلًا من ذلك.
+
+    إذا اخترت استخدام الاستيراد العام، فلتجنّب أخطاء الأنواع، عليك تضمين ملفات تصريح الأنواع المقابلة (.d.ts) يدويًا في مشروعك.
+
+</Admonition>
+
+#### وحدات ES
+
+```js
+import {Locale} from '@formatjs/intl-locale'
+
+// Create locale
+const locale = new Locale('en-US')
+locale.language // "en"
+```
+
+## التثبيت
+
+<Tabs
+groupId="npm"
+defaultValue="npm"
+values={[
+{label: 'npm', value: 'npm'},
+{label: 'yarn', value: 'yarn'},
+{label: 'pnpm', value: 'pnpm'},
+]}>
+<TabItem value="npm">
+
+```sh
+npm i @formatjs/intl-locale
+```
+
+</TabItem>
+<TabItem value="yarn">
+
+```sh
+yarn add @formatjs/intl-locale
+```
+
+</TabItem>
+<TabItem value="pnpm">
+
+```sh
+pnpm add @formatjs/intl-locale
+```
+
+</TabItem>
+</Tabs>
+
+## المتطلبات
+
+- [`Intl.getCanonicalLocales`](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Intl/getCanonicalLocales) أو [مكتبتها التكميلية](intl-getcanonicallocales)
+
+## الاستخدام
+
+### عبر polyfill-fastly.io
+
+يمكنك استخدام [أداة إنشاء الروابط في polyfill-fastly.io](https://polyfill-fastly.io/) لإنشاء وسم script للمكتبة التكميلية الخاصة بـ `Intl.Locale`. على سبيل المثال:
+
+```html
+<!-- Polyfill Intl.Locale & its dependencies -->
+<script src="https://polyfill-fastly.io/v3/polyfill.min.js?features=Intl.Locale"></script>
+```
+
+### الاستخدام البسيط
+
+```tsx
+import '@formatjs/intl-locale/polyfill.js'
+```
+
+### الاستيراد الديناميكي مع اكتشاف الإمكانات
+
+```tsx
+async function polyfill() {
+  // This platform already supports Intl.Locale
+  if (shouldPolyfill()) {
+    await import('@formatjs/intl-locale/polyfill.js')
+  }
+  // Alternatively, force the polyfill regardless of support
+  await import('@formatjs/intl-locale/polyfill-force.js')
+}
+```
+
+عندما تثبّت هذه الحزمة `Intl.Locale`، فإنها تربط أيضًا قيم Locale بـ
+`Intl.getCanonicalLocales`. وإذا لم تتمكن أداة التوحيد القياسي المثبَّتة من التعرّف على
+الحقول الخاصة بـ Locale في FormatJS، فإن التثبيت يستبدلها بأداة التوحيد القياسي
+المستورَدة من FormatJS. وتظل قيم Locale الأصلية المُنشأة قبل الاستبدال
+معروفة. أما استيراد ponyfill الخاص بـ `Locale` وحده فيحافظ على الواجهات البرمجية العامة الأصلية.
+
+## الاختبارات
+
+يشغّل الهدف `:test262` في Bazel مجموعة الاختبارات الأصلية مقابل خط أساس مُراجَع للإخفاقات. ونجاح فحص خط الأساس لا يعني أن جميع الاختبارات قد نجحت. راجع [تقرير التوافق](https://github.com/formatjs/formatjs/blob/main/knowledge-base/014-test262-conformance.md)؛ وشغّل `bazel test //packages/intl-locale:test262-strict` لاشتراط عدم وجود أي إخفاقات.
+
+تشمل تغطية Locale Info ترتيب الترتيب الأبجدي، والقيم الافتراضية للمنسّقات، وبيانات
+اتجاه أنظمة الكتابة الوصفية، والأسماء البديلة لامتدادات Unicode. وتختبر المجموعة المعزولة
+تثبيت Locale، بما في ذلك ربطها بأداة التوحيد القياسي.
+ويثبّت `bazel test //tools/test262:combined-locale` جميع المكتبات التكميلية في FormatJS
+للتحقق من سلوكها مجتمعةً.
+
+## خيارات أيام الأسبوع والخيارات الرقمية
+
+يقبل `firstDayOfWeek` معرّفات أنواع Unicode مثل `mon`. وتتحول السلسلتان الرقميتان
+`0` و`7` كلتاهما إلى `sun`؛ بينما تتحول القيم من `1` إلى `6` إلى ما بين `mon` و`sat`.
+وتضبط الكلمة المفتاحية الرقمية الفارغة في Unicode ضمن `en-u-kn` قيمة `numeric` على `true`.
+
+## التوافق في معلومات الأسبوع
+
+تتبع `getWeekInfo()` مسودة ECMA-402 الحالية: `{firstDay, weekend}` مع
+أرقام أيام الأسبوع وفق ISO (الاثنين = 1، الأحد = 7) ومصفوفة جديدة لعطلة نهاية الأسبوع في كل استدعاء.
+**تغيير غير متوافق مع الإصدارات السابقة:** أُزيلت الخاصية `minimalDays` الواردة في المقترح السابق.
+ويجب على المستهلكين الذين يحسبون أرقام الأسابيع المحلية الحصول على تلك القيمة بشكل منفصل.
+وتراعي بيانات الأسبوع تجاوزات المنطقة `rg` المتاحة، وتفضيلات التقسيم الفرعي `sd`
+عند عدم تحديد منطقة صراحةً، وتجاوزات اليوم الأول `fw` المعروفة.
+
+### التحقق من الكائن المستقبِل
+
+تتطلب دوال الجلب (getters) والدوال الخاصة بـ Locale نسخةً حقيقية مهيَّأة من Locale.
+فالكائنات التي ترث من `Locale.prototype` والوكلاء (proxies) المحيطة بنسخ Locale
+تُلقي `TypeError`. ولا تمنح الاستدعاءات الفاشلة الكائنَ المستقبِل علامة Locale.
+
+تستخدم وسوم اللغات المحلية من نوع الكائنات التحويل القياسي إلى سلسلة نصية، بما في ذلك `Symbol.toPrimitive`
+مع التلميح string والرجوع الاحتياطي العادي إلى `valueOf`. وتُقبل الكائنات القابلة للاستدعاء؛
+بينما تُرفض القيم الأولية غير السلاسل النصية.
+
+يستبدل خيار المُنشئ `variants` الوسوم الفرعية للمتغيّرات الموجودة مع
+الحفاظ على الامتدادات. وتُلقي المتغيّرات الفارغة أو المشوّهة أو المكرّرة `RangeError`.
+
+تُوحَّد وسوم اللغات المحلية قياسيًا قبل تطبيق تجاوزات المُنشئ، لذا
+يستخدم حسم الأسماء البديلة سياق اللغة ونظام الكتابة الأصليين.
+
+تختبر `minimize()` اختزالات اللغة المحلية بعد توسيعها، مع الحفاظ على المتغيّرات
+والامتدادات. فعلى سبيل المثال، تُختزل `und-Thai` إلى `th` و`zh-Hant` إلى `zh-TW`.
+
+تراعي تفضيلات التقويم ودورة الساعات بيانات التجاوز `rg` المتاحة، ثم
+المنطقة المحدّدة صراحةً، ثم التقسيم الفرعي `sd`، ثم المنطقة المرجّحة، ثم القيمة الاحتياطية العالمية. ويرجع التجاوز
+الذي لا تتوفر له بيانات إلى المنطقة المفضّلة العادية.
+
+تكشف دوال الجلب الخاصة بخيارات Locale قيم Unicode القياسية، بما يتّسق مع
+الوسم المتسلسل. فعلى سبيل المثال، يُحسَم خيار التقويم `islamicc` إلى `islamic-civil`.
+
+تحافظ `maximize()` على المكوّنات المُمرَّرة وتترك الوسوم غير المطابقة دون تغيير.
+ولا تبحث إلا في المرشّحين من الوسوم الفرعية المرجّحة للغة المطلوبة.
+
+ترشّح `getCollations()` المرشّحين العامّين عبر اللغة المحلية المطلوبة. ويُعيد
+الامتداد `co` المحدّد صراحةً تلك القيمة؛ بينما تُعيد اللغة المحلية غير المطابقة
+`emoji` و`eor`.
+
+## تغييرات معلومات اللغة المحلية
+
+تتبع `getTextInfo()` البيانات الوصفية لنظام الكتابة. ولا تغيّر امتدادات Unicode
+الاتجاه؛ وتُعيد أنظمة الكتابة غير المعروفة أو غير محدّدة الاتجاه `{direction: undefined}`.
+ويجب على المستهلكين التعامل مع هذا الاحتمال.
+
+تُعيد `getNumberingSystems()` نظامًا افتراضيًا واحدًا للغة المحلية المطابقة في
+`Intl.NumberFormat`، ما لم يقيّده امتداد `nu` صريح.
+ومن دون لغة محلية مطابقة للمنسّق، تُعيد `['latn']`.
+
+## امتداد Rust لـ Hermes
+
+تتضمن Hermes SDK تطبيقًا لـ `Intl.Locale` بلغة Rust. ابنِ الأرشيف
+على Linux، واستخرجه، واربط هدف Bazel `:locale` الخاص به إلى جانب بيئة تشغيل
+Hermes. راجع [تثبيت SDK](https://github.com/formatjs/formatjs/blob/main/native/hermes/package/README.md)
+و[المثال المستقل](https://github.com/formatjs/formatjs/tree/main/examples/hermes-intl).
+
+```cpp
+#include <formatjs/hermes/canonical_locales.h>
+#include <formatjs/hermes/supported_values.h>
+#include <formatjs/hermes/intl_locale.h>
+
+formatjs::installCanonicalLocales(*runtime);
+// Install any trusted formatter backends here.
+formatjs::installSupportedValuesOf(*runtime);
+formatjs::installLocale(*runtime);
+formatjs::installCanonicalLocales(*runtime); // Capture the new Locale brand.
+```
+
+لبدء التشغيل بالشيفرة البايتية فقط، صرّف `js/extensions.js` الخاص بـ SDK ومرّر
+كائن الإعداد الناتج عن تقييمه وسيطًا ثانيًا إلى كل مُثبِّت. ويستخدم تكامل Core/contrib
+الملف `js/32-IntlLocale.js` والتسجيل الصريح عبر C++.
+
+تمتلك Rust سجلات Locale إلى أن تُجمَع نسخ JS الخاصة بها. والبيانات الوصفية للتفضيلات
+ثابتة؛ أما إمكانات أنظمة الترقيم والترتيب الأبجدي فيُستعلَم عنها في
+وقت استدعاء الدالة. وترى النسخ الموجودة بيانات اللغات المحلية للمنسّقات المحمَّلة لاحقًا.
+ومن دون دعم المنسّقات، ترجع أنظمة الترقيم احتياطيًا إلى `latn` وأنواع الترتيب الأبجدي
+إلى `emoji`/`eor`؛ وتظل قيود `nu`/`co` الصريحة سارية.
+
+تُعيد `getTimeZones()` معرّفات مناطق زمنية قياسية فريدة. وتستخدم الأسماء البديلة
+المهجورة للأقاليم الرجوعَ الاحتياطي إلى اللغة المرجّحة: إذ يُوحَّد `hye-Latn-SU` قياسيًا إلى
+`hy-Latn-AM` حتى من دون وجود مدخل للوسوم الفرعية المرجّحة لـ `hy-Latn`.
+
+## الأداء المقيس
+
+### TypeScript وJavaScript الأصلية
+
+قيس بتاريخ 2026-10-31 على Apple M4 Max، وmacOS arm64، وNode 24.14.0 / ICU 78.2؛ المصدر `56d15e997`. القيمة الوسيطة لسبع جولات بعد الإحماء.
+
+| العملية                     | TS عملية/ثانية | TS مع الدوال المساعدة الكاملة عملية/ثانية | JS الأصلية عملية/ثانية |
+| --------------------------- | -------------: | ----------------------------------------: | ---------------------: |
+| construct + resolvedOptions |        153,508 |                                   212,989 |                495,987 |
+| maximize                    |        129,910 |                                   167,115 |                926,798 |
+
+يستخدم TS الدوال المساعدة لـ Intl في البيئة المضيفة؛ بينما يثبّت "TS مع الدوال المساعدة الكاملة" جميع واجهات FormatJS Intl البرمجية.
+ويُستثنى من القياس تحميل الوحدات وتسجيل البيانات. وتتضمن صفوف الإنشاء
+`resolvedOptions()`. هذه قياسات مرجعية دقيقة على أجهزة سطح المكتب؛ وقد تختلف بيانات
+اللغات المحلية الأصلية. وتشير العلامة † إلى الصفوف المتذبذبة (نسبة أقصى جولة إلى أدناها > 1.5). راجع [أحمال العمل والأوامر والنتائج الخام](https://github.com/formatjs/formatjs/tree/main/benchmarks/polyfills).
+
+### نواة Rust
+
+| عملية نواة Rust             | ميكروثانية/استدعاء | نواة Rust عملية/ثانية |
+| --------------------------- | -----------------: | --------------------: |
+| construct + resolvedOptions |              0.168 |             5,948,875 |
+| maximize                    |              0.218 |             4,578,961 |
+
+الجهاز نفسه ومراجعة المصدر نفسها، مع بناء Rust مُحسَّن، وسبع جولات بعد الإحماء.
+تستثني أزمنة نواة Rust العمل المتعلق بـ Hermes/JSI وحدود JS؛ والمدخلات عبارة عن
+سلاسل نصية Rust/UTF-16 مُعدّة مسبقًا. وتحول الفروق في البيانات وحدود الواجهات البرمجية دون الادعاء بنسب تسريع
+مباشرة مقارنةً بـ TS/JS الأصلية. وتشير العلامة † إلى نسبة أقصى جولة إلى أدناها > 1.5.
+[تفاصيل أحمال العمل والنتائج الخام](https://github.com/formatjs/formatjs/tree/main/benchmarks/polyfills#rust-core-suite).

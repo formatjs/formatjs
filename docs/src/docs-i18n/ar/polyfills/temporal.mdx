@@ -1,0 +1,99 @@
+# Temporal
+
+توفر `@formatjs/temporal` أنواع القيم الثمانية في Temporal، و`Now`، و16
+تقويمًا بلغة JavaScript.
+
+## التثبيت
+
+```sh
+npm install @formatjs/temporal
+```
+
+لتطبيقات React Native العاملة على Hermes (الإصدار 0.76 وما بعده مع البنية الجديدة New Architecture)، استخدم بدلًا من ذلك
+المغلِّف الأصلي `@formatjs/react-native-hermes-temporal` المدعوم بـ Rust؛ راجع
+[دليل Hermes Intl وTemporal](/docs/guides/hermes-intl#temporal).
+
+استورد مساحة الأسماء دون تغيير الكائنات العامة:
+
+```ts
+import {Temporal} from '@formatjs/temporal'
+
+const meeting = Temporal.ZonedDateTime.from(
+  '2020-03-07T12:00-05:00[America/New_York]'
+)
+meeting.add({days: 1}).toString()
+// '2020-03-08T12:00:00-04:00[America/New_York]'
+
+meeting.add({hours: 24}).toString()
+// '2020-03-08T13:00:00-04:00[America/New_York]'
+```
+
+قد يختلف اليوم التقويمي عن 24 ساعة عندما تتغير الإزاحة الزمنية.
+
+## اختيار نقطة الدخول
+
+| نقطة الدخول                            | الغرض من استخدامها                                                                  |
+| -------------------------------------- | ----------------------------------------------------------------------------------- |
+| `@formatjs/temporal`                   | مساحة أسماء معزولة تستخدم بيانات Intl المثبَّتة                                       |
+| `@formatjs/temporal/polyfill.js`       | تثبيت عام عندما تكون واجهة Temporal البرمجية في البيئة المضيفة مفقودة أو غير مكتملة |
+| `@formatjs/temporal/polyfill-force.js` | تثبيت عام غير مشروط                                                                 |
+| `@formatjs/temporal/standalone.js`     | مساحة أسماء معزولة مع بيانات التقاويم والمناطق الزمنية مضمَّنة في الحزمة              |
+
+توفر نقاط دخول التثبيت أيضًا `Date.prototype.toTemporalInstant`.
+
+## التقاويم وبيانات المناطق الزمنية
+
+حمّل أي مكتبات Intl تكميلية وبياناتها **قبل استيراد Temporal**. إذ تلتقط
+نقطة الدخول الافتراضية DateTimeFormat المثبَّتة للمناطق الزمنية المسمّاة ولبيانات
+تقويم أم القرى. وتعمل الإزاحات الرقمية وUTC من دون Intl.
+
+توفر Intl الأصلية الإزاحات، لذا تأخذ نقطة الدخول الافتراضية عيّنات منها لاكتشاف
+التحولات. وقد تفلت التغييرات المتقاربة جدًا من الاكتشاف إذا تطابقت الإزاحتان عند
+طرفي فترة العيّنة. استخدم standalone للحصول على سجل IANA المضمَّن في الحزمة والقواعد
+المتكررة لما بعد عام 2100. وحدّث الحزمة عند تغيّر تلك القواعد.
+
+يستخدم التقويمان الصيني وDangi بيانات ICU4X مضغوطة للفترة 1900–2102، وتقريبًا
+حسابيًا خارج هذا النطاق. وتستخدم نقطة الدخول الافتراضية بيانات أم القرى من البيئة المضيفة
+للفترة 1300–1600 هـ، مع الحساب المدني خارج هذا النطاق.
+
+يستخدم `Temporal.Now` المنطقة الزمنية للنظام. ومن دون DateTimeFormat يستخدم
+الإزاحة الحالية من `Date`. وإذا فشل البحث أو كان المعرّف غير قابل للاستخدام، فإنه يرجع
+احتياطيًا إلى UTC. وإذا ألقت ساعة مُعَدّة استثناءً، يستخدم Now ساعة الحائط الخاصة ببيئة التشغيل.
+أما وسائط المناطق الزمنية غير الصالحة المحدَّدة صراحةً فتظل تُلقي استثناءً.
+
+تتحقق مجاميع Duration المحسوبة بوحدات التقويم من نقطتي الاستيفاء كلتيهما. وبالقرب من حدود
+التواريخ، قد تظل النتيجة الدقيقة أو المجموع الصفري المرتبط بمنطقة زمنية تُلقي `RangeError`.
+
+## التنسيق وفق اللغة المحلية
+
+```ts
+import '@formatjs/temporal/polyfill.js'
+
+Temporal.PlainDate.from('2026-11-17').toLocaleString('en', {
+  dateStyle: 'long',
+})
+// 'November 17, 2026'
+```
+
+تستخدم قيم التاريخ والوقت [DateTimeFormat](/docs/polyfills/intl-datetimeformat).
+وتستخدم Duration المنسّق [DurationFormat](/docs/polyfills/intl-durationformat). وإذا كان
+المنسّق غير متاح، تُعيد `toLocaleString()` تمثيلًا بصيغة ISO.
+
+أنشئ المنسّقات بعد تثبيت Temporal على المستوى العام. ولاستخدام مساحة أسماء
+معزولة مع منسّقات FormatJS، سجّلها باستخدام
+`DateTimeFormat.__addTemporalNamespace(Temporal)` أو
+`DurationFormat.__addTemporalNamespace(Temporal)` على صنف FormatJS المستخدم.
+
+## Hermes وRust
+
+استخدم TypeScript على Hermes أو أعد بناء تطبيقك باستخدام
+[Hermes SDK الأصلية](/docs/guides/hermes-intl#temporal) للحصول على Temporal مدعومة بـ Rust.
+ولتطبيقات Rust الأصلية، راجع [Temporal لـ Rust](/docs/rust/temporal).
+
+## التوافق والتحقق
+
+يغطي Test262 سلوك JavaScript على Node.js وHermes. وتغطي بيانات اختبار ICU
+المستقلة الحساب التقويمي والإزاحات والتحولات والتقريب
+والتنسيق. وتتحقق بيانات اختبار التقاويم من نطاقات مرجعية محدّدة.
+ويتضمن [دليل التنفيذ](https://github.com/formatjs/formatjs/blob/main/knowledge-base/015-temporal.md)
+روابط إلى ملفات تعريف الاختبار، واستثناءات إصدارات البيانات الموثّقة، وحدود مزوّدي البيانات.

@@ -1,0 +1,129 @@
+---
+title: Linter (Rust)
+---
+
+`formatjs_linter` هي أداة فحص Rust أصلية لـ FormatJS و`react-intl` مبنية على
+زوار شجرة AST في [OXC](https://oxc.rs). تنفذ جميع القواعد الـ 26 من
+[`eslint-plugin-formatjs`](/docs/tooling/linter) مع دعم الإصلاح التلقائي، وتوجيهات
+التعطيل المضمّنة، والتوافق مع إعدادات ESLint و`.oxlintrc.json`.
+
+تُشغّل هذه الحزمة أمر سطر الأوامر [`formatjs lint`](/docs/tooling/cli#الفحص-linting) ويمكن
+أيضاً تضمينها مباشرةً داخل أدوات Rust المخصصة أو أدوات الفحص المبنية على OXC.
+
+## التثبيت
+
+أضف `formatjs_linter` إلى ملف `Cargo.toml`:
+
+```toml
+[dependencies]
+formatjs_linter = "0.3"
+oxc_span = "0.162"
+```
+
+## البدء السريع
+
+استخدم `lint_source` لتحليل ملف JavaScript أو TypeScript وفحصه باستخدام
+إعداد مسبق مضمّن (`LintConfig::recommended()` أو `LintConfig::strict()`):
+
+```rust
+use formatjs_linter::{LintConfig, apply_fixes, line_col, lint_source};
+use oxc_span::SourceType;
+
+fn main() {
+    let source = r#"
+        import {FormattedMessage} from 'react-intl';
+        export const Greeting = () => (
+            <FormattedMessage defaultMessage="Hello  world" />
+        );
+    "#;
+
+    let config = LintConfig::recommended();
+    let diagnostics = lint_source(source, SourceType::tsx(), &config);
+
+    for diag in &diagnostics {
+        let (line, col) = line_col(source, diag.start);
+        println!("{line}:{col} [{}] {}", diag.rule, diag.message);
+    }
+
+    // Apply all non-overlapping autofixes
+    if let Some(fixed) = apply_fixes(source, &diagnostics) {
+        println!("{fixed}");
+    }
+}
+```
+
+## التضمين داخل زائر OXC
+
+إذا كانت أداتك تحلّل الملفات بالفعل باستخدام `oxc_parser`، فمرّر `Program` المحلّل
+مباشرةً إلى `lint_program` (أو ضمّن `FormatJsVisitor` عبر `oxc::ast_visit::Visit`)
+لتجنب التحليل مرتين:
+
+```rust
+use formatjs_linter::{FormatJsVisitor, LintConfig, lint_program};
+use oxc::ast_visit::Visit;
+use oxc_allocator::Allocator;
+use oxc_parser::Parser;
+use oxc_span::SourceType;
+
+fn lint_existing_ast(source: &str, config: &LintConfig) {
+    let allocator = Allocator::default();
+    let ret = Parser::new(&allocator, source, SourceType::tsx()).parse();
+
+    // Runs FormatJsVisitor and applies inline disable directives
+    let diagnostics = lint_program(&ret.program, source, config);
+    println!("Found {} diagnostic(s)", diagnostics.len());
+
+    // Or drive FormatJsVisitor directly inside a composite AST walk
+    let mut visitor = FormatJsVisitor::new(source, config);
+    visitor.visit_program(&ret.program);
+    let raw_diagnostics = visitor.into_diagnostics();
+    println!("Raw diagnostics before directives: {}", raw_diagnostics.len());
+}
+```
+
+## الإعداد
+
+تُحمّل الدالة `LintConfig::from_oxlintrc_json` ملفات JSON بنمط ESLint و`.oxlintrc.json`
+التي تحتوي على `rules` (مفاتيح `"formatjs/<rule>"`)، و`settings.formatjs`،
+و`ignorePatterns`، وتجاوزات `overrides` لكل مسار:
+
+```rust
+use formatjs_linter::{LintConfig, lint_source};
+use oxc_span::SourceType;
+
+fn lint_with_config(raw_json: &str, rel_path: &str, source: &str) -> anyhow::Result<()> {
+    let root_config = LintConfig::from_oxlintrc_json(raw_json)?;
+    if root_config.is_ignored(rel_path) {
+        return Ok(());
+    }
+
+    let file_config = root_config.for_file(rel_path);
+    let diagnostics = lint_source(source, SourceType::tsx(), &file_config);
+    println!("{rel_path}: {} diagnostic(s)", diagnostics.len());
+    Ok(())
+}
+```
+
+## توجيهات التعطيل المضمّنة
+
+تراعي `lint_source` و`lint_program` تعليقات الإخفاء المضمّنة في JS وTS
+وJSX:
+
+- `// formatjs-disable-next-line [rule, ...]`
+- `// formatjs-disable-line [rule, ...]`
+- `/* formatjs-disable [rule, ...] */` و`/* formatjs-enable [rule, ...] */`
+
+ولتسهيل الانتقال المباشر من ESLint أو Oxlint، يتم أيضاً التعرّف على توجيهات `oxlint-disable*`
+و`eslint-disable*` التي تستهدف `formatjs/<rule>`.
+
+## تطابق القواعد
+
+تتطابق جميع القواعد الـ 26 في `ALL_RULE_NAMES` مع [`eslint-plugin-formatjs`](/docs/tooling/linter#القواعد-المتاحة)
+ويتم التحقق منها عبر مجموعة اختبارات مطابقة جنباً إلى جنب تغطي أسماء القواعد
+والتشخيصات والإصلاحات التلقائية والإعدادات المسبقة `recommended` و`strict`.
+
+## توثيق واجهة البرمجة (API)
+
+- [`formatjs_linter` على docs.rs](https://docs.rs/formatjs_linter)
+- [`formatjs_linter` على crates.io](https://crates.io/crates/formatjs_linter)
+- [مرجع أمر CLI `formatjs lint`](/docs/tooling/cli#الفحص-linting)

@@ -1,0 +1,55 @@
+## التغييرات الجذرية في واجهة البرمجة (API)
+
+- لم تعد دالة رد النداء لتنسيق النص المنسّق متغيرة الوسائط (variadic).
+
+قبل:
+
+```tsx
+new IntlMessageFormat('a<b>strong</b>').format({
+  b: (...chunks) => <strong>{chunks}</strong>,
+})
+```
+
+بعد:
+
+```tsx
+new IntlMessageFormat('a<b>strong</b>').format({
+  b: chunks => <strong>{chunks}</strong>,
+})
+```
+
+- لم تعد خاصية التصيير (render prop) في `FormattedMessage` متغيرة الوسائط (variadic).
+
+قبل:
+
+```tsx
+<FormattedMessage defaultMessage="a<b>strong</b>">
+  {(...chunks) => <b>{chunks}</b>}
+</FormattedMessage>
+```
+
+بعد:
+
+```tsx
+<FormattedMessage defaultMessage="a<b>strong</b>">
+  {chunks => <b>{chunks}</b>}
+</FormattedMessage>
+```
+
+- سيفشل استخدام `FormattedMessage` دون سياق `intl` على الفور (fail fast).
+
+## لماذا نقوم بهذه التغييرات؟
+
+### لم تعد دالة رد النداء لتنسيق النص المنسّق متغيرة الوسائط
+
+- تلقّينا ملاحظات من المجتمع تفيد بأن دالة رد النداء متغيرة الوسائط ليست مريحة في الاستخدام.
+- توجد أيضاً مشكلة تتمثل في أن أجزاء `chunks` في React لا تأتي مع مفاتيح (keys)، مما يسبب تحذيراً في React أثناء التطوير.
+- لا تكفي `chunks` وحدها لتصيير الوسوم المكررة، مثل `<a>link</a> and another <a>link</a>` حيث ترغب في تصيير قيمتي `href` مختلفتين للوسم `<a>`. في هذه الحالة لا تكفي `a: chunks => <a>{chunks}</a>` خاصةً عندما يكون المحتوى متطابقاً. في المستقبل يمكننا تمرير وسيط آخر قد يحتوي على بيانات وصفية للتمييز بين العنصرين.
+
+### لم تعد خاصية التصيير في `FormattedMessage` متغيرة الوسائط
+
+- الأسباب نفسها المذكورة أعلاه.
+
+### فشل استخدام `FormattedMessage` دون سياق `intl` على الفور
+
+- جاء هذا التغيير أيضاً بناءً على ملاحظات المطورين الداخليين في Dropbox. فقد كان لدى `FormattedMessage` مُصيّر إنجليزي افتراضي يُخفي مشكلات إعداد `Provider`، مما يؤدي إلى عدم معالجتها خلال مرحلة الاختبار.

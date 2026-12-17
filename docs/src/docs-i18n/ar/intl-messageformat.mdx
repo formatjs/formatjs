@@ -1,0 +1,348 @@
+تُنسّق نصوص رسائل ICU مع العناصر النائبة للأرقام والتواريخ والجمع والاختيار لإنشاء رسائل موطّنة.
+
+[![npm Version](https://img.shields.io/npm/v/intl-messageformat.svg?style=flat-square)](https://www.npmjs.org/package/intl-messageformat)
+![`intl-messageformat` minzipped size](https://badgen.net/badgesize/normal/https://unpkg.com/intl-messageformat/dist/umd/intl-messageformat.min.js?label=intl-messageformat+minzipped+size)
+
+## نظرة عامة
+
+### الأهداف
+
+تهدف هذه الحزمة إلى توفير طريقة لإدارة رسائل النصوص في تطبيق JavaScript الخاص بك وتنسيقها إلى سلاسل نصية موطّنة للأشخاص الذين يستخدمون تطبيقك. يمكنك استخدام هذه الحزمة في المتصفح وعلى الخادم عبر Node.js.
+
+يستند هذا التنفيذ إلى [مقترح Strawman](https://web.archive.org/web/20170121112743/http://wiki.ecmascript.org/doku.php?id=globalization:messageformatting)، ولكن هناك بضعة مواضع يختلف فيها هذا التنفيذ.
+
+<Admonition type="info" title="التغييرات المستقبلية">
+  قد تتغير واجهة برمجة `IntlMessageFormat` هذه للبقاء متزامنة مع ECMA-402، ولكن
+  ستتبع هذه الحزمة معيار [semver](http://semver.org/).
+</Admonition>
+
+### كيف تعمل
+
+تُمرّر الرسائل إلى الباني كرسالة `String`، أو ككائن [شجرة AST محلّلة مسبقاً](/docs/icu-messageformat-parser).
+
+```tsx
+const msg = new IntlMessageFormat(message, locales, [formats], [opts])
+```
+
+يُحلّل النص `message`، ثم يُخزَّن داخلياً بصيغة مُصرَّفة محسّنة لدالة `format()` لإنتاج السلسلة النصية المنسّقة للعرض على المستخدم.
+
+```tsx
+const output = msg.format(values)
+```
+
+### مثال استخدام شائع
+
+من الأمثلة الشائعة جداً تنسيق الرسائل التي تحتوي على أرقام مع تسميات جمع. وباستخدام هذه الحزمة يمكنك ضمان تنسيق السلسلة النصية بشكل صحيح للغة المحلية الخاصة بالمستخدم، مثل:
+
+```tsx live
+new IntlMessageFormat(
+  `{numPhotos, plural,
+      =0 {You have no photos.}
+      =1 {You have one photo.}
+      other {You have # photos.}
+    }`,
+  'en-US'
+).format({numPhotos: 1000})
+```
+
+```tsx live
+new IntlMessageFormat(
+  `{numPhotos, plural,
+      =0 {Usted no tiene fotos.}
+      =1 {Usted tiene una foto.}
+      other {Usted tiene # fotos.}
+    }`,
+  'es-ES'
+).format({numPhotos: 1000})
+```
+
+### صيغة الرسائل
+
+صيغة الرسائل التي تستخدمها هذه الحزمة ليست ملكية خاصة؛ بل هي في الواقع صيغة رسائل قياسية شائعة تعمل عبر لغات البرمجة ومألوفة لدى المترجمين المحترفين. تستخدم هذه الحزمة **[صيغة رسائل ICU](https://unicode-org.github.io/icu/userguide/format_parse/messages)** وتعمل مع جميع [لغات CLDR](http://cldr.unicode.org/) التي تحتوي على قواعد جمع معرّفة.
+
+### الميزات
+
+- تستخدم المعايير الصناعية: [صيغة رسائل ICU](https://unicode-org.github.io/icu/userguide/format_parse/messages) و[بيانات اللغات المحلية في CLDR](http://cldr.unicode.org/).
+
+- تدعم معاملات الرسائل من نوع **plural** و**select** و**selectordinal**.
+
+- تُنسّق الأرقام والتواريخ/الأوقات في الرسائل باستخدام [`Intl.NumberFormat`](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/NumberFormat) و[`Intl.DateTimeFormat`](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/DateTimeFormat) على التوالي.
+
+- محسّنة للاستدعاءات المتكررة لدالة `format()` في نسخة `IntlMessageFormat`.
+
+- تدعم تعريف أنماط/خيارات تنسيق مخصصة.
+
+- تدعم تسلسلات التهريب لأحرف صيغة الرسائل، مثل: `"'{foo}'"` التي ستُخرج: `"{foo}"` في الناتج المنسّق بدلاً من تفسيرها كمعامل `foo`.
+
+## الاستخدام
+
+### الاعتماد على `Intl` الحديث
+
+تفترض هذه الحزمة وجود الكائن العام [`Intl`](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Intl) في بيئة التشغيل. يوجد `Intl` في جميع المتصفحات الحديثة وفي Node (مع ICU الكامل). ودوال `Intl` التي نعتمد عليها هي:
+
+1. `Intl.NumberFormat` لتنسيق الأرقام (يمكن توفير مكتبة تكميلية لها باستخدام [@formatjs/intl-numberformat](/docs/polyfills/intl-numberformat))
+2. `Intl.DateTimeFormat` لتنسيق التاريخ والوقت (يمكن توفير مكتبة تكميلية لها باستخدام [@formatjs/intl-datetimeformat](/docs/polyfills/intl-datetimeformat))
+3. `Intl.PluralRules` لتنسيق صيغ الجمع والأعداد الترتيبية (يمكن توفير مكتبة تكميلية لها باستخدام [@formatjs/intl-pluralrules](/docs/polyfills/intl-pluralrules))
+
+### تحميل Intl MessageFormat في المتصفح
+
+```html
+<script src="intl-messageformat/intl-messageformat.min.js"></script>
+```
+
+### تحميل Intl MessageFormat في Node.js
+
+```tsx
+import IntlMessageFormat from 'intl-messageformat'
+```
+
+**ملاحظة: يجب أن يتضمن Node لديك [ICU الكامل](https://nodejs.org/api/intl.html)**
+
+## واجهة البرمجة العامة
+
+### باني `IntlMessageFormat`
+
+لإنشاء رسالة لتنسيقها، استخدم باني `IntlMessageFormat`. يأخذ الباني أربعة معاملات:
+
+- **`message: string | AST`** - رسالة نصية (أو شجرة AST محلّلة مسبقاً) تعمل كنمط للتنسيق.
+
+- **`locales: string | string[]`** - سلسلة نصية بوسم لغة BCP 47، أو مصفوفة من هذه السلاسل. إذا لم تزوّد لغة محلية، فستُستخدم اللغة المحلية الافتراضية. وعند تمرير مصفوفة من اللغات المحلية، يُفحص كل عنصر ولغاته المحلية الأصلية وتُرجع الأولى التي تملك بيانات لغة محلية مسجّلة. **راجع: [حل اللغة المحلية](#حل-اللغة-المحلية) لمزيد من التفاصيل.**
+
+- **`formats?: object`** - كائن اختياري يتضمن خيارات معرّفة من المستخدم لأنماط التنسيق.
+
+- **`opts?: { formatters?: Formatters, ignoreTag?: boolean }`** - خيارات اختيارية.
+  - `formatters`: خريطة تحتوي على منسّقات مخزّنة مؤقتاً (memoized) لتحسين الأداء.
+  - `ignoreTag`: ما إذا كان ينبغي معاملة وسوم HTML/XML كسلسلة نصية حرفية بدلاً من تحليلها كرمز وسم. عندما تكون القيمة `false` لا نسمح إلا بوسوم بسيطة دون أي سمات
+
+```tsx
+const msg = new IntlMessageFormat('My name is {name}.', 'en-US')
+```
+
+### حل اللغة المحلية
+
+تستخدم `IntlMessageFormat` الدالة `Intl.NumberFormat.supportedLocalesOf()` لتحديد بيانات اللغة المحلية التي يجب استخدامها بناءً على قيمة `locales` المُمرَّرة إلى الباني. ويمكن معرفة نتيجة عملية الحل هذه باستدعاء دالة النموذج الأولي `resolvedOptions()`.
+
+### دالة `resolvedOptions()`
+
+تُرجع هذه الدالة كائناً يتضمن قيم الخيارات التي تم حلّها أثناء إنشاء النسخة. وتحتوي حالياً فقط على الخاصية `locale`؛ فيما يلي مثال:
+
+```tsx live
+new IntlMessageFormat('', 'en-us').resolvedOptions().locale
+```
+
+لاحظ كيف كانت اللغة المحلية المحددة بأحرف صغيرة بالكامل: `"en-us"`، ولكن تم حلّها وتوحيدها إلى: `"en-US"`.
+
+### دالة `format(values)`
+
+بمجرد إنشاء الرسالة، يتم تنسيقها باستدعاء دالة `format()` على النسخة وتمرير مجموعة من `values`:
+
+```tsx live
+new IntlMessageFormat('My name is {name}.', 'en-US').format({name: 'Eric'})
+```
+
+<Admonition type="danger" title="العناصر النائبة">
+  **يجب** تزويد قيمة لكل معامل في نمط الرسالة الذي أُنشئت به النسخة.
+</Admonition>
+
+#### دعم النص المنسّق
+
+```tsx live
+new IntlMessageFormat('hello <b>world</b>', 'en').format({
+  b: chunks => <strong>{chunks}</strong>,
+})
+```
+
+ندعم وسوم XML المضمّنة في الرسالة، مثل `this is a <b>strong</b> tag`. لا يُقصد بهذا أن يكون وسيلة كاملة لتضمين HTML، بل لوسم جزء محدد من النص حتى تكون الترجمة أكثر ارتباطاً بالسياق. لذلك، تنطبق القيود التالية:
+
+1. يتم تجاهل أي سمات على وسم HTML أيضاً.
+2. تُعامل الوسوم ذاتية الإغلاق كسلسلة نصية حرفية ولا تُدعم؛ يرجى استخدام عنصر ICU نائب اعتيادي مثل `{placeholder}`.
+3. يجب أن تقابل جميع الوسوم المحددة قيمٌ مطابقة، وسيُطلق
+   خطأ في حال فقدانها، مثل:
+
+```tsx live
+function () {
+  try {
+    return new IntlMessageFormat('a <foo>strong</foo>').format()
+  } catch (e) {
+    return String(e)
+  }
+}
+```
+
+4. تُهرَّب وسوم XML/HTML باستخدام الفاصلة العليا تماماً مثل بقية تراكيب ICU. وللتهريب يمكنك كتابة ما يلي:
+
+```tsx live
+new IntlMessageFormat("I '<'3 cats").format()
+```
+
+```tsx live
+new IntlMessageFormat("raw '<b>HTML</b>'").format()
+```
+
+```tsx live
+new IntlMessageFormat("raw '<b>HTML</b>' with '<a>'{placeholder}'</a>'").format(
+  {placeholder: 'some word'}
+)
+```
+
+5. لا يزال تضمين وسوم HTML صالحة منطقة رمادية في الوقت الحالي نظراً لأننا لا ندعم مواصفات HTML/XHTML/XML الكاملة.
+
+### دالة `getAst`
+
+تُرجع شجرة AST الأساسية للرسالة المُصرَّفة.
+
+### هياكل التاريخ/الوقت/الأرقام
+
+ندعم هياكل أرقام ICU ومجموعة فرعية من هياكل التاريخ/الوقت لمزيد من تخصيص التنسيقات.
+
+#### هيكل الأرقام
+
+مثال:
+
+```tsx live
+new IntlMessageFormat(
+  'The price is: {price, number, ::currency/EUR}',
+  'en-GB'
+).format({price: 100})
+```
+
+يمكن العثور على المجموعة الكاملة من الخيارات والصيغة [هنا](https://unicode-org.github.io/icu/userguide/format_parse/numbers/skeletons.html)
+
+#### هيكل التاريخ/الوقت
+
+توفر ICU [مجموعة واسعة من الأنماط](https://www.unicode.org/reports/tr35/tr35-dates.html#Date_Field_Symbol_Table) لتخصيص تنسيق التاريخ والوقت. ومع ذلك، ليست جميعها متاحة عبر واجهة برمجة Intl في ECMA402. لذلك، لا يدعم محلّلنا سوى الأنماط التالية
+
+| الرمز | المعنى                     | ملاحظات            |
+| ----- | -------------------------- | ------------------ |
+| G     | محدّد الحقبة                |                    |
+| y     | السنة                      |                    |
+| M     | الشهر في السنة             |                    |
+| L     | الشهر المستقل في السنة     |                    |
+| d     | اليوم في الشهر             |                    |
+| E     | يوم الأسبوع                |                    |
+| e     | يوم الأسبوع المحلي         | `e..eee` غير مدعوم |
+| c     | يوم الأسبوع المحلي المستقل | `c..ccc` غير مدعوم |
+| a     | علامة صباحاً/مساءً (AM/PM)   |                    |
+| h     | الساعة [1-12]              |                    |
+| H     | الساعة [0-23]              |                    |
+| K     | الساعة [0-11]              |                    |
+| k     | الساعة [1-24]              |                    |
+| m     | الدقيقة                    |                    |
+| s     | الثانية                    |                    |
+| z     | المنطقة الزمنية            |                    |
+
+مثال:
+
+```tsx live
+new IntlMessageFormat('Today is: {now, date, ::yyyyMMdd}', 'en-GB').format({
+  now: new Date(),
+})
+```
+
+## الاستخدام المتقدم
+
+### تمرير شجرة AST
+
+يمكنك تمرير شجرة AST محلّلة مسبقاً إلى IntlMessageFormat على النحو التالي:
+
+```tsx
+new IntlMessageFormat('hello').format() // prints out hello
+
+// is equivalent to
+
+new IntlMessageFormat(parse('hello')).format() // prints out hello
+```
+
+يساعد هذا على تحسين الأداء في حالات مثل SSR أو المنصات التي تدعم التحميل المسبق/التصريف المسبق نظراً لإمكانية تخزين `AST` مؤقتاً.
+
+إذا كانت جميع الرسائل بصيغة AST، فأنشئ اسماً مستعاراً لـ `@formatjs/icu-messageformat-parser` يشير إلى `@formatjs/icu-messageformat-parser/no-parser.js` لاستبعاد المحلّل. راجع [إعدادات أداة التجميع](/docs/guides/advanced-usage#استخدام-react-intl-بدون-المحلّل).
+
+### المنسّقات
+
+بالنسبة للرسائل المعقدة، قد تكون تهيئة بواني `Intl.*` مكلفة. لذلك نتيح للمستخدم تمرير `formatters` لتزويد نسخ مخزّنة مؤقتاً (memoized) من كائنات `Intl` هذه. وعند دمج هذا الخيار مع [تمرير شجرة AST](#تمرير-شجرة-ast) و`fast-memoize`، يمكن تسريع الأداء بمقدار 30 ضعفاً وفقاً لاختبار الأداء أدناه.
+
+على سبيل المثال:
+
+```ts
+const formatters = {
+  getNumberFormat: memoize(
+    (locale, opts) => new Intl.NumberFormat(locale, opts)
+  ),
+  getDateTimeFormat: memoize(
+    (locale, opts) => new Intl.DateTimeFormat(locale, opts)
+  ),
+  getPluralRules: memoize((locale, opts) => new Intl.PluralRules(locale, opts)),
+}
+new IntlMessageFormat('hello {number, number}', 'en', undefined, {
+  formatters,
+}).format({number: 3}) // prints out `hello, 3`
+```
+
+## اختبار الأداء
+
+```
+format_cached_complex_msg x 153,868 ops/sec ±1.13% (85 runs sampled)
+format_cached_string_msg x 21,661,621 ops/sec ±4.06% (84 runs sampled)
+new_complex_msg_preparsed x 719,056 ops/sec ±2.83% (78 runs sampled)
+new_complex_msg x 12,844 ops/sec ±1.97% (85 runs sampled)
+new_string_msg x 409,770 ops/sec ±2.57% (79 runs sampled)
+complex msg format x 12,065 ops/sec ±1.66% (81 runs sampled)
+complex msg w/ formatters format x 11,649 ops/sec ±2.05% (78 runs sampled)
+complex preparsed msg w/ formatters format x 597,153 ops/sec ±1.46% (90 runs sampled)
+complex preparsed msg w/ new formatters format x 684,263 ops/sec ±1.37% (89 runs sampled)
+```
+
+## عقود المعاملات ذات الأنواع المحدّدة
+
+تتطلب واجهات البرمجة ذات الأنواع المحدّدة وجود TypeScript 5.4 أو أحدث.
+
+مرّر عقد معاملات كمعامل معمّم (generic) للفئة للتحقق من `format`
+و`formatToParts`. ويُبقي حذف المعامل المعمّم على واجهة البرمجة المتساهلة الحالية: إذ لا يستنتج TypeScript
+المعاملات المطلوبة أو أنواعها من نص الرسالة الحرفي. وقد تظل القيم المفقودة
+تسبب خطأ تنسيق في وقت التشغيل.
+
+```ts
+import IntlMessageFormat from 'intl-messageformat'
+
+const message = new IntlMessageFormat<{count: number | bigint}>(
+  '{count, plural, one {# item} other {# items}}',
+  'en'
+)
+message.format({count: 2}) // OK
+message.format({count: 'two'}) // TypeScript error
+message.formatToParts() // TypeScript error: missing count
+```
+
+يعمل العقد مع كل من السلاسل النصية للرسائل وأشجار AST المحلّلة. وتقوم قاعدة
+[`formatjs/enforce-message-types`](/docs/tooling/linter#enforce-message-types)
+الاختيارية بتوليد المعامل المعمّم وتحديثه للسلاسل الساكنة باستخدام محلّل
+ICU. ولا يتحقق TypeScript نفسه من تطابق العقد المكتوب يدوياً
+مع الرسالة.
+
+يصف `MessageValue` معاملاً غير منسّق. ويصف `MessageTag` دالة
+رد نداء للنص المنسّق. وللكائنات الغنية، زوّد نوع المخرجات إلى `format<T>` أو
+`formatToParts<T>`:
+
+```ts
+import IntlMessageFormat, {type MessageTag} from 'intl-messageformat'
+
+const rich = new IntlMessageFormat<{b: MessageTag}>('<b>Hello</b>', 'en')
+const result = rich.format<{children: unknown[]}>({
+  b: chunks => ({children: chunks}),
+})
+```
+
+تدعم هذه العقود أيضاً الواصفات ذات الأنواع المحدّدة في `@formatjs/intl` وReact Intl.
+وتزود تكاملات الأطر أنواع القيم الغنية الخاصة بها؛ ولا يحمل العقد المشترك
+أي اعتمادية على React أو واصفات الرسائل.
+
+وعلى عكس دوال الأطر، تأخذ هذه الفئة `Values` على
+`IntlMessageFormat<Values>` والمخرجات الغنية على `format<RichOutput>` أو
+`formatToParts<RichOutput>`. راجع دليلَي
+[Intl الأساسي](/docs/intl#معاملات-الرسائل-محدّدة-الأنواع)
+و[React Intl](/docs/react-intl/api#وسائط-الرسائل-محددة-الأنواع) للاطلاع على
+`formatMessage<Values, RichOutput>` و`$t<Values, RichOutput>`.
+
+يمكن أن تكون خصائص العقد اختيارية، مثل `{count?: number}` أو
+`{b?: MessageTag}`. ويتم التحقق من أنواعها عند تزويدها. وإذا كانت جميع الخصائص
+اختيارية، فيمكن حذف معامل القيم؛ مع استمرار انطباق متطلبات ICU في وقت التشغيل.

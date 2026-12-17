@@ -1,0 +1,324 @@
+[![npm version](https://badgen.net/npm/v/@formatjs/ts-transformer)](https://badgen.net/npm/v/@formatjs/ts-transformer)
+
+تعالج رسائل السلاسل النصية المعدّة للترجمة في الوحدات التي تستخدم react-intl، وتحديدًا:
+
+- تحليل الرسائل والتحقق من توافقها مع ICU وخلوّها من أي مشكلات في الصيغة.
+- إزالة `description` من واصف الرسالة لتوفير البايتات، لأنها لا تُستخدم في وقت التشغيل.
+- خيار لإزالة `defaultMessage` من واصف الرسالة لتوفير البايتات، لأنها لا تُستخدم في وقت التشغيل.
+- حقن معرّف الرسالة تلقائيًا وفق نمط محدّد.
+
+## التثبيت
+
+<Tabs
+groupId="npm"
+defaultValue="npm"
+values={[
+{label: 'npm', value: 'npm'},
+{label: 'yarn', value: 'yarn'},
+{label: 'pnpm', value: 'pnpm'},
+]}>
+<TabItem value="npm">
+
+```sh
+npm i @formatjs/ts-transformer
+```
+
+</TabItem>
+<TabItem value="yarn">
+
+```sh
+yarn add @formatjs/ts-transformer
+```
+
+</TabItem>
+<TabItem value="pnpm">
+
+```sh
+pnpm add @formatjs/ts-transformer
+```
+
+</TabItem>
+</Tabs>
+
+## الاستخدام
+
+ستُعالَج واصفات الرسائل الافتراضية الخاصة باللغة الافتراضية للتطبيق من: `defineMessages()` و`defineMessage()` و`intl.formatMessage` و`<FormattedMessage>`؛ وجميعها تصديرات مسمّاة من حزمة React Intl.
+
+### عبر `ts-loader`
+
+```tsx
+module.exports = {
+  ...otherConfigs,
+  module: {
+    rules: [
+      {
+        test: /\.tsx?$/,
+        use: [
+          {
+            loader: 'ts-loader',
+            options: {
+              getCustomTransformers() {
+                return {
+                  before: [
+                    transform({
+                      overrideIdFn: '[sha512:contenthash:base64:6]',
+                    }),
+                  ],
+                }
+              },
+            },
+          },
+        ],
+      },
+    ],
+  },
+}
+```
+
+### عبر `ts-jest` في `jest.config.js`
+
+<Admonition type="caution">يتطلب هذا `ts-jest@26.4.0` أو أحدث</Admonition>
+
+```js
+// jest.config.js
+module.exports = {
+  // [...]
+  transform: {
+    '^.+\\.(ts|tsx)?$': [
+      'ts-jest',
+      {
+        astTransformers: {
+          before: [
+            {
+              path: '@formatjs/ts-transformer/ts-jest-integration.js',
+              options: {
+                // options
+                overrideIdFn: '[sha512:contenthash:base64:6]',
+                ast: true,
+              },
+            },
+          ],
+        },
+      },
+    ],
+  },
+}
+```
+
+### عبر `ts-patch`
+
+```json
+{
+  "compilerOptions": {
+    "plugins": [
+      {
+        "transform": "@formatjs/ts-transformer",
+        "import": "transform",
+        "type": "config",
+        "overrideIdFn": "[sha512:contenthash:base64:6]",
+        "ast": true
+      }
+    ]
+  }
+}
+```
+
+### عبر `rollup-plugin-typescript2`
+
+```ts
+// rollup.config.js
+
+export default {
+  input: './main.ts',
+
+  plugins: [
+    typescript({
+      transformers: () => ({
+        before: [
+          transform({
+            overrideIdFn: '[sha512:contenthash:base64:6]',
+            ast: true,
+          }),
+        ],
+      }),
+    }),
+  ],
+}
+```
+
+## الخيارات
+
+### **`overrideIdFn`**
+
+دالة بالتوقيع `(id: string, defaultMessage: string, description: string|object) => string` تتيح لك تجاوز المعرّف في كلٍّ من شيفرة JavaScript المستخرَجة والرسائل.
+
+بدلًا من ذلك، يمكن أن تكون `overrideIdFn` سلسلة قالب نصية، ولا تُستخدم إلا إذا كان معرّف الرسالة فارغًا.
+
+### **`removeDefaultMessage`**
+
+إزالة الحقل `defaultMessage` من شيفرة js المولَّدة بعد الاستخراج.
+
+### **`extractSourceLocation`**
+
+ما إذا كان يجب استخراج البيانات الوصفية المتعلقة بموقع الرسالة في الملف المصدر. إذا كانت القيمة `true`، فستوجد الحقول `file` و`start` و`end` لكل واصف رسالة مستخرَج. القيمة الافتراضية هي `false`.
+
+### **`additionalComponentNames`**
+
+أسماء مكوّنات إضافية لاستخراج الرسائل منها، مثل: `['FormattedFooBarMessage']`.
+
+يفيد هذا الخيار في إنشاء مكوّنات تغليف تتضمن وظائف react-intl مدمجةً فيها. على سبيل المثال، إذا كان لديك مكوّن زر مخصّص يستخدم `formatMessage` داخليًا:
+
+```tsx
+// Your wrapper component - must accept same props as FormattedMessage
+function CustomButton({id, defaultMessage, description, values, onClick}) {
+  const intl = useIntl()
+  return (
+    <button onClick={onClick}>
+      {intl.formatMessage({id, defaultMessage, description}, values)}
+    </button>
+  )
+}
+
+// Usage - this will be extracted when CustomButton is in additionalComponentNames
+;<CustomButton
+  defaultMessage="Click me"
+  description="Button text"
+  onClick={handleClick}
+/>
+```
+
+**الإعداد باستخدام ts-loader:**
+
+```tsx
+module.exports = {
+  module: {
+    rules: [
+      {
+        test: /\.tsx?$/,
+        use: [
+          {
+            loader: 'ts-loader',
+            options: {
+              getCustomTransformers() {
+                return {
+                  before: [
+                    transform({
+                      overrideIdFn: '[sha512:contenthash:base64:6]',
+                      additionalComponentNames: ['CustomButton'],
+                    }),
+                  ],
+                }
+              },
+            },
+          },
+        ],
+      },
+    ],
+  },
+}
+```
+
+**ملاحظة**: نتحقق افتراضيًا من أن `FormattedMessage` مستورَد من `moduleSourceName` للتأكد من عمل الأسماء البديلة للمتغيرات. أما هذا الخيار فلا يفعل ذلك، لذا فهو أقل أمانًا؛ إذ سيُعالَج أي مكوّن يحمل الاسم المحدّد بغضّ النظر عن مصدر استيراده.
+
+للاطلاع على دليل كامل حول إنشاء مكوّنات التغليف مع التوليد التلقائي للمعرّفات، راجع [دليل مكوّنات التغليف](/docs/guides/wrapper-components).
+
+### **`additionalFunctionNames`**
+
+أسماء دوال إضافية لاستخراج الرسائل منها، مثل: `['$formatMessage']`.
+
+يفيد هذا الخيار عندما تريد إنشاء دوال تغليف مخصّصة حول `formatMessage`، أو استخدام أسماء بديلة أقصر. على سبيل المثال:
+
+```tsx
+// Custom translation hook - wrapper must match formatMessage signature
+function useTranslation() {
+  const intl = useIntl()
+  const t = (descriptor, values) => intl.formatMessage(descriptor, values)
+  return {t}
+}
+
+// Usage - this will be extracted when 't' is in additionalFunctionNames
+function MyComponent() {
+  const {t} = useTranslation()
+  return (
+    <div>{t({defaultMessage: 'Hello world', description: 'Greeting'})}</div>
+  )
+}
+```
+
+**الإعداد باستخدام ts-loader:**
+
+```tsx
+module.exports = {
+  module: {
+    rules: [
+      {
+        test: /\.tsx?$/,
+        use: [
+          {
+            loader: 'ts-loader',
+            options: {
+              getCustomTransformers() {
+                return {
+                  before: [
+                    transform({
+                      overrideIdFn: '[sha512:contenthash:base64:6]',
+                      additionalFunctionNames: ['t', '$formatMessage'],
+                    }),
+                  ],
+                }
+              },
+            },
+          },
+        ],
+      },
+    ],
+  },
+}
+```
+
+للاطلاع على دليل كامل حول إنشاء دوال التغليف مع التوليد التلقائي للمعرّفات، راجع [دليل مكوّنات التغليف](/docs/guides/wrapper-components).
+
+### **`pragma`**
+
+تحليل موجّه (pragma) مخصّص إضافي محدّد. يتيح لك هذا وسم ملفات معيّنة ببيانات وصفية مثل `project`. على سبيل المثال، مع هذا الملف:
+
+```tsx
+// @intl-meta project:my-custom-project
+<FormattedMessage defaultMessage="foo" id="bar" />
+```
+
+ومع الخيار `{pragma: "@intl-meta"}`، سنحلّل `// @intl-meta project:my-custom-project` إلى `{project: 'my-custom-project'}` في الملف الناتج.
+
+### **`ast`**
+
+التحليل المسبق لـ `defaultMessage` إلى شجرة AST لأداء أسرع في وقت التشغيل. لا يكون لهذا العلم أي أثر عندما تكون قيمة `removeDefaultMessage` هي `true`.
+
+### **`onMsgExtracted(filePath: string, msgs: MessageDescriptor[])`**
+
+دالة رد نداء تُستدعى كلما صودفت رسالة.
+
+### **`onMetaExtracted(filePath: string, meta: Record<string, string>)`**
+
+دالة رد نداء تُستدعى كلما صودفت بيانات وصفية من نوع `pragma`.
+
+### **`preserveWhitespace`**
+
+ما إذا كان يجب الحفاظ على المسافات البيضاء والأسطر الجديدة.
+
+### **`flatten`**
+
+ما إذا كان يجب رفع المحدِّدات (selectors) وتسطيح الجمل قدر الإمكان. على سبيل المثال:
+
+```
+I have {count, plural, one{a dog} other{many dogs}}
+```
+
+تصبح
+
+```
+{count, plural, one{I have a dog} other{I have many dogs}}
+```
+
+الهدف هو توفير أكبر عدد ممكن من الجمل الكاملة، لأن الجمل المجزّأة لا تناسب المترجمين. ويُطبَّق هذا التحويل قبل توليد المعرّف عند استخدام `overrideIdFn`، مما يضمن أن يستند المعرّف إلى صيغة الرسالة المسطّحة.
+
+اطّلع على [`compile.ts`](https://github.com/formatjs/formatjs/blob/main/packages/ts-transformer/examples/compile.ts) للحصول على مثال على التكامل.

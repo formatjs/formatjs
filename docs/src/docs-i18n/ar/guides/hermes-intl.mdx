@@ -1,0 +1,148 @@
+توفر FormatJS اثنتي عشرة واجهة `Intl` برمجية مدعومة بـ Rust، إضافةً إلى `Temporal`، لمحرّك Hermes.
+مكتبات Rust وبيانات اللغات المحلية مبنية مسبقًا؛ فلا يحتاج المستخدمون إلى سلسلة أدوات
+Rust.
+
+## React Native (موصى به)
+
+لتطبيقات React Native 0.76 وما بعده التي تستخدم البنية الجديدة New Architecture وHermes، ثبّت
+حزم التغليف ذات الربط التلقائي (autolinked):
+
+```sh
+npm install @formatjs/react-native-hermes-intl @formatjs/react-native-hermes-temporal
+cd ios && pod install
+```
+
+احذف `@formatjs/react-native-hermes-temporal` إذا كنت تحتاج إلى `Intl` فقط. استورد
+Intl أولًا، ثم Temporal، في أعلى نقطة الدخول (`index.js` /
+`index.ts`) قبل شيفرة التطبيق أو `react-intl`:
+
+```ts
+import '@formatjs/react-native-hermes-intl'
+import '@formatjs/react-native-hermes-temporal'
+```
+
+يتولى Gradle وCocoaPods تلقائيًا تنزيل أرشيف SDK المبني مسبقًا والمطابق للمنصة
+النشطة، والتحقق منه باستخدام SHA-256، وتخزينه مؤقتًا. اضبط `FORMATJS_HERMES_SDK`
+لتوجيه أيٍّ من حزمتي التغليف إلى نسخة SDK محلية أو مبنية بلغات محلية مخصّصة بدلًا من ذلك.
+
+بعد ذلك، استخدم `IntlProvider` و`react-intl` كالمعتاد. وإذا لم تتمكن من إضافة شيفرة
+أصلية أو إعادة بناء تطبيقك، فاستخدم
+[البديل الاحتياطي المعتمد على مكتبات TypeScript التكميلية](/docs/guides/react-native-hermes).
+
+## الواجهات البرمجية المضمَّنة
+
+`getCanonicalLocales` و`supportedValuesOf` و`Locale` و`PluralRules`
+و`ListFormat` و`DisplayNames` و`Segmenter` و`Collator` و`NumberFormat`
+و`RelativeTimeFormat` و`DateTimeFormat` و`DurationFormat`.
+
+```js
+new Intl.NumberFormat('en', {style: 'currency', currency: 'USD'}).format(12.5)
+// '$12.50'
+new Intl.ListFormat('fr').format(['A', 'B'])
+// 'A et B'
+new Intl.PluralRules('en').select(1)
+// 'one'
+Array.from(new Intl.Segmenter('en').segment('A🙂B'), part => part.segment)
+// ['A', '🙂', 'B']
+```
+
+## Temporal
+
+توفر SDK أيضًا [Temporal](/docs/polyfills/temporal) مدعومة بـ Rust
+(`globalThis.Temporal` و`Date.prototype.toTemporalInstant`) باستخدام بيانات التقاويم
+والمناطق الزمنية المدمجة في SDK، ومن دون WebAssembly.
+
+في React Native، تقرأ `@formatjs/react-native-hermes-temporal` المنطقة الزمنية الحالية
+للجهاز وفق IANA تلقائيًا (`CFTimeZoneCopySystem` على iOS/macOS،
+و`persist.sys.timezone` على Android).
+
+للتكامل المباشر عبر CMake، اربط مهايئ Temporal إلى جانب Intl،
+وثبّت كليهما على خيط JavaScript قبل سكربتات التطبيق:
+
+```cmake
+formatjs_intl(appmodules)
+formatjs_temporal(appmodules)
+```
+
+```cpp
+#include <formatjs/hermes/intl.h>
+#include <formatjs/hermes/temporal.h>
+
+formatjs::installIntl(runtime);
+formatjs::installTemporal(runtime, {
+    [] { return "America/New_York"; }, // replace with platform IANA timezone
+    {}, // optional decimal epoch nanoseconds callback
+});
+```
+
+## التكامل المباشر عبر CMake
+
+لتضمينات Hermes خارج React Native أو للربط الأصلي اليدوي، نزّل
+أرشيفًا مبنيًا مسبقًا من
+[إصدارات SDK](https://github.com/formatjs/formatjs/releases?q=formatjs-hermes-intl)
+(`formatjs-hermes-intl_v<version>`):
+
+| الأرشيف                                           | المنصات المستهدفة                                     | اللغات المحلية                |
+| ------------------------------------------------- | ----------------------------------------------------- | ----------------------------- |
+| `formatjs-hermes-intl-desktop.tar.gz`             | Linux x86_64 GNU، وmacOS arm64/x86_64                 | واجهة Chromium (351، افتراضي) |
+| `formatjs-hermes-intl-android.tar.gz`             | Android arm64-v8a، وarmeabi-v7a، وx86، وx86_64        | واجهة Chromium (351، افتراضي) |
+| `formatjs-hermes-intl-apple.tar.gz`               | iOS arm64، والمحاكي arm64/x86_64، وmacOS arm64/x86_64 | واجهة Chromium (351، افتراضي) |
+| `formatjs-hermes-intl-desktop-all-locales.tar.gz` | Linux x86_64 GNU، وmacOS arm64/x86_64                 | جميع لغات CLDR (657)          |
+| `formatjs-hermes-intl-android-all-locales.tar.gz` | Android arm64-v8a، وarmeabi-v7a، وx86، وx86_64        | جميع لغات CLDR (657)          |
+| `formatjs-hermes-intl-apple-all-locales.tar.gz`   | iOS arm64، والمحاكي arm64/x86_64، وmacOS arm64/x86_64 | جميع لغات CLDR (657)          |
+
+لا تتضمن الإصدارات حزم SDK لنظام Windows. استخرج الأرشيف، وصدّر
+`FORMATJS_HERMES_SDK` بمساره المطلق، واربطه بهدف CMake موجود
+يستخدم بالفعل ترويسات JSI الخاصة ببيئة التشغيل لديك (CMake 3.17 أو أحدث، وC++17 مع
+الاستثناءات، وiOS 15.1 أو أحدث):
+
+```cmake
+include("$ENV{FORMATJS_HERMES_SDK}/cmake/FormatJSIntl.cmake")
+formatjs_intl(appmodules)
+```
+
+استدعِ `formatjs::installIntl(runtime)` على خيط JavaScript قبل تحميل
+شيفرة التطبيق (الاستدعاءات المتكررة على بيئة التشغيل نفسها لا تُحدث أي أثر):
+
+```cpp
+#include <formatjs/hermes/intl.h>
+
+formatjs::installIntl(runtime);
+```
+
+لبدء التشغيل بالشيفرة البايتية (bytecode) فقط، صرّف `js/extensions.js` باستخدام نسخة
+`hermesc` المطابقة تمامًا لبيئة التشغيل لديك، وقيّمه إلى كائن إعداد، ثم مرّره إلى
+`formatjs::installIntl(runtime, extensions)`.
+
+## بيانات اللغات المحلية المخصّصة
+
+تُصرِّف حزم SDK الافتراضية مجموعة لغات واجهة Chromium لسطح المكتب (351 لغة محلية، بما فيها
+المتغيّرات الإقليمية ومتغيّرات نظام الكتابة) وجداول ثابتة للمناطق الزمنية والتقاويم وفق IANA مباشرةً داخل
+Rust، باستخدام مقارنة الفروق مع اللغة المحلية الأم دون فقدان للبيانات، وإزالة تكرار الخرائط الفرعية المشتركة،
+وضغط deflate (نحو 8.55 ميغابايت من حزم اللغات المحلية المصرَّفة لكل ABI، تُفكّ ضغطها عند
+الطلب لكل لغة محلية؛ ونحو 30 ميغابايت إجمالي الملف الثنائي المربوط لكل ABI على Android / نحو 31 ميغابايت
+بعد التثبيت / نحو 15 ميغابايت حجم التنزيل المضغوط بعد تضمين جداول المناطق الزمنية وفق IANA، وبيانات التقاويم،
+وجداول collation/segmenter/ICU4X، والشيفرة الأصلية)، ومن دون أي تحليل لملفات
+JSON أو استيراد للغات المحلية في وقت التشغيل. ويظل تجاوز المناطق الزمنية في وقت التشغيل متاحًا عبر
+`Intl.DateTimeFormat.__addTZData`.
+
+إذا كنت بحاجة إلى جميع لغات CLDR المحلية البالغ عددها 657 دون البناء من المصدر، فاستخدم الأرشيفات
+المبنية مسبقًا `*-all-locales.tar.gz` (نحو 19.95 ميغابايت من حزم اللغات المحلية المصرَّفة لكل ABI، ونحو 41 ميغابايت
+إجمالي الملف الثنائي المربوط لكل ABI). وفي React Native، اضبط
+`FORMATJS_HERMES_SDK_LOCALES=all` قبل تشغيل `pod install` أو Gradle لكي
+تنزّل حزم التغليف النسخة `all-locales` وتخزّنها مؤقتًا.
+
+لشحن مجموعة فرعية مخصّصة من اللغات المحلية (مثل `en,fr`)، ابنِ SDK من المصدر
+باستخدام `--//crates/intl_data:locales=en,fr` ووجّه `FORMATJS_HERMES_SDK` إلى
+المخرجات المستخرَجة. راجع
+[دليل SDK](https://github.com/formatjs/formatjs/tree/main/native/hermes/package#build-from-source)
+للاطلاع على أوامر البناء لسطح المكتب وAndroid وApple.
+
+## أمثلة
+
+- [مثال React Native لنظامي Android وiOS](https://github.com/formatjs/hermes-intl):
+  جميع الواجهات البرمجية في شاشة واحدة، مع تأكيدات على النص المعروض، ومقارنة لقطات الشاشة.
+- [مستهلك Bazel مستقل](https://github.com/formatjs/formatjs/tree/main/examples/hermes-intl):
+  إعداد من المصدر وآخر مصرَّف مسبقًا على Hermes حقيقي دون تصريف Rust.
+- [تكامل Hermes contrib](https://github.com/formatjs/formatjs/tree/main/native/hermes/package/contrib):
+  التسجيل في نظام الامتدادات الخاص بـ Hermes بحيث يجري التثبيت قبل السكربتات.

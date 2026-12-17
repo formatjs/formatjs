@@ -1,0 +1,225 @@
+مكتبة تكميلية لـ Intl.ListFormat مختبَرة باستخدام [مجموعة اختبارات التوافق الرسمية لـ ECMAScript](https://github.com/tc39/test262)
+
+[![npm Version](https://img.shields.io/npm/v/@formatjs/intl-listformat.svg?style=flat-square)](https://www.npmjs.org/package/@formatjs/intl-listformat)
+![size](https://badgen.net/bundlephobia/minzip/@formatjs/intl-listformat)
+
+## التوافق مع مواصفات ECMA-402
+
+تطبّق هذه الحزمة `Intl.ListFormat`. راجع [تقرير التوافق](https://github.com/formatjs/formatjs/blob/main/knowledge-base/014-test262-conformance.md) للاطلاع على التغطية المختبَرة والقيود المعروفة.
+
+يتبع التحليل الداخلي لأنماط اللغات المحلية [ECMA-402 §9.2.15](https://tc39.es/ecma402/#sec-partitionpattern)
+باستخدام عمليات سلاسل نصية مُلتقَطة مسبقًا. ولا يزال التوافق الكامل للمنسّق
+متابَعًا في التقرير المذكور أعلاه.
+
+### ✅ الميزات المطبَّقة
+
+#### الدوال الأساسية
+
+- **`format(list)`** - تنسيق قائمة من السلاسل النصية في صورة سلسلة نصية مترجَمة وفق اللغة المحلية
+- **`formatToParts(list)`** - تنسيق قائمة وإعادة مصفوفة من الأجزاء
+- **`resolvedOptions()`** - تُعيد خيارات التنسيق المحسومة
+- **`supportedLocalesOf(locales)`** - تُعيد اللغات المحلية المدعومة
+
+#### أنواع القوائم
+
+- **`'conjunction'`** (افتراضي) - قوائم بأداة "و" (مثل "A, B, and C")
+- **`'disjunction'`** - قوائم بأداة "أو" (مثل "A, B, or C")
+- **`'unit'`** - قوائم الوحدات (مثل "5 pounds, 12 ounces")
+
+#### أنماط القوائم
+
+- **`'long'`** (افتراضي) - الصيغة الكاملة (مثل "A, B, and C")
+- **`'short'`** - الصيغة المختصرة (مثل "A, B, & C")
+- **`'narrow'`** - الصيغة الأكثر إيجازًا (مثل "A, B, C")
+
+### مثال على الاستخدام
+
+#### الاستيراد العام
+
+```js
+import '@formatjs/intl-listformat/polyfill.js'
+
+// Conjunction (and)
+const conjunctionFormatter = new Intl.ListFormat('en', {
+  style: 'long',
+  type: 'conjunction',
+})
+conjunctionFormatter.format(['Apple', 'Banana', 'Orange'])
+// "Apple, Banana, and Orange"
+
+// Disjunction (or)
+const disjunctionFormatter = new Intl.ListFormat('en', {
+  type: 'disjunction',
+})
+disjunctionFormatter.format(['Red', 'Green', 'Blue'])
+// "Red, Green, or Blue"
+
+// Unit lists
+const unitFormatter = new Intl.ListFormat('en', {
+  style: 'short',
+  type: 'unit',
+})
+unitFormatter.format(['5 lb', '12 oz'])
+// "5 lb, 12 oz"
+
+// formatToParts
+const parts = conjunctionFormatter.formatToParts(['A', 'B', 'C'])
+// [
+//   {type: "element", value: "A"},
+//   {type: "literal", value: ", "},
+//   {type: "element", value: "B"},
+//   {type: "literal", value: ", and "},
+//   {type: "element", value: "C"}
+// ]
+```
+
+<Admonition type="info">
+    لا يتضمن الاستيراد العام تصريحات أنواع TypeScript.
+    لمشاريع TypeScript، نوصي باستخدام استيرادات وحدات ES بدلًا من ذلك.
+
+    إذا اخترت استخدام الاستيراد العام، فلتجنّب أخطاء الأنواع، عليك تضمين ملفات تصريح الأنواع المقابلة (.d.ts) يدويًا في مشروعك.
+
+</Admonition>
+
+#### وحدات ES
+
+```js
+import {ListFormat} from '@formatjs/intl-listformat'
+
+// Conjunction (and)
+const conjunctionFormatter = new ListFormat('en', {
+  style: 'long',
+  type: 'conjunction',
+})
+conjunctionFormatter.format(['Apple', 'Banana', 'Orange'])
+// "Apple, Banana, and Orange"
+```
+
+## التثبيت
+
+<Tabs
+groupId="npm"
+defaultValue="npm"
+values={[
+{label: 'npm', value: 'npm'},
+{label: 'yarn', value: 'yarn'},
+{label: 'pnpm', value: 'pnpm'},
+]}>
+<TabItem value="npm">
+
+```sh
+npm i @formatjs/intl-listformat
+```
+
+</TabItem>
+<TabItem value="yarn">
+
+```sh
+yarn add @formatjs/intl-listformat
+```
+
+</TabItem>
+<TabItem value="pnpm">
+
+```sh
+pnpm add @formatjs/intl-listformat
+```
+
+</TabItem>
+</Tabs>
+
+## المتطلبات
+
+- [`Intl.getCanonicalLocales`](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Intl/getCanonicalLocales) أو [مكتبتها التكميلية](intl-getcanonicallocales)
+- [`Intl.Locale`](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Intl/Locale) أو [مكتبتها التكميلية](intl-locale).
+
+## الاستخدام
+
+### عبر polyfill-fastly.io
+
+يمكنك استخدام [أداة إنشاء الروابط في polyfill-fastly.io](https://polyfill-fastly.io/) لإنشاء وسم script للمكتبة التكميلية الخاصة بـ `Intl.ListFormat`. لا يتضمن الرابط المُنشأ افتراضيًا أي بيانات للغات المحلية. ولإضافة بيانات اللغات المحلية، ألحِق `Intl.ListFormat.~locale.<locale>` بقائمة الميزات لديك. على سبيل المثال:
+
+```html
+<!-- Polyfill Intl.ListFormat, its dependencies & `en` locale data -->
+<script src="https://polyfill-fastly.io/v3/polyfill.min.js?features=Intl.ListFormat,Intl.ListFormat.~locale.en"></script>
+```
+
+### الاستخدام البسيط
+
+```tsx
+import '@formatjs/intl-listformat/polyfill.js'
+import '@formatjs/intl-listformat/locale-data/en.js' // locale-data for en
+```
+
+### الاستيراد الديناميكي مع اكتشاف الإمكانات
+
+تلجأ `shouldPolyfill()` إلى البديل الاحتياطي عندما يكون استعلام اللغة المحلية في البيئة المضيفة مفقودًا أو يُلقي استثناءً.
+
+```tsx
+async function polyfill(locale: string) {
+  const unsupportedLocale = shouldPolyfill(locale)
+  // This locale is supported
+  if (!unsupportedLocale) {
+    return
+  }
+  // Load the polyfill 1st BEFORE loading data
+  await import('@formatjs/intl-listformat/polyfill-force.js')
+  await import(`@formatjs/intl-listformat/locale-data/${unsupportedLocale}.js`)
+}
+```
+
+## الاختبارات
+
+يشغّل الهدف `:test262` في Bazel مجموعة الاختبارات الأصلية مقابل خط أساس مُراجَع للإخفاقات. ونجاح فحص خط الأساس لا يعني أن جميع الاختبارات قد نجحت. راجع [تقرير التوافق](https://github.com/formatjs/formatjs/blob/main/knowledge-base/014-test262-conformance.md)؛ وشغّل `bazel test //packages/intl-listformat:test262-strict` لاشتراط عدم وجود أي إخفاقات.
+
+## المدخلات القابلة للتكرار (Iterable)
+
+تقبل `format` و`formatToParts` كائنات قابلة للتكرار تحتوي على سلاسل نصية، بما في ذلك
+نقاط الترميز المنفردة لسلسلة نصية. وتُنتج `undefined` قائمة فارغة. أما الكائنات غير القابلة للتكرار
+والعناصر التي ليست سلاسل نصية فتُلقي `TypeError`؛ كما يؤدي العنصر غير الصالح إلى إغلاق المكرِّر.
+
+يحافظ تحميل بيانات اللغة المحلية `und` على بيانات الإنجليزية الموجودة. وتبقى الأنماط الجذرية
+منفصلة عن الأنماط الخاصة بكل لغة، بغضّ النظر عن ترتيب التسجيل.
+
+يؤدي تحميل لغة محلية أيضًا إلى تسجيل متغيّرات المحتوى الافتراضي الخاصة بها في CLDR. فعلى سبيل المثال،
+تدعم بيانات الإنجليزية `en-US`. وتبقى البيانات الإقليمية المحمَّلة صراحةً متمايزة
+عن بيانات لغتها، بغضّ النظر عن ترتيب التحميل.
+وتؤدي إعادة تحميل حزمة بيانات إلى تحديث أسمائها البديلة ولغاتها الأم المستنتَجة للمنسّقات الجديدة.
+
+## Rust على Hermes
+
+تتضمن [Hermes Intl SDK](/docs/guides/hermes-intl) تطبيقًا لـ ListFormat بلغة Rust
+ومُثبِّتات للشيفرة المصدرية والشيفرة البايتية. وتُصرَّف بيانات اللغات المحلية داخل الأرشيف؛ استخدم
+علم اللغات المحلية في وقت البناء لاختيار مجموعة مخصّصة. ويمكن للمستهلكين الأفراد ربط
+`:listformat` واستدعاء `formatjs::installListFormat(runtime)` بعد التوحيد القياسي (canonicalization).
+
+## الأداء المقيس
+
+### TypeScript وJavaScript الأصلية
+
+قيس بتاريخ 2026-10-31 على Apple M4 Max، وmacOS arm64، وNode 24.14.0 / ICU 78.2؛ المصدر `56d15e997`. القيمة الوسيطة لسبع جولات بعد الإحماء.
+
+| العملية                     | TS عملية/ثانية | TS مع الدوال المساعدة الكاملة عملية/ثانية | JS الأصلية عملية/ثانية |
+| --------------------------- | -------------: | ----------------------------------------: | ---------------------: |
+| format                      |      3,400,324 |                                 3,216,479 |              2,220,136 |
+| formatToParts               |      3,097,416 |                                 3,041,058 |                972,724 |
+| construct + resolvedOptions |        917,700 |                                   826,297 |                823,913 |
+
+يستخدم TS الدوال المساعدة لـ Intl في البيئة المضيفة؛ بينما يثبّت "TS مع الدوال المساعدة الكاملة" جميع واجهات FormatJS Intl البرمجية.
+ويُستثنى من القياس تحميل الوحدات وتسجيل البيانات. وتتضمن صفوف الإنشاء
+`resolvedOptions()`. هذه قياسات مرجعية دقيقة على أجهزة سطح المكتب؛ وقد تختلف بيانات
+اللغات المحلية الأصلية. وتشير العلامة † إلى الصفوف المتذبذبة (نسبة أقصى جولة إلى أدناها > 1.5). راجع [أحمال العمل والأوامر والنتائج الخام](https://github.com/formatjs/formatjs/tree/main/benchmarks/polyfills).
+
+### نواة Rust
+
+| عملية نواة Rust             | ميكروثانية/استدعاء | نواة Rust عملية/ثانية |
+| --------------------------- | -----------------: | --------------------: |
+| format                      |              0.038 |            26,195,586 |
+| formatToParts               |              0.159 |             6,294,216 |
+| construct + resolvedOptions |              0.045 |            22,265,695 |
+
+الجهاز نفسه ومراجعة المصدر نفسها، مع بناء Rust مُحسَّن، وسبع جولات بعد الإحماء.
+تستثني أزمنة نواة Rust العمل المتعلق بـ Hermes/JSI وحدود JS؛ والمدخلات عبارة عن
+سلاسل نصية Rust/UTF-16 مُعدّة مسبقًا. وتحول الفروق في البيانات وحدود الواجهات البرمجية دون الادعاء بنسب تسريع
+مباشرة مقارنةً بـ TS/JS الأصلية. وتشير العلامة † إلى نسبة أقصى جولة إلى أدناها > 1.5.
+[تفاصيل أحمال العمل والنتائج الخام](https://github.com/formatjs/formatjs/tree/main/benchmarks/polyfills#rust-core-suite).

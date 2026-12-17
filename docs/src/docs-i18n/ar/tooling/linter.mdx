@@ -1,0 +1,1341 @@
+تتيح لك إضافة eslint هذه فرض قواعد معيّنة على رسائل ICU لديك.
+
+<Admonition type="tip" title="أداة الفحص الأصلية المكتوبة بـ Rust">
+  هل تبحث عن فحص أسرع دون بيئة تشغيل Node.js؟ تتضمن أداة CLI الأصلية المكتوبة بـ
+  Rust الأمر [`formatjs lint`](/docs/tooling/cli#الفحص-linting)، المدعوم بالحزمة
+  [`formatjs_linter`](/docs/rust/linter) (المبنية على OXC). وهي تطبّق جميع
+  القواعد الـ 26 مع الإصلاح التلقائي، وتدعم ملفات إعداد ESLint
+  و`.oxlintrc.json`.
+</Admonition>
+
+## الاستخدام
+
+<Tabs
+groupId="npm"
+defaultValue="npm"
+values={[
+{label: 'npm', value: 'npm'},
+{label: 'yarn', value: 'yarn'},
+{label: 'pnpm', value: 'pnpm'},
+]}>
+<TabItem value="npm">
+
+```sh
+npm i -D eslint-plugin-formatjs
+```
+
+</TabItem>
+<TabItem value="yarn">
+
+```sh
+yarn add -D eslint-plugin-formatjs
+```
+
+</TabItem>
+<TabItem value="pnpm">
+
+```sh
+pnpm add -D eslint-plugin-formatjs
+```
+
+</TabItem>
+</Tabs>
+
+ثم في ملف إعداد eslint لديك:
+
+```js
+export default [
+  // other configs...
+  {
+    plugins: {
+      formatjs,
+    },
+    rules: {
+      'formatjs/no-offset': 'error',
+    },
+  },
+]
+```
+
+### React
+
+تتحقق الإضافة من رسائل `formatMessage` و`$formatMessage` و`$t` و`defineMessage` و`defineMessages` و`<FormattedMessage>`. وتُطابَق استدعاءات الدوال حسب الاسم، بما في ذلك التوابع على أي كائن مستقبِل، تمامًا مثل `@formatjs/unplugin`. فعلى سبيل المثال، يجري التحقق من `wrappedIntl.formatMessage(...)` و`messages.defineMessages(...)` دون حسم عمليات الاستيراد أو أنواع الكائنات المستقبِلة:
+
+```tsx
+const messages = defineMessages({
+  foo: {
+    defaultMessage: 'foo',
+    description: 'bar',
+  },
+})
+
+defineMessage({
+  defaultMessage: 'single message',
+})
+```
+
+```tsx
+<FormattedMessage defaultMessage="foo" description="bar" />
+```
+
+```tsx
+function foo() {
+  intl.formatMessage({
+    defaultMessage: 'foo',
+  })
+}
+```
+
+لا تُخفي مغلِّفات TypeScript (`as` و`satisfies` وتأكيدات عدم القيمة الفارغة (non-null)، وتأكيدات
+الأقواس الزاوية في ملفات `.ts`) الواصفاتِ المضمّنة. وينطبق هذا أيضًا على
+خرائط `defineMessages` وإدخالاتها المنفردة. وتحافظ الإصلاحات التلقائية على
+المغلِّفات المحيطة.
+
+```tsx
+const wrappedIntl = useIntl()
+wrappedIntl.formatMessage({defaultMessage: 'Hello'} as const)
+
+messages.defineMessages({
+  greeting: {defaultMessage: 'Hello'} satisfies MessageDescriptor,
+} as const)
+```
+
+### Vue
+
+سيتحقق هذا من استدعاءات الدوال `intl.formatMessage` و`$formatMessage` في كلٍّ من ملفات JS/TS لديك وملفات SFC ذات الامتداد `.vue`. على سبيل المثال:
+
+```vue
+<template>
+  <p>
+    {{
+      $formatMessage({
+        defaultMessage: 'today is {now, date}',
+      })
+    }}
+  </p>
+</template>
+```
+
+## الإعدادات المشتركة
+
+تُطبَّق هذه الإعدادات على المستوى العام على جميع قواعد formatjs بمجرد تحديدها. راجع [الإعدادات المشتركة](https://eslint.org/docs/user-guide/configuring/configuration-files#adding-shared-settings) لمزيد من التفاصيل حول كيفية ضبطها.
+
+### `formatjs.additionalFunctionNames`
+
+على غرار [babel-plugin-formatjs](/docs/tooling/babel-plugin#additionalfunctionnames) و[@formatjs/ts-transformer](/docs/tooling/ts-transformer#additionalfunctionnames)، يتيح لك هذا تحديد أسماء دوال إضافية للتحقق منها إلى جانب `formatMessage` و`$formatMessage` و`$t`. وتطابق هذه الأسماء التوابع أيضًا: فضبط `customMessage` يتحقق من كلٍّ من `customMessage(...)` و`helpers.customMessage(...)`.
+
+### `formatjs.additionalComponentNames`
+
+على غرار [babel-plugin-formatjs](/docs/tooling/babel-plugin#additionalcomponentnames) و[@formatjs/ts-transformer](/docs/tooling/ts-transformer#additionalcomponentnames)، يتيح لك هذا تحديد أسماء مكوّنات إضافية للتحقق منها إلى جانب `FormattedMessage`.
+
+## الإعدادات القابلة للمشاركة
+
+توفّر الإضافة الإعدادين التاليين القابلين للمشاركة:
+
+1. `recommended`
+1. `strict`
+
+باستخدامهما، يمكنك تبسيط إعداداتك مع الاستمرار في استخدام مجموعة من القواعد المتوافقة مع
+معايير الجودة لديك.
+
+### مثال
+
+```js
+export default [
+  formatjs.configs.recommended,
+  // Other configs...
+]
+```
+
+## القواعد المتاحة
+
+### `blocklist-elements`
+
+تحظر هذه القاعدة استخدام عناصر محددة في رسائل ICU.
+
+#### السبب
+
+- لا يستطيع بعض مزوّدي خدمات الترجمة التعامل مع أشياء مثل `selectordinal`
+
+#### العناصر المتاحة
+
+```tsx
+enum Element {
+  // literal text, like `defaultMessage: 'some text'`
+  literal = 'literal',
+  // placeholder, like `defaultMessage: '{placeholder} var'`
+  argument = 'argument',
+  // number, like `defaultMessage: '{placeholder, number} var'`
+  number = 'number',
+  // date, like `defaultMessage: '{placeholder, date} var'`
+  date = 'date',
+  // time, like `defaultMessage: '{placeholder, time} var'`
+  time = 'time',
+  // select, like `defaultMessage: '{var, select, foo{one} bar{two}} var'`
+  select = 'select',
+  // selectordinal, like `defaultMessage: '{var, selectordinal, one{one} other{two}} var'`
+  selectordinal = 'selectordinal',
+  // plural, like `defaultMessage: '{var, plural, one{one} other{two}} var'`
+  plural = 'plural',
+}
+```
+
+#### مثال
+
+```js
+export default [
+  {
+    plugins: {
+      formatjs,
+    },
+    rules: {
+      'formatjs/blocklist-elements': [
+        2,
+        [
+          'selectordinal',
+          {
+            type: 'select',
+            allow: {
+              variable: 'gender',
+              options: ['male', 'female', 'other'],
+            },
+          },
+        ],
+      ],
+    },
+  },
+]
+```
+
+تحظر الإدخالات النصية كل عنصر من ذلك النوع. وتسمح إدخالات الكائنات باستثناء
+للمتغير المسمّى. وعند وجود `options`، يجب أن تطابق خيارات المُحدِّد
+تلك القائمة تمامًا. ويحظر كلٌّ من `recommended` و`strict`
+`selectordinal`، ولا يسمحان بـ `select` إلا لـ `gender` مع الخيارات `male` و`female`
+و`other`.
+
+### `enforce-description`
+
+تفرض هذه القاعدة وجود `description` في واصف الرسالة.
+
+#### السبب
+
+- يوفّر الوصف سياقًا مفيدًا للمترجمين
+
+```tsx
+const messages = defineMessages({
+  // WORKS
+  foo: {
+    defaultMessage: 'foo',
+    description: 'bar',
+  },
+  // FAILS
+  bar: {
+    defaultMessage: 'bar',
+  },
+})
+```
+
+#### الخيارات
+
+تقبل القاعدة خيارًا واحدًا، يمكن أن يكون سلسلة نصية أو كائنًا.
+
+**خيار السلسلة النصية:**
+
+```js
+export default [
+  {
+    plugins: {
+      formatjs,
+    },
+    rules: {
+      'formatjs/enforce-description': ['error', 'literal'],
+    },
+  },
+]
+```
+
+يفرض ضبط `literal` أن تكون `description` دائمًا سلسلة نصية حرفية بدلًا من استدعاءات دوال أو متغيرات. وهذا مفيد لأدوات الاستخراج التي تتوقع أن تكون `description` قيمة حرفية دائمًا.
+
+**خيار الكائن:**
+
+```js
+export default [
+  {
+    plugins: {
+      formatjs,
+    },
+    rules: {
+      'formatjs/enforce-description': [
+        'error',
+        {minLength: 10, mode: 'literal'},
+      ],
+    },
+  },
+]
+```
+
+| الخاصية     | النوع     | إلزامية | الوصف                                                                  |
+| ----------- | --------- | ------- | ---------------------------------------------------------------------- |
+| `minLength` | `integer` | لا      | الحد الأدنى لعدد المحارف في السلسلة النصية `description`.              |
+| `mode`      | `string`  | لا      | اضبطها على `'literal'` لاشتراط أن تكون `description` سلسلة نصية حرفية. |
+
+### `enforce-default-message`
+
+تفرض هذه القاعدة وجود `defaultMessage` في واصف الرسالة.
+
+#### السبب
+
+- قد تكون مفيدة في حال أردنا استخراج الرسائل من الشيفرة المصدرية لترجمتها. وبهذه الطريقة نضمن ألا ينسى أحد defaultMessage
+
+```tsx
+const messages = defineMessages({
+  // WORKS
+  foo: {
+    defaultMessage: 'This is default message',
+    description: 'bar',
+  },
+  // FAILS
+  bar: {
+    description: 'bar',
+  },
+})
+```
+
+#### الخيارات
+
+```js
+export default [
+  {
+    plugins: {
+      formatjs,
+    },
+    rules: {
+      'formatjs/enforce-default-message': ['error', 'literal'],
+    },
+  },
+]
+```
+
+يفرض ضبط `literal` أن تكون `defaultMessage` دائمًا سلسلة نصية حرفية بدلًا من استدعاءات دوال أو متغيرات. وهذا مفيد لأدوات الاستخراج التي تتوقع أن تكون `defaultMessage` قيمة حرفية دائمًا
+
+استخدم `anything` لاشتراط وجود `defaultMessage` مع السماح بالمتغيرات واستدعاءات الدوال:
+
+```js
+export default [
+  formatjs.configs.recommended,
+  {
+    rules: {
+      'formatjs/enforce-default-message': ['error', 'anything'],
+    },
+  },
+]
+```
+
+من دون أي خيار، لا تتحقق القاعدة إلا من وجود `defaultMessage`.
+ويضبط كلٌّ من `recommended` و`strict` الخيار `literal`. ويحافظ ESLint على الخيارات الموروثة
+عندما يغيّر التجاوز مستوى الخطورة فقط، لذا لن يؤدي `'error'` أو `['error']` إلى
+مسح `literal`. اضبط `anything` بعد الإعداد المسبق لتجاوزه. ويؤدي ضبط `off`
+إلى تعطيل القاعدة بأكملها، بما في ذلك التحقق من الوجود.
+
+### `enforce-placeholders`
+
+احتفظ بهذه القاعدة لمشاريع JavaScript أو المشاريع التي لا تحتاج إلا إلى التحقق من العناصر النائبة
+المضمّنة. وهي تشترك مع [`enforce-message-types`](#enforce-message-types) في عمليات التحقق من القيم المفقودة/غير المستخدمة، و`ignoreList`، وإعدادات المحلّل.
+ولا تُعدّ أيٌّ من القاعدتين مُهمَلة.
+اختر قاعدة واحدة لكل ملف لتجنّب تكرار التشخيصات.
+
+تتأكد من تمرير جميع القيم إذا كانت الرسالة تحتوي على عناصر نائبة (number/date/time/plural/select/selectordinal). ويتطلب هذا تمرير القيم بوصفها كائنًا حرفيًا (وليس متغيرًا).
+
+```tsx
+// WORKS, no error
+<FormattedMessage
+  defaultMessage="this is a {placeholder}"
+  values={{placeholder: 'dog'}}
+/>
+
+// WORKS, no error
+intl.formatMessage({
+  defaultMessage: 'this is a {placeholder}'
+}, {placeholder: 'dog'})
+
+// WORKS, error bc no values were provided
+<FormattedMessage
+  defaultMessage="this is a {placeholder}"
+/>
+
+// WORKS, error bc no values were provided
+intl.formatMessage({
+  defaultMessage: 'this is a {placeholder}'
+})
+
+// WORKS, error bc `placeholder` is not passed in
+<FormattedMessage
+  defaultMessage="this is a {placeholder}"
+  values={{foo: 1}}
+/>
+
+// WORKS, error bc `placeholder` is not passed in
+intl.formatMessage({
+  defaultMessage: 'this is a {placeholder}'
+}, {foo: 1})
+
+// DOESN'T WORK
+<FormattedMessage
+  defaultMessage="this is a {placeholder}"
+  values={someVar}
+/>
+
+// DOESN'T WORK
+intl.formatMessage({
+  defaultMessage: 'this is a {placeholder}'
+}, values)
+```
+
+#### الخيارات
+
+```js
+export default [
+  {
+    plugins: {
+      formatjs,
+    },
+    rules: {
+      'formatjs/enforce-placeholders': [
+        'error',
+        {
+          ignoreList: ['foo'],
+        },
+      ],
+    },
+  },
+]
+```
+
+- `ignoreList`: قائمة بأسماء العناصر النائبة المراد تجاهلها. ويعمل هذا مع `defaultRichTextElements` في `react-intl` حتى لا نُصدر تحذيرات إيجابية خاطئة لتنسيق الوسوم العامة المحيطة
+
+### `enforce-plural-rules`
+
+تفرض تحديد قواعد جمع معيّنة دائمًا أو حظرها في الرسالة.
+
+#### السبب
+
+- يوصى دائمًا بتحديد `other` بوصفها بديلًا احتياطيًا في الرسالة.
+- لا يقبل بعض مزوّدي خدمات الترجمة إلا قواعد معيّنة.
+
+#### القواعد المتاحة
+
+```tsx
+enum LDML {
+  zero = 'zero',
+  one = 'one',
+  two = 'two',
+  few = 'few',
+  many = 'many',
+  other = 'other',
+}
+```
+
+#### مثال
+
+```js
+export default [
+  {
+    plugins: {
+      formatjs,
+    },
+    rules: {
+      'formatjs/enforce-plural-rules': [
+        2,
+        {
+          one: true,
+          other: true,
+          zero: false,
+        },
+      ],
+    },
+  },
+]
+```
+
+### `no-camel-case`
+
+تتأكد هذه القاعدة من أن العناصر النائبة ليست بصيغة camel-case.
+
+#### السبب
+
+- لمنع مشكلات حساسية حالة الأحرف لدى بعض مزوّدي خدمات الترجمة.
+
+```tsx
+const messages = defineMessages({
+  // WORKS
+  foo: {
+    defaultMessage: 'foo {snake_case} {nothing}',
+  },
+  // FAILS
+  bar: {
+    defaultMessage: 'foo {camelCase}',
+  },
+})
+```
+
+### `no-missing-icu-plural-one-placeholders`
+
+يجب تغيير الرسائل التي تبدو مثل `{thing, plural, one {1 thing} other {# things}}` إلى `{thing, plural, one {# thing} other {# things}}`
+
+#### السبب
+
+- one فئة لأي رقم يتصرّف مثل 1. لذا في بعض اللغات، مثل الأوكرانية والروسية والصربية، تعني one الأرقام المنتهية بـ 1 (مثل 1 و21 و151) لكنها لا تنتهي بـ 11 (مثل 11 و111 و10311). [مزيد من المعلومات](https://formatjs.github.io/docs/core-concepts/icu-syntax/#plural-format)
+
+### `no-count-without-plural`
+
+يجب أن يستخدم وسيط العدد المتبوع باسم صيغة ICU plural. وهي ضمن الإعداد strict.
+
+#### السبب
+
+- `{count, number} files` لا يوطّن سوى الأرقام. أما اللغات المحلية الأخرى فتصرّف الاسم والكلمات المجاورة وفق ما يصل إلى 6 فئات جمع.
+- لا يمكن للاسم الممرَّر بوصفه عنصرًا نائبًا مستقلًا (`{count, number} {label}`) أن يتوافق مع العدد في أي لغة محلية.
+
+تُطابَق الأعداد حسب اسم الوسيط. والنمط الافتراضي هو `^(?:count|n|num|total|quantity|qty|\w+Count|\w+Total)$`، الذي يتخطى `{amount}` (عادةً مبلغ مالي) و`{number}` (عادةً معرّف). وتُتخطى الأعداد الموجودة أصلًا داخل فرع plural.
+
+```tsx
+const messages = defineMessages({
+  // WORKS
+  foo: {
+    defaultMessage: '{count, plural, one {# file} other {# files}}',
+  },
+  // FAILS
+  bar: {
+    defaultMessage: '{count} files',
+  },
+  // FAILS
+  baz: {
+    defaultMessage: '{count, number} {label}',
+  },
+})
+```
+
+#### الخيارات
+
+```json
+{
+  "rules": {
+    "formatjs/no-count-without-plural": [
+      "error",
+      {"countPattern": "^(?:count|\\w+Count)$"}
+    ]
+  }
+}
+```
+
+### `no-emoji`
+
+يدعم اكتشاف الرموز التعبيرية ملفات بيانات ESM التي تشحنها `@unicode/unicode-17.0.0` 2.x.
+
+تمنع هذه القاعدة استخدام الرموز التعبيرية (أو ما يتجاوز إصدار Unicode معيّنًا منها) في الرسالة
+
+```js
+export default [
+  {
+    plugins: {
+      formatjs,
+    },
+    rules: {
+      'formatjs/no-emoji': ['error'],
+    },
+  },
+
+  // OR
+  {
+    plugins: {
+      formatjs,
+    },
+    rules: {
+      'formatjs/no-emoji': ['error', {versionAbove: '12.0'}],
+    },
+  },
+]
+```
+
+#### السبب
+
+- لا يستطيع بعض مزوّدي خدمات الترجمة التعامل مع الرموز التعبيرية.
+- ترميز الرموز التعبيرية عبر المنصات المختلفة معيب.
+
+```tsx
+const messages = defineMessages({
+  // WORKS
+  foo: {
+    defaultMessage: 'Smileys & People',
+  },
+  // WORKS with option {versionAbove: '12.0'}
+  foo_bar: {
+    defaultMessage: '😃 Smileys & People',
+  },
+  // FAILS
+  bar: {
+    defaultMessage: '😃 Smileys & People',
+  },
+  // FAILS with option {versionAbove: '12.0'}
+  bar_foo: {
+    defaultMessage: '🥹 Smileys & People',
+  },
+})
+```
+
+### `no-literal-number-symbol`
+
+لا تكتب رمز النسبة المئوية أو الألفية أو زائد/ناقص أو العملة أو الدرجة بجوار وسيط رقمي. نسّق الرقم بهيكل ICU المطابق حتى تعرض اللغة المحلية الرمز. وهي ضمن الإعداد strict.
+
+| القيمة الحرفية          | البديل                                             |
+| ----------------------- | -------------------------------------------------- |
+| `{x}%`، `%{x}`، `{x} %` | `{x, number, ::percent}` مع نسبة                   |
+| `{x}‰`                  | `{x, number, ::permille}` مع نسبة                  |
+| `+{x}`، `-{x}`، `−{x}`  | `{x, number, ::sign-always}` أو `sign-except-zero` |
+| `${x}`، `{x} €`         | `{x, number, ::currency/USD}`                      |
+| `{x}°C`، `{x}°`         | `{x, number, ::unit/celsius}`، `::unit/degree`     |
+
+#### السبب
+
+- تختلف اللغات المحلية في الرمز والمسافات والموضع: `50 %` في الفرنسية، و`%50` في التركية، و`٪٥٠` في العربية، و`10 €` مقابل `€10`.
+- كما أن الرمز الحرفي يثبّت شكل المحرف وموضعه، ولا يمكن تطبيق الجمع أو التنسيق على سلسلة نصية تحمل الإشارة مسبقًا.
+- الهيكل الذي لا يعرض الرمز، مثل `{x, number, ::compact-short}%`، يظل مرفوضًا.
+
+لا تُعامَل النطاقات (`{start}-{end}`)، والعمليات الحسابية (`{a} + {b}`)، وعبارة "أو أكثر" (`{count}+`) بوصفها إشارات.
+
+```tsx
+const messages = defineMessages({
+  // WORKS
+  foo: {
+    defaultMessage:
+      '{amount, number, ::currency/USD sign-always} bonus credits, {ratio, number, ::percent} off',
+  },
+  // FAILS
+  bar: {
+    defaultMessage: '+{amount} bonus credits',
+  },
+  // FAILS
+  baz: {
+    defaultMessage: '{ratio}% off',
+  },
+})
+```
+
+### `no-literal-string-in-jsx`
+
+تمنع هذه القاعدة السلاسل النصية غير المترجمة في JSX.
+
+#### السبب
+
+- من السهل نسيان تغليف نص JSX بدوال الترجمة أو مكوّناتها.
+- من السهل نسيان تغليف بعض سمات إمكانية الوصول (مثل `aria-label`) بدوال الترجمة.
+
+```tsx
+// WORKS
+<Button>
+  <FormattedMessage defaultMessage="Submit" />
+</Button>
+// WORKS
+<Button>
+  {customTranslateFn("Submit")}
+</Button>
+// WORKS
+<input aria-label={intl.formatMessage({defaultMessage: "Label"})} />
+// WORKS
+<img
+  src="/example.png"
+  alt={intl.formatMessage({defaultMessage: "Image description"})}
+/>
+// FAILS
+<Button>Submit</Button>
+// FAILS
+<Button>{'Submit'}</Button>
+// FAILS
+<Button>{`Te` + 's' + t}</Button>
+// FAILS
+<input aria-label="Untranslated label" />
+// FAILS
+<img src="/example.png" alt="Image description" />
+// FAILS
+<input aria-label={`Untranslated label`} />
+```
+
+تُبلِغ أداة الفحص هذه عن القيم النصية الحرفية أو التعبيرات النصية، بما في ذلك
+تعبيرات ضمّ السلاسل النصية في العناصر الفرعية في JSX. كما تتحقق من بعض سمات JSX
+التي يمكنك تخصيصها.
+
+#### مثال
+
+```js
+export default [
+  {
+    plugins: {
+      formatjs,
+    },
+    rules: {
+      'formatjs/no-literal-string-in-jsx': [
+        2,
+        {
+          // Include or exclude additional prop checks (merged with the default checks)
+          props: {
+            include: [
+              // picomatch style glob pattern for tag name and prop name.
+              // check `name` prop of `UI.Button` tag.
+              ['UI.Button', 'name'],
+              // check `message` of any component.
+              ['*', 'message'],
+            ],
+            // Exclude will always override include.
+            exclude: [
+              // do not check `message` of the `Foo` tag.
+              ['Foo', 'message'],
+              // do not check aria-label and aria-description of `Bar` tag.
+              ['Bar', 'aria-{label,description}'],
+            ],
+          },
+        },
+      ],
+    },
+  },
+]
+```
+
+عمليات التحقق الافتراضية من الخصائص هي:
+
+```js
+{
+  include: [
+    // check aria attributes that the screen reader announces.
+    ['*', 'aria-{label,description,details,errormessage}'],
+    // check placeholder and title attribute of all native DOM elements.
+    ['[a-z]*([a-z0-9])', '(placeholder|title)'],
+    // check alt attribute of the img tag.
+    ['img', 'alt'],
+  ],
+  exclude: []
+}
+```
+
+### `no-literal-string-in-object`
+
+تمنع هذه القاعدة السلاسل النصية غير المترجمة في خصائص كائنات مختارة.
+
+#### السبب
+
+- من السهل نسيان تغليف السلاسل النصية الحرفية بدوال الترجمة عندما تكون معرَّفة في حقل كائن مثل `{label: "Untranslated label"}`.
+
+```tsx
+const options = () => [
+  // FAILS
+  {value: 'chocolate', label: 'Chocolate'},
+  // WORKS
+  {
+    value: 'strawberry',
+    label: intl.formatMessage({defaultMessage: 'Strawberry'}),
+  },
+  // WORKS, custom translation function
+  {
+    value: 'mint',
+    label: customTranslateFn('Mint'),
+  },
+  // FAILS, string concatenation
+  {
+    value: 'coconut',
+    label: 'Coconut' + intl.formatMessage({defaultMessage: 'Ice Cream'}),
+  },
+  // FAILS, template literal
+  {
+    value: 'mango',
+    label: `Mango ${intl.formatMessage({defaultMessage: 'Ice Cream'})}`,
+  },
+  // FAILS, conditional rendering
+  {
+    value: 'recommended',
+    label: feelLikeSour
+      ? intl.formatMessage({defaultMessage: 'Lime'})
+      : 'Vanilla',
+  },
+]
+
+const MyComponent = () => <Select options={options()} />
+```
+
+تُبلِغ أداة الفحص هذه عن القيم النصية الحرفية أو التعبيرات النصية، بما في ذلك تعبيرات ضمّ السلاسل النصية في خصائص الكائنات التي يمكنك تخصيصها.
+
+#### مثال
+
+```js
+export default [
+  {
+    plugins: {
+      formatjs,
+    },
+    rules: {
+      'formatjs/no-literal-string-in-object': [
+        'warn',
+        {
+          // The object properties to check for untranslated literal strings, default: ['label']
+          include: ['label'],
+        },
+      ],
+    },
+  },
+]
+```
+
+### `no-multiple-whitespaces`
+
+تمنع هذه القاعدة استخدام مسافات بيضاء متعددة متتالية في الرسالة.
+
+#### السبب
+
+- تُعالَج المسافات البيضاء المتتالية بشكل مختلف في اللغات المحلية المختلفة.
+- تمنع فواصل الأسطر باستخدام `\` في سلاسل JS النصية، والتي تؤدي إلى مسافات بيضاء غير مناسبة.
+
+```tsx
+const messages = defineMessages({
+  // WORKS
+  foo: {
+    defaultMessage: 'Smileys & People',
+  },
+  // FAILS
+  bar: {
+    defaultMessage: 'Smileys &   People',
+  },
+  // FAILS
+  baz: {
+    defaultMessage:
+      'this message is too long \
+    so I wanna line break it.',
+  },
+})
+```
+
+### `no-literal-template-placeholder`
+
+لا تضع في نص الرسالة عناصر نائبة خاصة بصيغة قوالب أخرى: `{{name}}` (Mustache وHandlebars وi18next) أو عناصر printf مثل `%s` و`%d` و`%1$s` و`%(name)s`. وهي ضمن الإعداد strict.
+
+تُكتشف عناصر printf النائبة بجوار نص آخر، بما في ذلك محارف CJK.
+وتبقى أزواج النسبة المئوية المهرَّبة (`%%`) حرفية.
+
+#### السبب
+
+- لا تحلّل ICU هذه العناصر إلا بوصفها نصًا حرفيًا، يكون عادةً مقتبسًا (`'{{name}}'`)، لذا يراها المترجمون كلماتٍ يجب الإبقاء عليها أو ترجمتها.
+- الشيفرة التي تملؤها بعد الترجمة باستخدام `.replace()` تتعطّل بمجرد أن يعيد المترجم ترتيب الجملة أو يترجم الكلمات المحيطة بالرمز.
+- يتيح وسيط ICU تنسيق القيمة وفق اللغة المحلية، مثل `{price, number, ::currency/USD}`.
+
+```tsx
+const messages = defineMessages({
+  // WORKS
+  foo: {
+    defaultMessage: 'Its recent {direction} to {price, number, ::currency/USD}',
+  },
+  // FAILS
+  bar: {
+    defaultMessage: "Its recent '{{direction}}' to '{{event_value}}'",
+  },
+  // FAILS
+  baz: {
+    defaultMessage: 'Uploaded %s files',
+  },
+})
+```
+
+### `no-multiple-plurals`
+
+تمنع هذه القاعدة تحديد صيغ جمع متعددة في رسالتك.
+
+#### السبب
+
+- صيغ الجمع المتداخلة صعبة الترجمة عبر اللغات، لذا لا يسمح بها بعض مزوّدي خدمات الترجمة.
+
+```tsx
+
+const messages = defineMessages({
+    // WORKS
+    foo: {
+        defaultMessage: '{p1, plural, one{one}}',
+    },
+    // FAILS
+    bar: {
+        defaultMessage: '{p1, plural, one{one}} {p2, plural, one{two}}',
+    }
+    // ALSO FAILS
+    bar2: {
+        defaultMessage: '{p1, plural, one{{p2, plural, one{two}}}}',
+    }
+})
+```
+
+### `no-offset`
+
+تمنع هذه القاعدة تحديد الإزاحة (offset) في قواعد الجمع في رسالتك.
+
+#### السبب
+
+- للإزاحة آثار منطقية معقّدة، لذا لا يسمح بها بعض مزوّدي خدمات الترجمة.
+
+```tsx
+const messages = defineMessages({
+  // PASS
+  foo: {
+    defaultMessage: '{var, plural, one{one} other{other}}',
+  },
+  // FAILS
+  bar: {
+    defaultMessage: '{var, plural, offset:1 one{one} other{other}}',
+  },
+})
+```
+
+### `no-plural-one-without-count`
+
+يجب أن يُظهر الفرع `one` في `plural` أو `selectordinal` العدد، باستخدام `#` أو الوسيط الخاص بصيغة الجمع نفسها. وضع الصياغة التي لا تناسب إلا الواحد تمامًا، مثل "Someone" أو "Delete file"، في `=1 {…}`، واحتفظ بفرع `one` يتضمن العدد للغات المحلية التي تحتاج إليه (إذ تشترط القاعدة `enforce-plural-rules` في الإعداد strict وجود `one`). وهي ضمن الإعداد strict.
+
+يمثّل `#` داخل صيغة جمع متداخلة عدد تلك الصيغة، لذا لا يستوفي متطلبات الصيغة الخارجية.
+
+#### السبب
+
+- `one` لا تعني "1 تمامًا". فالروسية والأوكرانية تستخدمانها لـ 21 و31 و101، والفرنسية لـ 0 و1.5. والترجمة التي تحافظ على بنية الفروع ستُخبر 21 شخصًا بأن "someone" قد انضم.
+- تلتقط القاعدة [`no-missing-icu-plural-one-placeholders`](#no-missing-icu-plural-one-placeholders) الحالة `one {1 thing}`. أما هذه القاعدة فتلتقط فروع `one` التي لا تحتوي على أي رقم إطلاقًا.
+
+```tsx
+const messages = defineMessages({
+  // WORKS
+  foo: {
+    defaultMessage:
+      '{count, plural, =1 {Someone joined} one {# member joined} other {# members joined}}',
+  },
+  // WORKS
+  bar: {
+    defaultMessage:
+      '{count, plural, =1 {Delete file} one {Delete # file} other {Delete # files}}',
+  },
+  // FAILS
+  baz: {
+    defaultMessage:
+      '{count, plural, one {Someone joined} other {# members joined}}',
+  },
+})
+```
+
+### `enforce-id`
+
+تفرض هذه القاعدة ضبط معرّف مولَّد في `MessageDescriptor`.
+
+#### السبب
+
+يمكن لمسارات العمل (pipelines) فرض توليد المعرّفات تلقائيًا/يدويًا على مستوى أداة الفحص (عبر الإصلاح التلقائي لإدراج معرّف مولَّد تلقائيًا)، وهذه القاعدة تضمن ذلك.
+
+```tsx
+
+const messages = defineMessages({
+  // PASS
+  foo: {
+    id: '19shaf'
+    defaultMessage: '{var, plural, one{one} other{other}}',
+  },
+  // FAILS
+  bar: {
+    id: 'something',
+    defaultMessage: '{var, plural, offset:1 one{one} other{other}}',
+  },
+  // FAILS
+  bar: {
+    defaultMessage: '{var, plural, offset:1 one{one} other{other}}',
+  },
+});
+```
+
+#### الخيارات
+
+```js
+export default [
+  {
+    plugins: {
+      formatjs,
+    },
+    rules: {
+      'formatjs/enforce-id': [
+        'error',
+        {
+          idInterpolationPattern: '[sha512:contenthash:base64:6]',
+        },
+      ],
+    },
+  },
+]
+```
+
+- `idInterpolationPattern`: النمط الذي يُتحقَّق من المعرّف وفقه
+- `idWhitelist`: مصفوفة من السلاسل النصية تحتوي على تعبيرات نمطية. وتتيح هذه المصفوفة إدراج معرّفات مخصّصة للرسائل في قائمة السماح. فعلى سبيل المثال، يسمح '`\\.`' بأي معرّف يحتوي على نقطة؛ ويسمح `'^payment_.*'` بأي معرّف مخصّص يبدأ بالبادئة `payment_`. انتبه إلى أن أي شرطة مائلة عكسية \ تُمرَّر عبر سلسلة نصية يجب تهريبها بشرطة مائلة عكسية إضافية.
+
+### `no-invalid-icu`
+
+تحظر هذه القاعدة السلاسل النصية غير الصالحة نحويًا داخل `defaultMessage`.
+
+#### السبب
+
+من السهل أن تفوتك سلاسل نصية تبدو صحيحة لك بوصفك مطوّرًا، لكنها في الواقع سلاسل ICU غير صالحة نحويًا. فعلى سبيل المثال، سيؤدي ما يلي إلى خطأ في eslint:
+
+```typescript
+formatMessage(
+  {
+    defaultMessage: '{count, plural one {#} other {# more}}', //Missing a comma!
+  },
+  {
+    count: 1,
+  }
+)
+```
+
+#### الخيارات
+
+يمكنك ضبط `requiresOtherClause` للتحكم فيما إذا كان يجب أن تتضمن الوسائط `select` و`plural` و`selectordinal` عبارة `other` (وقيمتها الافتراضية جميعًا `true`، بما يطابق ICU MessageFormat). مرّر قيمة منطقية لتبديل الثلاثة جميعًا، أو كائنًا لتعطيل أنواع وسائط محددة:
+
+```js
+export default [
+  {
+    plugins: {
+      formatjs,
+    },
+    rules: {
+      'formatjs/no-invalid-icu': [
+        'error',
+        {
+          requiresOtherClause: {
+            select: false,
+            plural: true,
+            selectordinal: true,
+          },
+        },
+      ],
+    },
+  },
+]
+```
+
+### `no-id`
+
+تحظر هذه القاعدة المعرّفات الصريحة في `MessageDescriptor`.
+
+#### السبب
+
+نشجّع عمومًا على التوليد التلقائي للمعرّفات [للأسباب التالية](https://formatjs.github.io/docs/getting-started/message-declaration). وتتأكد هذه القاعدة من عدم ضبط أي معرّفات صريحة.
+
+### `no-complex-selectors`
+
+تتأكد هذه القاعدة من أن الجملة ليست معقّدة أكثر من اللازم.
+ويُحدَّد التعقيد بعدد السلاسل النصية الناتجة عند محاولة تسطيح الجملة بناءً على مُحدِّداتها. على سبيل المثال:
+
+```
+I have {count, plural, one{a dog} other{many dogs}}
+```
+
+تعقيدها 2، لأن تسطيح مُحدِّد الجمع ينتج جملتين: `I have a dog` و`I have many dogs`.
+والحد الافتراضي للتعقيد هو 20 (باستخدام [Smartling مرجعًا](https://help.smartling.com/hc/en-us/articles/360008030994-ICU-MessageFormat))
+
+#### الخيارات
+
+```js
+export default [
+  {
+    plugins: {
+      formatjs,
+    },
+    rules: {
+      'formatjs/no-complex-selectors': [
+        'error',
+        {
+          limit: 3,
+        },
+      ],
+    },
+  },
+]
+```
+
+### `no-useless-message`
+
+تحظر هذه القاعدة الرسائل التي لا تتطلب ترجمة.
+
+#### السبب
+
+الرسائل مثل `{test}` لا يمكن للمترجمين فعل شيء بها. ويجب أن تشير الشيفرة إلى `test` مباشرةً.
+
+### `prefer-formatted-message`
+
+استخدم `<FormattedMessage>` بدلًا من `intl.formatMessage(...)` الأمرية إن أمكن.
+
+```tsx
+// Bad
+<p>
+  {intl.formatMessage({defaultMessage: 'hello'})}
+</p>
+
+// Good
+<p>
+  <FormattedMessage defaultMessage="hello" />
+</p>
+```
+
+#### السبب
+
+أسلوب برمجة متّسق في JSX وفوضى أقل في الصيغة.
+
+يحوّل `--fix` العناصر الفرعية المباشرة في JSX من روابط `useIntl()` ويدير
+عمليات استيراد `FormattedMessage`. ولا تُصلَح إلا الواصفات المضمّنة البسيطة؛ أما الحالات
+غير الآمنة فتبقى للإبلاغ فقط. ويُحتفَظ باستدعاءات الخطافات.
+
+### `prefer-full-sentence`
+
+يجب أن تكون الرسائل مكتفية بذاتها؛ والتسميات الكاملة والترميز المقصود صالحة أيضًا. وتشير المسافات البيضاء في بداية الرسالة أو نهايتها إلى أنها جزء يُضمّ إلى سلاسل نصية أخرى، وهو نمط سيئ (anti-pattern) في التوطين. كما تُرفض العناصر النائبة الملتصقة مباشرةً بالكلمات، مثل `{count}day`، لأن الوحدات والمسافات تختلف باختلاف اللغة المحلية.
+
+#### السبب
+
+- يُفسد ضمّ السلاسل النصية الترجمة، لأن اللغات المختلفة لها ترتيب كلمات وقواعد نحوية وبنى جمل مختلفة.
+- يحتاج المترجمون إلى الجملة الكاملة لإنتاج ترجمة دقيقة.
+- المسافات البيضاء في البداية/النهاية مؤشر على مشكلة في الشيفرة (code smell) يدل على أن الرسالة جزء من جملة.
+- يجب أن تستخدم الوحدات هياكل الأرقام في ICU أو منسّق `Intl` بدلًا من إلصاقها بالعناصر النائبة.
+
+```tsx
+const messages = defineMessages({
+  // WORKS
+  foo: {
+    defaultMessage: 'Hello {name}, welcome back!',
+  },
+  // FAILS — leading whitespace
+  bar: {
+    defaultMessage: ' items in your cart',
+  },
+  // FAILS — trailing whitespace
+  baz: {
+    defaultMessage: 'You have ',
+  },
+  // FAILS — placeholder joined to a unit
+  qux: {
+    defaultMessage: '{duration}day',
+  },
+})
+```
+
+#### الترميز المقصود
+
+اللواحق الملتصقة بـ `#` داخل فروع `selectordinal` صالحة، مثل `#st` في الإنجليزية أو `#日` في اليابانية، إذ يتحكم المترجمون في الفرع بأكمله. ويتبع هذا الاستثناء أقرب سياق جمع؛ أما الإلصاق في صيغ الجمع العددية مثل `#items` فيظل مرفوضًا.
+
+استخدم قائمة سماح `allowlist` اختيارية للترميز المختصر مثل `v{version}` أو `Q{quarter, number}`. ويسمّي كل إدخال وسيط ICU `argument` إضافةً إلى إما بادئة `prefix` أو لاحقة `suffix`:
+
+```json
+{
+  "formatjs/prefer-full-sentence": [
+    "error",
+    {
+      "allowlist": [
+        {"argument": "version", "prefix": "v"},
+        {"argument": "quarter", "prefix": "Q"},
+        {"argument": "generation", "suffix": "G"}
+      ]
+    }
+  ]
+}
+```
+
+تطابق الإدخالات رمز الكلمة المجاور الكامل واسم الوسيط، مع مراعاة حالة الأحرف. فالسماح بـ `v{version}` لا يسمح بـ `previewv{version}` أو `v{revision}` أو `v{version}days`. ولا يمكن إدراج إلا الوسائط البسيطة والوسائط الرقمية في قائمة السماح. وتظل المسافات البيضاء في البداية/النهاية، وصيغ ICU المشوّهة، والأجزاء غير المترابطة مرفوضة، بما في ذلك داخل فروع plural/select ووسوم النص المنسّق. وقائمة السماح الافتراضية فارغة.
+
+لا توطّن قائمة السماح الترميز. احتفظ باختصارات الأرباع في الرسالة القابلة للترجمة حتى يتمكن المترجمون من استخدام الصيغة الخاصة بلغتهم المحلية. وفضّل هياكل الأرقام في ICU أو منسّق `Intl` لوحدات القياس بدلًا من إدراجها في قائمة السماح.
+
+### `prefer-pound-in-plural`
+
+استخدم `#` في وسيط الجمع للإشارة إلى العدد بدلًا من تكرار الوسيط.
+
+**سيئ:**
+
+```icu-message-format
+I have {count} {
+  count, plural,
+    one {apple}
+    other {apples}
+  }
+}
+```
+
+**جيد:**
+
+```icu-message-format
+I have {
+  count, plural,
+    one {# apple}
+    other {# apples}
+  }
+}
+```
+
+**سيئ:**
+
+```icu-message-format
+I have {
+  count, plural,
+    one {{count} apple}
+    other {{count} apples}
+  }
+}
+```
+
+**جيد:**
+
+```icu-message-format
+I have {
+  count, plural,
+    one {# apple}
+    other {# apples}
+  }
+}
+```
+
+**سيئ:**
+
+```icu-message-format
+I won the {ranking}{
+  ranking, selectordinal,
+    one {st}
+    two {nd}
+    few {rd}
+    other {th}
+} place.
+```
+
+**جيد:**
+
+```icu-message-format
+I won the {
+  ranking, selectordinal,
+    one {#st}
+    two {#nd}
+    few {#rd}
+    other {#th}
+} place.
+```
+
+#### السبب
+
+1. رسالة أكثر إيجازًا.
+2. يضمن تنسيق العدد بشكل صحيح بوصفه رقمًا.
+
+## enforce-message-types
+
+تتحقق من قيم الرسائل وتحافظ على تزامن أنواع وسائط TypeScript مع رسائل
+ICU. وفي JavaScript والاستدعاءات غير محددة الأنواع، تتحقق من القيم المضمّنة على غرار
+[`enforce-placeholders`](#enforce-placeholders). كما تتيح الاستدعاءات محددة الأنواع لـ TypeScript
+التحقق من المتغيرات، والوسائط المفقودة، وأنواع القيم غير الصحيحة.
+
+### الإعداد
+
+استخدم محلّل ESLint يدعم TypeScript، وفعّل القاعدة، ثم شغّل `eslint --fix`:
+
+```js
+{
+  'formatjs/enforce-message-types': ['error', {generateTypes: true}]
+}
+```
+
+القاعدة غير مضمّنة في الإعدادين المسبقين recommended وstrict. أبقها مفعّلة:
+إذ يتحقق TypeScript من الأنواع المولَّدة، لكن أداة الفحص وحدها هي التي تتحقق من أنها لا تزال
+مطابقة لنص رسائلك.
+
+```ts
+// Before
+const items = defineMessage({defaultMessage: '{count, number} items'})
+
+// After autofix
+const items = defineMessage<{readonly count: number | bigint}>({
+  defaultMessage: '{count, number} items',
+})
+
+intl.formatMessage(items, {count: 2}) // OK
+intl.formatMessage(items, {count: 'two'}) // Type error
+intl.formatMessage(items) // Type error: count is required
+```
+
+### ما يدعمه الإصلاح التلقائي
+
+- `defineMessage` و`defineMessages` من `@formatjs/intl` أو `react-intl` أو
+  `react-intl/server`.
+- استدعاءات `formatMessage` و`$t` و`$formatMessage` المضمّنة.
+- `new IntlMessageFormat` من `intl-messageformat`.
+- إدخالات الفهرس التي تشير إلى رسائل موجودة، بما في ذلك المفاتيح من نوع المعرّفات
+  وأعضاء التعدادات (enum). وتستخدم الإشارات `MessageValuesOf<typeof message>`.
+- واصفات `const` المحلية التي لا تستخدمها إلا الدوال المساعدة للرسائل واستدعاءات المنسّقات.
+
+يحدّث الإصلاح التلقائي المعامل المعمّم الأول، بما في ذلك الأنواع المكتوبة يدويًا، ويحافظ على
+المعامل المعمّم الثاني الاختياري. ويضيف عمليات استيراد الأنواع حسب الحاجة. وتكون القيمة الافتراضية للدوال المساعدة
+عدم وجود وسائط، لذا لا تحتاج الرسائل الفارغة إلى `<{}>` أو الخيار `{typed: true}`.
+وتستخدم الفهارس المختلطة والاستدعاءات المضمّنة التي تحتاج إلى عقد فارغ صريح
+`NoMessageValues`، المستورد من حزمة FormatJS المطابقة. وهذا النوع هو
+`Record<never, never>`، لذا تعمل العقود المولَّدة مع
+`@typescript-eslint/no-empty-object-type` دون تعطيل القاعدة.
+
+```ts
+import {
+  defineMessages,
+  type NoMessageValues,
+  type MessageValue,
+} from 'react-intl'
+
+const messages = defineMessages<{
+  readonly hello: NoMessageValues
+  readonly welcome: {readonly name: MessageValue}
+}>({
+  hello: {defaultMessage: 'Hello'},
+  welcome: {defaultMessage: 'Welcome, {name}'},
+})
+```
+
+### أنواع الوسائط المولَّدة
+
+| وسيط ICU       | النوع                                   |
+| -------------- | --------------------------------------- |
+| رقم أو جمع     | `number \| bigint`                      |
+| تاريخ أو وقت   | `number \| Date`                        |
+| Select         | `string`                                |
+| عنصر نائب بسيط | `MessageValue`                          |
+| وسم نص منسّق    | `MessageTag` (دالة رد نداء عند التنسيق) |
+
+تتضمن الأنواع الوسائط من كل فروع ICU. وتنتج الاستخدامات غير المتوافقة للوسيط نفسه
+تشخيصًا بدلًا من إصلاح. والخصائص المولَّدة للقراءة فقط (readonly)؛
+ولا يؤدي هذا إلى تجميد الكائنات في وقت التشغيل.
+
+### الخيارات
+
+- **`generateTypes`** (القيمة الافتراضية `false`): يضيف أنواعًا إلى رسائل TypeScript غير محددة الأنواع.
+  ويجري التحقق من الرسائل محددة الأنواع الموجودة وتحديثها حتى عندما يكون هذا الخيار معطّلًا.
+- **`ignoreList`**: أسماء الوسائط التي يوفّرها المغلِّف لديك. تتجاهلها عمليات التحقق
+  المضمّنة؛ وتجعلها الأنواع المولَّدة اختيارية وتسمح بالمفاتيح الإضافية المُدرجة. ولا تزال القيم
+  بحاجة إلى الأنواع الصحيحة عند توفيرها. ولا يوفّر هذا الخيار قيمًا
+  في وقت التشغيل.
+- **`moduleSource`**: الحزمة التي تُستورد منها الأنواع لاستدعاءات المنسّقات المضمّنة.
+  اختر `@formatjs/intl` أو `react-intl` أو `react-intl/server`. وافتراضيًا، تستخدم
+  القاعدة أول عملية استيراد مطابقة، مع الرجوع إلى `@formatjs/intl`. اضبط هذا الخيار
+  صراحةً عندما يأتي المنسّق لديك من مغلِّف خاص بالتطبيق.
+
+### التعليقات التوضيحية الصريحة للأنواع والمفاتيح الديناميكية
+
+يستبدل الإصلاح التلقائي التعليقات التوضيحية العامة `MessageDescriptor` بأنواع
+`TypedMessageDescriptor`، بما في ذلك أنواع خاصة بكل رسالة في الفهارس. وهو
+يدعم الأسماء البديلة المحلية، والأسماء البديلة المستوردة للواصفات، وأنواع `Record`، وخرائط
+الخصائص، ومغلِّفات `Readonly`. وتعمل هذه التعليقات التوضيحية مع `isolatedDeclarations`.
+
+**تصبح مفاتيح الفهرس دقيقة:** تُستبدل توقيعات الفهرسة العامة والإدخالات الاختيارية
+بالرسائل الموجودة فعلًا. ضيّق المفاتيح الديناميكية إلى
+`keyof typeof messages` قبل الفهرسة. وتحتاج الرسالة المختارة إلى قيم صالحة
+لكل رسالة يمكن أن تشير إليها.
+
+### القيود
+
+يحتاج توليد الأنواع إلى نص رسالة ثابت. ولا يمكنه استنتاج الأنواع من الرسائل التي تقتصر
+على المعرّف، أو السلاسل النصية الديناميكية، أو عمليات النشر (spreads)، أو الخصائص المحسوبة الاعتباطية. وتدعم
+إصلاحات المُنشئ خيار `ignoreTag` ثابتًا، لكنها لا تدعم إدخال شجرة AST محلَّلة أو خيارات
+المحلّل الديناميكية. وتنتج التصريحات محددة الأنواع غير المدعومة تشخيصات بدلًا من
+أنواع مُخمَّنة؛ وتُترك تأكيدات الواصفات دون تغيير.
+
+احتفظ بالأنواع المولَّدة عند تمرير الرسائل عبر المغلِّفات. فالتوسيع إلى
+`MessageDescriptor` أو `any` يُفقد عمليات التحقق. ولا تولّد هذه القاعدة أي أنواع
+JavaScript، ولا تتحقق من الفهارس المترجمة.

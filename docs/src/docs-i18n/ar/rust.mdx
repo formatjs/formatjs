@@ -1,0 +1,78 @@
+---
+title: Rust
+---
+
+توفر FormatJS حزم Rust (crates) لتنسيق الرسائل، وتفاوض اللغات المحلية،
+واستخراج الرسائل، والفحص (Linting)، ومحلّلات ICU، وتحليل Java Formatter، وعمليات التاريخ والوقت في Temporal.
+
+## اختر حزمة (Crate)
+
+| الحزمة (Crate)                                                                                    | الاستخدام                                                                                                          |
+| ------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------ |
+| [`formatjs_temporal`](/docs/rust/temporal)                                                        | قيم Temporal ذات أنواع محدّدة، والحسابات التقويمية، والمناطق الزمنية IANA مع نواة `no_std` خالية من التخصيص         |
+| [`formatjs_intl`](https://crates.io/crates/formatjs_intl)                                         | واصفات الرسائل على مستوى التطبيق، وفهارس الترجمة، وتفاوض اللغات المحلية، والتخزين المؤقت المشترك للرسائل           |
+| [`formatjs_icu_messageformat`](https://crates.io/crates/formatjs_icu_messageformat)               | تنسيق ICU MessageFormat منخفض المستوى مع تمرير اللغة المحلية عند كل استدعاء                                        |
+| [`formatjs_intl_macros`](https://crates.io/crates/formatjs_intl_macros)                           | ماكرو إجرائي يُستخدم بواسطة `formatjs_intl::message_descriptor!`؛ تعتمد التطبيقات عادةً على `formatjs_intl` بدلاً منه |
+| [`formatjs_icu_messageformat_parser`](https://crates.io/crates/formatjs_icu_messageformat_parser) | تحليل ICU MessageFormat إلى شجرة AST صارمة الأنواع                                                                 |
+| [`formatjs_icu_skeleton_parser`](https://crates.io/crates/formatjs_icu_skeleton_parser)           | تحليل هياكل الأرقام والتاريخ/الوقت في ICU                                                                          |
+| [`formatjs_linter`](/docs/rust/linter)                                                            | أداة فحص Rust أصلية مبنية على OXC تتضمن جميع قواعد FormatJS الـ 26 مع الإصلاح التلقائي                             |
+| [`formatjs_cli`](https://crates.io/crates/formatjs_cli)                                           | استخراج الرسائل وتصريفها والتحقق منها وفحصها عبر الأمر `formatjs`                                                  |
+
+استخدم [`formatjs_intl`](/docs/rust/intl) لخادم خلفي بلغة Rust يعتمد على فهارس
+الترجمة. واستخدم
+[`formatjs_icu_messageformat`](/docs/rust/icu-messageformat) عندما يكون اختيار
+الرسائل وتفاوض اللغات المحلية وتحميل الفهارس يتم بالفعل في مكان آخر.
+
+لصيغة printf الخاصة بنظام Android، استخدم
+[`formatjs_java_printf_parser`](/docs/tooling/rust-java-printf-parser). فهو يحلّل
+صيغة Java Formatter دون الاعتماد على ICU أو تنسيق قيم وقت التشغيل.
+ولصيغ Foundation على iOS/macOS، استخدم
+[`formatjs_apple_printf_parser`](/docs/tooling/rust-apple-printf-parser)، بما في ذلك
+العناصر النائبة للكائنات ومعدّلات الطول ومعاملات العرض والدقة الديناميكية.
+
+## طبقات بيئة التشغيل
+
+```text
+formatjs_intl
+├── message_descriptor! and stable message IDs
+├── MessageCatalog and ICU4X locale negotiation
+├── IntlCache shared across requests
+└── formatjs_icu_messageformat
+    ├── ICU MessageFormat parser
+    ├── ICU skeleton parser
+    └── ICU4X number, date/time, and plural formatting
+```
+
+## سير عمل الرسائل في Rust
+
+صرّح عن الرسائل بجوار موضع استخدامها:
+
+```rust
+use formatjs_intl::{MessageDescriptor, message_descriptor};
+
+const GREETING: MessageDescriptor = message_descriptor!(
+    default_message: "Hello, {name}!",
+    description: "Greeting shown after sign-in"
+);
+```
+
+استخرج الواصفات باستخدام أداة CLI الأصلية:
+
+```sh
+cargo install formatjs_cli
+formatjs extract "src/**/*.rs" --out-file messages.json
+```
+
+عند حذف `id`، يولّد كل من الماكرو وأداة الاستخراج المعرّف نفسه باستخدام
+`[sha512:contenthash:base64:10]`. أضف `id: "greeting"` عندما يستخدم تطبيقك
+معرّفات دلالية.
+
+## توثيق واجهة البرمجة (API)
+
+- [`formatjs_temporal`](https://docs.rs/formatjs_temporal)
+- [`formatjs_intl`](https://docs.rs/formatjs_intl)
+- [`formatjs_icu_messageformat`](https://docs.rs/formatjs_icu_messageformat)
+- [`formatjs_icu_messageformat_parser`](https://docs.rs/formatjs_icu_messageformat_parser)
+- [`formatjs_icu_skeleton_parser`](https://docs.rs/formatjs_icu_skeleton_parser)
+- [`formatjs_linter`](https://docs.rs/formatjs_linter)
+- [`formatjs_cli`](https://docs.rs/formatjs_cli)

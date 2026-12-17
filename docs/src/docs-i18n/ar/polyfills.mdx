@@ -1,0 +1,63 @@
+من أهدافنا تمكين المطورين من الوصول إلى أحدث واجهات ECMA-402 Intl البرمجية. ولهذا توفر مجموعة FormatJS أيضًا عدة مكتبات تكميلية عالية الجودة، مختبَرة بالكامل باستخدام [مجموعة اختبارات التوافق الرسمية لـ ECMAScript](https://github.com/tc39/test262).
+
+تتضمن قائمتنا الحالية من المكتبات التكميلية:
+
+- [Temporal](/docs/polyfills/temporal) للتواريخ والأوقات والتقاويم والمناطق الزمنية
+- [Intl.PluralRules](/docs/polyfills/intl-pluralrules)
+- [Intl.RelativeTimeFormat](/docs/polyfills/intl-relativetimeformat)
+- [Intl.ListFormat](/docs/polyfills/intl-listformat)
+- [Intl.DisplayNames](/docs/polyfills/intl-displaynames)
+- [Intl.NumberFormat](/docs/polyfills/intl-numberformat) (ES2020)
+- [Intl.Collator](/docs/polyfills/intl-collator)
+- [Intl.Locale](/docs/polyfills/intl-locale)
+- [Intl.LocaleMatcher](/docs/polyfills/intl-localematcher)
+- [Intl.getCanonicalLocales](/docs/polyfills/intl-getcanonicallocales)
+- [Intl.DateTimeFormat](/docs/polyfills/intl-datetimeformat) (ES2020)
+- [Intl.Segmenter](/docs/polyfills/intl-segmenter)
+- [Intl.DurationFormat](/docs/polyfills/intl-durationformat)
+- [Intl.supportedValuesOf](/docs/polyfills/intl-supportedvaluesof)
+
+![التسلسل الهرمي للمكتبات التكميلية](/img/polyfills.svg)
+
+# بيانات اللغات المحلية
+
+تستخدم بيانات المكتبات التكميلية [CLDR 49](https://cldr.unicode.org/downloads/cldr-49).
+توفر DateTimeFormat وNumberFormat وDisplayNames وListFormat وRelativeTimeFormat
+657 ملفًا لبيانات اللغات المحلية. ومقارنةً بـ CLDR 48.2، أُضيفت خمس لغات محلية
+وأُزيلت 114 لغة في المصدر الأصلي؛ لذا لم يعد استيراد اللغات المحلية المُزالة مثل `locale-data/aa`
+متاحًا. تحقّق من ملفات بيانات اللغات المحلية المتاحة عند الترقية.
+وقد تتغير أيضًا الأسماء المترجمة وأنماط التنسيق مع إصدارات CLDR.
+
+تسجّل سكربتات اللغات المحلية بياناتها فورًا إذا كانت المكتبة التكميلية مثبَّتة، أو تضعها
+في قائمة انتظار حتى يتم التثبيت. ويتضمن كل سكربت حمولته مرة واحدة فقط ويُبقي المتغيرات
+المؤقتة ضمن نطاقها، لذا يمكن تحميل عدة سكربتات للغات المحلية معًا.
+
+# المدخلات الرقمية
+
+تستخدم DateTimeFormat وRelativeTimeFormat وحقول المدة والخيارات الرقمية
+تحويل Number الخاص بـ ECMAScript، وترفض مدخلات BigInt. أما قيم التنسيق في NumberFormat
+وPluralRules فتدعم BigInt عبر آلية التحويل المستقلة الخاصة بها
+إلى قيمة رياضية.
+
+# التكامل مع polyfill-fastly.io
+
+لحالات الاستخدام الأساسية، نوصي باستخدام [polyfill-fastly.io](https://polyfill-fastly.io/) أو [polyfill-library](https://github.com/mrhenry/polyfill-library) لإنشاء حزمة المكتبات التكميلية، لأنها تحسم الاعتماديات المذكورة أعلاه تلقائيًا نيابةً عنك.
+
+## اختبارات التوافق
+
+يشغّل المستودع Test262 مع تثبيت كل مكتبة تكميلية على حدة،
+ومع تثبيت المكتبات الاثنتي عشرة جميعها معًا. وتغطي الاختبارات المجمَّعة التفاعلات التي قد يُحيلها
+الاختبار المعزول إلى تطبيقات Intl الأصلية.
+
+شغّل `bazel test //tools/test262:combined` لتنفيذ بوابات اختبارات الانحدار المجمَّعة.
+إن خط الأساس المُراجَع للإخفاقات لا يعني توافقًا كاملًا؛ استخدم الهدف
+`test262-strict` الخاص بالحزمة أو `//tools/test262:combined-<polyfill>-strict` لإجراء
+فحص بلا أي إخفاقات. وتُتابَع الأعداد والإخفاقات المتبقية في
+[`knowledge-base/014-test262-conformance.md`](https://github.com/formatjs/formatjs/blob/main/knowledge-base/014-test262-conformance.md).
+
+تستخدم المجموعات المجمَّعة أربعة عمّال لإطار الاختبار مع حجوزات مطابقة من وحدة المعالجة المركزية. ويُبقي هذا
+تنفيذ المجموعة الكاملة ضمن الحدود الزمنية لـ CI، مع الحفاظ على عزل العمليات لكل اختبار
+وعلى مجموعة الاختبارات المختارة بالكامل.
+
+تحمّل مقدمات Test262 ملفات بيانات اللغات المحلية المشتركة الخاصة ببيانات اللغات الوصفية في المصدر الأصلي،
+بما في ذلك الاعتماديات المستخدمة عند تثبيت جميع المكتبات التكميلية معًا.

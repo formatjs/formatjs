@@ -1,0 +1,181 @@
+مكتبة تكميلية/مساعدة (polyfill/ponyfill) لواجهة `Intl.supportedValuesOf`.
+
+[![npm Version](https://img.shields.io/npm/v/@formatjs/intl-supportedvaluesof.svg?style=flat-square)](https://www.npmjs.org/package/@formatjs/intl-supportedvaluesof)
+![size](https://badgen.net/bundlephobia/minzip/@formatjs/intl-supportedvaluesof)
+
+## التثبيت
+
+<Tabs
+groupId="npm"
+defaultValue="npm"
+values={[
+{label: 'npm', value: 'npm'},
+{label: 'yarn', value: 'yarn'},
+{label: 'pnpm', value: 'pnpm'},
+]}>
+<TabItem value="npm">
+
+```sh
+npm i @formatjs/intl-supportedvaluesof
+```
+
+</TabItem>
+<TabItem value="yarn">
+
+```sh
+yarn add @formatjs/intl-supportedvaluesof
+```
+
+</TabItem>
+<TabItem value="pnpm">
+
+```sh
+pnpm add @formatjs/intl-supportedvaluesof
+```
+
+</TabItem>
+</Tabs>
+
+## المتطلبات
+
+- [`Intl.Collator`](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Intl/Collator)
+- [`Intl.DateTimeFormat`](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Intl/DateTimeFormat) أو [المكتبة التكميلية](intl-datetimeformat)
+- [`Intl.NumberFormat`](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Intl/NumberFormat) أو [المكتبة التكميلية](intl-numberformat).
+
+## الاستخدام
+
+يستخدم تعداد المناطق الزمنية معرّفات IANA/CLDR الأساسية المثبّتة، بما في ذلك المعرّفات الخاصة بكل بلد
+مثل `Africa/Accra`. ويستبعد الأسماء المستعارة مثل `America/Yellowknife`.
+تتضمن القائمة دائماً `UTC`. وعند استخدام DateTimeFormat من FormatJS، فإنها تعكس أيضاً
+حزمة المناطق الزمنية المحمّلة ومناطق IANA الثابتة المضمّنة. يعمل تعداد المناطق الزمنية
+قبل تحميل بيانات اللغة المحلية. وقد تحل المضيفات الأقدم المعرّف الأساسي إلى
+تهجئة أقدم.
+
+### بسيط
+
+```tsx
+import '@formatjs/intl-supportedvaluesof/polyfill.js'
+```
+
+### الاستيراد الديناميكي واكتشاف القدرات
+
+```tsx
+import {shouldPolyfill} from '@formatjs/intl-supportedvaluesof/should-polyfill.js'
+
+async function polyfill() {
+  if (shouldPolyfill()) {
+    await import('@formatjs/intl-supportedvaluesof/polyfill-force.js')
+  }
+}
+```
+
+## حزمة Hermes SDK الأصلية
+
+توفّر [حزمة Hermes SDK المشتركة](intl-getcanonicallocales#حزمة-hermes-sdk-الأصلية) أيضاً
+`Intl.supportedValuesOf`. قم ببنائها واستخراجها على نظام Linux، ثم اربط
+`@formatjs_intl_getcanonicallocales_hermes//:supported_values` في التطبيق المستهلك.
+وهي تحتوي على أرشيف Rust مبني مسبقاً؛ لذا يحتاج المستهلكون إلى Hermes وسلسلة أدوات C++
+وليس إلى مصرّف Rust. راجع [دليل SDK](/docs/guides/hermes-intl) للاطلاع على حزم سطح المكتب
+وAndroid وتثبيت جميع واجهات البرمجة الاثنتي عشرة.
+
+ثبّت أولاً تنفيذات موثوقة لكل من `Intl.DateTimeFormat` و`Intl.NumberFormat` و`Intl.Collator`.
+تقوم Rust بتصفية مرشحي CLDR/IANA وفقاً للقدرات الفعلية لتلك
+المنسّقات. ويوفر المثبّت `UTC` و`iso8601`
+والوحدات وأنظمة الترقيم المطلوبة دون اعتماديات على المنسّقات.
+
+```cpp
+#include <formatjs/hermes/supported_values.h>
+
+formatjs::installSupportedValuesOf(*runtime);
+```
+
+لبدء تشغيل الامتداد باستخدام الشيفرة الثنائية (bytecode) فقط، صرّف ملف `js/extensions.js` الخاص بـ SDK باستخدام
+`hermesc` المطابق، وقيّمه للحصول على `extensions`، ثم استدعِ:
+
+```cpp
+formatjs::installSupportedValuesOf(*runtime, extensions);
+```
+
+لتسجيل نواة/مساهمات Hermes، أضف `js/31-IntlSupportedValuesOf.js` إلى
+قائمة مصادر الامتداد واستدعِ المثبّت نفسه ذا الوسيطين من
+موزّع C++ الخاص به. راجع [تعليمات SDK](https://github.com/formatjs/formatjs/blob/main/native/hermes/package/README.md)
+و[التطبيق المستهلك المستقل](https://github.com/formatjs/formatjs/tree/main/examples/hermes-intl).
+
+## الاختبارات
+
+يشغّل هدف Bazel `:test262` المجموعة الأصلية مقابل خط أساس مراجَع للأخطاء. ولا يعني نجاح فحص خط الأساس اجتياز كل اختبار. راجع [تقرير المطابقة](https://github.com/formatjs/formatjs/blob/main/knowledge-base/014-test262-conformance.md)؛ وشغّل `bazel test //packages/intl-supportedvaluesof:test262-strict` لاشتراط عدم وجود أي إخفاقات.
+
+يقارن الاختبار `//packages/intl-supportedvaluesof:rust_conformance_test` كل قائمة مخرجات
+من Rust مع TypeScript باستخدام ملاحظات حقيقية لمنسّقات المضيف.
+ويكرر الاختبار `//native/hermes/tests:supported_values_conformance_test` المقارنة
+داخل Hermes باستخدام منسّقات TS حقيقية ويتحقق من تحويل الأنواع وهوية الاستثناءات
+وواصفات الدوال ومصفوفات النتائج الجديدة. يقوم BuildBuddy على Linux ببناء/اختبار
+حزمة SDK والتصريف المتقاطع للمستهلك المستقل؛ بينما يشغّل macOS فقط
+الملف التنفيذي والشيفرة الثنائية المنزّلة.
+
+## تحويل المفتاح
+
+تحوّل `Intl.supportedValuesOf` مفتاحها إلى سلسلة نصية قبل التحقق من صحة
+الفئة. وتُقبل كائنات تغليف السلاسل النصية (String wrapper objects)؛ بينما تُطلق الرموز (Symbols) خطأ `TypeError`.
+
+تُعد `Intl.supportedValuesOf` قابلة للاستدعاء ولكن لا يمكن استخدامها كبانٍ (constructor).
+
+مع DateTimeFormat من FormatJS، تعكس نتائج التقاويم بيانات التقاويم المحمّلة
+عبر جميع اللغات المحلية وتستخدم معرّفات قياسية.
+
+تُرجع الفئة `unit` جميع الوحدات المعتمدة بغض النظر عن دعم
+المنسّق. [ECMA-402 §6.6.3](https://tc39.es/ecma402/#sec-availablecanonicalunits)
+
+تتضمن الفئة `numberingSystem` كل نظام في الجدول 30. وتتطلب الأنظمة الإضافية
+دعماً في NumberFormat وDateTimeFormat وRelativeTimeFormat.
+وتتحقق المكتبة التكميلية من اللغة الإنجليزية واللغات المحلية المرتبطة بالنظام في CLDR.
+[ECMA-402 §6.7.1](https://tc39.es/ecma402/#sec-availablecanonicalnumberingsystems)
+
+يتم التحقق من رموز العملات مقابل NumberFormat ومقابل DisplayNames
+عند تثبيتها. وتفحص المكتبة التكميلية لغات CLDR المحلية الأخرى عندما يفتقر CLDR إلى اسم
+إنجليزي. كما توفر FormatJS الاسم الإنجليزي المسجّل للعملة `XAD`.
+[ECMA-402 §6.4](https://tc39.es/ecma402/#sec-availablecanonicalcurrencies)
+[تعديل ISO 4217 رقم 179](https://www.six-group.com/dam/download/financial-information/data-center/iso-currrency/amendments/dl-currency-iso-amendment-179.pdf)
+
+يوفر DateTimeFormat من FormatJS قائمة التقاويم المحمّلة لديه مباشرةً. أما بالنسبة للمنسّقات
+الأخرى، فتجرّب فحوصات التقاويم اللغة الإنجليزية واللغات المحلية المرتبطة بكل
+تقويم في CLDR. [ECMA-402 §6.9.1](https://tc39.es/ecma402/#sec-availablecalendars)
+
+تشمل مرشحات المناطق الزمنية سجلات المنطقة `etcetera` المثبّتة من IANA و`UTC`،
+بالإضافة إلى مناطق التحول القارية. وتحتفظ التصفية في وقت التشغيل بالمعرّفات
+الأساسية وتستبعد الأسماء المستعارة مثل `Etc/UTC`.
+
+يفحص تعداد الترتيب (Collation) اللغات المحلية المرشحة المشتقة من CLDR لكل نوع،
+بما في ذلك الترتيبات الخاصة بلغة محلية معينة مثل `phonebk` الألمانية و`trad` الإسبانية.
+ولا تُرجع سوى الترتيبات التي يقبلها Collator المثبّت.
+
+## الأداء المقاس
+
+### TypeScript وJavaScript الأصلية
+
+قيس في 2026-10-31 على جهاز Apple M4 Max بنظام macOS arm64 وNode 24.14.0 / ICU 78.2؛ المصدر `56d15e997`. الوسيط لسبع جولات بعد الإحماء.
+
+| العملية  | TS عملية/ث | TS مع جميع المساعدات عملية/ث | JS الأصلية عملية/ث |
+| -------- | ---------: | ---------------------------: | -----------------: |
+| calendar |     29,875 |                       45,964 |           319,540† |
+| timeZone |      1,193 |                        1,702 |             16,757 |
+| unit     |     10,122 |                       39,207 |            519,946 |
+
+تستخدم TS مساعدات Intl من المضيف؛ بينما تثبّت TS مع جميع المساعدات كافة واجهات برمجة FormatJS Intl.
+يُستبعد تحميل الوحدات وتسجيل البيانات. وتشمل صفوف الإنشاء
+`resolvedOptions()`. هذه اختبارات أداء دقيقة على سطح المكتب؛ وقد تختلف بيانات اللغات المحلية
+الأصلية. تشير العلامة † إلى الصفوف ذات التباين العالي (نسبة الأعلى/الأدنى للجولة > 1.5). راجع [أحمال العمل والأوامر والنتائج الخام](https://github.com/formatjs/formatjs/tree/main/benchmarks/polyfills).
+
+### نواة Rust
+
+| عملية نواة Rust | ميكروثانية/استدعاء | نواة Rust عملية/ث |
+| --------------- | -----------------: | ----------------: |
+| calendar        |            878.891 |             1,138 |
+| timeZone        |          20653.490 |                48 |
+| unit            |             60.491 |            16,531 |
+
+الجهاز ومراجعة المصدر نفسهما، مع بناء Rust محسّن، وسبع جولات بعد الإحماء.
+تستبعد توقيتات نواة Rust تكلفة Hermes/JSI وحدود JS؛ والمدخلات عبارة عن سلاسل
+Rust/UTF-16 مُعدّة مسبقاً. وتمنع اختلافات البيانات وحدود واجهات البرمجة تقديم ادعاءات تسريع مباشرة
+مقابل TS/JS الأصلية. تشير العلامة † إلى نسبة أعلى/أدنى للجولة > 1.5.
+[تفاصيل أحمال العمل والنتائج الخام](https://github.com/formatjs/formatjs/tree/main/benchmarks/polyfills#rust-core-suite).

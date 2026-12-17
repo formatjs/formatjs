@@ -1,0 +1,262 @@
+إضافة بناء شاملة لـ FormatJS، تدعم **Vite** و**Webpack** و**Rollup** و**esbuild** و**Rspack** و**Rsbuild** بقاعدة شيفرة واحدة.
+
+تعالج رسائل السلاسل النصية المعدّة للترجمة في الوحدات التي تستخدم react-intl، وتحديدًا:
+
+- تحليل الرسائل والتحقق من توافقها مع ICU وخلوّها من أي مشكلات في الصيغة.
+- إزالة `description` من واصف الرسالة لتوفير البايتات، لأنها لا تُستخدم في وقت التشغيل.
+- خيار لإزالة `defaultMessage` من واصف الرسالة لتوفير البايتات، لأنها لا تُستخدم في وقت التشغيل.
+- حقن معرّف الرسالة تلقائيًا وفق نمط محدّد.
+
+توفر هذه الإضافة التحويلات نفسها التي توفرها [babel-plugin-formatjs](/docs/tooling/babel-plugin) و[@formatjs/ts-transformer](/docs/tooling/ts-transformer) دون الحاجة إلى Babel أو إلى محوّلات TypeScript مخصّصة. وتستخدم `oxc-parser` مع `magic-string` لعمليات بناء سريعة ومستقلة عن المصرِّف.
+
+## التثبيت
+
+<Tabs
+groupId="npm"
+defaultValue="npm"
+values={[
+{label: 'npm', value: 'npm'},
+{label: 'yarn', value: 'yarn'},
+{label: 'pnpm', value: 'pnpm'},
+]}>
+<TabItem value="npm">
+
+```sh
+npm i -D @formatjs/unplugin
+```
+
+</TabItem>
+<TabItem value="yarn">
+
+```sh
+yarn add -D @formatjs/unplugin
+```
+
+</TabItem>
+<TabItem value="pnpm">
+
+```sh
+pnpm add -D @formatjs/unplugin
+```
+
+</TabItem>
+</Tabs>
+
+تتطلب `unplugin` بالإصدار 3.4.0 أو أحدث، وتُثبَّت تلقائيًا بوصفها اعتمادية.
+
+## الاستخدام
+
+تعالج الإضافة واصفات الرسائل الواردة في: `defineMessages()` و`defineMessage()` و`intl.formatMessage` و`$t` و`$formatMessage` و`<FormattedMessage>`.
+
+تُطابَق الاستدعاءات حسب اسم الدالة أو التابع، بغضّ النظر عن الكائن المستقبِل. ويشمل ذلك
+التصريحات ضمن مساحات أسماء وقيم `additionalFunctionNames` المُعدّة. وتكون الأقواس
+ومغلِّفات TypeScript (`as`، و`satisfies`، وتأكيدات عدم القيمة الفارغة non-null، وتأكيدات
+الأقواس الزاوية) شفافة حول الواصفات المضمَّنة، وخرائط `defineMessages`،
+والعناصر المفردة، بما في ذلك التركيبات المتداخلة. وتحافظ التحويلات على
+هذه المغلِّفات.
+
+### Vite
+
+```ts
+// vite.config.ts
+import {defineConfig} from 'vite'
+import formatjs from '@formatjs/unplugin/vite'
+
+export default defineConfig({
+  plugins: [
+    formatjs({
+      idInterpolationPattern: '[sha512:contenthash:base64:6]',
+      ast: true,
+    }),
+  ],
+})
+```
+
+### Webpack
+
+```js
+// webpack.config.js
+const formatjs = require('@formatjs/unplugin/webpack').default
+
+module.exports = {
+  plugins: [
+    formatjs({
+      idInterpolationPattern: '[sha512:contenthash:base64:6]',
+      ast: true,
+    }),
+  ],
+}
+```
+
+### Rollup
+
+```js
+// rollup.config.js
+import formatjs from '@formatjs/unplugin/rollup'
+
+export default {
+  plugins: [
+    formatjs({
+      idInterpolationPattern: '[sha512:contenthash:base64:6]',
+      ast: true,
+    }),
+  ],
+}
+```
+
+### esbuild
+
+```js
+import esbuild from 'esbuild'
+import formatjs from '@formatjs/unplugin/esbuild'
+
+esbuild.build({
+  plugins: [
+    formatjs({
+      idInterpolationPattern: '[sha512:contenthash:base64:6]',
+      ast: true,
+    }),
+  ],
+})
+```
+
+### Rspack
+
+```js
+// rspack.config.js
+const formatjs = require('@formatjs/unplugin/rspack').default
+
+module.exports = {
+  plugins: [
+    formatjs({
+      idInterpolationPattern: '[sha512:contenthash:base64:6]',
+      ast: true,
+    }),
+  ],
+}
+```
+
+### Rsbuild
+
+```ts
+// rsbuild.config.ts
+import {defineConfig} from '@rsbuild/core'
+import formatjs from '@formatjs/unplugin/rsbuild'
+
+export default defineConfig({
+  plugins: [
+    formatjs({
+      idInterpolationPattern: '[sha512:contenthash:base64:6]',
+      ast: true,
+    }),
+  ],
+})
+```
+
+على سبيل المثال، إذا كان لديك هذا المكوّن:
+
+```tsx
+<FormattedMessage
+  description="A message"
+  defaultMessage="My name is {name}"
+  values={{
+    name: userName,
+  }}
+/>
+```
+
+فستُنتج الإضافة:
+
+```js
+React.createElement(FormattedMessage, {
+  id: '179jda',
+  defaultMessage: 'My name is {name}',
+  values: {
+    name: userName,
+  },
+})
+```
+
+<Admonition type="info" title="description">
+  تزيل إضافتنا أيضًا `description` لأنها مخصّصة للمترجم فقط، وليست للمستخدم
+  النهائي.
+</Admonition>
+
+## الانتقال من babel-plugin-formatjs
+
+استبدل إعدادات إضافة Babel لديك باستيراد أداة التجميع المناسبة من `@formatjs/unplugin`. فالخيارات هي نفسها.
+
+## القيم الثابتة للرسائل
+
+على FreeBSD x64، يستخدم التقييم الثابت الحزمة الاختيارية `@formatjs/cli-native-freebsd-x64`.
+
+يمكن لحقول الرسائل أن تشير إلى سلاسل نصية محلية معرَّفة بـ `const`، بما في ذلك الأسماء البديلة، والقوالب،
+وعمليات ضمّ السلاسل النصية، والشروط الثابتة. ويُجري OXC تحليل النطاق والتقييم الثابت أصليًا عبر
+`@formatjs/cli-lib`. ويجب تهيئة الثوابت قبل الإشارة إليها. ويُراعى النطاق المعجمي
+والتظليل (shadowing) في JSX وواصفات الرسائل.
+
+```tsx
+function Greeting() {
+  const greeting = 'Hello'
+  return <FormattedMessage defaultMessage={greeting} />
+}
+```
+
+تبقى القيم المستورَدة، والارتباطات القابلة للتغيير، والارتباطات المفكَّكة (destructured)، وتعابير وقت التشغيل
+دون حسم. لذا أبقِ حقول الرسائل تلك مضمَّنة مباشرةً عندما تحتاج إلى معرّفات مولَّدة
+أو أشجار AST مصرَّفة مسبقًا.
+
+يدعم التقييم الأصلي للتعابير macOS arm64، وLinux x64/arm64 (glibc
+وmusl)، وWindows x64.
+
+## الخيارات
+
+### **`overrideIdFn`**
+
+دالة بالتوقيع `(id: string, defaultMessage: string, description: string, filePath: string) => string` تتيح لك تجاوز المعرّف في كلٍّ من شيفرة JavaScript المستخرَجة والرسائل.
+
+### **`idInterpolationPattern`**
+
+إذا لم تكن لبعض واصفات الرسائل معرّفات، فسيُستخدم هذا النمط (`pattern`) لتوليد معرّفات لها تلقائيًا. القيمة الافتراضية هي `[sha512:contenthash:base64:6]`. راجع [createHash في وحدة crypto في nodejs](https://nodejs.org/api/crypto.html#crypto_crypto_createhash_algorithm_options) لمعرفة خوارزميات التجزئة، و[توثيق buffer في nodejs](https://nodejs.org/api/buffer.html#buffer_buffers_and_character_encodings) لمعرفة ترميزات الملخّص (digest).
+
+### **`removeDefaultMessage`**
+
+إزالة الحقل `defaultMessage` من شيفرة js المولَّدة بعد الاستخراج.
+
+### **`additionalComponentNames`**
+
+أسماء مكوّنات إضافية لاستخراج الرسائل منها، مثل: `['FormattedFooBarMessage']`.
+
+```ts
+formatjs({
+  idInterpolationPattern: '[sha512:contenthash:base64:6]',
+  additionalComponentNames: ['CustomButton'],
+})
+```
+
+### **`additionalFunctionNames`**
+
+أسماء دوال إضافية لاستخراج الرسائل منها، مثل: `['$formatMessage']`.
+
+```ts
+formatjs({
+  idInterpolationPattern: '[sha512:contenthash:base64:6]',
+  additionalFunctionNames: ['t', '$formatMessage'],
+})
+```
+
+### **`ast`**
+
+التحليل المسبق لـ `defaultMessage` إلى شجرة AST لأداء أسرع في وقت التشغيل. لا يكون لهذا العلم أي أثر عندما تكون قيمة `removeDefaultMessage` هي `true`.
+
+### **`preserveWhitespace`**
+
+عند ضبطه على true، يُعطَّل تشذيب الرسائل (حذف المسافات البيضاء).
+
+### **`flatten`**
+
+ما إذا كان يجب رفع المحدِّدات (selectors) وتسطيح الجمل قدر الإمكان قبل توليد المعرّفات. القيمة الافتراضية هي `false` لمطابقة `formatjs extract` و`babel-plugin-formatjs` و`@formatjs/ts-transformer`. اضبط `flatten: true` عند استخدام `formatjs extract --flatten` لكي تبقى المعرّفات المولَّدة متطابقة.
+
+### **`sourceMap`**
+
+ما إذا كان يجب توليد خرائط المصدر (source maps) للملفات المحوَّلة. القيمة الافتراضية هي `true`. اضبط `sourceMap: false` لتخطّي `MagicString.generateMap()` عندما تتجاهل عملية البناء لديك خرائط المصدر.

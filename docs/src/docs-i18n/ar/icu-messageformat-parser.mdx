@@ -1,0 +1,118 @@
+يحلّل [نصوص رسائل ICU](https://unicode-org.github.io/icu/userguide/format_parse/messages) إلى شجرة AST باستخدام JavaScript.
+
+[![npm Version](https://badgen.net/npm/v/@formatjs/icu-messageformat-parser)](https://www.npmjs.com/package/@formatjs/icu-messageformat-parser)
+[![size](https://badgen.net/bundlephobia/minzip/@formatjs/icu-messageformat-parser)](https://bundlephobia.com/result?p=@formatjs/icu-messageformat-parser)
+
+## نظرة عامة
+
+توفّر هذه الحزمة محلّلاً بلغة JavaScript يحلّل [نصوص رسائل ICU](https://unicode-org.github.io/icu/userguide/format_parse/messages) المعيارية في الصناعة — المستخدمة للتدويل — إلى شجرة AST. ويمكن بعد ذلك استخدام شجرة AST الناتجة بواسطة مصرّف، مثل [`intl-messageformat`](/docs/intl-messageformat)، لإنتاج سلاسل نصية منسّقة وموطّنة للعرض على المستخدمين.
+
+يكتشف المحلّل دعم تهريب خصائص Unicode عند بدء التشغيل ويعود كبديل احتياطي إلى
+نطاقات الأحرف المولّدة عند عدم توفره. ولا يلزم وجود مكتبة تكميلية للتعبيرات النمطية (regex)
+لتحليل المعرّفات.
+
+تعمل وسوم النص المنسّق ومعاملات ICU على صفحات ASP.NET ScriptManager حيث
+يقوم MicrosoftAjax بتجاوز `String.prototype.startsWith`.
+
+## الاستخدام
+
+```ts
+const ast = parse(`this is {count, plural,
+  one{# dog}
+  other{# dogs}
+}`)
+```
+
+### الحفاظ على أحرف التهريب
+
+استخدم `captureEscapes: true` عند تحليل الرسائل التي سيتم طباعتها أو
+تحويلها. تحتفظ العقد الحرفية بقيمتها المفكوكة `value` وتضيف سلسلة نصية `rawValue`
+تحتوي على كتابتها الأصلية في ICU:
+
+```ts
+import {parse} from '@formatjs/icu-messageformat-parser'
+import {printAST} from '@formatjs/icu-messageformat-parser/printer.js'
+
+const message = "a''''{name}"
+const ast = parse(message, {captureEscapes: true})
+printAST(ast) // "a''''{name}"
+```
+
+تبقى `rawValue` محفوظة بعد التحويل التسلسلي إلى JSON. ويظل التنسيق يستخدم القيمة المفكوكة.
+يتحقق الطابع (printer) من صحة `rawValue` مقابل القيمة الحالية والسياق قبل
+إعادة استخدامها. ويُعاد تهريب الكتابة القديمة أو غير المناسبة. وقد يتطلب نقل النصوص الحرفية إلى سياق آخر
+علامات اقتباس مختلفة؛ بينما يبقى ترتيب المحددات وتنسيق المعاملات قياسياً.
+دون `rawValue`، يُخرج الطابع أحرف تهريب قياسية مكافئة بدلاً من
+الحفاظ على الكتابة المصدرية.
+
+يكون الالتقاط معطّلاً افتراضياً للحفاظ على صغر حجم أشجار AST في وقت التشغيل. وتقوم إضافة Babel
+ومحوّل TypeScript وunplugin وأداة Rust CLI بتفعيله عند تسطيح الرسائل.
+ويستخدم مستدعو Rust الخيار `ParserOptions { capture_escapes: true, ..Default::default() }`.
+
+يحافظ رفع المحددات (Selector hoisting) على نطاق `#` في صيغ الجمع والإزاحات. وعندما يؤدي نقل
+`#` المعدّل بإزاحة إلى تغيير معناه، يُبقي التسطيح ذلك الجزء من
+الرسالة داخل نطاق الجمع الأصلي الخاص به.
+
+### مثال
+
+```tsx live
+<pre>
+  {JSON.stringify(
+    IcuMessageFormatParser.parse(
+      `On {takenDate, date, short} <bold>{name}</bold> took {numPhotos, plural,
+          =0 {no photos.}
+          =1 {one photo.}
+          other {# photos.}
+        }`
+    ),
+    undefined,
+    2
+  )}
+</pre>
+```
+
+## هياكل DateTime المدعومة
+
+توفر ICU [مجموعة واسعة من الأنماط](https://www.unicode.org/reports/tr35/tr35-dates.html#Date_Field_Symbol_Table) لتخصيص تنسيق التاريخ والوقت. ومع ذلك، ليست جميعها متاحة عبر واجهة برمجة Intl في ECMA402. لذلك، لا يدعم محلّلنا سوى الأنماط التالية
+
+| الرمز | المعنى                     | ملاحظات            |
+| ----- | -------------------------- | ------------------ |
+| G     | محدّد الحقبة                |                    |
+| y     | السنة                      |                    |
+| M     | الشهر في السنة             |                    |
+| L     | الشهر المستقل في السنة     |                    |
+| d     | اليوم في الشهر             |                    |
+| E     | يوم الأسبوع                |                    |
+| e     | يوم الأسبوع المحلي         | `e..eee` غير مدعوم |
+| c     | يوم الأسبوع المحلي المستقل | `c..ccc` غير مدعوم |
+| a     | علامة صباحاً/مساءً (AM/PM)   |                    |
+| h     | الساعة [1-12]              |                    |
+| H     | الساعة [0-23]              |                    |
+| K     | الساعة [0-11]              |                    |
+| k     | الساعة [1-24]              |                    |
+| m     | الدقيقة                    |                    |
+| s     | الثانية                    |                    |
+| z     | المنطقة الزمنية            |                    |
+
+عند تمرير خيار التحليل `locale`، يستخدم الرمز `j` دورة الساعات المفضلة للغة المحلية. وتأخذ خيارات `hourCycle` الصريحة وامتدادات `u-hc` الأولوية. يدعم المحلّل كلاً من `Intl.Locale.getHourCycles()` والخاصية القديمة `hourCycles`.
+
+## المقارنة البنيوية
+
+تقبل الدالة `isStructurallySame` من `@formatjs/icu-messageformat-parser/manipulator.js`
+معاملات التاريخ/الوقت المشتركة مثل
+`Resets {resetDate, date, ::EEE} at {resetDate, time, short}.`
+يمكن للترجمات إعادة ترتيب هذه التنسيقات ولكن يجب أن تحتفظ بكلا الدورين.
+
+## اختبارات الأداء
+
+```
+complex_msg AST length 10861
+normal_msg AST length 1665
+simple_msg AST length 364
+string_msg AST length 131
+
+complex_msg x 29,940 ops/sec ±1.23% (89 runs sampled)
+normal_msg x 253,612 ops/sec ±1.01% (92 runs sampled)
+simple_msg x 1,805,642 ops/sec ±0.70% (94 runs sampled)
+string_msg x 2,694,133 ops/sec ±1.05% (95 runs sampled)
+```
