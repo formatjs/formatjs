@@ -1,17 +1,16 @@
 ## Navegador
 
 <Admonition type="info" title="Suporte a navegadores">
-  Oferecemos suporte ao **IE11** e às **2 versões mais recentes de Edge, Chrome,
-  Firefox e Safari**. Se você precisar de suporte a navegadores mais antigos,
-  confira o
-  [polyfill-library](https://github.com/Financial-Times/polyfill-library), que
-  também usa `formatjs`, mas já pré-empacota outros polyfills que utilizamos.
+  Oferecemos suporte às **2 versões mais recentes de Edge, Chrome, Firefox e
+  Safari**. Se você precisar de suporte a navegadores mais antigos, confira o
+  [polyfill-library](https://github.com/mrhenry/polyfill-library), que também
+  usa `formatjs`, mas já pré-empacota outros polyfills que utilizamos.
 </Admonition>
 
 O React Intl depende destas APIs `Intl`:
 
-- [Intl.NumberFormat](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/NumberFormat): Disponível no IE11+
-- [Intl.DateTimeFormat](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/DateTimeFormat): Disponível no IE11+
+- [Intl.NumberFormat](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/NumberFormat)
+- [Intl.DateTimeFormat](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/DateTimeFormat)
 - [Intl.PluralRules](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/PluralRules): Para essa API, use o polyfill de [este pacote](/docs/polyfills/intl-pluralrules).
 - (Opcional) [Intl.RelativeTimeFormat](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/RelativeTimeFormat): Necessário se você usar [`formatRelativeTime`](/docs/react-intl/api#formatrelativetime)
   ou [`FormattedRelativeTime`](/docs/react-intl/components#formattedrelativetime). Para essa API, use o polyfill de [este pacote](/docs/polyfills/intl-relativetimeformat).
@@ -22,8 +21,6 @@ O React Intl depende destas APIs `Intl`:
   `formatDurationToParts`, [`FormattedDuration`](/docs/react-intl/components#formattedduration) e
   `FormattedDurationParts`. Para essa API, use o polyfill de
   [`@formatjs/intl-durationformat`](/docs/polyfills/intl-durationformat).
-
-Oferecemos suporte oficial ao IE11 junto com as 2 versões mais recentes de Edge, Chrome e Firefox.
 
 ## Node.js
 

@@ -116,8 +116,8 @@ Essa mudança tem como objetivo preparar o React Intl para o futuro, já que tod
 
 Se você anteriormente usava `addLocaleData` para dar suporte a navegadores mais antigos, recomendamos que faça o seguinte:
 
-1. Se você oferece suporte a navegadores que não possuem [Intl.PluralRules](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/PluralRules) (por exemplo, IE11 e Safari 12-), inclua este [polyfill](https://www.npmjs.com/package/@formatjs/intl-pluralrules) no seu build.
-2. Se você oferece suporte a navegadores que não possuem [Intl.RelativeTimeFormat](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/RelativeTimeFormat) (por exemplo, IE11, Edge e Safari 13-), inclua este [polyfill](https://www.npmjs.com/package/@formatjs/intl-relativetimeformat) no seu build junto com os dados CLDR individuais para cada localidade suportada.
+1. Se você oferece suporte a navegadores que não possuem [Intl.PluralRules](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/PluralRules) (por exemplo, Safari 12-), inclua este [polyfill](https://www.npmjs.com/package/@formatjs/intl-pluralrules) no seu build.
+2. Se você oferece suporte a navegadores que não possuem [Intl.RelativeTimeFormat](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/RelativeTimeFormat) (por exemplo, Safari 13-), inclua este [polyfill](https://www.npmjs.com/package/@formatjs/intl-relativetimeformat) no seu build junto com os dados CLDR individuais para cada localidade suportada.
 
 ```tsx
 require('@formatjs/intl-pluralrules/polyfill')

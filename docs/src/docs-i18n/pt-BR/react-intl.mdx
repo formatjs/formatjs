@@ -4,12 +4,12 @@
 
 ## Requisitos de runtime
 
-**Oferecemos suporte ao IE11 e às 2 versões mais recentes do Edge, Chrome, Firefox e Safari.**
+**Oferecemos suporte às 2 versões mais recentes do Edge, Chrome, Firefox e Safari.**
 
 O React Intl depende destas APIs de `Intl`:
 
-- [Intl.NumberFormat](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/NumberFormat): disponível no IE11+
-- [Intl.DateTimeFormat](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/DateTimeFormat): disponível no IE11+
+- [Intl.NumberFormat](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/NumberFormat)
+- [Intl.DateTimeFormat](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/DateTimeFormat)
 - [Intl.PluralRules](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/PluralRules): você pode usar o polyfill [deste pacote](/docs/polyfills/intl-pluralrules).
 - [Intl.RelativeTimeFormat](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/RelativeTimeFormat): você pode usar o polyfill [deste pacote](/docs/polyfills/intl-relativetimeformat).
 - (Opcional) [Intl.DisplayNames](https://tc39.es/proposal-intl-displaynames/): obrigatório se você usa [`formatDisplayName`](/docs/react-intl/api#formatdisplayname) ou [`FormattedDisplayName`](/docs/react-intl/components#formatteddisplayname). Você pode usar o polyfill [deste pacote](/docs/polyfills/intl-displaynames).
@@ -19,9 +19,9 @@ Se você precisar oferecer suporte a navegadores mais antigos, recomendamos o se
 1. Para navegadores sem `Intl`, inclua este [polyfill](/docs/polyfills/intl-getcanonicallocales) no build.
 2. Para `Intl.NumberFormat`, use o polyfill [`@formatjs/intl-numberformat`](/docs/polyfills/intl-numberformat).
 3. Para `Intl.DateTimeFormat`, use o polyfill [`@formatjs/intl-datetimeformat`](/docs/polyfills/intl-datetimeformat)
-4. Para navegadores sem [`Intl.PluralRules`](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/PluralRules) (por exemplo, IE11 e Safari 12 ou anterior), inclua este [polyfill](/docs/polyfills/intl-pluralrules) no build.
+4. Para navegadores sem [`Intl.PluralRules`](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/PluralRules) (por exemplo, Safari 12 ou anterior), inclua este [polyfill](/docs/polyfills/intl-pluralrules) no build.
 
-5. Para navegadores sem [Intl.RelativeTimeFormat](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/RelativeTimeFormat) (por exemplo, IE11, Edge e Safari 12 ou anterior), inclua este [polyfill](/docs/polyfills/intl-relativetimeformat) no build junto com os dados individuais do CLDR para cada localidade aceita.
+5. Para navegadores sem [Intl.RelativeTimeFormat](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/RelativeTimeFormat) (por exemplo, Safari 12 ou anterior), inclua este [polyfill](/docs/polyfills/intl-relativetimeformat) no build junto com os dados individuais do CLDR para cada localidade aceita.
 
 6. Se você precisar de `Intl.DisplayNames`, inclua este [polyfill](/docs/polyfills/intl-displaynames) no build junto com os dados individuais do CLDR para cada localidade aceita.
 
@@ -82,12 +82,12 @@ pnpm add react-intl
 </TabItem>
 </Tabs>
 
-O pacote `react-intl` do npm distribui os seguintes módulos (links do [unpkg](https://unpkg.com/)):
+O pacote `react-intl` do npm é distribuído como módulos ES com os seguintes pontos de entrada (links do [unpkg](https://unpkg.com/)):
 
-- [**CommonJS**](https://unpkg.com/react-intl@latest/index.js):
-  dependências não empacotadas, `"main"` em `package.json`, avisos durante o desenvolvimento.
-- [**ES6**](https://unpkg.com/react-intl@latest/lib/index.js):
-  dependências não empacotadas, `"module"` em `package.json`, avisos durante o desenvolvimento.
+- [**`react-intl`**](https://unpkg.com/react-intl@latest/index.js):
+  dependências não empacotadas, `"."` em `"exports"` de `package.json`, avisos durante o desenvolvimento.
+- [**`react-intl/server`**](https://unpkg.com/react-intl@latest/server.js):
+  funcionalidades que não dependem do React para [componentes de servidor](/docs/guides/nextjs-app-router), `"./server"` em `"exports"` de `package.json`.
 
 ### Bundlers de módulos
 
