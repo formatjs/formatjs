@@ -88,7 +88,19 @@ new IntlMessageFormat(
 ### ブラウザーで Intl MessageFormat を読み込む
 
 ```html
-<script src="intl-messageformat/intl-messageformat.min.js"></script>
+<script src="intl-messageformat/intl-messageformat.iife.js"></script>
+```
+
+このスクリプトは、パッケージのエクスポートを保持するグローバル変数 `IntlMessageFormat` を定義します。そのため、コンストラクターは `IntlMessageFormat.IntlMessageFormat` です。
+
+```html
+<script>
+  const message = new IntlMessageFormat.IntlMessageFormat(
+    'Hello {name}',
+    'en-US'
+  )
+  console.log(message.format({name: 'Ada'}))
+</script>
 ```
 
 ### Node.js で Intl MessageFormat を読み込む

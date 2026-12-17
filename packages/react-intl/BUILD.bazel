@@ -219,12 +219,18 @@ formatjs_test(
 )
 
 rolldown_bundle(
-    name = "%s.esbuild.iife" % PACKAGE_NAME,
+    name = "%s.iife" % PACKAGE_NAME,
     srcs = [":srcs"],
+    # A script tag has no `process`, so the default error handlers would throw.
+    define = {"process.env.NODE_ENV": "\"development\""},
     entry_point = "index.ts",
     external = ["react"],
+    format = "iife",
     global_name = "ReactIntl",
+    globals = {"react": "React"},
+    jsx = "classic",
     target = "es2020",
+    visibility = ["//tools:__pkg__"],
     deps = [
         "//:node_modules/@formatjs/icu-messageformat-parser",
         "//:node_modules/@formatjs/intl",
@@ -234,13 +240,6 @@ rolldown_bundle(
         "//packages/ecma402-abstract",
         "//packages/ecma402-abstract/types",
     ],
-)
-
-genrule(
-    name = "external-rename",
-    srcs = [":%s.esbuild.iife.js" % PACKAGE_NAME],
-    outs = ["%s.iife.js" % PACKAGE_NAME],
-    cmd = "cat $< | sed -E 's/__require\\(\"react\"\\)/window.React/g' > $@",
 )
 
 formatjs_test(

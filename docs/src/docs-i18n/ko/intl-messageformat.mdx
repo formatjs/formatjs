@@ -87,7 +87,19 @@ new IntlMessageFormat(
 ### 브라우저에서 Intl MessageFormat 로드하기
 
 ```html
-<script src="intl-messageformat/intl-messageformat.min.js"></script>
+<script src="intl-messageformat/intl-messageformat.iife.js"></script>
+```
+
+이 스크립트는 패키지의 export를 담은 `IntlMessageFormat` 전역 변수를 정의하므로, 생성자는 `IntlMessageFormat.IntlMessageFormat`입니다.
+
+```html
+<script>
+  const message = new IntlMessageFormat.IntlMessageFormat(
+    'Hello {name}',
+    'en-US'
+  )
+  console.log(message.format({name: 'Ada'}))
+</script>
 ```
 
 ### Node.js에서 Intl MessageFormat 로드하기

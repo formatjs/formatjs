@@ -87,7 +87,19 @@ Dieses Paket setzt voraus, dass das globale Objekt [`Intl`](https://developer.mo
 ### Intl MessageFormat im Browser laden
 
 ```html
-<script src="intl-messageformat/intl-messageformat.min.js"></script>
+<script src="intl-messageformat/intl-messageformat.iife.js"></script>
+```
+
+Das Skript definiert die globale Variable `IntlMessageFormat`, die die Exporte des Pakets enthält, sodass Sie den Konstruktor über `IntlMessageFormat.IntlMessageFormat` aufrufen:
+
+```html
+<script>
+  const message = new IntlMessageFormat.IntlMessageFormat(
+    'Hello {name}',
+    'en-US'
+  )
+  console.log(message.format({name: 'Ada'}))
+</script>
 ```
 
 ### Intl MessageFormat in Node.js laden

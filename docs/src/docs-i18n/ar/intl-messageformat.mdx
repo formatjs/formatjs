@@ -87,7 +87,19 @@ new IntlMessageFormat(
 ### تحميل Intl MessageFormat في المتصفح
 
 ```html
-<script src="intl-messageformat/intl-messageformat.min.js"></script>
+<script src="intl-messageformat/intl-messageformat.iife.js"></script>
+```
+
+يعرّف السكربت متغيراً عاماً باسم `IntlMessageFormat` يحتوي على صادرات الحزمة، لذا يكون الباني هو `IntlMessageFormat.IntlMessageFormat`:
+
+```html
+<script>
+  const message = new IntlMessageFormat.IntlMessageFormat(
+    'Hello {name}',
+    'en-US'
+  )
+  console.log(message.format({name: 'Ada'}))
+</script>
 ```
 
 ### تحميل Intl MessageFormat في Node.js

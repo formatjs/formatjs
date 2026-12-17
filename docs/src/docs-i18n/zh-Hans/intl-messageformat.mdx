@@ -87,7 +87,19 @@ new IntlMessageFormat(
 ### 在浏览器中加载 Intl MessageFormat
 
 ```html
-<script src="intl-messageformat/intl-messageformat.min.js"></script>
+<script src="intl-messageformat/intl-messageformat.iife.js"></script>
+```
+
+该脚本会定义一个包含该包导出的 `IntlMessageFormat` 全局变量，因此构造函数为 `IntlMessageFormat.IntlMessageFormat`：
+
+```html
+<script>
+  const message = new IntlMessageFormat.IntlMessageFormat(
+    'Hello {name}',
+    'en-US'
+  )
+  console.log(message.format({name: 'Ada'}))
+</script>
 ```
 
 ### 在 Node.js 中加载 Intl MessageFormat

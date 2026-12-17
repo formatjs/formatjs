@@ -268,7 +268,9 @@ rolldown_bundle(
     name = "polyfill.iife",
     srcs = [":srcs"],
     entry_point = "polyfill.ts",
+    format = "iife",
     target = "es2020",
+    visibility = ["//tools:__pkg__"],
     # TODO: fix this and set it back to es5
     deps = [
         "//:node_modules/@formatjs/bigdecimal",

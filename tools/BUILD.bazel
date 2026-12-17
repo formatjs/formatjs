@@ -47,6 +47,41 @@ js_test(
     entry_point = "package-sourcemaps.test.ts",
 )
 
+IIFE_POLYFILLS = [
+    "intl-datetimeformat",
+    "intl-displaynames",
+    "intl-getcanonicallocales",
+    "intl-listformat",
+    "intl-locale",
+    "intl-numberformat",
+    "intl-pluralrules",
+    "intl-relativetimeformat",
+    "intl-segmenter",
+    "intl-supportedvaluesof",
+]
+
+js_test(
+    name = "iife_bundles_test",
+    size = "small",
+    args = [
+        "--polyfill=$(rootpath //packages/%s:polyfill.iife.js)" % package
+        for package in IIFE_POLYFILLS
+    ] + [
+        "--intl-messageformat=$(rootpath //packages/intl-messageformat:intl-messageformat.iife.js)",
+        "--react-intl=$(rootpath //packages/react-intl:react-intl.iife.js)",
+    ],
+    data = [
+        "//packages/%s:polyfill.iife.js" % package
+        for package in IIFE_POLYFILLS
+    ] + [
+        "//:node_modules/react",
+        "//:node_modules/react-dom",
+        "//packages/intl-messageformat:intl-messageformat.iife.js",
+        "//packages/react-intl:react-intl.iife.js",
+    ],
+    entry_point = "iife-bundles.test.ts",
+)
+
 exports_files([
     "ast_grep_test.sh",
     "supported-locales-gen.ts",

@@ -180,7 +180,9 @@ rolldown_bundle(
     name = "polyfill.iife",
     srcs = [":srcs"],
     entry_point = "polyfill.ts",
+    format = "iife",
     target = "es6",
+    visibility = ["//tools:__pkg__"],
     deps = [
         "//:node_modules/@formatjs_generated/cldr.core",
         "//packages/ecma262-abstract",
