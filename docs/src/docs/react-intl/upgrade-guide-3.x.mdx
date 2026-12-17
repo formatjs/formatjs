@@ -116,8 +116,8 @@ This shift is meant to future-proof React Intl as these APIs are all stable and 
 
 If you previously were using `addLocaleData` to support older browsers, we recommend you do the following:
 
-1. If you're supporting browsers that do not have [Intl.PluralRules](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/PluralRules) (e.g IE11 & Safari 12-), include this [polyfill](https://www.npmjs.com/package/@formatjs/intl-pluralrules) in your build.
-2. If you're supporting browsers that do not have [Intl.RelativeTimeFormat](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/RelativeTimeFormat) (e.g IE11, Edge, Safari 13-), include this [polyfill](https://www.npmjs.com/package/@formatjs/intl-relativetimeformat) in your build along with individual CLDR data for each locale you support.
+1. If you're supporting browsers that do not have [Intl.PluralRules](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/PluralRules) (e.g. Safari 12-), include this [polyfill](https://www.npmjs.com/package/@formatjs/intl-pluralrules) in your build.
+2. If you're supporting browsers that do not have [Intl.RelativeTimeFormat](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/RelativeTimeFormat) (e.g. Safari 13-), include this [polyfill](https://www.npmjs.com/package/@formatjs/intl-relativetimeformat) in your build along with individual CLDR data for each locale you support.
 
 ```tsx
 require('@formatjs/intl-pluralrules/polyfill')
@@ -136,7 +136,8 @@ When using React Intl in Node.js, you need **Node.js 16 or later**, which includ
 All types should be available from top level `index` file without importing from specific subfiles. For example:
 
 ```ts
-
+import {IntlShape} from 'react-intl' // Correct
+import {IntlShape} from 'react-intl/lib/types' // Incorrect
 ```
 
 If we're missing any interface top level support, please let us know and/or submitting a PR is greatly appreciated :)
@@ -183,7 +184,7 @@ When we introduced `FormattedRelative`, the spec for [`Intl.RelativeTimeFormat`]
 <FormattedRelativeTime value={2} unit="second" style="narrow" />
 ```
 
-5. `updateInterval` becomes `updateIntervalInSeconds` and will only take the time delta in seconds. Update behavior remains the same, e.g:
+4. `updateInterval` becomes `updateIntervalInSeconds` and will only take the time delta in seconds. Update behavior remains the same, e.g:
 
 ```tsx
 <FormattedRelativeTime
@@ -200,11 +201,11 @@ When we introduced `FormattedRelative`, the spec for [`Intl.RelativeTimeFormat`]
 // 60 seconds later: `1m ago`
 ```
 
-6. `initialNow` has been removed.
+5. `initialNow` has been removed.
 
 Similarly, the functional counterpart of this component which is `formatRelative` has been renamed to `formatRelativeTime` and its parameters have been changed to reflect this component's props accordingly.
 
-7. Implementing `FormattedRelative` behavior
+6. Implementing `FormattedRelative` behavior
 
 You can use `@formatjs/intl-utils` to get close to the previous behavior like this:
 

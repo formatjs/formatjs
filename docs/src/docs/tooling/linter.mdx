@@ -1157,17 +1157,6 @@ I have {count} {
 }
 ```
 
-**Bad:**
-
-```icu-message-format
-I have {count} {
-  count, plural,
-    one {apple}
-    other {apples}
-  }
-}
-```
-
 **Good:**
 
 ```icu-message-format
@@ -1205,7 +1194,7 @@ I have {
 
 ```icu-message-format
 I won the {ranking}{
-  count, selectordinal,
+  ranking, selectordinal,
     one {st}
     two {nd}
     few {rd}
@@ -1216,8 +1205,8 @@ I won the {ranking}{
 **Good:**
 
 ```icu-message-format
-I won the {ranking}{
-  count, selectordinal,
+I won the {
+  ranking, selectordinal,
     one {#st}
     two {#nd}
     few {#rd}
