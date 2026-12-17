@@ -1,0 +1,83 @@
+## Upgrade auf React Intl 12
+
+React Intl 11 war eine instabile Übergangsversion.
+Führen Sie das Upgrade von Version 10 oder 11 auf den neuesten 12.x-Patch durch und verwenden Sie TypeScript 5.4 oder neuer.
+Das JavaScript-Formatierungsverhalten bleibt unverändert.
+
+## Nachrichtentypen generieren
+
+Aktivieren Sie diese ESLint-Regel und führen Sie `eslint --fix` aus:
+
+```json
+{
+  "rules": {
+    "formatjs/enforce-message-types": ["error", {"generateTypes": true}]
+  }
+}
+```
+
+Die Regel liest Ihre ICU-Nachrichten und ergänzt deren Argumenttypen:
+
+```tsx
+// Before
+const items = defineMessage({defaultMessage: '{count, number} items'})
+
+// After autofix
+const items = defineMessage<{readonly count: number | bigint}>({
+  defaultMessage: '{count, number} items',
+})
+
+intl.$t(items, {count: 2}) // OK
+intl.$t(items, {count: 'two'}) // Type error
+intl.$t(items) // Type error: count is required
+```
+
+Nachrichten ohne Argumente benötigen keinen generischen Typparameter: `defineMessage({defaultMessage:
+'Hello'})` lehnt zusätzliche Werte standardmäßig ab. Autofix entfernt redundantes `<{}>`.
+Nachrichten mit Argumenten benötigen die generierten Typen – auch beim Upgrade von
+einem früheren 12.x-Patch.
+
+Lassen Sie die Regel aktiviert, damit Typen bei Änderungen an Nachrichten aktualisiert werden. Beheben Sie verbleibende
+Diagnosen manuell; unterstützte Muster finden Sie in der [Regeldokumentation](/docs/tooling/linter#enforce-message-types).
+
+## Diese Breaking Changes prüfen
+
+### Formatierer-Generics beschreiben nun Nachrichtenargumente
+
+Der erste generische Typparameter von `formatMessage` und `$t` beschreibt nun ICU-Argumente.
+Der Typ für die Rich-Text-Ausgabe steht nun an zweiter Stelle und ist standardmäßig `React.ReactNode`:
+
+```tsx
+// Before
+intl.$t<React.ReactNode>(descriptor, values)
+
+// After
+intl.$t<{name: MessageValue}, React.ReactNode>(descriptor, values)
+```
+
+Importieren Sie `MessageValue` aus `react-intl`. Lassen Sie bei typisierten Ergebnissen von `defineMessage` oder
+`defineMessages` die Generics am Aufrufort weg — der Deskriptor liefert sie mit.
+Für einfache, nicht typisierte Deskriptoren gelten weiterhin keine strikten Argumentprüfungen.
+
+### Ergebnisse der Helper sind schreibgeschützt
+
+Erstellen Sie einen neuen Deskriptor oder Katalog, anstatt das Ergebnis von
+`defineMessage` oder `defineMessages` zu verändern. Dies ist eine TypeScript-Einschränkung; Objekte
+werden zur Laufzeit nicht eingefroren.
+
+Wenn Sie neben expliziten Argumenttypen literale IDs oder benutzerdefinierte Metadaten benötigen,
+verwenden Sie `defineMessage<Values, typeof descriptor>(descriptor)` oder
+`defineMessages<Contracts, typeof catalog>(catalog)`. TypeScript kann den zweiten generischen
+Typparameter nicht inferieren, sobald Sie den ersten angeben.
+
+Veraltete Instanziierungsausdrücke wie `defineMessages<Key, Descriptor>` benötigen den
+dritten generischen Typparameter: `defineMessages<Key, Descriptor, Record<Key, Descriptor>>`.
+
+### Typisiertes FormattedMessage prüft Werte
+
+`<FormattedMessage {...items} values={{count: 2}} />` prüft dieselben Argumenttypen
+wie `$t`. Erforderliche Argumente verlangen `values`; Rich-Text-Tags verlangen Callbacks.
+Vermeiden Sie es, typisierte Deskriptoren auf `MessageDescriptor` zu erweitern, da diese Prüfungen sonst verloren gehen.
+
+Für Aufrufe nur mit ID können Sie optional
+[Nachrichtenargumente registrieren](/docs/react-intl/api#registrierte-nachrichtenargumente).

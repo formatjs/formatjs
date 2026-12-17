@@ -1,0 +1,39 @@
+## Inkompatible API-Änderungen
+
+- Für alle angegebenen Tags muss ein entsprechender Wert vorhanden sein. Fehlt er, wird ein Fehler ausgelöst. Beispiel:
+
+```tsx
+new IntlMessageFormat('a<b>strong</b>').format({
+  b: (...chunks) => <strong>{chunks}</strong>,
+})
+```
+
+- Die Formatierung selbstschließender Tags ist nicht zulässig, da wir dafür bereits die ICU-Syntax `{placeholder}` verwenden.
+- XML-/HTML-Tags werden wie andere ICU-Konstrukte mit einem Apostroph maskiert.
+- Die Abhängigkeit von DOMParser und die Einschränkungen für leere Elemente wie `<link>` entfallen. In Node benötigen Sie daher kein Polyfill für DOMParser mehr.
+- `FormattedHTMLMessage` und `intl.formatHTMLMessage` wurden entfernt, da `FormattedMessage` eingebettete HTML-Tags jetzt vollständig unterstützt.
+
+## Warum diese Änderungen?
+
+- `FormattedHTMLMessage` und `intl.formatHTMLMessage` entstanden, als React noch recht neu war. Diese Komponenten erleichterten die Migration von reinem HTML zu JSX. Angesichts der heutigen Verbreitung von React und der Möglichkeit, mit `FormattedMessage` eingebettete HTML-Tags zu rendern, sind sie nicht mehr nötig.
+- In der ersten Version der Unterstützung für eingebettetes HTML konnten alle Tags ohne entsprechenden Formatierer als unverarbeitetes HTML gerendert werden. Intern erhielten wir den Hinweis, dass das unveränderte Rendern eingebetteter HTML-Tags ohne Bereinigung ein XSS-Risiko darstellt. Deshalb müssen Sie unverarbeitete HTML-Tags ausdrücklich zulassen, indem Sie sie mit einem Apostroph maskieren. Wir werden auch unseren Linter um eine entsprechende Prüfung erweitern.
+
+## Eingebettetes HTML in Nachrichten ersetzen
+
+Um das frühere Verhalten von `FormattedHTMLMessage` und `intl.formatHTMLMessage` wiederherzustellen, empfehlen wir die Rich-Text-Formatierung wie folgt:
+
+Bisher:
+
+```ts
+intl.formatHTMLMessage('This is a <a href="foo">link</a>')
+```
+
+Neu:
+
+```tsx
+intl.formatMessage('This is a <a>link</a>', {
+  a: (...chunks) => sanitizeHTML(`<a href="foo">${chunks.join('')}</a>`),
+})
+```
+
+So müssen Entwickler das gerenderte HTML und die Textabschnitte immer bereinigen, was das XSS-Risiko minimiert.

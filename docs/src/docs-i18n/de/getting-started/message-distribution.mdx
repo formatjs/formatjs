@@ -1,0 +1,217 @@
+Nachdem Sie Ihre Nachrichten deklariert, extrahiert, an Ihren Übersetzungsanbieter gesendet und das übersetzte JSON im selben Format zurückerhalten haben, geht es nun darum, wie das übersetzte JSON verteilt und genutzt wird.
+
+## Nachrichten kompilieren
+
+Nehmen wir das Beispiel aus [Nachrichtenextraktion](/docs/getting-started/message-extraction) und gehen davon aus, dass wir mit der französischen Version arbeiten und die Datei `lang/fr.json` heißt:
+
+```json
+{
+  "hak27d": {
+    "defaultMessage": "Panneau de configuration",
+    "description": "title of control panel section"
+  },
+  "haqsd": {
+    "defaultMessage": "Supprimer l'utilisateur {name}",
+    "description": "delete button"
+  },
+  "19hjs": {
+    "defaultMessage": "nouveau mot de passe",
+    "description": "placeholder text"
+  },
+  "explicit-id": {
+    "defaultMessage": "Confirmez le mot de passe",
+    "description": "placeholder text"
+  }
+}
+```
+
+Wir können [@formatjs/cli](/docs/tooling/cli) verwenden, um diese Datei in eine von react-intl nutzbare JSON-Datei zu kompilieren:
+
+Fügen Sie den folgenden Befehl zu `scripts` in Ihrer `package.json` hinzu:
+
+```json
+{
+  "scripts": {
+    "compile": "formatjs compile"
+  }
+}
+```
+
+und führen Sie ihn mit `npm` aus:
+
+<Tabs
+groupId="npm"
+defaultValue="npm"
+values={[
+{label: 'npm', value: 'npm'},
+{label: 'yarn', value: 'yarn'},
+]}>
+<TabItem value="npm">
+
+```sh
+npm run compile -- lang/fr.json --ast --out-file compiled-lang/fr.json
+```
+
+</TabItem>
+<TabItem value="yarn">
+
+```sh
+yarn compile lang/fr.json --ast --out-file compiled-lang/fr.json
+```
+
+</TabItem>
+</Tabs>
+
+<Admonition type="info" title="Nachrichten in AST parsen">
+  Wir empfehlen, Ihre Nachrichten in einen AST zu kompilieren, da wir so das
+  Parsen zur Laufzeit überspringen können. Dadurch wird Ihre Anwendung
+  performanter.
+</Admonition>
+
+## Integration in ein Translation Management System (TMS)
+
+Wenn Ihr TMS bzw. Anbieter ein anderes JSON-Format verwendet, bevorzugen Sie einen der eingebauten `--format`-Formatierernamen oder bereiten Sie die Datei vor dem Aufruf von `@formatjs/cli` auf. Die Übergabe einer benutzerdefinierten Formatiererdatei an `compile --format <formatFile>` ist veraltet und gibt eine Warnung aus. Der veraltete Ablauf mit Formatiererdatei sieht beispielsweise so aus:
+
+Wenn Ihr Anbieter ein Format wie das folgende akzeptiert
+
+```json
+{
+  "[id]": {
+    "string": "[message]",
+    "comment": "[description]"
+  }
+}
+```
+
+können Sie Folgendes ausführen
+
+<Tabs
+groupId="npm"
+defaultValue="npm"
+values={[
+{label: 'npm', value: 'npm'},
+{label: 'yarn', value: 'yarn'},
+]}>
+<TabItem value="npm">
+
+```sh
+npm run compile -- lang/fr.json --ast --out-file compiled-lang/fr.json --format formatter.js
+```
+
+</TabItem>
+<TabItem value="yarn">
+
+```sh
+yarn compile lang/fr.json --ast --out-file compiled-lang/fr.json --format formatter.js
+```
+
+</TabItem>
+</Tabs>
+
+wobei `formatter.js` wie folgt aussieht:
+
+```js
+export function compile(msgs) {
+  const results = {}
+  for (const [id, msg] of Object.entries(msgs)) {
+    results[id] = msg.string
+  }
+  return results
+}
+```
+
+Bevorzugen Sie nach Möglichkeit die eingebauten Formatierer für gängige TMS.
+
+## Verteilung
+
+Obwohl jede Anwendung eine eigene Verteilungs-Pipeline hat, besteht das gemeinsame Prinzip darin, ein Gebietsschema auf seine Übersetzungsdatei abzubilden. In diesem Beispiel gehen wir davon aus, dass Ihre Pipeline dynamische `import`-Aufrufe unterstützt:
+
+<Tabs
+groupId="engine"
+defaultValue="react"
+values={[
+{label: 'Node', value: 'node'},
+{label: 'React', value: 'react'},
+{label: 'Vue3', value: 'vue'},
+]}>
+
+<TabItem value="node">
+
+```tsx
+function loadLocaleData(locale: string): Promise<Record<string, string>> {
+  switch (locale) {
+    case 'fr':
+      return import('compiled-lang/fr.json')
+    default:
+      return import('compiled-lang/en.json')
+  }
+}
+
+// A single cache instance can be shared for all locales
+const intlCache = createIntlCache()
+
+async function bootstrapApplication(locale) {
+  const messages = await loadLocaleData(locale)
+  const intl = createIntl({locale, messages}, intlCache)
+  // Now the intl object is localized and ready to use
+}
+```
+
+</TabItem>
+
+<TabItem value="react">
+
+```tsx
+function loadLocaleData(locale: string) {
+  switch (locale) {
+    case 'fr':
+      return import('compiled-lang/fr.json')
+    default:
+      return import('compiled-lang/en.json')
+  }
+}
+
+function App(props) {
+  return (
+    <IntlProvider
+      locale={props.locale}
+      defaultLocale="en"
+      messages={props.messages}
+    >
+      <MainApp />
+    </IntlProvider>
+  )
+}
+
+async function bootstrapApplication(locale, mainDiv) {
+  const messages = await loadLocaleData(locale)
+  ReactDOM.render(<App locale={locale} messages={messages} />, mainDiv)
+}
+```
+
+</TabItem>
+<TabItem value="vue">
+
+```tsx
+function loadLocaleData(locale: string) {
+  switch (locale) {
+    case 'fr':
+      return import('compiled-lang/fr.json')
+    default:
+      return import('compiled-lang/en.json')
+  }
+}
+
+async function bootstrapApplication(locale, mainDiv) {
+  const messages = await loadLocaleData(locale)
+  const app = createApp(App)
+  app.use(VueIntl, {
+    locale: 'en',
+    defaultLocale: 'en',
+    messages,
+  })
+}
+```
+
+</TabItem>
+</Tabs>

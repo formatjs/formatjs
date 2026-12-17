@@ -1,0 +1,327 @@
+Nachdem Sie einige Nachrichten deklariert haben, ist es Zeit, sie zu extrahieren.
+
+## Installation
+
+<Tabs
+groupId="npm"
+defaultValue="npm"
+values={[
+{label: 'npm', value: 'npm'},
+{label: 'yarn', value: 'yarn'},
+{label: 'pnpm', value: 'pnpm'},
+]}>
+<TabItem value="npm">
+
+```sh
+npm i -D @formatjs/cli
+```
+
+</TabItem>
+<TabItem value="yarn">
+
+```sh
+yarn add -D @formatjs/cli
+```
+
+</TabItem>
+<TabItem value="pnpm">
+
+```sh
+pnpm add -D @formatjs/cli
+```
+
+</TabItem>
+</Tabs>
+
+## Extraktion
+
+Fügen Sie den folgenden Befehl zu `scripts` in Ihrer `package.json` hinzu:
+
+```json
+{
+  "scripts": {
+    "extract": "formatjs extract"
+  }
+}
+```
+
+und führen Sie ihn mit `npm` aus:
+
+<Tabs
+groupId="npm"
+defaultValue="npm"
+values={[
+{label: 'npm', value: 'npm'},
+{label: 'yarn', value: 'yarn'},
+{label: 'pnpm', value: 'pnpm'},
+]}>
+<TabItem value="npm">
+
+```sh
+npm run extract -- 'src/**/*.ts*' --ignore='**/*.d.ts' --out-file lang/en.json --id-interpolation-pattern '[sha512:contenthash:base64:6]'
+```
+
+</TabItem>
+<TabItem value="yarn">
+
+```sh
+yarn extract 'src/**/*.ts*' --ignore='**/*.d.ts' --out-file lang/en.json --id-interpolation-pattern '[sha512:contenthash:base64:6]'
+```
+
+</TabItem>
+<TabItem value="pnpm">
+
+```sh
+pnpm extract 'src/**/*.ts*' --ignore='**/*.d.ts' --out-file lang/en.json --id-interpolation-pattern '[sha512:contenthash:base64:6]'
+```
+
+</TabItem>
+</Tabs>
+
+<Admonition type="caution" title="ID-Interpolationsmuster">
+  Stellen Sie sicher, dass dieses Muster mit `idInterpolationPattern`
+  übereinstimmt, wenn Sie `babel-plugin-formatjs` oder
+  `@formatjs/ts-transformer` in
+  [Bundler-Plugins](https://formatjs.github.io/docs/guides/bundler-plugins)
+  verwenden, da sonst der Fehler `MISSING_TRANSLATION` auftritt.
+</Admonition>
+
+Gegeben sei eine Datei mit den folgenden Nachrichten:
+
+<Tabs
+groupId="engine"
+defaultValue="react"
+values={[
+{label: 'React', value: 'react'},
+{label: 'Vue3', value: 'vue'},
+]}>
+
+<TabItem value="react">
+
+```tsx
+function PasswordChange() {
+  const intl = useIntl()
+  return (
+    <li>
+      <input
+        placeholder={intl.formatMessage({
+          defaultMessage: 'New Password',
+          description: 'placeholder text',
+        })}
+      />
+      <input
+        placeholder={intl.formatMessage({
+          id: 'explicit-id',
+          defaultMessage: 'Confirm Password',
+          description: 'placeholder text',
+        })}
+      />
+    </li>
+  )
+}
+
+export function List(props) {
+  const intl = useIntl()
+  return (
+    <section>
+      <header>
+        <FormattedMessage
+          defaultMessage="Control Panel"
+          description="title of control panel section"
+        />
+      </header>
+      <ul>
+        <li>
+          <button>
+            <FormattedMessage
+              defaultMessage="Delete user {name}"
+              description="Delete button"
+              values={{
+                name: props.name,
+              }}
+            />
+          </button>
+        </li>
+        <PasswordChange />
+      </ul>
+    </section>
+  )
+}
+```
+
+</TabItem>
+
+<TabItem value="vue">
+
+```vue
+<template>
+  <section>
+    <header>
+      {{
+        $formatMessage({
+          defaultMessage: 'Control Panel',
+          description: 'title of control panel section',
+        })
+      }}
+    </header>
+    <ul>
+      <li>
+        <button>
+          {{
+            $formatMessage(
+              {
+                defaultMessage: 'Delete user {name}',
+                description: 'Delete button',
+              },
+              {
+                name: props.name,
+              }
+            )
+          }}
+        </button>
+      </li>
+      <li>
+        <input :placeholder="newPwdPlaceholder" />
+        <input :placeholder="confirmPwdPlaceholder" />
+      </li>
+    </ul>
+  </section>
+</template>
+
+<script>
+export default {
+  inject: ['intl'],
+  props: ['name'],
+  data() {
+    return {
+      name: this.name,
+      newPwdPlaceholder: intl.formatMessage({
+        defaultMessage: 'New Password',
+        description: 'placeholder text',
+      }),
+      confirmPwdPlaceholder: intl.formatMessage({
+        id: 'explicit-id',
+        defaultMessage: 'Confirm Password',
+        description: 'placeholder text',
+      }),
+    }
+  },
+}
+</script>
+```
+
+</TabItem>
+</Tabs>
+
+Das Ausführen des obigen Befehls erstellt eine Datei namens `lang/en.json`:
+
+```json
+{
+  "hak27d": {
+    "defaultMessage": "Control Panel",
+    "description": "title of control panel section"
+  },
+  "haqsd": {
+    "defaultMessage": "Delete user {name}",
+    "description": "delete button"
+  },
+  "19hjs": {
+    "defaultMessage": "New Password",
+    "description": "placeholder text"
+  },
+  "explicit-id": {
+    "defaultMessage": "Confirm Password",
+    "description": "placeholder text"
+  }
+}
+```
+
+<Admonition type="info" title="Nachrichten-ID">
+  Während der Extraktion behalten wir explizit deklarierte IDs bei und fügen für
+  Nachrichten ohne ID einen Hash als ID ein. Wir raten von expliziten IDs ab, da
+  diese zu Kollisionen führen können.
+</Admonition>
+
+## Automatische ID-Generierung
+
+Da von manuellen IDs abgeraten wird, stellen wir ein `babel`-Plugin und einen `TypeScript`-AST-Transformer bereit, die Nachrichten-IDs automatisch in Ihren transpilierten Code einfügen. Weitere Details finden Sie unter [Bundler-Plugins](https://formatjs.github.io/docs/guides/bundler-plugins).
+
+## Integration in ein Translation Management System (TMS)
+
+Das von `@formatjs/cli` erzeugte Standardformat funktioniert möglicherweise nicht direkt mit dem jeweiligen TMS bzw. Anbieter, mit dem Sie arbeiten. Sie können mit `--format <formatFile>` einen benutzerdefinierten Formatierer angeben, mit dem sich dieses Format in ein auf Ihr TMS zugeschnittenes Format umwandeln lässt. Zum Beispiel:
+
+Wenn Ihr Anbieter ein Format wie das folgende akzeptiert
+
+```json
+{
+  "[id]": {
+    "string": "[message]",
+    "comment": "[description]"
+  }
+}
+```
+
+können Sie Folgendes ausführen
+
+<Tabs
+groupId="npm"
+defaultValue="npm"
+values={[
+{label: 'npm', value: 'npm'},
+{label: 'yarn', value: 'yarn'},
+{label: 'pnpm', value: 'pnpm'},
+]}>
+<TabItem value="npm">
+
+```sh
+npm run extract -- "src/**/*.{ts,tsx,vue}" --out-file lang/en.json --id-interpolation-pattern '[sha512:contenthash:base64:6]' --format formatter.js
+```
+
+</TabItem>
+<TabItem value="yarn">
+
+```sh
+yarn extract "src/**/*.{ts,tsx,vue}" --out-file lang/en.json --id-interpolation-pattern '[sha512:contenthash:base64:6]' --format formatter.js
+```
+
+</TabItem>
+<TabItem value="pnpm">
+
+```sh
+pnpm extract "src/**/*.{ts,tsx,vue}" --out-file lang/en.json --id-interpolation-pattern '[sha512:contenthash:base64:6]' --format formatter.js
+```
+
+</TabItem>
+</Tabs>
+
+wobei `formatter.js` wie folgt aussieht:
+
+```js
+export function format(msgs) {
+  const results = {}
+  for (const [id, msg] of Object.entries(msgs)) {
+    results[id] = {
+      string: msg.defaultMessage,
+      comment: msg.description,
+    }
+  }
+  return results
+}
+```
+
+Wir stellen außerdem mehrere [eingebaute Formatierer](/docs/tooling/cli#integrierte-formatierer) für die Integration mit Drittanbieter-TMS bereit – Pull Requests für weitere Formatierer sind jederzeit willkommen.
+
+| TMS                                                                                                           | `--format`  |
+| ------------------------------------------------------------------------------------------------------------- | ----------- |
+| [BabelEdit](https://www.codeandweb.com/babeledit/format-js)                                                   | `simple`    |
+| [Crowdin Chrome JSON](https://support.crowdin.com/file-formats/chrome-json/)                                  | `crowdin`   |
+| [Lingohub](https://lingohub.com/developers/resource-files/json-localization/)                                 | `simple`    |
+| [Localize's Simple JSON](https://developers.localizejs.com/docs/simple-json-import-export)                    | `simple`    |
+| [Localizely](https://localizely.com/flat-json-file/?tab=react-intl)                                           | `simple`    |
+| [locize](https://docs.locize.com/integration/supported-formats#json-nested)                                   | `simple`    |
+| [Lokalise Structured JSON](https://docs.lokalise.com/en/articles/3229161-structured-json)                     | `lokalise`  |
+| [Phrase Strings](https://support.phrase.com/hc/en-us/articles/6111390065948--JSON-React-Intl-Simple-Strings-) | `simple`    |
+| [POEditor Key-Value JSON](https://poeditor.com/localization/files/key-value-json)                             | `simple`    |
+| [SimpleLocalize JSON](https://simplelocalize.io/docs/file-formats/simplelocalize-json/)                       | `simple`    |
+| [Smartling ICU JSON](https://help.smartling.com/hc/en-us/articles/360008000733-JSON)                          | `smartling` |
+| [Transifex's Structured JSON](https://docs.transifex.com/formats/json/structured-json)                        | `transifex` |

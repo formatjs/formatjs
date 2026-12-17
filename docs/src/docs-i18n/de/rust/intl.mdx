@@ -1,0 +1,329 @@
+---
+title: Intl Runtime (Rust)
+---
+
+`formatjs_intl` ist die Rust-Laufzeitumgebung auf Anwendungsebene. Sie kombiniert
+Nachrichtendeskriptoren, Übersetzungskataloge, die Aushandlung des Gebietsschemas mit ICU4X und
+einen gemeinsamen Cache für kompilierte Nachrichten.
+
+## Installation
+
+```toml
+[dependencies]
+formatjs_intl = "2"
+formatjs_icu_messageformat = "0.3"
+serde_json = "1"
+```
+
+Die zweite Abhängigkeit stellt `Value` und `Values` für Laufzeitargumente bereit. `serde_json`
+lädt optional vorkompilierte Kataloge.
+
+## Einen Katalog erstellen und eine Nachricht formatieren
+
+```rust
+use formatjs_icu_messageformat::{Value, Values};
+use formatjs_intl::{Intl, IntlCache, MessageCatalog, MessageDescriptor, message_descriptor};
+use std::{collections::HashMap, sync::Arc};
+
+const TASKS: MessageDescriptor = message_descriptor!(
+    id: "tasks.count",
+    default_message: "{count, plural, one {# task} other {# tasks}}",
+    description: "Task count"
+);
+
+fn main() -> Result<(), formatjs_intl::Error> {
+    let mut catalog = MessageCatalog::new();
+    catalog.insert("en", HashMap::new())?;
+    catalog.insert(
+        "fr",
+        HashMap::from([(
+            "tasks.count".to_owned(),
+            "{count, plural, one {# tâche} other {# tâches}}".to_owned(),
+        )]),
+    )?;
+
+    let catalog = Arc::new(catalog);
+    let cache = Arc::new(IntlCache::new());
+    let intl = Intl::try_new(["fr-CA", "fr"], "en", catalog, cache)?;
+    let values: Values =
+        HashMap::from([("count".to_owned(), Value::from(2_i64))]);
+
+    assert_eq!(intl.locale().to_string(), "fr");
+    assert_eq!(intl.format_message_to_string(TASKS, &values)?, "2 tâches");
+    Ok(())
+}
+```
+
+Für das Standardgebietsschema muss ein Katalog vorhanden sein, er darf aber leer sein. Bei der
+Nachrichtensuche gilt folgende Fallback-Reihenfolge:
+
+1. Katalog des ausgewählten Gebietsschemas
+2. Katalog des Standardgebietsschemas
+3. `default_message` des Deskriptors
+
+## Gebietsschemata pro Anfrage
+
+Erstellen Sie `MessageCatalog` und `IntlCache` einmalig und anschließend für jede Anfrage eine
+schlanke `Intl`-Instanz:
+
+```rust
+let intl = Intl::try_new(
+    requested_locales,
+    "en",
+    catalog.clone(),
+    cache.clone(),
+)?;
+```
+
+Die angeforderten Gebietsschemata müssen bereits nach Präferenz sortiert sein. ICU4X ermittelt
+anhand der verfügbaren Kataloge ein Fallback-Gebietsschema, etwa bei `fr-CA` den Fallback `fr`.
+Das Parsen des HTTP-Headers `Accept-Language` bleibt Aufgabe der Anwendung oder des Adapters für
+das Webframework.
+
+## Deskriptoren und IDs
+
+`message_descriptor!` akzeptiert Zeichenkettenliterale zur Kompilierzeit:
+
+```rust
+const GREETING: MessageDescriptor = message_descriptor!(
+    default_message: "Hello, {name}!",
+    description: "Greeting shown after sign-in"
+);
+```
+
+Ohne explizite `id` generiert das Makro mit `[sha512:contenthash:base64:10]` aus
+`default_message` und `description` eine ID. Die native FormatJS-CLI erkennt dasselbe Makro und
+gibt dieselbe ID aus:
+
+```sh
+formatjs extract "src/**/*.rs" --out-file messages.json
+```
+
+Verwenden Sie `id: "greeting"`, wenn Sie eine stabile semantische ID bevorzugen.
+
+## Inline-Formatierung
+
+`format_message!` erstellt einen extrahierbaren Deskriptor und formatiert ihn im selben Ausdruck.
+`values` ist optional:
+
+```rust
+use formatjs_intl::format_message;
+
+let title = format_message!(
+    &intl,
+    default_message: "Approve to continue",
+    description: "Approval card title",
+);
+let greeting = format_message!(
+    &intl,
+    default_message: "Hello, {name}!",
+    description: "Greeting shown after sign-in",
+    values: &values,
+);
+```
+
+Das Makro gibt einen `String` zurück. Es verwendet das übliche Fallback-Verfahren für Kataloge
+und Standardnachrichten. Verhindert die Cache-Infrastruktur die Formatierung, meldet das Makro
+den Fehler über `with_on_error` und gibt `default_message` unverändert zurück. Verwenden Sie
+`format_message_to_string`, wenn Sie `Result` explizit verarbeiten müssen.
+
+## Typisierter Anzeigetext
+
+Verwenden Sie `formatted_message!`, wenn eine Schnittstelle formatierten Text statt beliebiger
+Zeichenketten akzeptieren soll. Das Makro gibt `formatjs_intl::FormattedMessage` zurück und
+verwendet für Extraktion, IDs, Aushandlung des Gebietsschemas, Fallback und Fehlermeldungen über
+`with_on_error` dieselben Verfahren wie `format_message!`. Es gibt keinen Konstruktor für
+unverarbeitete Zeichenketten.
+
+Nicht übersetzte Inhalte müssen aus einem anwendungseigenen Typ stammen, der `VerbatimSource`
+implementiert. Implementieren Sie diesen Trait neben den kontrollierten Konstruktoren des
+Domänentyps, nicht für einen generischen Zeichenketten-Wrapper oder einen Diagnosefehler.
+
+```rust
+use formatjs_intl::{Intl, FormattedMessage, Verbatim, VerbatimSource, formatted_message};
+
+struct SelectedFile {
+    name: String,
+}
+
+impl VerbatimSource for SelectedFile {
+    fn as_verbatim(&self) -> &str {
+        &self.name
+    }
+}
+
+fn render(intl: &Intl, file: &SelectedFile) -> FormattedMessage {
+    formatted_message!(
+        intl,
+        default_message: "Open {path}?",
+        description: "Confirmation before opening a selected file",
+        values: { path: Verbatim::new(file) },
+    )
+}
+```
+
+`Verbatim` dient ausschließlich der Interpolation und lässt sich nicht direkt in
+`FormattedMessage` konvertieren. Zeichenketten, Pfade und beliebige `Display`-Werte
+implementieren `VerbatimSource` nicht. Daher lässt sich `Verbatim::new(&error.to_string())` nicht
+kompilieren. Anwendungen bleiben dafür verantwortlich, ihre Domänentypen und
+Trait-Implementierungen zu prüfen. Dies ist eine Schutzmaßnahme auf Typebene, keine
+Sicherheits-Sandbox.
+
+Als weitere Ersatzwerte werden verschachtelte `FormattedMessage`-Werte (auch geliehene
+Nachrichten), Zahlen, boolesche Werte und `formatjs_icu_messageformat::DateTimeValue` akzeptiert.
+Für wiederverwendbare Zuordnungen von Ersatzwerten verwenden Sie `MessageValues` und übergeben
+`values: &values`. Bei statischen Deskriptoren gibt `Intl::format_message_typed` ein
+`Result<FormattedMessage>` zurück. `format_message_typed_or_default` fängt auch
+Infrastrukturfehler mit dem Standardwert des Deskriptors ab. Lesen Sie im letzten Schritt vor der
+Anzeige das Ergebnis mit `as_str()` aus oder übernehmen Sie es mit `into_string()` als
+Zeichenkette.
+
+Migration: `FormattedMessage::verbatim(...)` wurde entfernt. Kapseln Sie zulässige unübersetzte
+Quellen in domäneneigenen Implementierungen von `VerbatimSource` und interpolieren Sie diese mit
+`Verbatim::new(&source)` in einer selbst verfassten Nachricht. Ersetzen Sie den alten Konstruktor
+weder durch einen universellen Zeichenketten-Wrapper noch durch eine `"{detail}"`-Nachricht, die
+Diagnosemeldungen durchreicht.
+
+Der Typ dokumentiert den Formatierungsweg. Er garantiert weder Übersetzungsabdeckung noch
+erfolgreiche Interpolation, HTML-Maskierung oder bereinigte Inhalte. Er ist vom bisherigen
+grundlegenden Rich-Text-Ergebnistyp `formatjs_icu_messageformat::FormattedMessage<T>` unabhängig.
+Die bisherigen Schnittstellen für die Formatierung von Zeichenketten und Rich Text bleiben
+unverändert.
+
+## Gemeinsamer Cache
+
+`IntlCache` speichert geparste Nachrichten nach Quellzeichenkette. Verwenden Sie einen
+gemeinsamen `Arc<IntlCache>` für die anfragespezifischen `Intl`-Werte, um Übersetzungen und
+Standardnachrichten nicht erneut parsen zu müssen.
+
+## Vorkompilierte Kataloge
+
+Kompilieren Sie Übersetzungen zu FormatJS-ASTs im JSON-Format, damit das Parsen der Nachrichten zur Laufzeit entfällt:
+
+```sh
+formatjs compile translations/fr.json --out-file translations/fr.compiled.json --ast
+```
+
+Deserialisieren Sie die Ausgabe und fügen Sie sie direkt ein:
+
+```rust
+use formatjs_intl::{MessageCatalog, PrecompiledMessages};
+
+let messages: PrecompiledMessages =
+    serde_json::from_str(include_str!("../translations/fr.compiled.json"))?;
+let mut catalog = MessageCatalog::new();
+catalog.insert_precompiled("fr", messages)?;
+```
+
+Diese Nachrichten lassen sich sofort nach dem Einfügen formatieren. Sowohl das Parsen zur
+Laufzeit als auch `IntlCache` entfallen.
+
+Siehe die vollständige [API von `formatjs_intl`](https://docs.rs/formatjs_intl).
+
+## ICU-Argumenttypen
+
+Inline-Werte von `format_message!` und `formatted_message!` werden vor der Konvertierung in
+Laufzeitwerte gegen jedes Vorkommen im ICU-Text geprüft. Zahlen- und Pluralargumente erfordern
+Zahlen, Datums- und Uhrzeitargumente akzeptieren Zeitstempel oder `DateTimeValue` und
+Auswahlargumente erfordern mit dem Selektor kompatible Werte. Der Parser berücksichtigt
+Maskierungen, Rich-Text-Tags und verschachtelte Zweige.
+
+`format_message!` akzeptiert Rich-Text-Tags als Callbacks, die Laufzeitbestandteile zurückgeben:
+`values: {b: |parts| Ok(parts)}`. Die Schnittstelle `formatted_message!` für lokalisierte
+Ausgaben lässt weiterhin weder Rich-Text-Callbacks noch ungeprüfte Zeichenketten zu.
+
+Diese Änderung ist inkompatibel mit Inline-Werten, deren ursprünglicher Typ bereits durch `Value`
+ersetzt wurde, einschließlich `Value::tag(...)`. Übergeben Sie stattdessen den ursprünglichen
+Skalar oder Callback. Bei expliziten Zuordnungen mit `values: &values` bleibt die
+Laufzeitvalidierung erhalten. Wiederverwendbare Deskriptoren und Aufrufe nur mit ID enthalten
+noch keine Argumentverträge. Wertebereiche und die Kompatibilität übersetzter Kataloge müssen
+weiterhin zur Laufzeit geprüft werden.
+
+## Externe ICU-Daten
+
+Bei bestehenden APIs bleiben einkompilierte ICU-Daten standardmäßig aktiviert. Um eigene
+Gebietsschemadaten bereitzustellen, deaktivieren Sie die Standardfeatures und erstellen Sie einen
+gemeinsamen Kontext:
+
+```toml
+[dependencies]
+formatjs_intl = { version = "2", default-features = false }
+icu_provider_blob = { version = "2.1", features = ["alloc"] }
+```
+
+Ein einziger Kontext stellt alle Formatierer und den Fallback für Gebietsschemata bereit.
+Anfragen wie `en-XX` oder `en-XX-u-foo-x-private` greifen auf verfügbare Daten für `en` zurück.
+Die Katalog-APIs bleiben unverändert. Verwenden Sie den Kontext für mehrere Anfragen, um
+zwischengespeicherte Nachrichten gemeinsam zu nutzen.
+
+### Eine englischsprachige App um Französisch erweitern
+
+Generieren Sie englische und französische Daten mit einer passenden
+[Version von ICU4X datagen](https://icu4x.unicode.org/2_3/tutorials/data-management/). Behalten
+Sie nur die Marker bei, die Ihre Release-Binärdatei verwendet:
+
+```sh
+cargo build --release
+icu4x-datagen --markers-for-bin target/release/my-app --locales en fr --format blob --out locale-data.postcard --overwrite
+```
+
+Ersetzen Sie `my-app` durch Ihre Binärdatei. Wenn sie den Blob mit `include_bytes!` einbettet,
+erstellen Sie zunächst einen Build mit einem Platzhalter-Blob. Generieren Sie dann den Blob und
+erstellen Sie den Build erneut. Wenn noch keine Binärdatei vorhanden ist, können Sie stattdessen
+`--markers all` verwenden. Dafür benötigen Sie die Standardfeatures von datagen (`use_wasm` oder
+`use_icu4c`). Der resultierende Blob ist deutlich größer. Laden Sie ihn einmal und fügen Sie dann
+die Übersetzungen der Anwendung hinzu:
+
+```rust
+use formatjs_intl::{Intl, IntlContext, MessageCatalog, format_message};
+use icu_provider_blob::BlobDataProvider;
+use std::{collections::HashMap, sync::Arc};
+
+fn main() -> Result<(), Box<dyn std::error::Error>> {
+    let bytes = std::fs::read("locale-data.postcard")?;
+    let provider = BlobDataProvider::try_new_from_blob(bytes.into_boxed_slice())?;
+    let context = IntlContext::try_with_provider(provider)?;
+
+    let mut catalog = MessageCatalog::new();
+    catalog.insert("en", HashMap::new())?;
+    catalog.insert(
+        "fr",
+        HashMap::from([(
+            "tasks.count".to_owned(),
+            "{count, plural, one {# tâche} other {# tâches}}".to_owned(),
+        )]),
+    )?;
+    context.check_catalog(&catalog)?;
+
+    let intl = Intl::try_new_with_context(["fr"], "en", Arc::new(catalog), &context)?;
+    let label = format_message!(
+        &intl,
+        id: "tasks.count",
+        default_message: "{count, plural, one {# task} other {# tasks}}",
+        values: { count: 2_i64 },
+    );
+    assert_eq!(label, "2 tâches");
+    Ok(())
+}
+```
+
+Jetzt verfügen alle Formatierer über französische Daten. Um ein weiteres Gebietsschema
+hinzuzufügen, generieren Sie den Blob unter Einbeziehung der vorhandenen Gebietsschemata neu,
+fügen Sie Übersetzungen hinzu und erstellen Sie den Kontext erneut. Für fehlende Provider-Daten
+gilt die übliche Fehlerbehandlung mit einer Ausnahme: Fehlt ein Gebietsschema des Katalogs
+vollständig im Blob, wird ohne Fehlermeldung mit den Basisdaten (`und`) formatiert.
+Einkompilierte Daten dienen niemals als Fallback.
+
+`IntlContext::check_catalog` validiert beim Start jeden Formatierer und nennt Gebietsschema und
+Formatierer, wenn sprachspezifische Daten auf die Basisdaten zurückfallen. So fallen auch
+teilweise fehlende Datums-, Uhrzeit- oder Pluraldaten auf. Regionale Fallbacks, regionale
+Standardwerte, globale Daten und explizites `und` bleiben gültig. Das Fallback-Verhalten zur
+Laufzeit bleibt unverändert. Generieren Sie Blobs mit `--deduplication none` oder
+`retain-base-languages`. Die Option `maximal` entfernt Gebietsschemadaten, die mit den Basisdaten
+identisch sind und für diese Prüfung benötigt werden.
+
+Ohne `compiled_data` verwenden Sie `Intl::try_new_with_context` sowie
+`IntlContext::negotiate_locale` anstelle der eigenständigen Funktion `negotiate_locale`.
+Standardcaches sind nicht verfügbar. Deaktivieren Sie auch bei direkten Abhängigkeiten von
+`formatjs_icu_messageformat` die Standardfeatures, da Cargo die Features von Abhängigkeiten
+vereinigt.

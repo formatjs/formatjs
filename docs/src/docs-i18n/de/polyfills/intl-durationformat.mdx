@@ -1,0 +1,322 @@
+Ein Polyfill für Intl.DurationFormat
+
+[![npm Version](https://img.shields.io/npm/v/@formatjs/intl-durationformat.svg?style=flat-square)](https://www.npmjs.com/package/@formatjs/intl-durationformat)
+![size](https://badgen.net/bundlephobia/minzip/@formatjs/intl-durationformat)
+
+## Konformität mit der ECMA-402-Spezifikation
+
+Dieses Paket implementiert `Intl.DurationFormat`. Angaben zur Testabdeckung und zu bekannten Einschränkungen finden Sie im [Konformitätsbericht](https://github.com/formatjs/formatjs/blob/main/knowledge-base/014-test262-conformance.md).
+
+Die Felder von Objekten, die eine Zeitdauer darstellen, werden einmal in Number-Werte
+konvertiert. Nicht ganzzahlige oder nicht endliche Ergebnisse lösen einen `RangeError` aus,
+BigInt- und Symbol-Werte einen `TypeError`.
+
+Hostobjekte wie `document.all` behalten bei Optionen und Feldern für Zeitdauern ihre
+Objektsemantik bei, auch bei der Formatierung über `Temporal.Duration.prototype.toLocaleString`.
+
+Sie können Temporal vor oder nach DurationFormat laden. Registrieren Sie nach dem Laden einer
+kompatiblen Temporal-Implementierung deren Namespace, um Zeitdauern mit Typmarkierung und
+ISO-Zeichenketten für Zeitdauern zu formatieren:
+
+```ts
+import {DurationFormat} from '@formatjs/intl-durationformat'
+
+DurationFormat.__addTemporalNamespace(Temporal)
+new DurationFormat('en', {style: 'digital'}).format('PT1H2M3S') // '1:02:03'
+```
+
+Die Installationsroutine von FormatJS Temporal übernimmt die Registrierung automatisch.
+Registrieren Sie den Namespace, bevor Sie öffentliche Methoden oder Getter von Temporal ändern.
+Die Formatierung verwendet die bei der Registrierung gespeicherten intrinsischen Funktionen.
+
+### Details zur Spezifikation
+
+- **TC39-Vorschlag**: [Intl.DurationFormat](https://tc39.es/proposal-intl-duration-format/)
+- **Stufe**: Stage 4 (endgültig verabschiedet)
+- **ECMA-402-Ausgabe**: 12. Ausgabe (Juni 2025)
+- **Seiten der Spezifikation**: 57–62
+
+### ✅ Alle Funktionen implementiert
+
+#### Kernmethoden
+
+- **`format(duration)`** – Formatiert ein Zeitdauerobjekt als lokalisierte Zeichenkette.
+- **`formatToParts(duration)`** – Formatiert eine Zeitdauer und gibt ein Array der Bestandteile zurück.
+- **`resolvedOptions()`** – Gibt die ermittelten Formatierungsoptionen zurück.
+- **`supportedLocalesOf(locales)`** – Prüft, welche Gebietsschemata unterstützt werden.
+
+#### Stiloptionen
+
+Alle 4 Stilwerte werden unterstützt:
+
+- **`'long'`** – Vollständiges Format (z. B. „3 Stunden, 25 Minuten“)
+- **`'short'`** (Standard) – Abgekürztes Format (z. B. „3 Std., 25 Min.“)
+- **`'narrow'`** – Kompaktestes Format (z. B. „3h 25m“)
+- **`'digital'`** – Digitaluhrformat (z. B. „3:25:00“)
+
+#### Zeiteinheiten
+
+Alle 10 Felder für Zeitdauern werden vollständig unterstützt:
+
+- **Jahre** (`years`)
+- **Monate** (`months`)
+- **Wochen** (`weeks`)
+- **Tage** (`days`)
+- **Stunden** (`hours`)
+- **Minuten** (`minutes`)
+- **Sekunden** (`seconds`)
+- **Millisekunden** (`milliseconds`)
+- **Mikrosekunden** (`microseconds`)
+- **Nanosekunden** (`nanoseconds`)
+
+Jede Einheit unterstützt mehrere Formatstile:
+
+- `'long'`, `'short'`, `'narrow'` – Textbasierte Formate
+- `'numeric'` – Numerisches Format
+- `'2-digit'` – Zweistelliges numerisches Format (für Stunden, Minuten und Sekunden)
+
+#### Anzeige steuern
+
+Anzeigeoptionen pro Einheit mit den Werten `'always'` | `'auto'`:
+
+- `yearsDisplay`, `monthsDisplay`, `weeksDisplay`, `daysDisplay`
+- `hoursDisplay`, `minutesDisplay`, `secondsDisplay`
+- `millisecondsDisplay`, `microsecondsDisplay`, `nanosecondsDisplay`
+
+Bei `'auto'` werden Nullwerte ausgelassen, bei `'always'` werden sie angezeigt.
+
+#### Weitere Optionen
+
+- **`fractionalDigits`** – Anzahl der Nachkommastellen festlegen (0–9 Stellen)
+- **`numberingSystem`** – Alternative Zahlensysteme (über 50 werden unterstützt)
+- **`localeMatcher`** – Algorithmus zur Auflösung des Gebietsschemas (`'best fit'` oder `'lookup'`)
+
+### Anwendungsbeispiel
+
+#### Globaler Import
+
+```js
+import '@formatjs/intl-durationformat/polyfill.js'
+
+const formatter = new Intl.DurationFormat('en', {
+  style: 'long',
+  hours: 'numeric',
+  minutes: 'numeric',
+  seconds: 'numeric',
+})
+
+formatter.format({hours: 3, minutes: 25, seconds: 7})
+// "3 hours, 25 minutes, 7 seconds"
+
+// Digital format
+const digital = new Intl.DurationFormat('en', {style: 'digital'})
+digital.format({hours: 1, minutes: 30, seconds: 45})
+// "1:30:45"
+
+// formatToParts
+const parts = formatter.formatToParts({hours: 2, minutes: 30})
+// [
+//   {type: "integer", value: "2", unit: "hour"},
+//   {type: "literal", value: " hours, "},
+//   {type: "integer", value: "30", unit: "minute"},
+//   {type: "literal", value: " minutes"}
+// ]
+```
+
+<Admonition type="info">
+    Der globale Import enthält keine TypeScript-Typdeklarationen.
+    Für TypeScript-Projekte empfehlen wir stattdessen ES-Modul-Importe.
+
+    Wenn Sie den globalen Import verwenden, müssen Sie die entsprechenden Typdeklarationsdateien (.d.ts) manuell in Ihr Projekt einbinden, um Typfehler zu vermeiden.
+
+</Admonition>
+
+#### ES-Module
+
+```js
+import {DurationFormat} from '@formatjs/intl-durationformat'
+
+const formatter = new DurationFormat('en', {
+  style: 'long',
+  hours: 'numeric',
+  minutes: 'numeric',
+  seconds: 'numeric',
+})
+
+formatter.format({hours: 3, minutes: 25, seconds: 7})
+// "3 hours, 25 minutes, 7 seconds"
+```
+
+## Installation
+
+<Tabs
+groupId="npm"
+defaultValue="npm"
+values={[
+{label: 'npm', value: 'npm'},
+{label: 'yarn', value: 'yarn'},
+{label: 'pnpm', value: 'pnpm'},
+]}>
+<TabItem value="npm">
+
+```sh
+npm i @formatjs/intl-durationformat
+```
+
+</TabItem>
+<TabItem value="yarn">
+
+```sh
+yarn add @formatjs/intl-durationformat
+```
+
+</TabItem>
+<TabItem value="pnpm">
+
+```sh
+pnpm add @formatjs/intl-durationformat
+```
+
+</TabItem>
+</Tabs>
+
+## Voraussetzungen
+
+- [`Intl.ListFormat`](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Intl/ListFormat) oder [Polyfill](intl-listformat)
+- [`Intl.NumberFormat`](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Intl/NumberFormat) oder [Polyfill](intl-numberformat).
+
+Laden Sie bei Bedarf das NumberFormat- oder ListFormat-Polyfill, bevor Sie
+DurationFormat-Instanzen erstellen. Verwenden Sie den Einstiegspunkt `polyfill` oder
+`polyfill-force` des Pakets, damit neue Instanzen den installierten Formatierer verwenden. Jede
+Instanz behält die bei ihrer Erstellung ausgewählten Formatierer bei.
+
+## Verwendung
+
+### Einfache Verwendung
+
+```tsx
+import '@formatjs/intl-durationformat/polyfill.js'
+```
+
+### Dynamischer Import mit Funktionsprüfung
+
+```tsx
+import {shouldPolyfill} from '@formatjs/intl-durationformat/should-polyfill.js'
+
+async function polyfill() {
+  if (shouldPolyfill()) {
+    await import('@formatjs/intl-durationformat/polyfill-force.js')
+  }
+}
+```
+
+## Zahlensystem validieren
+
+Bei einer syntaktisch gültigen, aber nicht unterstützten Option `numberingSystem` wird das vom
+Gebietsschema unterstützte Zahlensystem verwendet. Nur fehlerhafte Unicode-Typkennungen lösen
+einen `RangeError` aus.
+
+## Zeitdauerdatensatz validieren
+
+Jedes Feld der Zeitdauer wird einmal in der von ECMA-402 vorgegebenen Reihenfolge gelesen. Alle
+Felder müssen sich in endliche Ganzzahlen mit demselben Vorzeichen umwandeln lassen. Ungültige
+numerische Felder lösen einen `RangeError` aus, ein leerer Datensatz einen `TypeError`. Die
+Absolutwerte für Jahre, Monate und Wochen müssen kleiner als `2 ** 32` sein, der Absolutwert der
+normalisierten Sekunden kleiner als `2 ** 53`. Sekundenbruchteile fließen exakt in den
+Grenzwertvergleich ein.
+
+## Integrierte Metadaten
+
+`DurationFormat.length` ist `0` und `DurationFormat.supportedLocalesOf.length` ist `1`. Instanzen
+identifizieren sich als `[object Intl.DurationFormat]` über `Symbol.toStringTag`.
+`resolvedOptions()` gibt die Eigenschaften in der Reihenfolge der Spezifikation zurück und lässt
+`fractionalDigits` weg, wenn kein expliziter Wert festgelegt wurde.
+
+## Negative Zeitdauern
+
+Eine negative Zeitdauer hat genau ein Minuszeichen vor der ersten angezeigten Einheit. Das gilt
+auch bei einer führenden Null: Die digitale Formatierung von `{seconds: -1}` ergibt im Englischen
+`"-0:00:01"`. Bei nachfolgenden Einheiten lassen sowohl `format()` als auch `formatToParts()` die
+Vorzeichen weg.
+
+Numerische Zeitdauerfelder verwenden auch bei großen Werten keine Gruppierungstrennzeichen. Die
+Trennzeichen für die Uhrzeit richten sich nach dem bei der Erstellung des Formatierers
+ermittelten Gebietsschema. Textstile behalten die gebietsspezifische Gruppierung bei.
+Berechnungen mit Bruchteilen bewahren den exakten ganzzahligen Wert jeder Eingabe vom Typ Number,
+auch außerhalb des Bereichs sicher darstellbarer Ganzzahlen.
+
+Ein numerischer Zeitstil gilt auch für kleinere Einheiten. Minuten und Sekunden bleiben
+standardmäßig sichtbar. Kleinere Einheiten für Sekundenbruchteile verwenden `auto`. Für solche
+Einheiten ist die Anzeigeoption `always` unzulässig und es darf keine Einheit mit Textstil
+folgen.
+
+Zwischen numerisch angezeigten Stunden und Sekunden bleiben auch null Minuten sichtbar, selbst
+bei `minutesDisplay: "auto"`. Beispielsweise wird `{hours: 1, seconds: 1}` als `"1:00:01"`
+formatiert.
+
+Die Auflösung des Zahlensystems berücksichtigt auch Systeme, die die ausgewählte Abhängigkeit
+`Intl.NumberFormat` unterstützt. Der Standard des Gebietsschemas steht weiterhin an erster
+Stelle. Die Unterstützung wird je Konstruktor erst bei Bedarf geprüft. Die Daten für
+Zeittrennzeichen enthalten sämtliche von CLDR bereitgestellten Symboldatensätze für
+Zahlensysteme.
+
+### Temporal-Integration
+
+Wenn vor dem Laden dieses Pakets eine Temporal-Implementierung verfügbar ist, akzeptieren
+`format` und `formatToParts` über `Temporal.Duration.from` ISO-Zeichenketten für Zeitdauern. Die
+Zeitdauern von Temporal werden mit zuvor gespeicherten intrinsischen Gettern gelesen. Spätere
+Änderungen an `Temporal.Duration.prototype` wirken sich daher nicht auf die Formatierung aus. Bei
+gewöhnlichen Zeitdauerobjekten bleibt die Lesereihenfolge der Eigenschaften gemäß ECMA-402
+erhalten.
+
+Auch ohne Temporal werden Zeitdauerobjekte unterstützt. Zeichenketten für Zeitdauern lösen dann
+einen `RangeError` aus. Diese Integration folgt den Änderungen an Intl im Temporal-Vorschlag.
+
+## Rust-Erweiterung für Hermes
+
+Die native Portierung implementiert die Validierung von Zeitdauern, die Auflösung von
+Gebietsschemata und Optionen sowie die Formatierung in Rust. Die Hermes-Fassade behält die
+Reihenfolge der Getter, die Konvertierung primitiver Werte, die Typmarkierungen der Empfänger und
+die gespeicherten intrinsischen Temporal-Funktionen bei. Die Installationsroutinen für Quelltext
+und Bytecode verwenden dieselbe Factory. Beide werden mit diesem TypeScript-Paket verglichen.
+
+Die Metadaten zu Gebietsschemata und Zeittrennzeichen für Zeitdauern bleiben statisch. Die
+nativen Abhängigkeiten NumberFormat und ListFormat verwenden kompilierte Gebietsschemadaten des
+SDK. Öffentliche JavaScript-Callbacks für Formatierer sind nicht erforderlich. Informationen zur
+Installation, zu Daten-Hooks, zum Ladezeitpunkt von Temporal und zur unabhängigen Nutzung finden
+Sie im [Leitfaden zum Hermes-SDK](/docs/guides/hermes-intl).
+
+## Gemessene Performance
+
+### TypeScript und natives JavaScript
+
+Gemessen am 2026-10-31 auf einem Apple M4 Max mit macOS arm64, Node 24.14.0 / ICU 78.2, Quellstand `56d15e997`. Median aus sieben Durchläufen nach der Aufwärmphase.
+
+| Operation                      | TS: Vorgänge/s | TS mit allen Hilfsfunktionen: Vorgänge/s | Natives JS: Vorgänge/s |
+| ------------------------------ | -------------: | ---------------------------------------: | ---------------------: |
+| Langformat                     |         89,664 |                                   89,675 |                 31,950 |
+| formatToParts im Langformat    |         91,340 |                                   89,470 |                 29,683 |
+| Digitalformat                  |        132,696 |                                  176,617 |                 77,434 |
+| formatToParts im Digitalformat |        134,372 |                                  172,715 |                 65,289 |
+| Konstruktion + resolvedOptions |        184,968 |                                  175,152 |                 33,707 |
+
+TS nutzt die Intl-Hilfsfunktionen der Hostumgebung. Bei TS mit allen Hilfsfunktionen sind sämtliche Intl-APIs von FormatJS installiert.
+Das Laden der Module und die Registrierung der Daten sind ausgenommen. Die Messungen zur Konstruktion umfassen
+`resolvedOptions()`. Es handelt sich um Desktop-Mikrobenchmarks. Native Gebietsschemadaten können abweichen.
+† kennzeichnet Zeilen mit starken Schwankungen (Maximum/Minimum der Durchläufe > 1,5). Siehe [Testszenarien, Befehle und Rohdaten](https://github.com/formatjs/formatjs/tree/main/benchmarks/polyfills).
+
+### Rust-Kern
+
+| Operation im Rust-Kern         | µs/Aufruf | Rust-Kern: Vorgänge/s |
+| ------------------------------ | --------: | --------------------: |
+| Langformat                     |     4.084 |               244,837 |
+| formatToParts im Langformat    |     3.996 |               250,227 |
+| Digitalformat                  |     1.719 |               581,591 |
+| formatToParts im Digitalformat |     1.628 |               614,293 |
+| Konstruktion + resolvedOptions |     0.806 |             1,241,261 |
+
+Gleicher Rechner und Quellstand, optimierter Rust-Build, sieben Durchläufe nach der Aufwärmphase.
+Die Messungen des Rust-Kerns schließen Hermes/JSI und den Übergang zu JavaScript aus.
+Eingaben sind vorbereitete Rust-Zeichenketten bzw. UTF-16-Daten. Unterschiede bei Daten und API-Grenzen
+lassen keine direkten Aussagen zum Geschwindigkeitsvorteil gegenüber TS/nativem JS zu. † kennzeichnet ein Verhältnis von Maximum zu Minimum > 1,5.
+[Details zu den Testszenarien und Rohdaten](https://github.com/formatjs/formatjs/tree/main/benchmarks/polyfills#rust-core-suite).

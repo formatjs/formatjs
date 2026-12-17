@@ -1,0 +1,303 @@
+Ein Polyfill für Intl.RelativeTimeFormat, getestet mit der [offiziellen ECMAScript-Konformitäts-Testsuite](https://github.com/tc39/test262)
+
+[![npm Version](https://img.shields.io/npm/v/@formatjs/intl-relativetimeformat.svg?style=flat-square)](https://www.npmjs.org/package/@formatjs/intl-relativetimeformat)
+![size](https://badgen.net/bundlephobia/minzip/@formatjs/intl-relativetimeformat)
+
+## Konformität mit der ECMA-402-Spezifikation
+
+Dieses Paket implementiert `Intl.RelativeTimeFormat`. Angaben zur getesteten Abdeckung und zu bekannten Einschränkungen finden Sie im [Konformitätsbericht](https://github.com/formatjs/formatjs/blob/main/knowledge-base/014-test262-conformance.md).
+
+Das interne Parsen von Gebietsschemamustern folgt [ECMA-402 §9.2.15](https://tc39.es/ecma402/#sec-partitionpattern)
+mithilfe erfasster Zeichenkettenoperationen. Die vollständige Formatierer-Konformität wird weiterhin
+im obigen Bericht nachverfolgt.
+
+### Spezifikationsdetails
+
+- **TC39-Vorschlag**: [Intl.RelativeTimeFormat](https://tc39.es/proposal-intl-relative-time/)
+- **Stadium**: Stage 4 (Finalisiert)
+- **Spezifikationsabschnitt**: ECMA-402
+
+### ✅ Alle Funktionen implementiert
+
+#### Kernmethoden
+
+- **`format(value, unit)`** - Formatiert einen relativen Zeitwert als lokalisierte Zeichenkette
+- **`formatToParts(value, unit)`** - Formatiert einen relativen Zeitwert und gibt ein Array von Teilen zurück
+- **`resolvedOptions()`** - Gibt aufgelöste Formatierungsoptionen zurück
+- **`supportedLocalesOf(locales)`** - Prüft, welche Gebietsschemata unterstützt werden
+
+#### Stiloptionen
+
+Alle 3 Stilwerte werden unterstützt:
+
+- **`'long'`** (Standard) - Vollständiges Textformat (z. B. „in 3 days“, „3 days ago“)
+- **`'short'`** - Abgekürztes Format (z. B. „in 3 days“, „3 days ago“)
+- **`'narrow'`** - Kompaktestes Format (z. B. „in 3d“, „3d ago“)
+
+#### Numerische Optionen
+
+- **`'always'`** (Standard) - Immer numerisches Format verwenden (z. B. „in 1 day“)
+- **`'auto'`** - Natürliche Sprache verwenden, wenn verfügbar (z. B. „tomorrow“ statt „in 1 day“)
+
+Bei `numeric: 'auto'` verwenden besondere Werte wie -1, 0, 1 lokalisierte Literale:
+
+- `format(-1, 'day')` → „yesterday“
+- `format(0, 'day')` → „today“
+- `format(1, 'day')` → „tomorrow“
+- `format(-1, 'week')` → „last week“
+- `format(1, 'week')` → „next week“
+
+#### Zeiteinheiten
+
+Alle 8 Zeiteinheiten werden vollständig unterstützt (sowohl Singular- als auch Pluralformen):
+
+- **`'year'` / `'years'`** - Jahre
+- **`'quarter'` / `'quarters'`** - Quartale (3-Monats-Zeiträume)
+- **`'month'` / `'months'`** - Monate
+- **`'week'` / `'weeks'`** - Wochen
+- **`'day'` / `'days'`** - Tage
+- **`'hour'` / `'hours'`** - Stunden
+- **`'minute'` / `'minutes'`** - Minuten
+- **`'second'` / `'seconds'`** - Sekunden
+
+#### Integration von Pluralregeln
+
+Die Implementierung behandelt Pluralformen automatisch mithilfe von `Intl.PluralRules`:
+
+- Wählt die richtige Pluralkategorie aus (`zero`, `one`, `two`, `few`, `many`, `other`)
+- Funktioniert mit allen LDML-Pluralregeln in über 700 Gebietsschemata
+- Sorgt für grammatikalisch korrekte Ausgaben in allen Sprachen
+
+#### Unterstützung für Zahlensysteme
+
+- Unterstützt alternative Zahlensysteme (z. B. Arabisch-Indisch, Thai, Devanagari)
+- Übernimmt das Zahlensystem automatisch vom Gebietsschema oder lässt sich explizit festlegen
+- Validiert Zahlensystem-Bezeichner gemäß ECMA-402-Spezifikation
+
+### Verwendungsbeispiele
+
+#### Globaler Import
+
+```js
+import '@formatjs/intl-relativetimeformat/polyfill.js'
+
+// Basic usage with numeric: 'always' (default)
+const rtf = new Intl.RelativeTimeFormat('en', {style: 'long'})
+rtf.format(-1, 'day') // "1 day ago"
+rtf.format(2, 'week') // "in 2 weeks"
+rtf.format(-3, 'month') // "3 months ago"
+
+// Using numeric: 'auto' for natural language
+const rtfAuto = new Intl.RelativeTimeFormat('en', {
+  numeric: 'auto',
+  style: 'long',
+})
+rtfAuto.format(-1, 'day') // "yesterday"
+rtfAuto.format(0, 'day') // "today"
+rtfAuto.format(1, 'day') // "tomorrow"
+rtfAuto.format(-5, 'day') // "5 days ago" (no special literal)
+
+// Short style
+const rtfShort = new Intl.RelativeTimeFormat('en', {style: 'short'})
+rtfShort.format(3, 'hour') // "in 3 hr."
+
+// Narrow style
+const rtfNarrow = new Intl.RelativeTimeFormat('en', {style: 'narrow'})
+rtfNarrow.format(-2, 'year') // "2y ago"
+
+// formatToParts for custom rendering
+const parts = rtf.formatToParts(3, 'day')
+// [
+//   {type: "literal", value: "in "},
+//   {type: "integer", value: "3", unit: "day"},
+//   {type: "literal", value: " days"}
+// ]
+
+// Different languages with proper plural rules
+const rtfFr = new Intl.RelativeTimeFormat('fr')
+rtfFr.format(-1, 'day') // "il y a 1 jour"
+rtfFr.format(-5, 'day') // "il y a 5 jours"
+
+const rtfAr = new Intl.RelativeTimeFormat('ar')
+rtfAr.format(1, 'day') // "خلال يوم واحد"
+rtfAr.format(2, 'day') // "خلال يومين" (dual form)
+rtfAr.format(3, 'day') // "خلال ٣ أيام" (plural form)
+```
+
+<Admonition type="info">
+    Der globale Import enthält keine TypeScript-Typdeklarationen.
+    Für TypeScript-Projekte empfehlen wir stattdessen ES-Modul-Importe.
+
+    Wenn Sie sich für den globalen Import entscheiden, müssen Sie zur Vermeidung von Typfehlern die entsprechenden Typdeklarationsdateien (.d.ts) manuell in Ihr Projekt einbinden.
+
+</Admonition>
+
+#### ES-Module
+
+```js
+import {RelativeTimeFormat} from '@formatjs/intl-relativetimeformat'
+
+// Basic usage with numeric: 'always' (default)
+const rtf = new RelativeTimeFormat('en', {style: 'long'})
+rtf.format(-1, 'day') // "1 day ago"
+```
+
+### Gebietsschemadaten
+
+Dieses Polyfill enthält umfassende Gebietsschemadaten für über 700 Gebietsschemata aus CLDR und gewährleistet:
+
+- Präzise Pluralregeln für alle Sprachen
+- Korrekte Muster für relative Zeitangaben (Vergangenheit/Zukunft)
+- Natürliche Sprachliterale für gängige Werte
+- Unterstützung aller drei Stilvarianten pro Gebietsschema
+
+## Installation
+
+<Tabs
+groupId="npm"
+defaultValue="npm"
+values={[
+{label: 'npm', value: 'npm'},
+{label: 'yarn', value: 'yarn'},
+{label: 'pnpm', value: 'pnpm'},
+]}>
+<TabItem value="npm">
+
+```sh
+npm i @formatjs/intl-relativetimeformat
+```
+
+</TabItem>
+<TabItem value="yarn">
+
+```sh
+yarn add @formatjs/intl-relativetimeformat
+```
+
+</TabItem>
+<TabItem value="pnpm">
+
+```sh
+pnpm add @formatjs/intl-relativetimeformat
+```
+
+</TabItem>
+</Tabs>
+
+## Voraussetzungen
+
+Dieses Paket erfordert folgende Fähigkeiten:
+
+- [`Intl.getCanonicalLocales`](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Intl/getCanonicalLocales) oder [Polyfill](intl-getcanonicallocales)
+- [`Intl.Locale`](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Intl/Locale) oder [Polyfill](intl-locale).
+- [`Intl.PluralRules`](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/PluralRules) oder [Polyfill](intl-pluralrules).
+- `Intl.NumberFormat` mit `formatToParts` und Unterstützung für das gewählte Zahlensystem oder das [NumberFormat-Polyfill](intl-numberformat).
+
+Die Option `numberingSystem` und die `nu`-Erweiterung des Gebietsschemas unterstützen CLDR-Zahlensysteme.
+Im Englischen werden beispielsweise mit `numberingSystem: 'arab'` 1234,5 Tage als
+`in ١٬٢٣٤٫٥ days` formatiert. Laden Sie das NumberFormat-Polyfill, wenn der Host das gewünschte
+Zahlensystem nicht unterstützt.
+
+## Verwendung
+
+### Über polyfill-fastly.io
+
+Sie können den [polyfill-fastly.io URL Builder](https://polyfill-fastly.io/) verwenden, um ein Polyfill-Script-Tag für `Intl.RelativeTimeFormat` zu erstellen. Standardmäßig enthält die erstellte URL keine Gebietsschemadaten. Um Gebietsschemadaten hinzuzufügen, hängen Sie `Intl.RelativeTimeFormat.~locale.<locale>` an Ihre Feature-Liste an. Zum Beispiel:
+
+```html
+<!-- Polyfill Intl.RelativeTimeFormat, its dependencies & `en` locale data -->
+<script src="https://polyfill-fastly.io/v3/polyfill.min.js?features=Intl.RelativeTimeFormat,Intl.RelativeTimeFormat.~locale.en"></script>
+```
+
+### Einfach
+
+```tsx
+import '@formatjs/intl-relativetimeformat/polyfill.js'
+import '@formatjs/intl-relativetimeformat/locale-data/en.js' // locale-data for en
+```
+
+### Dynamischer Import + Fähigkeitserkennung
+
+`shouldPolyfill()` nutzt den Fallback, wenn die Gebietsschema-Abfrage des Hosts fehlt oder einen Fehler wirft.
+
+```tsx
+async function polyfill(locale: string) {
+  const unsupportedLocale = shouldPolyfill(locale)
+  // This locale is supported
+  if (!unsupportedLocale) {
+    return
+  }
+  // Load the polyfill 1st BEFORE loading data
+  await import('@formatjs/intl-relativetimeformat/polyfill-force.js')
+  await import(
+    `@formatjs/intl-relativetimeformat/locale-data/${unsupportedLocale}.js`
+  )
+}
+```
+
+## Tests
+
+Das Bazel-Target `:test262` führt die Upstream-Suite gegen eine geprüfte Fehler-Baseline aus. Eine grüne Baseline-Prüfung bedeutet nicht, dass jeder Test bestanden wurde. Siehe den [Konformitätsbericht](https://github.com/formatjs/formatjs/blob/main/knowledge-base/014-test262-conformance.md); führen Sie `bazel test //packages/intl-relativetimeformat:test262-strict` aus, um zu prüfen, ob alle Tests bestehen.
+
+Das Laden von `und`-Gebietsschemadaten bewahrt vorhandene englische Daten. Root-Muster bleiben
+unabhängig von der Registrierungsreihenfolge von sprachspezifischen Mustern getrennt.
+
+Interne Zahlen- und Pluralformatierer verwenden das aufgelöste Gebietsschema. Interne Zahlenoptionen
+besitzen keinen Prototyp, sodass fremde geerbte Optionen sie nicht beeinflussen können.
+
+Gebietsschemadaten registrieren CLDR-Default-Content-Varianten wie `en-US` für Englisch.
+Das Laden regionaler Daten bewahrt explizit geladene Sprachdaten.
+
+## Rust und Hermes
+
+Das experimentelle Crate `formatjs_intl_relativetimeformat` unterstützt jede relative
+Zeiteinheit, die Stile long/short/narrow, numeric always/auto sowie formatierte Teile.
+Das [Hermes Intl SDK](/docs/guides/hermes-intl) kompiliert ausgewählte Gebietsschemadatensätze.
+Benutzerdefinierte Rust-Provider können die unkompilierte Registry und
+`//crates/intl_relativetimeformat:locale_data` verwenden, um JSON-Pakete zu registrieren. Jedes Paket enthält relative Muster sowie eigene
+Zahlen- und Pluraldaten. Es ist weder ein Host-ICU noch ein globaler JS-Formatierer erforderlich.
+
+Rust-Aufrufer erstellen eine Instanz mit angeforderten Gebietsschema-Tags und typisierten Optionen
+und formatieren dann normalisierten Number-Text und eine Einheit. Bestehende Instanzen behalten ihre
+Daten über spätere Registrierungen hinweg bei. Eine eigene C-ABI trennt die Gebietsschema-Auflösung von der
+endgültigen Erstellung und bewahrt die UTF-16-Einheitenvalidierung.
+
+Hermes-Anwendungen verknüpfen `//native/hermes:relativetimeformat`, installieren die
+Kanonisierung und rufen dann `formatjs::installRelativeTimeFormat(runtime)` auf.
+Das SDK benötigt kein Laden von Gebietsschemadaten durch die Anwendung. Explizite Überschreibungen bleiben
+über `Intl.RelativeTimeFormat.__addLocaleData` verfügbar.
+Das eigenständige SDK enthält `:relativetimeformat`, Header, Adapter-Quellen,
+`js/39-IntlRelativeTimeFormat.js` für die vorkompilierte Installation, kompilierte Gebietsschemata und
+`examples/relativetimeformat-smoke.ts`. Siehe den
+[SDK-Leitfaden](https://github.com/formatjs/formatjs/blob/main/native/hermes/package/README.md).
+
+## Gemessene Performance
+
+### TypeScript und natives JavaScript
+
+Gemessen am 2026-10-31 auf Apple M4 Max, macOS arm64, Node 24.14.0 / ICU 78.2; Stand `56d15e997`. Median aus sieben aufgewärmten Durchläufen.
+
+| Operation                      | TS (Op./s) | TS mit allen Hilfsfunktionen (Op./s) | Natives JS (Op./s) |
+| ------------------------------ | ---------: | -----------------------------------: | -----------------: |
+| format                         |  1,837,679 |                            1,279,280 |          5,014,887 |
+| formatToParts                  |  1,957,444 |                            1,314,708 |          2,128,231 |
+| Konstruktion + resolvedOptions |    655,920 |                              584,223 |            221,976 |
+
+TS verwendet die Intl-Hilfsfunktionen des Hosts. Bei TS mit allen Hilfsfunktionen sind alle FormatJS-Intl-APIs installiert.
+Modulladen und Datenregistrierung sind ausgeschlossen. Die Messungen zur Objekterstellung umfassen
+`resolvedOptions()`. Dies sind Desktop-Mikrobenchmarks; native Gebietsschemadaten können
+abweichen. † markiert verrauschte Zeilen (Durchlauf max/min > 1,5). Siehe [Workloads, Befehle und Rohdaten](https://github.com/formatjs/formatjs/tree/main/benchmarks/polyfills).
+
+### Rust-Kern
+
+| Rust-Kern-Operation            | µs/Aufruf | Rust-Kern (Op./s) |
+| ------------------------------ | --------: | ----------------: |
+| format                         |     0.229 |         4,372,361 |
+| formatToParts                  |     0.288 |         3,467,085 |
+| Konstruktion + resolvedOptions |     0.544 |         1,839,359 |
+
+Dieselbe Maschine und derselbe Quellcode-Stand, optimierter Rust-Build, sieben aufgewärmte Durchläufe.
+Zeitmessungen des Rust-Kerns schließen Hermes/JSI- und JS-Grenzaufwand aus; Eingaben sind vorbereitete
+Rust-Strings/UTF-16. Unterschiede bei Daten und API-Grenzen schließen direkte Geschwindigkeitsvergleiche
+gegenüber TS/nativem JS aus. † markiert Durchlauf max/min > 1,5.
+[Workload-Details und Rohdaten](https://github.com/formatjs/formatjs/tree/main/benchmarks/polyfills#rust-core-suite).

@@ -1,0 +1,45 @@
+---
+title: Java Printf Parser (Rust)
+---
+
+`formatjs_java_printf_parser` parst die Syntax des [Java SE 17 Formatter](https://docs.oracle.com/en/java/javase/17/docs/api/java.base/java/util/Formatter.html), einschließlich der printf-artigen Platzhalter von Android. Das Crate hat keine Laufzeitabhängigkeiten und erfordert Rust 1.90 oder neuer.
+
+```toml
+[dependencies]
+formatjs_java_printf_parser = "0.2"
+```
+
+```rust
+use formatjs_java_printf_parser::{parse, Element};
+
+let elements = parse("Hello %2$s, %s %<s %%").unwrap();
+let indices: Vec<_> = elements.iter().filter_map(|element| match element {
+    Element::Specifier(specifier) => specifier.argument.map(|argument| argument.index),
+    Element::Literal(_) => None,
+}).collect();
+assert_eq!(indices, [2, 1, 1]);
+```
+
+`parse(&str)` gibt entliehene `Element::Literal`- und `Element::Specifier`-Knoten zurück. Jeder Knoten enthält UTF-8-Byte-Offsets relativ zum Beginn der Eingabe. Eine Formatangabe behält seinen Rohtext, die ursprüngliche Flag-Reihenfolge, den expliziten Index, die aufgelöste 1-basierte Argumentreferenz, Breite, Genauigkeit, Konvertierungsart und Großschreibungsmodus bei. `ParseError` enthält eine strukturierte Fehlerart (`ErrorKind`) und einen Bytebereich.
+
+Explizite Indizes (`%2$s`) erhöhen den normalen Zähler (`%s`) nicht. Relative Indizierung (`%<s`) verwendet das zuletzt verbrauchte Argument erneut. Prozent- (`%%`) und Zeilenumbruch-Konvertierungen (`%n`) verbrauchen keine Argumente und verändern keinen der beiden Zähler. Datums-/Zeitkonvertierungen bewahren die Groß-/Kleinschreibung des Suffixes getrennt vom Präfix `t`/`T`.
+
+Der Parser prüft die Java-Grammatik und argumentunabhängige Formatbeschränkungen. Laufzeittypen und -werte bleiben Aufgabe des Aufrufers: `%#s` benötigt beispielsweise ein Java-`Formattable`. Das Parsen vergleicht keine Argumentanforderungen zwischen Quelle und Übersetzung.
+
+Dekodieren Sie für Android zuerst das Ressourcen-XML und beachten Sie `formatted="false"`. Parsen Sie jedes Plural- oder Array-Element unabhängig, da die Argumentindizierung für jede formatierte Zeichenkette neu beginnt. XML-Markup, Backslash-Escapes und geschweifte Klammern bleiben wörtlicher Text. C-printf-Längenmodifikatoren und iOS-`%@` sind separate Dialekte.
+
+Java-Formatter-Orakeltests decken Konvertierungs-/Flag-Kombinationen und die Argumentauswahl ab. Java ist ausschließlich eine Testabhängigkeit; Anwender benötigen keine JVM. Release Please und der Crates-Release-Workflow registrieren dieses Crate.
+
+## Übersetzungskataloge validieren
+
+Die npm- und Rust-CLIs können Java-printf-Argumentanforderungen vergleichen:
+
+```sh
+formatjs verify "lang/*.json" --source-locale en \
+  --message-syntax java-printf --structural-equality
+```
+
+Der Parser bleibt unabhängig von dieser Richtlinie. Die CLI-Validierung vergleicht aufgelöste
+Argumentindizes und die jeweiligen Mengen an Konvertierungsanforderungen, erlaubt umgeordnete oder wiederholte
+Referenzen und meldet Syntaxfehler sowie fehlende, überzählige oder inkompatible Argumente.
+Eingabe- und Kompatibilitätsregeln finden Sie unter [CLI-Überprüfung](/docs/tooling/cli#--message-syntax-syntax).

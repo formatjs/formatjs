@@ -1,0 +1,130 @@
+Ein spezifikationskonformes Ponyfill für [Intl.LocaleMatcher](https://github.com/tc39/proposal-intl-localematcher). Da sich der Vorschlag erst in Stage 1 befindet, ist dieses Paket ein Ponyfill und kein Polyfill.
+
+[![npm Version](https://img.shields.io/npm/v/@formatjs/intl-localematcher.svg?style=flat-square)](https://www.npmjs.org/package/@formatjs/intl-localematcher)
+![size](https://badgen.net/bundlephobia/minzip/@formatjs/intl-localematcher)
+
+## Installation
+
+<Tabs
+groupId="npm"
+defaultValue="npm"
+values={[
+{label: 'npm', value: 'npm'},
+{label: 'yarn', value: 'yarn'},
+{label: 'pnpm', value: 'pnpm'},
+]}>
+<TabItem value="npm">
+
+```sh
+npm i @formatjs/intl-localematcher
+```
+
+</TabItem>
+<TabItem value="yarn">
+
+```sh
+yarn add @formatjs/intl-localematcher
+```
+
+</TabItem>
+<TabItem value="pnpm">
+
+```sh
+pnpm add @formatjs/intl-localematcher
+```
+
+</TabItem>
+</Tabs>
+
+## Voraussetzungen
+
+- [`Intl.getCanonicalLocales`](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Intl/getCanonicalLocales) oder [Polyfill](intl-getcanonicallocales)
+- [`Intl.Locale`](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Intl/Locale) oder [Polyfill](intl-locale)
+
+## Verwendung
+
+### Einfache Verwendung
+
+```tsx
+match(['fr-XX', 'en'], ['fr', 'en'], 'en') // 'fr'
+
+match(['zh'], ['fr', 'en'], 'en') // 'en'
+```
+
+### Nach unterstützten Gebietsschemata filtern
+
+`LookupSupportedLocales(availableLocales, requestedLocales)` gibt die unterstützten angeforderten
+Tags in ihrer ursprünglichen Reihenfolge zurück. Regionale Subtags und Unicode-Erweiterungen
+bleiben selbst dann erhalten, wenn der Abgleich auf ein übergeordnetes Gebietsschema
+zurückgreift.
+
+```tsx
+LookupSupportedLocales(['de'], ['de-AT-u-co-phonebk']) // ['de-AT-u-co-phonebk']
+```
+
+`FilterLocales(availableLocales, requestedLocales, matcher)` nimmt kanonische Gebietsschema-Tags
+entgegen und akzeptiert `'lookup'` oder `'best fit'`. Die passenden angeforderten Tags werden in
+der ursprünglichen Reihenfolge zurückgegeben. Die Methode `supportedLocalesOf` der Formatierer
+verwendet standardmäßig den Best-Fit-Abgleich.
+
+Die Auflösung des Gebietsschemas verwendet einen internen Datensatz, der von geerbten Settern für
+Erweiterungsschlüssel auf `Object.prototype` isoliert ist.
+
+Der Abgleich von Gebietsschemata extrahiert nur die Unicode-Erweiterung `u`. Subtags für den
+privaten Gebrauch bleiben intakt, auch Text, der `u-co-phonebk` ähnelt. Nachgestellte
+Erweiterungen bleiben getrennt von den Unicode-Schlüsselwörtern erhalten.
+
+### Best-Fit-Abgleich
+
+Der Best-Fit-Abgleich folgt den Standardvorgaben von ICU4C/J und verwendet generierte
+CLDR-Sprachabstände. Er berücksichtigt die Priorität der angeforderten Gebietsschemata,
+richtungsabhängige Sprach-Fallbacks, regionale Gruppen und Gleichstände bei wahrscheinlichen
+Subtags. Ist kein Treffer akzeptabel, wird `defaultLocale` zurückgegeben. Der Lookup-Abgleich ist
+weiterhin über `{algorithm: 'lookup'}` verfügbar.
+
+```tsx
+match(['br'], ['de', 'fr'], 'de') // 'fr': Breton can fall back to French
+match(['fr'], ['de', 'br'], 'de') // 'de': reverse fallback is not allowed
+match(['en-GB', 'sv'], ['en', 'sv'], 'en') // 'en': earlier regional match wins
+```
+
+Der Abgleich speichert Listen unterstützter Gebietsschemata und wiederholte Anfragen zwischen.
+Verwenden Sie Arrays unterstützter Gebietsschemata nach Möglichkeit wieder. Änderungen am Inhalt
+von Arrays und Sets invalidieren die jeweiligen Caches. Die native Implementierung oder das
+Polyfill von `Intl.Locale` übernimmt die Kanonisierung und liefert wahrscheinliche Subtags.
+
+## Gemessene Performance
+
+### TypeScript und natives JavaScript
+
+Gemessen am 2026-10-31 auf einem Apple M4 Max mit macOS arm64, Node 24.14.0 / ICU 78.2, Quellstand `56d15e997`. Median aus sieben Durchläufen nach der Aufwärmphase.
+
+| Operation                         | TS: Vorgänge/s | TS mit allen Hilfsfunktionen: Vorgänge/s | Natives JS: Vorgänge/s |
+| --------------------------------- | -------------: | ---------------------------------------: | ---------------------: |
+| Beste Übereinstimmung: en         |       917,471† |                                  62,277† |                      — |
+| Beste Übereinstimmung: en-US      |        470,600 |                                   72,354 |                      — |
+| Beste Übereinstimmung: zh-TW      |        455,547 |                                   71,873 |                      — |
+| Beste Übereinstimmung: sr-Latn-BA |        391,251 |                                   71,347 |                      — |
+| Beste Übereinstimmung: en-XZ      |        456,567 |                                   72,177 |                      — |
+| Neues Array                       |         38,101 |                                   25,985 |                      — |
+
+TS nutzt die Intl-Hilfsfunktionen der Hostumgebung. Bei TS mit allen Hilfsfunktionen sind sämtliche Intl-APIs von FormatJS installiert.
+Das Laden der Module und die Registrierung der Daten sind ausgenommen. Die Messungen zur Konstruktion umfassen
+`resolvedOptions()`. Es handelt sich um Desktop-Mikrobenchmarks. Native Gebietsschemadaten können abweichen.
+† kennzeichnet Zeilen mit starken Schwankungen (Maximum/Minimum der Durchläufe > 1,5). Siehe [Testszenarien, Befehle und Rohdaten](https://github.com/formatjs/formatjs/tree/main/benchmarks/polyfills).
+
+### Rust-Kern
+
+| Operation im Rust-Kern            | µs/Aufruf | Rust-Kern: Vorgänge/s |
+| --------------------------------- | --------: | --------------------: |
+| Beste Übereinstimmung: en         |     0.213 |             4,701,052 |
+| Beste Übereinstimmung: en-US      |     0.307 |             3,252,047 |
+| Beste Übereinstimmung: zh-TW      |     0.302 |             3,313,115 |
+| Beste Übereinstimmung: sr-Latn-BA |     0.289 |             3,461,826 |
+| Beste Übereinstimmung: en-XZ      |     0.294 |             3,396,469 |
+
+Gleicher Rechner und Quellstand, optimierter Rust-Build, sieben Durchläufe nach der Aufwärmphase.
+Die Messungen des Rust-Kerns schließen Hermes/JSI und den Übergang zu JavaScript aus.
+Eingaben sind vorbereitete Rust-Zeichenketten bzw. UTF-16-Daten. Unterschiede bei Daten und API-Grenzen
+lassen keine direkten Aussagen zum Geschwindigkeitsvorteil gegenüber TS/nativem JS zu. † kennzeichnet ein Verhältnis von Maximum zu Minimum > 1,5.
+[Details zu den Testszenarien und Rohdaten](https://github.com/formatjs/formatjs/tree/main/benchmarks/polyfills#rust-core-suite).

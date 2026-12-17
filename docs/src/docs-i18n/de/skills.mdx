@@ -1,0 +1,29 @@
+# Skills für Agenten
+
+Mit den FormatJS-Skills prüfen und übersetzen Agenten lokalisierte Benutzeroberflächen und Nachrichtenkataloge.
+
+## Lokalisierungsprüfung
+
+Die [Lokalisierungsprüfung](/docs/skills/localization-review) untersucht benutzerseitige Texte,
+Übersetzungen und Pull Requests auf folgende Aspekte:
+
+- Gültige ICU-MessageFormat-Syntax und Platzhalter
+- Gebietsspezifische Formatierung, Pluralregeln und Barrierefreiheit
+- Einhaltung des Glossars, geschützte Begriffe und Übersetzbarkeit
+
+Der Prüf-Skill meldet nachvollziehbar belegte Probleme, ohne Dateien oder externe Systeme zu ändern.
+
+## Übersetzen
+
+Der Skill [Übersetzen](/docs/skills/translate) erstellt oder korrigiert lokalisierte
+Oberflächentexte und Nachrichtenkataloge. Dabei bleiben folgende Aspekte erhalten:
+
+- Bedeutung des Ausgangstexts und freigegebene Produktterminologie
+- ICU-Argumente, Pluralzweige und Rich-Text-Markup
+- Gebietsspezifische Grammatik, Formatierung und Kontext für die Barrierefreiheit
+
+## Skills finden
+
+Agenten können verfügbare Skills über den
+[Index der Agenten-Skills](/.well-known/agent-skills/index.json) finden. Die Anweisungen für die
+Skills befinden sich im FormatJS-Repository unter `.agents/skills/`.

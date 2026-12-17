@@ -1,0 +1,241 @@
+Dieses Plugin bereitet Nachrichtentexte aus Modulen, die react-intl verwenden, für die Übersetzung auf. Im Einzelnen übernimmt es folgende Aufgaben:
+
+- Nachrichten parsen und auf ICU-Konformität und Syntaxfehler prüfen.
+- `description` aus dem Nachrichtendeskriptor entfernen, um Speicherplatz zu sparen, da die Beschreibung zur Laufzeit nicht verwendet wird.
+- Optional `defaultMessage` aus dem Nachrichtendeskriptor entfernen, um Speicherplatz zu sparen, da die Standardnachricht zur Laufzeit nicht verwendet wird.
+- Die Nachrichten-ID automatisch nach einem vorgegebenen Muster einfügen.
+
+## Installation
+
+<Tabs
+groupId="npm"
+defaultValue="npm"
+values={[
+{label: 'npm', value: 'npm'},
+{label: 'yarn', value: 'yarn'},
+{label: 'pnpm', value: 'pnpm'},
+]}>
+<TabItem value="npm">
+
+```sh
+npm i babel-plugin-formatjs
+```
+
+</TabItem>
+<TabItem value="yarn">
+
+```sh
+yarn add babel-plugin-formatjs
+```
+
+</TabItem>
+<TabItem value="pnpm">
+
+```sh
+pnpm add babel-plugin-formatjs
+```
+
+</TabItem>
+</Tabs>
+
+## Verwendung
+
+**Dieses Babel-Plugin untersucht nur ES6-Module, die React Intl per `import` importieren.**
+
+Die Nachrichtendeskriptoren für die Standardsprache der App werden aus `defineMessages()`, `defineMessage()`, `intl.formatMessage` und `<FormattedMessage>` verarbeitet. Sie alle sind benannte Exporte des React-Intl-Pakets.
+
+Das Plugin aktiviert selbst keine Syntax. Für die Extraktion von Nachrichten aus `<FormattedMessage>`-Elementen muss Ihre Babel-Konfiguration das Parsen von JSX aktivieren (z. B. mit `@babel/preset-react`, `@babel/preset-typescript` für `.tsx`-Dateien oder `@babel/plugin-syntax-jsx`). In Projekten mit JSX ist das in der Regel bereits der Fall.
+
+Bei aktiviertem TypeScript-Parser können Sie in Nachrichtenwerten und Inline-Deskriptoren
+`satisfies`, `as`, Non-Null-Assertions und Typzusicherungen verwenden. Diese Wrapper
+funktionieren auch um `defineMessages`-Zuordnungen und einzelne Einträge herum, selbst wenn sie
+verschachtelt sind:
+
+```tsx
+;<FormattedMessage defaultMessage={`Hello` satisfies string} />
+
+const messages = defineMessages({
+  greeting: {
+    defaultMessage: 'Hello' as const,
+    description: 'Greeting',
+  } satisfies MessageDescriptor,
+} as const)
+```
+
+Die Werte müssen weiterhin statisch auswertbar sein. Beim Umschreiben von Zeichenketten bleiben
+ihre Wrapper erhalten. `ast: true` ersetzt den gesamten Nachrichtenwert durch den kompilierten
+AST und `removeDefaultMessage: true` entfernt die Eigenschaft bzw. das Attribut.
+
+### Über `babel.config.json` (empfohlen)
+
+**babel.config.json**
+
+```json
+{
+  "plugins": [
+    [
+      "formatjs",
+      {
+        "idInterpolationPattern": "[sha512:contenthash:base64:6]",
+        "ast": true
+      }
+    ]
+  ]
+}
+```
+
+### Über die Node-API
+
+Die extrahierten Nachrichtendeskriptoren sind über die Eigenschaft `metadata` des Objekts verfügbar, das die Babel-API `transform()` zurückgibt:
+
+```javascript
+transform('code', {
+  plugins: ['formatjs'],
+}) // => { code, map, ast, metadata['formatjs'].messages, metadata['formatjs'].meta };
+```
+
+## Optionen
+
+### **`overrideIdFn`**
+
+Eine Funktion mit der Signatur `(id: string, defaultMessage: string, description: string|object) => string`, mit der Sie die ID sowohl im extrahierten JavaScript als auch in den Nachrichten überschreiben können.
+
+### **`idInterpolationPattern`**
+
+Bei Nachrichtendeskriptoren ohne ID wird dieses Muster (`pattern`) zur automatischen ID-Generierung verwendet. Der Standardwert ist `[sha512:contenthash:base64:6]`. Informationen zu Hashalgorithmen finden Sie unter [createHash in Node.js crypto](https://nodejs.org/api/crypto.html#crypto_crypto_createhash_algorithm_options), Informationen zur Kodierung der Hashwerte in der [Buffer-Dokumentation von Node.js](https://nodejs.org/api/buffer.html#buffer_buffers_and_character_encodings).
+
+Verwenden Sie `[content]`, um statt eines Hashwerts den unveränderten Inhalt einzufügen: die Standardnachricht, bei vorhandener Beschreibung gefolgt von `#` und der Beschreibung. So verwendet `"idInterpolationPattern": "[content]"` beispielsweise jede Standardnachricht als ihre eigene ID.
+
+### **`removeDefaultMessage`**
+
+Entfernt nach der Extraktion das Feld `defaultMessage` aus dem generierten JavaScript.
+
+### **`additionalComponentNames`**
+
+Namen weiterer Komponenten, aus denen Nachrichten extrahiert werden sollen, z. B. `['FormattedFooBarMessage']`.
+
+Diese Option ist nützlich, wenn Sie Wrapper-Komponenten mit integrierter react-intl-Funktionalität erstellen. Ein Beispiel ist eine eigene Schaltflächenkomponente, die intern `formatMessage` verwendet:
+
+```tsx
+// Your wrapper component - must accept same props as FormattedMessage
+function CustomButton({id, defaultMessage, description, values, onClick}) {
+  const intl = useIntl()
+  return (
+    <button onClick={onClick}>
+      {intl.formatMessage({id, defaultMessage, description}, values)}
+    </button>
+  )
+}
+
+// Usage - this will be extracted when CustomButton is in additionalComponentNames
+;<CustomButton
+  defaultMessage="Click me"
+  description="Button text"
+  onClick={handleClick}
+/>
+```
+
+**Konfiguration:**
+
+```json
+{
+  "plugins": [
+    [
+      "formatjs",
+      {
+        "idInterpolationPattern": "[sha512:contenthash:base64:6]",
+        "additionalComponentNames": ["CustomButton"]
+      }
+    ]
+  ]
+}
+```
+
+**HINWEIS**: Standardmäßig prüfen wir, ob `FormattedMessage` aus `moduleSourceName` importiert wird, damit Variablenaliase funktionieren. Bei dieser Option entfällt die Prüfung. Sie ist daher weniger sicher: Jede Komponente mit dem angegebenen Namen wird verarbeitet, unabhängig davon, woher sie importiert wird.
+
+Eine vollständige Anleitung zum Erstellen von Wrapper-Komponenten mit automatischer ID-Generierung finden Sie im [Leitfaden zu Wrapper-Komponenten](/docs/guides/wrapper-components).
+
+### **`additionalFunctionNames`**
+
+Namen weiterer Funktionen, aus denen Nachrichten extrahiert werden sollen, z. B. `['$formatMessage']`.
+
+Diese Option ist nützlich, wenn Sie eigene Wrapper-Funktionen für `formatMessage` erstellen oder kürzere Aliase verwenden möchten. Beispiel:
+
+```tsx
+// Custom translation hook - wrapper must match formatMessage signature
+function useTranslation() {
+  const intl = useIntl()
+  const t = (descriptor, values) => intl.formatMessage(descriptor, values)
+  return {t}
+}
+
+// Usage - this will be extracted when 't' is in additionalFunctionNames
+function MyComponent() {
+  const {t} = useTranslation()
+  return (
+    <div>{t({defaultMessage: 'Hello world', description: 'Greeting'})}</div>
+  )
+}
+```
+
+**Konfiguration:**
+
+```json
+{
+  "plugins": [
+    [
+      "formatjs",
+      {
+        "idInterpolationPattern": "[sha512:contenthash:base64:6]",
+        "additionalFunctionNames": ["t", "$formatMessage"]
+      }
+    ]
+  ]
+}
+```
+
+Eine vollständige Anleitung zum Erstellen von Wrapper-Funktionen mit automatischer ID-Generierung finden Sie im [Leitfaden zu Wrapper-Komponenten](/docs/guides/wrapper-components).
+
+### **`pragma`**
+
+Parst ein zusätzliches benutzerdefiniertes Pragma. Damit können Sie einzelne Dateien mit Metadaten wie `project` versehen. Betrachten Sie beispielsweise diese Datei:
+
+```tsx
+// @intl-meta project:my-custom-project
+<FormattedMessage defaultMessage="foo" id="bar" />
+```
+
+Mit der Option `{pragma: "@intl-meta"}` wird `// @intl-meta project:my-custom-project` geparst und in der Ergebnisdatei als `{project: 'my-custom-project'}` ausgegeben.
+
+### **`ast`**
+
+Parst `defaultMessage` vorab zu einem AST, um die Laufzeitperformance zu verbessern. Diese Option hat keine Wirkung, wenn `removeDefaultMessage` auf `true` gesetzt ist.
+
+### **`preserveWhitespace`**
+
+Bei true werden Leerzeichen am Anfang und Ende der Nachrichten nicht entfernt.
+
+### **`throws`**
+
+Der Standardwert ist `true`. Setzen Sie die Option auf `false`, um Nachrichtendeskriptoren zu
+überspringen, deren Extraktion fehlschlägt. Übersprungene Deskriptoren bleiben unverändert.
+
+### **`flatten`**
+
+Legt fest, ob Selektoren vorgezogen und Verschachtelungen in Sätzen so weit wie möglich aufgelöst werden. Beispiel:
+
+```
+I have {count, plural, one{a dog} other{many dogs}}
+```
+
+wird zu
+
+```
+{count, plural, one{I have a dog} other{I have many dogs}}
+```
+
+Der Gültigkeitsbereich von `#` in Pluralausdrücken und die Offsets bleiben erhalten. Manche
+Selektoren bleiben verschachtelt, wenn sich durch das Vorziehen die von `#` ausgegebene Zahl
+ändern würde.
+
+Ziel ist es, möglichst viele vollständige Sätze bereitzustellen, da sich Satzfragmente schlecht übersetzen lassen. Bei Verwendung von `overrideIdFn` oder `idInterpolationPattern` erfolgt diese Transformation vor der ID-Generierung. Dadurch basiert die ID auf der abgeflachten Form der Nachricht.
