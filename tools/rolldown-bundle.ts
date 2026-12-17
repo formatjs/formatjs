@@ -96,11 +96,26 @@ async function main(args: Args) {
     if (eq > 0) defineMap[d.slice(0, eq)] = d.slice(eq + 1)
   }
 
-  // Convert externals to regex patterns that match subpath imports
-  const externalPatterns: Array<string | RegExp> = externals.map(ext => {
-    const escaped = ext.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
-    return new RegExp(`^${escaped}(\\/.*)?$`)
-  })
+  // Convert externals to regex patterns that match subpath imports.
+  // For @types/* deps, also externalize the corresponding module specifier
+  // (e.g. @types/estree-jsx -> estree-jsx, @types/babel__core -> @babel/core)
+  // so rolldown-plugin-dts does not bundle augmented ambient type packages.
+  const expandedExternals = new Set<string>(externals)
+  for (const ext of externals) {
+    if (ext.startsWith('@types/')) {
+      const typedPkg = ext.slice('@types/'.length)
+      const runtimeSpec = typedPkg.includes('__')
+        ? `@${typedPkg.replace('__', '/')}`
+        : typedPkg
+      expandedExternals.add(runtimeSpec)
+    }
+  }
+  const externalPatterns: Array<string | RegExp> = [...expandedExternals].map(
+    ext => {
+      const escaped = ext.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+      return new RegExp(`^${escaped}(\\/.*)?$`)
+    }
+  )
 
   for (const [specifier, destination] of Object.entries(externalPaths)) {
     if (typeof destination !== 'string')
