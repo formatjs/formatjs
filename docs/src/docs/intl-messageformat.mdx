@@ -9,7 +9,7 @@ Formats ICU Message strings with number, date, plural, and select placeholders t
 
 This package aims to provide a way for you to manage and format your JavaScript app's string messages into localized strings for people using your app. You can use this package in the browser and on the server via Node.js.
 
-This implementation is based on the [Strawman proposal](http://wiki.ecmascript.org/doku.php?id=globalization:messageformatting), but there are a few places this implementation diverges.
+This implementation is based on the [Strawman proposal](https://web.archive.org/web/20170121112743/http://wiki.ecmascript.org/doku.php?id=globalization:messageformatting), but there are a few places this implementation diverges.
 
 <Admonition type="info" title="Future Changes">
   This `IntlMessageFormat` API may change to stay in sync with ECMA-402, but
@@ -78,7 +78,7 @@ The message syntax that this package uses is not proprietary, in fact it's a com
 
 ### Modern `Intl` Dependency
 
-This package assumes that the [`Intl`](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Intl) global object exists in the runtime. `Intl` is present in all modern browsers (IE11+) and Node (with full ICU). The `Intl` methods we rely on are:
+This package assumes that the [`Intl`](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Intl) global object exists in the runtime. `Intl` is present in all modern browsers and Node (with full ICU). The `Intl` methods we rely on are:
 
 1. `Intl.NumberFormat` for number formatting (can be polyfilled using [@formatjs/intl-numberformat](/docs/polyfills/intl-numberformat))
 2. `Intl.DateTimeFormat` for date time formatting (can be polyfilled using [@formatjs/intl-datetimeformat](/docs/polyfills/intl-datetimeformat))

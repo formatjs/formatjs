@@ -77,7 +77,7 @@
   },
   "guides/runtime-requirements": {
     "title": "Runtime Requirements",
-    "description": "We support IE11 & **2 most recent versions of Edge, Chrome, Firefox &"
+    "description": "We support the 2 most recent versions of Edge, Chrome, Firefox & Safari."
   },
   "guides/testing-with-react-intl": {
     "title": "Testing With React Intl",

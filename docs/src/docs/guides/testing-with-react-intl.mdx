@@ -16,7 +16,7 @@ $ mocha --recursive test/
 
 #### Browser
 
-You can either load the polyfill in the browser from `node_modules` or use the [polyfill-fastly.io](https://polyfill-fastly.io/v2/docs/) service from the Financial Times:
+You can either load the polyfill in the browser from `node_modules` or use the [polyfill-fastly.io](https://polyfill-fastly.io/) service from the Financial Times:
 
 ```html
 <script src="https://polyfill-fastly.io/v2/polyfill.min.js?features=Intl,Intl.~locale.en-US"></script>
@@ -24,7 +24,7 @@ You can either load the polyfill in the browser from `node_modules` or use the [
 
 ## Shallow Rendering
 
-React's `react-addons-test-utils` package contains a [shallow rendering](http://facebook.github.io/react/docs/test-utils.html#shallow-rendering) feature which you might use to test your app's React components. If a component you're trying to test using `ReactShallowRenderer` uses React Intl — specifically `useIntl()` or `<Formatted*>` components — you'll need to do extra setup work because React Intl components expect to be nested inside an `<IntlProvider>`.
+React's `react-addons-test-utils` package contains a [shallow rendering](https://legacy.reactjs.org/docs/shallow-renderer.html) feature which you might use to test your app's React components. If a component you're trying to test using `ReactShallowRenderer` uses React Intl — specifically `useIntl()` or `<Formatted*>` components — you'll need to do extra setup work because React Intl components expect to be nested inside an `<IntlProvider>`.
 
 ### Testing Example Components That Use React Intl
 
@@ -174,11 +174,11 @@ test('app main should be rendered', () => {
 })
 ```
 
-You can find runnable example [here](https://github.com/formatjs/formatjs/tree/master/packages/react-intl/examples/jest-snapshot-testing) and more info about Jest [here](http://facebook.github.io/jest/).
+You can find more info about Jest [here](https://jestjs.io/).
 
 ### DOM Testing
 
-If you want to use Jest with DOM Testing, refer to the `@testing-library/react` section above or check the official Jest [documentation](http://facebook.github.io/jest/docs/tutorial-react.html#dom-testing).
+If you want to use Jest with DOM Testing, refer to the `@testing-library/react` section above or check the official Jest [documentation](https://jestjs.io/docs/29.7/tutorial-react#dom-testing).
 
 ## Vitest
 
