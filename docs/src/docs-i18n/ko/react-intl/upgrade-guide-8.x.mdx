@@ -1,0 +1,73 @@
+## 호환성이 깨지는 API 변경 사항
+
+### React 18 이하 지원 중단
+
+`react-intl` v8에는 React 19가 필요합니다. React 18 이하를 사용하고 있다면 `react-intl` v7을 계속 사용하세요.
+
+<Admonition type="warning">
+  [10.1.14](https://github.com/formatjs/formatjs/releases/tag/react-intl%4010.1.14)부터
+  `react-intl`이 다시 React 18을 지원합니다.
+</Admonition>
+
+이전:
+
+```json
+{
+  "dependencies": {
+    "react": "^16.6.0 || ^17 || ^18",
+    "react-intl": "^7"
+  }
+}
+```
+
+이후:
+
+```json
+{
+  "dependencies": {
+    "react": "^19",
+    "react-intl": "^8"
+  }
+}
+```
+
+### ESM으로 전환
+
+`react-intl`은 이제 순수 ESM 패키지입니다(package.json의 `"type": "module"`). CommonJS를 사용하고 있다면 동적 `import()`를 사용하거나 프로젝트를 ESM으로 업데이트해야 합니다.
+
+### 리치 텍스트를 cloneElement 대신 Fragment로 감쌈
+
+리치 텍스트 요소는 이제 `React.cloneElement`를 사용하는 대신 `React.Fragment`로 감쌉니다. 이를 통해 [#5135](https://github.com/formatjs/formatjs/issues/5135)가 수정되었으며, `cloneElement` 사용이 권장되지 않는 React 19에서 지원 중단 경고가 발생하지 않습니다.
+
+리치 텍스트 콜백에서 `cloneElement`를 통해 props가 병합되는 동작에 의존하고 있었다면 코드를 업데이트해야 할 수 있습니다.
+
+이전(v7 — 내부적으로 cloneElement 사용):
+
+```tsx
+intl.formatMessage(
+  {defaultMessage: 'Hello <b>world</b>'},
+  {b: chunks => <strong className="bold">{chunks}</strong>}
+)
+```
+
+이후(v8 — API는 같지만 내부적으로 Fragment로 감쌈):
+
+API는 동일합니다. prop 병합을 위해 내부 cloneElement 동작에 의존한 경우에만 호환성이 깨지는 변경 사항입니다.
+
+### `@types/react`가 peer 의존성으로 이동
+
+`@types/react`는 이제 직접 의존성이 아니라 peer 의존성입니다. 프로젝트에 설치되어 있는지 확인하세요.
+
+```bash
+npm install --save-dev @types/react
+```
+
+### 폴리필 하위 의존성의 ESM 전환
+
+여러 전이 의존성(`@formatjs/intl-getcanonicallocales`, `@formatjs/intl-pluralrules`, `@formatjs/intl-locale`, `@formatjs/intl-numberformat`, `@formatjs/intl-datetimeformat`)도 ESM으로 전환되었습니다.
+
+## 새로운 기능
+
+### 엄격한 `format` 재정의 타입
+
+`FormattedDate`, `FormattedTime`, `FormattedDateParts`, `FormattedTimeParts`는 이제 전역 `FormatjsIntl.Formats` 타입 재정의를 통해 `format` prop의 엄격한 타입 지정을 지원합니다. `FormattedTime`과 `FormattedTimeParts`는 이제 `date` 대신 `time` Formats 재정의를 올바르게 사용합니다.

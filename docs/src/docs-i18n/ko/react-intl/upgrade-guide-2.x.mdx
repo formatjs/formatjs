@@ -1,0 +1,254 @@
+## React 0.14 또는 15 사용
+
+React Intl v2는 `react@^0.14.0 || ^15.0.0-0`을 피어 의존성으로 지정하고 React 0.14의 새 기능과 변경 사항을 활용하며 React 15에서도 동작합니다.
+
+## 로케일 데이터 추가 방식 변경
+
+React Intl v2에서는 로케일 데이터 모듈이 React Intl 내부의 로케일 데이터 레지스트리를 수정하는 대신 데이터를 _제공하도록_ 리팩터링했습니다. `react-intl/locale-data/*` 파일도 `ReactIntl` 전역 변수에서 분리했으며, 이제 새로운 `ReactIntlLocaleData` 전역 변수를 사용하는 UMD 모듈을 제공합니다. 이에 따라 앱에서 브라우저에 필요한 로케일 데이터를 등록하는 방식을 변경해야 합니다.
+
+### 브라우저에서 `addLocaleData()` 호출 추가
+
+이제 불러온 로케일 데이터를 인수로 전달해 `addLocaleData()` 함수를 호출해야 합니다. 클라이언트 JavaScript의 기본 진입점에서 다음과 같이 처리할 수 있습니다.
+
+여기서는 요청에 따라 로케일 데이터용 `<script>`를 추가한다고 가정합니다. 예를 들어 프랑스어 사용자의 경우 다음과 같습니다.
+
+```html
+<script src="react-intl/locale-data/fr.js"></script>
+```
+
+**`<script src="react-intl/dist/react-intl.js">` 사용**
+
+```tsx
+if ('ReactIntl' in window && 'ReactIntlLocaleData' in window) {
+  Object.keys(ReactIntlLocaleData).forEach(lang => {
+    ReactIntl.addLocaleData(ReactIntlLocaleData[lang])
+  })
+}
+```
+
+**Browserify/Webpack으로 React Intl 불러오기**
+
+```tsx
+if ('ReactIntlLocaleData' in window) {
+  Object.keys(ReactIntlLocaleData).forEach(lang => {
+    addLocaleData(ReactIntlLocaleData[lang])
+  })
+}
+```
+
+<Admonition type="info">
+라이브러리와 로케일 데이터를 이렇게 분리하면 `<script async>`로 파일을 불러올 수 있습니다. 비동기 스크립트를 사용할 때는 위 코드를 포함한 클라이언트 초기화 코드에서 `load` 이벤트를 기다려야 합니다.
+</Admonition>
+
+## Intl 믹스인 제거
+
+**React Intl v2에서 `IntlMixin`이 제거되었습니다.** 이 믹스인은 앱의 컴포넌트 계층 전체에 `locales`, `formats`, `messages`를 자동으로 전달하고 `format*()` 함수를 통해 명령형 API를 제공했습니다. 이제 이 두 역할은 각각 [`<IntlProvider>`](/docs/react-intl/components#intlprovider)와 `injectIntl()`이 담당합니다.
+
+### `IntlProvider`로 전환
+
+React Intl v1에서는 `<App>`과 같은 루트 컴포넌트에 `IntlMixin`을 추가했습니다. 이제 `IntlMixin`을 제거하고 대신 루트 컴포넌트를 [`<IntlProvider>`](/docs/react-intl/components#intlprovider)로 감싸세요.
+
+```tsx
+ReactDOM.render(
+  <IntlProvider locale="en">
+    <App />
+  </IntlProvider>,
+  document.getElementById('container')
+)
+```
+
+<Admonition type="info">
+  `locale` 속성은 **단수형**이며 필수입니다. 문자열 값만 허용합니다.
+  `IntlMixin`에서 사용하던 복수형 속성 `locales`를 단순화한 것입니다.
+</Admonition>
+
+### `injectIntl()`로 전환
+
+`IntlMixin`은 사용자 지정 컴포넌트에서 `format*()` 메서드를 사용할 수 있도록 명령형 API도 제공했습니다. 예를 들어 `formatDate()`로 날짜를 포맷해 `title`이나 `aria` 속성에 사용할 문자열을 얻을 수 있었습니다. 이제 `IntlMixin`을 제거하고 대신 고차 컴포넌트(HOC) 팩토리 함수인 `injectIntl()`을 사용해 `props`로 명령형 API를 주입하세요.
+
+다음은 `injectIntl()`과 명령형 [`formatDate()`](/docs/react-intl/api#formatdate) API를 사용하는 사용자 지정 무상태 컴포넌트 `<RelativeTime>`의 예입니다.
+
+```tsx
+const to2Digits = num => `${num < 10 ? `0${num}` : num}`
+
+const RelativeTime = ({date, intl}) => {
+  date = new Date(date)
+
+  let year = date.getFullYear()
+  let month = date.getMonth() + 1
+  let day = date.getDate()
+
+  let formattedDate = intl.formatDate(date, {
+    year: 'long',
+    month: 'numeric',
+    day: 'numeric',
+  })
+
+  return (
+    <time
+      dateTime={`${year}-${to2Digits(month)}-${to2Digits(day)}`}
+      title={formattedDate}
+    >
+      <FormattedRelative value={date} />
+    </time>
+  )
+}
+
+export default injectIntl(RelativeTime)
+```
+
+`injectIntl()`은 Flux 프레임워크에서 컴포넌트를 스토어에 연결할 때 사용하는 `connect()` 고차 컴포넌트 팩토리 함수와 비슷합니다.
+
+## 메시지 포맷팅 방식 변경
+
+**React Intl v2에서는 문자열 메시지를 포맷하는 방식이 크게 바뀌었습니다!** v1에서 v2로 업그레이드할 때 가장 큰 영향을 미치는 변경 사항이지만, 덕분에 유용한 새 기능을 다양하게 사용할 수 있습니다.
+
+React Intl v2에서는 앱의 기본 문자열 메시지를 정의할 수 있는 [**메시지 설명자**](/docs/react-intl/api#메시지-설명자)라는 개념을 도입했습니다. 메시지 설명자는 다음 속성을 갖는 객체이며, `id`만 필수입니다.
+
+- **`id`**: 메시지를 고유하게 식별하며 변하지 않는 식별자
+- **`description`**: UI에서 메시지가 어떻게 사용되는지 번역가에게 알려 주는 문맥 정보
+- **`defaultMessage`**: 기본 메시지(일반적으로 영어)
+
+<Admonition type="info">
+  이 업그레이드 가이드에서는 `id` 속성만 있는 메시지 설명자를 주로 다룹니다.
+</Admonition>
+
+### `messages` 객체 평탄화
+
+React Intl v2는 더 이상 중첩된 `messages` 객체를 지원하지 않습니다. [`<IntlProvider>`](/docs/react-intl/components#intlprovider)에 전달하는 번역된 문자열 메시지 모음은 반드시 단일 계층 구조여야 합니다. 이는 구조를 단순화하면서 유연성을 높이기 위해 의도적으로 선택한 설계입니다. React Intl v2는 `"namespaced.string_id"`처럼 점이 포함된 문자열에 특별한 의미를 부여하지 않습니다.
+
+중첩된 `messages` 객체를 사용하는 앱에서는 다음 함수로 React Intl v1의 해석 방식에 맞게 객체를 평탄화할 수 있습니다.
+
+```tsx
+function flattenMessages(nestedMessages, prefix = '') {
+  return Object.keys(nestedMessages).reduce((messages, key) => {
+    let value = nestedMessages[key]
+    let prefixedKey = prefix ? `${prefix}.${key}` : key
+
+    if (typeof value === 'string') {
+      messages[prefixedKey] = value
+    } else {
+      Object.assign(messages, flattenMessages(value, prefixedKey))
+    }
+
+    return messages
+  }, {})
+}
+
+let messages = flattenMessages(nestedMessages)
+```
+
+<Admonition type="info">
+  메시지 ID에는 여전히 `"."`을 사용할 수 있으므로 ID 자체는 그대로 두고
+  `messages` 객체의 구조만 변경하면 됩니다.
+</Admonition>
+
+### `getIntlMessage()` 호출을 메시지 설명자로 대체
+
+React Intl v2에서는 `IntlMixin`이 제공하던 `getIntlMessage()` 메서드가 제거되었습니다. 이 메서드는 `"."`이 포함된 메시지 ID 문자열을 해석해 중첩된 `messages` 객체에서 번역된 메시지를 찾는 단순한 헬퍼였습니다. `IntlMixin`이 제거되고 `messages` 객체가 단일 계층 구조로 바뀌면서 이 메서드도 제거되었습니다.
+
+`getIntlMessage()` 호출을 모두 메시지 설명자로 대체해야 합니다.
+
+**변경 전:**
+
+```tsx
+this.getIntlMessage('some.message.id')
+```
+
+**변경 후:**
+
+```tsx
+{
+  id: 'some.message.id'
+}
+```
+
+### `formatMessage()` 호출 변경
+
+일반적으로 `formatMessage()`를 호출할 때 그 안에서 `getIntlMessage()`를 호출합니다. 다음과 같이 간단히 변경할 수 있습니다.
+
+**1.0:**
+
+```tsx
+let message = this.formatMessage(this.getIntlMessage('some.message.id'), values)
+```
+
+**2.0:**
+
+```tsx
+let message = this.props.intl.formatMessage({id: 'some.message.id'}, values)
+```
+
+<Admonition type="info">
+  React Intl v2에서는 [`formatMessage()`](/docs/react-intl/api#formatmessage)
+  함수를 `injectIntl()`으로 주입합니다.
+</Admonition>
+
+### `FormattedMessage` 및 `FormattedHTMLMessage` 인스턴스 변경
+
+React Intl v2에서는 두 컴포넌트의 속성이 완전히 바뀌었습니다. 이전에는 `message` 속성을 받고 나머지 속성을 모두 메시지의 플레이스홀더에 채울 값으로 처리했습니다. 이제 [`<FormattedMessage>`](/docs/react-intl/components#formattedmessage)와 `<FormattedHTMLMessage>`는 메시지 설명자와 동일한 속성에 더해 새로운 `values` 속성을 받습니다.
+
+새로운 `values` 속성은 메시지의 모든 플레이스홀더 값을 하나의 객체로 묶습니다.
+
+다음 예제에서는 `<FormattedMessage>` 인스턴스가 새 속성을 사용하도록 변경하고 `getIntlMessage()` 호출을 제거하는 방법을 보여 줍니다.
+
+**1.0:**
+
+```tsx
+<FormattedMessage message={this.getIntlMessage('greeting')} name="Eric" />
+```
+
+**2.0:**
+
+```tsx
+<FormattedMessage id="greeting" values={{name: 'Eric'}} />
+```
+
+## 상대 시간 포맷팅 방식 변경
+
+React Intl v2에서는 상대 시간을 포맷할 때 ‘현재’의 기준 시각을 지정하는 방식이 조금 바뀌었습니다. 테스트 코드 외에는 이 값을 지정하는 경우가 드물어 앱에서 사용하지 않을 수도 있습니다.
+
+### `FormattedRelative`의 `now` 속성 이름을 `initialNow`로 변경
+
+React Intl v2의 [`<FormattedRelative>`](/docs/react-intl/components#formattedrelativetime) 인스턴스에는 시간이 흐르면 표시 내용을 자동으로 갱신하는 기능이 추가되었습니다. 시간이 계속 흐르기 때문에 `now`라는 속성 이름이 혼동을 줄 수 있어 `initialNow`로 변경했습니다. `<FormattedRelative>` 인스턴스에서 `now`를 사용한다면 모두 속성 이름을 `initialNow`로 변경하세요.
+
+**1.0:**
+
+```tsx
+<FormattedRelative value={date} now={otherDate} />
+```
+
+**2.0:**
+
+```tsx
+<FormattedRelative value={date} initialNow={otherDate} />
+```
+
+<Admonition type="info">
+[`<IntlProvider>`](/docs/react-intl/components#intlprovider) 컴포넌트에도 `initialNow` 속성이 있습니다. 이 속성에 값을 지정하면 _모든_ [`<FormattedRelative>`](/docs/react-intl/components#formattedrelativetime) 인스턴스에서 ‘현재’의 기준 시각을 동일하게 유지할 수 있습니다. 유니버설/아이소모픽 앱에서 서버와 클라이언트의 초기 렌더링 결과에 대한 React 체크섬을 일치시킬 때 유용합니다.
+</Admonition>
+
+### `formatRelative()`의 두 번째 인수와 세 번째 인수 통합
+
+`formatRelative()` 함수의 시그니처를 다른 `format*()` 함수와 통일했습니다. React Intl v2에서는 `value`와 `options` 두 인수만 받습니다. ‘현재’의 기준 시각을 지정하려면 `options` 인수에 해당 값을 추가하고 세 번째 인수인 `formatOptions`를 제거하세요.
+
+**1.0:**
+
+```tsx
+let relative = this.formatRelative(date, {units: 'hour'}, {now: otherDate})
+```
+
+**2.0:**
+
+```tsx
+let relative = this.props.intl.formatRelative(date, {
+  units: 'hour',
+  now: otherDate,
+})
+```
+
+<Admonition type="info">
+  React Intl v2에서는
+  [`formatRelative()`](/docs/react-intl/api#formatrelativetime) 함수를
+  `injectIntl()`으로 주입합니다.
+</Admonition>

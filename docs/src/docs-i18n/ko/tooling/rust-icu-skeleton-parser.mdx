@@ -1,0 +1,332 @@
+---
+title: ICU Skeleton Parser (Rust)
+---
+
+## 개요
+
+ICU 숫자 및 날짜/시간 스켈레톤 파서의 고성능 Rust 구현입니다. 이 라이브러리는 ICU MessageFormat에서 숫자 및 날짜 포맷팅 옵션을 지정하는 데 사용하는 간결한 스켈레톤 문법을 파싱합니다.
+
+## 주요 기능
+
+- **📊 숫자 스켈레톤 파싱**: `::currency/USD compact-short` 같은 ICU 숫자 스켈레톤 파싱
+- **📅 날짜/시간 스켈레톤 파싱**: `yMMMd` 같은 날짜/시간 스켈레톤 파싱
+- **🚀 높은 성능**: 속도에 최적화된 네이티브 Rust 구현
+- **🔒 타입 안전성**: 포괄적인 검증을 갖춘 강력한 타입의 옵션
+- **🎯 의존성 없음**: 최소한의 의존성
+- **🧪 철저한 테스트**: 포괄적인 테스트 스위트로 정확성 보장
+
+## 설치
+
+`Cargo.toml`에 추가하세요.
+
+```toml
+[dependencies]
+formatjs_icu_skeleton_parser = "0.1"
+```
+
+## 사용법
+
+### 숫자 스켈레톤 파싱
+
+```rust
+use formatjs_icu_skeleton_parser::parse_number_skeleton;
+
+// Parse a number skeleton
+let skeleton = "::currency/USD compact-short";
+let options = parse_number_skeleton(skeleton).unwrap();
+
+println!("Style: {:?}", options.style);
+println!("Notation: {:?}", options.notation);
+```
+
+### 날짜/시간 스켈레톤 파싱
+
+```rust
+use formatjs_icu_skeleton_parser::parse_date_time_skeleton;
+
+// Parse a date/time skeleton
+let skeleton = "yMMMd";
+let options = parse_date_time_skeleton(skeleton).unwrap();
+
+println!("Year: {:?}", options.year);
+println!("Month: {:?}", options.month);
+println!("Day: {:?}", options.day);
+```
+
+## 숫자 스켈레톤 문법
+
+### 기본 예제
+
+```rust
+use formatjs_icu_skeleton_parser::parse_number_skeleton;
+
+// Currency
+let usd = parse_number_skeleton("::currency/USD").unwrap();
+
+// Compact notation
+let compact = parse_number_skeleton("::compact-short").unwrap();
+
+// Scientific notation
+let scientific = parse_number_skeleton("::scientific").unwrap();
+
+// Engineering notation
+let engineering = parse_number_skeleton("::engineering").unwrap();
+
+// Percent
+let percent = parse_number_skeleton("::percent").unwrap();
+
+// Unit
+let unit = parse_number_skeleton("::unit/length-meter").unwrap();
+```
+
+### 고급 옵션
+
+```rust
+// Precision and rounding
+let precise = parse_number_skeleton("::precision-integer .00").unwrap();
+
+// Sign display
+let signed = parse_number_skeleton("::sign-always").unwrap();
+
+// Grouping
+let grouped = parse_number_skeleton("::group-off").unwrap();
+
+// Multiple options
+let complex = parse_number_skeleton(
+    "::currency/USD compact-short sign-always"
+).unwrap();
+```
+
+### 지원되는 숫자 스켈레톤 토큰
+
+- **스타일**: `currency`, `percent`, `unit`
+- **표기법**: `compact-short`, `compact-long`, `scientific`, `engineering`
+- **정밀도**: `precision-integer`, `precision-increment`, `.##`, `.00`
+- **반올림**: `rounding-mode-half-up`, `rounding-mode-ceiling`
+- **부호**: `sign-always`, `sign-never`, `sign-except-zero`, `sign-accounting`
+- **그룹화**: `group-off`, `group-min2`, `group-on-aligned`
+- **통화 표시**: `currency-display-symbol`, `currency-display-code`, `currency-display-name`
+- **단위 표시**: `unit-width-short`, `unit-width-narrow`, `unit-width-full-name`
+
+## 날짜/시간 스켈레톤 문법
+
+### 기본 예제
+
+```rust
+use formatjs_icu_skeleton_parser::parse_date_time_skeleton;
+
+// Date only
+let date = parse_date_time_skeleton("yMMMd").unwrap();
+// year: numeric, month: short, day: numeric
+
+// Time only
+let time = parse_date_time_skeleton("Hms").unwrap();
+// hour: numeric (24h), minute: numeric, second: numeric
+
+// Date and time
+let datetime = parse_date_time_skeleton("yMMMdjms").unwrap();
+```
+
+### 스켈레톤 패턴 문자
+
+#### 연도
+
+- `y` - 숫자 연도
+- `yy` - 2자리 연도
+- `yyyy` - 전체 연도
+
+#### 월
+
+- `M` - 숫자 월
+- `MM` - 2자리 월
+- `MMM` - 짧은 월 이름(Jan, Feb)
+- `MMMM` - 긴 월 이름(January, February)
+- `MMMMM` - 좁은 월 이름(J, F)
+
+#### 일
+
+- `d` - 숫자 일
+- `dd` - 2자리 일
+
+#### 요일
+
+- `E` - 짧은 요일 이름(Mon, Tue)
+- `EEEE` - 긴 요일 이름(Monday, Tuesday)
+- `EEEEE` - 좁은 요일 이름(M, T)
+
+#### 시
+
+- `h` - 12시간 형식
+- `H` - 24시간 형식
+- `K` - 12시간 형식(0-11)
+- `k` - 24시간 형식(1-24)
+
+#### 분
+
+- `m` - 숫자 분
+- `mm` - 2자리 분
+
+#### 초
+
+- `s` - 숫자 초
+- `ss` - 2자리 초
+
+#### 시간대
+
+- `z` - 짧은 시간대 이름
+- `zzzz` - 긴 시간대 이름
+- `Z` - ISO 8601 시간대
+- `v` - 일반 시간대 이름
+- `V` - 시간대 ID
+
+## API 레퍼런스
+
+### 숫자 파싱
+
+#### `parse_number_skeleton(skeleton: &str) -> Result<ExtendedNumberFormatOptions>`
+
+숫자 스켈레톤 문자열을 파싱하여 포맷팅 옵션을 반환합니다.
+
+**반환값:**
+
+- `Ok(ExtendedNumberFormatOptions)`: 성공 시 파싱된 옵션
+- `Err(String)`: 실패 시 오류 메시지
+
+#### `ExtendedNumberFormatOptions`
+
+```rust
+pub struct ExtendedNumberFormatOptions {
+    pub style: Option<NumberFormatOptionsStyle>,
+    pub currency: Option<String>,
+    pub currency_display: Option<NumberFormatOptionsCurrencyDisplay>,
+    pub currency_sign: Option<NumberFormatOptionsCurrencySign>,
+    pub unit: Option<String>,
+    pub unit_display: Option<NumberFormatOptionsUnitDisplay>,
+    pub notation: Option<NumberFormatNotation>,
+    pub compact_display: Option<NumberFormatOptionsCompactDisplay>,
+    pub use_grouping: Option<UseGroupingType>,
+    pub sign_display: Option<NumberFormatOptionsSignDisplay>,
+    pub minimum_integer_digits: Option<u32>,
+    pub minimum_fraction_digits: Option<u32>,
+    pub maximum_fraction_digits: Option<u32>,
+    pub minimum_significant_digits: Option<u32>,
+    pub maximum_significant_digits: Option<u32>,
+    pub rounding_priority: Option<RoundingPriorityType>,
+    pub rounding_increment: Option<u32>,
+    pub rounding_mode: Option<RoundingModeType>,
+    pub trailing_zero_display: Option<TrailingZeroDisplay>,
+}
+```
+
+### 날짜/시간 파싱
+
+#### `parse_date_time_skeleton(skeleton: &str) -> Result<DateTimeFormatOptions>`
+
+날짜/시간 스켈레톤 문자열을 파싱하여 포맷팅 옵션을 반환합니다.
+
+**반환값:**
+
+- `Ok(DateTimeFormatOptions)`: 성공 시 파싱된 옵션
+- `Err(String)`: 실패 시 오류 메시지
+
+#### `DateTimeFormatOptions`
+
+```rust
+pub struct DateTimeFormatOptions {
+    pub weekday: Option<DateTimeFormatWeekday>,
+    pub era: Option<DateTimeFormatEra>,
+    pub year: Option<DateTimeFormatYear>,
+    pub month: Option<DateTimeFormatMonth>,
+    pub day: Option<DateTimeFormatDay>,
+    pub hour: Option<DateTimeFormatHour>,
+    pub minute: Option<DateTimeFormatMinute>,
+    pub second: Option<DateTimeFormatSecond>,
+    pub hour_cycle: Option<DateTimeFormatHourCycle>,
+    pub time_zone_name: Option<DateTimeFormatTimeZoneName>,
+}
+```
+
+## 예제
+
+### 통화 포맷팅
+
+```rust
+use formatjs_icu_skeleton_parser::parse_number_skeleton;
+
+// USD with compact notation
+let options = parse_number_skeleton("::currency/USD compact-short").unwrap();
+assert_eq!(options.currency, Some("USD".to_string()));
+assert_eq!(options.notation, Some(NumberFormatNotation::Compact));
+
+// Euro with narrow symbol
+let options = parse_number_skeleton("::currency/EUR currency-display-narrow").unwrap();
+```
+
+### 정밀도를 지정한 백분율
+
+```rust
+let options = parse_number_skeleton("::percent .00").unwrap();
+assert_eq!(options.style, Some(NumberFormatOptionsStyle::Percent));
+assert_eq!(options.minimum_fraction_digits, Some(2));
+assert_eq!(options.maximum_fraction_digits, Some(2));
+```
+
+### 현지화된 날짜 포맷
+
+```rust
+use formatjs_icu_skeleton_parser::parse_date_time_skeleton;
+
+// Short date: 1/1/2024
+let short_date = parse_date_time_skeleton("yMd").unwrap();
+
+// Medium date: Jan 1, 2024
+let medium_date = parse_date_time_skeleton("yMMMd").unwrap();
+
+// Long date: January 1, 2024
+let long_date = parse_date_time_skeleton("yMMMMd").unwrap();
+
+// Full date with weekday: Monday, January 1, 2024
+let full_date = parse_date_time_skeleton("EEEEyMMMMd").unwrap();
+```
+
+### 시간 포맷
+
+```rust
+// 12-hour with AM/PM: 1:30 PM
+let time_12h = parse_date_time_skeleton("hms").unwrap();
+
+// 24-hour: 13:30
+let time_24h = parse_date_time_skeleton("Hms").unwrap();
+
+// With seconds: 1:30:45 PM
+let time_with_seconds = parse_date_time_skeleton("hmss").unwrap();
+```
+
+## 메시지 파서와의 통합
+
+스켈레톤 파서는 ICU MessageFormat 파서 내부에서 사용됩니다.
+
+```rust
+use formatjs_icu_messageformat_parser::{Parser, ParserOptions};
+
+// The skeleton is parsed automatically
+let message = "Price: {price, number, ::currency/USD}";
+let parser = Parser::new(message, ParserOptions {
+    should_parse_skeletons: true,
+    ..Default::default()
+});
+let ast = parser.parse().unwrap();
+```
+
+## 문서
+
+- [Rust API 문서](https://docs.rs/formatjs_icu_skeleton_parser)
+- [소스 코드](https://github.com/formatjs/formatjs/tree/main/crates/icu_skeleton_parser)
+- [ICU 숫자 스켈레톤](https://unicode-org.github.io/icu/userguide/format_parse/numbers/skeletons.html)
+- [ICU 날짜/시간 패턴](https://unicode-org.github.io/icu/userguide/format_parse/datetime/)
+
+## 관련 패키지
+
+- [`formatjs_icu_messageformat_parser`](/docs/tooling/rust-icu-messageformat-parser) - ICU MessageFormat 파서
+- [`formatjs_cli`](/docs/tooling/cli#네이티브-cli-rust) - 지원되는 추출, 컴파일, 검증 워크플로를 위한 네이티브 Rust CLI
+- [`@formatjs/icu-skeleton-parser`](https://www.npmjs.com/package/@formatjs/icu-skeleton-parser) - JavaScript 구현

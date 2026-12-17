@@ -1,0 +1,254 @@
+[`Intl.DisplayNames`](https://tc39.es/proposal-intl-displaynames)용 폴리필입니다.
+
+[![npm 버전](https://img.shields.io/npm/v/@formatjs/intl-displaynames.svg?style=flat-square)](https://www.npmjs.org/package/@formatjs/intl-displaynames)
+![크기](https://badgen.net/bundlephobia/minzip/@formatjs/intl-displaynames)
+
+## 언어 하위 태그
+
+언어 이름에는 문자, 지역, 변형 하위 태그가 포함됩니다. 예를 들어 `de-1901`의 영어 이름은 “German (Traditional German orthography)”입니다. CLDR의 방언 및 표준 이름 조회 규칙에 따라 이름을 찾고 로케일별로 조합합니다. `fallback: 'none'`으로 설정하면 이름을 찾지 못할 때 `undefined`를 반환합니다.
+
+사용자 정의 로케일 데이터에서 `patterns.separator`를 지정해 한정어를 연결할 수 있습니다. 이전 버전의 로케일 데이터에서는 기본값으로 `{0}, {1}`을 사용합니다. 실제 이름은 로케일 데이터 버전에 따라 달라질 수 있습니다.
+
+## ECMA-402 사양 준수
+
+이 패키지는 `Intl.DisplayNames`를 구현합니다. 테스트 범위와 알려진 제한 사항은 [적합성 보고서](https://github.com/formatjs/formatjs/blob/main/knowledge-base/014-test262-conformance.md)를 참고하세요.
+
+### 사양 세부 정보
+
+- **TC39 제안**: [Intl.DisplayNames](https://github.com/tc39/proposal-intl-displaynames)
+- **단계**: Stage 4(최종 확정)
+
+### ✅ 구현된 기능
+
+#### 핵심 메서드
+
+- **`of(code)`** - 코드에 해당하는 현지화된 표시 이름을 반환합니다.
+- **`resolvedOptions()`** - 최종 적용된 옵션을 반환합니다. 언어 이름인 경우에만 `languageDisplay`를 포함합니다.
+- **`supportedLocalesOf(locales)`** - 지원하는 로케일을 반환합니다.
+
+#### 표시 이름 유형
+
+6가지 코드 유형을 모두 지원합니다.
+
+- **`'language'`** - 언어 표시 이름(예: "en" → "English")
+- **`'region'`** - 지역/국가 표시 이름(예: "US" → "United States")
+- **`'script'`** - 문자 표시 이름(예: "Latn" → "Latin")
+- **`'currency'`** - 통화 표시 이름(예: "USD" → "US Dollar")
+- **`'calendar'`** - 달력 표시 이름(예: "gregory" → "Gregorian Calendar")
+- **`'dateTimeField'`** - 날짜/시간 필드 이름(예: "hour" → "Hour")
+
+#### 표시 스타일
+
+- **`'long'`** (기본값) - 전체 표시 이름(예: "United States")
+- **`'short'`** - 축약된 표시 이름(예: "US")
+- **`'narrow'`** - 가장 짧은 형태(예: "U")
+
+#### 언어 표시 옵션
+
+`type: 'language'`인 경우 `languageDisplay` 옵션으로 방언을 표시하는 방식을 지정합니다.
+
+- **`'dialect'`** (기본값) - 방언 이름을 표시합니다(예: "Canadian French").
+- **`'standard'`** - 표준 이름을 표시합니다(예: "French").
+
+### 사용 예제
+
+#### 전역 가져오기
+
+```js
+import '@formatjs/intl-displaynames/polyfill.js'
+
+// Language names
+const languageNames = new Intl.DisplayNames(['en'], {type: 'language'})
+languageNames.of('en') // "English"
+languageNames.of('fr') // "French"
+languageNames.of('zh') // "Chinese"
+
+// Region names
+const regionNames = new Intl.DisplayNames(['en'], {type: 'region'})
+regionNames.of('US') // "United States"
+regionNames.of('GB') // "United Kingdom"
+regionNames.of('JP') // "Japan"
+
+// Currency names
+const currencyNames = new Intl.DisplayNames(['en'], {type: 'currency'})
+currencyNames.of('USD') // "US Dollar"
+currencyNames.of('EUR') // "Euro"
+currencyNames.of('JPY') // "Japanese Yen"
+
+// Script names
+const scriptNames = new Intl.DisplayNames(['en'], {type: 'script'})
+scriptNames.of('Latn') // "Latin"
+scriptNames.of('Arab') // "Arabic"
+scriptNames.of('Hans') // "Simplified Chinese"
+
+// Calendar names
+const calendarNames = new Intl.DisplayNames(['en'], {type: 'calendar'})
+calendarNames.of('gregory') // "Gregorian Calendar"
+calendarNames.of('islamic') // "Islamic Calendar"
+
+// Date/time field names
+const fieldNames = new Intl.DisplayNames(['en'], {type: 'dateTimeField'})
+fieldNames.of('hour') // "hour"
+fieldNames.of('minute') // "minute"
+fieldNames.of('day') // "day"
+
+// Different styles
+const shortRegions = new Intl.DisplayNames(['en'], {
+  type: 'region',
+  style: 'short',
+})
+shortRegions.of('US') // "US"
+
+const narrowRegions = new Intl.DisplayNames(['en'], {
+  type: 'region',
+  style: 'narrow',
+})
+narrowRegions.of('US') // "🇺🇸" (or similar compact form)
+
+// Language display options
+const dialectNames = new Intl.DisplayNames(['en'], {
+  type: 'language',
+  languageDisplay: 'dialect',
+})
+dialectNames.of('en-CA') // "Canadian English"
+
+const standardNames = new Intl.DisplayNames(['en'], {
+  type: 'language',
+  languageDisplay: 'standard',
+})
+standardNames.of('en-CA') // "English"
+```
+
+<Admonition type="info">
+    전역으로 가져오면 TypeScript 타입 선언이 포함되지 않습니다.
+    TypeScript 프로젝트에서는 ES 모듈 방식으로 가져오는 것을 권장합니다.
+
+    전역으로 가져오는 경우 타입 오류를 방지하려면 해당 타입 선언 파일(.d.ts)을 프로젝트에 직접 포함해야 합니다.
+
+</Admonition>
+
+#### ES 모듈
+
+```js
+import {DisplayNames} from '@formatjs/intl-displaynames'
+
+// Language names
+const languageNames = new DisplayNames(['en'], {type: 'language'})
+languageNames.of('en') // "English"
+```
+
+## 설치
+
+<Tabs
+groupId="npm"
+defaultValue="npm"
+values={[
+{label: 'npm', value: 'npm'},
+{label: 'yarn', value: 'yarn'},
+{label: 'pnpm', value: 'pnpm'},
+]}>
+<TabItem value="npm">
+
+```sh
+npm i @formatjs/intl-displaynames
+```
+
+</TabItem>
+<TabItem value="yarn">
+
+```sh
+yarn add @formatjs/intl-displaynames
+```
+
+</TabItem>
+<TabItem value="pnpm">
+
+```sh
+pnpm add @formatjs/intl-displaynames
+```
+
+</TabItem>
+</Tabs>
+
+## 요구 사항
+
+- [`Intl.getCanonicalLocales`](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Intl/getCanonicalLocales) 또는 [폴리필](intl-getcanonicallocales)
+- [`Intl.Locale`](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Intl/Locale) 또는 [폴리필](intl-locale).
+
+## 기능
+
+[intl-displaynames 제안](https://github.com/tc39/proposal-intl-displaynames)의 모든 기능을 지원합니다.
+
+## 사용법
+
+### polyfill-fastly.io 사용
+
+[polyfill-fastly.io URL 빌더](https://polyfill-fastly.io/)로 `Intl.DisplayNames` 폴리필용 스크립트 태그를 만들 수 있습니다. 생성된 URL에는 기본적으로 로케일 데이터가 포함되지 않습니다. 로케일 데이터를 포함하려면 기능 목록 끝에 `Intl.DisplayNames.~locale.<locale>`을 추가하세요. 예를 들면 다음과 같습니다.
+
+```html
+<!-- Polyfill Intl.DisplayNames, its dependencies & `en` locale data -->
+<script src="https://polyfill-fastly.io/v3/polyfill.min.js?features=Intl.DisplayNames,Intl.DisplayNames.~locale.en"></script>
+```
+
+### 기본 사용법
+
+```tsx
+import '@formatjs/intl-displaynames/polyfill.js'
+import '@formatjs/intl-displaynames/locale-data/en.js' // locale-data for en
+```
+
+### 동적 가져오기와 기능 지원 여부 확인
+
+`shouldPolyfill()`는 호스트의 기능을 확인하는 중에 예외가 발생하면 로드할 로케일 팩을 반환합니다.
+
+```tsx
+async function polyfill(locale: string) {
+  const unsupportedLocale = shouldPolyfill(locale)
+  // This locale is supported
+  if (!unsupportedLocale) {
+    return
+  }
+  // Load the polyfill 1st BEFORE loading data
+  await import('@formatjs/intl-displaynames/polyfill-force.js')
+  const dataLocale = unsupportedLocale === true ? 'en' : unsupportedLocale
+  await import(`@formatjs/intl-displaynames/locale-data/${dataLocale}.js`)
+}
+```
+
+## 코드 검증 및 폴백
+
+달력 코드에는 하이픈으로 구분한 Unicode 유형 식별자를 사용합니다. 밑줄로 구분하면 `RangeError`가 발생합니다. `fallback: 'code'`가 적용되면 `of`는 정규화된 코드를 반환합니다. 예를 들어 알 수 없는 통화의 정규화된 코드는 `ZZZ`입니다(입력값: `zzz`). 통화 이름이 없으면 설정된 폴백을 사용합니다. `dayPeriod` 필드는 해당 로케일의 레이블을 반환합니다. 예를 들어 영어에서는 `AM/PM`을 반환합니다.
+
+`und` 로케일 데이터를 로드해도 기존 영어 데이터는 유지됩니다. 등록 순서에 관계없이 루트 패턴과 언어별 패턴은 별도로 관리됩니다.
+
+언어 표시 이름 코드에는 ASCII 알파벳 2자, 3자 또는 5~8자로 구성된 Unicode 언어 하위 태그를 사용할 수 있습니다. 문자, 지역, 변형 하위 태그는 선택 사항입니다.
+
+달력 표시 이름에는 `gregory`, `ethioaa` 등의 코드를 사용합니다. CLDR 별칭 `ethiopic-amete-alem`으로도 현지화된 달력 이름을 얻을 수 있습니다.
+
+로케일 데이터는 영어의 `en-US`와 같은 CLDR 기본 콘텐츠 변형 로케일을 등록합니다. 지역 데이터를 로드해도 명시적으로 로드한 언어 데이터는 유지됩니다.
+
+## Hermes에서의 Rust 사용
+
+[Hermes Intl SDK](/docs/guides/hermes-intl)에는 Rust로 구현한 DisplayNames와 소스 코드 및 바이트코드용 설치 프로그램이 포함되어 있습니다. 로케일 데이터는 컴파일되어 아카이브에 포함됩니다. 빌드 시 로케일 플래그로 원하는 로케일 조합을 선택할 수 있습니다. 이 기능만 사용하는 경우 `:displaynames`를 링크하고 정규화 기능을 설치한 후 `formatjs::installDisplayNames(runtime)`을 호출할 수 있습니다.
+
+## 성능 측정 결과
+
+### TypeScript와 네이티브 JavaScript
+
+2026-10-31에 Apple M4 Max, macOS arm64, Node 24.14.0 / ICU 78.2 환경에서 소스 리비전 `56d15e997`을 사용해 측정했습니다. 예열 후 7회 측정한 결과의 중앙값입니다.
+
+| 작업                   | TS(회/초) | TS 전체 헬퍼(회/초) | 네이티브 JS(회/초) |
+| ---------------------- | --------: | ------------------: | -----------------: |
+| of(언어)               | 2,313,876 |             132,623 |            924,125 |
+| 생성 + resolvedOptions |  434,929† |             434,551 |           342,502† |
+
+TS는 호스트의 Intl 헬퍼를 사용하고, TS 전체 헬퍼는 모든 FormatJS Intl API를 설치합니다. 모듈 로드와 데이터 등록 시간은 제외했습니다. 인스턴스 생성 항목에는 `resolvedOptions()` 호출이 포함됩니다. 데스크톱에서 실행한 마이크로벤치마크로, 네이티브 로케일 데이터는 다를 수 있습니다. †는 측정값의 편차가 큰 행을 나타냅니다(회차별 최댓값/최솟값 > 1.5). [워크로드, 명령어 및 측정 원본 데이터](https://github.com/formatjs/formatjs/tree/main/benchmarks/polyfills)를 참고하세요.
+
+### Rust 코어
+
+| Rust 코어 작업         | µs/호출 | Rust 코어(회/초) |
+| ---------------------- | ------: | ---------------: |
+| of(언어)               |  0.194† |       5,154,025† |
+| 생성 + resolvedOptions |   0.039 |       25,669,577 |
+
+동일한 장비와 소스 리비전에서 최적화한 Rust 빌드를 예열한 후 7회 측정했습니다. Rust 코어 측정 시간에는 Hermes/JSI 및 JS 경계에서 수행하는 작업이 포함되지 않습니다. 입력으로는 미리 준비한 Rust 문자열/UTF-16을 사용합니다. 데이터와 API 경계가 다르므로 이 결과만으로 TS나 네이티브 JS 대비 속도 향상 폭을 단정할 수 없습니다. †는 회차별 최댓값/최솟값 > 1.5인 경우를 나타냅니다. [워크로드 세부 정보 및 측정 원본 데이터](https://github.com/formatjs/formatjs/tree/main/benchmarks/polyfills#rust-core-suite)를 참고하세요.

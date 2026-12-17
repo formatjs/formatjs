@@ -1,0 +1,181 @@
+`Intl.supportedValuesOf`의 폴리필/포니필입니다.
+
+[![npm 버전](https://img.shields.io/npm/v/@formatjs/intl-supportedvaluesof.svg?style=flat-square)](https://www.npmjs.org/package/@formatjs/intl-supportedvaluesof)
+![번들 크기](https://badgen.net/bundlephobia/minzip/@formatjs/intl-supportedvaluesof)
+
+## 설치
+
+<Tabs
+groupId="npm"
+defaultValue="npm"
+values={[
+{label: 'npm', value: 'npm'},
+{label: 'yarn', value: 'yarn'},
+{label: 'pnpm', value: 'pnpm'},
+]}>
+<TabItem value="npm">
+
+```sh
+npm i @formatjs/intl-supportedvaluesof
+```
+
+</TabItem>
+<TabItem value="yarn">
+
+```sh
+yarn add @formatjs/intl-supportedvaluesof
+```
+
+</TabItem>
+<TabItem value="pnpm">
+
+```sh
+pnpm add @formatjs/intl-supportedvaluesof
+```
+
+</TabItem>
+</Tabs>
+
+## 요구 사항
+
+- [`Intl.Collator`](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Intl/Collator)
+- [`Intl.DateTimeFormat`](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Intl/DateTimeFormat) 또는 [폴리필](intl-datetimeformat)
+- [`Intl.NumberFormat`](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Intl/NumberFormat) 또는 [폴리필](intl-numberformat).
+
+## 사용법
+
+시간대 열거는 `Africa/Accra`처럼 국가별 ID를 포함하여 고정된 IANA/CLDR 기본 ID를
+사용합니다. `America/Yellowknife` 같은 별칭은 제외됩니다.
+목록에는 항상 `UTC`가 포함됩니다. FormatJS DateTimeFormat을 사용하면 로드된
+시간대 팩과 내장된 고정 IANA 시간대도 반영됩니다. 시간대 열거는
+로케일 데이터가 로드되기 전에도 동작합니다. 오래된 호스트에서는 기본 ID가 예전
+표기로 확인될 수 있습니다.
+
+### 간단한 사용법
+
+```tsx
+import '@formatjs/intl-supportedvaluesof/polyfill.js'
+```
+
+### 동적 import + 기능 감지
+
+```tsx
+import {shouldPolyfill} from '@formatjs/intl-supportedvaluesof/should-polyfill.js'
+
+async function polyfill() {
+  if (shouldPolyfill()) {
+    await import('@formatjs/intl-supportedvaluesof/polyfill-force.js')
+  }
+}
+```
+
+## 네이티브 Hermes SDK
+
+[공유 Hermes SDK](intl-getcanonicallocales#네이티브-hermes-sdk)는
+`Intl.supportedValuesOf`도 제공합니다. Linux에서 빌드하고 추출한 다음, SDK를 사용하는 프로젝트에서
+`@formatjs_intl_getcanonicallocales_hermes//:supported_values`를 링크하세요.
+SDK에는 사전 빌드된 Rust 아카이브가 포함되어 있으므로, 이 프로젝트에는 Rust 컴파일러가 아니라 Hermes와 C++ 툴체인이
+필요합니다. 데스크톱 및 Android 패키지와 12개 API 전체의 설치 방법은 [SDK 가이드](/docs/guides/hermes-intl)를
+참고하세요.
+
+먼저 신뢰할 수 있는 `Intl.DateTimeFormat`, `Intl.NumberFormat`, `Intl.Collator`
+구현을 설치하세요. Rust는 CLDR/IANA 후보를 해당
+포매터의 실제 기능에 따라 필터링합니다. 설치 함수는 `UTC`, `iso8601`,
+그리고 필요한 단위와 숫자 체계를 포매터 의존성 없이 제공합니다.
+
+```cpp
+#include <formatjs/hermes/supported_values.h>
+
+formatjs::installSupportedValuesOf(*runtime);
+```
+
+바이트코드만으로 확장을 시작하려면 SDK의 `js/extensions.js`를
+버전이 일치하는 `hermesc`로 컴파일하고 실행하여 `extensions`를 얻은 뒤 다음과 같이 호출하세요.
+
+```cpp
+formatjs::installSupportedValuesOf(*runtime, extensions);
+```
+
+Hermes core/contrib 등록의 경우, `js/31-IntlSupportedValuesOf.js`를
+확장 소스 목록에 추가하고 C++ 디스패처에서 동일한 2인수 설치 함수를
+호출하세요. [SDK 안내](https://github.com/formatjs/formatjs/blob/main/native/hermes/package/README.md)와
+[독립 실행형 클라이언트](https://github.com/formatjs/formatjs/tree/main/examples/hermes-intl)를 참고하세요.
+
+## 테스트
+
+Bazel `:test262` 타깃은 검토된 실패 베이스라인을 기준으로 업스트림 테스트 스위트를 실행합니다. 베이스라인 검사가 통과했다고 해서 모든 테스트가 통과했다는 의미는 아닙니다. [적합성 보고서](https://github.com/formatjs/formatjs/blob/main/knowledge-base/014-test262-conformance.md)를 참고하고, 실패가 하나도 없어야 하는 경우 `bazel test //packages/intl-supportedvaluesof:test262-strict`를 실행하세요.
+
+`//packages/intl-supportedvaluesof:rust_conformance_test`는 실제 호스트 포매터의
+관찰 결과를 사용하여 모든 Rust 출력 목록을 TypeScript와 비교합니다.
+`//native/hermes/tests:supported_values_conformance_test`는 실제 TS 포매터로
+Hermes 내부에서 같은 비교를 반복하고, 강제 변환, 예외 동일성,
+함수 설명자, 새로 생성된 결과 배열을 검사합니다. Linux BuildBuddy는
+SDK를 빌드/테스트하고 독립 실행형 클라이언트를 크로스 컴파일하며, macOS는
+다운로드한 실행 파일과 바이트코드만 실행합니다.
+
+## 키 강제 변환
+
+`Intl.supportedValuesOf`는 범주를 검증하기 전에 키를 문자열로
+변환합니다. String 래퍼 객체는 허용되며, Symbol은 `TypeError`를 발생시킵니다.
+
+`Intl.supportedValuesOf`는 호출할 수 있지만 생성자로는 사용할 수 없습니다.
+
+FormatJS DateTimeFormat을 사용하면 달력 결과는 모든 로케일에 걸쳐 로드된 달력 데이터를
+반영하며 정규 식별자를 사용합니다.
+
+`unit` 범주는 포매터 지원 여부와 관계없이 승인된 모든 단위를
+반환합니다. [ECMA-402 §6.6.3](https://tc39.es/ecma402/#sec-availablecanonicalunits)
+
+`numberingSystem` 범주는 표 30의 모든 체계를 포함합니다. 추가
+체계는 NumberFormat, DateTimeFormat, RelativeTimeFormat에서 지원되어야 합니다.
+폴리필은 영어와 CLDR에서 해당 체계와 연관된 로케일을 검사합니다.
+[ECMA-402 §6.7.1](https://tc39.es/ecma402/#sec-availablecanonicalnumberingsystems)
+
+통화 코드는 NumberFormat과, 설치된 경우
+DisplayNames를 기준으로 검사합니다. CLDR에 영어 이름이 없으면 폴리필은 다른 CLDR 로케일을
+확인합니다. FormatJS는 `XAD`에 대해 등록된 영어 이름도 제공합니다.
+[ECMA-402 §6.4](https://tc39.es/ecma402/#sec-availablecanonicalcurrencies)
+[ISO 4217 개정 179](https://www.six-group.com/dam/download/financial-information/data-center/iso-currrency/amendments/dl-currency-iso-amendment-179.pdf)
+
+FormatJS DateTimeFormat은 로드된 달력 목록을 직접 제공합니다. 다른
+포매터의 경우, 달력 검사는 영어와 CLDR에서 각
+달력과 연관된 로케일을 시도합니다. [ECMA-402 §6.9.1](https://tc39.es/ecma402/#sec-availablecalendars)
+
+시간대 후보에는 대륙별 전환 시간대 외에도 고정된 IANA `etcetera` Zone 레코드와 `UTC`가
+포함됩니다. 런타임 필터링은 기본
+식별자를 유지하고 `Etc/UTC` 같은 별칭은 제외합니다.
+
+정렬 방식 열거는 독일어 `phonebk`와 스페인어 `trad` 같은 로케일별 정렬 방식을 포함하여
+각 유형에 대해 CLDR에서 파생된 후보 로케일을 검사합니다.
+설치된 Collator가 허용하는 정렬 방식만 반환됩니다.
+
+## 측정된 성능
+
+### TypeScript 및 네이티브 JavaScript
+
+2026-10-31에 Apple M4 Max, macOS arm64, Node 24.14.0 / ICU 78.2 환경에서 측정했으며, 소스는 `56d15e997`입니다. 워밍업한 7회 라운드의 중앙값입니다.
+
+| 작업     | TS ops/s | TS 전체 헬퍼 ops/s | 네이티브 JS ops/s |
+| -------- | -------: | -----------------: | ----------------: |
+| calendar |   29,875 |             45,964 |          319,540† |
+| timeZone |    1,193 |              1,702 |            16,757 |
+| unit     |   10,122 |             39,207 |           519,946 |
+
+TS는 호스트 Intl 헬퍼를 사용하며, TS 전체 헬퍼는 모든 FormatJS Intl API를 설치합니다.
+모듈 로딩과 데이터 등록은 제외됩니다. 생성 행에는
+`resolvedOptions()`가 포함됩니다. 이 결과는 데스크톱 마이크로벤치마크이며, 네이티브 로케일 데이터는
+다를 수 있습니다. †는 편차가 큰 행(라운드 최대/최소 > 1.5)을 표시합니다. [워크로드, 명령, 원시 결과](https://github.com/formatjs/formatjs/tree/main/benchmarks/polyfills)를 참고하세요.
+
+### Rust 코어
+
+| Rust 코어 작업 |   µs/호출 | Rust 코어 ops/s |
+| -------------- | --------: | --------------: |
+| calendar       |   878.891 |           1,138 |
+| timeZone       | 20653.490 |              48 |
+| unit           |    60.491 |          16,531 |
+
+동일한 머신과 소스 리비전, 최적화된 Rust 빌드, 워밍업한 7회 라운드입니다.
+Rust 코어 측정 시간에는 Hermes/JSI 및 JS 경계 작업이 제외되며, 입력은 미리 준비된
+Rust 문자열/UTF-16입니다. 데이터와 API 경계의 차이로 인해 TS/네이티브 JS와 직접 비교한
+속도 향상 수치를 제시할 수는 없습니다. †는 라운드 최대/최소 > 1.5를 표시합니다.
+[워크로드 세부 정보와 원시 결과](https://github.com/formatjs/formatjs/tree/main/benchmarks/polyfills#rust-core-suite).

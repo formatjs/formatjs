@@ -1,0 +1,77 @@
+---
+title: Rust
+---
+
+FormatJS는 메시지 포맷팅, 로케일 협상,
+메시지 추출, 린팅, ICU 파서, Java Formatter 파싱, Temporal 날짜/시간 연산을 위한 Rust 크레이트를 제공합니다.
+
+## 크레이트 선택
+
+| 크레이트                                                                                          | 용도                                                                                                                               |
+| ------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
+| [`formatjs_temporal`](/docs/rust/temporal)                                                        | 할당 없는 `no_std` 코어를 갖춘 타입 지정 Temporal 값, 달력 연산, IANA 시간대                                                       |
+| [`formatjs_intl`](https://crates.io/crates/formatjs_intl)                                         | 애플리케이션 수준의 설명자, 번역 카탈로그, 로케일 협상, 공유 메시지 캐싱                                                           |
+| [`formatjs_icu_messageformat`](https://crates.io/crates/formatjs_icu_messageformat)               | 호출마다 로케일을 전달하는 저수준 ICU MessageFormat 포맷팅                                                                         |
+| [`formatjs_intl_macros`](https://crates.io/crates/formatjs_intl_macros)                           | `formatjs_intl::message_descriptor!`에서 사용하는 절차적 매크로. 애플리케이션은 보통 이 크레이트 대신 `formatjs_intl`에 의존합니다 |
+| [`formatjs_icu_messageformat_parser`](https://crates.io/crates/formatjs_icu_messageformat_parser) | ICU MessageFormat을 강력한 타입의 AST로 파싱                                                                                       |
+| [`formatjs_icu_skeleton_parser`](https://crates.io/crates/formatjs_icu_skeleton_parser)           | ICU 숫자 및 날짜/시간 스켈레톤 파싱                                                                                                |
+| [`formatjs_linter`](/docs/rust/linter)                                                            | 26개 FormatJS 규칙 전체와 자동 수정을 갖춘 OXC 기반 네이티브 Rust 린터                                                             |
+| [`formatjs_cli`](https://crates.io/crates/formatjs_cli)                                           | `formatjs` 명령으로 메시지 추출, 컴파일, 검증, 린팅                                                                                |
+
+번역 카탈로그가 있는 Rust 백엔드에는 [`formatjs_intl`](/docs/rust/intl)을
+사용하세요. 메시지
+선택, 로케일 협상, 카탈로그 로딩을 이미 다른 곳에서 처리한다면
+[`formatjs_icu_messageformat`](/docs/rust/icu-messageformat)을 사용하세요.
+
+Android 스타일 printf 문법에는
+[`formatjs_java_printf_parser`](/docs/tooling/rust-java-printf-parser)를 사용하세요. 이 크레이트는
+ICU에 의존하거나 런타임 값을 포맷하지 않고 Java Formatter 문법을 파싱합니다.
+iOS/macOS Foundation 포맷에는 객체 플레이스홀더, 길이 수정자, 동적 너비/정밀도 인수까지 지원하는
+[`formatjs_apple_printf_parser`](/docs/tooling/rust-apple-printf-parser)를 사용하세요.
+
+## 런타임 계층
+
+```text
+formatjs_intl
+├── message_descriptor! and stable message IDs
+├── MessageCatalog and ICU4X locale negotiation
+├── IntlCache shared across requests
+└── formatjs_icu_messageformat
+    ├── ICU MessageFormat parser
+    ├── ICU skeleton parser
+    └── ICU4X number, date/time, and plural formatting
+```
+
+## Rust 메시지 워크플로
+
+메시지를 사용하는 곳 옆에 선언합니다.
+
+```rust
+use formatjs_intl::{MessageDescriptor, message_descriptor};
+
+const GREETING: MessageDescriptor = message_descriptor!(
+    default_message: "Hello, {name}!",
+    description: "Greeting shown after sign-in"
+);
+```
+
+네이티브 CLI로 설명자를 추출합니다.
+
+```sh
+cargo install formatjs_cli
+formatjs extract "src/**/*.rs" --out-file messages.json
+```
+
+`id`를 생략하면 매크로와 추출기가
+`[sha512:contenthash:base64:10]`으로 동일한 ID를 생성합니다. 애플리케이션에서
+의미 있는 ID를 사용한다면 `id: "greeting"`을 추가하세요.
+
+## API 문서
+
+- [`formatjs_temporal`](https://docs.rs/formatjs_temporal)
+- [`formatjs_intl`](https://docs.rs/formatjs_intl)
+- [`formatjs_icu_messageformat`](https://docs.rs/formatjs_icu_messageformat)
+- [`formatjs_icu_messageformat_parser`](https://docs.rs/formatjs_icu_messageformat_parser)
+- [`formatjs_icu_skeleton_parser`](https://docs.rs/formatjs_icu_skeleton_parser)
+- [`formatjs_linter`](https://docs.rs/formatjs_linter)
+- [`formatjs_cli`](https://docs.rs/formatjs_cli)

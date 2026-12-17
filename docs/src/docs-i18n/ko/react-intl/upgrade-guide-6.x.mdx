@@ -1,0 +1,29 @@
+## 호환성이 깨지는 API 변경 사항
+
+### React 18 타입 오류 수정
+
+`react-intl` v6에서는 React 18과의 타입 호환성 문제를 해결했습니다. TypeScript에서 이전의 잘못된 타입에 의존하던 코드에 새로운 타입 오류가 나타날 수 있습니다.
+
+### `@formatjs/cli` 단일 파일 패키징
+
+이제 `@formatjs/cli`를 단일 파일로 패키징합니다. `@vue/compiler-core`가 `peerDependencies`로 이동했으므로 Vue를 사용한다면 직접 설치해야 합니다.
+
+```bash
+npm install @vue/compiler-core
+```
+
+## 새로운 기능
+
+### `onWarn` 콜백
+
+이제 `IntlProvider`에서 경고 메시지를 처리하는 `onWarn` 속성을 사용할 수 있습니다(5.25.0에 추가, 6.x부터 사용 가능).
+
+```tsx
+<IntlProvider locale="en" onWarn={msg => console.warn(msg)}>
+  {children}
+</IntlProvider>
+```
+
+### 전역 컨텍스트 메모이제이션
+
+6.3.0부터는 번들에 `react-intl`이 여러 번 포함되는 경우에 대비해 `IntlContext`를 전역 변수(`window.__REACT_INTL_CONTEXT__`)에 저장해 재사용합니다. 이 동작을 비활성화하려면 마운트 전에 `window.__REACT_INTL_BYPASS_GLOBAL_CONTEXT__ = true`로 설정하세요.

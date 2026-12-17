@@ -1,0 +1,126 @@
+[Intl.LocaleMatcher](https://github.com/tc39/proposal-intl-localematcher)의 사양을 준수하는 포니필입니다. 아직 stage-1 단계이므로 이 패키지는 폴리필이 아닌 포니필로 제공됩니다.
+
+[![npm 버전](https://img.shields.io/npm/v/@formatjs/intl-localematcher.svg?style=flat-square)](https://www.npmjs.org/package/@formatjs/intl-localematcher)
+![번들 크기](https://badgen.net/bundlephobia/minzip/@formatjs/intl-localematcher)
+
+## 설치
+
+<Tabs
+groupId="npm"
+defaultValue="npm"
+values={[
+{label: 'npm', value: 'npm'},
+{label: 'yarn', value: 'yarn'},
+{label: 'pnpm', value: 'pnpm'},
+]}>
+<TabItem value="npm">
+
+```sh
+npm i @formatjs/intl-localematcher
+```
+
+</TabItem>
+<TabItem value="yarn">
+
+```sh
+yarn add @formatjs/intl-localematcher
+```
+
+</TabItem>
+<TabItem value="pnpm">
+
+```sh
+pnpm add @formatjs/intl-localematcher
+```
+
+</TabItem>
+</Tabs>
+
+## 요구 사항
+
+- [`Intl.getCanonicalLocales`](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Intl/getCanonicalLocales) 또는 [폴리필](intl-getcanonicallocales)
+- [`Intl.Locale`](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Intl/Locale) 또는 [폴리필](intl-locale)
+
+## 사용법
+
+### 간단한 사용법
+
+```tsx
+match(['fr-XX', 'en'], ['fr', 'en'], 'en') // 'fr'
+
+match(['zh'], ['fr', 'en'], 'en') // 'en'
+```
+
+### 지원되는 로케일 필터링
+
+`LookupSupportedLocales(availableLocales, requestedLocales)`는 요청된 태그 중 지원되는 태그를
+원래 순서대로 반환하며, 상위 로케일로 폴백하여 매칭되는 경우에도 지역 하위 태그와 Unicode
+확장을 보존합니다.
+
+```tsx
+LookupSupportedLocales(['de'], ['de-AT-u-co-phonebk']) // ['de-AT-u-co-phonebk']
+```
+
+`FilterLocales(availableLocales, requestedLocales, matcher)`는 정규화된
+로케일 태그를 받으며 `'lookup'` 또는 `'best fit'`을 지정할 수 있습니다. 일치하는 요청
+태그를 순서대로 반환합니다. 포매터의 `supportedLocalesOf`는 기본적으로 best fit을 사용합니다.
+
+로케일 결정에는 `Object.prototype`에서 상속된 확장 키
+setter로부터 격리된 내부 레코드가 사용됩니다.
+
+로케일 매칭은 Unicode `u` 확장만 추출합니다. 사용자 정의용 하위 태그는
+`u-co-phonebk`와 비슷한 텍스트를 포함하더라도 그대로 유지되며, 뒤따르는 확장은
+Unicode 키워드와 별도로 보존됩니다.
+
+### Best-fit 매칭
+
+Best fit은 생성된 CLDR 언어 거리를 사용하여 ICU4C/J의 기본 동작을 따릅니다.
+요청된 로케일의 우선순위, 방향성이 있는 언어 폴백, 지역
+클러스터, 가능성이 높은 하위 태그(likely subtag)의 동점 처리를 고려합니다. 허용할 수 없는 매칭이면 `defaultLocale`을 반환합니다.
+Lookup 매칭은 `{algorithm: 'lookup'}`으로 계속 사용할 수 있습니다.
+
+```tsx
+match(['br'], ['de', 'fr'], 'de') // 'fr': Breton can fall back to French
+match(['fr'], ['de', 'br'], 'de') // 'de': reverse fallback is not allowed
+match(['en-GB', 'sv'], ['en', 'sv'], 'en') // 'en': earlier regional match wins
+```
+
+매칭 과정에서는 지원되는 로케일 목록과 반복되는 요청을 캐시합니다. 가능하면 지원되는 로케일의 배열을
+재사용하세요. 배열과 Set의 내용이 바뀌면 관련 캐시가 무효화됩니다.
+호스트의 `Intl.Locale` 또는 해당 폴리필이 정규화와 가능성이 높은 하위 태그 추정을 담당합니다.
+
+## 측정된 성능
+
+### TypeScript 및 네이티브 JavaScript
+
+2026-10-31에 Apple M4 Max, macOS arm64, Node 24.14.0 / ICU 78.2 환경에서 측정했으며, 소스는 `56d15e997`입니다. 워밍업한 7회 라운드의 중앙값입니다.
+
+| 작업                | TS ops/s | TS 전체 헬퍼 ops/s | 네이티브 JS ops/s |
+| ------------------- | -------: | -----------------: | ----------------: |
+| best fit en         | 917,471† |            62,277† |                 — |
+| best fit en-US      |  470,600 |             72,354 |                 — |
+| best fit zh-TW      |  455,547 |             71,873 |                 — |
+| best fit sr-Latn-BA |  391,251 |             71,347 |                 — |
+| best fit en-XZ      |  456,567 |             72,177 |                 — |
+| 새 배열             |   38,101 |             25,985 |                 — |
+
+TS는 호스트 Intl 헬퍼를 사용하며, TS 전체 헬퍼는 모든 FormatJS Intl API를 설치합니다.
+모듈 로딩과 데이터 등록은 제외됩니다. 생성 행에는
+`resolvedOptions()`가 포함됩니다. 이 결과는 데스크톱 마이크로벤치마크이며, 네이티브 로케일 데이터는
+다를 수 있습니다. †는 편차가 큰 행(라운드 최대/최소 > 1.5)을 표시합니다. [워크로드, 명령, 원시 결과](https://github.com/formatjs/formatjs/tree/main/benchmarks/polyfills)를 참고하세요.
+
+### Rust 코어
+
+| Rust 코어 작업      | µs/호출 | Rust 코어 ops/s |
+| ------------------- | ------: | --------------: |
+| best fit en         |   0.213 |       4,701,052 |
+| best fit en-US      |   0.307 |       3,252,047 |
+| best fit zh-TW      |   0.302 |       3,313,115 |
+| best fit sr-Latn-BA |   0.289 |       3,461,826 |
+| best fit en-XZ      |   0.294 |       3,396,469 |
+
+동일한 머신과 소스 리비전, 최적화된 Rust 빌드, 워밍업한 7회 라운드입니다.
+Rust 코어 측정 시간에는 Hermes/JSI 및 JS 경계 작업이 제외되며, 입력은 미리 준비된
+Rust 문자열/UTF-16입니다. 데이터와 API 경계의 차이로 인해 TS/네이티브 JS와 직접 비교한
+속도 향상 수치를 제시할 수는 없습니다. †는 라운드 최대/최소 > 1.5를 표시합니다.
+[워크로드 세부 정보와 원시 결과](https://github.com/formatjs/formatjs/tree/main/benchmarks/polyfills#rust-core-suite).

@@ -1,0 +1,86 @@
+# Rust용 Temporal
+
+`formatjs_temporal`은 할당 없는 `no_std` Temporal 코어입니다.
+타입이 지정된 날짜, 시간, 기간, 달력, 시간대, `Now`를 제공합니다.
+
+## 설치
+
+```sh
+cargo add formatjs_temporal --features compiled_data
+```
+
+배포된 크레이트에는 생성된 달력 및 시간대 데이터와
+Cargo 빌드 스크립트가 포함되어 있습니다.
+
+## 시간대가 있는 날짜와 시간 파싱
+
+```rust
+use formatjs_temporal::{TemporalContext, ZonedParseOptions};
+
+fn main() -> Result<(), formatjs_temporal::Error> {
+    let context = TemporalContext::compiled()?;
+    let meeting = context.parse_zoned(
+        "2020-03-07T12:00-05:00[America/New_York]",
+        ZonedParseOptions::default(),
+    )?;
+
+    println!("{}", meeting.instant());
+    // 2020-03-07T17:00:00Z
+    Ok(())
+}
+```
+
+호출 간에 컨텍스트를 재사용하세요. 파싱된 값은 자신의 달력 및
+시간대 프로바이더를 유지합니다.
+
+## 데이터 제공 방식 선택
+
+| 기능                  | 포함된 데이터 또는 통합                     |
+| --------------------- | ------------------------------------------- |
+| 기본값                | 산술 달력, UTC, 고정 오프셋                 |
+| `compiled_calendars`  | 중국력, 단기력, 움 알쿠라 테이블            |
+| `compiled_time_zones` | IANA 이력과 반복되는 미래 규칙              |
+| `compiled_data`       | 두 테이블 세트 모두                         |
+| `ffi`                 | JavaScript 백엔드를 위한 선택적 JSON 브리지 |
+
+산술 달력과 UTC 또는 고정 오프셋만 사용한다면 빈 데이터
+레지스트리로 시작하세요.
+
+```rust
+use formatjs_temporal::{CalendarRegistry, TemporalContext, TimeZoneRegistry};
+
+let context = TemporalContext::new(
+    CalendarRegistry::arithmetic(),
+    TimeZoneRegistry::empty(),
+);
+let date = context.parse_date("2026-11-17")?;
+```
+
+자체 데이터를 사용하려면 `CalendarRegistry`와 `TimeZoneRegistry`를
+`TemporalContext::new`에 전달하세요. 레지스트리는 기반 테이블과
+전환 레코드를 빌려 씁니다. 값이 해당 저장소를 사용하는 동안에는 저장소를 유지하세요.
+시간대 레코드는 중복 없이 기본 식별자 순으로 정렬되어 있어야 합니다.
+데이터 로딩과 디코딩은 호출자가 담당합니다.
+
+테이블이 없으면 `MissingCalendarData` 또는 `MissingTimeZoneData`를 반환합니다.
+알 수 없는 시간대는 오류를 반환합니다. 호스트 기본값 조회의 경우,
+`TimeZoneRegistry::system`은 이름이 없거나
+확인할 수 없으면 UTC로 폴백합니다. Rust의 `Now`는 임베딩 애플리케이션에서
+시계와 시간대 프로바이더를 받습니다.
+
+달력 단위로 합계를 구할 때는 보간 구간의 양 끝점을 모두 검증합니다. 지원되는 날짜 범위의 경계 근처에서는
+결과가 정확히 떨어지는 경우나 시간대를 고려한 합계가 0인 경우에도 계산이 실패할 수 있습니다.
+시간대를 고려하지 않는 경우 합계가 0이면 0을 반환합니다.
+
+## JavaScript와 Hermes
+
+[TypeScript 폴리필](/docs/polyfills/temporal)은 JavaScript Temporal을 제공합니다.
+[네이티브 Hermes SDK](/docs/guides/hermes-intl#temporal)는 타입이 지정된
+연산을 Rust에 위임하고, JavaScript는 강제 변환, 옵션 순서, 브랜드를 처리합니다.
+
+## 검증
+
+[구현 가이드](https://github.com/formatjs/formatjs/blob/main/knowledge-base/015-temporal.md)는
+현재 적합성 테스트와 달력별 공식 데이터의 적용 범위에 대한 링크를 제공합니다.
+타입과 메서드는 [Rust API 레퍼런스](https://docs.rs/formatjs_temporal)를
+참고하세요.

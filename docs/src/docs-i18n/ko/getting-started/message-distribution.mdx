@@ -1,0 +1,216 @@
+이제 메시지를 선언하고 추출하여 번역 벤더에게 보낸 뒤 같은 형식의 번역된 JSON을 돌려받았습니다. 이렇게 번역된 JSON을 배포하고 사용하는 방법을 살펴보겠습니다.
+
+## 메시지 컴파일
+
+[메시지 추출](/docs/getting-started/message-extraction)의 예제를 사용하겠습니다. 프랑스어 버전을 작업 중이며 파일 이름은 `lang/fr.json`이라고 가정합니다.
+
+```json
+{
+  "hak27d": {
+    "defaultMessage": "Panneau de configuration",
+    "description": "title of control panel section"
+  },
+  "haqsd": {
+    "defaultMessage": "Supprimer l'utilisateur {name}",
+    "description": "delete button"
+  },
+  "19hjs": {
+    "defaultMessage": "nouveau mot de passe",
+    "description": "placeholder text"
+  },
+  "explicit-id": {
+    "defaultMessage": "Confirmez le mot de passe",
+    "description": "placeholder text"
+  }
+}
+```
+
+[@formatjs/cli](/docs/tooling/cli)를 사용하여 이 파일을 react-intl에서 사용할 수 있는 JSON 파일로 컴파일할 수 있습니다.
+
+`package.json`의 `scripts`에 다음 명령을 추가하세요.
+
+```json
+{
+  "scripts": {
+    "compile": "formatjs compile"
+  }
+}
+```
+
+그런 다음 `npm`으로 실행하세요.
+
+<Tabs
+groupId="npm"
+defaultValue="npm"
+values={[
+{label: 'npm', value: 'npm'},
+{label: 'yarn', value: 'yarn'},
+]}>
+<TabItem value="npm">
+
+```sh
+npm run compile -- lang/fr.json --ast --out-file compiled-lang/fr.json
+```
+
+</TabItem>
+<TabItem value="yarn">
+
+```sh
+yarn compile lang/fr.json --ast --out-file compiled-lang/fr.json
+```
+
+</TabItem>
+</Tabs>
+
+<Admonition type="info" title="메시지를 AST로 파싱하기">
+  메시지를 AST로 컴파일하면 런타임에 파싱 단계를 건너뛸 수 있으므로 이 방식을
+  권장합니다. 이렇게 하면 앱 성능이 향상됩니다.
+</Admonition>
+
+## 번역 관리 시스템(TMS) 연동
+
+사용하는 TMS나 번역 벤더의 JSON 형식이 다르다면 `--format`에 내장 포매터 이름을 지정하거나 `@formatjs/cli`를 실행하기 전에 파일을 전처리하는 것이 좋습니다. 사용자 지정 포매터 파일을 `compile --format <formatFile>`에 전달하는 방식은 지원 중단되었으며 경고가 출력됩니다. 지원 중단된 포매터 파일 사용 방식의 예는 다음과 같습니다.
+
+번역 벤더가 다음과 같은 형식을 지원한다고 가정해 보겠습니다.
+
+```json
+{
+  "[id]": {
+    "string": "[message]",
+    "comment": "[description]"
+  }
+}
+```
+
+이 경우 다음 명령을 실행할 수 있습니다.
+
+<Tabs
+groupId="npm"
+defaultValue="npm"
+values={[
+{label: 'npm', value: 'npm'},
+{label: 'yarn', value: 'yarn'},
+]}>
+<TabItem value="npm">
+
+```sh
+npm run compile -- lang/fr.json --ast --out-file compiled-lang/fr.json --format formatter.js
+```
+
+</TabItem>
+<TabItem value="yarn">
+
+```sh
+yarn compile lang/fr.json --ast --out-file compiled-lang/fr.json --format formatter.js
+```
+
+</TabItem>
+</Tabs>
+
+여기서 `formatter.js`의 내용은 다음과 같습니다.
+
+```js
+export function compile(msgs) {
+  const results = {}
+  for (const [id, msg] of Object.entries(msgs)) {
+    results[id] = msg.string
+  }
+  return results
+}
+```
+
+많이 사용하는 TMS에는 가능한 한 내장 포매터를 사용하세요.
+
+## 배포
+
+애플리케이션마다 배포 파이프라인은 다르지만 로케일을 해당 번역 파일에 매핑할 수 있어야 한다는 점은 공통적입니다. 이 예제에서는 파이프라인이 동적 `import`를 지원한다고 가정합니다.
+
+<Tabs
+groupId="engine"
+defaultValue="react"
+values={[
+{label: 'Node', value: 'node'},
+{label: 'React', value: 'react'},
+{label: 'Vue3', value: 'vue'},
+]}>
+
+<TabItem value="node">
+
+```tsx
+function loadLocaleData(locale: string): Promise<Record<string, string>> {
+  switch (locale) {
+    case 'fr':
+      return import('compiled-lang/fr.json')
+    default:
+      return import('compiled-lang/en.json')
+  }
+}
+
+// A single cache instance can be shared for all locales
+const intlCache = createIntlCache()
+
+async function bootstrapApplication(locale) {
+  const messages = await loadLocaleData(locale)
+  const intl = createIntl({locale, messages}, intlCache)
+  // Now the intl object is localized and ready to use
+}
+```
+
+</TabItem>
+
+<TabItem value="react">
+
+```tsx
+function loadLocaleData(locale: string) {
+  switch (locale) {
+    case 'fr':
+      return import('compiled-lang/fr.json')
+    default:
+      return import('compiled-lang/en.json')
+  }
+}
+
+function App(props) {
+  return (
+    <IntlProvider
+      locale={props.locale}
+      defaultLocale="en"
+      messages={props.messages}
+    >
+      <MainApp />
+    </IntlProvider>
+  )
+}
+
+async function bootstrapApplication(locale, mainDiv) {
+  const messages = await loadLocaleData(locale)
+  ReactDOM.render(<App locale={locale} messages={messages} />, mainDiv)
+}
+```
+
+</TabItem>
+<TabItem value="vue">
+
+```tsx
+function loadLocaleData(locale: string) {
+  switch (locale) {
+    case 'fr':
+      return import('compiled-lang/fr.json')
+    default:
+      return import('compiled-lang/en.json')
+  }
+}
+
+async function bootstrapApplication(locale, mainDiv) {
+  const messages = await loadLocaleData(locale)
+  const app = createApp(App)
+  app.use(VueIntl, {
+    locale: 'en',
+    defaultLocale: 'en',
+    messages,
+  })
+}
+```
+
+</TabItem>
+</Tabs>

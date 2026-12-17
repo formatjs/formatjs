@@ -1,0 +1,208 @@
+[`Intl.PluralRules`](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/PluralRules)용 폴리필로, [공식 ECMAScript 적합성 테스트 모음](https://github.com/tc39/test262)으로 검증했습니다.
+
+[![npm 버전](https://img.shields.io/npm/v/@formatjs/intl-pluralrules.svg?style=flat-square)](https://www.npmjs.org/package/@formatjs/intl-pluralrules)
+![크기](https://badgen.net/bundlephobia/minzip/@formatjs/intl-pluralrules)
+
+## ECMA-402 사양 준수
+
+비공개 슬롯에 접근할 때는 모듈 로드 시점에 참조를 저장해 둔 WeakMap 메서드를 사용합니다.
+
+이 패키지는 `Intl.PluralRules`를 구현합니다. 테스트 범위와 알려진 제한 사항은 [적합성 보고서](https://github.com/formatjs/formatjs/blob/main/knowledge-base/014-test262-conformance.md)를 참고하세요.
+
+### ✅ 구현된 기능
+
+#### 핵심 메서드
+
+- **`select(number)`** - 숫자에 해당하는 복수형 범주를 반환합니다(`'zero'`, `'one'`, `'two'`, `'few'`, `'many'`, `'other'`).
+- **`selectRange(start, end)`** - 숫자 범위에 해당하는 복수형 범주를 반환합니다.
+- **`resolvedOptions()`** - 최종 적용된 옵션을 반환합니다.
+- **`supportedLocalesOf(locales)`** - 지원하는 로케일을 반환합니다.
+
+#### 규칙 유형
+
+- **`'cardinal'`** (기본값) - 기수에 사용합니다(예: "1 item", "2 items").
+- **`'ordinal'`** - 서수에 사용합니다(예: "1st", "2nd", "3rd").
+
+#### 로케일 데이터
+
+- 700개 이상의 로케일에서 정확한 LDML 복수형 규칙을 지원합니다.
+- LDML 사양에 정의된 6가지 복수형 범주를 모두 포함합니다.
+- 복잡한 복수형 규칙을 처리합니다(예: 아랍어는 6가지 형태, 중국어는 1가지 형태).
+
+로케일 데이터 모듈은 CLDR 보충 데이터의 복수형 규칙을 바탕으로 생성합니다. 다른 CLDR 데이터 세트에 있는 로케일이라도 보충 데이터의 복수형 규칙에 없으면 이 패키지에서는 해당 로케일의 `locale-data` 모듈을 배포하지 않습니다.
+
+복수형을 선택할 때는 반올림한 값과 실제로 표시되는 소수 자릿수를 사용합니다. 여기에는 `minimumFractionDigits` 설정에 따라 표시해야 하는 0도 포함됩니다.
+
+### 사용 예제
+
+#### 전역 가져오기
+
+```js
+import '@formatjs/intl-pluralrules/polyfill.js'
+
+const pr = new Intl.PluralRules('en')
+pr.select(0) // "other"
+pr.select(1) // "one"
+pr.select(2) // "other"
+
+const prOrdinal = new Intl.PluralRules('en', {type: 'ordinal'})
+prOrdinal.select(1) // "one"   (1st)
+prOrdinal.select(2) // "two"   (2nd)
+prOrdinal.select(3) // "few"   (3rd)
+prOrdinal.select(4) // "other" (4th)
+
+// selectRange for ranges
+pr.selectRange(1, 5) // "other" (1-5 items)
+```
+
+<Admonition type="info">
+    전역으로 가져오면 TypeScript 타입 선언이 포함되지 않습니다.
+    TypeScript 프로젝트에서는 ES 모듈 방식으로 가져오는 것을 권장합니다.
+
+    전역으로 가져오는 경우 타입 오류를 방지하려면 해당 타입 선언 파일(.d.ts)을 프로젝트에 직접 포함해야 합니다.
+
+</Admonition>
+
+#### ES 모듈
+
+```js
+import {PluralRules} from '@formatjs/intl-pluralrules'
+
+const pr = new PluralRules('en')
+pr.select(0) // "other"
+```
+
+## 후행 0 유지(Stage 3)
+
+[후행 0 유지 제안 초안](https://tc39.es/proposal-intl-keep-trailing-zeros/)을 구현합니다. 문자열의 정밀도는 표시 자릿수에 기반한 복수형 규칙의 피연산자에 반영됩니다. Number와 BigInt 입력은 기존과 동일하게 처리합니다.
+
+```js
+const pr = new Intl.PluralRules('en')
+pr.select(1) // "one"
+pr.select('1.0') // "other"
+pr.selectRange('1', '1.0') // "other"
+
+new Intl.PluralRules('en', {trailingZeroDisplay: 'stripToMinimum'}).select(
+  '1.0'
+) // "one"
+```
+
+`stripToMinimum`은 설정한 최소 소수 자릿수 또는 최소 유효 자릿수를 초과하는 원본의 후행 0을 제거합니다. 정밀도는 여전히 최대 자릿수의 제한을 받습니다. `stripIfInteger`는 반올림한 값이 정수이면 소수부를 제거합니다. 두 모드 모두 `resolvedOptions()`의 반환값에 반영됩니다. 이 기능은 Stage 3 제안이므로 `shouldPolyfill(locale)`는 기본적으로 이 기능의 지원 여부를 필수 조건으로 삼지 않습니다. 네이티브 지원이 없는지 확인하려면 `shouldPolyfill(locale, {stage3: true})`를 호출하거나 `@formatjs/intl-pluralrules/polyfill-force.js`를 가져오세요.
+
+## 설치
+
+<Tabs
+groupId="npm"
+defaultValue="npm"
+values={[
+{label: 'npm', value: 'npm'},
+{label: 'yarn', value: 'yarn'},
+{label: 'pnpm', value: 'pnpm'},
+]}>
+<TabItem value="npm">
+
+```sh
+npm i @formatjs/intl-pluralrules
+```
+
+</TabItem>
+<TabItem value="yarn">
+
+```sh
+yarn add @formatjs/intl-pluralrules
+```
+
+</TabItem>
+<TabItem value="pnpm">
+
+```sh
+pnpm add @formatjs/intl-pluralrules
+```
+
+</TabItem>
+</Tabs>
+
+## 요구 사항
+
+- [`Intl.getCanonicalLocales`](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Intl/getCanonicalLocales) 또는 [폴리필](intl-getcanonicallocales)
+- [`Intl.Locale`](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Intl/Locale) 또는 [폴리필](intl-locale).
+
+## 사용법
+
+### polyfill-fastly.io 사용
+
+[polyfill-fastly.io URL 빌더](https://polyfill-fastly.io/)로 `Intl.PluralRules` 폴리필용 스크립트 태그를 만들 수 있습니다. 생성된 URL에는 기본적으로 로케일 데이터가 포함되지 않습니다. 로케일 데이터를 포함하려면 기능 목록 끝에 `Intl.PluralRules.~locale.<locale>`을 추가하세요. 예를 들면 다음과 같습니다.
+
+```html
+<!-- Polyfill Intl.PluralRules, its dependencies & `en` locale data -->
+<script src="https://polyfill-fastly.io/v3/polyfill.min.js?features=Intl.PluralRules,Intl.PluralRules.~locale.en"></script>
+```
+
+### 기본 사용법
+
+```tsx
+import '@formatjs/intl-pluralrules/polyfill.js'
+import '@formatjs/intl-pluralrules/locale-data/en.js' // locale-data for en
+```
+
+### React Native
+
+폴리필이 필요한지 확인하는 코드는 [Android에서 매우 느리게 실행되므로](https://github.com/formatjs/formatjs/issues/4463) 앱 시작 시간이 몇 초씩 늘어날 수 있습니다. React Native에서 사용하는 Hermes는 `Intl.PluralRules`를 지원하지 않으므로 대신 `/polyfill-force`를 가져오면 성능이 크게 개선됩니다.
+
+```tsx
+import '@formatjs/intl-pluralrules/polyfill-force.js' // instead of /polyfill
+import '@formatjs/intl-pluralrules/locale-data/en.js'
+```
+
+### 동적 가져오기와 기능 지원 여부 확인
+
+`shouldPolyfill()`는 호스트에 로케일 조회 기능이 없거나 조회 중 예외가 발생하면 폴백을 사용합니다.
+
+```tsx
+async function polyfill(locale: string) {
+  const unsupportedLocale = shouldPolyfill(locale)
+  // This locale is supported
+  if (!unsupportedLocale) {
+    return
+  }
+  // Load the polyfill 1st BEFORE loading data
+  await import('@formatjs/intl-pluralrules/polyfill-force.js')
+  await import(`@formatjs/intl-pluralrules/locale-data/${unsupportedLocale}.js`)
+}
+```
+
+## 초안의 옵션 및 범위 처리 방식
+
+`notation`에는 `standard`, `scientific`, `engineering`, `compact`를 지정할 수 있습니다. `compactDisplay`는 모든 표기법에서 검증하지만 `compact`일 때만 결과에 포함합니다. 축약 표기에는 공통으로 정의된 축약 표기용 기본 자릿수를 사용합니다. `resolvedOptions()`는 표기법과 반올림 설정을 담은 일반 객체를 반환하며 복수형 범주를 `zero`, `one`, `two`, `few`, `many`, `other` 순으로 나열합니다. `selectRange()`는 범위의 양 끝값으로 무한대를 허용하지만 NaN을 전달하면 여전히 `RangeError`가 발생합니다.
+
+규칙에 `c`/`e`를 사용하는 로케일에서는 축약 표기의 복수형을 선택할 때 미리 생성한 CLDR 지수 표를 사용합니다. NumberFormat 로케일 데이터를 설치할 필요는 없습니다.
+
+로케일 데이터는 영어의 `en-US`와 같은 CLDR 기본 콘텐츠 변형 로케일을 등록합니다. 지역 데이터를 로드해도 명시적으로 로드한 언어 데이터는 유지됩니다.
+
+## Hermes에서의 Rust 사용
+
+[Hermes Intl SDK](/docs/guides/hermes-intl)에는 Rust로 구현한 PluralRules가 포함되어 있습니다. 기본 로케일 데이터는 컴파일되어 아카이브에 포함되므로 애플리케이션 스크립트에서 JSON 팩을 로드하지 않습니다. `--//crates/intl_data:locales=en,fr` 옵션으로 사용자 정의 SDK를 빌드하세요. Rust가 로케일 매칭, 정확한 숫자 반올림, ICU4X 규칙 선택을 처리합니다. 이 기능만 사용하는 경우에도 `:pluralrules`를 링크하고 정규화 기능을 설치한 후 `formatjs::installPluralRules(runtime)`을 호출할 수 있습니다.
+
+## 성능 측정 결과
+
+### TypeScript와 네이티브 JavaScript
+
+2026-10-31에 Apple M4 Max, macOS arm64, Node 24.14.0 / ICU 78.2 환경에서 소스 리비전 `56d15e997`을 사용해 측정했습니다. 예열 후 7회 측정한 결과의 중앙값입니다.
+
+| 작업                   | TS(회/초) | TS 전체 헬퍼(회/초) | 네이티브 JS(회/초) |
+| ---------------------- | --------: | ------------------: | -----------------: |
+| select(기수)           |   932,544 |             919,918 |          4,552,086 |
+| select(서수)           |   861,028 |             875,162 |          2,645,170 |
+| 생성 + resolvedOptions |   685,222 |             621,338 |            316,752 |
+
+TS는 호스트의 Intl 헬퍼를 사용하고, TS 전체 헬퍼는 모든 FormatJS Intl API를 설치합니다. 모듈 로드와 데이터 등록 시간은 제외했습니다. 인스턴스 생성 항목에는 `resolvedOptions()` 호출이 포함됩니다. 데스크톱에서 실행한 마이크로벤치마크로, 네이티브 로케일 데이터는 다를 수 있습니다. †는 측정값의 편차가 큰 행을 나타냅니다(회차별 최댓값/최솟값 > 1.5). [워크로드, 명령어 및 측정 원본 데이터](https://github.com/formatjs/formatjs/tree/main/benchmarks/polyfills)를 참고하세요.
+
+### Rust 코어
+
+| Rust 코어 작업         | µs/호출 | Rust 코어(회/초) |
+| ---------------------- | ------: | ---------------: |
+| select(기수)           |   0.059 |       16,854,579 |
+| select(서수)           |   0.065 |       15,323,842 |
+| 생성 + resolvedOptions |   0.073 |       13,781,888 |
+
+동일한 장비와 소스 리비전에서 최적화한 Rust 빌드를 예열한 후 7회 측정했습니다. Rust 코어 측정 시간에는 Hermes/JSI 및 JS 경계에서 수행하는 작업이 포함되지 않습니다. 입력으로는 미리 준비한 Rust 문자열/UTF-16을 사용합니다. 데이터와 API 경계가 다르므로 이 결과만으로 TS나 네이티브 JS 대비 속도 향상 폭을 단정할 수 없습니다. †는 회차별 최댓값/최솟값 > 1.5인 경우를 나타냅니다. [워크로드 세부 정보 및 측정 원본 데이터](https://github.com/formatjs/formatjs/tree/main/benchmarks/polyfills#rust-core-suite)를 참고하세요.

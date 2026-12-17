@@ -1,0 +1,55 @@
+## 호환성이 깨지는 API 변경 사항
+
+- 리치 텍스트 포맷팅 콜백 함수가 더 이상 가변 인수를 받지 않습니다.
+
+이전:
+
+```tsx
+new IntlMessageFormat('a<b>strong</b>').format({
+  b: (...chunks) => <strong>{chunks}</strong>,
+})
+```
+
+이후:
+
+```tsx
+new IntlMessageFormat('a<b>strong</b>').format({
+  b: chunks => <strong>{chunks}</strong>,
+})
+```
+
+- `FormattedMessage` 렌더 prop이 더 이상 가변 인수를 받지 않습니다.
+
+이전:
+
+```tsx
+<FormattedMessage defaultMessage="a<b>strong</b>">
+  {(...chunks) => <b>{chunks}</b>}
+</FormattedMessage>
+```
+
+이후:
+
+```tsx
+<FormattedMessage defaultMessage="a<b>strong</b>">
+  {chunks => <b>{chunks}</b>}
+</FormattedMessage>
+```
+
+- `intl` 컨텍스트 없이 `FormattedMessage`를 사용하면 즉시 실패합니다.
+
+## 이렇게 변경하는 이유
+
+### 리치 텍스트 포맷팅 콜백 함수가 더 이상 가변 인수를 받지 않음
+
+- 가변 인수 콜백 함수가 그다지 사용하기 편하지 않다는 피드백을 커뮤니티로부터 받았습니다.
+- 또한 React `chunks`에 key가 없어 개발 중에 React 경고가 발생하는 문제도 있습니다.
+- `<a>link</a> and another <a>link</a>`처럼 같은 태그가 반복될 때 두 `<a>` 태그에 서로 다른 `href` 값을 지정해 렌더링하려면 `chunks`만으로는 부족합니다. 특히 두 태그의 내용이 같으면 `a: chunks => <a>{chunks}</a>`만으로는 구분할 수 없습니다. 향후에는 두 요소를 구분하는 메타데이터용 인수를 추가할 수도 있습니다.
+
+### `FormattedMessage` 렌더 prop이 더 이상 가변 인수를 받지 않음
+
+- 위와 같은 이유입니다.
+
+### `intl` 컨텍스트 없이 `FormattedMessage`를 사용하면 즉시 실패함
+
+- 이 변경 역시 Dropbox 내부 개발자 피드백에서 나온 것입니다. `FormattedMessage`에는 기본 영어 렌더러가 있어 `Provider` 설정 문제를 가리므로, 테스트 단계에서 이러한 문제가 처리되지 않았습니다.

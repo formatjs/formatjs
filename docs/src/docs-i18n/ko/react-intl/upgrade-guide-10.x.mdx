@@ -1,0 +1,69 @@
+## 호환성이 깨지는 API 변경 사항
+
+### `injectIntl` 고차 컴포넌트 제거
+
+`injectIntl` 고차 컴포넌트가 제거되었습니다. 대신 `useIntl()` 훅을 사용하세요.
+
+변경 전:
+
+```tsx
+import {injectIntl, WrappedComponentProps} from 'react-intl'
+
+class MyComponent extends React.Component<WrappedComponentProps> {
+  render() {
+    const {intl} = this.props
+    return <div>{intl.formatMessage({defaultMessage: 'Hello'})}</div>
+  }
+}
+
+export default injectIntl(MyComponent)
+```
+
+변경 후:
+
+```tsx
+import {useIntl} from 'react-intl'
+
+function MyComponent() {
+  const intl = useIntl()
+  return <div>{intl.formatMessage({defaultMessage: 'Hello'})}</div>
+}
+
+export default MyComponent
+```
+
+`WithIntlProps`와 `WrappedComponentProps` 타입도 제거되었습니다.
+
+### `hoist-non-react-statics` 제거
+
+`hoist-non-react-statics` 패키지는 `injectIntl`에서만 사용했으므로 의존성에서 제외했습니다.
+
+### `window.__REACT_INTL_CONTEXT__` 및 `window.__REACT_INTL_BYPASS_GLOBAL_CONTEXT__` 제거
+
+`react-intl`이 여러 번 포함되는 문제를 해결하기 위해 전역 window 객체에 컨텍스트를 저장하던 방식을 제거했습니다. `react-intl`이 여러 번 포함되어 있다면 번들러에서 중복을 제거하도록 설정하세요.
+
+### `IntlProvider`의 함수 컴포넌트 전환
+
+`IntlProvider`가 `PureComponent` 클래스에서 함수 컴포넌트로 변경되었습니다. 대부분의 사용자는 코드를 수정할 필요가 없지만, 클래스 컴포넌트 API를 사용했다면(예: `ref`로 인스턴스에 접근하는 경우) 코드를 수정해야 합니다.
+
+## 새로운 기능
+
+### `"use client"` 지시문
+
+이제 `react-intl`의 기본 진입점에 `"use client"` 지시문이 포함되어 Next.js App Router와 같은 프레임워크에서 React 서버 컴포넌트와 함께 사용할 수 있습니다.
+
+### `react-intl/server` 내보내기
+
+React 서버 컴포넌트에서 사용할 수 있는 `react-intl/server` 진입점이 추가되었습니다.
+
+```tsx
+import {createIntl, createIntlCache, defineMessage} from 'react-intl/server'
+
+const cache = createIntlCache()
+const intl = createIntl({locale: 'en', messages: {}}, cache)
+
+const message = defineMessage({defaultMessage: 'Hello'})
+const formatted = intl.formatMessage(message)
+```
+
+이 모듈에는 `"use client"` 지시문이 없으므로 서버 컴포넌트에서 안전하게 가져올 수 있습니다.

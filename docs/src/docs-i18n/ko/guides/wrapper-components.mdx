@@ -1,0 +1,569 @@
+# 자동 ID 생성을 지원하는 래퍼 컴포넌트 만들기
+
+대규모 애플리케이션에서는 사용자 정의 스타일, 유효성 검사, 비즈니스 로직과 함께 `react-intl` 기능을 캡슐화하는 래퍼 컴포넌트를 만드는 패턴이 흔히 사용됩니다. 이 가이드에서는 자동 메시지 추출과 ID 생성을 계속 지원하면서 이러한 컴포넌트를 만드는 방법을 보여 줍니다.
+
+## 문제점
+
+텍스트를 prop으로 받는 래퍼 컴포넌트를 만들면, babel 플러그인을 비롯한 추출 도구가 이를 번역 대상으로 자동 감지하지 못합니다. 예를 들면 다음과 같습니다.
+
+```tsx
+// ❌ This won't be extracted by default
+<CustomButton text="Click me" />
+
+// ✅ This will be extracted
+<FormattedMessage defaultMessage="Click me" />
+```
+
+해결 방법은 추출 도구가 사용자 정의 컴포넌트 이름을 인식하도록 설정하는 것입니다.
+
+## 핵심 요구 사항
+
+<Admonition type="danger">
+**래퍼 컴포넌트는 반드시 `FormattedMessage`와 정확히 같은 prop 이름을 사용해야 합니다.**
+
+- `id` - 메시지 ID(선택 사항이며, 제공하지 않으면 자동 생성됨)
+- `defaultMessage` - 기본 메시지 텍스트
+- `description` - 번역가를 위한 맥락 정보
+- `values` - 메시지에 보간할 변수
+
+추출 도구는 이 특정 prop 이름을 찾습니다. 다른 이름(예: `message`, `text`, `content`)을 사용하면 동작하지 않습니다.
+
+</Admonition>
+
+## 해결 방법: `additionalComponentNames` 사용
+
+모든 FormatJS 추출 도구는 사용자 정의 컴포넌트와 함수를 인식하기 위한 `additionalComponentNames` 및 `additionalFunctionNames` 옵션을 지원합니다.
+
+### 1단계: 래퍼 컴포넌트 만들기
+
+내부적으로 `react-intl`을 사용하고 `FormattedMessage`와 같은 prop을 받는 래퍼 컴포넌트를 만듭니다.
+
+```tsx
+// components/CustomButton.tsx
+import {useIntl} from 'react-intl'
+
+interface CustomButtonProps {
+  id?: string
+  defaultMessage?: string
+  description?: string | object
+  values?: Record<string, any>
+  onClick?: () => void
+  variant?: 'primary' | 'secondary'
+}
+
+export function CustomButton({
+  id,
+  defaultMessage,
+  description,
+  values,
+  onClick,
+  variant = 'primary',
+}: CustomButtonProps) {
+  const intl = useIntl()
+  const text = intl.formatMessage({id, defaultMessage, description}, values)
+
+  return (
+    <button className={`btn btn-${variant}`} onClick={onClick}>
+      {text}
+    </button>
+  )
+}
+```
+
+### 2단계: 메시지 설명자 prop과 함께 컴포넌트 사용하기
+
+컴포넌트를 사용할 때 메시지 설명자 prop을 직접 전달합니다.
+
+```tsx
+// ✅ Correct: Pass message descriptor props directly
+<CustomButton
+  defaultMessage="Click me"
+  description="Button to submit the form"
+  onClick={handleSubmit}
+/>
+
+// ✅ With explicit ID
+<CustomButton
+  id="submit.button"
+  defaultMessage="Submit"
+  description="Submit button text"
+  onClick={handleSubmit}
+/>
+
+// ✅ With variables
+<CustomButton
+  defaultMessage="Hello, {name}!"
+  description="Greeting with user name"
+  values={{name: 'World'}}
+  onClick={handleSubmit}
+/>
+```
+
+### 3단계: 추출 도구 설정하기
+
+추출 도구가 `CustomButton`을 번역 가능한 메시지를 포함하는 컴포넌트로 인식하도록 설정합니다.
+
+도구별 설정은 아래를 참고하세요.
+
+- [Babel 플러그인 설정](#babel-플러그인-설정)
+- [TypeScript 트랜스포머 설정](#typescript-트랜스포머-설정)
+- [CLI 설정](#cli-설정)
+
+## 패턴: 인라인 메시지 설명자를 받는 컴포넌트
+
+메시지를 prop으로 직접 전달하려는 더 간단한 경우에는 메시지 설명자 prop을 받는 컴포넌트를 만들 수 있습니다.
+
+```tsx
+// components/TranslatableButton.tsx
+import {FormattedMessage} from 'react-intl'
+
+interface TranslatableButtonProps {
+  id?: string
+  defaultMessage: string
+  description?: string
+  values?: Record<string, any>
+  onClick?: () => void
+}
+
+export function TranslatableButton({
+  id,
+  defaultMessage,
+  description,
+  values,
+  onClick,
+}: TranslatableButtonProps) {
+  return (
+    <button className="btn" onClick={onClick}>
+      <FormattedMessage
+        id={id}
+        defaultMessage={defaultMessage}
+        description={description}
+        values={values}
+      />
+    </button>
+  )
+}
+```
+
+사용법:
+
+```tsx
+// ✅ This will be extracted when you configure additionalComponentNames
+<TranslatableButton
+  defaultMessage="Click me"
+  description="Submit button"
+  onClick={handleSubmit}
+/>
+```
+
+설정:
+
+```json
+{
+  "plugins": [
+    [
+      "formatjs",
+      {
+        "idInterpolationPattern": "[sha512:contenthash:base64:6]",
+        "additionalComponentNames": ["TranslatableButton"]
+      }
+    ]
+  ]
+}
+```
+
+## 패턴: formatMessage용 함수 래퍼
+
+`formatMessage`에 대한 함수 래퍼를 만들 수도 있습니다. 래퍼의 호출 시그니처는 `intl.formatMessage`와 같아야 합니다.
+
+```tsx
+// utils/i18n.ts
+import {useIntl, type MessageDescriptor} from 'react-intl'
+
+export function useTranslation() {
+  const intl = useIntl()
+
+  // Create a shorter alias - must match formatMessage signature
+  const t = (descriptor: MessageDescriptor, values?: Record<string, any>) =>
+    intl.formatMessage(descriptor, values)
+
+  return {t}
+}
+```
+
+사용법:
+
+```tsx
+function MyComponent() {
+  const {t} = useTranslation()
+
+  return (
+    <div>
+      {t(
+        {
+          defaultMessage: 'Hello, {name}!',
+          description: 'Greeting message',
+        },
+        {name: 'World'}
+      )}
+    </div>
+  )
+}
+```
+
+`t` 함수에서 메시지를 추출하려면 다음과 같이 합니다.
+
+```json
+{
+  "plugins": [
+    [
+      "formatjs",
+      {
+        "idInterpolationPattern": "[sha512:contenthash:base64:6]",
+        "additionalFunctionNames": ["t"]
+      }
+    ]
+  ]
+}
+```
+
+## Babel 플러그인 설정
+
+[babel-plugin-formatjs](/docs/tooling/babel-plugin)의 경우 babel 설정에 `additionalComponentNames` 옵션을 추가합니다.
+
+**babel.config.json:**
+
+```json
+{
+  "plugins": [
+    [
+      "formatjs",
+      {
+        "idInterpolationPattern": "[sha512:contenthash:base64:6]",
+        "additionalComponentNames": ["CustomButton", "TranslatableButton"],
+        "additionalFunctionNames": ["t", "$formatMessage"]
+      }
+    ]
+  ]
+}
+```
+
+## TypeScript 트랜스포머 설정
+
+[@formatjs/ts-transformer](/docs/tooling/ts-transformer)의 경우 빌드 도구에서 설정합니다.
+
+**ts-loader를 사용하는 webpack:**
+
+```tsx
+module.exports = {
+  module: {
+    rules: [
+      {
+        test: /\.tsx?$/,
+        use: [
+          {
+            loader: 'ts-loader',
+            options: {
+              getCustomTransformers() {
+                return {
+                  before: [
+                    transform({
+                      overrideIdFn: '[sha512:contenthash:base64:6]',
+                      additionalComponentNames: [
+                        'CustomButton',
+                        'TranslatableButton',
+                      ],
+                      additionalFunctionNames: ['t', '$formatMessage'],
+                    }),
+                  ],
+                }
+              },
+            },
+          },
+        ],
+      },
+    ],
+  },
+}
+```
+
+**tsconfig.json의 ts-patch:**
+
+```json
+{
+  "compilerOptions": {
+    "plugins": [
+      {
+        "transform": "@formatjs/ts-transformer",
+        "import": "transform",
+        "type": "config",
+        "overrideIdFn": "[sha512:contenthash:base64:6]",
+        "additionalComponentNames": ["CustomButton", "TranslatableButton"],
+        "additionalFunctionNames": ["t", "$formatMessage"]
+      }
+    ]
+  }
+}
+```
+
+## CLI 설정
+
+[@formatjs/cli](/docs/tooling/cli)의 경우 명령줄 플래그를 사용합니다.
+
+```bash
+formatjs extract "src/**/*.{ts,tsx}" \
+  --out-file messages.json \
+  --id-interpolation-pattern '[sha512:contenthash:base64:6]' \
+  --additional-component-names CustomButton,TranslatableButton \
+  --additional-function-names t,$formatMessage
+```
+
+또는 설정 파일을 만들고 package.json 스크립트에서 참조합니다.
+
+**package.json:**
+
+```json
+{
+  "scripts": {
+    "extract": "formatjs extract 'src/**/*.{ts,tsx}' --out-file messages.json --additional-component-names CustomButton,TranslatableButton --additional-function-names t,$formatMessage"
+  }
+}
+```
+
+## 중요 고려 사항
+
+### 타입 안전성
+
+`additionalComponentNames` 및 `additionalFunctionNames` 옵션은 import를 검증하지 않기 때문에 기본 추출보다 덜 안전합니다. 즉, 다음과 같습니다.
+
+```tsx
+// ⚠️ This will be extracted even if CustomButton is not from react-intl
+import {CustomButton} from 'some-other-library'
+;<CustomButton defaultMessage="Hello" />
+```
+
+타입 안전성을 유지하려면 다음을 따르세요.
+
+1. TypeScript로 올바른 prop 타입을 강제합니다.
+2. 명명 규칙을 정합니다(예: 번역 가능한 모든 컴포넌트는 `Translatable`로 시작).
+3. 래퍼 컴포넌트를 명확하게 문서화합니다.
+
+### 메시지 설명자 구조
+
+<Admonition type="warning" title="필수 prop 이름">
+  래퍼 컴포넌트는 `MessageDescriptor` 인터페이스와 일치하는 prop을 **반드시**
+  받아야 합니다. 추출 도구는 정확히 이 prop 이름을 찾으므로 사용자 정의 prop
+  이름으로는 동작하지 않습니다.
+</Admonition>
+
+```tsx
+interface MessageDescriptor {
+  id?: string
+  defaultMessage?: string
+  description?: string | object
+}
+```
+
+**동작하는 예와 동작하지 않는 예:**
+
+```tsx
+// ✅ CORRECT - Uses standard prop names
+<CustomButton defaultMessage="Click me" description="Button text" />
+
+// ❌ WRONG - Custom prop names won't be extracted
+<CustomButton message="Click me" tooltip="Button text" />
+<CustomButton text="Click me" />
+<CustomButton label={{defaultMessage: "Click me"}} />
+```
+
+### 자동 ID 생성
+
+`idInterpolationPattern` 또는 `overrideIdFn`을 사용하면 `defaultMessage` 내용을 기반으로 ID가 자동 생성됩니다. 이는 `FormattedMessage`와 같은 prop 이름을 사용하는 사용자 정의 컴포넌트와도 매끄럽게 동작합니다.
+
+```tsx
+// Without explicit ID - auto-generates ID from content hash
+<CustomButton defaultMessage="Click me" description="Submit button" />
+// Generates ID like: "2Hd9f0" (hash of "Click me")
+
+// With explicit ID - ID is preserved
+<CustomButton id="submit.button" defaultMessage="Click me" description="Submit button" />
+// Uses ID: "submit.button"
+```
+
+## 전체 예제
+
+다음은 래퍼 컴포넌트를 사용하는 디자인 시스템의 전체 예제입니다.
+
+```tsx
+// components/design-system/Button.tsx
+import {useIntl} from 'react-intl'
+
+interface ButtonProps {
+  id?: string
+  defaultMessage?: string
+  description?: string | object
+  values?: Record<string, any>
+  variant?: 'primary' | 'secondary' | 'danger'
+  size?: 'small' | 'medium' | 'large'
+  onClick?: () => void
+  disabled?: boolean
+}
+
+export function Button({
+  id,
+  defaultMessage,
+  description,
+  values,
+  variant = 'primary',
+  size = 'medium',
+  onClick,
+  disabled,
+}: ButtonProps) {
+  const intl = useIntl()
+  const text = intl.formatMessage({id, defaultMessage, description}, values)
+
+  return (
+    <button
+      className={`btn btn-${variant} btn-${size}`}
+      onClick={onClick}
+      disabled={disabled}
+      aria-label={text}
+    >
+      {text}
+    </button>
+  )
+}
+
+// components/design-system/Alert.tsx
+import {FormattedMessage} from 'react-intl'
+
+interface AlertProps {
+  titleId?: string
+  titleDefaultMessage?: string
+  titleDescription?: string | object
+  messageId?: string
+  messageDefaultMessage?: string
+  messageDescription?: string | object
+  type?: 'info' | 'warning' | 'error' | 'success'
+}
+
+export function Alert({
+  titleId,
+  titleDefaultMessage,
+  titleDescription,
+  messageId,
+  messageDefaultMessage,
+  messageDescription,
+  type = 'info',
+}: AlertProps) {
+  return (
+    <div className={`alert alert-${type}`}>
+      <h4>
+        <FormattedMessage
+          id={titleId}
+          defaultMessage={titleDefaultMessage}
+          description={titleDescription}
+        />
+      </h4>
+      <p>
+        <FormattedMessage
+          id={messageId}
+          defaultMessage={messageDefaultMessage}
+          description={messageDescription}
+        />
+      </p>
+    </div>
+  )
+}
+
+// App.tsx
+import {Button, Alert} from './components/design-system'
+
+export function MyForm() {
+  const [showSuccess, setShowSuccess] = useState(false)
+
+  return (
+    <div>
+      {showSuccess && (
+        <Alert
+          titleDefaultMessage="Success!"
+          titleDescription="Success alert title"
+          messageDefaultMessage="Your changes have been saved."
+          messageDescription="Success alert message"
+          type="success"
+        />
+      )}
+
+      <Button
+        defaultMessage="Save changes"
+        description="Button to save form data"
+        variant="primary"
+        onClick={() => setShowSuccess(true)}
+      />
+
+      <Button
+        defaultMessage="Cancel"
+        description="Button to cancel the operation"
+        variant="secondary"
+        onClick={() => {}}
+      />
+    </div>
+  )
+}
+```
+
+**babel.config.json:**
+
+```json
+{
+  "plugins": [
+    [
+      "formatjs",
+      {
+        "idInterpolationPattern": "[sha512:contenthash:base64:6]",
+        "additionalComponentNames": ["Button", "Alert"],
+        "ast": true
+      }
+    ]
+  ]
+}
+```
+
+이 설정을 사용하면 다음과 같습니다.
+
+- 모든 `Button` 및 `Alert` 컴포넌트에서 메시지가 추출됩니다.
+- `defaultMessage`를 기반으로 ID가 자동 생성됩니다.
+- 런타임 성능 향상을 위해 메시지가 AST로 사전 컴파일됩니다.
+- TypeScript를 통해 타입 안전성이 유지됩니다.
+
+## 문제 해결
+
+### 메시지가 추출되지 않는 경우
+
+1. 컴포넌트가 `additionalComponentNames`에 나열되어 있는지 확인합니다.
+2. prop 이름이 `MessageDescriptor` 인터페이스(`defaultMessage`, `id`, `description`)와 일치하는지 확인합니다.
+3. 컴포넌트가 (동적으로 생성되지 않고) JSX 문법으로 사용되는지 확인합니다.
+4. `--throws` 플래그와 함께 추출을 실행하여 자세한 오류를 확인합니다.
+
+### ID가 생성되지 않는 경우
+
+1. `idInterpolationPattern` 또는 `overrideIdFn`이 설정되어 있는지 확인합니다.
+2. 빈 `id` prop을 전달하고 있지 않은지 확인합니다(`undefined`를 사용하거나 생략하세요).
+3. `defaultMessage`가 제공되었는지 확인합니다(ID 생성에 필요함).
+
+### 타입 오류
+
+1. `react-intl`에서 `MessageDescriptor` 타입을 import합니다.
+2. 컴포넌트의 prop 타입이 `MessageDescriptor`를 확장하거나 이와 일치하는지 확인합니다.
+3. TypeScript strict 모드를 사용해 불일치를 조기에 발견합니다.
+
+## 관련 이슈
+
+- [#5972 - 동적 ID를 사용하는 래퍼 컴포넌트 만들기](https://github.com/formatjs/formatjs/issues/5972)
+
+## 함께 보기
+
+- [Babel 플러그인 문서](/docs/tooling/babel-plugin)
+- [TypeScript 트랜스포머 문서](/docs/tooling/ts-transformer)
+- [CLI 문서](/docs/tooling/cli)
+- [메시지 추출 가이드](/docs/getting-started/message-extraction)

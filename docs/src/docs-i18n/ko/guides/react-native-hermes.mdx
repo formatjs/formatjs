@@ -1,0 +1,288 @@
+Hermes를 사용하는 React Native 앱에는 네이티브 Hermes Intl SDK를 권장합니다.
+
+## 네이티브 Hermes SDK(권장)
+
+New Architecture와 Hermes를 사용하는 React Native 0.76+ 앱에서는 Rust 기반 Intl API 12종과 선택 사항인 Rust 기반 `Temporal`을 사용하기 위해 자동으로 링크되는 다음 래퍼 패키지를 설치합니다.
+
+<Tabs
+groupId="npm"
+defaultValue="npm"
+values={[
+{label: 'npm', value: 'npm'},
+{label: 'yarn', value: 'yarn'},
+{label: 'pnpm', value: 'pnpm'},
+]}>
+<TabItem value="npm">
+
+```sh
+npm install @formatjs/react-native-hermes-intl @formatjs/react-native-hermes-temporal
+cd ios && pod install
+```
+
+</TabItem>
+<TabItem value="yarn">
+
+```sh
+yarn add @formatjs/react-native-hermes-intl @formatjs/react-native-hermes-temporal
+cd ios && pod install
+```
+
+</TabItem>
+<TabItem value="pnpm">
+
+```sh
+pnpm add @formatjs/react-native-hermes-intl @formatjs/react-native-hermes-temporal
+cd ios && pod install
+```
+
+</TabItem>
+</Tabs>
+
+`@formatjs/react-native-hermes-temporal`은 `Intl`만 필요한 경우 생략합니다. 앱 진입점(`index.js` / `index.ts`) 맨 위에서 애플리케이션 코드나 `react-intl`보다 먼저 Intl, Temporal 순으로 가져옵니다.
+
+```ts
+import '@formatjs/react-native-hermes-intl'
+import '@formatjs/react-native-hermes-temporal'
+```
+
+Gradle과 CocoaPods가 현재 플랫폼에 맞는 사전 빌드된 SDK 아카이브를 자동으로 다운로드하고 SHA-256으로 검증한 후 캐시합니다. Temporal 래퍼는 기기의 현재 IANA 시간대를 자동으로 읽고(iOS/macOS에서는 `CFTimeZoneCopySystem`, Android에서는 `persist.sys.timezone` 사용) `globalThis.Temporal`과 `Date.prototype.toTemporalInstant`를 설치합니다.
+
+필요한 로케일만 선별하는 방법, `FORMATJS_HERMES_SDK`로 기본 설정을 재정의하는 방법, CMake로 직접 통합하는 방법은 [Hermes Intl SDK 가이드](/docs/guides/hermes-intl)를 참고하세요. [React Native 예제](https://github.com/formatjs/hermes-intl)에서는 Android와 iOS의 네이티브 통합 방법과 렌더링 결과 테스트를 보여 줍니다.
+
+이후 섹션에서는 네이티브 코드를 추가하거나 앱을 다시 빌드할 수 없을 때 폴백으로 사용하는 TypeScript 폴리필을 다룹니다.
+
+## Hermes의 Intl 지원
+
+Hermes는 일부 Intl API만 기본으로 지원합니다. 다음 표에서 기본으로 사용할 수 있는 API와 폴리필이 필요한 API를 확인할 수 있습니다.
+
+| API                        | Hermes 지원 여부     | 폴리필 패키지                                             |
+| -------------------------- | -------------------- | --------------------------------------------------------- |
+| `Intl.NumberFormat`        | 부분 지원(기본 기능) | `@formatjs/intl-numberformat`                             |
+| `Intl.DateTimeFormat`      | 부분 지원(기본 기능) | `@formatjs/intl-datetimeformat`                           |
+| `Intl.PluralRules`         | 미지원               | `@formatjs/intl-pluralrules`                              |
+| `Intl.Locale`              | 미지원               | `@formatjs/intl-locale`                                   |
+| `Intl.RelativeTimeFormat`  | 미지원               | `@formatjs/intl-relativetimeformat`                       |
+| `Intl.ListFormat`          | 미지원               | `@formatjs/intl-listformat`                               |
+| `Intl.DisplayNames`        | 미지원               | `@formatjs/intl-displaynames`                             |
+| `Intl.DurationFormat`      | 미지원               | `@formatjs/intl-durationformat`                           |
+| `Intl.Segmenter`           | 미지원               | `@formatjs/intl-segmenter`                                |
+| `Intl.getCanonicalLocales` | 지원                 | `@formatjs/intl-getcanonicallocales` (이전 Hermes 버전용) |
+| `Temporal`                 | 미지원               | `@formatjs/temporal`                                      |
+
+<Admonition type="info" title="Hermes 버전 확인">
+  Hermes의 Intl 지원 범위는 버전마다 다릅니다. 각 패키지의 `shouldPolyfill`
+  함수로 런타임에 폴리필이 실제로 필요한지 확인합니다.
+</Admonition>
+
+## 폴리필 설치
+
+앱에 필요한 폴리필만 설치합니다.
+
+<Tabs
+groupId="npm"
+defaultValue="npm"
+values={[
+{label: 'npm', value: 'npm'},
+{label: 'yarn', value: 'yarn'},
+{label: 'pnpm', value: 'pnpm'},
+]}>
+<TabItem value="npm">
+
+```sh
+npm i @formatjs/intl-locale @formatjs/intl-pluralrules @formatjs/intl-numberformat @formatjs/intl-datetimeformat @formatjs/intl-relativetimeformat @formatjs/intl-getcanonicallocales react-intl
+```
+
+</TabItem>
+<TabItem value="yarn">
+
+```sh
+yarn add @formatjs/intl-locale @formatjs/intl-pluralrules @formatjs/intl-numberformat @formatjs/intl-datetimeformat @formatjs/intl-relativetimeformat @formatjs/intl-getcanonicallocales react-intl
+```
+
+</TabItem>
+<TabItem value="pnpm">
+
+```sh
+pnpm add @formatjs/intl-locale @formatjs/intl-pluralrules @formatjs/intl-numberformat @formatjs/intl-datetimeformat @formatjs/intl-relativetimeformat @formatjs/intl-getcanonicallocales react-intl
+```
+
+</TabItem>
+</Tabs>
+
+## 폴리필 로드 순서
+
+폴리필은 의존 관계에 맞는 순서로 불러와야 합니다. 일부 폴리필은 다른 폴리필이 먼저 로드되어 있어야 작동합니다. 앱 진입점에서 포맷팅 코드가 실행되기 **전에** 폴리필을 불러옵니다.
+
+**polyfills.ts**
+
+```ts
+import {shouldPolyfill as shouldPolyfillGetCanonicalLocales} from '@formatjs/intl-getcanonicallocales/should-polyfill'
+import {shouldPolyfill as shouldPolyfillLocale} from '@formatjs/intl-locale/should-polyfill'
+import {shouldPolyfill as shouldPolyfillPluralRules} from '@formatjs/intl-pluralrules/should-polyfill'
+import {shouldPolyfill as shouldPolyfillNumberFormat} from '@formatjs/intl-numberformat/should-polyfill'
+import {shouldPolyfill as shouldPolyfillDateTimeFormat} from '@formatjs/intl-datetimeformat/should-polyfill'
+import {shouldPolyfill as shouldPolyfillRelativeTimeFormat} from '@formatjs/intl-relativetimeformat/should-polyfill'
+
+export async function loadPolyfills(locale: string) {
+  // 1. getCanonicalLocales — no deps
+  if (shouldPolyfillGetCanonicalLocales()) {
+    await import('@formatjs/intl-getcanonicallocales/polyfill')
+  }
+
+  // 2. Locale — depends on getCanonicalLocales
+  if (shouldPolyfillLocale()) {
+    await import('@formatjs/intl-locale/polyfill')
+  }
+
+  // 3. PluralRules — depends on Locale
+  if (shouldPolyfillPluralRules(locale)) {
+    await import('@formatjs/intl-pluralrules/polyfill-force')
+    await import(`@formatjs/intl-pluralrules/locale-data/${locale}`)
+  }
+
+  // 4. NumberFormat — depends on PluralRules, Locale
+  if (shouldPolyfillNumberFormat(locale)) {
+    await import('@formatjs/intl-numberformat/polyfill-force')
+    await import(`@formatjs/intl-numberformat/locale-data/${locale}`)
+  }
+
+  // 5. DateTimeFormat — depends on Locale
+  if (shouldPolyfillDateTimeFormat(locale)) {
+    await import('@formatjs/intl-datetimeformat/polyfill-force')
+    await import(`@formatjs/intl-datetimeformat/locale-data/${locale}`)
+    // Add timezone data if needed
+    await import('@formatjs/intl-datetimeformat/add-all-tz')
+  }
+
+  // 6. RelativeTimeFormat — depends on PluralRules, Locale
+  if (shouldPolyfillRelativeTimeFormat(locale)) {
+    await import('@formatjs/intl-relativetimeformat/polyfill-force')
+    await import(`@formatjs/intl-relativetimeformat/locale-data/${locale}`)
+  }
+}
+```
+
+<Admonition type="caution" title="로드 순서의 중요성">
+  `Intl.NumberFormat`부터 `Intl.PluralRules`, `Intl.Locale`,
+  `Intl.getCanonicalLocales`까지 각 API는 바로 다음에 나오는 API에 의존합니다.
+  따라서 이 목록의 역순으로 불러오지 않으면 오류가 발생합니다.
+</Admonition>
+
+## 로케일 데이터 선택 로드
+
+각 폴리필은 700개 이상의 로케일 데이터를 제공합니다. React Native에서는 파일 단위의 트리 셰이킹이 지원되지 않으므로 **가져온 로케일 데이터 파일이 모두 번들에 포함됩니다**.
+
+앱에서 지원하는 로케일만 가져옵니다.
+
+```ts
+// Good — only 3 locales
+import '@formatjs/intl-numberformat/locale-data/en'
+import '@formatjs/intl-numberformat/locale-data/fr'
+import '@formatjs/intl-numberformat/locale-data/de'
+```
+
+앱에서 많은 로케일을 지원한다면 동적 `import()`를 사용해 필요할 때 불러옵니다(앞의 polyfills.ts 예제 참고).
+
+`@formatjs/intl-datetimeformat`에서는 시간대 데이터도 용량이 큽니다. 시간대가 몇 개만 필요하다면 `add-all-tz`를 사용하는 대신 필요한 시간대를 선별해 가져옵니다.
+
+```ts
+import '@formatjs/intl-datetimeformat/add-golden-tz'
+```
+
+## 로케일 매칭 성능
+
+React Native에서는 일부 폴리필이 지원하는 모든 로케일을 자동으로 등록합니다. `@formatjs/intl-localematcher`가 사용 가능한 로케일 700개 이상을 대상으로 매칭을 수행할 때 기존의 단순한 알고리즘은 매우 느렸습니다(Hermes에서 약 610ms).
+
+`@formatjs/intl-localematcher`에 적용된 3단계 최적화로 이 시간이 약 1.4ms로 단축되었습니다(439배 향상).
+
+1. **O(1) 완전 일치 검색** — Set을 조회해 정확히 일치하는 로케일 문자열 검색
+2. **하위 태그 폴백** — 로케일을 최대한 확장한 뒤 하위 태그를 단계적으로 제거
+3. **CLDR 거리** — 메모이제이션을 적용해 UTS #35 알고리즘 전체 실행(드물게 실행되는 경로)
+
+이 최적화는 별도의 설정 없이 자동으로 적용됩니다. 자세한 내용은 [성능 튜닝 가이드](/docs/guides/performance)를 참고하세요.
+
+## Metro 번들러 설정
+
+React Native는 Metro를 사용합니다. 메시지를 AST로 미리 컴파일하고 별칭으로 파서를 제외하려면([성능 튜닝](/docs/guides/performance) 참고) Metro의 리졸버를 다음과 같이 설정합니다.
+
+**metro.config.js**
+
+```js
+const {getDefaultConfig, mergeConfig} = require('@react-native/metro-config')
+
+const config = {
+  resolver: {
+    // Alias the parser to the no-parser build
+    resolveRequest(context, moduleName, platform) {
+      if (moduleName === '@formatjs/icu-messageformat-parser') {
+        return context.resolveRequest(
+          context,
+          '@formatjs/icu-messageformat-parser/no-parser',
+          platform
+        )
+      }
+      return context.resolveRequest(context, moduleName, platform)
+    },
+  },
+}
+
+module.exports = mergeConfig(getDefaultConfig(__dirname), config)
+```
+
+## react-intl 사용법
+
+폴리필을 불러오면 `react-intl`은 웹에서와 동일하게 작동합니다.
+
+**App.tsx**
+
+```tsx
+import {IntlProvider, FormattedMessage, useIntl} from 'react-intl'
+import {Text, View} from 'react-native'
+import {useEffect, useState} from 'react'
+import {loadPolyfills} from './polyfills'
+
+const messages = {
+  greeting: 'Hello, {name}!',
+  itemCount: 'You have {count, plural, one {# item} other {# items}}.',
+}
+
+function HomeScreen() {
+  const intl = useIntl()
+  return (
+    <View>
+      <Text>{intl.formatMessage({id: 'greeting'}, {name: 'World'})}</Text>
+      <Text>{intl.formatMessage({id: 'itemCount'}, {count: 5})}</Text>
+    </View>
+  )
+}
+
+export default function App() {
+  const [ready, setReady] = useState(false)
+
+  useEffect(() => {
+    loadPolyfills('en').then(() => setReady(true))
+  }, [])
+
+  if (!ready) return null
+
+  return (
+    <IntlProvider locale="en" messages={messages}>
+      <HomeScreen />
+    </IntlProvider>
+  )
+}
+```
+
+## 문제 해결
+
+### 시작 시 `RangeError: invalid locale` 발생
+
+폴리필에 필요한 의존성이 누락되었습니다. 로드 순서를 확인해 `@formatjs/intl-getcanonicallocales`와 `@formatjs/intl-locale`을 가장 먼저 불러오도록 합니다.
+
+### 느린 초기 렌더링
+
+앱이 시작할 때 많은 로케일을 한꺼번에 불러오면 로케일 매처가 비용이 큰 CLDR 거리 계산을 수행할 수 있습니다. `@formatjs/intl-localematcher`는 v0.5.10부터 이 문제를 자동으로 처리하도록 최적화되었으므로 최근 버전을 사용 중인지 확인하세요.
+
+### 시간대 데이터 누락
+
+`@formatjs/intl-datetimeformat`에서는 시간대 데이터를 명시적으로 가져와야 합니다. 시간대가 올바르게 처리되지 않으면 `@formatjs/intl-datetimeformat/add-all-tz`를 추가하거나 필요한 시간대만 선별해 가져옵니다.

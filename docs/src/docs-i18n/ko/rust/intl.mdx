@@ -1,0 +1,320 @@
+---
+title: Intl Runtime (Rust)
+---
+
+`formatjs_intl`은 애플리케이션 수준의 Rust 런타임입니다. 메시지
+설명자, 번역 카탈로그, ICU4X 로케일 협상, 컴파일된 메시지의
+공유 캐시를 결합합니다.
+
+## 설치
+
+```toml
+[dependencies]
+formatjs_intl = "2"
+formatjs_icu_messageformat = "0.3"
+serde_json = "1"
+```
+
+두 번째 의존성은 런타임 인수를 위한 `Value`와 `Values`를 제공합니다.
+`serde_json`은 선택적인 사전 컴파일된 카탈로그를 로드합니다.
+
+## 카탈로그 생성과 메시지 포맷팅
+
+```rust
+use formatjs_icu_messageformat::{Value, Values};
+use formatjs_intl::{Intl, IntlCache, MessageCatalog, MessageDescriptor, message_descriptor};
+use std::{collections::HashMap, sync::Arc};
+
+const TASKS: MessageDescriptor = message_descriptor!(
+    id: "tasks.count",
+    default_message: "{count, plural, one {# task} other {# tasks}}",
+    description: "Task count"
+);
+
+fn main() -> Result<(), formatjs_intl::Error> {
+    let mut catalog = MessageCatalog::new();
+    catalog.insert("en", HashMap::new())?;
+    catalog.insert(
+        "fr",
+        HashMap::from([(
+            "tasks.count".to_owned(),
+            "{count, plural, one {# tâche} other {# tâches}}".to_owned(),
+        )]),
+    )?;
+
+    let catalog = Arc::new(catalog);
+    let cache = Arc::new(IntlCache::new());
+    let intl = Intl::try_new(["fr-CA", "fr"], "en", catalog, cache)?;
+    let values: Values =
+        HashMap::from([("count".to_owned(), Value::from(2_i64))]);
+
+    assert_eq!(intl.locale().to_string(), "fr");
+    assert_eq!(intl.format_message_to_string(TASKS, &values)?, "2 tâches");
+    Ok(())
+}
+```
+
+기본 로케일에는 카탈로그가 있어야 하지만, 그 카탈로그는 비어 있어도 됩니다. 메시지
+조회는 다음 순서로 폴백합니다.
+
+1. 선택된 로케일 카탈로그
+2. 기본 로케일 카탈로그
+3. 설명자의 `default_message`
+
+## 요청 범위 로케일
+
+`MessageCatalog`와 `IntlCache`를 한 번 빌드한 다음, 요청마다 가벼운 `Intl`을
+생성하세요.
+
+```rust
+let intl = Intl::try_new(
+    requested_locales,
+    "en",
+    catalog.clone(),
+    cache.clone(),
+)?;
+```
+
+요청된 로케일은 이미 선호도 순으로 정렬되어 있어야 합니다. ICU4X는 사용 가능한 카탈로그를 대상으로
+`fr-CA`에서 `fr`로 가는 것처럼 로케일 폴백을 수행합니다. HTTP
+`Accept-Language` 헤더 파싱은 여전히 애플리케이션이나 웹
+프레임워크 어댑터의 책임입니다.
+
+## 설명자와 ID
+
+`message_descriptor!`는 컴파일 타임 문자열 리터럴을 받습니다.
+
+```rust
+const GREETING: MessageDescriptor = message_descriptor!(
+    default_message: "Hello, {name}!",
+    description: "Greeting shown after sign-in"
+);
+```
+
+명시적인 `id`가 없으면 `default_message`와 `description`에서
+`[sha512:contenthash:base64:10]`을 생성합니다.
+네이티브 FormatJS CLI도 같은 매크로를 인식하고 같은 ID를 내보냅니다.
+
+```sh
+formatjs extract "src/**/*.rs" --out-file messages.json
+```
+
+의미가 분명하고 변하지 않는 ID를 선호한다면 `id: "greeting"`을 사용하세요.
+
+## 인라인 포맷팅
+
+`format_message!`는 추출 가능한 설명자를 생성하고 하나의 표현식에서
+포맷합니다. `values`는 선택 사항입니다.
+
+```rust
+use formatjs_intl::format_message;
+
+let title = format_message!(
+    &intl,
+    default_message: "Approve to continue",
+    description: "Approval card title",
+);
+let greeting = format_message!(
+    &intl,
+    default_message: "Hello, {name}!",
+    description: "Greeting shown after sign-in",
+    values: &values,
+);
+```
+
+이 매크로는 `String`을 반환합니다. 일반적인 카탈로그 및 기본 메시지 폴백을 사용합니다.
+캐시 인프라 때문에 포맷할 수 없으면
+`with_on_error`를 통해 오류를 보고하고 `default_message`를 그대로 반환합니다. 명시적인 `Result` 처리가 필요하다면
+`format_message_to_string`을 사용하세요.
+
+## 타입이 지정된 표시용 텍스트
+
+인터페이스가 임의의 문자열이 아니라 포맷된 텍스트를 받아야 한다면
+`formatted_message!`를 사용하세요. 이 매크로는 `formatjs_intl::FormattedMessage`를 반환하며,
+`format_message!`와 동일한 추출, ID, 로케일 협상, 폴백, `with_on_error`
+보고 방식을 사용합니다. 일반 문자열을 직접 받는 생성자는 없습니다.
+
+번역되지 않은 콘텐츠는 `VerbatimSource`를 구현하는
+애플리케이션 소유 타입에서 와야 합니다. 이 트레이트는 범용 문자열 래퍼나 진단 오류가 아니라
+도메인 타입의 통제된 생성자 옆에 구현하세요.
+
+```rust
+use formatjs_intl::{Intl, FormattedMessage, Verbatim, VerbatimSource, formatted_message};
+
+struct SelectedFile {
+    name: String,
+}
+
+impl VerbatimSource for SelectedFile {
+    fn as_verbatim(&self) -> &str {
+        &self.name
+    }
+}
+
+fn render(intl: &Intl, file: &SelectedFile) -> FormattedMessage {
+    formatted_message!(
+        intl,
+        default_message: "Open {path}?",
+        description: "Confirmation before opening a selected file",
+        values: { path: Verbatim::new(file) },
+    )
+}
+```
+
+`Verbatim`은 보간 전용이므로
+`FormattedMessage`로 직접 변환할 수 없습니다. 문자열, 경로, 임의의 `Display` 값은
+`VerbatimSource`를 구현하지 않으므로 `Verbatim::new(&error.to_string())`은
+컴파일되지 않습니다. 도메인 타입과
+트레이트 구현을 검토할 책임은 여전히 애플리케이션에 있습니다. 이는 타입 수준의 보호 장치이지 보안 샌드박스가 아닙니다.
+
+다른 치환 값으로는 중첩된 `FormattedMessage` 값(빌린
+메시지 포함), 숫자, 불리언, `formatjs_icu_messageformat::DateTimeValue`를 사용할 수 있습니다.
+재사용 가능한 치환 맵에는 `MessageValues`를 사용하고 `values: &values`를 전달하세요.
+정적 설명자의 경우 `Intl::format_message_typed`는
+`Result<FormattedMessage>`를 반환하며, `format_message_typed_or_default`는
+인프라 실패 시 설명자 기본값으로 복구하기도 합니다. 최종 표시 단계에서
+`as_str()`로 결과를 읽거나 `into_string()`으로 소비하세요.
+
+마이그레이션: `FormattedMessage::verbatim(...)`은 제거되었습니다. 번역하지 않고 사용할 수 있는 소스는
+도메인 타입에 `VerbatimSource`를 구현해 제공하고,
+작성된 메시지에서 `Verbatim::new(&source)`로 보간하세요. 이전 생성자를
+모든 것을 받는 문자열 래퍼나 진단 정보를 전달하는 `"{detail}"`
+메시지로 대체하지 마세요.
+
+이 타입은 포맷팅 경로를 기록할 뿐이며, 번역 범위,
+보간 성공, HTML 이스케이프, 새니타이즈된 콘텐츠를 보장하지 않습니다. 이는 기존의 저수준
+`formatjs_icu_messageformat::FormattedMessage<T>` 리치 텍스트 결과와는
+별개입니다. 기존 문자열 및 리치 텍스트 포맷팅 인터페이스는
+변경되지 않습니다.
+
+## 공유 캐시
+
+`IntlCache`는 파싱된 메시지를 소스 문자열별로 저장합니다. 요청 범위 `Intl` 값 간에 하나의 `Arc<IntlCache>`를
+공유하면 번역과 기본
+메시지를 다시 파싱하지 않아도 됩니다.
+
+## 사전 컴파일된 카탈로그
+
+런타임 메시지 파싱을 없애려면 번역을 FormatJS AST JSON으로 컴파일하세요.
+
+```sh
+formatjs compile translations/fr.json --out-file translations/fr.compiled.json --ast
+```
+
+그 출력을 역직렬화하여 직접 삽입합니다.
+
+```rust
+use formatjs_intl::{MessageCatalog, PrecompiledMessages};
+
+let messages: PrecompiledMessages =
+    serde_json::from_str(include_str!("../translations/fr.compiled.json"))?;
+let mut catalog = MessageCatalog::new();
+catalog.insert_precompiled("fr", messages)?;
+```
+
+이 메시지는 삽입되는 즉시 포맷할 수 있으며, 런타임
+파싱과 `IntlCache`를 모두 거치지 않습니다.
+
+전체 [`formatjs_intl` API](https://docs.rs/formatjs_intl)를 참고하세요.
+
+## ICU 인수 타입
+
+인라인 `format_message!` 및 `formatted_message!` 값은 런타임 값으로 변환되기 전에
+모든 ICU 사용 위치를 기준으로 검사됩니다. 숫자/복수형 인수에는
+숫자가 필요하고, 날짜/시간 인수는 타임스탬프나 `DateTimeValue`를 허용하며,
+select 인수에는 선택자와 호환되는 값이 필요합니다. 파싱은 따옴표 처리,
+리치 태그, 중첩 분기를 처리합니다.
+
+`format_message!`는 런타임 파트를 반환하는 콜백으로 리치 태그를 받습니다.
+`values: {b: |parts| Ok(parts)}`. 현지화된 출력용 `formatted_message!`
+인터페이스는 리치 콜백과 검사되지 않은 문자열에 대한 제한을 유지합니다.
+
+이는 `Value::tag(...)`를 포함하여 이미 `Value`로 변환되어 원래 타입 정보가 지워진 인라인 값에 대해
+호환성이 깨지는 변경 사항입니다. 대신 원래의 스칼라나 콜백을 전달하세요. 명시적인
+`values: &values` 맵은 런타임 검증을 유지합니다. 재사용 가능한 설명자와 ID만 사용하는
+호출은 아직 인수 계약을 포함하지 않습니다. 값 범위와 번역된 카탈로그
+호환성은 여전히 런타임 검사가 필요합니다.
+
+## 외부 ICU 데이터
+
+기존 API는 기본적으로 컴파일된 ICU 데이터를 활성화한 상태로 유지합니다. 자체
+로케일 데이터를 제공하려면 기본 기능을 비활성화하고 하나의 공유 컨텍스트를 생성하세요.
+
+```toml
+[dependencies]
+formatjs_intl = { version = "2", default-features = false }
+icu_provider_blob = { version = "2.1", features = ["alloc"] }
+```
+
+하나의 컨텍스트가 모든 포매터와 로케일 폴백을 제공합니다.
+`en-XX`나 `en-XX-u-foo-x-private` 같은 요청은 사용 가능한 `en` 데이터로 폴백합니다. 카탈로그 API는
+변경되지 않습니다. 캐시된 메시지를 공유하려면 요청 간에 컨텍스트를 재사용하세요.
+
+### 영어 앱에 프랑스어 추가
+
+일치하는
+[ICU4X datagen 버전](https://icu4x.unicode.org/2_3/tutorials/data-management/)으로 영어와 프랑스어 데이터를 생성하되,
+릴리스 바이너리가 사용하는 마커만 유지하세요.
+
+```sh
+cargo build --release
+icu4x-datagen --markers-for-bin target/release/my-app --locales en fr --format blob --out locale-data.postcard --overwrite
+```
+
+`my-app`을 사용자의 바이너리로 바꾸세요. 바이너리가 `include_bytes!`로 블롭을 포함한다면,
+먼저 플레이스홀더 블롭으로 한 번 빌드하고, 생성한 다음, 다시 빌드하세요. 아직 바이너리가 없을 때는
+`--markers all`을 대안으로 사용할 수 있습니다. 이 옵션에는 datagen의 기본
+기능(`use_wasm` 또는 `use_icu4c`)이 필요하며 훨씬 큰 블롭이 생성됩니다. 블롭을
+한 번 로드한 다음 애플리케이션 번역을 추가하세요.
+
+```rust
+use formatjs_intl::{Intl, IntlContext, MessageCatalog, format_message};
+use icu_provider_blob::BlobDataProvider;
+use std::{collections::HashMap, sync::Arc};
+
+fn main() -> Result<(), Box<dyn std::error::Error>> {
+    let bytes = std::fs::read("locale-data.postcard")?;
+    let provider = BlobDataProvider::try_new_from_blob(bytes.into_boxed_slice())?;
+    let context = IntlContext::try_with_provider(provider)?;
+
+    let mut catalog = MessageCatalog::new();
+    catalog.insert("en", HashMap::new())?;
+    catalog.insert(
+        "fr",
+        HashMap::from([(
+            "tasks.count".to_owned(),
+            "{count, plural, one {# tâche} other {# tâches}}".to_owned(),
+        )]),
+    )?;
+    context.check_catalog(&catalog)?;
+
+    let intl = Intl::try_new_with_context(["fr"], "en", Arc::new(catalog), &context)?;
+    let label = format_message!(
+        &intl,
+        id: "tasks.count",
+        default_message: "{count, plural, one {# task} other {# tasks}}",
+        values: { count: 2_i64 },
+    );
+    assert_eq!(label, "2 tâches");
+    Ok(())
+}
+```
+
+이제 모든 포매터에 프랑스어 데이터가 있습니다. 다른 로케일을 추가하려면 기존 로케일을 포함하여
+블롭을 다시 생성하고, 번역을 추가한 다음, 컨텍스트를 다시 생성하세요.
+프로바이더 데이터가 없으면 일반적인 오류 처리를 따르지만, 한 가지 예외가 있습니다. 블롭에
+전혀 없는 카탈로그 로케일은 루트(`und`) 데이터로 폴백하여
+오류 없이 포맷됩니다. 컴파일된 데이터는 절대 폴백으로 사용되지 않습니다.
+
+`IntlContext::check_catalog`는 시작 시 모든 포매터를 검증하며, 언어별 데이터가 루트로 확인되면
+로케일과 포매터 이름을 알려 줍니다. 이를 통해 일부 누락된 날짜/시간 또는 복수형 데이터도
+찾아낼 수 있습니다. 지역 폴백, 지역
+기본값, 전역 데이터, 명시적인 `und`는 여전히 유효합니다. 런타임 폴백은
+변경되지 않습니다. 블롭은 `--deduplication none` 또는
+`retain-base-languages`로 생성하세요. `maximal`은 이 검사에 필요한, 루트와 동일한 로케일 데이터를
+제거합니다.
+
+`compiled_data` 없이 사용할 때는 `Intl::try_new_with_context`를 사용하고,
+독립형 `negotiate_locale` 대신 `IntlContext::negotiate_locale`을 사용하세요.
+기본 캐시는 사용할 수 없습니다. Cargo는 의존성 기능을 통합하므로 직접적인
+`formatjs_icu_messageformat` 의존성에서도 기본 기능을 비활성화하세요.

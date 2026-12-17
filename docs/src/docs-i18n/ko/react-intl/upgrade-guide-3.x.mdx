@@ -1,0 +1,361 @@
+## 호환성이 깨지는 API 변경 사항
+
+- `addLocaleData`가 제거되었습니다. 자세한 내용은 [네이티브 Intl API로 전환](#네이티브-intl-api로-전환)을 참고하세요.
+- `ReactIntlLocaleData`가 제거되었습니다. 자세한 내용은 [네이티브 Intl API로 전환](#네이티브-intl-api로-전환)을 참고하세요.
+- `intlShape`가 제거되었습니다. 자세한 내용은 [TypeScript 지원](#typescript-지원)을 참고하세요.
+- `IntlProvider`의 `textComponent` 기본값이 `React.Fragment`로 변경되었습니다. 이전 동작을 유지하려면 `textComponent`를 명시적으로 `span`으로 설정하세요.
+
+```tsx
+<IntlProvider textComponent="span" />
+```
+
+- `FormattedRelative`의 이름이 `FormattedRelativeTime`으로 변경되고 API도 크게 바뀌었습니다. 자세한 내용은 [FormattedRelativeTime](#formattedrelativetime)을 참고하세요.
+- `formatRelative`의 이름이 `formatRelativeTime`으로 변경되고 API도 크게 바뀌었습니다. 자세한 내용은 [FormattedRelativeTime](#formattedrelativetime)을 참고하세요.
+- 메시지 포맷 문법이 바뀌었습니다. 자세한 내용은 [메시지 포맷 문법 변경 사항](#메시지-포맷-문법-변경-사항)을 참고하세요.
+- `IntlProvider`는 더 이상 업스트림의 `IntlProvider`를 상속하지 않습니다.
+
+## React 16.3 이상 사용
+
+React Intl v3에서는 새로운 컨텍스트 API를 지원해 트리 업데이트와 관련된 여러 문제를 해결했습니다. :tada:
+또한 새로운 생명주기 훅을 사용하고 [지원 중단된](https://reactjs.org/blog/2018/03/27/update-on-async-rendering.html) 훅을 제거했습니다.
+새로운 `React.forwardRef()`도 지원하므로 표준 `ref` 속성으로 ref에 직접 접근할 수 있습니다(자세한 내용은 다음 섹션을 참고하세요).
+
+## withRef에서 forwardRef로 전환
+
+React `>= 16.3`으로 업데이트하면서 새 기능인 `React.forwardRef()`를 사용할 수 있게 되었습니다. 이에 따라 `injectIntl` 고차 컴포넌트(HOC)의 `withRef` 옵션 지원을 중단하고 대신 `forwardRef`를 사용하도록 변경했습니다.
+`forwardRef`를 true로 설정하면 이제 고차 컴포넌트가 없는 것처럼 원래 컴포넌트에 접근할 수 있습니다.
+
+Intl v2:
+
+```tsx
+class MyComponent extends React.Component {
+  doSomething = () => console.log(this.state || null)
+
+  render() {
+    return <div>Hello World</div>
+  }
+}
+
+export default injectIntl(MyComponent, {withRef: true})
+
+// somewhere else
+class Parent extends React.Component {
+  componentDidMount() {
+    this.myComponentRef.getWrappedInstance().doSomething()
+  }
+
+  render() {
+    return (
+      <MyComponent
+        ref={ref => {
+          this.myComponentRef = ref
+        }}
+      />
+    )
+  }
+}
+```
+
+Intl v3:
+
+```tsx
+class MyComponent extends React.Component {
+  doSomething = () => console.log(this.state || null)
+
+  render() {
+    return <div>Hello World</div>
+  }
+}
+
+export default injectIntl(MyComponent, {forwardRef: true})
+
+// somewhere else
+class Parent extends React.Component {
+  myComponentRef = React.createRef()
+
+  componentDidMount() {
+    this.myComponentRef.doSomething() // no need to call getWrappedInstance()
+  }
+
+  render() {
+    return <MyComponent ref={this.myComponentRef} />
+  }
+}
+```
+
+## injectIntl 고차 컴포넌트를 대체하는 새로운 useIntl 훅
+
+이번 v3 릴리스에서는 React `>= 16.8` 사용자를 위해 최신 React 훅 API도 지원합니다. 이제 _함수 컴포넌트_ 안에서 `useIntl` 훅을 `injectIntl` 고차 컴포넌트 대신 사용할 수 있습니다. 두 방식 모두 `intl` 인스턴스에 접근할 수 있습니다. 간단히 비교하면 다음과 같습니다.
+
+```tsx
+// injectIntl
+
+const MyComponentWithHOC = injectIntl(({intl, ...props}) => {
+  // do something
+})
+
+// useIntl
+
+const MyComponentWithHook = props => {
+  const intl = useIntl()
+
+  // do something
+}
+```
+
+API를 간결하게 유지하기 위해 패키지에서는 `useIntl` 훅만 제공합니다. 필요하다면 이 내장 훅을 감싸서 `useFormatMessage`와 같은 사용자 지정 훅을 손쉽게 만들 수 있습니다. 훅에 대한 전반적인 설명은 React 공식 웹사이트의 [React 훅 소개](https://reactjs.org/docs/hooks-intro.html)를 참고하세요.
+
+## 네이티브 Intl API로 전환
+
+React Intl v3는 더 이상 CLDR 데이터를 포함하지 않고 네이티브 Intl API를 사용합니다. 새로 사용하는 API는 다음과 같습니다.
+
+- [Intl.PluralRules](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/PluralRules): [이 패키지](https://www.npmjs.com/package/@formatjs/intl-pluralrules)로 폴리필을 적용할 수 있습니다.
+- [Intl.RelativeTimeFormat](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/RelativeTimeFormat): [이 패키지](https://www.npmjs.com/package/@formatjs/intl-relativetimeformat)로 폴리필을 적용할 수 있습니다.
+
+이 API들은 모두 안정화되었고 최신 브라우저에 구현되고 있어, React Intl이 앞으로도 안정적으로 동작하도록 이렇게 전환했습니다. 이제 이 패키지에서 CLDR 데이터를 번들로 제공하거나 직접 사용하지 않습니다.
+
+이전에 구형 브라우저를 지원하기 위해 `addLocaleData`를 사용했다면 다음과 같이 변경하는 것을 권장합니다.
+
+1. [Intl.PluralRules](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/PluralRules)가 없는 브라우저(예: Safari 12 이하)를 지원한다면 빌드에 이 [폴리필](https://www.npmjs.com/package/@formatjs/intl-pluralrules)을 포함하세요.
+2. [Intl.RelativeTimeFormat](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/RelativeTimeFormat)이 없는 브라우저(예: Safari 13 이하)를 지원한다면 빌드에 이 [폴리필](https://www.npmjs.com/package/@formatjs/intl-relativetimeformat)과 함께 지원하는 각 로케일의 CLDR 데이터를 포함하세요.
+
+```tsx
+require('@formatjs/intl-pluralrules/polyfill')
+require('@formatjs/intl-pluralrules/locale-data/de') // Add locale data for de
+
+require('@formatjs/intl-relativetimeformat/polyfill')
+require('@formatjs/intl-relativetimeformat/locale-data/de') // Add locale data for de
+```
+
+Node.js에서 React Intl을 사용하려면 기본적으로 국제화 기능을 모두 지원하는 **Node.js 16 이상**이 필요합니다.
+
+## TypeScript 지원
+
+`react-intl`을 TypeScript로 다시 작성해 이제 TypeScript를 기본으로 지원합니다. 이에 따라 `prop-types` 의존성을 제거하고 대신 `IntlShape`를 인터페이스로 공개합니다.
+
+개별 하위 파일에서 가져올 필요 없이 최상위 `index` 파일에서 모든 타입을 가져올 수 있습니다. 예를 들면 다음과 같습니다.
+
+```ts
+import {IntlShape} from 'react-intl' // Correct
+import {IntlShape} from 'react-intl/lib/types' // Incorrect
+```
+
+최상위 파일에서 가져올 수 없는 인터페이스가 있다면 알려 주세요. 직접 PR을 보내 주셔도 좋습니다 :)
+
+<Admonition type="info">
+  현재 지원 중단된 **@types/react-intl** 패키지를 사용하고 있었다면 코드를 일부
+  수정해야 할 수 있습니다. 가장 흔한 예로 `InjectedIntlProps`를
+  `WrappedComponentProps`로 교체해야 합니다.
+</Admonition>
+
+## FormattedRelativeTime
+
+`FormattedRelative`를 도입할 당시에는 [`Intl.RelativeTimeFormat`](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/RelativeTimeFormat) 사양이 아직 불안정했습니다. 이제 사양이 3단계에 도달했고 여러 브라우저에서 이를 구현했습니다. 하지만 사양의 API가 `FormattedRelative`와 달라 컴포넌트 API를 사양에 맞게 수정했으며, 그 결과 이전 버전과 호환되지 않습니다.
+
+1. 모든 `units` 값(예: `day-short`)을 `unit`과 `style`의 조합으로 대체합니다.
+
+```tsx
+<FormattedRelative units="second-short"/>
+// will be
+<FormattedRelativeTime unit="second" style="short"/>
+```
+
+2. `style`은 `numeric`으로 변경됩니다(기본값도 numeric입니다).
+
+```tsx
+<FormattedRelative style="numeric"/>
+// will be
+<FormattedRelativeTime />
+
+<FormattedRelative style="best fit"/>
+// will be
+<FormattedRelativeTime numeric="auto"/>
+```
+
+3. `value`에는 더 이상 `Date`를 사용하지 않고 지정한 `unit` 단위로 나타낸 시간 차이인 `delta`를 사용합니다.
+
+```tsx
+<FormattedRelative value={Date.now() - 1000} units="second-narrow"/>
+// will be
+<FormattedRelativeTime value={-1} unit="second" style="narrow" />
+
+<FormattedRelative value={Date.now() + 2000} units="second-narrow"/>
+// will be
+<FormattedRelativeTime value={2} unit="second" style="narrow" />
+```
+
+4. `updateInterval`은 `updateIntervalInSeconds`로 변경되며 초 단위의 시간 간격만 받습니다. 업데이트 동작은 이전과 같습니다. 예를 들면 다음과 같습니다.
+
+```tsx
+<FormattedRelativeTime
+  value={2}
+  numeric="auto"
+  unit="second"
+  style="narrow"
+  updateIntervalInSeconds={1}
+/>
+// Initially prints: `in 2s`
+// 1 second later: `in 1s`
+// 1 second later: `now`
+// 1 second later: `1s ago`
+// 60 seconds later: `1m ago`
+```
+
+5. `initialNow`가 제거되었습니다.
+
+마찬가지로 이 컴포넌트에 대응하는 함수 `formatRelative`의 이름도 `formatRelativeTime`으로 변경되었으며, 매개변수도 컴포넌트 속성에 맞게 바뀌었습니다.
+
+6. `FormattedRelative` 동작 구현
+
+다음과 같이 `@formatjs/intl-utils`를 사용하면 이전과 유사한 동작을 구현할 수 있습니다.
+
+```tsx
+const {value, unit} = selectUnit(Date.now() - 48 * 3600 * 1000)
+// render
+<FormattedRelativeTime value={value} unit={unit} />
+```
+
+## `FormattedMessage` 및 `formatMessage`의 리치 텍스트 포맷팅 개선
+
+v2에서는 리치 텍스트를 포맷하려면(`ReactElement`를 삽입하려면) 다음과 같이 작성해야 했습니다.
+
+```tsx
+<FormattedMessage
+  defaultMessage="To buy a shoe, { link } and { cta }"
+  values={{
+    link: (
+      <a class="external_link" target="_blank" href="https://www.shoe.com/">
+        visit our website
+      </a>
+    ),
+    cta: <strong class="important">eat a shoe</strong>,
+  }}
+/>
+```
+
+이제 다음과 같이 작성할 수 있습니다.
+
+```tsx
+<FormattedMessage
+  defaultMessage="To buy a shoe, <a>visit our website</a> and <cta>eat a shoe</cta>"
+  values={{
+    a: msg => (
+      <a class="external_link" target="_blank" href="https://www.shoe.com/">
+        {msg}
+      </a>
+    ),
+    cta: msg => <strong class="important">{msg}</strong>,
+  }}
+/>
+```
+
+이 변경으로 몇 가지 문제가 해결됩니다.
+
+1. 이전에는 문자열의 일부에 스타일을 적용할 때 문맥 정보가 사라졌습니다. 위 예제에서 번역가는 `link`라는 플레이스홀더만 보고는 어떤 값이 들어갈지 알 수 없습니다. 사람일 수도, 동물일 수도, 타임스탬프일 수도 있습니다. 변수가 복잡해질 수 있으므로 `description`과 `placeholder` 변수만으로는 문맥을 충분히 전달하기 어려운 경우가 많습니다.
+2. 이제 Overlays를 사용하는 Mozilla의 [fluent](https://projectfluent.org/) 등 다른 번역 라이브러리와 동등한 기능을 제공합니다.
+
+이전에 플레이스홀더에 `ReactElement`를 전달했다면 가능한 한 많은 텍스트를 메시지 안에 직접 선언하도록 구조를 재검토할 것을 강력히 권장합니다.
+
+변경 전
+
+```tsx
+<FormattedMessage
+  defaultMessage="Hello, {name} is {awesome} and {fun}"
+  values={{
+    name: <b>John</b>,
+    awesome: <span style="font-weight: bold;">awesome</span>
+    fun: <span>fun and <FormattedTime value={Date.now()}/></span>
+  }}
+/>
+```
+
+변경 후
+
+```tsx
+<FormattedMessage
+  defaultMessage="Hello, <b>John</b> is <custom>awesome</custom> and <more>fun and {ts, time}</more>"
+  values={{
+    b: name => <b>{name}</b>,
+    custom: str => <span style="font-weight: bold;">{str}</span>,
+    more: chunks => <span>{chunks}</span>,
+  }}
+/>
+```
+
+## ESM 빌드
+
+`react-intl`과 그 기반 라이브러리(`intl-messageformat-parser`, `intl-messageformat`, `@formatjs/intl-relativetimeformat`, `intl-format-cache`, `intl-utils`)는 ESM 빌드 결과물을 내보냅니다. 따라서 빌드 도구에서 이 라이브러리들을 트랜스파일하도록 설정해야 합니다.
+
+### Jest
+
+다음 예와 같이 `transformIgnorePatterns`를 추가해 이 라이브러리들이 항상 변환 대상에 포함되도록 하세요.
+
+```tsx
+{
+  transformIgnorePatterns: [
+    '/node_modules/(?!intl-messageformat|intl-messageformat-parser).+\\.js$',
+  ],
+}
+```
+
+### webpack
+
+`babel-loader`를 사용한다면 다음 예와 같이 `include`에 이 라이브러리들을 추가하세요.
+
+```tsx
+include: [
+  path.join(__dirname, "node_modules/react-intl"),
+  path.join(__dirname, "node_modules/intl-messageformat"),
+  path.join(__dirname, "node_modules/intl-messageformat-parser"),
+],
+```
+
+## Provider 없이 intl 생성
+
+새로 추가된 `createIntl` API를 사용하면 `Provider` 없이 `IntlShape` 객체를 만들 수 있습니다. 따라서 동일한 `intl` 객체를 재사용하면서 React 생명주기 밖에서도 값을 포맷할 수 있습니다. 예를 들면 다음과 같습니다.
+
+```tsx
+
+// This is optional but highly recommended
+// since it prevents memory leak
+const cache = createIntlCache()
+
+const intl = createIntl({
+  locale: 'fr-FR',
+  messages: {}
+}, cache)
+
+// Call imperatively
+intl.formatNumber(20)
+
+// Pass it to IntlProvider
+<RawIntlProvider value={intl}>{foo}</RawIntlProvider>
+```
+
+여러 요청에 걸쳐 동일한 `intl` 객체를 재사용할 수 있는 SSR 환경에서 특히 유용합니다.
+
+## 메시지 포맷 문법 변경 사항
+
+향후 스켈레톤을 지원할 수 있도록 [ICU 메시지 포맷](https://unicode-org.github.io/icu/userguide/format_parse/messages/) 사양에 더 충실하게 파서를 다시 작성했습니다. 지금까지 이전 버전과 호환되지 않는 변경 사항은 다음과 같습니다.
+
+### 이스케이프 문자를 아포스트로피(`'`)로 변경
+
+이전에는 ICU 메시지 포맷 문법을 사용하면서도 이스케이프 문자로 백슬래시(`\`)를 사용했습니다. 하지만 ICU4J/ICU4C와 같은 다른 구현을 지원하고 ICU 사양을 엄격하게 따르는 번역 업체와 작업할 때 문제가 발생했습니다. [@pyrocat101](https://github.com/pyrocat101) 덕분에 이 동작을 사양에 맞게 변경했습니다. 구체적인 차이는 다음과 같습니다.
+
+```tsx
+// Before
+<FormattedMessage defaultMessage="\\{foo\\}" /> //prints out "{foo}"
+
+// After
+<FormattedMessage defaultMessage="'{foo}'" /> //prints out "{foo}"
+```
+
+따옴표와 이스케이프 처리 방식을 자세히 알아보려면 [사양](https://unicode-org.github.io/icu/userguide/format_parse/messages)의 **따옴표 및 이스케이프 처리(Quoting/Escaping)** 섹션을 꼭 읽어 보세요.
+
+### 플레이스홀더 인수 문법 변경
+
+플레이스홀더 인수에 더 이상 `-`를 사용할 수 없습니다. 예를 들어 `this is a {placeholder-var}`는 유효하지 않지만 `this is a {placeholder_var}`는 유효합니다.
+
+## 테스트
+
+테스트용 `IntlProvider.getChildContext`를 제거했습니다. 이제 `createIntl`을 사용해 React 외부에서 독립적인 `intl` 객체를 만들어 테스트에 사용할 수 있습니다. 자세한 내용은 [React Intl로 테스트하기](/docs/guides/testing-with-react-intl)를 참고하세요.

@@ -1,0 +1,182 @@
+---
+title: Python
+---
+
+FormatJS는 Rust 파서와 런타임을 위한 Python 3.12+ 바인딩을 제공합니다. 휠은
+Python의 안정 ABI를 사용하므로, 하나의 `cp312-abi3` 휠이 같은 플랫폼의 CPython 3.12 이상에서
+동작합니다. 사전 빌드된 휠은 Windows x64, Linux x64/arm64
+(manylinux 2.28), macOS x64/arm64를 지원합니다.
+
+## 패키지
+
+| 패키지                     | Rust 백엔드                         | 용도                                 |
+| -------------------------- | ----------------------------------- | ------------------------------------ |
+| `py_intl`                  | `formatjs_intl`                     | 카탈로그 조회, 로케일 협상, 폴백     |
+| `icu_messageformat`        | `formatjs_icu_messageformat`        | 단일 ICU 메시지 포맷팅               |
+| `icu_messageformat_parser` | `formatjs_icu_messageformat_parser` | ICU MessageFormat AST 파싱 또는 출력 |
+| `icu_skeleton_parser`      | `formatjs_icu_skeleton_parser`      | ICU 숫자 및 날짜/시간 스켈레톤 파싱  |
+
+애플리케이션에 필요한 계층만 설치하세요.
+
+```sh
+python -m pip install py_intl
+```
+
+## 메시지 포맷팅
+
+```python
+from datetime import date
+
+from intl import Intl, IntlError
+
+errors: list[IntlError] = []
+intl = Intl(
+    ["fr-CA", "fr"],
+    "en",
+    {
+        "en": {},
+        "fr": {"tasks": "{count, plural, one {# tâche} other {# tâches}}"},
+    },
+    on_error=errors.append,
+)
+
+assert intl.locale == "fr"
+assert intl.format_message("tasks", values={"count": 2}) == "2 tâches"
+```
+
+요청 로케일마다 `Intl` 인스턴스를 생성하거나 선택하세요. 생성되는 메시지
+ID는 정규화된 기본 메시지와 설명에만 의존하므로, 카탈로그는
+모든 로케일에서 같은 ID를 사용합니다.
+
+`formatjs extract "src/**/*.py"`는 리터럴 `define_message(...)`
+선언과 `format_message(...)` 호출을 추출합니다. 인라인 호출은 동적
+`values`를 허용합니다. ID는 선택 사항이며, ID가 없으면 Rust와 동일한 10자 생성 ID를
+사용합니다.
+
+```python
+title = intl.format_message(
+    default_message="Welcome, {name}!",
+    values={"name": user.name},
+)
+```
+
+재사용 가능한 설명자는 Bazel을 사용하는 프로젝트의 백엔드와 같은 형식으로 작성합니다.
+
+```python
+from intl import define_message
+
+TITLE = define_message(default_message="Welcome, {name}!")
+title = intl.format_message(TITLE, values={"name": user.name})
+```
+
+Python `date` 및 `datetime` 값은 ICU 날짜 및 시간 인수와 함께 사용할 수 있습니다.
+
+```python
+created = intl.format_message(
+    default_message="Created {value, date, medium}",
+    values={"value": date(2024, 1, 2)},
+)
+```
+
+날짜 및 시간 필드는 전달된 그대로 포맷됩니다. 포맷하기 전에 시간대 정보가 있는 값을
+원하는 표시 시간대로 변환하세요.
+
+`@formatjs/intl`과 마찬가지로 포맷팅은 포맷된 값을 직접 반환합니다.
+번역 누락이나 포맷팅 실패에서 복구한 경우에도 해당 오류는 `on_error`로 전달됩니다.
+
+`Intl`은 협상된 로케일과
+선택적 `time_zone`을 사용하는 독립형 값 포매터(`format_number`,
+`format_number_to_parts`, `format_date`, `format_date_to_parts`, `format_time`,
+`format_time_to_parts`, `format_date_time_range`, `format_relative_time`,
+`format_plural`, `format_list`, `format_list_to_parts`, `format_display_name`,
+`format_duration`, `format_duration_to_parts`)도 제공합니다.
+
+```python
+from datetime import date, timedelta
+
+intl = Intl(["en-US"], "en-US", {"en-US": {}}, time_zone="America/New_York")
+intl.format_number(19.99, style="currency", currency="USD")
+intl.format_date(date(2024, 1, 2), date_style="medium")
+intl.format_relative_time(-1, "day", numeric="auto")
+intl.format_plural(2, type="ordinal")
+intl.format_list(["A", "B", "C"])
+intl.format_display_name("US", type="region")
+intl.format_duration(timedelta(hours=1, minutes=30), style="short")
+```
+
+카탈로그 조회를 다른 곳에서 처리하는 경우 `icu_messageformat`을 사용하세요.
+
+```python
+from icu_messageformat import IcuMessageFormat
+
+message = IcuMessageFormat(
+    "{count, plural, one {# item} other {# items}}",
+    locale="en",
+)
+assert message.format({"count": 2}) == "2 items"
+```
+
+## 메시지와 스켈레톤 파싱
+
+```python
+from icu_messageformat_parser import parse, print_ast
+from icu_skeleton_parser import parse_number_skeleton
+
+ast = parse("Hello, {name}!")
+assert print_ast(ast) == "Hello, {name}!"
+
+options = parse_number_skeleton("currency/USD compact-short")
+```
+
+Python API는 `snake_case`를 사용합니다. `py_intl` 배포판은 `intl`로 import되며,
+다른 배포판은 배포판 이름과 import 패키지 이름이 같습니다. 외부 환경에 의존하지 않고 크로스 컴파일한
+휠은 arm64 및 x86_64의 macOS와 manylinux 2.28을 대상으로 합니다.
+
+## 생성된 메시지 계약
+
+FormatJS 소스 카탈로그에서 타입이 지정된 Python 래퍼를 생성합니다.
+
+```json
+{
+  "cart.total": {"defaultMessage": "{count, plural, other {# items}}"},
+  "cart.empty": {"defaultMessage": "Your cart is empty"}
+}
+```
+
+```sh
+python -m intl.codegen en.json --out messages.py
+```
+
+생성된 두 파일을 모두 유지하세요. `messages.py`는 런타임 래퍼를 제공하고,
+`messages.pyi`는 메시지별 `TypedDict` 계약을 제공합니다. 스텁은 Python 3.12 호환성을 위해
+`typing_extensions.ReadOnly`를 사용합니다. 래퍼는
+typing_extensions에 대한 런타임 의존성을 추가하지 않습니다.
+
+```python
+from messages import cart_total, cart_empty
+
+cart_total(intl, values={"count": 2})
+cart_empty(intl)
+
+# Type errors:
+cart_total(intl)
+cart_total(intl, values={"count": "two"})
+```
+
+이름은 카탈로그 ID의 문장 부호를 밑줄로 바꿔서 만들어지며,
+숫자로 시작하거나 Python 키워드인 이름에는 `message_` 접두사가 붙습니다. 이름 충돌은
+거부됩니다. 문자열 카탈로그와, `defaultMessage` 및
+선택적 문자열 `description`을 가진 설명자를 지원합니다.
+
+계약은 아포스트로피 이스케이프와 모든
+중첩 분기를 포함하여 Rust ICU 파서에서 도출됩니다. 숫자/복수형에는 `int | float`가 필요하고, 날짜/시간은
+`date | datetime | int | float`를 허용합니다. 반복되는 인수는 모든 역할을 만족해야 합니다.
+모든 계약 필드는 필수이며 타입 검사기에서는 읽기 전용입니다. 빈 메시지는
+값을 생략할 수 있습니다. 런타임 딕셔너리는 동결되지 않습니다.
+
+Python의 타입 시스템은 `bool`을 `int`로 취급하므로, 정적 숫자 검사로는
+불리언을 제외할 수 없습니다. 런타임 포맷팅에서는 여전히 값과 번역된 메시지를 검사합니다.
+Python Intl에는 리치 텍스트 콜백
+API가 없으므로 리치 텍스트 태그는 생성 중에 거부됩니다. 원시 `Intl.format_message` 호출은 기존의 동적 인터페이스를 유지하므로,
+메시지별 검사가 필요하면 생성된 래퍼를 사용하세요. 각 번역에서 따로 생성하지 말고
+소스 카탈로그에서 생성하세요.

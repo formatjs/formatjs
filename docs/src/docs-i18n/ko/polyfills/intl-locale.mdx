@@ -1,0 +1,247 @@
+[공식 ECMAScript 적합성 테스트 모음](https://github.com/tc39/test262)으로 검증한 Intl.Locale 폴리필/포니필입니다.
+
+[![npm 버전](https://img.shields.io/npm/v/@formatjs/intl-locale.svg?style=flat-square)](https://www.npmjs.org/package/@formatjs/intl-locale)
+![크기](https://badgen.net/bundlephobia/minzip/@formatjs/intl-locale)
+
+## ECMA-402 사양 준수
+
+이 패키지는 `Intl.Locale`을 구현합니다. 테스트 범위와 알려진 제한 사항은 [적합성 보고서](https://github.com/formatjs/formatjs/blob/main/knowledge-base/014-test262-conformance.md)를 참고하세요.
+
+`-u-kn-false`는 `numeric`을 `false`로 설정합니다. 확장 비교는 [ECMA-262 §7.2.9 SameValue](https://tc39.es/ecma262/#sec-samevalue)를 따릅니다.
+
+### ✅ 구현된 기능
+
+#### 핵심 속성
+
+- **`baseName`** - 확장을 제외한 기본 로케일(예: "en-US")
+- **`language`** - 언어 하위 태그(예: "en")
+- **`script`** - 문자 하위 태그(예: "Latn")
+- **`region`** - 지역 하위 태그(예: "US")
+- **`calendar`** - 달력 식별자(예: "gregory")
+- **`collation`** - 정렬 방식 식별자(예: "emoji")
+- **`hourCycle`** - 시간 표기 주기(예: "h12", "h23")
+- **`numberingSystem`** - 숫자 체계(예: "latn")
+- **`numeric`** - 숫자순 정렬 플래그
+- **`caseFirst`** - 정렬 시 대소문자 우선순위 옵션
+
+#### 핵심 메서드
+
+- **`maximize()`** - 가능성이 높은 하위 태그를 추가합니다(예: "en" → "en-Latn-US").
+- **`minimize()`** - 가능성이 높은 하위 태그를 제거합니다(예: "en-Latn-US" → "en").
+- **`toString()`** - 전체 로케일 문자열을 반환합니다.
+- **`getCalendars()`** - 해당 로케일에서 지원하는 달력을 반환합니다.
+- **`getCollations()`** - 해당 로케일에서 지원하는 정렬 방식을 반환합니다.
+- **`getHourCycles()`** - 해당 로케일에서 지원하는 시간 표기 주기를 반환합니다.
+- **`getNumberingSystems()`** - 해당 로케일에서 지원하는 숫자 체계를 반환합니다.
+- **`getTimeZones()`** - 해당 로케일의 지역에서 지원하는 시간대를 반환합니다.
+- **`getTextInfo()`** - 텍스트 방향 정보를 반환합니다.
+- **`getWeekInfo()`** - 주에 관한 정보를 반환합니다.
+
+### 사용 예제
+
+#### 전역 가져오기
+
+```js
+import '@formatjs/intl-locale/polyfill.js'
+
+// Create locale
+const locale = new Intl.Locale('en-US')
+locale.language // "en"
+locale.region // "US"
+locale.baseName // "en-US"
+
+// With Unicode extensions
+const localeWithExt = new Intl.Locale('en-US-u-ca-buddhist-nu-thai')
+localeWithExt.calendar // "buddhist"
+localeWithExt.numberingSystem // "thai"
+
+// Maximize/minimize
+const minimal = new Intl.Locale('en')
+const maximized = minimal.maximize()
+maximized.toString() // "en-Latn-US"
+
+const full = new Intl.Locale('en-Latn-US')
+const minimized = full.minimize()
+minimized.toString() // "en"
+
+// Get locale capabilities
+locale.getCalendars() // ["gregory"]
+locale.getNumberingSystems() // ["latn"]
+locale.getHourCycles() // ["h12"]
+locale.getTimeZones() // ["America/Adak", "America/Anchorage", ...]
+
+// Text and week info
+locale.getTextInfo() // {direction: "ltr"}
+locale.getWeekInfo() // {firstDay: 7, weekend: [6, 7]}
+```
+
+<Admonition type="info">
+    전역으로 가져오면 TypeScript 타입 선언이 포함되지 않습니다.
+    TypeScript 프로젝트에서는 ES 모듈 방식으로 가져오는 것을 권장합니다.
+
+    전역으로 가져오는 경우 타입 오류를 방지하려면 해당 타입 선언 파일(.d.ts)을 프로젝트에 직접 포함해야 합니다.
+
+</Admonition>
+
+#### ES 모듈
+
+```js
+import {Locale} from '@formatjs/intl-locale'
+
+// Create locale
+const locale = new Locale('en-US')
+locale.language // "en"
+```
+
+## 설치
+
+<Tabs
+groupId="npm"
+defaultValue="npm"
+values={[
+{label: 'npm', value: 'npm'},
+{label: 'yarn', value: 'yarn'},
+{label: 'pnpm', value: 'pnpm'},
+]}>
+<TabItem value="npm">
+
+```sh
+npm i @formatjs/intl-locale
+```
+
+</TabItem>
+<TabItem value="yarn">
+
+```sh
+yarn add @formatjs/intl-locale
+```
+
+</TabItem>
+<TabItem value="pnpm">
+
+```sh
+pnpm add @formatjs/intl-locale
+```
+
+</TabItem>
+</Tabs>
+
+## 요구 사항
+
+- [`Intl.getCanonicalLocales`](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Intl/getCanonicalLocales) 또는 [폴리필](intl-getcanonicallocales)
+
+## 사용법
+
+### polyfill-fastly.io 사용
+
+[polyfill-fastly.io URL 빌더](https://polyfill-fastly.io/)로 `Intl.Locale` 폴리필용 스크립트 태그를 만들 수 있습니다. 예를 들면 다음과 같습니다.
+
+```html
+<!-- Polyfill Intl.Locale & its dependencies -->
+<script src="https://polyfill-fastly.io/v3/polyfill.min.js?features=Intl.Locale"></script>
+```
+
+### 기본 사용법
+
+```tsx
+import '@formatjs/intl-locale/polyfill.js'
+```
+
+### 동적 가져오기와 기능 지원 여부 확인
+
+```tsx
+async function polyfill() {
+  // This platform already supports Intl.Locale
+  if (shouldPolyfill()) {
+    await import('@formatjs/intl-locale/polyfill.js')
+  }
+  // Alternatively, force the polyfill regardless of support
+  await import('@formatjs/intl-locale/polyfill-force.js')
+}
+```
+
+이 패키지는 `Intl.Locale`을 설치할 때 Locale 값도 `Intl.getCanonicalLocales`에 연결합니다. 설치된 정규화 함수가 FormatJS의 비공개 Locale 슬롯을 인식하지 못하면, 설치 과정에서 해당 함수를 가져온 FormatJS 정규화 함수로 교체합니다. 교체 전에 생성된 네이티브 Locale 값도 계속 인식합니다. `Locale` 포니필만 가져오면 네이티브 전역 API가 그대로 유지됩니다.
+
+## 테스트
+
+Bazel의 `:test262` 타깃은 업스트림 테스트 모음을 실행하고 결과를 미리 검토한 실패 기준선과 비교합니다. 기준선 검사를 통과했다고 해서 모든 테스트를 통과한 것은 아닙니다. [적합성 보고서](https://github.com/formatjs/formatjs/blob/main/knowledge-base/014-test262-conformance.md)를 참고하세요. 실패가 한 건도 없어야 통과하도록 하려면 `bazel test //packages/intl-locale:test262-strict`를 실행하세요.
+
+Locale Info 테스트 범위에는 정렬 순서, 포매터 기본값, 문자 방향 메타데이터, Unicode 확장 별칭이 포함됩니다. 독립 테스트 모음에서는 정규화 함수 연결을 비롯한 Locale 설치 과정을 테스트합니다. `bazel test //tools/test262:combined-locale`은 모든 FormatJS 폴리필을 설치해 함께 사용할 때의 동작을 확인합니다.
+
+## 요일 및 숫자 옵션
+
+`firstDayOfWeek`는 `mon`과 같은 Unicode 유형 식별자를 받습니다. 숫자 문자열 `0`과 `7`은 모두 `sun`으로 변환되고, `1`부터 `6`까지는 각각 `mon`부터 `sat`까지로 변환됩니다. `en-u-kn`에서 값이 비어 있는 Unicode 숫자 키워드는 `numeric`을 `true`로 설정합니다.
+
+## 주 정보 호환성
+
+`getWeekInfo()`는 현행 ECMA-402 초안에 따라 ISO 요일 번호(월요일 = 1, 일요일 = 7)를 사용하는 `{firstDay, weekend}`를 반환하며 호출할 때마다 새 주말 배열을 생성합니다. **호환성이 깨지는 변경 사항:** 이전 제안의 `minimalDays` 속성이 삭제되었습니다. 지역별 주 번호를 계산하는 경우 이 값을 별도로 구해야 합니다. 주 데이터에는 사용 가능한 `rg` 지역 재정의 값, 지역을 명시하지 않았을 때의 `sd` 하위 지역 기본 설정, 유효한 `fw` 주 시작 요일 재정의 값이 반영됩니다.
+
+### 수신 객체 검증
+
+Locale 게터와 메서드에는 실제로 초기화된 Locale 인스턴스가 필요합니다. `Locale.prototype`을 상속한 객체나 Locale 인스턴스를 감싼 프록시를 사용하면 `TypeError`가 발생합니다. 호출에 실패한 수신 객체에는 Locale 내부 식별 표식이 부여되지 않습니다.
+
+객체 형태의 로케일 태그에는 표준 문자열 강제 변환을 적용합니다. 여기에는 문자열 힌트를 전달하는 `Symbol.toPrimitive` 호출과 일반적인 `valueOf` 폴백이 포함됩니다. 호출 가능한 객체는 허용하지만 문자열 이외의 원시 값은 허용하지 않습니다.
+
+생성자의 `variants` 옵션은 확장을 유지하면서 기존 변형 하위 태그를 대체합니다. 변형이 비어 있거나 형식이 잘못되었거나 중복되면 `RangeError`가 발생합니다.
+
+생성자의 재정의 값을 적용하기 전에 로케일 태그를 정규화하므로 원래 언어와 문자 정보를 바탕으로 별칭을 해석합니다.
+
+`minimize()`는 변형과 확장을 유지하면서 최대화한 로케일을 어디까지 축약할 수 있는지 확인합니다. 예를 들어 `und-Thai`는 `th`로, `zh-Hant`는 `zh-TW`로 최소화됩니다.
+
+달력과 시간 표기 주기의 기본 설정은 사용 가능한 `rg` 재정의 데이터, 명시된 지역, `sd` 하위 지역, 추정 지역, 전 세계 공통 폴백 순으로 결정합니다. 재정의한 지역에 데이터가 없으면 일반적인 우선 지역으로 폴백합니다.
+
+Locale 옵션 게터는 직렬화된 태그와 일치하는 정규화된 Unicode 값을 제공합니다. 예를 들어 달력 옵션 `islamicc`는 `islamic-civil`로 해석됩니다.
+
+`maximize()`는 입력으로 받은 구성 요소를 유지하고 일치하는 항목이 없는 태그는 변경하지 않습니다. 요청한 언어에 대해서만 가능성이 높은 하위 태그 후보를 검색합니다.
+
+`getCollations()`는 전체 후보 중 요청한 로케일에 맞는 항목을 선별합니다. `co` 확장을 명시하면 해당 값을 반환하고, 일치하는 로케일이 없으면 `emoji`와 `eor`을 반환합니다.
+
+## 로케일 정보 변경 사항
+
+`getTextInfo()`는 문자 메타데이터를 따릅니다. Unicode 확장은 쓰기 방향을 바꾸지 않습니다. 알 수 없는 문자이거나 방향이 지정되지 않은 문자이면 `{direction: undefined}`를 반환합니다. 호출하는 쪽에서 이 경우도 처리해야 합니다.
+
+`getNumberingSystems()`는 일치하는 `Intl.NumberFormat` 로케일의 기본 숫자 체계 하나를 반환합니다. 단, `nu` 확장을 명시해 제한한 경우는 예외입니다. 일치하는 포매터 로케일이 없으면 `['latn']`을 반환합니다.
+
+## Rust 기반 Hermes 확장
+
+Hermes SDK에는 Rust로 구현한 `Intl.Locale`이 포함되어 있습니다. Linux에서 아카이브를 빌드하고 압축을 푼 다음 Bazel의 `:locale` 타깃을 Hermes 런타임과 함께 링크하세요. [SDK 설치 방법](https://github.com/formatjs/formatjs/blob/main/native/hermes/package/README.md)과 [독립 실행형 예제](https://github.com/formatjs/formatjs/tree/main/examples/hermes-intl)를 참고하세요.
+
+```cpp
+#include <formatjs/hermes/canonical_locales.h>
+#include <formatjs/hermes/supported_values.h>
+#include <formatjs/hermes/intl_locale.h>
+
+formatjs::installCanonicalLocales(*runtime);
+// Install any trusted formatter backends here.
+formatjs::installSupportedValuesOf(*runtime);
+formatjs::installLocale(*runtime);
+formatjs::installCanonicalLocales(*runtime); // Capture the new Locale brand.
+```
+
+바이트코드만으로 시작하려면 SDK의 `js/extensions.js`를 컴파일하고 실행 결과로 얻은 설정 객체를 각 설치 함수의 두 번째 인수로 전달하세요. Core/contrib 통합에서는 `js/32-IntlLocale.js`를 사용하고 C++에서 명시적으로 등록합니다.
+
+JS 인스턴스가 가비지 컬렉션으로 회수될 때까지 Rust가 Locale 레코드를 소유합니다. 기본 설정 메타데이터는 정적이며, 숫자 체계와 정렬 방식의 지원 여부는 메서드 호출 시점에 조회합니다. 기존 인스턴스에서도 나중에 로드한 포매터 로케일 데이터를 사용할 수 있습니다. 포매터가 지원되지 않으면 숫자 체계는 `latn`으로, 정렬 방식은 `emoji`/`eor`로 폴백합니다. 명시적인 `nu`/`co` 제한은 그대로 적용됩니다.
+
+`getTimeZones()`는 정규화된 시간대 식별자를 중복 없이 반환합니다. 지원 중단된 지역 별칭에는 추정 언어 폴백을 사용합니다. 예를 들어 `hye-Latn-SU`는 `hy-Latn-AM`으로 정규화되며, `hy-Latn`에 해당하는 추정 하위 태그 항목이 없어도 결과는 같습니다.
+
+## 성능 측정 결과
+
+### TypeScript와 네이티브 JavaScript
+
+2026-10-31에 Apple M4 Max, macOS arm64, Node 24.14.0 / ICU 78.2 환경에서 소스 리비전 `56d15e997`을 사용해 측정했습니다. 예열 후 7회 측정한 결과의 중앙값입니다.
+
+| 작업                   | TS(회/초) | TS 전체 헬퍼(회/초) | 네이티브 JS(회/초) |
+| ---------------------- | --------: | ------------------: | -----------------: |
+| 생성 + resolvedOptions |   153,508 |             212,989 |            495,987 |
+| maximize               |   129,910 |             167,115 |            926,798 |
+
+TS는 호스트의 Intl 헬퍼를 사용하고, TS 전체 헬퍼는 모든 FormatJS Intl API를 설치합니다. 모듈 로드와 데이터 등록 시간은 제외했습니다. 인스턴스 생성 항목에는 `resolvedOptions()` 호출이 포함됩니다. 데스크톱에서 실행한 마이크로벤치마크로, 네이티브 로케일 데이터는 다를 수 있습니다. †는 측정값의 편차가 큰 행을 나타냅니다(회차별 최댓값/최솟값 > 1.5). [워크로드, 명령어 및 측정 원본 데이터](https://github.com/formatjs/formatjs/tree/main/benchmarks/polyfills)를 참고하세요.
+
+### Rust 코어
+
+| Rust 코어 작업         | µs/호출 | Rust 코어(회/초) |
+| ---------------------- | ------: | ---------------: |
+| 생성 + resolvedOptions |   0.168 |        5,948,875 |
+| maximize               |   0.218 |        4,578,961 |
+
+동일한 장비와 소스 리비전에서 최적화한 Rust 빌드를 예열한 후 7회 측정했습니다. Rust 코어 측정 시간에는 Hermes/JSI 및 JS 경계에서 수행하는 작업이 포함되지 않습니다. 입력으로는 미리 준비한 Rust 문자열/UTF-16을 사용합니다. 데이터와 API 경계가 다르므로 이 결과만으로 TS나 네이티브 JS 대비 속도 향상 폭을 단정할 수 없습니다. †는 회차별 최댓값/최솟값 > 1.5인 경우를 나타냅니다. [워크로드 세부 정보 및 측정 원본 데이터](https://github.com/formatjs/formatjs/tree/main/benchmarks/polyfills#rust-core-suite)를 참고하세요.

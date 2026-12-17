@@ -1,0 +1,247 @@
+이 라이브러리는 Svelte 5용 FormatJS 국제화 바인딩을 제공합니다.
+
+## 설치
+
+<Tabs
+groupId="npm"
+defaultValue="npm"
+values={[
+{label: 'npm', value: 'npm'},
+{label: 'yarn', value: 'yarn'},
+{label: 'pnpm', value: 'pnpm'},
+]}>
+<TabItem value="npm">
+
+```sh
+npm i -S @formatjs/svelte-intl
+```
+
+</TabItem>
+<TabItem value="yarn">
+
+```sh
+yarn add @formatjs/svelte-intl
+```
+
+</TabItem>
+<TabItem value="pnpm">
+
+```sh
+pnpm add @formatjs/svelte-intl
+```
+
+</TabItem>
+</Tabs>
+
+## 사용법
+
+intl 인스턴스를 만들고 Svelte의 [컨텍스트 API](https://svelte.dev/docs/svelte/context)를 사용해 컴포넌트 트리에 제공합니다.
+
+### 프로바이더 설정
+
+루트 컴포넌트(예: `App.svelte`)에서 다음과 같이 설정합니다.
+
+```svelte
+<script>
+  import {createIntl, provideIntl} from '@formatjs/svelte-intl'
+
+  const intl = createIntl({
+    locale: 'en',
+    defaultLocale: 'en',
+    messages: {
+      greeting: 'Hello, {name}!',
+    },
+  })
+
+  provideIntl(intl)
+</script>
+
+<slot />
+```
+
+### intl 사용
+
+하위 컴포넌트 어디서든 `useIntl()`을 사용해 intl 객체에 접근할 수 있습니다.
+
+```svelte
+<script>
+  import {useIntl} from '@formatjs/svelte-intl'
+
+  const intl = useIntl()
+</script>
+
+<p>
+  {intl.formatMessage({id: 'greeting'}, {name: 'World'})}
+</p>
+<p>
+  {intl.formatNumber(1000, {style: 'currency', currency: 'USD'})}
+</p>
+<p>
+  {intl.formatDate(new Date(), {dateStyle: 'full'})}
+</p>
+```
+
+`IntlShape`의 전체 메서드 목록은 [@formatjs/intl](/docs/intl#intlshape)을 참고하세요.
+
+### 독립 실행 방식(컨텍스트 없이 사용)
+
+Svelte 컨텍스트 없이 `createIntl`을 직접 사용할 수도 있습니다. 유틸리티 파일이나 서버 측 코드에서 유용합니다.
+
+```ts
+import {createIntl, createIntlCache} from '@formatjs/svelte-intl'
+
+const cache = createIntlCache()
+const intl = createIntl(
+  {
+    locale: 'en',
+    defaultLocale: 'en',
+    messages: {greeting: 'Hello, {name}!'},
+  },
+  cache
+)
+
+intl.formatMessage({id: 'greeting'}, {name: 'World'})
+```
+
+## 리치 텍스트 및 HTML 포맷팅
+
+리치 텍스트에 React 요소를 사용하는 `react-intl`과 달리 Svelte에는 VNode에 해당하는 타입이 없습니다. 다음 두 가지 방법을 사용할 수 있습니다.
+
+### `{@html}` 사용(간단한 방법)
+
+`{@html}`을 사용해 `formatMessage`가 반환한 HTML을 렌더링합니다.
+
+```svelte
+<script>
+  import {useIntl} from '@formatjs/svelte-intl'
+
+  const intl = useIntl()
+  // Message: "Welcome, <b>{name}</b>!"
+</script>
+
+<p>
+  {@html intl.formatMessage(
+    {id: 'welcome', defaultMessage: 'Welcome, <b>{name}</b>!'},
+    {name: userName}
+  )}
+</p>
+```
+
+<Admonition type="caution">
+  `{@html}`은 HTML을 이스케이프하지 않고 렌더링합니다. XSS 취약점을 방지하려면
+  신뢰할 수 있는 값만 삽입하거나 삽입 전에 위험한 내용을 제거하세요.
+</Admonition>
+
+### 리치 텍스트 콜백 사용(안전한 방법)
+
+XSS로부터 안전하게 리치 텍스트를 처리하려면 `formatMessage`의 태그 콜백을 사용해 메시지를 여러 부분으로 나눈 다음 Svelte 마크업으로 각 부분을 렌더링합니다.
+
+```svelte
+<script>
+  import {useIntl} from '@formatjs/svelte-intl'
+
+  const intl = useIntl()
+  // Message: "Read the <link>docs</link> for more info."
+
+  const parts = intl.formatMessage(
+    {
+      id: 'info',
+      defaultMessage: 'Read the <link>docs</link> for more info.',
+    },
+    {
+      link: (chunks) => `<a href="/docs">${chunks}</a>`,
+    }
+  )
+</script>
+
+<p>{@html parts}</p>
+```
+
+`@formatjs/svelte-intl`에서는 `T = string`이므로 리치 텍스트 태그 콜백은 문자열을 받아 문자열을 반환합니다. 결과를 렌더링하려면 여전히 `{@html}`이 필요하지만 번역가가 볼 수 있도록 메시지 구조가 유지됩니다.
+
+## 메시지 선언
+
+정적 분석과 메시지 추출에는 `defineMessages`와 `defineMessage`를 사용합니다.
+
+```svelte
+<script>
+  import {defineMessages, useIntl} from '@formatjs/svelte-intl'
+
+  const messages = defineMessages({
+    greeting: {
+      id: 'app.greeting',
+      defaultMessage: 'Hello, {name}!',
+      description: 'Greeting shown on homepage',
+    },
+    farewell: {
+      id: 'app.farewell',
+      defaultMessage: 'Goodbye!',
+    },
+  })
+
+  const intl = useIntl()
+</script>
+
+<h1>{intl.formatMessage(messages.greeting, {name: 'World'})}</h1>
+<p>{intl.formatMessage(messages.farewell)}</p>
+```
+
+## API 레퍼런스
+
+| 내보내는 항목     | 설명                                                                              |
+| ----------------- | --------------------------------------------------------------------------------- |
+| `provideIntl`     | Svelte의 `setContext`로 intl 컨텍스트를 설정합니다. 상위 컴포넌트에서 호출합니다. |
+| `useIntl`         | Svelte의 `getContext`로 intl 컨텍스트를 가져옵니다. 하위 컴포넌트에서 호출합니다. |
+| `intlKey`         | 컨텍스트 키로 사용하는 Symbol입니다.                                              |
+| `createIntl`      | `IntlShape` 인스턴스를 생성합니다. `@formatjs/intl`에서 가져와 다시 내보냅니다.   |
+| `createIntlCache` | `createIntl`용 캐시를 생성합니다. `@formatjs/intl`에서 가져와 다시 내보냅니다.    |
+| `defineMessages`  | 메시지 추출 도구용 항등 함수입니다.                                               |
+| `defineMessage`   | 단일 메시지 추출용 항등 함수입니다.                                               |
+
+`@formatjs/intl`의 모든 타입과 오류 클래스도 다시 내보냅니다.
+
+## 도구
+
+`formatjs` 도구 모음은 `.svelte` 파일을 지원합니다.
+
+- [eslint-plugin-formatjs](/docs/tooling/linter): `eslint-plugin-svelte`를 통해 `.svelte` 파일을 지원합니다.
+- [@formatjs/cli](/docs/tooling/cli): `.svelte` 단일 파일 컴포넌트(SFC)의 `<script>` 블록과 템플릿 표현식 모두에서 메시지를 추출할 수 있습니다.
+- [babel-plugin-formatjs](/docs/tooling/babel-plugin): `babel`로 번들링할 때 메시지를 컴파일합니다.
+- [@formatjs/ts-transformer](/docs/tooling/ts-transformer): `TypeScript`로 번들링할 때 메시지를 컴파일합니다.
+
+### 메시지 추출
+
+```sh
+formatjs extract "src/**/*.{ts,svelte}" --out-file lang.json
+```
+
+CLI는 다음 위치에서 메시지를 추출합니다.
+
+- `<script>` 및 `<script module>` 블록
+- 템플릿 표현식: `{intl.formatMessage(...)}`, 속성 바인딩, `{#if}`, `{#each}`, `{@const}` 등
+
+## 타입이 지정된 메시지 및 마이그레이션
+
+버전 2에는 TypeScript 5.4 이상이 필요합니다. 이제 메시지 헬퍼는
+`@formatjs/intl`과 동일한 타입 규약을 따릅니다. 반환된 설명자와 카탈로그 항목은 읽기 전용이므로
+기존 설명자를 수정하지 말고 새로 만드세요.
+
+```ts
+import {defineMessage} from '@formatjs/svelte-intl'
+
+const message = defineMessage<{readonly count: number}>(
+  {id: 'items', defaultMessage: '{count, number} items'},
+  {typed: true}
+)
+// intl.formatMessage(message, {count: 3})
+```
+
+`defineMessages<Contracts>(catalog, {typed: true})`는 카탈로그의 각 항목에
+별도의 값 타입 규약을 적용합니다. 런타임에 헬퍼는 원래 객체를 그대로 반환합니다.
+제네릭은 타입 규약을 선언할 뿐 ICU 리터럴을 파싱하지 않습니다.
+
+`formatMessage`와 `$t`에서 첫 번째 제네릭은 값 타입 규약이고
+두 번째는 리치 텍스트 출력 타입입니다. 기존에 출력 타입을 제네릭으로 지정했다면 두 번째 자리로
+옮기세요. 제네릭을 생략해도 타입이 지정된 설명자에는 검사가 유지되며,
+등록되지 않은 일반 설명자에는 여전히 엄격한 검사가 적용되지 않습니다. Vue는 설정된 VNode 출력 타입을 사용하고
+Svelte는 문자열을 사용합니다.

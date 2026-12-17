@@ -1,0 +1,239 @@
+react-intl을 사용하는 모듈에서 번역할 문자열 메시지를 처리합니다. 구체적으로는 다음과 같습니다.
+
+- 메시지를 파싱하여 문법 오류 없이 ICU 표준을 준수하는지 검증합니다.
+- 런타임에 사용되지 않는 `description`을 메시지 설명자에서 제거하여 바이트를 절약합니다.
+- 런타임에 사용되지 않는 `defaultMessage`를 메시지 설명자에서 제거하여 바이트를 절약하는 옵션을 제공합니다.
+- 특정 패턴에 따라 메시지 ID를 자동으로 주입합니다.
+
+## 설치
+
+<Tabs
+groupId="npm"
+defaultValue="npm"
+values={[
+{label: 'npm', value: 'npm'},
+{label: 'yarn', value: 'yarn'},
+{label: 'pnpm', value: 'pnpm'},
+]}>
+<TabItem value="npm">
+
+```sh
+npm i babel-plugin-formatjs
+```
+
+</TabItem>
+<TabItem value="yarn">
+
+```sh
+yarn add babel-plugin-formatjs
+```
+
+</TabItem>
+<TabItem value="pnpm">
+
+```sh
+pnpm add babel-plugin-formatjs
+```
+
+</TabItem>
+</Tabs>
+
+## 사용법
+
+**이 Babel 플러그인은 React Intl을 `import`하는 ES6 모듈만 방문합니다.**
+
+앱의 기본 언어에 대한 기본 메시지 설명자는 `defineMessages()`, `defineMessage()`, `intl.formatMessage`, `<FormattedMessage>`에서 처리되며, 이들은 모두 React Intl 패키지의 이름 있는 export입니다.
+
+이 플러그인은 자체적으로 어떤 문법도 활성화하지 않습니다. `<FormattedMessage>` 요소에서 메시지를 추출하려면 직접 구성한 Babel 설정에서 JSX 파싱을 활성화해야 합니다(예: `@babel/preset-react`, `.tsx` 파일용 `@babel/preset-typescript`, 또는 `@babel/plugin-syntax-jsx`). JSX를 사용하는 프로젝트에서는 보통 이미 활성화되어 있습니다.
+
+TypeScript 파싱을 활성화하면 메시지 값과 인라인 설명자에
+`satisfies`, `as`, non-null 단언, 타입 단언을 사용할 수 있습니다. 이러한 래퍼는
+중첩된 래퍼를 포함하여 `defineMessages` 맵과 항목에도 사용할 수 있습니다.
+
+```tsx
+;<FormattedMessage defaultMessage={`Hello` satisfies string} />
+
+const messages = defineMessages({
+  greeting: {
+    defaultMessage: 'Hello' as const,
+    description: 'Greeting',
+  } satisfies MessageDescriptor,
+} as const)
+```
+
+값은 여전히 정적으로 평가할 수 있어야 합니다. 문자열 재작성은 래퍼를
+유지합니다. `ast: true`는 메시지 값 전체를 컴파일된 AST로 바꾸고,
+`removeDefaultMessage: true`는 해당 속성 또는 어트리뷰트를 제거합니다.
+
+### `babel.config.json` 사용(권장)
+
+**babel.config.json**
+
+```json
+{
+  "plugins": [
+    [
+      "formatjs",
+      {
+        "idInterpolationPattern": "[sha512:contenthash:base64:6]",
+        "ast": true
+      }
+    ]
+  ]
+}
+```
+
+### Node API 사용
+
+추출된 메시지 설명자는 Babel의 `transform()` API가 반환하는 객체의 `metadata` 속성을 통해 사용할 수 있습니다.
+
+```javascript
+transform('code', {
+  plugins: ['formatjs'],
+}) // => { code, map, ast, metadata['formatjs'].messages, metadata['formatjs'].meta };
+```
+
+## 옵션
+
+### **`overrideIdFn`**
+
+추출된 JavaScript와 메시지 모두에서 ID를 재정의할 수 있게 해 주는 `(id: string, defaultMessage: string, description: string|object) => string` 시그니처의 함수입니다.
+
+### **`idInterpolationPattern`**
+
+일부 메시지 설명자에 id가 없으면 이 `pattern`을 사용하여 ID를 자동으로 생성합니다. 기본값은 `[sha512:contenthash:base64:6]`입니다. 해시 알고리즘은 [nodejs crypto createHash](https://nodejs.org/api/crypto.html#crypto_crypto_createhash_algorithm_options)를, 다이제스트 인코딩은 [nodejs buffer 문서](https://nodejs.org/api/buffer.html#buffer_buffers_and_character_encodings)를 참고하세요.
+
+해시 대신 해시되지 않은 내용을 넣으려면 `[content]`를 사용하세요. 내용은 기본 메시지이며, 설명이 있으면 그 뒤에 `#`와 설명이 붙습니다. 예를 들어 `"idInterpolationPattern": "[content]"`는 각 기본 메시지를 그대로 ID로 사용합니다.
+
+### **`removeDefaultMessage`**
+
+추출 후 생성된 js에서 `defaultMessage` 필드를 제거합니다.
+
+### **`additionalComponentNames`**
+
+메시지를 추출할 추가 컴포넌트 이름입니다. 예: `['FormattedFooBarMessage']`.
+
+이 옵션은 react-intl 기능이 내장된 래퍼 컴포넌트를 만들 때 유용합니다. 예를 들어 내부적으로 `formatMessage`를 사용하는 사용자 지정 버튼 컴포넌트가 있다면 다음과 같습니다.
+
+```tsx
+// Your wrapper component - must accept same props as FormattedMessage
+function CustomButton({id, defaultMessage, description, values, onClick}) {
+  const intl = useIntl()
+  return (
+    <button onClick={onClick}>
+      {intl.formatMessage({id, defaultMessage, description}, values)}
+    </button>
+  )
+}
+
+// Usage - this will be extracted when CustomButton is in additionalComponentNames
+;<CustomButton
+  defaultMessage="Click me"
+  description="Button text"
+  onClick={handleClick}
+/>
+```
+
+**설정:**
+
+```json
+{
+  "plugins": [
+    [
+      "formatjs",
+      {
+        "idInterpolationPattern": "[sha512:contenthash:base64:6]",
+        "additionalComponentNames": ["CustomButton"]
+      }
+    ]
+  ]
+}
+```
+
+**참고**: 기본적으로 변수 별칭이 동작하도록 `FormattedMessage`가 `moduleSourceName`에서 import되었는지 확인합니다. 이 옵션은 그런 확인을 하지 않으므로 덜 안전합니다. 지정된 이름을 가진 컴포넌트는 어디에서 import되었는지와 관계없이 모두 처리됩니다.
+
+자동 ID 생성 기능을 갖춘 래퍼 컴포넌트 작성에 대한 전체 가이드는 [래퍼 컴포넌트 가이드](/docs/guides/wrapper-components)를 참고하세요.
+
+### **`additionalFunctionNames`**
+
+메시지를 추출할 추가 함수 이름입니다. 예: `['$formatMessage']`.
+
+이 옵션은 `formatMessage`를 감싸는 사용자 지정 함수 래퍼를 만들거나 더 짧은 별칭을 사용하려는 경우에 유용합니다. 예:
+
+```tsx
+// Custom translation hook - wrapper must match formatMessage signature
+function useTranslation() {
+  const intl = useIntl()
+  const t = (descriptor, values) => intl.formatMessage(descriptor, values)
+  return {t}
+}
+
+// Usage - this will be extracted when 't' is in additionalFunctionNames
+function MyComponent() {
+  const {t} = useTranslation()
+  return (
+    <div>{t({defaultMessage: 'Hello world', description: 'Greeting'})}</div>
+  )
+}
+```
+
+**설정:**
+
+```json
+{
+  "plugins": [
+    [
+      "formatjs",
+      {
+        "idInterpolationPattern": "[sha512:contenthash:base64:6]",
+        "additionalFunctionNames": ["t", "$formatMessage"]
+      }
+    ]
+  ]
+}
+```
+
+자동 ID 생성 기능을 갖춘 함수 래퍼 작성에 대한 전체 가이드는 [래퍼 컴포넌트 가이드](/docs/guides/wrapper-components)를 참고하세요.
+
+### **`pragma`**
+
+특정 사용자 지정 pragma를 추가로 파싱합니다. 이를 통해 특정 파일에 `project` 같은 메타데이터를 태그로 지정할 수 있습니다. 예를 들어 다음 파일에서
+
+```tsx
+// @intl-meta project:my-custom-project
+<FormattedMessage defaultMessage="foo" id="bar" />
+```
+
+`{pragma: "@intl-meta"}` 옵션을 사용하면 `// @intl-meta project:my-custom-project`를 파싱하여 결과 파일에 `{project: 'my-custom-project'}`를 기록합니다.
+
+### **`ast`**
+
+런타임 성능을 높이기 위해 `defaultMessage`를 AST로 미리 파싱합니다. `removeDefaultMessage`가 `true`이면 이 플래그는 아무 효과가 없습니다.
+
+### **`preserveWhitespace`**
+
+true로 설정하면 메시지 트리밍이 비활성화됩니다.
+
+### **`throws`**
+
+기본값은 `true`입니다. `false`로 설정하면 추출에 실패한 메시지 설명자를
+건너뜁니다. 건너뛴 설명자는 변경되지 않습니다.
+
+### **`flatten`**
+
+선택자를 끌어올리고 문장을 최대한 평탄화할지 여부입니다. 예:
+
+```
+I have {count, plural, one{a dog} other{many dogs}}
+```
+
+위 메시지는 다음과 같이 변환됩니다.
+
+```
+{count, plural, one{I have a dog} other{I have many dogs}}
+```
+
+복수형 `#` 범위와 오프셋은 유지됩니다. 선택자를 끌어올리면 `#`이 출력하는 숫자가 바뀌는 경우에는
+일부 선택자가 중첩된 상태로 남습니다.
+
+조각난 문장은 번역가가 다루기 어렵기 때문에 가능한 한 많은 완전한 문장을 제공하는 것이 목표입니다. 이 변환은 `overrideIdFn` 또는 `idInterpolationPattern`을 사용할 때 ID 생성 전에 적용되므로, ID는 평탄화된 메시지 포맷을 기준으로 생성됩니다.

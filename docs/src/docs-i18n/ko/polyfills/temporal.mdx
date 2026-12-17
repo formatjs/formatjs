@@ -1,0 +1,74 @@
+# Temporal
+
+`@formatjs/temporal`은 JavaScript에서 Temporal의 8가지 값 타입, `Now`, 16가지 달력을 제공합니다.
+
+## 설치
+
+```sh
+npm install @formatjs/temporal
+```
+
+Hermes에서 실행하는 React Native 앱(New Architecture를 사용하는 0.76+ 버전)에서는 대신 Rust 기반 네이티브 래퍼인 `@formatjs/react-native-hermes-temporal`을 사용하세요. [Hermes Intl 및 Temporal 가이드](/docs/guides/hermes-intl#temporal)를 참고하세요.
+
+전역 객체를 변경하지 않고 네임스페이스를 가져오는 방법은 다음과 같습니다.
+
+```ts
+import {Temporal} from '@formatjs/temporal'
+
+const meeting = Temporal.ZonedDateTime.from(
+  '2020-03-07T12:00-05:00[America/New_York]'
+)
+meeting.add({days: 1}).toString()
+// '2020-03-08T12:00:00-04:00[America/New_York]'
+
+meeting.add({hours: 24}).toString()
+// '2020-03-08T13:00:00-04:00[America/New_York]'
+```
+
+오프셋이 바뀌면 달력상의 하루가 24시간과 다를 수 있습니다.
+
+## 진입점 선택
+
+| 진입점                                 | 용도                                                      |
+| -------------------------------------- | --------------------------------------------------------- |
+| `@formatjs/temporal`                   | 설치된 Intl 데이터를 사용하는 독립 네임스페이스           |
+| `@formatjs/temporal/polyfill.js`       | 호스트의 Temporal API가 없거나 불완전할 때 전역 설치      |
+| `@formatjs/temporal/polyfill-force.js` | 조건 없이 전역 설치                                       |
+| `@formatjs/temporal/standalone.js`     | 달력 및 시간대 데이터를 번들로 포함하는 독립 네임스페이스 |
+
+전역 설치용 진입점은 `Date.prototype.toTemporalInstant`도 제공합니다.
+
+## 달력 및 시간대 데이터
+
+사용할 Intl 폴리필과 해당 데이터는 **Temporal을 가져오기 전에** 로드하세요. 기본 진입점은 이름이 지정된 시간대와 Umm al-Qura 데이터를 사용하기 위해 설치된 DateTimeFormat의 참조를 저장합니다. UTC와 숫자 오프셋은 Intl 없이도 작동합니다.
+
+네이티브 Intl이 오프셋을 제공하므로 기본 진입점에서는 일정 간격으로 오프셋을 확인해 전환 시점을 찾습니다. 표본 구간 양 끝의 오프셋이 같으면 짧은 간격으로 연이어 발생한 변화를 감지하지 못할 수 있습니다. 번들에 포함된 IANA 과거 데이터와 2100년 이후의 반복 규칙을 사용하려면 standalone을 사용하세요. 규칙이 변경되면 패키지를 업데이트하세요.
+
+중국력(Chinese)과 단기력(Dangi)은 1900–2102년에는 압축된 ICU4X 데이터를 사용하고 그 밖의 기간에는 산술적으로 근삿값을 구합니다. 기본 진입점은 이슬람력(AH) 1300–1600년에는 호스트의 Umm al-Qura 데이터를 사용하고 그 밖의 기간에는 민간 이슬람력의 산술 계산법을 사용합니다.
+
+`Temporal.Now`는 시스템 시간대를 사용합니다. DateTimeFormat이 없으면 `Date`에서 현재 오프셋을 가져옵니다. 조회에 실패하거나 식별자를 사용할 수 없으면 UTC로 폴백합니다. 설정한 시계에서 예외가 발생하면 Now는 런타임의 실제 시각을 사용합니다. 잘못된 시간대 인수를 명시적으로 전달하면 여전히 예외가 발생합니다.
+
+Duration의 합계를 달력 단위로 계산할 때는 보간 구간의 양 끝점을 모두 검증합니다. 표현 가능한 날짜의 경계 부근에서는 결과가 정확히 떨어지거나 시간대를 반영한 합계가 0이어도 `RangeError`가 발생할 수 있습니다.
+
+## 로케일별 포맷팅
+
+```ts
+import '@formatjs/temporal/polyfill.js'
+
+Temporal.PlainDate.from('2026-11-17').toLocaleString('en', {
+  dateStyle: 'long',
+})
+// 'November 17, 2026'
+```
+
+날짜와 시간 값에는 [DateTimeFormat](/docs/polyfills/intl-datetimeformat)을 사용합니다. Duration에는 [DurationFormat](/docs/polyfills/intl-durationformat)을 사용합니다. 포매터를 사용할 수 없으면 `toLocaleString()`은 ISO 형식의 문자열을 반환합니다.
+
+Temporal을 전역으로 설치한 후 포매터를 생성하세요. 독립 네임스페이스를 FormatJS 포매터와 함께 사용하려면 사용 중인 FormatJS 클래스에서 `DateTimeFormat.__addTemporalNamespace(Temporal)` 또는 `DurationFormat.__addTemporalNamespace(Temporal)`을 호출해 네임스페이스를 등록하세요.
+
+## Hermes와 Rust
+
+Hermes에서 TypeScript를 사용하거나, Rust 기반 Temporal을 사용하려면 [네이티브 Hermes SDK](/docs/guides/hermes-intl#temporal)로 앱을 다시 빌드하세요. 네이티브 Rust 애플리케이션의 경우 [Rust용 Temporal](/docs/rust/temporal)을 참고하세요.
+
+## 사양 적합성 및 검증
+
+Test262로 Node.js와 Hermes에서 JavaScript 동작을 검증합니다. 독립적인 ICU 테스트 픽스처로 달력 연산, 오프셋, 전환, 반올림, 포맷팅을 검증합니다. 달력 픽스처는 각 기준 기관이 정한 특정 범위를 검증합니다. [구현 가이드](https://github.com/formatjs/formatjs/blob/main/knowledge-base/015-temporal.md)에서 테스트 프로필, 문서화된 데이터 버전별 제외 항목, 프로바이더의 제한 사항으로 연결되는 링크를 확인할 수 있습니다.
