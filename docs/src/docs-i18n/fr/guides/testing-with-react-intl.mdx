@@ -16,7 +16,7 @@ $ mocha --recursive test/
 
 #### Navigateur
 
-Vous pouvez soit charger le polyfill dans le navigateur depuis `node_modules`, soit utiliser le service [polyfill-fastly.io](https://polyfill-fastly.io/v2/docs/) du Financial Times :
+Vous pouvez soit charger le polyfill dans le navigateur depuis `node_modules`, soit utiliser le service [polyfill-fastly.io](https://polyfill-fastly.io/) du Financial Times :
 
 ```html
 <script src="https://polyfill-fastly.io/v2/polyfill.min.js?features=Intl,Intl.~locale.en-US"></script>
@@ -24,7 +24,7 @@ Vous pouvez soit charger le polyfill dans le navigateur depuis `node_modules`, s
 
 ## Rendu superficiel (Shallow Rendering)
 
-Le paquet `react-addons-test-utils` de React contient une fonctionnalité de [rendu superficiel](http://facebook.github.io/react/docs/test-utils.html#shallow-rendering) que vous pouvez utiliser pour tester les composants React de votre application. Si un composant que vous testez avec `ReactShallowRenderer` utilise React Intl — en particulier `useIntl()` ou des composants `<Formatted*>` — vous devrez effectuer une configuration supplémentaire, car les composants React Intl s'attendent à être imbriqués dans un `<IntlProvider>`.
+Le paquet `react-addons-test-utils` de React contient une fonctionnalité de [rendu superficiel](https://legacy.reactjs.org/docs/shallow-renderer.html) que vous pouvez utiliser pour tester les composants React de votre application. Si un composant que vous testez avec `ReactShallowRenderer` utilise React Intl — en particulier `useIntl()` ou des composants `<Formatted*>` — vous devrez effectuer une configuration supplémentaire, car les composants React Intl s'attendent à être imbriqués dans un `<IntlProvider>`.
 
 ### Tester des exemples de composants utilisant React Intl
 
@@ -174,11 +174,11 @@ test('app main should be rendered', () => {
 })
 ```
 
-Vous trouverez un exemple exécutable [ici](https://github.com/formatjs/formatjs/tree/master/packages/react-intl/examples/jest-snapshot-testing) et davantage d'informations sur Jest [ici](http://facebook.github.io/jest/).
+Vous trouverez davantage d'informations sur Jest [ici](https://jestjs.io/).
 
 ### Tests DOM
 
-Si vous souhaitez utiliser Jest avec des tests DOM, reportez-vous à la section `@testing-library/react` ci-dessus ou consultez la [documentation](http://facebook.github.io/jest/docs/tutorial-react.html#dom-testing) officielle de Jest.
+Si vous souhaitez utiliser Jest avec des tests DOM, reportez-vous à la section `@testing-library/react` ci-dessus ou consultez la [documentation](https://jestjs.io/docs/29.7/tutorial-react#dom-testing) officielle de Jest.
 
 ## Vitest
 

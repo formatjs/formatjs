@@ -9,7 +9,7 @@ Formate des chaînes ICU Message contenant des espaces réservés de nombres, de
 
 Ce paquet vise à vous offrir un moyen de gérer et de formater les messages textuels de votre application JavaScript en chaînes localisées pour vos utilisateurs. Vous pouvez utiliser ce paquet dans le navigateur ainsi que côté serveur via Node.js.
 
-Cette implémentation est basée sur la [proposition Strawman](http://wiki.ecmascript.org/doku.php?id=globalization:messageformatting), bien qu'elle s'en écarte sur quelques points.
+Cette implémentation est basée sur la [proposition Strawman](https://web.archive.org/web/20170121112743/http://wiki.ecmascript.org/doku.php?id=globalization:messageformatting), bien qu'elle s'en écarte sur quelques points.
 
 <Admonition type="info" title="Modifications futures">
   Cette API `IntlMessageFormat` peut évoluer pour rester synchronisée avec
@@ -78,7 +78,7 @@ La syntaxe des messages utilisée par ce paquet n'est pas propriétaire ; il s'a
 
 ### Dépendance à `Intl` moderne
 
-Ce paquet suppose que l'objet global [`Intl`](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Intl) existe dans le runtime. `Intl` est présent dans tous les navigateurs modernes (IE11+) et dans Node (avec ICU complet). Les méthodes `Intl` sur lesquelles nous nous appuyons sont :
+Ce paquet suppose que l'objet global [`Intl`](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Intl) existe dans le runtime. `Intl` est présent dans tous les navigateurs modernes et dans Node (avec ICU complet). Les méthodes `Intl` sur lesquelles nous nous appuyons sont :
 
 1. `Intl.NumberFormat` pour le formatage des nombres (peut être polyfillé avec [@formatjs/intl-numberformat](/docs/polyfills/intl-numberformat))
 2. `Intl.DateTimeFormat` pour le formatage des dates et heures (peut être polyfillé avec [@formatjs/intl-datetimeformat](/docs/polyfills/intl-datetimeformat))
