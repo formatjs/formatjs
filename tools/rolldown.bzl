@@ -5,7 +5,7 @@ load("@aspect_rules_js//js:defs.bzl", "js_run_binary")
 def _shell_quote(value):
     return "'" + value.replace("'", "'\\''") + "'"
 
-def rolldown_bundle(name, entry_point, srcs = [], output = None, deps = [], external = [], external_paths = {}, format = "esm", target = "es2020", global_name = None, config = None, platform = None, define = None, code_splitting = False, dts = False, visibility = None, **kwargs):
+def rolldown_bundle(name, entry_point, srcs = [], output = None, deps = [], external = [], external_paths = {}, format = "esm", target = "es2020", global_name = None, globals = None, jsx = None, config = None, platform = None, define = None, code_splitting = False, dts = False, visibility = None, **kwargs):
     """Bundle JS/TS with rolldown.
 
     Drop-in replacement for the esbuild() macro. Bundles an entry point into
@@ -22,6 +22,10 @@ def rolldown_bundle(name, entry_point, srcs = [], output = None, deps = [], exte
         format: output format (esm, cjs, iife)
         target: JS target (es2020, esnext, etc.)
         global_name: global variable name for iife format
+        globals: for iife format, external package names mapped to the global
+            variables they are read from, e.g. {"react": "React"}
+        jsx: set to "classic" to compile JSX to React.createElement instead of
+            importing react/jsx-runtime
         config: unused, kept for esbuild() API compatibility
         dts: if True, generate bundled .d.ts alongside .js using rolldown-plugin-dts
         visibility: target visibility
@@ -51,12 +55,18 @@ def rolldown_bundle(name, entry_point, srcs = [], output = None, deps = [], exte
     if global_name:
         args += ["--globalName", global_name]
 
+    if globals:
+        args += ["--globals", _shell_quote(json.encode(globals))]
+
+    if jsx:
+        args += ["--jsx", jsx]
+
     if platform:
         args += ["--platform", platform]
 
     if define:
         for k, v in define.items():
-            args += ["--define", "%s=%s" % (k, v)]
+            args += ["--define", _shell_quote("%s=%s" % (k, v))]
 
     if dts:
         args += ["--dts"]
@@ -88,13 +98,17 @@ def rolldown_bundle(name, entry_point, srcs = [], output = None, deps = [], exte
             dir_args += ["--externalPaths", _shell_quote(json.encode(external_paths))]
         if global_name:
             dir_args += ["--globalName", global_name]
+        if globals:
+            dir_args += ["--globals", _shell_quote(json.encode(globals))]
+        if jsx:
+            dir_args += ["--jsx", jsx]
         if platform:
             dir_args += ["--platform", platform]
         if code_splitting and not dts and output:
             dir_args += ["--entryFileNames", entry_file_name]
         if define:
             for k, v in define.items():
-                dir_args += ["--define", "%s=%s" % (k, v)]
+                dir_args += ["--define", _shell_quote("%s=%s" % (k, v))]
 
         js_run_binary(
             name = name,

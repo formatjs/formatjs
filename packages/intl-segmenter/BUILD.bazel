@@ -168,10 +168,13 @@ rolldown_bundle(
     name = "polyfill.iife",
     srcs = [":srcs"],
     entry_point = "polyfill.ts",
+    format = "iife",
     target = "es2020",
+    visibility = ["//tools:__pkg__"],
     deps = [
         "//:node_modules/@formatjs/intl-localematcher",
         "//:node_modules/@formatjs_generated/cldr.supported-locales",
+        "//:node_modules/@formatjs_generated/unicode",
         "//packages/ecma402-abstract",
     ],
 )

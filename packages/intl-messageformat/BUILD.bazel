@@ -96,8 +96,10 @@ rolldown_bundle(
     name = "%s.iife" % PACKAGE_NAME,
     srcs = [":srcs"],
     entry_point = "index.ts",
+    format = "iife",
     global_name = "IntlMessageFormat",
     target = "es2020",
+    visibility = ["//tools:__pkg__"],
     deps = [
         "//:node_modules/@formatjs/fast-memoize",
         "//:node_modules/@formatjs/icu-messageformat-parser",

@@ -5,6 +5,7 @@
  * Usage: rolldown-bundle --input <entry.ts> --output <out.js> --format esm
  *        [--external pkg1 --external pkg2] [--target es2020]
  *        [--globalName Name] [--platform browser|node] [--entryFileNames name]
+ *        [--globals '{"pkg":"Global"}'] [--jsx classic]
  */
 import {rolldown} from 'rolldown'
 import {dts} from 'rolldown-plugin-dts'
@@ -22,6 +23,8 @@ interface Args extends minimist.ParsedArgs {
   externalPaths?: string
   target?: string
   globalName?: string
+  globals?: string
+  jsx?: string
   platform?: string
   entryFileNames?: string
   define?: string | string[]
@@ -51,6 +54,8 @@ async function main(args: Args) {
   const externalPaths: Record<string, string> = JSON.parse(
     args.externalPaths || '{}'
   )
+  // iife only: global variable to read each external from, e.g. react -> React
+  const globals: Record<string, string> = JSON.parse(args.globals || '{}')
   const target: string = args.target || 'es2020'
   const defines: string[] = [].concat(args.define || [])
 
@@ -133,6 +138,9 @@ async function main(args: Args) {
             : 'neutral',
       transform: {
         define: Object.keys(defineMap).length > 0 ? defineMap : undefined,
+        // The automatic runtime imports react/jsx-runtime, which has no global
+        // to read from in a script tag. Classic compiles to React.createElement.
+        jsx: args.jsx === 'classic' ? 'react' : undefined,
       },
       resolve: {
         tsconfigFilename: tsconfigPath,
@@ -154,6 +162,7 @@ async function main(args: Args) {
         sourcemap: true,
         sourcemapPathTransform,
         name: globalName,
+        globals,
         target,
         banner,
         entryFileNames: args.entryFileNames,
@@ -169,6 +178,7 @@ async function main(args: Args) {
           sourcemap: true,
           sourcemapPathTransform,
           name: globalName,
+          globals,
           target,
           banner,
         })
@@ -179,6 +189,7 @@ async function main(args: Args) {
           paths: externalPaths,
           sourcemap: true,
           name: globalName,
+          globals,
           target,
           banner,
         })
