@@ -9,7 +9,7 @@
 
 本包旨在为你提供一种管理和格式化 JavaScript 应用字符串消息的方法，从而为应用用户呈现本地化字符串。你可以在浏览器端以及基于 Node.js 的服务端使用本包。
 
-本实现基于 [Strawman 提案](http://wiki.ecmascript.org/doku.php?id=globalization:messageformatting)，但在少数细节上有所差异。
+本实现基于 [Strawman 提案](https://web.archive.org/web/20170121112743/http://wiki.ecmascript.org/doku.php?id=globalization:messageformatting)，但在少数细节上有所差异。
 
 <Admonition type="info" title="未来变更">
   此 `IntlMessageFormat` API 可能会为了与 ECMA-402
@@ -78,7 +78,7 @@ new IntlMessageFormat(
 
 ### 现代 `Intl` 依赖
 
-本包假定运行时环境中存在 [`Intl`](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Intl) 全局对象。所有现代浏览器（IE11+）以及 Node（含完整 ICU）均提供 `Intl`。我们依赖的 `Intl` 方法包括：
+本包假定运行时环境中存在 [`Intl`](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Intl) 全局对象。所有现代浏览器以及 Node（含完整 ICU）均提供 `Intl`。我们依赖的 `Intl` 方法包括：
 
 1. `Intl.NumberFormat` 用于数字格式化（可使用 [@formatjs/intl-numberformat](/docs/polyfills/intl-numberformat) 提供 Polyfill）
 2. `Intl.DateTimeFormat` 用于日期时间格式化（可使用 [@formatjs/intl-datetimeformat](/docs/polyfills/intl-datetimeformat) 提供 Polyfill）

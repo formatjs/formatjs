@@ -4,12 +4,12 @@
 
 ## 运行时要求
 
-**我们支持 IE11 以及 Edge、Chrome、Firefox 和 Safari 的最近 2 个版本。**
+**我们支持 Edge、Chrome、Firefox 和 Safari 的最近 2 个版本。**
 
 React Intl 依赖以下 `Intl` API：
 
-- [Intl.NumberFormat](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/NumberFormat)：支持 IE11+
-- [Intl.DateTimeFormat](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/DateTimeFormat)：支持 IE11+
+- [Intl.NumberFormat](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/NumberFormat)
+- [Intl.DateTimeFormat](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/DateTimeFormat)
 - [Intl.PluralRules](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/PluralRules)：可使用[此包](/docs/polyfills/intl-pluralrules)提供 Polyfill。
 - [Intl.RelativeTimeFormat](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/RelativeTimeFormat)：可使用[此包](/docs/polyfills/intl-relativetimeformat)提供 Polyfill。
 - （可选）[Intl.DisplayNames](https://tc39.es/proposal-intl-displaynames/)：如果你使用 [`formatDisplayName`](/docs/react-intl/api#formatdisplayname) 或 [`FormattedDisplayName`](/docs/react-intl/components#formatteddisplayname) 则为必需。可使用[此包](/docs/polyfills/intl-displaynames)提供 Polyfill。
@@ -19,9 +19,9 @@ React Intl 依赖以下 `Intl` API：
 1. 如果你需要支持不含 `Intl` 的浏览器，请在构建中引入此 [Polyfill](/docs/polyfills/intl-getcanonicallocales)。
 2. 使用 [`@formatjs/intl-numberformat`](/docs/polyfills/intl-numberformat) 为 `Intl.NumberFormat` 提供 Polyfill。
 3. 使用 [`@formatjs/intl-datetimeformat`](/docs/polyfills/intl-datetimeformat) 为 `Intl.DateTimeFormat` 提供 Polyfill
-4. 如果你需要支持不含 [`Intl.PluralRules`](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/PluralRules) 的浏览器（例如 IE11 和 Safari 12 及以下），请在构建中引入此 [Polyfill](/docs/polyfills/intl-pluralrules)。
+4. 如果你需要支持不含 [`Intl.PluralRules`](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/PluralRules) 的浏览器（例如 Safari 12 及以下），请在构建中引入此 [Polyfill](/docs/polyfills/intl-pluralrules)。
 
-5. 如果你需要支持不含 [Intl.RelativeTimeFormat](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/RelativeTimeFormat) 的浏览器（例如 IE11、Edge、Safari 12 及以下），请在构建中引入此 [Polyfill](/docs/polyfills/intl-relativetimeformat)，并为每个支持的区域设置加载对应的 CLDR 数据。
+5. 如果你需要支持不含 [Intl.RelativeTimeFormat](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/RelativeTimeFormat) 的浏览器（例如 Safari 12 及以下），请在构建中引入此 [Polyfill](/docs/polyfills/intl-relativetimeformat)，并为每个支持的区域设置加载对应的 CLDR 数据。
 
 6. 如果你需要 `Intl.DisplayNames`，请在构建中引入此 [Polyfill](/docs/polyfills/intl-displaynames)，并为每个支持的区域设置加载对应的 CLDR 数据。
 
@@ -77,12 +77,12 @@ pnpm add react-intl
 </TabItem>
 </Tabs>
 
-`react-intl` npm 包分发以下模块（链接来自 [unpkg](https://unpkg.com/)）：
+`react-intl` npm 包以 ES 模块形式分发，包含以下入口点（链接来自 [unpkg](https://unpkg.com/)）：
 
-- [**CommonJS**](https://unpkg.com/react-intl@latest/index.js)：
-  未打包依赖，`package.json` 中的 `"main"`，开发环境包含警告。
-- [**ES6**](https://unpkg.com/react-intl@latest/lib/index.js)：
-  未打包依赖，`package.json` 中的 `"module"`，开发环境包含警告。
+- [**`react-intl`**](https://unpkg.com/react-intl@latest/index.js)：
+  未打包依赖，`package.json` 的 `"exports"` 中的 `"."`，开发环境包含警告。
+- [**`react-intl/server`**](https://unpkg.com/react-intl@latest/server.js)：
+  用于 [Server Components](/docs/guides/nextjs-app-router) 的非 React 部分，`package.json` 的 `"exports"` 中的 `"./server"`。
 
 ### 模块打包工具
 

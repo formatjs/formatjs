@@ -114,8 +114,8 @@ React Intl v3 不再附带 CLDR 数据，而是改为依赖原生 Intl API。具
 
 如果你之前使用 `addLocaleData` 来支持旧版浏览器，我们建议你这样做：
 
-1. 如果你需要支持不具备 [Intl.PluralRules](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/PluralRules) 的浏览器（例如 IE11 和 Safari 12 及以下版本），请在构建中引入这个 [Polyfill](https://www.npmjs.com/package/@formatjs/intl-pluralrules)。
-2. 如果你需要支持不具备 [Intl.RelativeTimeFormat](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/RelativeTimeFormat) 的浏览器（例如 IE11、Edge、Safari 13 及以下版本），请在构建中引入这个 [Polyfill](https://www.npmjs.com/package/@formatjs/intl-relativetimeformat)，同时引入你所支持的每个区域设置各自的 CLDR 数据。
+1. 如果你需要支持不具备 [Intl.PluralRules](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/PluralRules) 的浏览器（例如 Safari 12 及以下版本），请在构建中引入这个 [Polyfill](https://www.npmjs.com/package/@formatjs/intl-pluralrules)。
+2. 如果你需要支持不具备 [Intl.RelativeTimeFormat](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/RelativeTimeFormat) 的浏览器（例如 Safari 13 及以下版本），请在构建中引入这个 [Polyfill](https://www.npmjs.com/package/@formatjs/intl-relativetimeformat)，同时引入你所支持的每个区域设置各自的 CLDR 数据。
 
 ```tsx
 require('@formatjs/intl-pluralrules/polyfill')

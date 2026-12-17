@@ -16,7 +16,7 @@ $ mocha --recursive test/
 
 #### 浏览器
 
-你可以从 `node_modules` 在浏览器中加载 Polyfill，或者使用 Financial Times 提供的 [polyfill-fastly.io](https://polyfill-fastly.io/v2/docs/) 服务：
+你可以从 `node_modules` 在浏览器中加载 Polyfill，或者使用 Financial Times 提供的 [polyfill-fastly.io](https://polyfill-fastly.io/) 服务：
 
 ```html
 <script src="https://polyfill-fastly.io/v2/polyfill.min.js?features=Intl,Intl.~locale.en-US"></script>
@@ -24,7 +24,7 @@ $ mocha --recursive test/
 
 ## 浅渲染
 
-React 的 `react-addons-test-utils` 包提供了[浅渲染](http://facebook.github.io/react/docs/test-utils.html#shallow-rendering)功能，你可能会用它来测试应用的 React 组件。如果你尝试使用 `ReactShallowRenderer` 测试的组件使用了 React Intl——特别是 `useIntl()` 或 `<Formatted*>` 组件——你需要进行额外配置，因为 React Intl 组件期望嵌套在 `<IntlProvider>` 内部。
+React 的 `react-addons-test-utils` 包提供了[浅渲染](https://legacy.reactjs.org/docs/shallow-renderer.html)功能，你可能会用它来测试应用的 React 组件。如果你尝试使用 `ReactShallowRenderer` 测试的组件使用了 React Intl——特别是 `useIntl()` 或 `<Formatted*>` 组件——你需要进行额外配置，因为 React Intl 组件期望嵌套在 `<IntlProvider>` 内部。
 
 ### 测试使用 React Intl 的示例组件
 
@@ -174,11 +174,11 @@ test('app main should be rendered', () => {
 })
 ```
 
-你可以在[这里](https://github.com/formatjs/formatjs/tree/master/packages/react-intl/examples/jest-snapshot-testing)找到可运行的示例，并在[这里](http://facebook.github.io/jest/)了解更多关于 Jest 的信息。
+你可以在[这里](https://jestjs.io/)了解更多关于 Jest 的信息。
 
 ### DOM 测试
 
-如果你想将 Jest 用于 DOM 测试，请参阅上文的 `@testing-library/react` 章节，或查看 Jest 官方[文档](http://facebook.github.io/jest/docs/tutorial-react.html#dom-testing)。
+如果你想将 Jest 用于 DOM 测试，请参阅上文的 `@testing-library/react` 章节，或查看 Jest 官方[文档](https://jestjs.io/docs/29.7/tutorial-react#dom-testing)。
 
 ## Vitest
 

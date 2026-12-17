@@ -1,16 +1,16 @@
 ## 浏览器
 
 <Admonition type="info" title="浏览器支持">
-  我们支持 **IE11** 以及 **Edge、Chrome、Firefox 和 Safari 的最近 2
+  我们支持 **Edge、Chrome、Firefox 和 Safari 的最近 2
   个版本**。如果你需要支持更旧的浏览器，可以看看
-  [polyfill-library](https://github.com/Financial-Times/polyfill-library)，它
-  同样使用了 `formatjs`，并且预先打包了我们用到的其他 Polyfill。
+  [polyfill-library](https://github.com/mrhenry/polyfill-library)，它 同样使用了
+  `formatjs`，并且预先打包了我们用到的其他 Polyfill。
 </Admonition>
 
 React Intl 依赖以下 `Intl` API：
 
-- [Intl.NumberFormat](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/NumberFormat)：IE11+ 可用
-- [Intl.DateTimeFormat](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/DateTimeFormat)：IE11+ 可用
+- [Intl.NumberFormat](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/NumberFormat)
+- [Intl.DateTimeFormat](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/DateTimeFormat)
 - [Intl.PluralRules](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/PluralRules)：可以使用[这个包](/docs/polyfills/intl-pluralrules)进行 Polyfill。
 - （可选）[Intl.RelativeTimeFormat](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/RelativeTimeFormat)：如果你使用 [`formatRelativeTime`](/docs/react-intl/api#formatrelativetime)
   或 [`FormattedRelativeTime`](/docs/react-intl/components#formattedrelativetime)，则需要此 API。可以使用[这个包](/docs/polyfills/intl-relativetimeformat)进行 Polyfill。
@@ -21,8 +21,6 @@ React Intl 依赖以下 `Intl` API：
   `formatDurationToParts`、[`FormattedDuration`](/docs/react-intl/components#formattedduration) 和
   `FormattedDurationParts` 需要此 API。可以使用
   [`@formatjs/intl-durationformat`](/docs/polyfills/intl-durationformat) 进行 Polyfill。
-
-我们正式支持 IE11 以及 Edge、Chrome 和 Firefox 的最近 2 个版本。
 
 ## Node.js
 

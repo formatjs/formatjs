@@ -297,7 +297,7 @@ type FormatFn = <T = Record<string, MessageDescriptor>>(
 
 这对于将我们提取的格式转换为特定 TMS 所需的格式尤其有用。
 
-示例请参阅我们的[内置格式化器](https://github.com/formatjs/formatjs/tree/main/packages/cli-lib/src/formatters)。
+示例请参阅我们的[内置格式化器](https://github.com/formatjs/formatjs/tree/main/packages/cli-lib/formatters)。
 
 ### `--in-file [path]`
 
@@ -652,7 +652,7 @@ type CompileFn = <T = Record<string, MessageDescriptor>>(
 
 这在历史上用于将特定 TMS 的格式转换回 react-intl 格式。请优先使用内置格式化器名称，或在运行 `formatjs compile` 之前预处理翻译文件。
 
-示例请参阅我们的[内置格式化器](https://github.com/formatjs/formatjs/tree/main/packages/cli-lib/src/formatters)。
+示例请参阅我们的[内置格式化器](https://github.com/formatjs/formatjs/tree/main/packages/cli-lib/formatters)。
 
 ### `--out-file <output>`
 
@@ -858,7 +858,7 @@ export const compile: CompileFn<VendorJson> = () => {}
 export const compareMessages: Comparator = () => {}
 ```
 
-示例请参阅我们的[内置格式化器代码](https://github.com/formatjs/formatjs/tree/main/packages/cli-lib/src/formatters)。
+示例请参阅我们的[内置格式化器代码](https://github.com/formatjs/formatjs/tree/main/packages/cli-lib/formatters)。
 
 ## Node API
 
