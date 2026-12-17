@@ -13,6 +13,7 @@ common --@llvm//config:experimental_stub_libgcc_s=True
 
 # Track source directory inputs used by rules_js/npm packages.
 startup --host_jvm_args=-DBAZEL_TRACK_SOURCE_DIRECTORIES=1
+startup --experimental_remote_repo_contents_cache
 
 build --java_language_version=17
 build --java_runtime_version=remotejdk_17
@@ -89,6 +90,8 @@ build:ci --remote_upload_local_results
 build:bb-workflow --build_metadata=ROLE=BB_WORKFLOW
 build:bb-workflow --build_metadata=VISIBILITY=PUBLIC
 build:bb-workflow --config=rbe
+common:bb-workflow --repository_cache=
+common:bb-workflow --experimental_remote_downloader=grpcs://formatjs.buildbuddy.io
 build:bb-cross-build --config=bb-workflow
 build:bb-cross-build --compilation_mode=opt
 build:bb-cross-build --remote_download_outputs=all
