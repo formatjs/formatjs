@@ -115,24 +115,66 @@ pub fn extract_messages_from_source_with_diagnostics(
     flatten: bool,
     throws: bool,
 ) -> Result<MessageExtraction> {
-    // Parse the file
+    let extraction = extract_messages_from_embedded_script(
+        source_text,
+        0,
+        0,
+        file_path,
+        source_type,
+        extract_source_location,
+        component_names,
+        function_names,
+        pragma_meta,
+        preserve_whitespace,
+        throws,
+        false,
+    )?
+    .expect("embedded script extraction without ignore_parse_errors always returns Some");
+    let messages =
+        flatten_message_descriptors(extraction.messages, source_text, file_path, flatten)?;
+    Ok(MessageExtraction {
+        messages,
+        errors: extraction.errors,
+    })
+}
+
+/// Extract messages from an embedded JS/TS snippet (e.g., inside `.vue`, `.svelte`, `.gts`/`.gjs`).
+/// Adjusts `start` and `end` byte offsets by `source_offset` and `wrapper_offset` so they refer to
+/// the original file. When `ignore_parse_errors` is true, OXC parse failures return `Ok(None)`.
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn extract_messages_from_embedded_script(
+    script_source: &str,
+    source_offset: usize,
+    wrapper_offset: usize,
+    file_path: &Path,
+    source_type: SourceType,
+    extract_source_location: bool,
+    component_names: &[String],
+    function_names: &[String],
+    pragma_meta: HashMap<String, String>,
+    preserve_whitespace: bool,
+    throws: bool,
+    ignore_parse_errors: bool,
+) -> Result<Option<MessageExtraction>> {
     let allocator = Allocator::default();
     let ParserReturn {
         program,
         diagnostics,
         ..
-    } = Parser::new(&allocator, source_text, source_type).parse();
+    } = Parser::new(&allocator, script_source, source_type).parse();
 
     if !diagnostics.is_empty() {
+        if ignore_parse_errors {
+            return Ok(None);
+        }
         let error_messages: Vec<String> = diagnostics.iter().map(|e| format!("{:?}", e)).collect();
         anyhow::bail!("Parse errors:\n{}", error_messages.join("\n"));
     }
 
-    // Visit the AST to extract messages
-    let source_rope = Rope::from_str(source_text);
+    let source_rope = Rope::from_str(script_source);
     let mut visitor = MessageExtractor::new(
         file_path,
-        source_text,
+        script_source,
         source_rope,
         extract_source_location,
         component_names,
@@ -145,11 +187,24 @@ pub fn extract_messages_from_source_with_diagnostics(
     if throws && !visitor.errors.is_empty() {
         anyhow::bail!(visitor.errors.join("\n"));
     }
-    let messages = flatten_message_descriptors(visitor.messages, source_text, file_path, flatten)?;
-    Ok(MessageExtraction {
-        messages,
+
+    if extract_source_location && (source_offset != 0 || wrapper_offset != 0) {
+        let base = source_offset as u32;
+        let wrap = wrapper_offset as u32;
+        for msg in &mut visitor.messages {
+            if let Some(start) = msg.start {
+                msg.start = Some(base.saturating_add(start.saturating_sub(wrap)));
+            }
+            if let Some(end) = msg.end {
+                msg.end = Some(base.saturating_add(end.saturating_sub(wrap)));
+            }
+        }
+    }
+
+    Ok(Some(MessageExtraction {
+        messages: visitor.messages,
         errors: visitor.errors,
-    })
+    }))
 }
 
 pub(crate) fn flatten_message_descriptors(

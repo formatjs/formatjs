@@ -12,12 +12,24 @@ use crate::extractor::{
     extract_messages_from_source_with_diagnostics,
 };
 use crate::formatters::Formatter;
+use crate::gts_extractor::{
+    extract_messages_from_gts_source, extract_messages_from_gts_source_with_diagnostics,
+};
+use crate::hbs_extractor::{
+    extract_messages_from_hbs_source, extract_messages_from_hbs_source_with_diagnostics,
+};
 use crate::id_generator::IdGenerator;
 use crate::python_extractor::{
     extract_messages_from_python_source, extract_messages_from_python_source_with_diagnostics,
 };
 use crate::rust_extractor::{
     extract_messages_from_rust_source, extract_messages_from_rust_source_with_diagnostics,
+};
+use crate::svelte_extractor::{
+    extract_messages_from_svelte_source, extract_messages_from_svelte_source_with_diagnostics,
+};
+use crate::vue_extractor::{
+    extract_messages_from_vue_source, extract_messages_from_vue_source_with_diagnostics,
 };
 
 #[derive(Debug, Clone, Deserialize)]
@@ -83,6 +95,64 @@ pub fn extract_sources(
                     &input.source,
                     path,
                     extract_source_location,
+                    preserve_whitespace,
+                    flatten,
+                    throws,
+                )
+                .map(|extraction| (extraction.messages, extraction.errors)),
+                Some("vue") => extract_messages_from_vue_source_with_diagnostics(
+                    &input.source,
+                    path,
+                    extract_source_location,
+                    &component_names,
+                    &function_names,
+                    meta.clone(),
+                    preserve_whitespace,
+                    flatten,
+                    throws,
+                )
+                .map(|extraction| (extraction.messages, extraction.errors)),
+                Some("svelte") => extract_messages_from_svelte_source_with_diagnostics(
+                    &input.source,
+                    path,
+                    extract_source_location,
+                    &component_names,
+                    &function_names,
+                    meta.clone(),
+                    preserve_whitespace,
+                    flatten,
+                    throws,
+                )
+                .map(|extraction| (extraction.messages, extraction.errors)),
+                Some("hbs") => extract_messages_from_hbs_source_with_diagnostics(
+                    &input.source,
+                    path,
+                    extract_source_location,
+                    preserve_whitespace,
+                    flatten,
+                )
+                .map(|extraction| (extraction.messages, extraction.errors)),
+                Some("gts") => extract_messages_from_gts_source_with_diagnostics(
+                    &input.source,
+                    path,
+                    true,
+                    extract_source_location,
+                    &component_names,
+                    &function_names,
+                    meta.clone(),
+                    preserve_whitespace,
+                    flatten,
+                    throws,
+                )
+                .map(|extraction| (extraction.messages, extraction.errors)),
+                Some("gjs") => extract_messages_from_gts_source_with_diagnostics(
+                    &input.source,
+                    path,
+                    false,
+                    extract_source_location,
+                    &component_names,
+                    &function_names,
+                    meta.clone(),
                     preserve_whitespace,
                     flatten,
                     throws,
@@ -504,7 +574,20 @@ fn is_supported_file(path: &Path) -> bool {
     if let Some(ext) = path.extension() {
         matches!(
             ext.to_string_lossy().as_ref(),
-            "ts" | "tsx" | "mts" | "cts" | "js" | "jsx" | "mjs" | "cjs" | "rs" | "py"
+            "ts" | "tsx"
+                | "mts"
+                | "cts"
+                | "js"
+                | "jsx"
+                | "mjs"
+                | "cjs"
+                | "rs"
+                | "py"
+                | "vue"
+                | "svelte"
+                | "hbs"
+                | "gts"
+                | "gjs"
         )
     } else {
         false
@@ -552,26 +635,91 @@ fn extract_from_file(
         HashMap::new()
     };
 
-    if path.extension().and_then(|extension| extension.to_str()) == Some("rs") {
-        return extract_messages_from_rust_source(
-            &source_text,
-            path,
-            extract_source_location,
-            preserve_whitespace,
-            flatten,
-            throws,
-        );
-    }
-
-    if path.extension().and_then(|extension| extension.to_str()) == Some("py") {
-        return extract_messages_from_python_source(
-            &source_text,
-            path,
-            extract_source_location,
-            preserve_whitespace,
-            flatten,
-            throws,
-        );
+    match path.extension().and_then(|extension| extension.to_str()) {
+        Some("rs") => {
+            return extract_messages_from_rust_source(
+                &source_text,
+                path,
+                extract_source_location,
+                preserve_whitespace,
+                flatten,
+                throws,
+            );
+        }
+        Some("py") => {
+            return extract_messages_from_python_source(
+                &source_text,
+                path,
+                extract_source_location,
+                preserve_whitespace,
+                flatten,
+                throws,
+            );
+        }
+        Some("vue") => {
+            return extract_messages_from_vue_source(
+                &source_text,
+                path,
+                extract_source_location,
+                component_names,
+                function_names,
+                pragma_meta,
+                preserve_whitespace,
+                flatten,
+                throws,
+            );
+        }
+        Some("svelte") => {
+            return extract_messages_from_svelte_source(
+                &source_text,
+                path,
+                extract_source_location,
+                component_names,
+                function_names,
+                pragma_meta,
+                preserve_whitespace,
+                flatten,
+                throws,
+            );
+        }
+        Some("hbs") => {
+            return extract_messages_from_hbs_source(
+                &source_text,
+                path,
+                extract_source_location,
+                preserve_whitespace,
+                flatten,
+            );
+        }
+        Some("gts") => {
+            return extract_messages_from_gts_source(
+                &source_text,
+                path,
+                true,
+                extract_source_location,
+                component_names,
+                function_names,
+                pragma_meta,
+                preserve_whitespace,
+                flatten,
+                throws,
+            );
+        }
+        Some("gjs") => {
+            return extract_messages_from_gts_source(
+                &source_text,
+                path,
+                false,
+                extract_source_location,
+                component_names,
+                function_names,
+                pragma_meta,
+                preserve_whitespace,
+                flatten,
+                throws,
+            );
+        }
+        _ => {}
     }
 
     let source_type = determine_source_type(path)?;

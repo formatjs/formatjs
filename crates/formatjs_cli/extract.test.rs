@@ -52,12 +52,17 @@ fn test_read_file_list() {
 fn test_is_supported_file() {
     let directory = tempfile::tempdir().unwrap();
     for extension in [
-        "ts", "tsx", "mts", "cts", "js", "jsx", "mjs", "cjs", "rs", "py",
+        "ts", "tsx", "mts", "cts", "js", "jsx", "mjs", "cjs", "rs", "py", "vue", "svelte", "hbs",
+        "gts", "gjs",
     ] {
         let path = directory.path().join(format!("message.{extension}"));
         let source = match extension {
             "rs" => r#"fn main() { let _ = message_descriptor!(id: "supported", default_message: "Supported"); }"#.to_owned(),
             "py" => "message = define_message(id='supported', default_message='Supported')".into(),
+            "vue" => "<template>{{ $formatMessage({ id: 'supported', defaultMessage: 'Supported' }) }}</template>".into(),
+            "svelte" => "<p>{$formatMessage({ id: 'supported', defaultMessage: 'Supported' })}</p>".into(),
+            "hbs" => "{{format-message 'Supported'}}".into(),
+            "gts" | "gjs" => "const C = <template>{{formatMessage 'Supported'}}</template>;".into(),
             _ => "defineMessage({id:'supported',defaultMessage:'Supported'})".into(),
         };
         fs::write(&path, source).unwrap();
@@ -77,10 +82,15 @@ fn test_is_supported_file() {
             true,
         )
         .unwrap();
+        let expected_id = if matches!(extension, "hbs" | "gts" | "gjs") {
+            "Supported"
+        } else {
+            "supported"
+        };
         assert!(
             serde_json::from_str::<serde_json::Value>(&catalog)
                 .unwrap()
-                .get("supported")
+                .get(expected_id)
                 .is_some(),
             "{extension}"
         );
