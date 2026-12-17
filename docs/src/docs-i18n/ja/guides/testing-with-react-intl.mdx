@@ -16,7 +16,7 @@ $ mocha --recursive test/
 
 #### ブラウザー
 
-ブラウザーで `node_modules` からポリフィルを読み込むか、Financial Times が提供する [polyfill-fastly.io](https://polyfill-fastly.io/v2/docs/) サービスを利用できます。
+ブラウザーで `node_modules` からポリフィルを読み込むか、Financial Times が提供する [polyfill-fastly.io](https://polyfill-fastly.io/) サービスを利用できます。
 
 ```html
 <script src="https://polyfill-fastly.io/v2/polyfill.min.js?features=Intl,Intl.~locale.en-US"></script>
@@ -24,7 +24,7 @@ $ mocha --recursive test/
 
 ## シャローレンダリング
 
-React の `react-addons-test-utils` パッケージには、アプリの React コンポーネントのテストに使える[シャローレンダリング](http://facebook.github.io/react/docs/test-utils.html#shallow-rendering)機能が含まれています。`ReactShallowRenderer` でテストしようとしているコンポーネントが React Intl（具体的には `useIntl()` や `<Formatted*>` コンポーネント）を使用している場合は、React Intl のコンポーネントが `<IntlProvider>` の内側にネストされていることを前提としているため、追加のセットアップが必要です。
+React の `react-addons-test-utils` パッケージには、アプリの React コンポーネントのテストに使える[シャローレンダリング](https://legacy.reactjs.org/docs/shallow-renderer.html)機能が含まれています。`ReactShallowRenderer` でテストしようとしているコンポーネントが React Intl（具体的には `useIntl()` や `<Formatted*>` コンポーネント）を使用している場合は、React Intl のコンポーネントが `<IntlProvider>` の内側にネストされていることを前提としているため、追加のセットアップが必要です。
 
 ### React Intl を使用するコンポーネントのテスト例
 
@@ -174,11 +174,11 @@ test('app main should be rendered', () => {
 })
 ```
 
-実行可能なサンプルは[こちら](https://github.com/formatjs/formatjs/tree/master/packages/react-intl/examples/jest-snapshot-testing)、Jest の詳細は[こちら](http://facebook.github.io/jest/)をご覧ください。
+Jest の詳細は[こちら](https://jestjs.io/)をご覧ください。
 
 ### DOM テスト
 
-Jest で DOM テストを行いたい場合は、上記の `@testing-library/react` のセクションを参照するか、Jest の公式[ドキュメント](http://facebook.github.io/jest/docs/tutorial-react.html#dom-testing)をご確認ください。
+Jest で DOM テストを行いたい場合は、上記の `@testing-library/react` のセクションを参照するか、Jest の公式[ドキュメント](https://jestjs.io/docs/29.7/tutorial-react#dom-testing)をご確認ください。
 
 ## Vitest
 

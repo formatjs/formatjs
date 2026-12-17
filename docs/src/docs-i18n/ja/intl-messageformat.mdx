@@ -9,7 +9,7 @@
 
 このパッケージは、JavaScript アプリの文字列メッセージを管理し、アプリを使う人々のためにローカライズされた文字列へフォーマットする手段を提供することを目指しています。このパッケージは、ブラウザーでも、Node.js を介したサーバー上でも使用できます。
 
-この実装は [Strawman 提案](http://wiki.ecmascript.org/doku.php?id=globalization:messageformatting)に基づいていますが、いくつかの点で異なります。
+この実装は [Strawman 提案](https://web.archive.org/web/20170121112743/http://wiki.ecmascript.org/doku.php?id=globalization:messageformatting)に基づいていますが、いくつかの点で異なります。
 
 <Admonition type="info" title="今後の変更">
   この `IntlMessageFormat` API は ECMA-402
@@ -79,7 +79,7 @@ new IntlMessageFormat(
 
 ### モダンな `Intl` への依存
 
-このパッケージは、ランタイムに [`Intl`](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Intl) グローバルオブジェクトが存在することを前提としています。`Intl` はすべてのモダンブラウザー（IE11 以降）と Node（full ICU 付き）に存在します。依存している `Intl` のメソッドは次のとおりです。
+このパッケージは、ランタイムに [`Intl`](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Intl) グローバルオブジェクトが存在することを前提としています。`Intl` はすべてのモダンブラウザーと Node（full ICU 付き）に存在します。依存している `Intl` のメソッドは次のとおりです。
 
 1. 数値のフォーマット用の `Intl.NumberFormat`（[@formatjs/intl-numberformat](/docs/polyfills/intl-numberformat) でポリフィル可能）
 2. 日時のフォーマット用の `Intl.DateTimeFormat`（[@formatjs/intl-datetimeformat](/docs/polyfills/intl-datetimeformat) でポリフィル可能）

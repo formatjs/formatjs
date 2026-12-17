@@ -306,7 +306,7 @@ type FormatFn = <T = Record<string, MessageDescriptor>>(
 
 これは特に、抽出した形式を TMS 固有の形式に変換する場合に便利です。
 
-例については、[組み込みのフォーマッター](https://github.com/formatjs/formatjs/tree/main/packages/cli-lib/src/formatters)を参照してください。
+例については、[組み込みのフォーマッター](https://github.com/formatjs/formatjs/tree/main/packages/cli-lib/formatters)を参照してください。
 
 ### `--in-file [path]`
 
@@ -676,7 +676,7 @@ type CompileFn = <T = Record<string, MessageDescriptor>>(
 
 これは従来、TMS 固有の形式を react-intl の形式に戻すのに便利でした。組み込みのフォーマッター名を使うか、`formatjs compile` を実行する前に翻訳ファイルを前処理することをおすすめします。
 
-例については、[組み込みのフォーマッター](https://github.com/formatjs/formatjs/tree/main/packages/cli-lib/src/formatters)を参照してください。
+例については、[組み込みのフォーマッター](https://github.com/formatjs/formatjs/tree/main/packages/cli-lib/formatters)を参照してください。
 
 ### `--out-file <output>`
 
@@ -882,7 +882,7 @@ export const compile: CompileFn<VendorJson> = () => {}
 export const compareMessages: Comparator = () => {}
 ```
 
-例については、[組み込みのフォーマッターのコード](https://github.com/formatjs/formatjs/tree/main/packages/cli-lib/src/formatters)を参照してください。
+例については、[組み込みのフォーマッターのコード](https://github.com/formatjs/formatjs/tree/main/packages/cli-lib/formatters)を参照してください。
 
 ## Node API
 

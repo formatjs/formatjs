@@ -1,23 +1,21 @@
 ## ブラウザー
 
 <Admonition type="info" title="ブラウザーのサポート">
-  **IE11** と **Edge、Chrome、Firefox、Safari の最新 2
-  バージョン**に対応しています。古いブラウザーにも対応する必要がある場合は、[polyfill-library](https://github.com/Financial-Times/polyfill-library)
+  **Edge、Chrome、Firefox、Safari の最新 2
+  バージョン**に対応しています。古いブラウザーにも対応する必要がある場合は、[polyfill-library](https://github.com/mrhenry/polyfill-library)
   をご覧ください。こちらも `formatjs` を使用しており、FormatJS
   で使う他のポリフィルもあらかじめバンドルしています。
 </Admonition>
 
 React Intl は次の `Intl` API に依存しています。
 
-- [Intl.NumberFormat](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/NumberFormat): IE11 以降で利用可能
-- [Intl.DateTimeFormat](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/DateTimeFormat): IE11 以降で利用可能
+- [Intl.NumberFormat](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/NumberFormat)
+- [Intl.DateTimeFormat](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/DateTimeFormat)
 - [Intl.PluralRules](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/PluralRules): [このパッケージ](/docs/polyfills/intl-pluralrules)でポリフィルを利用できます。
 - （オプション）[Intl.RelativeTimeFormat](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/RelativeTimeFormat): [`formatRelativeTime`](/docs/react-intl/api#formatrelativetime) または [`FormattedRelativeTime`](/docs/react-intl/components#formattedrelativetime) を使う場合に必要です。[このパッケージ](/docs/polyfills/intl-relativetimeformat)でポリフィルを利用できます。
 - （オプション）[Intl.DisplayNames](https://tc39.es/proposal-intl-displaynames/): [`formatDisplayName`](/docs/react-intl/api#formatdisplayname) または [`FormattedDisplayName`](/docs/react-intl/components#formatteddisplayname) を使う場合に必要です。[このパッケージ](/docs/polyfills/intl-displaynames)でポリフィルを利用できます。
 
 - （オプション）`Intl.DurationFormat`: [`formatDuration`](/docs/react-intl/api#formatduration)、`formatDurationToParts`、[`FormattedDuration`](/docs/react-intl/components#formattedduration)、`FormattedDurationParts` に必要です。[`@formatjs/intl-durationformat`](/docs/polyfills/intl-durationformat) でポリフィルを利用できます。
-
-IE11 と Edge、Chrome、Firefox の最新 2 バージョンを公式にサポートしています。
 
 ## Node.js
 

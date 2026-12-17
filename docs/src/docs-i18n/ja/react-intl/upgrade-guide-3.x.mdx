@@ -113,8 +113,8 @@ React Intl v3 では CLDR データを同梱せず、代わりにネイティブ
 
 これまで古いブラウザーに対応するために `addLocaleData` を使っていた場合は、次のようにすることを推奨します。
 
-1. [Intl.PluralRules](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/PluralRules) のないブラウザー（IE11 や Safari 12 以前など）に対応する場合、この[ポリフィル](https://www.npmjs.com/package/@formatjs/intl-pluralrules)をビルドに含めてください。
-2. [Intl.RelativeTimeFormat](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/RelativeTimeFormat) のないブラウザー（IE11、Edge、Safari 13 以前など）に対応する場合、この[ポリフィル](https://www.npmjs.com/package/@formatjs/intl-relativetimeformat)と、対応する各ロケールの CLDR データをビルドに含めてください。
+1. [Intl.PluralRules](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/PluralRules) のないブラウザー（Safari 12 以前など）に対応する場合、この[ポリフィル](https://www.npmjs.com/package/@formatjs/intl-pluralrules)をビルドに含めてください。
+2. [Intl.RelativeTimeFormat](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/RelativeTimeFormat) のないブラウザー（Safari 13 以前など）に対応する場合、この[ポリフィル](https://www.npmjs.com/package/@formatjs/intl-relativetimeformat)と、対応する各ロケールの CLDR データをビルドに含めてください。
 
 ```tsx
 require('@formatjs/intl-pluralrules/polyfill')

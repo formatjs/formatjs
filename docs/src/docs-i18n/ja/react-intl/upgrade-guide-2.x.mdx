@@ -8,7 +8,7 @@ React Intl v2 ではロケールデータモジュールをリファクタリン
 
 ### ブラウザーで `addLocaleData()` の呼び出しを追加する
 
-新しく追加された [`addLocaleData()`](/docs/react-intl/api#addlocaledata) 関数に読み込み済みのロケールデータを渡して呼び出す必要があります。クライアントの JavaScript のメインエントリーポイントで次のように記述できます。
+新しく追加された `addLocaleData()` 関数に読み込み済みのロケールデータを渡して呼び出す必要があります。クライアントの JavaScript のメインエントリーポイントで次のように記述できます。
 
 リクエストに基づいてロケールデータの `<script>` を追加することを前提としています。たとえばフランス語を使うユーザーの場合は次のようになります。
 
@@ -42,7 +42,7 @@ if ('ReactIntlLocaleData' in window) {
 
 ## Intl Mixin を削除する
 
-**React Intl v2 では `IntlMixin` が削除されました。** このミックスインには、`locales`、`formats`、`messages` をアプリの階層全体に自動的に伝播させることと、`format*()` 関数を介して命令型 API を提供することの 2 つの役割がありました。現在はそれぞれ [`<IntlProvider>`](/docs/react-intl/components#intlprovider) と [`injectIntl()`](/docs/react-intl/api#injection-api) が担います。
+**React Intl v2 では `IntlMixin` が削除されました。** このミックスインには、`locales`、`formats`、`messages` をアプリの階層全体に自動的に伝播させることと、`format*()` 関数を介して命令型 API を提供することの 2 つの役割がありました。現在はそれぞれ [`<IntlProvider>`](/docs/react-intl/components#intlprovider) と `injectIntl()` が担います。
 
 ### `IntlProvider` に移行する
 
@@ -65,7 +65,7 @@ ReactDOM.render(
 
 ### `injectIntl()` に移行する
 
-`IntlMixin` は、カスタムコンポーネントで `format*()` メソッドを使うための命令型 API も提供していました。たとえば `formatDate()` でフォーマット済みの文字列を取得し、`title` や `aria` 属性などで使えました。`IntlMixin` を削除し、代わりに高階コンポーネント（HOC）のファクトリー関数 [`injectIntl()`](/docs/react-intl/api#injectintl) で `props` を介して命令型 API を注入します。
+`IntlMixin` は、カスタムコンポーネントで `format*()` メソッドを使うための命令型 API も提供していました。たとえば `formatDate()` でフォーマット済みの文字列を取得し、`title` や `aria` 属性などで使えました。`IntlMixin` を削除し、代わりに高階コンポーネント（HOC）のファクトリー関数 `injectIntl()` で `props` を介して命令型 API を注入します。
 
 カスタムのステートレスコンポーネント `<RelativeTime>` で、`injectIntl()` と命令型 API の [`formatDate()`](/docs/react-intl/api#formatdate) を使う例を示します。
 
@@ -183,13 +183,12 @@ let message = this.props.intl.formatMessage({id: 'some.message.id'}, values)
 
 <Admonition type="info">
   React Intl v2 では、[`formatMessage()`](/docs/react-intl/api#formatmessage)
-  関数は [`injectIntl()`](/docs/react-intl/api#injectintl)
-  を介して注入されます。
+  関数は `injectIntl()` を介して注入されます。
 </Admonition>
 
 ### `FormattedMessage` と `FormattedHTMLMessage` のインスタンスを更新する
 
-React Intl v2 では、この 2 つのコンポーネントの props が全面的に変わりました。以前は `message` プロパティを受け取り、他のすべての props をメッセージのプレースホルダーを埋める値として扱っていました。現在の [`<FormattedMessage>`](/docs/react-intl/components#formattedmessage) と [`<FormattedHTMLMessage>`](/docs/react-intl/components#formattedhtmlmessage) は、メッセージディスクリプターと同じ props に加え、新しい `values` プロパティを受け取ります。
+React Intl v2 では、この 2 つのコンポーネントの props が全面的に変わりました。以前は `message` プロパティを受け取り、他のすべての props をメッセージのプレースホルダーを埋める値として扱っていました。現在の [`<FormattedMessage>`](/docs/react-intl/components#formattedmessage) と `<FormattedHTMLMessage>` は、メッセージディスクリプターと同じ props に加え、新しい `values` プロパティを受け取ります。
 
 新しい `values` プロパティは、メッセージのすべてのプレースホルダーの値を 1 つのオブジェクトにまとめます。
 
@@ -253,5 +252,5 @@ let relative = this.props.intl.formatRelative(date, {
 <Admonition type="info">
   React Intl v2
   では、[`formatRelative()`](/docs/react-intl/api#formatrelativetime) 関数は
-  [`injectIntl()`](/docs/react-intl/api#injectintl) を介して注入されます。
+  `injectIntl()` を介して注入されます。
 </Admonition>

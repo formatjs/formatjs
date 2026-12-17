@@ -4,12 +4,12 @@
 
 ## ランタイム要件
 
-**IE11 と、Edge、Chrome、Firefox、Safari の最新 2 バージョンをサポートしています。**
+**Edge、Chrome、Firefox、Safari の最新 2 バージョンをサポートしています。**
 
 React Intl は次の `Intl` API に依存しています。
 
-- [Intl.NumberFormat](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/NumberFormat): IE11 以降で利用可能
-- [Intl.DateTimeFormat](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/DateTimeFormat): IE11 以降で利用可能
+- [Intl.NumberFormat](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/NumberFormat)
+- [Intl.DateTimeFormat](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/DateTimeFormat)
 - [Intl.PluralRules](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/PluralRules): [こちらのパッケージ](/docs/polyfills/intl-pluralrules)でポリフィルできます。
 - [Intl.RelativeTimeFormat](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/RelativeTimeFormat): [こちらのパッケージ](/docs/polyfills/intl-relativetimeformat)でポリフィルできます。
 - （省略可能）[Intl.DisplayNames](https://tc39.es/proposal-intl-displaynames/): [`formatDisplayName`](/docs/react-intl/api#formatdisplayname)
@@ -20,9 +20,9 @@ React Intl は次の `Intl` API に依存しています。
 1. `Intl` を持たないブラウザーをサポートする場合は、この[ポリフィル](/docs/polyfills/intl-getcanonicallocales)をビルドに含めてください。
 2. `Intl.NumberFormat` を [`@formatjs/intl-numberformat`](/docs/polyfills/intl-numberformat) でポリフィルしてください。
 3. `Intl.DateTimeFormat` を [`@formatjs/intl-datetimeformat`](/docs/polyfills/intl-datetimeformat) でポリフィルしてください。
-4. [`Intl.PluralRules`](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/PluralRules) を持たないブラウザー（例: IE11 や Safari 12 以前）をサポートする場合は、この[ポリフィル](/docs/polyfills/intl-pluralrules)をビルドに含めてください。
+4. [`Intl.PluralRules`](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/PluralRules) を持たないブラウザー（例: Safari 12 以前）をサポートする場合は、この[ポリフィル](/docs/polyfills/intl-pluralrules)をビルドに含めてください。
 
-5. [Intl.RelativeTimeFormat](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/RelativeTimeFormat) を持たないブラウザー（例: IE11、Edge、Safari 12 以前）をサポートする場合は、この[ポリフィル](/docs/polyfills/intl-relativetimeformat)と、サポートする各ロケールの CLDR データをビルドに含めてください。
+5. [Intl.RelativeTimeFormat](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/RelativeTimeFormat) を持たないブラウザー（例: Safari 12 以前）をサポートする場合は、この[ポリフィル](/docs/polyfills/intl-relativetimeformat)と、サポートする各ロケールの CLDR データをビルドに含めてください。
 
 6. `Intl.DisplayNames` が必要な場合は、この[ポリフィル](/docs/polyfills/intl-displaynames)と、サポートする各ロケールの CLDR データをビルドに含めてください。
 
@@ -81,12 +81,12 @@ pnpm add react-intl
 </TabItem>
 </Tabs>
 
-`react-intl` npm パッケージは、次のモジュールを配布しています（リンク先は [unpkg](https://unpkg.com/)）。
+`react-intl` npm パッケージは ES モジュールとして配布されており、次のエントリーポイントがあります（リンク先は [unpkg](https://unpkg.com/)）。
 
-- [**CommonJS**](https://unpkg.com/react-intl@latest/index.js):
-  依存関係はバンドルされておらず、`package.json` の `"main"` で指定され、開発時に警告を出力します。
-- [**ES6**](https://unpkg.com/react-intl@latest/lib/index.js):
-  依存関係はバンドルされておらず、`package.json` の `"module"` で指定され、開発時に警告を出力します。
+- [**`react-intl`**](https://unpkg.com/react-intl@latest/index.js):
+  依存関係はバンドルされておらず、`package.json` の `"exports"` の `"."` で指定され、開発時に警告を出力します。
+- [**`react-intl/server`**](https://unpkg.com/react-intl@latest/server.js):
+  [Server Components](/docs/guides/nextjs-app-router) 向けの React 以外の部分で、`package.json` の `"exports"` の `"./server"` で指定されます。
 
 ### モジュールバンドラー
 

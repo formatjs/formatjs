@@ -164,8 +164,7 @@ props: Intl.DateTimeFormatOptions &
 <Admonition type="caution" title="ブラウザーのサポート">
   この機能には
   [Intl.DateTimeFormat.prototype.formatToParts](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Intl/DateTimeFormat/formatToParts)
-  が必要ですが、IE11 では使えません。IE11
-  も対象にする場合は[ポリフィル](/docs/polyfills/intl-datetimeformat)を使ってください。
+  が必要ですが、古いブラウザーでは使えません。古いブラウザーも対象にする場合は[ポリフィル](/docs/polyfills/intl-datetimeformat)を使ってください。
 </Admonition>
 
 このコンポーネントは、`FormattedDate` をさらにカスタマイズできるよう、子要素の関数からフォーマット済みの日付の各部分にアクセスできるようにします。利用可能な部分の一覧は[こちら](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/DateTimeFormat/formatToParts)を参照してください。
@@ -233,8 +232,7 @@ props: DateTimeFormatOptions &
 <Admonition type="caution" title="ブラウザーのサポート">
   この機能には
   [Intl.DateTimeFormat.prototype.formatToParts](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Intl/DateTimeFormat/formatToParts)
-  が必要ですが、IE11 では使えません。IE11
-  も対象にする場合は[ポリフィル](/docs/polyfills/intl-datetimeformat)を使ってください。
+  が必要ですが、古いブラウザーでは使えません。古いブラウザーも対象にする場合は[ポリフィル](/docs/polyfills/intl-datetimeformat)を使ってください。
 </Admonition>
 
 このコンポーネントは、`FormattedTime` をさらにカスタマイズできるよう、子要素の関数からフォーマット済みの日付の各部分にアクセスできるようにします。利用可能な部分の一覧は[こちら](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/DateTimeFormat/formatToParts)を参照してください。
@@ -409,8 +407,7 @@ props: NumberFormatOptions &
 <Admonition type="caution" title="ブラウザーのサポート">
   この機能には
   [Intl.NumberFormat.prototype.formatToParts](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Intl/NumberFormat/formatToParts)
-  が必要ですが、IE11 では使えません。IE11
-  も対象にする場合は[ポリフィル](/docs/polyfills/intl-numberformat)を使ってください。
+  が必要ですが、古いブラウザーでは使えません。古いブラウザーも対象にする場合は[ポリフィル](/docs/polyfills/intl-numberformat)を使ってください。
 </Admonition>
 
 このコンポーネントは、`FormattedNumber` をさらにカスタマイズできるよう、子要素の関数からフォーマット済みの数値の各部分にアクセスできるようにします。利用可能な部分の一覧は[こちら](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/NumberFormat/formatToParts)を参照してください。
@@ -509,7 +506,7 @@ props: ListFormatOptions &
   が必要ですが、対応しているブラウザーは限られます。未対応のブラウザーも対象にする場合は[ポリフィル](/docs/polyfills/intl-listformat)を使ってください。
 </Admonition>
 
-このコンポーネントは [`formatListToParts`](/docs/react-intl/api#formatlisttoparts) API と [Intl.ListFormat](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/ListFormat) を使います。props は `Intl.ListFormatOptions` に対応します。
+このコンポーネントは [`formatListToParts`](/docs/react-intl/api#intlshape) API と [Intl.ListFormat](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/ListFormat) を使います。props は `Intl.ListFormatOptions` に対応します。
 
 **プロパティ:**
 
