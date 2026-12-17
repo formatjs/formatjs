@@ -1,17 +1,17 @@
 ## Navegador
 
 <Admonition type="info" title="Compatibilidad con navegadores">
-  Admitimos **IE11** y las **2 versiones más recientes de Edge, Chrome, Firefox
-  y Safari**. Si necesitas compatibilidad con navegadores anteriores, consulta
-  [polyfill-library](https://github.com/Financial-Times/polyfill-library), que
-  también usa `formatjs`, pero incluye otros polyfills que usamos en un bundle
+  Admitimos las **2 versiones más recientes de Edge, Chrome, Firefox y Safari**.
+  Si necesitas compatibilidad con navegadores anteriores, consulta
+  [polyfill-library](https://github.com/mrhenry/polyfill-library), que también
+  usa `formatjs`, pero incluye otros polyfills que usamos en un bundle
   precompilado.
 </Admonition>
 
 React Intl depende de estas API de `Intl`:
 
-- [Intl.NumberFormat](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/NumberFormat): disponible en IE11+
-- [Intl.DateTimeFormat](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/DateTimeFormat): disponible en IE11+
+- [Intl.NumberFormat](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/NumberFormat)
+- [Intl.DateTimeFormat](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/DateTimeFormat)
 - [Intl.PluralRules](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/PluralRules): puedes usar [este paquete](/docs/polyfills/intl-pluralrules) como polyfill.
 - (Opcional) [Intl.RelativeTimeFormat](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/RelativeTimeFormat): necesaria si usas [`formatRelativeTime`](/docs/react-intl/api#formatrelativetime)
   o [`FormattedRelativeTime`](/docs/react-intl/components#formattedrelativetime). Puedes usar [este paquete](/docs/polyfills/intl-relativetimeformat) como polyfill.
@@ -22,8 +22,6 @@ React Intl depende de estas API de `Intl`:
   `formatDurationToParts`, [`FormattedDuration`](/docs/react-intl/components#formattedduration) y
   `FormattedDurationParts`. Puedes usar como polyfill
   [`@formatjs/intl-durationformat`](/docs/polyfills/intl-durationformat).
-
-Oficialmente, admitimos IE11 y las 2 versiones más recientes de Edge, Chrome y Firefox.
 
 ## Node.js
 

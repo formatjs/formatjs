@@ -8,7 +8,7 @@ Los módulos de datos de configuración regional de React Intl v2 se refactoriza
 
 ### Agrega una llamada a `addLocaleData()` en el navegador
 
-Ahora debes llamar a la función [`addLocaleData()`](/docs/react-intl/api#addlocaledata) con los datos de configuración regional que se hayan cargado. Puedes hacer lo siguiente en el punto de entrada principal de JavaScript del cliente:
+Ahora debes llamar a la función `addLocaleData()` con los datos de configuración regional que se hayan cargado. Puedes hacer lo siguiente en el punto de entrada principal de JavaScript del cliente:
 
 Se supone que se agrega una etiqueta `<script>` con datos de configuración regional según la solicitud; por ejemplo, para usuarios de habla francesa:
 
@@ -42,7 +42,7 @@ Al separar la biblioteca de los datos de configuración regional, se pueden carg
 
 ## Elimina el mixin de Intl
 
-**Se eliminó `IntlMixin` de React Intl v2.** El mixin cumplía dos funciones: propagaba automáticamente `locales`, `formats` y `messages` por toda la jerarquía de la aplicación y proporcionaba una API imperativa mediante las funciones `format*()`. Ahora se encargan de estas tareas [`<IntlProvider>`](/docs/react-intl/components#intlprovider) e [`injectIntl()`](/docs/react-intl/api#injection-api), respectivamente:
+**Se eliminó `IntlMixin` de React Intl v2.** El mixin cumplía dos funciones: propagaba automáticamente `locales`, `formats` y `messages` por toda la jerarquía de la aplicación y proporcionaba una API imperativa mediante las funciones `format*()`. Ahora se encargan de estas tareas [`<IntlProvider>`](/docs/react-intl/components#intlprovider) e `injectIntl()`, respectivamente:
 
 ### Migra a `IntlProvider`
 
@@ -64,7 +64,7 @@ ReactDOM.render(
 
 ### Migra a `injectIntl()`
 
-El mixin `IntlMixin` también proporcionaba la API imperativa para que los componentes personalizados usaran los métodos `format*()`; por ejemplo, `formatDate()` para obtener cadenas con formato y usarlas en atributos como `title` y `aria`. Elimina `IntlMixin` y usa en su lugar la función de fábrica de componentes de orden superior (HOC) [`injectIntl()`](/docs/react-intl/api#injectintl) para inyectar la API imperativa mediante `props`.
+El mixin `IntlMixin` también proporcionaba la API imperativa para que los componentes personalizados usaran los métodos `format*()`; por ejemplo, `formatDate()` para obtener cadenas con formato y usarlas en atributos como `title` y `aria`. Elimina `IntlMixin` y usa en su lugar la función de fábrica de componentes de orden superior (HOC) `injectIntl()` para inyectar la API imperativa mediante `props`.
 
 Este es un ejemplo de un componente personalizado sin estado `<RelativeTime>` que usa `injectIntl()` y la API imperativa [`formatDate()`](/docs/react-intl/api#formatdate):
 
@@ -183,12 +183,12 @@ let message = this.props.intl.formatMessage({id: 'some.message.id'}, values)
 <Admonition type="info">
   En React Intl v2, la función
   [`formatMessage()`](/docs/react-intl/api#formatmessage) se inyecta mediante
-  [`injectIntl()`](/docs/react-intl/api#injectintl).
+  `injectIntl()`.
 </Admonition>
 
 ### Actualiza las instancias de `FormattedMessage` y `FormattedHTMLMessage`
 
-Las props de estos dos componentes cambiaron por completo en React Intl v2. En lugar de recibir una prop `message` y tratar las demás props como valores para completar los marcadores de posición del mensaje, [`<FormattedMessage>`](/docs/react-intl/components#formattedmessage) y [`<FormattedHTMLMessage>`](/docs/react-intl/components#formattedhtmlmessage) ahora reciben las mismas props que un descriptor de mensaje, además de una nueva prop `values`.
+Las props de estos dos componentes cambiaron por completo en React Intl v2. En lugar de recibir una prop `message` y tratar las demás props como valores para completar los marcadores de posición del mensaje, [`<FormattedMessage>`](/docs/react-intl/components#formattedmessage) y `<FormattedHTMLMessage>` ahora reciben las mismas props que un descriptor de mensaje, además de una nueva prop `values`.
 
 La nueva prop `values` agrupa en un objeto todos los valores de los marcadores de posición del mensaje.
 
@@ -252,5 +252,5 @@ let relative = this.props.intl.formatRelative(date, {
 <Admonition type="info">
   En React Intl v2, la función
   [`formatRelative()`](/docs/react-intl/api#formatrelativetime) se inyecta
-  mediante [`injectIntl()`](/docs/react-intl/api#injectintl).
+  mediante `injectIntl()`.
 </Admonition>

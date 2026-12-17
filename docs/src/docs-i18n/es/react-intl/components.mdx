@@ -165,9 +165,9 @@ De forma predeterminada, `<FormattedDate>` renderiza la fecha con formato dentro
 <Admonition type="caution" title="Compatibilidad con navegadores">
   Se requiere
   [Intl.DateTimeFormat.prototype.formatToParts](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Intl/DateTimeFormat/formatToParts),
-  que no está disponible en IE11. Usa nuestro
+  que no está disponible en navegadores antiguos. Usa nuestro
   [polyfill](/docs/polyfills/intl-datetimeformat) si necesitas compatibilidad
-  con IE11.
+  con ellos.
 </Admonition>
 
 Este componente ofrece más opciones de personalización que `FormattedDate` al permitir que la función que se pasa como hijo acceda a las partes de la fecha con formato. Puedes consultar las partes disponibles [aquí](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/DateTimeFormat/formatToParts).
@@ -235,9 +235,9 @@ De forma predeterminada, `<FormattedTime>` renderiza la hora con formato dentro 
 <Admonition type="caution" title="Compatibilidad con navegadores">
   Se requiere
   [Intl.DateTimeFormat.prototype.formatToParts](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Intl/DateTimeFormat/formatToParts),
-  que no está disponible en IE11. Usa nuestro
+  que no está disponible en navegadores antiguos. Usa nuestro
   [polyfill](/docs/polyfills/intl-datetimeformat) si necesitas compatibilidad
-  con IE11.
+  con ellos.
 </Admonition>
 
 Este componente ofrece más opciones de personalización que `FormattedTime` al permitir que la función que se pasa como hijo acceda a las partes de la fecha con formato. Puedes consultar las partes disponibles [aquí](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/DateTimeFormat/formatToParts).
@@ -420,9 +420,9 @@ una [unidad admitida](/docs/polyfills/intl-numberformat#unidades-admitidas). Por
 <Admonition type="caution" title="Compatibilidad con navegadores">
   Se requiere
   [Intl.NumberFormat.prototype.formatToParts](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Intl/NumberFormat/formatToParts),
-  que no está disponible en IE11. Usa nuestro
+  que no está disponible en navegadores antiguos. Usa nuestro
   [polyfill](/docs/polyfills/intl-numberformat) si necesitas compatibilidad con
-  IE11.
+  ellos.
 </Admonition>
 
 Este componente ofrece más opciones de personalización que `FormattedNumber` al permitir que la función que se pasa como hijo acceda a las partes del número con formato. Puedes consultar las partes disponibles [aquí](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/NumberFormat/formatToParts).
@@ -525,7 +525,7 @@ Cuando la configuración regional es `en`:
   los demás navegadores.
 </Admonition>
 
-Este componente usa la API [`formatListToParts`](/docs/react-intl/api#formatlisttoparts) e [Intl.ListFormat](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/ListFormat). Sus props corresponden a `Intl.ListFormatOptions`.
+Este componente usa la API [`formatListToParts`](/docs/react-intl/api#intlshape) e [Intl.ListFormat](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/ListFormat). Sus props corresponden a `Intl.ListFormatOptions`.
 
 **Props:**
 
