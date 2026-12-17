@@ -8,7 +8,7 @@ Die Gebietsschemadaten-Module in React Intl v2 wurden umstrukturiert, sodass sie
 
 ### Aufruf von `addLocaleData()` im Browser hinzufügen
 
-Es gibt nun eine Funktion [`addLocaleData()`](/docs/react-intl/api#addlocaledata), die mit den geladenen Gebietsschemadaten aufgerufen werden muss. Sie können Folgendes im Haupteinstiegspunkt Ihres Client-JavaScripts ausführen:
+Es gibt nun eine Funktion `addLocaleData()`, die mit den geladenen Gebietsschemadaten aufgerufen werden muss. Sie können Folgendes im Haupteinstiegspunkt Ihres Client-JavaScripts ausführen:
 
 Dabei wird angenommen, dass abhängig von der Anfrage ein `<script>` für Gebietsschemadaten eingebunden wird, z. B. für französischsprachige Nutzer:
 
@@ -42,7 +42,7 @@ Diese Entkopplung der Bibliothek von den Gebietsschemadaten ermöglicht das Lade
 
 ## Intl Mixin entfernen
 
-**Das `IntlMixin` wurde aus React Intl v2 entfernt.** Das Mixin erfüllte zwei Aufgaben: Es propagierte automatisch `locales`, `formats` und `messages` durch die gesamte Hierarchie einer Anwendung und stellte eine imperative API über `format*()`-Funktionen bereit. Diese Aufgaben werden nun von [`<IntlProvider>`](/docs/react-intl/components#intlprovider) beziehungsweise [`injectIntl()`](/docs/react-intl/api#injection-api) übernommen:
+**Das `IntlMixin` wurde aus React Intl v2 entfernt.** Das Mixin erfüllte zwei Aufgaben: Es propagierte automatisch `locales`, `formats` und `messages` durch die gesamte Hierarchie einer Anwendung und stellte eine imperative API über `format*()`-Funktionen bereit. Diese Aufgaben werden nun von [`<IntlProvider>`](/docs/react-intl/components#intlprovider) beziehungsweise `injectIntl()` übernommen:
 
 ### Auf `IntlProvider` umstellen
 
@@ -65,7 +65,7 @@ ReactDOM.render(
 
 ### Auf `injectIntl()` umstellen
 
-Das `IntlMixin` stellte außerdem die imperative API bereit, damit eigene Komponenten die `format*()`-Methoden nutzen konnten – z. B. `formatDate()`, um formatierte Zeichenketten für Stellen wie `title`- und `aria`-Attribute zu erhalten. Entfernen Sie das `IntlMixin` und verwenden Sie stattdessen die Factory-Funktion [`injectIntl()`](/docs/react-intl/api#injectintl) für Higher-Order Components (HOCs), um die imperative API über `props` zu injizieren.
+Das `IntlMixin` stellte außerdem die imperative API bereit, damit eigene Komponenten die `format*()`-Methoden nutzen konnten – z. B. `formatDate()`, um formatierte Zeichenketten für Stellen wie `title`- und `aria`-Attribute zu erhalten. Entfernen Sie das `IntlMixin` und verwenden Sie stattdessen die Factory-Funktion `injectIntl()` für Higher-Order Components (HOCs), um die imperative API über `props` zu injizieren.
 
 Hier ist ein Beispiel für eine eigene zustandslose `<RelativeTime>`-Komponente, die `injectIntl()` und die imperative API [`formatDate()`](/docs/react-intl/api#formatdate) verwendet:
 
@@ -184,13 +184,13 @@ let message = this.props.intl.formatMessage({id: 'some.message.id'}, values)
 
 <Admonition type="info">
   In React Intl v2 wird die Funktion
-  [`formatMessage()`](/docs/react-intl/api#formatmessage) über
-  [`injectIntl()`](/docs/react-intl/api#injectintl) injiziert.
+  [`formatMessage()`](/docs/react-intl/api#formatmessage) über `injectIntl()`
+  injiziert.
 </Admonition>
 
 ### Instanzen von `FormattedMessage` und `FormattedHTMLMessage` aktualisieren
 
-Die Props dieser beiden Komponenten haben sich in React Intl v2 vollständig geändert. Statt eine `message`-Prop entgegenzunehmen und alle weiteren Props als Werte für Platzhalter in der Nachricht zu behandeln, akzeptieren [`<FormattedMessage>`](/docs/react-intl/components#formattedmessage) und [`<FormattedHTMLMessage>`](/docs/react-intl/components#formattedhtmlmessage) nun dieselben Props wie ein Nachrichtendeskriptor sowie eine neue `values`-Prop.
+Die Props dieser beiden Komponenten haben sich in React Intl v2 vollständig geändert. Statt eine `message`-Prop entgegenzunehmen und alle weiteren Props als Werte für Platzhalter in der Nachricht zu behandeln, akzeptieren [`<FormattedMessage>`](/docs/react-intl/components#formattedmessage) und `<FormattedHTMLMessage>` nun dieselben Props wie ein Nachrichtendeskriptor sowie eine neue `values`-Prop.
 
 Die neue `values`-Prop fasst alle Platzhalterwerte der Nachricht in einem Objekt zusammen.
 
@@ -254,5 +254,5 @@ let relative = this.props.intl.formatRelative(date, {
 <Admonition type="info">
   In React Intl v2 wird die Funktion
   [`formatRelative()`](/docs/react-intl/api#formatrelativetime) über
-  [`injectIntl()`](/docs/react-intl/api#injectintl) injiziert.
+  `injectIntl()` injiziert.
 </Admonition>

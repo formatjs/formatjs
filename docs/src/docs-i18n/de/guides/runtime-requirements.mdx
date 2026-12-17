@@ -1,18 +1,17 @@
 ## Browser
 
 <Admonition type="info" title="Browser-Unterstützung">
-  Wir unterstützen **IE11** sowie die **2 neuesten Versionen von Edge, Chrome,
-  Firefox & Safari**. Wenn Sie Unterstützung für ältere Browser benötigen,
-  werfen Sie einen Blick auf
-  [polyfill-library](https://github.com/Financial-Times/polyfill-library), das
-  ebenfalls `formatjs` verwendet, aber weitere von uns genutzte Polyfills vorab
-  bündelt.
+  Wir unterstützen die **2 neuesten Versionen von Edge, Chrome, Firefox &
+  Safari**. Wenn Sie Unterstützung für ältere Browser benötigen, werfen Sie
+  einen Blick auf
+  [polyfill-library](https://github.com/mrhenry/polyfill-library), das ebenfalls
+  `formatjs` verwendet, aber weitere von uns genutzte Polyfills vorab bündelt.
 </Admonition>
 
 React Intl stützt sich auf diese `Intl`-APIs:
 
-- [Intl.NumberFormat](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/NumberFormat): Verfügbar ab IE11
-- [Intl.DateTimeFormat](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/DateTimeFormat): Verfügbar ab IE11
+- [Intl.NumberFormat](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/NumberFormat)
+- [Intl.DateTimeFormat](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/DateTimeFormat)
 - [Intl.PluralRules](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/PluralRules): Kann mit [diesem Paket](/docs/polyfills/intl-pluralrules) per Polyfill bereitgestellt werden.
 - (Optional) [Intl.RelativeTimeFormat](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/RelativeTimeFormat): Erforderlich, wenn Sie [`formatRelativeTime`](/docs/react-intl/api#formatrelativetime)
   oder [`FormattedRelativeTime`](/docs/react-intl/components#formattedrelativetime) verwenden. Kann mit [diesem Paket](/docs/polyfills/intl-relativetimeformat) per Polyfill bereitgestellt werden.
@@ -23,8 +22,6 @@ React Intl stützt sich auf diese `Intl`-APIs:
   `formatDurationToParts`, [`FormattedDuration`](/docs/react-intl/components#formattedduration) und
   `FormattedDurationParts`. Kann mit
   [`@formatjs/intl-durationformat`](/docs/polyfills/intl-durationformat) per Polyfill bereitgestellt werden.
-
-Wir unterstützen offiziell IE11 sowie die 2 neuesten Versionen von Edge, Chrome & Firefox.
 
 ## Node.js
 

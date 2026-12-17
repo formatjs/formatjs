@@ -9,7 +9,7 @@ Formatiert ICU-Nachrichtentexte mit Platzhaltern für Zahlen, Datumsangaben, Plu
 
 Mit diesem Paket können Sie die Nachrichtentexte Ihrer JavaScript-App verwalten und für die Benutzer Ihrer App als lokalisierte Zeichenketten formatieren. Sie können das Paket im Browser und mit Node.js auf dem Server verwenden.
 
-Diese Implementierung basiert auf dem [Strawman-Vorschlag](http://wiki.ecmascript.org/doku.php?id=globalization:messageformatting), weicht aber in einigen Punkten davon ab.
+Diese Implementierung basiert auf dem [Strawman-Vorschlag](https://web.archive.org/web/20170121112743/http://wiki.ecmascript.org/doku.php?id=globalization:messageformatting), weicht aber in einigen Punkten davon ab.
 
 <Admonition type="info" title="Künftige Änderungen">
   Die API von `IntlMessageFormat` kann sich ändern, um mit ECMA-402 im Einklang
@@ -78,7 +78,7 @@ Die Nachrichtensyntax dieses Pakets ist nicht proprietär. Sie ist ein verbreite
 
 ### Abhängigkeit von einer modernen `Intl`-Implementierung
 
-Dieses Paket setzt voraus, dass das globale Objekt [`Intl`](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Intl) in der Laufzeitumgebung vorhanden ist. `Intl` ist in allen modernen Browsern (IE11+) und in Node (mit vollständigem ICU) verfügbar. Wir verwenden folgende `Intl`-Methoden:
+Dieses Paket setzt voraus, dass das globale Objekt [`Intl`](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Intl) in der Laufzeitumgebung vorhanden ist. `Intl` ist in allen modernen Browsern und in Node (mit vollständigem ICU) verfügbar. Wir verwenden folgende `Intl`-Methoden:
 
 1. `Intl.NumberFormat` zur Zahlenformatierung (Polyfill: [@formatjs/intl-numberformat](/docs/polyfills/intl-numberformat))
 2. `Intl.DateTimeFormat` zur Datums- und Uhrzeitformatierung (Polyfill: [@formatjs/intl-datetimeformat](/docs/polyfills/intl-datetimeformat))
