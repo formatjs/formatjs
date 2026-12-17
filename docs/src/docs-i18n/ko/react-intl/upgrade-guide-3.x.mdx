@@ -116,8 +116,8 @@ React Intl v3는 더 이상 CLDR 데이터를 포함하지 않고 네이티브 I
 
 이전에 구형 브라우저를 지원하기 위해 `addLocaleData`를 사용했다면 다음과 같이 변경하는 것을 권장합니다.
 
-1. [Intl.PluralRules](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/PluralRules)가 없는 브라우저(예: IE11, Safari 12 이하)를 지원한다면 빌드에 이 [폴리필](https://www.npmjs.com/package/@formatjs/intl-pluralrules)을 포함하세요.
-2. [Intl.RelativeTimeFormat](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/RelativeTimeFormat)이 없는 브라우저(예: IE11, Edge, Safari 13 이하)를 지원한다면 빌드에 이 [폴리필](https://www.npmjs.com/package/@formatjs/intl-relativetimeformat)과 함께 지원하는 각 로케일의 CLDR 데이터를 포함하세요.
+1. [Intl.PluralRules](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/PluralRules)가 없는 브라우저(예: Safari 12 이하)를 지원한다면 빌드에 이 [폴리필](https://www.npmjs.com/package/@formatjs/intl-pluralrules)을 포함하세요.
+2. [Intl.RelativeTimeFormat](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/RelativeTimeFormat)이 없는 브라우저(예: Safari 13 이하)를 지원한다면 빌드에 이 [폴리필](https://www.npmjs.com/package/@formatjs/intl-relativetimeformat)과 함께 지원하는 각 로케일의 CLDR 데이터를 포함하세요.
 
 ```tsx
 require('@formatjs/intl-pluralrules/polyfill')

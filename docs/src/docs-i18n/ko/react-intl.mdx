@@ -4,12 +4,12 @@
 
 ## 런타임 요구 사항
 
-**IE11과 Edge, Chrome, Firefox, Safari의 최신 2개 버전을 지원합니다.**
+**Edge, Chrome, Firefox, Safari의 최신 2개 버전을 지원합니다.**
 
 React Intl은 다음 `Intl` API에 의존합니다.
 
-- [Intl.NumberFormat](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/NumberFormat): IE11 이상에서 사용 가능
-- [Intl.DateTimeFormat](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/DateTimeFormat): IE11 이상에서 사용 가능
+- [Intl.NumberFormat](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/NumberFormat)
+- [Intl.DateTimeFormat](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/DateTimeFormat)
 - [Intl.PluralRules](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/PluralRules): [이 패키지](/docs/polyfills/intl-pluralrules)로 폴리필할 수 있습니다.
 - [Intl.RelativeTimeFormat](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/RelativeTimeFormat): [이 패키지](/docs/polyfills/intl-relativetimeformat)로 폴리필할 수 있습니다.
 - (선택 사항) [Intl.DisplayNames](https://tc39.es/proposal-intl-displaynames/): [`formatDisplayName`](/docs/react-intl/api#formatdisplayname)
@@ -20,9 +20,9 @@ React Intl은 다음 `Intl` API에 의존합니다.
 1. `Intl`이 없는 브라우저를 지원하는 경우, 빌드에 이 [폴리필](/docs/polyfills/intl-getcanonicallocales)을 포함하세요.
 2. [`@formatjs/intl-numberformat`](/docs/polyfills/intl-numberformat)으로 `Intl.NumberFormat`을 폴리필하세요.
 3. [`@formatjs/intl-datetimeformat`](/docs/polyfills/intl-datetimeformat)으로 `Intl.DateTimeFormat`을 폴리필하세요.
-4. [`Intl.PluralRules`](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/PluralRules)가 없는 브라우저(예: IE11 및 Safari 12 이하)를 지원하는 경우, 빌드에 이 [폴리필](/docs/polyfills/intl-pluralrules)을 포함하세요.
+4. [`Intl.PluralRules`](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/PluralRules)가 없는 브라우저(예: Safari 12 이하)를 지원하는 경우, 빌드에 이 [폴리필](/docs/polyfills/intl-pluralrules)을 포함하세요.
 
-5. [Intl.RelativeTimeFormat](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/RelativeTimeFormat)이 없는 브라우저(예: IE11, Edge, Safari 12 이하)를 지원하는 경우, 지원하는 각 로케일의 개별 CLDR 데이터와 함께 빌드에 이 [폴리필](/docs/polyfills/intl-relativetimeformat)을 포함하세요.
+5. [Intl.RelativeTimeFormat](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/RelativeTimeFormat)이 없는 브라우저(예: Safari 12 이하)를 지원하는 경우, 지원하는 각 로케일의 개별 CLDR 데이터와 함께 빌드에 이 [폴리필](/docs/polyfills/intl-relativetimeformat)을 포함하세요.
 
 6. `Intl.DisplayNames`가 필요한 경우, 지원하는 각 로케일의 개별 CLDR 데이터와 함께 빌드에 이 [폴리필](/docs/polyfills/intl-displaynames)을 포함하세요.
 
@@ -83,12 +83,12 @@ pnpm add react-intl
 </TabItem>
 </Tabs>
 
-`react-intl` npm 패키지는 다음 모듈을 배포합니다([unpkg](https://unpkg.com/) 링크).
+`react-intl` npm 패키지는 ES 모듈로 배포되며 진입점은 다음과 같습니다([unpkg](https://unpkg.com/) 링크).
 
-- [**CommonJS**](https://unpkg.com/react-intl@latest/index.js):
-  번들되지 않은 의존성, `package.json`의 `"main"`, 개발 환경에서 경고 표시.
-- [**ES6**](https://unpkg.com/react-intl@latest/lib/index.js):
-  번들되지 않은 의존성, `package.json`의 `"module"`, 개발 환경에서 경고 표시.
+- [**`react-intl`**](https://unpkg.com/react-intl@latest/index.js):
+  번들되지 않은 의존성, `package.json`의 `"exports"`에 있는 `"."`, 개발 환경에서 경고 표시.
+- [**`react-intl/server`**](https://unpkg.com/react-intl@latest/server.js):
+  [서버 컴포넌트](/docs/guides/nextjs-app-router)용으로 React에 의존하지 않는 부분, `package.json`의 `"exports"`에 있는 `"./server"`.
 
 ### 모듈 번들러
 

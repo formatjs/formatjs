@@ -164,8 +164,8 @@ props: Intl.DateTimeFormatOptions &
 <Admonition type="caution" title="브라우저 지원">
   이 기능에는
   [Intl.DateTimeFormat.prototype.formatToParts](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Intl/DateTimeFormat/formatToParts)
-  API가 필요하지만 IE11에서는 지원하지 않습니다. IE11을 지원하려면
-  [폴리필](/docs/polyfills/intl-datetimeformat)을 사용하세요.
+  API가 필요하지만 구형 브라우저에서는 지원하지 않습니다. 구형 브라우저도
+  지원하려면 [폴리필](/docs/polyfills/intl-datetimeformat)을 사용하세요.
 </Admonition>
 
 이 컴포넌트에서는 자식으로 전달한 함수가 포맷된 날짜의 각 부분에 접근할 수 있으므로 `FormattedDate`보다 세밀하게 표시 방식을 조정할 수 있습니다. [사용 가능한 부분 목록](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/DateTimeFormat/formatToParts)을 참고하세요.
@@ -233,8 +233,8 @@ props: DateTimeFormatOptions &
 <Admonition type="caution" title="브라우저 지원">
   이 기능에는
   [Intl.DateTimeFormat.prototype.formatToParts](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Intl/DateTimeFormat/formatToParts)
-  API가 필요하지만 IE11에서는 지원하지 않습니다. IE11을 지원하려면
-  [폴리필](/docs/polyfills/intl-datetimeformat)을 사용하세요.
+  API가 필요하지만 구형 브라우저에서는 지원하지 않습니다. 구형 브라우저도
+  지원하려면 [폴리필](/docs/polyfills/intl-datetimeformat)을 사용하세요.
 </Admonition>
 
 이 컴포넌트에서는 자식으로 전달한 함수가 포맷된 날짜와 시간의 각 부분에 접근할 수 있으므로 `FormattedTime`보다 세밀하게 표시 방식을 조정할 수 있습니다. [사용 가능한 부분 목록](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/DateTimeFormat/formatToParts)을 참고하세요.
@@ -413,8 +413,8 @@ props: NumberFormatOptions &
 <Admonition type="caution" title="브라우저 지원">
   이 기능에는
   [Intl.NumberFormat.prototype.formatToParts](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Intl/NumberFormat/formatToParts)
-  API가 필요하지만 IE11에서는 지원하지 않습니다. IE11을 지원하려면
-  [폴리필](/docs/polyfills/intl-numberformat)을 사용하세요.
+  API가 필요하지만 구형 브라우저에서는 지원하지 않습니다. 구형 브라우저도
+  지원하려면 [폴리필](/docs/polyfills/intl-numberformat)을 사용하세요.
 </Admonition>
 
 이 컴포넌트에서는 자식으로 전달한 함수가 포맷된 숫자의 각 부분에 접근할 수 있으므로 `FormattedNumber`보다 세밀하게 표시 방식을 조정할 수 있습니다. [사용 가능한 부분 목록](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/NumberFormat/formatToParts)을 참고하세요.
@@ -517,7 +517,7 @@ props: ListFormatOptions &
   사용하세요.
 </Admonition>
 
-이 컴포넌트는 [`formatListToParts`](/docs/react-intl/api#formatlisttoparts) API와 [Intl.ListFormat](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/ListFormat)을 사용합니다. 컴포넌트의 props는 `Intl.ListFormatOptions`에 대응합니다.
+이 컴포넌트는 [`formatListToParts`](/docs/react-intl/api#intlshape) API와 [Intl.ListFormat](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/ListFormat)을 사용합니다. 컴포넌트의 props는 `Intl.ListFormatOptions`에 대응합니다.
 
 **속성:**
 

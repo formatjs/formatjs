@@ -1,24 +1,22 @@
 ## 브라우저
 
 <Admonition type="info" title="브라우저 지원">
-  지원 대상은 **IE11** 및 **Edge, Chrome, Firefox, Safari의 최신 두
-  버전**입니다. 이전 버전의 브라우저도 지원해야 한다면
-  [polyfill-library](https://github.com/Financial-Times/polyfill-library)를
-  살펴보세요. 이 라이브러리도 `formatjs`를 사용하며 FormatJS에서 사용하는 다른
-  폴리필도 미리 번들로 묶어 제공합니다.
+  지원 대상은 **Edge, Chrome, Firefox, Safari의 최신 두 버전**입니다. 이전
+  버전의 브라우저도 지원해야 한다면
+  [polyfill-library](https://github.com/mrhenry/polyfill-library)를 살펴보세요.
+  이 라이브러리도 `formatjs`를 사용하며 FormatJS에서 사용하는 다른 폴리필도 미리
+  번들로 묶어 제공합니다.
 </Admonition>
 
 React Intl은 다음 `Intl` API에 의존합니다.
 
-- [Intl.NumberFormat](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/NumberFormat): IE11 이상에서 사용할 수 있습니다.
-- [Intl.DateTimeFormat](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/DateTimeFormat): IE11 이상에서 사용할 수 있습니다.
+- [Intl.NumberFormat](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/NumberFormat)
+- [Intl.DateTimeFormat](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/DateTimeFormat)
 - [Intl.PluralRules](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/PluralRules): [이 패키지](/docs/polyfills/intl-pluralrules)로 폴리필을 적용할 수 있습니다.
 - (선택 사항) [Intl.RelativeTimeFormat](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/RelativeTimeFormat): [`formatRelativeTime`](/docs/react-intl/api#formatrelativetime) 또는 [`FormattedRelativeTime`](/docs/react-intl/components#formattedrelativetime)을 사용할 때 필요합니다. [이 패키지](/docs/polyfills/intl-relativetimeformat)로 폴리필을 적용할 수 있습니다.
 - (선택 사항) [Intl.DisplayNames](https://tc39.es/proposal-intl-displaynames/): [`formatDisplayName`](/docs/react-intl/api#formatdisplayname) 또는 [`FormattedDisplayName`](/docs/react-intl/components#formatteddisplayname)을 사용할 때 필요합니다. [이 패키지](/docs/polyfills/intl-displaynames)로 폴리필을 적용할 수 있습니다.
 
 - (선택 사항) `Intl.DurationFormat`: [`formatDuration`](/docs/react-intl/api#formatduration), `formatDurationToParts`, [`FormattedDuration`](/docs/react-intl/components#formattedduration), `FormattedDurationParts`를 사용할 때 필요합니다. [`@formatjs/intl-durationformat`](/docs/polyfills/intl-durationformat)으로 폴리필을 적용할 수 있습니다.
-
-공식 지원 대상은 IE11과 Edge, Chrome, Firefox의 최신 두 버전입니다.
 
 ## Node.js
 

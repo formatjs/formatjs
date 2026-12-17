@@ -8,7 +8,7 @@ React Intl v2에서는 로케일 데이터 모듈이 React Intl 내부의 로케
 
 ### 브라우저에서 `addLocaleData()` 호출 추가
 
-이제 불러온 로케일 데이터를 인수로 전달해 [`addLocaleData()`](/docs/react-intl/api#addlocaledata) 함수를 호출해야 합니다. 클라이언트 JavaScript의 기본 진입점에서 다음과 같이 처리할 수 있습니다.
+이제 불러온 로케일 데이터를 인수로 전달해 `addLocaleData()` 함수를 호출해야 합니다. 클라이언트 JavaScript의 기본 진입점에서 다음과 같이 처리할 수 있습니다.
 
 여기서는 요청에 따라 로케일 데이터용 `<script>`를 추가한다고 가정합니다. 예를 들어 프랑스어 사용자의 경우 다음과 같습니다.
 
@@ -42,7 +42,7 @@ if ('ReactIntlLocaleData' in window) {
 
 ## Intl 믹스인 제거
 
-**React Intl v2에서 `IntlMixin`이 제거되었습니다.** 이 믹스인은 앱의 컴포넌트 계층 전체에 `locales`, `formats`, `messages`를 자동으로 전달하고 `format*()` 함수를 통해 명령형 API를 제공했습니다. 이제 이 두 역할은 각각 [`<IntlProvider>`](/docs/react-intl/components#intlprovider)와 [`injectIntl()`](/docs/react-intl/api#injection-api)이 담당합니다.
+**React Intl v2에서 `IntlMixin`이 제거되었습니다.** 이 믹스인은 앱의 컴포넌트 계층 전체에 `locales`, `formats`, `messages`를 자동으로 전달하고 `format*()` 함수를 통해 명령형 API를 제공했습니다. 이제 이 두 역할은 각각 [`<IntlProvider>`](/docs/react-intl/components#intlprovider)와 `injectIntl()`이 담당합니다.
 
 ### `IntlProvider`로 전환
 
@@ -64,7 +64,7 @@ ReactDOM.render(
 
 ### `injectIntl()`로 전환
 
-`IntlMixin`은 사용자 지정 컴포넌트에서 `format*()` 메서드를 사용할 수 있도록 명령형 API도 제공했습니다. 예를 들어 `formatDate()`로 날짜를 포맷해 `title`이나 `aria` 속성에 사용할 문자열을 얻을 수 있었습니다. 이제 `IntlMixin`을 제거하고 대신 고차 컴포넌트(HOC) 팩토리 함수인 [`injectIntl()`](/docs/react-intl/api#injectintl)을 사용해 `props`로 명령형 API를 주입하세요.
+`IntlMixin`은 사용자 지정 컴포넌트에서 `format*()` 메서드를 사용할 수 있도록 명령형 API도 제공했습니다. 예를 들어 `formatDate()`로 날짜를 포맷해 `title`이나 `aria` 속성에 사용할 문자열을 얻을 수 있었습니다. 이제 `IntlMixin`을 제거하고 대신 고차 컴포넌트(HOC) 팩토리 함수인 `injectIntl()`을 사용해 `props`로 명령형 API를 주입하세요.
 
 다음은 `injectIntl()`과 명령형 [`formatDate()`](/docs/react-intl/api#formatdate) API를 사용하는 사용자 지정 무상태 컴포넌트 `<RelativeTime>`의 예입니다.
 
@@ -181,12 +181,12 @@ let message = this.props.intl.formatMessage({id: 'some.message.id'}, values)
 
 <Admonition type="info">
   React Intl v2에서는 [`formatMessage()`](/docs/react-intl/api#formatmessage)
-  함수를 [`injectIntl()`](/docs/react-intl/api#injectintl)으로 주입합니다.
+  함수를 `injectIntl()`으로 주입합니다.
 </Admonition>
 
 ### `FormattedMessage` 및 `FormattedHTMLMessage` 인스턴스 변경
 
-React Intl v2에서는 두 컴포넌트의 속성이 완전히 바뀌었습니다. 이전에는 `message` 속성을 받고 나머지 속성을 모두 메시지의 플레이스홀더에 채울 값으로 처리했습니다. 이제 [`<FormattedMessage>`](/docs/react-intl/components#formattedmessage)와 [`<FormattedHTMLMessage>`](/docs/react-intl/components#formattedhtmlmessage)는 메시지 설명자와 동일한 속성에 더해 새로운 `values` 속성을 받습니다.
+React Intl v2에서는 두 컴포넌트의 속성이 완전히 바뀌었습니다. 이전에는 `message` 속성을 받고 나머지 속성을 모두 메시지의 플레이스홀더에 채울 값으로 처리했습니다. 이제 [`<FormattedMessage>`](/docs/react-intl/components#formattedmessage)와 `<FormattedHTMLMessage>`는 메시지 설명자와 동일한 속성에 더해 새로운 `values` 속성을 받습니다.
 
 새로운 `values` 속성은 메시지의 모든 플레이스홀더 값을 하나의 객체로 묶습니다.
 
@@ -250,5 +250,5 @@ let relative = this.props.intl.formatRelative(date, {
 <Admonition type="info">
   React Intl v2에서는
   [`formatRelative()`](/docs/react-intl/api#formatrelativetime) 함수를
-  [`injectIntl()`](/docs/react-intl/api#injectintl)으로 주입합니다.
+  `injectIntl()`으로 주입합니다.
 </Admonition>

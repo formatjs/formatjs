@@ -9,7 +9,7 @@
 
 이 패키지는 JavaScript 앱의 문자열 메시지를 관리하고, 앱 사용자에게 맞게 현지화된 문자열로 포맷하는 방법을 제공하는 것을 목표로 합니다. 이 패키지는 브라우저에서도, Node.js를 통해 서버에서도 사용할 수 있습니다.
 
-이 구현은 [Strawman 제안](http://wiki.ecmascript.org/doku.php?id=globalization:messageformatting)을 기반으로 하지만, 몇 가지 부분에서는 제안과 다르게 구현되어 있습니다.
+이 구현은 [Strawman 제안](https://web.archive.org/web/20170121112743/http://wiki.ecmascript.org/doku.php?id=globalization:messageformatting)을 기반으로 하지만, 몇 가지 부분에서는 제안과 다르게 구현되어 있습니다.
 
 <Admonition type="info" title="향후 변경 사항">
   이 `IntlMessageFormat` API는 ECMA-402와의 일관성을 유지하기 위해 변경될 수
@@ -78,7 +78,7 @@ new IntlMessageFormat(
 
 ### 최신 `Intl` 의존성
 
-이 패키지는 런타임에 [`Intl`](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Intl) 전역 객체가 존재한다고 가정합니다. `Intl`은 모든 최신 브라우저(IE11+)와 Node(full ICU 포함)에 존재합니다. 이 패키지가 사용하는 `Intl` 메서드는 다음과 같습니다.
+이 패키지는 런타임에 [`Intl`](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Intl) 전역 객체가 존재한다고 가정합니다. `Intl`은 모든 최신 브라우저와 Node(full ICU 포함)에 존재합니다. 이 패키지가 사용하는 `Intl` 메서드는 다음과 같습니다.
 
 1. 숫자 포맷팅을 위한 `Intl.NumberFormat`([@formatjs/intl-numberformat](/docs/polyfills/intl-numberformat)으로 폴리필 가능)
 2. 날짜/시간 포맷팅을 위한 `Intl.DateTimeFormat`([@formatjs/intl-datetimeformat](/docs/polyfills/intl-datetimeformat)으로 폴리필 가능)

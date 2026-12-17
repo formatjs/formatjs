@@ -16,7 +16,7 @@ $ mocha --recursive test/
 
 #### 브라우저
 
-브라우저에서 `node_modules`의 폴리필을 로드하거나, Financial Times의 [polyfill-fastly.io](https://polyfill-fastly.io/v2/docs/) 서비스를 사용할 수 있습니다.
+브라우저에서 `node_modules`의 폴리필을 로드하거나, Financial Times의 [polyfill-fastly.io](https://polyfill-fastly.io/) 서비스를 사용할 수 있습니다.
 
 ```html
 <script src="https://polyfill-fastly.io/v2/polyfill.min.js?features=Intl,Intl.~locale.en-US"></script>
@@ -24,7 +24,7 @@ $ mocha --recursive test/
 
 ## 얕은 렌더링
 
-React의 `react-addons-test-utils` 패키지에는 앱의 React 컴포넌트를 테스트할 때 사용할 수 있는 [얕은 렌더링](http://facebook.github.io/react/docs/test-utils.html#shallow-rendering) 기능이 포함되어 있습니다. `ReactShallowRenderer`로 테스트하려는 컴포넌트가 React Intl, 특히 `useIntl()`이나 `<Formatted*>` 컴포넌트를 사용한다면 추가 설정 작업이 필요합니다. React Intl 컴포넌트는 `<IntlProvider>` 안에 중첩되어 있어야 하기 때문입니다.
+React의 `react-addons-test-utils` 패키지에는 앱의 React 컴포넌트를 테스트할 때 사용할 수 있는 [얕은 렌더링](https://legacy.reactjs.org/docs/shallow-renderer.html) 기능이 포함되어 있습니다. `ReactShallowRenderer`로 테스트하려는 컴포넌트가 React Intl, 특히 `useIntl()`이나 `<Formatted*>` 컴포넌트를 사용한다면 추가 설정 작업이 필요합니다. React Intl 컴포넌트는 `<IntlProvider>` 안에 중첩되어 있어야 하기 때문입니다.
 
 ### React Intl을 사용하는 예제 컴포넌트 테스트하기
 
@@ -174,11 +174,11 @@ test('app main should be rendered', () => {
 })
 ```
 
-실행 가능한 예제는 [여기](https://github.com/formatjs/formatjs/tree/master/packages/react-intl/examples/jest-snapshot-testing)에서, Jest에 대한 자세한 정보는 [여기](http://facebook.github.io/jest/)에서 확인할 수 있습니다.
+Jest에 대한 자세한 정보는 [여기](https://jestjs.io/)에서 확인할 수 있습니다.
 
 ### DOM 테스트
 
-Jest로 DOM 테스트를 하려면 위의 `@testing-library/react` 섹션을 참고하거나 Jest 공식 [문서](http://facebook.github.io/jest/docs/tutorial-react.html#dom-testing)를 확인하세요.
+Jest로 DOM 테스트를 하려면 위의 `@testing-library/react` 섹션을 참고하거나 Jest 공식 [문서](https://jestjs.io/docs/29.7/tutorial-react#dom-testing)를 확인하세요.
 
 ## Vitest
 
