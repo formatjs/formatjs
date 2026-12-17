@@ -1,0 +1,44 @@
+開発者が最新の ECMA-402 Intl API を使えるようにすることは、私たちの目標の 1 つです。そのため、FormatJS は [ECMAScript 公式適合性テストスイート](https://github.com/tc39/test262)で徹底的にテストした高品質なポリフィルも複数提供しています。
+
+現在提供しているポリフィルは次のとおりです。
+
+- [Temporal](/docs/polyfills/temporal)（日付、時刻、カレンダー、タイムゾーン）
+- [Intl.PluralRules](/docs/polyfills/intl-pluralrules)
+- [Intl.RelativeTimeFormat](/docs/polyfills/intl-relativetimeformat)
+- [Intl.ListFormat](/docs/polyfills/intl-listformat)
+- [Intl.DisplayNames](/docs/polyfills/intl-displaynames)
+- [Intl.NumberFormat](/docs/polyfills/intl-numberformat) (ES2020)
+- [Intl.Collator](/docs/polyfills/intl-collator)
+- [Intl.Locale](/docs/polyfills/intl-locale)
+- [Intl.LocaleMatcher](/docs/polyfills/intl-localematcher)
+- [Intl.getCanonicalLocales](/docs/polyfills/intl-getcanonicallocales)
+- [Intl.DateTimeFormat](/docs/polyfills/intl-datetimeformat) (ES2020)
+- [Intl.Segmenter](/docs/polyfills/intl-segmenter)
+- [Intl.DurationFormat](/docs/polyfills/intl-durationformat)
+- [Intl.supportedValuesOf](/docs/polyfills/intl-supportedvaluesof)
+
+![ポリフィルの階層構造](/img/polyfills.svg)
+
+# ロケールデータ
+
+ポリフィルのデータには [CLDR 49](https://cldr.unicode.org/downloads/cldr-49) を使っています。DateTimeFormat、NumberFormat、DisplayNames、ListFormat、RelativeTimeFormat は、それぞれ 657 個のロケールデータファイルを提供します。CLDR 48.2 と比べて、上流で 5 ロケールが追加され、114 ロケールが削除されました。`locale-data/aa` など、削除されたロケールはインポートできなくなりました。アップグレード時には利用可能なロケールデータファイルを確認してください。ローカライズされた名前やフォーマットパターンも CLDR のリリースに伴って変わる場合があります。
+
+ロケールスクリプトは、ポリフィルがインストール済みならすぐにデータを登録し、未インストールならインストールまでキューに入れておきます。各スクリプトはデータを一度だけ含み、一時変数のスコープを限定しているため、複数のロケールスクリプトを一緒に読み込めます。
+
+# 数値入力
+
+DateTimeFormat、RelativeTimeFormat、期間の各フィールド、数値オプションは ECMAScript の Number 変換を使うため、BigInt 入力を受け付けません。NumberFormat と PluralRules のフォーマット対象の値には別の数学的な値への変換処理を使うため、BigInt に対応しています。
+
+# polyfill-fastly.io との連携
+
+基本的な用途では、上記の依存関係を自動的に解決してくれる [polyfill-fastly.io](https://polyfill-fastly.io/) または [polyfill-library](https://github.com/mrhenry/polyfill-library) でポリフィルのバンドルを生成することを推奨します。
+
+## 適合性テスト
+
+このリポジトリでは、各ポリフィルを個別にインストールした状態と、12 種すべてを一緒にインストールした状態の両方で Test262 を実行します。組み合わせテストでは、単独テストだとネイティブの Intl 実装に処理を委ねてしまうような相互作用も検証できます。
+
+組み合わせた状態での回帰チェックには `bazel test //tools/test262:combined` を実行します。失敗のベースラインをレビュー済みでも、完全に適合しているとは限りません。失敗が 0 件か確認するには、各パッケージの `test262-strict` ターゲットまたは `//tools/test262:combined-<polyfill>-strict` を使ってください。件数と残っている失敗は [`knowledge-base/014-test262-conformance.md`](https://github.com/formatjs/formatjs/blob/main/knowledge-base/014-test262-conformance.md) で追跡しています。
+
+組み合わせテストスイートでは、テストハーネスのワーカーを 4 つ使い、それに見合う CPU を予約します。これにより、テストごとのプロセス分離を保ち、対象テストを省かずに、スイート全体を CI の制限時間内に実行できます。
+
+Test262 の前処理では、上流のロケールメタデータに対応する共有ロケールフィクスチャを読み込みます。これには全ポリフィルを一緒にインストールしたときに使われる依存関係も含まれます。

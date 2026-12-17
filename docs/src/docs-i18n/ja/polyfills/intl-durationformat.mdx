@@ -1,0 +1,283 @@
+Intl.DurationFormat のポリフィルです。
+
+[![npm Version](https://img.shields.io/npm/v/@formatjs/intl-durationformat.svg?style=flat-square)](https://www.npmjs.com/package/@formatjs/intl-durationformat)
+![size](https://badgen.net/bundlephobia/minzip/@formatjs/intl-durationformat)
+
+## ECMA-402 仕様への準拠
+
+このパッケージは `Intl.DurationFormat` を実装しています。テスト済みのカバレッジと既知の制限事項については、[適合性レポート](https://github.com/formatjs/formatjs/blob/main/knowledge-base/014-test262-conformance.md)をご覧ください。
+
+期間のようなオブジェクトのフィールドには、Number への変換が 1 回だけ適用されます。結果が小数や有限でない値の場合は
+`RangeError` がスローされ、BigInt と Symbol の値は `TypeError` をスローします。
+
+`document.all` のようなホストオブジェクトは、`Temporal.Duration.prototype.toLocaleString` を介してフォーマットする場合も含め、オプションや期間のようなオブジェクトのフィールドにおいてオブジェクトとしてのセマンティクスを保持します。
+
+Temporal は DurationFormat の前後どちらで読み込んでもかまいません。互換性のある
+Temporal の実装を読み込んだら、その名前空間を登録すると、ブランド付きの期間や
+ISO の期間文字列をフォーマットできます。
+
+```ts
+import {DurationFormat} from '@formatjs/intl-durationformat'
+
+DurationFormat.__addTemporalNamespace(Temporal)
+new DurationFormat('en', {style: 'digital'}).format('PT1H2M3S') // '1:02:03'
+```
+
+FormatJS の Temporal インストーラーは自動的に登録を行います。登録は、Temporal の公開メソッドやゲッターを変更する前に行ってください。フォーマット処理では、取得済みの組み込みオブジェクトが使用されます。
+
+### 仕様の詳細
+
+- **TC39 提案**: [Intl.DurationFormat](https://tc39.es/proposal-intl-duration-format/)
+- **ステージ**: Stage 4（確定済み）
+- **ECMA-402 のエディション**: 第 12 版（2025 年 6 月）
+- **仕様のページ**: 57-62
+
+### ✅ すべての機能を実装済み
+
+#### コアメソッド
+
+- **`format(duration)`** - 期間オブジェクトをローカライズされた文字列にフォーマットする
+- **`formatToParts(duration)`** - 期間をフォーマットし、パートの配列を返す
+- **`resolvedOptions()`** - 解決されたフォーマットオプションを返す
+- **`supportedLocalesOf(locales)`** - どのロケールがサポートされているかを確認する
+
+#### スタイルのオプション
+
+4 つのスタイルの値すべてがサポートされています。
+
+- **`'long'`** - 完全な形式（例: "3 hours, 25 minutes"）
+- **`'short'`**（デフォルト） - 省略形式（例: "3 hr, 25 min"）
+- **`'narrow'`** - 最もコンパクトな形式（例: "3h 25m"）
+- **`'digital'`** - デジタル時計の形式（例: "3:25:00"）
+
+#### 期間の単位
+
+10 個の期間フィールドすべてが完全にサポートされています。
+
+- **年**（`years`）
+- **月**（`months`）
+- **週**（`weeks`）
+- **日**（`days`）
+- **時**（`hours`）
+- **分**（`minutes`）
+- **秒**（`seconds`）
+- **ミリ秒**（`milliseconds`）
+- **マイクロ秒**（`microseconds`）
+- **ナノ秒**（`nanoseconds`）
+
+各単位は複数のフォーマットスタイルをサポートしています。
+
+- `'long'`、`'short'`、`'narrow'` - テキストベースの形式
+- `'numeric'` - 数値形式
+- `'2-digit'` - 2 桁の数値形式（時、分、秒用）
+
+#### 表示の制御
+
+単位ごとの表示オプションで、値は `'always'` | `'auto'` です。
+
+- `yearsDisplay`、`monthsDisplay`、`weeksDisplay`、`daysDisplay`
+- `hoursDisplay`、`minutesDisplay`、`secondsDisplay`
+- `millisecondsDisplay`、`microsecondsDisplay`、`nanosecondsDisplay`
+
+`'auto'` に設定すると、ゼロの値は省略されます。`'always'` に設定すると、ゼロの値も含まれます。
+
+#### その他のオプション
+
+- **`fractionalDigits`** - 小数部の精度を制御（0〜9 桁）
+- **`numberingSystem`** - 代替の記数法（50 以上をサポート）
+- **`localeMatcher`** - ロケール解決のアルゴリズム（`'best fit'` または `'lookup'`）
+
+### 使用例
+
+#### グローバルインポート
+
+```js
+import '@formatjs/intl-durationformat/polyfill.js'
+
+const formatter = new Intl.DurationFormat('en', {
+  style: 'long',
+  hours: 'numeric',
+  minutes: 'numeric',
+  seconds: 'numeric',
+})
+
+formatter.format({hours: 3, minutes: 25, seconds: 7})
+// "3 hours, 25 minutes, 7 seconds"
+
+// Digital format
+const digital = new Intl.DurationFormat('en', {style: 'digital'})
+digital.format({hours: 1, minutes: 30, seconds: 45})
+// "1:30:45"
+
+// formatToParts
+const parts = formatter.formatToParts({hours: 2, minutes: 30})
+// [
+//   {type: "integer", value: "2", unit: "hour"},
+//   {type: "literal", value: " hours, "},
+//   {type: "integer", value: "30", unit: "minute"},
+//   {type: "literal", value: " minutes"}
+// ]
+```
+
+<Admonition type="info">
+    グローバルインポートには TypeScript の型宣言が含まれていません。
+    TypeScript プロジェクトでは、代わりに ES モジュールのインポートを使用することをおすすめします。
+
+    グローバルインポートを使用する場合は、型エラーを防ぐために、対応する型宣言ファイル（.d.ts）を手動でプロジェクトに含める必要があります。
+
+</Admonition>
+
+#### ES モジュール
+
+```js
+import {DurationFormat} from '@formatjs/intl-durationformat'
+
+const formatter = new DurationFormat('en', {
+  style: 'long',
+  hours: 'numeric',
+  minutes: 'numeric',
+  seconds: 'numeric',
+})
+
+formatter.format({hours: 3, minutes: 25, seconds: 7})
+// "3 hours, 25 minutes, 7 seconds"
+```
+
+## インストール
+
+<Tabs
+groupId="npm"
+defaultValue="npm"
+values={[
+{label: 'npm', value: 'npm'},
+{label: 'yarn', value: 'yarn'},
+{label: 'pnpm', value: 'pnpm'},
+]}>
+<TabItem value="npm">
+
+```sh
+npm i @formatjs/intl-durationformat
+```
+
+</TabItem>
+<TabItem value="yarn">
+
+```sh
+yarn add @formatjs/intl-durationformat
+```
+
+</TabItem>
+<TabItem value="pnpm">
+
+```sh
+pnpm add @formatjs/intl-durationformat
+```
+
+</TabItem>
+</Tabs>
+
+## 要件
+
+- [`Intl.ListFormat`](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Intl/ListFormat) または[ポリフィル](intl-listformat)
+- [`Intl.NumberFormat`](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Intl/NumberFormat) または[ポリフィル](intl-numberformat)。
+
+DurationFormat のインスタンスを作成する前に、必要な NumberFormat または ListFormat のポリフィルを読み込んでください。新しいインスタンスがインストール済みのフォーマッターを使用するように、パッケージの `polyfill` または `polyfill-force` のエントリーポイントを使用してください。各インスタンスは、構築時に選択したフォーマッターを保持します。
+
+## 使い方
+
+### シンプルな使い方
+
+```tsx
+import '@formatjs/intl-durationformat/polyfill.js'
+```
+
+### 動的インポートと機能検出
+
+```tsx
+import {shouldPolyfill} from '@formatjs/intl-durationformat/should-polyfill.js'
+
+async function polyfill() {
+  if (shouldPolyfill()) {
+    await import('@formatjs/intl-durationformat/polyfill-force.js')
+  }
+}
+```
+
+## 記数法の検証
+
+形式は正しいもののサポートされていない `numberingSystem` オプションは、ロケールでサポートされている記数法にフォールバックします。`RangeError` をスローするのは、形式が不正な Unicode タイプ識別子の場合のみです。
+
+## 期間レコードの検証
+
+各期間フィールドは、ECMA-402 で定められた順序で 1 回だけ読み取られます。フィールドは、符号が共通する有限の整数に変換できる必要があります。無効な数値フィールドは `RangeError` をスローし、空のレコードは `TypeError` をスローします。年、月、週の絶対値は
+`2 ** 32` 未満、正規化された秒の絶対値は `2 ** 53` 未満である必要があります。秒未満の値も、上限の比較に正確に反映されます。
+
+## 組み込みのメタデータ
+
+`DurationFormat.length` は `0`、`DurationFormat.supportedLocalesOf.length` は `1` です。インスタンスは `Symbol.toStringTag` によって `[object Intl.DurationFormat]` として識別されます。
+`resolvedOptions()` は仕様で定められた順序でプロパティを返し、明示的な値が設定されていない場合は
+`fractionalDigits` を省略します。
+
+## 負の期間
+
+負の期間では、最初に表示される単位にマイナス記号が 1 つだけ付きます。これは先頭がゼロの場合も同様です。英語で `{seconds: -1}` をデジタル形式でフォーマットすると `"-0:00:01"` になります。
+`format()` と `formatToParts()` のどちらでも、2 番目以降の単位には符号が付きません。
+
+数値の期間フィールドでは、値が大きくても桁区切り記号は省略されます。時計の区切り文字は、フォーマッターの構築時に解決されたロケールに従います。テキストのスタイルでは、ロケールの桁区切りが保持されます。小数の演算では、入力された各
+Number の正確な整数値が保持されます。これには安全な整数の範囲を超える値も含まれます。
+
+数値の時刻スタイルは、より小さい単位へと引き継がれます。分と秒はデフォルトで表示されたままとなり、それより小さい小数の単位には `auto` が使われます。小数の単位では、`always` の表示を指定したり、後ろにテキストの単位スタイルを続けたりすることはできません。
+
+数値で表示される時と秒の間にある 0 分は、`minutesDisplay: "auto"` を指定した場合でも表示されたままとなります。たとえば、`{hours: 1, seconds: 1}` は `"1:00:01"` とフォーマットされます。
+
+記数法の解決には、依存先として選択された `Intl.NumberFormat` がサポートする記数法が含まれ、ロケールのデフォルトが先頭に保たれます。サポートの有無はコンストラクターごとに遅延してチェックされます。時刻の区切り文字のデータには、CLDR が提供するすべての記数法の記号レコードが含まれます。
+
+### Temporal との統合
+
+このパッケージを読み込む前に Temporal の実装が利用可能な場合、
+`format` と `formatToParts` は `Temporal.Duration.from` を介して ISO の期間文字列を受け付けます。
+Temporal の期間は取得済みの組み込みゲッターで読み取られるため、後から
+`Temporal.Duration.prototype` を変更してもフォーマットには影響しません。通常の期間のようなオブジェクトでは、ECMA-402 のプロパティの読み取り順序が維持されます。
+
+Temporal がない場合でも期間のようなオブジェクトは引き続きサポートされますが、期間文字列は
+`RangeError` をスローします。この統合は、Temporal 提案による Intl の変更に従っています。
+
+## Rust Hermes 拡張
+
+ネイティブ版では、期間の検証、ロケール/オプションの解決、フォーマットを Rust で実装しています。Hermes のファサードは、ゲッターの呼び出し順序、プリミティブへの型変換、レシーバーのブランド、取得済みの Temporal の組み込みオブジェクトを保持します。ソースとバイトコードのインストーラーは同じファクトリーを使用し、どちらもこの TypeScript パッケージと比較されています。
+
+期間のロケールと時刻の区切り文字のメタデータは静的なままです。ネイティブの NumberFormat と
+ListFormat の依存関係は、コンパイル済みの SDK のロケールデータを使用するため、JS の公開フォーマッターのコールバックは必要ありません。インストール、データのフック、Temporal のタイミング、独立したコンシューマーについては、
+[Hermes SDK ガイド](/docs/guides/hermes-intl)をご覧ください。
+
+## 計測されたパフォーマンス
+
+### TypeScript とネイティブ JavaScript
+
+2026-10-31 に Apple M4 Max、macOS arm64、Node 24.14.0 / ICU 78.2 で計測。ソースは `56d15e997`。ウォームアップ済みの 7 ラウンドの中央値です。
+
+| 操作                        | TS ops/s | TS フルヘルパー ops/s | ネイティブ JS ops/s |
+| --------------------------- | -------: | --------------------: | ------------------: |
+| format（long）              |   89,664 |                89,675 |              31,950 |
+| formatToParts（long）       |   91,340 |                89,470 |              29,683 |
+| format（digital）           |  132,696 |               176,617 |              77,434 |
+| formatToParts（digital）    |  134,372 |               172,715 |              65,289 |
+| construct + resolvedOptions |  184,968 |               175,152 |              33,707 |
+
+TS はホストの Intl ヘルパーを使用し、TS フルヘルパーは FormatJS のすべての Intl API をインストールします。モジュールの読み込みとデータの登録は除外されています。構築の行には
+`resolvedOptions()` が含まれます。これらはデスクトップでのマイクロベンチマークであり、ネイティブのロケールデータは異なる場合があります。† はノイズの大きい行（ラウンドの最大/最小 > 1.5）を示します。[ワークロード、コマンド、生の結果](https://github.com/formatjs/formatjs/tree/main/benchmarks/polyfills)をご覧ください。
+
+### Rust コア
+
+| Rust コアの操作             | µs/call | Rust コア ops/s |
+| --------------------------- | ------: | --------------: |
+| format（long）              |   4.084 |         244,837 |
+| formatToParts（long）       |   3.996 |         250,227 |
+| format（digital）           |   1.719 |         581,591 |
+| formatToParts（digital）    |   1.628 |         614,293 |
+| construct + resolvedOptions |   0.806 |       1,241,261 |
+
+同じマシンとソースリビジョン、最適化された Rust ビルド、ウォームアップ済みの 7 ラウンドで計測。
+Rust コアの計測値には Hermes/JSI と JS の境界での処理は含まれず、入力は事前に用意した
+Rust の文字列/UTF-16 です。データや API 境界の違いがあるため、TS/ネイティブ JS に対して直接的な高速化を主張することはできません。† はラウンドの最大/最小 > 1.5 を示します。
+[ワークロードの詳細と生の結果](https://github.com/formatjs/formatjs/tree/main/benchmarks/polyfills#rust-core-suite)。

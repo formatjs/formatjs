@@ -1,0 +1,484 @@
+[公式の ECMAScript 適合性テストスイート](https://github.com/tc39/test262)でテストされている Intl.DateTimeFormat のポリフィルです。
+
+[![npm Version](https://img.shields.io/npm/v/@formatjs/intl-datetimeformat.svg?style=flat-square)](https://www.npmjs.org/package/@formatjs/intl-datetimeformat)
+![size](https://badgen.net/bundlephobia/minzip/@formatjs/intl-datetimeformat)
+
+<Admonition type="caution">
+  グレゴリオ暦と ISO 8601
+  は組み込まれています。その他のカレンダーには、オプションのモジュールと
+  ロケールのパターンが必要です。読み込まれていないカレンダーを要求した場合は、読み込み済みの
+  カレンダーにフォールバックします。
+</Admonition>
+
+オフセット形式の `timeZone` 文字列には、`+05:30` のような時/分の形式を使用します。
+
+タイムゾーンパックは、IANA の TZif ファイルに含まれる過去の遷移と、将来にわたって繰り返されるルールを保持しています。夏時間（DST）は、固定されたリリースのルールを使って 2100 年以降も継続されます。そのリリース後に法律が変更された場合は、タイムゾーンデータの更新が必要です。
+
+## ECMA-402 仕様への準拠
+
+プライベートスロット、ロケール、パターンのキャッシュは、モジュールの読み込み時に
+WeakMap のメソッドを取得して保持します。
+
+このパッケージは `Intl.DateTimeFormat` を実装しています。テスト済みのカバレッジと既知の制限事項については、[適合性レポート](https://github.com/formatjs/formatjs/blob/main/knowledge-base/014-test262-conformance.md)をご覧ください。
+
+パターンのレンダリングでは、認識されないフィールドは `unknown` パートとして保持されます。2 桁のフィールドは、補助文字の数字を含め、末尾の 2 つの Unicode コードポイントを保持します。
+
+0 以下のカレンダー表示年は
+[ECMA-402 §11.5.4 step 15.f.iv](https://tc39.es/ecma402/#sec-formatdatetimepattern) に従います。つまり、表示される年は `1 - year` です。たとえば、仏暦 0 年は 1 と表示されますが、ネイティブの ICU は現在 0 と表示します。カレンダーの演算では元の年が維持されます。グレゴリオ暦/ISO のローカル時刻レコードは、
+[§11.5.12 Table 17](https://tc39.es/ecma402/#sec-datetimeformat-tolocaltime-records) に従って符号付きの天文年を保持します。フォーマット時には、0 年は紀元前 1 年に、−1 年は紀元前 2 年に変換されます。
+
+内部でのロケールパターンのパースは、取得済みの文字列操作を使用して [ECMA-402 §9.2.15](https://tc39.es/ecma402/#sec-partitionpattern)
+に従います。フォーマッター全体の適合性については、引き続き上記のレポートで追跡しています。
+
+`formatToParts` の結果の割り当ては
+[ECMA-262 §10.4.2.2 ArrayCreate](https://tc39.es/ecma262/#sec-arraycreate) に従います。返される各パートは、書き込み可能・列挙可能・設定可能な独自の `type` と
+`value` データプロパティを持ちます。
+
+TypeScript と Rust では、Bazel CI で ICU4J 79.1 のスナップショットとの独立した比較も実行しています。17 のロケール、カレンダー、記数法、夏時間、スタイル、秒の小数部、範囲のパートを対象とした 12,808 ケースです。スナップショットには、ECMA-402 で求められる差異を含め、ICU4J と ICU4C の生の結果がそのまま保持されています。これは ICU との完全な同等性を意味するものではありません。[スナップショットのカバレッジ](https://github.com/formatjs/formatjs/tree/main/crates/intl_datetimeformat/tests)をご覧ください。
+ICU4C 79 では、12/24 時間制と明示的なフレキシブルな時間帯（day period）を含む、時間帯の境界にまたがる範囲文字列 145 件を
+ICU4J に対して独立にチェックしています。完全な監査では、5,678 件の範囲について ICU4C の文字列とパートも取得しています。分類されていない差異があると監査は失敗し、エンドポイントのフィールドの結果によって仕様に基づく修正が確認されます。生成された範囲テンプレートはマッチングの前に展開され、パッケージサイズのテストによってロケールデータの肥大化を防いでいます。
+
+### 実装済みの機能
+
+#### ✅ コアメソッド
+
+- **`format(date)`** - 単一の日付/時刻をフォーマットする
+- **`formatToParts(date)`** - 日付/時刻をフォーマットし、パートの配列を返す
+- **`formatRange(startDate, endDate)`** - 日付の範囲をフォーマットする（[提案](https://github.com/tc39/proposal-intl-DateTimeFormat-formatRange)）
+- **`formatRangeToParts(startDate, endDate)`** - 日付の範囲をフォーマットし、各パートの由来を示す情報を付けてパートの配列を返す
+- **`resolvedOptions()`** - 解決されたフォーマットオプションを返す
+
+範囲のパターンでは、単一の日付のパターンとは異なるフィールド幅を使用できます。範囲が折りたたまれる場合は、単一の日付の出力が再利用されます。共有されるフィールドには開始側のエンドポイントが使われます。
+
+#### Temporal の入力
+
+このポリフィルをインポートする前に `globalThis.Temporal` が利用可能な場合、4 つのフォーマットメソッドはすべて `Temporal.PlainDate`、`PlainDateTime`、`PlainTime`、
+`PlainYearMonth`、`PlainMonthDay`、`Instant` の値を受け付けます。Plain 系の値はウォールクロックのフィールドを使用し、`Instant` はフォーマッターのタイムゾーンを使用します。範囲のエンドポイントは同じ Temporal の型である必要があります。`ZonedDateTime` は、
+[Temporal の Intl 統合](https://tc39.es/proposal-temporal/#sec-temporal-handledatetimevalue)で求められているとおり拒否されます。フォーマット処理は取得済みの Temporal の組み込みオブジェクトを読み取ってインスタンスでのオーバーライドを無視し、従来の `RegExp` の状態を変更することなく入力フィールドを変換します。
+
+ネイティブの Temporal がないランタイムでは、
+[`@formatjs/temporal`](/docs/polyfills/temporal) をインストールして最初に読み込みます。
+
+```js
+import '@formatjs/temporal/polyfill.js'
+import '@formatjs/intl-datetimeformat/polyfill-force'
+import '@formatjs/intl-datetimeformat/locale-data/en'
+```
+
+オプションは、入力の型に関係するフィールドのみを選択します。指定したフィールドのうち入力の型に該当するものが 1 つもない場合は
+`TypeError` がスローされ、互換性のないカレンダーは `RangeError` をスローします。サポートされているカレンダーは `gregory`、`iso8601`、`buddhist`、`coptic`、
+`ethiopic`、`ethioaa`、`roc`、`indian`、`islamic-civil`、`islamic-tbla`、`islamic-umalqura`、`persian`、
+`japanese`、`hebrew`、`chinese`、`dangi` です。`PlainYearMonth` と `PlainMonthDay` では、
+`iso8601` を含め、フォーマッターのカレンダーが完全に一致している必要があります。カレンダーのエイリアスは正規化されます。`calendar: 'islamicc'` を指定すると `islamic-civil` が選択されます。
+
+#### ✅ dateStyle と timeStyle のオプション
+
+- **提案**: [Intl.DateTimeFormat dateStyle & timeStyle](https://github.com/tc39/proposal-intl-datetime-style)
+- **値**: `'full'`、`'long'`、`'medium'`、`'short'`
+- **使い方**: 個別に、または組み合わせて使用し、日付/時刻を手早くフォーマットできます
+- **例**:
+
+#### グローバルインポート
+
+```js
+new Intl.DateTimeFormat('en', {dateStyle: 'long', timeStyle: 'short'})
+// "January 1, 2024 at 12:00 PM"
+```
+
+<Admonition type="info">
+    グローバルインポートには TypeScript の型宣言が含まれていません。
+    TypeScript プロジェクトでは、代わりに ES モジュールのインポートを使用することをおすすめします。
+
+    グローバルインポートを使用する場合は、型エラーを防ぐために、対応する型宣言ファイル（.d.ts）を手動でプロジェクトに含める必要があります。
+
+</Admonition>
+
+#### ES モジュール
+
+```js
+import {DateTimeFormat} from '@formatjs/intl-datetimeformat'
+
+new DateTimeFormat('en', {dateStyle: 'long', timeStyle: 'short'})
+// "January 1, 2024 at 12:00 PM"
+```
+
+#### ✅ 拡張された timeZoneName のオプション
+
+過去のタイムゾーンのフォーマットでは、1970 年より前については CLDR の名前をそのまま保持し、ローカライズされた GMT 名にフォールバックする場合はオフセットの秒も含めます。
+
+`timeZoneName` の 6 つの値すべてがサポートされています。
+
+- **`'short'`** - 短い標準形式（例: "EST"、"PST"）
+- **`'long'`** - 長い標準形式（例: "Eastern Standard Time"）
+- **`'shortOffset'`** - UTC オフセット付きの短い形式（例: "GMT-5"）
+- **`'longOffset'`** - UTC オフセット付きの長い形式（例: "GMT-05:00"）
+- **`'shortGeneric'`** - 地域を含まない短い汎用形式（例: "ET"、"PT"）
+- **`'longGeneric'`** - 地域を含まない長い汎用形式（例: "Eastern Time"）
+
+#### ✅ その他の機能
+
+- **dayPeriod** - 時間帯をフォーマット（`'narrow'`、`'short'`、`'long'`）
+- **fractionalSecondDigits** - 秒の小数部の精度を制御（1〜3 桁）
+- **era** - 紀元の情報をフォーマット（`'narrow'`、`'short'`、`'long'`）
+- **hour12** と **hourCycle** - 12/24 時間制の制御
+- **IANA タイムゾーンの完全なサポート** - 正確な夏時間の遷移を備えた 600 以上のタイムゾーン
+- **UTC オフセットのタイムゾーン** - オフセットの直接指定をサポート（例: `'+01:00'`、`'-05:30'`）
+
+### 未実装（Stage 2.7 の提案 - まだ確定していないもの）
+
+- **eraDisplay オプション** - 紀元の表示を制御（`'always'`、`'never'`、`'auto'`）
+- **monthCode のサポート** - グレゴリオ暦以外のカレンダー向けの ISO 8601 の月コード
+
+## 機能
+
+- [dateStyle/timeStyle](https://github.com/tc39/proposal-intl-datetime-style)
+- [formatRange](https://github.com/tc39/proposal-intl-DateTimeFormat-formatRange)
+
+## インストール
+
+<Tabs
+groupId="npm"
+defaultValue="npm"
+values={[
+{label: 'npm', value: 'npm'},
+{label: 'yarn', value: 'yarn'},
+{label: 'pnpm', value: 'pnpm'},
+]}>
+<TabItem value="npm">
+
+```sh
+npm i @formatjs/intl-datetimeformat
+```
+
+</TabItem>
+<TabItem value="yarn">
+
+```sh
+yarn add @formatjs/intl-datetimeformat
+```
+
+</TabItem>
+<TabItem value="pnpm">
+
+```sh
+pnpm add @formatjs/intl-datetimeformat
+```
+
+</TabItem>
+</Tabs>
+
+## 要件
+
+このパッケージには次の機能が必要です。
+
+- [`Intl.getCanonicalLocales`](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Intl/getCanonicalLocales) または[ポリフィル](intl-getcanonicallocales)
+- [`Intl.Locale`](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Intl/Locale) または[ポリフィル](intl-locale)。
+- `formatToParts` を備え、選択した記数法をサポートする [`Intl.NumberFormat`](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/NumberFormat)、または [NumberFormat ポリフィル](intl-numberformat)。
+
+`numberingSystem` オプションとロケールの `nu` 拡張は、アドラム数字のような補助文字の数字を含む、CLDR の数値記数法をサポートしています。2 桁のフィールドは、完全な 2 桁の数字を保持します。要求された記数法をホストがサポートしていない場合は、NumberFormat ポリフィルを読み込んでください。
+
+## 使い方
+
+### polyfill-fastly.io 経由
+
+[polyfill-fastly.io の URL ビルダー](https://polyfill-fastly.io/)を使って、`Intl.DateTimeFormat` 用のポリフィルの script タグを作成できます。デフォルトでは、作成された URL にはロケールデータが含まれません。ロケールデータを追加するには、機能のリストに `Intl.DateTimeFormat.~locale.<locale>` と、必要なポリフィルのロケールデータを追加します。例を示します。
+
+```html
+<!-- Polyfill Intl.DateTimeFormat, its dependencies & `en` locale data -->
+<script src="https://polyfill-fastly.io/v3/polyfill.min.js?features=Intl.DateTimeFormat,Intl.DateTimeFormat.~locale.en,Intl.NumberFormat.~locale.en"></script>
+```
+
+### シンプルな使い方
+
+```tsx
+import '@formatjs/intl-datetimeformat/polyfill.js'
+import '@formatjs/intl-datetimeformat/locale-data/en.js' // locale-data for en
+import '@formatjs/intl-datetimeformat/add-all-tz.js' // Add ALL tz data
+```
+
+このポリフィルは、`Date.prototype.toLocaleString`、
+`toLocaleDateString`、`toLocaleTimeString` も ECMA-402 の動作に置き換えます。これには、`timeZone` だけが指定された場合の標準の日付と時刻のデフォルトも含まれます。無効な日付は
+`"Invalid Date"` を返します。有効な日付に対して無効なロケールやオプションを指定すると例外がスローされます。
+
+`Object.prototype.isPrototypeOf` を置き換えても、フォーマッターの構築には影響しません。
+
+### Temporal の名前空間
+
+DateTimeFormat は、別々にバンドルされた名前空間も含め、Temporal の組み込みブランドを認識します。分離された名前空間を読み込む場合は、フォーマットする前に一度登録してください。
+
+```js
+DateTimeFormat.__addTemporalNamespace(Temporal)
+```
+
+FormatJS の Temporal インストーラーは、この登録を自動的に行います。読み取り関数は登録時に取得されるため、インスタンスのフィールドをシャドウイングしてもフォーマットされる値は変わりません。Temporal のロケールメソッドは、フォーマッターで読み込まれたロケール、カレンダー、タイムゾーンのデータを再利用します。
+
+### オプションのカレンダー
+
+ベースのポリフィルと `locale-data/<locale>.js` には、グレゴリオ暦と ISO 8601 が含まれています。
+ISO 8601 は独自の CLDR パターンを使用し、`2024-01-15` のように年が先頭に来る数値の日付も含まれます。グレゴリオ暦のフォーマットはロケールの日付順に従います。
+ISO のパターンを持たない従来のパックでは、グレゴリオ暦のパターンが使われます。その他のカレンダーには、演算モジュールと、ローカライズされた名前およびパターンの両方が必要です。フォーマッターを構築する前に読み込んでください。
+
+```js
+await import('@formatjs/intl-datetimeformat/polyfill-force.js')
+await Promise.all([
+  import('@formatjs/intl-datetimeformat/locale-data/en.js'),
+  import('@formatjs/intl-datetimeformat-calendar-hebrew'),
+  import('@formatjs/intl-datetimeformat-calendar-hebrew/locale-data/en.js'),
+])
+
+new Intl.DateTimeFormat('en', {calendar: 'hebrew'}).format(new Date())
+```
+
+カレンダーモジュールは自動的に登録され、ポリフィルのインストール前にキューに入れることもできます。演算とロケールのパターンはどちらの順序で読み込まれてもかまいません。両方が読み込まれたカレンダーのみがカレンダーのネゴシエーションに参加します。読み込まれていないカレンダーを要求した場合は、読み込み済みのカレンダーにフォールバックします。既存のフォーマッターは、構築時に選択されたカレンダーを保持します。
+
+必要なカレンダーごとに `@formatjs/intl-datetimeformat-calendar-<calendar>` をインストールしてください。上記のように、パッケージとその `locale-data/<locale>.js` エントリーをインポートします。
+`@formatjs/intl-datetimeformat` 7.7.0 以降が必要です。
+
+7.7.x からアップグレードする場合は、次のインポートを置き換えてください。
+
+- `@formatjs/intl-datetimeformat/calendar-data/<calendar>.js` を
+  `@formatjs/intl-datetimeformat-calendar-<calendar>` に置き換えます。
+- `@formatjs/intl-datetimeformat/calendar-data/<calendar>/<locale>.js` を
+  `@formatjs/intl-datetimeformat-calendar-<calendar>/locale-data/<locale>.js` に置き換えます。
+
+`add-all-calendars.js` は削除されました。必要なカレンダーパッケージをそれぞれインポートしてください。これらのパッケージは `globalThis.Temporal` をインストールしません。
+
+カスタムのプロバイダーも同じ登録 API を使用できます。`__addCalendarData` は
+`{calendar, dateFromTime}` を受け取ります。コールバックはタイムゾーンで調整されたミリ秒を受け取り、
+`{era, year, month, day}`（月は 0 始まり、日は 1 始まり、年は紀元内の年）を返します。
+`__addCalendarLocaleData` は、そのカレンダーの CLDR 形式の名前とパターンを含む
+`{locale, calendar, data, formats}` を受け取ります。カレンダーを選択できるようにするには、両方のレコードを読み込む必要があります。このプロバイダー API は FormatJS 独自の拡張です。
+
+演算モジュールは、ポニーフィルとして使用するための登録レコードもエクスポートしています。
+
+```js
+import {DateTimeFormat} from '@formatjs/intl-datetimeformat'
+import hebrew from '@formatjs/intl-datetimeformat-calendar-hebrew'
+
+DateTimeFormat.__addCalendarData(hebrew)
+// Register base locale data with __addLocaleData and calendar-specific
+// locale records with __addCalendarLocaleData when using the ponyfill directly.
+```
+
+### 動的インポートと機能検出
+
+```tsx
+async function polyfill(locale: string) {
+  const unsupportedLocale = shouldPolyfill(locale)
+  // This locale is supported
+  if (!unsupportedLocale) {
+    return
+  }
+  // Load the polyfill 1st BEFORE loading data
+  await import('@formatjs/intl-datetimeformat/polyfill-force.js')
+
+  // Parallelize CLDR data loading
+  const dataPolyfills = [
+    import('@formatjs/intl-datetimeformat/add-all-tz.js'),
+    import(`@formatjs/intl-datetimeformat/locale-data/${unsupportedLocale}.js`),
+  ]
+  await Promise.all(dataPolyfills)
+}
+```
+
+### IANA タイムゾーンデータベースの追加
+
+タイムゾーンデータには IANA tzdb 2026f を使用しています。キューバは 2027 年 11 月 7 日まで UTC-04 のままです。このリリースでは、ブラジルの 1965 年と 1966 年の遷移も修正されています。
+
+前処理済みの IANA タイムゾーンを 2 種類提供しています。
+
+#### Full: IANA データベースのすべてのタイムゾーンを含む
+
+```tsx
+import '@formatjs/intl-datetimeformat/polyfill.js'
+import '@formatjs/intl-datetimeformat/add-all-tz.js'
+```
+
+#### Golden: IANA データベースからよく使われるタイムゾーンを抜粋したもの
+
+```tsx
+import '@formatjs/intl-datetimeformat/polyfill.js'
+import '@formatjs/intl-datetimeformat/add-golden-tz.js'
+```
+
+`Jan 15, 2026, EST` のようなラベルを得るには、日付のフィールドと `timeZoneName` を組み合わせて使用します。遷移を持つ名前付きゾーンを明示的に指定する場合は、対応するデータパックが必要です。利用できない名前やエイリアスを指定すると `RangeError` がスローされます。
+
+### UTC オフセットのタイムゾーン
+
+`timeZone` オプションは、IANA の名前と分単位の精度の UTC オフセットを受け付けます。[ECMA-402 §11.1.2](https://tc39.es/ecma402/#sec-createdatetimeformat)
+
+#### サポートされている形式
+
+次の UTC オフセットの形式がサポートされています。
+
+- `±HH:MM` - 例: `"+01:00"`、`"-05:00"`（推奨される形式）
+- `±HHMM` - 例: `"+0100"`、`"-0500"`
+- `±HH` - 例: `"+01"`、`"-05"`
+
+`resolvedOptions().timeZone` はオフセットを `±HH:MM` に正規化します。秒を含むオフセットは `RangeError` をスローします。
+
+#### 使用例
+
+```tsx
+import '@formatjs/intl-datetimeformat/polyfill.js'
+import '@formatjs/intl-datetimeformat/locale-data/en.js'
+
+// Using UTC offset timezone
+const formatter = new Intl.DateTimeFormat('en-GB', {
+  timeZone: '+01:00',
+  year: 'numeric',
+  month: 'numeric',
+  day: 'numeric',
+  hour: 'numeric',
+  minute: 'numeric',
+})
+
+console.log(formatter.format(new Date('2024-01-01T00:00:00Z')))
+// Output: "01/01/2024, 01:00"
+
+// Works with @date-fns/tz and other libraries
+const dtf = new Intl.DateTimeFormat('en-GB', {
+  timeZone: '+01:00',
+  hour: 'numeric',
+  timeZoneName: 'longOffset',
+})
+```
+
+#### 互換性
+
+- UTC オフセットと IANA の `Etc/GMT±N` ゾーンは、タイムゾーンデータを読み込まなくても機能します。
+- React Native/Hermes 環境で `@date-fns/tz` などのライブラリと互換性があります
+- Chrome および Node.js 22 以降のネイティブ実装と同じ動作に従います
+
+### デフォルトのタイムゾーン
+
+ポリフィルは、ホストの Intl のタイムゾーンのプライマリ名を優先します。パックにホストのエイリアスしかない場合は、そのエイリアスを使用します。どちらも利用できない場合は
+`UTC` を使用します。
+
+フォーマッターごとにゾーンを選択するには `timeZone` を渡します。オーバーライドを設定するには
+`__setDefaultTimeZone` を呼び出します。置き換え後のパックにオーバーライドで指定したゾーンが含まれていない場合、新しいフォーマッターは、そのゾーンが再び利用可能になるまでホストのゾーンまたは UTC を使用します。
+
+`__setDefaultTimeZone` は仕様に含まれていないため、呼び出す前、かつタイムゾーンデータを読み込んだ後に、その存在を確認するようにしてください。例を示します。
+
+```tsx
+import '@formatjs/intl-datetimeformat/polyfill.js'
+import '@formatjs/intl-datetimeformat/add-all-tz.js'
+
+if ('__setDefaultTimeZone' in Intl.DateTimeFormat) {
+  Intl.DateTimeFormat.__setDefaultTimeZone('America/Los_Angeles')
+}
+```
+
+## テスト
+
+Bazel の `:test262` ターゲットは、上流のスイートをレビュー済みの失敗ベースラインに照らして実行します。ベースラインチェックが成功しても、すべてのテストに合格したことを意味するわけではありません。[適合性レポート](https://github.com/formatjs/formatjs/blob/main/knowledge-base/014-test262-conformance.md)をご覧ください。失敗ゼロを必須とするには `bazel test //packages/intl-datetimeformat:test262-strict` を実行します。
+
+## オフセット形式のタイムゾーン
+
+`timeZone` オプションは、`±HH`、`±HHMM`、`±HH:MM` 形式のオフセットを受け付けます。秒や小数部の成分を含むオフセットは、明示的にゼロ秒を指定した場合も含め、
+`RangeError` をスローします。
+
+`und` のロケールデータを読み込んでも、既存の英語のデータは保持されます。ルートのパターンは、登録の順序にかかわらず、言語固有のパターンとは別に保持されます。
+
+## 小数部を持つタイムスタンプ
+
+フォーマット時には、ミリ秒の小数部を持つタイムスタンプを、カレンダーへの変換の前に 0 方向へ切り捨てます。たとえば、`-0.9` は `0` と同じく Unix エポックとしてフォーマットされます。同じルールが範囲の両方のエンドポイントに適用されます。数値の引数には、標準の
+`ToNumber` 変換が 1 回だけ適用されます。BigInt と Symbol の値は `TypeError` をスローします。
+`format()` や `formatToParts()` で日付を省略した場合は、現在の時刻が使用されます。
+
+Temporal の Instant のフォーマットでは、初期化後にグローバルの `Number` や
+`Number.isSafeInteger` が置き換えられた場合でも、ナノ秒の切り捨てが保持されます。
+
+## 組み込みメソッド
+
+DateTimeFormat のメソッドは `new` で構築できず、独自の
+`prototype` プロパティを持ちません。コンストラクターの `length` は `0`、`supportedLocalesOf.length`
+は `1` で、それぞれ必須の引数の数と一致します。
+
+厳密な ±8,640,000,000,000,000 ミリ秒の TimeClip の範囲外の日付は、どちらかの端点を 1 ミリ秒超える値も含めて `RangeError` をスローします。年の計算にはグレゴリオ暦の演算を使用するため、ローカルのタイムゾーンのオフセットによってネイティブの Date の範囲を超える場合でも、有効な端点はフォーマットされます。
+
+DateTimeFormat のメソッドは、日付の引数を型変換する前に、初期化されたレシーバーを必要とします。そのプロトタイプを継承しても、DateTimeFormat のインスタンスにはなりません。
+
+解決されたオプションは、仕様で定められたプロパティの順序に従います。`hour12` は
+`hourCycle` の後に、スタイルのプロパティはコンポーネントのプロパティの後に続きます。
+
+グレゴリオ暦の天文年の 0 年は、紀元前 1 年としてフォーマットされます。1 年から紀元後（AD）が始まります。
+
+ゼロの UTC オフセットは `+00:00` に正規化されます。名前付きのタイムゾーンのマッチングでは、ASCII の大文字と小文字の違いのみが無視されます。ASCII 以外の紛らわしい文字は拒否されます。
+
+Stage 4 の Temporal のタイムゾーンの動作に従い、`resolvedOptions().timeZone` は名前付きの識別子を IANA の大文字小文字の表記で保持します。`asia/calcutta` は
+`Asia/Calcutta` になり、`Etc/GMT` は `Etc/GMT` のままです。フォーマットには、リンク先のゾーンの遷移データとローカライズされた名前が使用されます。`__setDefaultTimeZone` も名前を保持します。
+`shouldPolyfill()` は、`Etc/UTC` から `UTC` への正規化を含め、ネイティブのエイリアスの正規化を受け入れます。数値のオフセットと、呼び出し可能なロケール、範囲、パートのメソッドをチェックします。機能の検査で例外がスローされた場合も、ポリフィルが選択されます。この検出機能は、Temporal の入力や識別子の保持を含む、Temporal との統合の適合性を保証するものではありません。
+
+コンストラクターのオプションは、仕様で定められた順序で 1 回だけ読み取られます。デフォルトの日付フィールドは、呼び出し側のオプションに書き込むことなく内部レコードに適用されます。
+
+「at time」の接続語を持たない従来のロケールパックでは、標準の日付/時刻の接続語が使用されます。
+
+すべてのロケールで、オプションと Unicode 拡張を通じて、`h11`、`h12`、`h23`、`h24` の時間サイクルを明示的に指定できます。デフォルトは引き続きロケールの設定によって選択されます。
+
+`hour12` オプションは、ロケールごとに別々に定められた 12 時間制または 24 時間制の設定を選択します。たとえば、英語では `h12` または `h23` を、日本語では `h11` または `h23` を使用します。
+
+DateTimeFormat は、ロケールの登録時にパースされたパターンのフィールドを再利用し、コンストラクターでのフォーマットのマッチング中も従来の RegExp の静的プロパティを保持します。
+
+時間サイクルの設定は、時が要求された場合にのみマッチングに影響します。分/秒のみのフォーマットでは、要求されたフィールドが維持されます。
+
+範囲のフォーマットでは、表示される精度でエンドポイントを比較し、共有されるロケールのフォールバックパターンをフォーマッターのインスタンス間で変更せずに保持します。
+
+`dayPeriod` オプションは、正午や「夕方に」のような可変の時間帯を含む、ローカライズされた CLDR の時間帯を使用します。名前は要求された幅に従います。
+
+AM/PM の前後の空白はロケールのデフォルトの CLDR パターンに従い、指定されている場合は狭いノーブレークスペースも含まれます。
+
+ロケールデータは、英語に対する `en-US` のような、CLDR のデフォルトコンテンツのバリアントを登録します。地域のデータを読み込んでも、明示的に読み込まれた言語のデータは保持されます。
+
+`formatRangeToParts` は、各パートに `startRange`、`endRange`、`shared` のいずれかのラベルを付けます。インターバルのパターンが利用できない場合、各エンドポイントはそれぞれのリテラルを保持し、区切り文字は共有されます。
+
+明示的に `hourCycle: "h24"` を指定すると、単一の日付と範囲のどちらでも、深夜 0 時は `24` としてフォーマットされます。深夜 0 時を `00` にするには `h23` を使用してください。`hour12: false` を指定すると `h23` が選択されます。
+
+範囲のフォーマットでは、表示されない AM/PM やフレキシブルな時間帯の境界は無視されます。表示されない夕方/夜の変化によって、同日内の 24 時間制の範囲で日付が繰り返されることはなくなりました。
+
+範囲のフィールド幅は、選択されたロケールのインターバルパターンに従います。たとえば、
+12 時間制のインターバルではゼロ埋めされていない時が使われることがありますが、`format()` と `resolvedOptions()`
+では `hour: '2-digit'` が維持されます。日付と時刻のスタイルを組み合わせた場合、ロケールデータに一致するパターンがあれば、同日内の時刻のインターバルでは日付が共有されます。
+
+## ベンチマーク
+
+リポジトリで `bazel run //packages/intl-datetimeformat:benchmark` を実行します。このベンチマークでは、固定の UTC の入力を使用し、`format`、
+`formatRange`、`formatRangeToParts` についてネイティブの実装と比較します。範囲には、同日、日付をまたぐもの、折りたたまれるものが含まれます。計測対象の各タスクでは 16 回の呼び出しをまとめて行います。構築とロケールデータの登録は計測から除外されています。
+
+## 計測されたパフォーマンス
+
+### TypeScript とネイティブ JavaScript
+
+2026-10-31 に Apple M4 Max、macOS arm64、Node 24.14.0 / ICU 78.2 で計測。ソースは `56d15e997`。ウォームアップ済みの 7 ラウンドの中央値です。
+
+| 操作                        | TS ops/s | TS フルヘルパー ops/s | ネイティブ JS ops/s |
+| --------------------------- | -------: | --------------------: | ------------------: |
+| format（日付）              |  849,803 |               772,347 |           2,578,151 |
+| formatToParts               |  822,550 |               727,054 |             996,306 |
+| formatRange                 |  306,935 |               286,979 |              90,907 |
+| formatRangeToParts          |  296,790 |               286,306 |              81,258 |
+| format（日付と時刻）        |  600,028 |               507,938 |           1,761,259 |
+| format（秒の小数部）        |  673,757 |               586,938 |           1,965,520 |
+| format（タイムゾーン名）    |  448,480 |               394,450 |             990,488 |
+| construct + resolvedOptions |    2,837 |                 3,085 |              43,700 |
+
+TS はホストの Intl ヘルパーを使用し、TS フルヘルパーは FormatJS のすべての Intl API をインストールします。モジュールの読み込みとデータの登録は除外されています。構築の行には
+`resolvedOptions()` が含まれます。これらはデスクトップでのマイクロベンチマークであり、ネイティブのロケールデータは異なる場合があります。† はノイズの大きい行（ラウンドの最大/最小 > 1.5）を示します。[ワークロード、コマンド、生の結果](https://github.com/formatjs/formatjs/tree/main/benchmarks/polyfills)をご覧ください。
+
+### Rust コア
+
+| Rust コアの操作             | µs/call | Rust コア ops/s |
+| --------------------------- | ------: | --------------: |
+| format（日付）              |   1.151 |         868,526 |
+| formatToParts               |   1.153 |         867,064 |
+| formatRange                 |   3.349 |         298,607 |
+| formatRangeToParts          |   3.245 |         308,131 |
+| format（日付と時刻）        |   2.283 |         438,087 |
+| format（秒の小数部）        |   1.978 |         505,553 |
+| format（タイムゾーン名）    |   2.599 |         384,765 |
+| construct + resolvedOptions |  44.814 |          22,314 |
+
+同じマシンとソースリビジョン、最適化された Rust ビルド、ウォームアップ済みの 7 ラウンドで計測。
+Rust コアの計測値には Hermes/JSI と JS の境界での処理は含まれず、入力は事前に用意した
+Rust の文字列/UTF-16 です。データや API 境界の違いがあるため、TS/ネイティブ JS に対して直接的な高速化を主張することはできません。† はラウンドの最大/最小 > 1.5 を示します。
+[ワークロードの詳細と生の結果](https://github.com/formatjs/formatjs/tree/main/benchmarks/polyfills#rust-core-suite)。

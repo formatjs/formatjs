@@ -1,0 +1,242 @@
+このガイドでは、[Lingui](https://lingui.dev/) から FormatJS / `react-intl` への移行方法を説明します。どちらのライブラリもメッセージ構文に ICU MessageFormat を使用しているため、他の i18n ライブラリと比べて移行は比較的簡単です。
+
+## 概念の対応関係
+
+| Lingui                          | FormatJS                                 | 備考                              |
+| ------------------------------- | ---------------------------------------- | --------------------------------- |
+| `<I18nProvider>`                | `<IntlProvider>`                         | React コンテキストプロバイダー    |
+| `<Trans>` マクロ                | `<FormattedMessage>`                     | 宣言型コンポーネント              |
+| `t` マクロ                      | `intl.formatMessage()`                   | 命令型 API                        |
+| `useLingui()`                   | `useIntl()`                              | React フック                      |
+| `@lingui/cli extract`           | `@formatjs/cli extract`                  | メッセージの抽出                  |
+| `@lingui/cli compile`           | `@formatjs/cli compile`                  | メッセージのコンパイル            |
+| `lingui.config.ts`              | バンドラープラグインの設定               | SWC、Babel、Vite                  |
+| `.po` / `.json` カタログ        | `.json` メッセージファイル               | FormatJS はフラットな JSON を使用 |
+| `@lingui/macro`（コンパイル時） | `babel-plugin-formatjs` / SWC プラグイン | ビルド時の変換                    |
+| `plural()` マクロ               | ICU の `{count, plural, ...}` 構文       | 同じ ICU 標準                     |
+| `select()` マクロ               | ICU の `{val, select, ...}` 構文         | 同じ ICU 標準                     |
+
+## 構文の比較
+
+どちらのライブラリも ICU MessageFormat を使用しているため、ランタイムでのメッセージ構文はほぼ同じです。主な違いは、ソースコード内でのメッセージの記述方法にあります。
+
+### シンプルなメッセージ
+
+```tsx
+// Lingui — uses macros that are compiled away
+import {Trans, t} from '@lingui/macro'
+;<Trans>Hello, world!</Trans>
+const msg = t`Hello, world!`
+
+// FormatJS — uses components and imperative API
+import {FormattedMessage, useIntl} from 'react-intl'
+;<FormattedMessage defaultMessage="Hello, world!" />
+const intl = useIntl()
+const msg = intl.formatMessage({defaultMessage: 'Hello, world!'})
+```
+
+### 補間
+
+```tsx
+// Lingui
+<Trans>Hello, {name}!</Trans>
+
+// FormatJS
+<FormattedMessage defaultMessage="Hello, {name}!" values={{name}} />
+```
+
+### 複数形
+
+```tsx
+// Lingui — plural() macro
+import {plural} from '@lingui/macro'
+const msg = plural(count, {
+  one: '# item',
+  other: '# items',
+})
+
+// FormatJS — ICU syntax in message string
+const msg = intl.formatMessage(
+  {defaultMessage: '{count, plural, one {# item} other {# items}}'},
+  {count}
+)
+```
+
+### リッチテキスト
+
+```tsx
+// Lingui
+<Trans>
+  Read the <a href="/docs">documentation</a>
+</Trans>
+
+// FormatJS
+<FormattedMessage
+  defaultMessage="Read the <link>documentation</link>"
+  values={{
+    link: chunks => <a href="/docs">{chunks}</a>,
+  }}
+/>
+```
+
+Lingui のマクロでは、`<Trans>` の中に JSX 要素を直接記述できます。FormatJS では、メッセージ文字列内で XML 風のタグを使用し、`values` にレンダー関数を指定します。
+
+## CLI の比較
+
+### 抽出
+
+```sh
+# Lingui
+lingui extract
+
+# FormatJS
+formatjs extract 'src/**/*.{ts,tsx}' --out-file messages/en.json --id-interpolation-pattern '[sha512:contenthash:base64:6]'
+```
+
+### コンパイル
+
+```sh
+# Lingui — compiles .po to optimized JS catalogs
+lingui compile
+
+# FormatJS — compiles JSON to AST-optimized JSON
+formatjs compile messages/en.json --ast --out-file compiled/en.json
+```
+
+FormatJS は全体を通して JSON を使用します。Lingui は PO（gettext）、PO + JSON、および独自の JSON 形式をサポートしています。
+
+## 段階的な移行手順
+
+### 1. FormatJS をインストールする
+
+<Tabs
+groupId="npm"
+defaultValue="npm"
+values={[
+{label: 'npm', value: 'npm'},
+{label: 'yarn', value: 'yarn'},
+{label: 'pnpm', value: 'pnpm'},
+]}>
+<TabItem value="npm">
+
+```sh
+npm i react-intl
+npm i -D @formatjs/cli
+```
+
+</TabItem>
+<TabItem value="yarn">
+
+```sh
+yarn add react-intl
+yarn add -D @formatjs/cli
+```
+
+</TabItem>
+<TabItem value="pnpm">
+
+```sh
+pnpm add react-intl
+pnpm add -D @formatjs/cli
+```
+
+</TabItem>
+</Tabs>
+
+### 2. メッセージカタログを変換する
+
+PO ファイルを使用している場合は、FormatJS の JSON に変換します。
+
+```sh
+# Export from Lingui to JSON first (if using PO)
+lingui extract --format json
+
+# Then reshape the JSON to FormatJS flat format:
+# Lingui: { "messageId": { "message": "Hello", "origin": [...] } }
+# FormatJS: { "messageId": "Hello" }
+```
+
+すでに Lingui の JSON 形式を使用している場合、変換は簡単です。各エントリーから `message` フィールドだけを取り出してください。
+
+### 3. プロバイダーを置き換える
+
+```diff
+- import {I18nProvider} from '@lingui/react'
+- import {i18n} from '@lingui/core'
++ import {IntlProvider} from 'react-intl'
++ import messages from './messages/en.json'
+
+  function App() {
+    return (
+-     <I18nProvider i18n={i18n}>
++     <IntlProvider locale="en" messages={messages}>
+        <MyApp />
+-     </I18nProvider>
++     </IntlProvider>
+    )
+  }
+```
+
+### 4. マクロをコンポーネントやフックに置き換える
+
+```diff
+- import {Trans, t} from '@lingui/macro'
+- import {useLingui} from '@lingui/react'
++ import {FormattedMessage, useIntl} from 'react-intl'
+
+  function MyComponent() {
+-   const {i18n} = useLingui()
++   const intl = useIntl()
+
+    return (
+      <div>
+-       <Trans>Welcome back</Trans>
++       <FormattedMessage defaultMessage="Welcome back" />
+-       <p>{t`You have ${count} notifications`}</p>
++       <p>
++         {intl.formatMessage(
++           {defaultMessage: 'You have {count} notifications'},
++           {count}
++         )}
++       </p>
+      </div>
+    )
+  }
+```
+
+### 5. バンドラープラグインを設定する
+
+Lingui の Babel/SWC プラグインを、FormatJS の同等のプラグインに置き換えます。
+
+- **Babel**: [babel-plugin-formatjs](/docs/tooling/babel-plugin)
+- **SWC（Next.js）**: [@swc/plugin-formatjs](/docs/tooling/swc-plugin)
+- **Vite**: [@formatjs/unplugin](/docs/tooling/unplugin)
+
+これらのプラグインは、ID の自動生成と AST の事前コンパイル（`ast: true` を指定した場合）を処理します。
+
+### 6. 抽出スクリプトを更新する
+
+```diff
+  // package.json scripts
+  {
+-   "extract": "lingui extract",
+-   "compile": "lingui compile"
++   "extract": "formatjs extract 'src/**/*.{ts,tsx}' --out-file messages/en.json --id-interpolation-pattern '[sha512:contenthash:base64:6]'",
++   "compile": "formatjs compile messages/en.json --ast --out-file compiled/en.json"
+  }
+```
+
+### 7. 段階的な移行
+
+移行中は両方のライブラリを共存させることができます。
+
+1. コンポーネントツリー内に `@lingui/react` と `react-intl` のプロバイダーを同時に配置しておきます。
+2. コンポーネントを 1 つずつ移行します。`<Trans>` を `<FormattedMessage>` に、`t` マクロの呼び出しを `intl.formatMessage()` に置き換えてください。
+3. すべてのコンポーネントの移行が完了したら、`@lingui/core`、`@lingui/react`、`@lingui/macro`、`lingui.config.ts` を削除します。
+
+<Admonition type="info" title="共通の ICU 構文">
+  Lingui も FormatJS も ICU MessageFormat
+  を使用しているため、翻訳済みのメッセージ
+  文字列（実際の翻訳）は通常、構文を変更する必要はありません。変換が必要なのは、
+  ラッパーの形式（PO か JSON か）とキーの構造だけです。
+</Admonition>

@@ -1,0 +1,235 @@
+react-intl を使用するモジュールから、翻訳用の文字列メッセージを処理します。具体的には次のことを行います。
+
+- メッセージを解析し、構文上の問題がなく ICU に準拠していることを検証します。
+- `description` は実行時に使われないため、バイト数を節約するためにメッセージディスクリプターから削除します。
+- `defaultMessage` も実行時に使われないため、バイト数を節約するためにメッセージディスクリプターから削除するオプションがあります。
+- 特定のパターンに基づいてメッセージ ID を自動的に挿入します。
+
+## インストール
+
+<Tabs
+groupId="npm"
+defaultValue="npm"
+values={[
+{label: 'npm', value: 'npm'},
+{label: 'yarn', value: 'yarn'},
+{label: 'pnpm', value: 'pnpm'},
+]}>
+<TabItem value="npm">
+
+```sh
+npm i babel-plugin-formatjs
+```
+
+</TabItem>
+<TabItem value="yarn">
+
+```sh
+yarn add babel-plugin-formatjs
+```
+
+</TabItem>
+<TabItem value="pnpm">
+
+```sh
+pnpm add babel-plugin-formatjs
+```
+
+</TabItem>
+</Tabs>
+
+## 使い方
+
+**この Babel プラグインは、React Intl を `import` している ES6 モジュールのみを対象とします。**
+
+アプリのデフォルト言語のデフォルトメッセージディスクリプターは、`defineMessages()`、`defineMessage()`、`intl.formatMessage`、`<FormattedMessage>` から処理されます。これらはすべて React Intl パッケージの名前付きエクスポートです。
+
+このプラグイン自体は、いかなる構文も有効にしません。`<FormattedMessage>` 要素からメッセージを抽出するには、独自の Babel 設定で JSX の解析を有効にする必要があります（例: `@babel/preset-react`、`.tsx` ファイル向けの `@babel/preset-typescript`、または `@babel/plugin-syntax-jsx`）。JSX を使用するプロジェクトでは、通常はすでに有効になっています。
+
+TypeScript の解析を有効にすると、メッセージの値とインラインのディスクリプターで
+`satisfies`、`as`、非 null アサーション、型アサーションを使用できます。これらのラッパーは、ネストされたラッパーも含め、`defineMessages` のマップやエントリーを囲む形でも機能します。
+
+```tsx
+;<FormattedMessage defaultMessage={`Hello` satisfies string} />
+
+const messages = defineMessages({
+  greeting: {
+    defaultMessage: 'Hello' as const,
+    description: 'Greeting',
+  } satisfies MessageDescriptor,
+} as const)
+```
+
+値は引き続き静的に評価可能である必要があります。文字列の書き換えではラッパーが保持されます。`ast: true` はメッセージの値全体をコンパイル済みの AST に置き換え、
+`removeDefaultMessage: true` はプロパティまたは属性を削除します。
+
+### `babel.config.json` を使う（推奨）
+
+**babel.config.json**
+
+```json
+{
+  "plugins": [
+    [
+      "formatjs",
+      {
+        "idInterpolationPattern": "[sha512:contenthash:base64:6]",
+        "ast": true
+      }
+    ]
+  ]
+}
+```
+
+### Node API を使う
+
+抽出されたメッセージディスクリプターは、Babel の `transform()` API が返すオブジェクトの `metadata` プロパティから取得できます。
+
+```javascript
+transform('code', {
+  plugins: ['formatjs'],
+}) // => { code, map, ast, metadata['formatjs'].messages, metadata['formatjs'].meta };
+```
+
+## オプション
+
+### **`overrideIdFn`**
+
+`(id: string, defaultMessage: string, description: string|object) => string` というシグネチャの関数で、抽出した JavaScript とメッセージの両方で ID を上書きできます。
+
+### **`idInterpolationPattern`**
+
+一部のメッセージディスクリプターに ID がない場合、この `pattern` を使って ID が自動的に生成されます。デフォルトは `[sha512:contenthash:base64:6]` です。ハッシュアルゴリズムについては [Node.js の crypto createHash](https://nodejs.org/api/crypto.html#crypto_crypto_createhash_algorithm_options) を、ダイジェストのエンコーディングについては [Node.js の buffer のドキュメント](https://nodejs.org/api/buffer.html#buffer_buffers_and_character_encodings)を参照してください。
+
+ハッシュの代わりにハッシュ化していないコンテンツを挿入するには、`[content]` を使用します。コンテンツは、デフォルトメッセージと、説明がある場合はそれに続く `#` と説明です。たとえば、`"idInterpolationPattern": "[content]"` とすると、各デフォルトメッセージがそのまま ID として使われます。
+
+### **`removeDefaultMessage`**
+
+抽出後に生成される JS から `defaultMessage` フィールドを削除します。
+
+### **`additionalComponentNames`**
+
+メッセージの抽出対象に追加するコンポーネント名です。例: `['FormattedFooBarMessage']`。
+
+このオプションは、react-intl の機能を組み込んだラッパーコンポーネントを作成するのに便利です。たとえば、内部で `formatMessage` を使うカスタムボタンコンポーネントがあるとします。
+
+```tsx
+// Your wrapper component - must accept same props as FormattedMessage
+function CustomButton({id, defaultMessage, description, values, onClick}) {
+  const intl = useIntl()
+  return (
+    <button onClick={onClick}>
+      {intl.formatMessage({id, defaultMessage, description}, values)}
+    </button>
+  )
+}
+
+// Usage - this will be extracted when CustomButton is in additionalComponentNames
+;<CustomButton
+  defaultMessage="Click me"
+  description="Button text"
+  onClick={handleClick}
+/>
+```
+
+**設定:**
+
+```json
+{
+  "plugins": [
+    [
+      "formatjs",
+      {
+        "idInterpolationPattern": "[sha512:contenthash:base64:6]",
+        "additionalComponentNames": ["CustomButton"]
+      }
+    ]
+  ]
+}
+```
+
+**注意**: デフォルトでは、変数のエイリアスが正しく機能するように、`FormattedMessage` が `moduleSourceName` からインポートされていることを確認します。このオプションではその確認を行わず、インポート元にかかわらず指定した名前のコンポーネントをすべて処理するため、安全性が下がります。
+
+ID の自動生成に対応したラッパーコンポーネントの作成方法について詳しくは、[自動 ID 付きラッパーコンポーネント](/docs/guides/wrapper-components)を参照してください。
+
+### **`additionalFunctionNames`**
+
+メッセージの抽出対象に追加する関数名です。例: `['$formatMessage']`。
+
+このオプションは、`formatMessage` をラップするカスタム関数を作成したり、短い別名を使ったりする場合に便利です。例を示します。
+
+```tsx
+// Custom translation hook - wrapper must match formatMessage signature
+function useTranslation() {
+  const intl = useIntl()
+  const t = (descriptor, values) => intl.formatMessage(descriptor, values)
+  return {t}
+}
+
+// Usage - this will be extracted when 't' is in additionalFunctionNames
+function MyComponent() {
+  const {t} = useTranslation()
+  return (
+    <div>{t({defaultMessage: 'Hello world', description: 'Greeting'})}</div>
+  )
+}
+```
+
+**設定:**
+
+```json
+{
+  "plugins": [
+    [
+      "formatjs",
+      {
+        "idInterpolationPattern": "[sha512:contenthash:base64:6]",
+        "additionalFunctionNames": ["t", "$formatMessage"]
+      }
+    ]
+  ]
+}
+```
+
+ID の自動生成に対応したラッパー関数の作成方法について詳しくは、[自動 ID 付きラッパーコンポーネント](/docs/guides/wrapper-components)を参照してください。
+
+### **`pragma`**
+
+指定した追加のカスタムプラグマを解析します。これにより、特定のファイルに `project` などのメタデータを付けられます。たとえば次のファイルがあるとします。
+
+```tsx
+// @intl-meta project:my-custom-project
+<FormattedMessage defaultMessage="foo" id="bar" />
+```
+
+オプション `{pragma: "@intl-meta"}` を指定すると、`// @intl-meta project:my-custom-project` を解析し、結果のファイルに `{project: 'my-custom-project'}` として出力します。
+
+### **`ast`**
+
+実行時のパフォーマンスを向上させるため、`defaultMessage` を事前に解析して AST に変換します。`removeDefaultMessage` が `true` の場合、このフラグは何もしません。
+
+### **`preserveWhitespace`**
+
+true に設定すると、メッセージのトリミングが無効になります。
+
+### **`throws`**
+
+デフォルトは `true` です。`false` に設定すると、抽出に失敗したメッセージディスクリプターをスキップします。スキップされたディスクリプターは変更されません。
+
+### **`flatten`**
+
+セレクターを上位に移動して文をできるだけフラットにするかどうかを指定します。たとえば次のメッセージは、
+
+```
+I have {count, plural, one{a dog} other{many dogs}}
+```
+
+次のようになります。
+
+```
+{count, plural, one{I have a dog} other{I have many dogs}}
+```
+
+複数形の `#` のスコープとオフセットは保持されます。セレクターを上位に移動すると `#` で出力される数値が変わってしまう場合は、一部のセレクターがネストされたまま残ります。
+
+文が断片化していると翻訳しにくいため、できるだけ多くの文を完全な形で提供するのが目的です。`overrideIdFn` または `idInterpolationPattern` を使う場合は ID の生成前にこの変換が行われるので、フラット化後のメッセージ形式に基づいて ID が生成されます。

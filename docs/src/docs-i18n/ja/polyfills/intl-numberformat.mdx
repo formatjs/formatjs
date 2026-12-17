@@ -1,0 +1,520 @@
+ESNext の [`Intl.NumberFormat`][numberformat] と [`Number.prototype.toLocaleString`][tolocalestring] のポリフィルです。
+
+[numberformat]: https://tc39.es/ecma402/#numberformat-objects
+[tolocalestring]: https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Number/toLocaleString
+
+[![npm Version](https://img.shields.io/npm/v/@formatjs/intl-numberformat.svg?style=flat-square)](https://www.npmjs.org/package/@formatjs/intl-numberformat)
+![size](https://badgen.net/bundlephobia/minzip/@formatjs/intl-numberformat)
+
+## ECMA-402 仕様への準拠
+
+プライベートスロットへのアクセスと標準の数値パターンのキャッシュには、モジュールの読み込み時に取得した
+WeakMap の操作が使われます。
+
+このパッケージは `Intl.NumberFormat` を実装しています。テスト済みのカバレッジと既知の制限事項については、[適合性レポート](https://github.com/formatjs/formatjs/blob/main/knowledge-base/014-test262-conformance.md)をご覧ください。
+
+単一の値に対する `formatToParts` の結果には、書き込み可能、列挙可能、設定可能な独自のデータプロパティ `type` と `value` を持つ新しいオブジェクトが含まれます。
+
+### ✅ すべての機能を実装済み
+
+#### コアメソッド
+
+- **`format(number)`** - 単一の数値をフォーマットする
+- **`formatToParts(number)`** - 数値をフォーマットし、パートの配列を返す
+- **`formatRange(start, end)`** - 数値の範囲をフォーマットする（[NumberFormat v3](https://github.com/tc39/proposal-intl-numberformat-v3)）
+- **`formatRangeToParts(start, end)`** - 数値の範囲をフォーマットし、各パートの由来を示す情報を付けてパートの配列を返す
+- **`resolvedOptions()`** - 解決されたフォーマットオプションを返す
+
+#### レガシーなコンストラクター呼び出し
+
+`NumberFormat.prototype` を継承したレシーバーで `NumberFormat.call(receiver, locales, options)` を呼び出すと、隠れたフォーマッターを持つそのレシーバーが返されます。その `format` と `resolvedOptions` メソッドは、隠れたフォーマッターを使用します。
+`formatToParts`、`formatRange`、`formatRangeToParts` は初期化済みのフォーマッターを必要とするため、これらのラッパーで呼び出すと例外がスローされます。レガシーな初期化を繰り返した場合も例外がスローされます。初期化済みのフォーマッターを呼び出した場合は、元のオプションが保持されます。
+
+インストールされる Number と BigInt のロケールメソッドは、それぞれの型のプリミティブとボックス化された値を受け付けます。レシーバーが無効な場合は、オプションが読み取られる前に例外がスローされます。
+
+#### フォーマットのスタイル
+
+- **`'decimal'`** - 通常の数値形式（デフォルト）
+- **`'currency'`** - 通貨の形式（例: "$1,234.56"）
+- **`'percent'`** - パーセントの形式（例: "12.34%"）
+- **`'unit'`** - 単位の形式（例: "12.34 meters"）
+
+#### NumberFormat v3 の機能
+
+[Intl.NumberFormat v3 提案](https://github.com/tc39/proposal-intl-numberformat-v3)のすべての機能が実装されています。
+
+**1. formatRange と formatRangeToParts**
+
+```js
+const nf = new Intl.NumberFormat('en', {style: 'currency', currency: 'USD'})
+nf.formatRange(100, 200) // "$100.00 – $200.00"
+```
+
+**2. 拡張された useGrouping**
+
+- `'always'` - 常に桁区切り記号を使用する
+- `'auto'`（デフォルト） - ロケールに基づいて桁区切りを使用する
+- `'min2'` - 2 桁以上ある場合にのみ桁区切りを行う
+- `false` - 桁区切りを使用しない
+
+**3. 包括的な丸めオプション**
+
+- **roundingIncrement** - 特定の増分（1、2、5、10、20、25、50、100 など）で丸める
+- **roundingMode** - 9 種類の丸めモード:
+  - `'ceil'`、`'floor'`、`'expand'`、`'trunc'`、`'halfCeil'`、`'halfFloor'`、`'halfExpand'`、`'halfTrunc'`、`'halfEven'`
+- **roundingPriority** - 有効桁数と小数桁数のどちらで丸めるかを制御する
+  - `'auto'`、`'morePrecision'`、`'lessPrecision'`
+- **trailingZeroDisplay** - 末尾のゼロを制御する
+  - `'auto'`（デフォルト）、`'stripIfInteger'`
+
+**4. 文字列の 10 進数のサポート**
+
+```js
+// Preserve precision for very large/small numbers
+nf.format('12345678901234567890')
+```
+
+**5. 拡張された signDisplay**
+
+- `'auto'`（デフォルト）、`'always'`、`'never'`、`'exceptZero'`、`'negative'`
+
+#### 末尾のゼロの保持（Stage 3）
+
+[Keep trailing zeros のドラフト](https://tc39.es/proposal-intl-keep-trailing-zeros/)を実装しています。数値の文字列は、設定された桁数の制限内でその精度を保持します。科学表記と工学表記では、正確な 10 進数の値を使って指数を選択します。
+Number と BigInt の入力は、既存の動作のままです。
+
+```js
+const nf = new Intl.NumberFormat('en')
+nf.format('1.00') // "1.00"
+nf.format(1) // "1"
+nf.format('1.0000') // "1.000" (default maximumFractionDigits: 3)
+nf.formatRange('1.0', '1.00') // "1.0–1.00"
+
+new Intl.NumberFormat('en', {trailingZeroDisplay: 'stripToMinimum'}).format(
+  '1.00'
+) // "1"
+```
+
+`stripToMinimum` は、設定された最小の小数桁数/有効桁数を超える、入力の末尾のゼロを取り除きます。`stripIfInteger` は、丸めた結果が整数の場合にのみ小数部を取り除きます。入力文字列の指数表記も入力の精度を保持します。`nf.format('1.20e1')` は `"12.0"` を返します。これは Stage 3 の提案であるため、`shouldPolyfill(locale)` はデフォルトではこの機能を要求しません。ネイティブのサポートが欠けているかどうかを検出するには `shouldPolyfill(locale, {stage3: true})` を渡すか、
+`@formatjs/intl-numberformat/polyfill-force.js` をインポートしてください。
+
+#### 表記のスタイル
+
+- **`'standard'`** - 通常の表記（デフォルト）
+- **`'scientific'`** - 科学表記（例: "1.234E3"）
+- **`'engineering'`** - 工学表記（例: "1.234E3"）
+- **`'compact'`** - コンパクト表記（例: "1.2K"、"1.2M"）
+  - `compactDisplay`: `'short'` または `'long'`
+
+コンパクト表記でも、パーセント記号と通貨/会計の形式は保持されます。
+`useGrouping` も引き続き適用されます。パーセントのパートは `percentSign` のままです。ネイティブの ICU のレイアウトには、
+ECMA-402 の現在のモデルと異なるものがあります。[仕様の PR #1117](https://github.com/tc39/ecma402/pull/1117) をご覧ください。
+
+#### 通貨のオプション
+
+- **currencyDisplay**: `'symbol'`、`'narrowSymbol'`、`'code'`、`'name'`
+- **currencySign**: `'standard'`、`'accounting'`
+- ISO 4217 のすべての通貨コードをサポート（150 以上の通貨）
+
+#### 単位のサポート
+
+**ECMA-402 で認められた 45 個の単位**すべてが完全にサポートされています。
+
+**デジタル（11 単位）**
+
+- `bit`、`byte`、`kilobit`、`kilobyte`、`megabit`、`megabyte`、`gigabit`、`gigabyte`、`terabit`、`terabyte`、`petabyte`
+
+**期間（10 単位）**
+
+- `year`、`month`、`week`、`day`、`hour`、`minute`、`second`、`millisecond`、`microsecond`、`nanosecond`
+
+**長さ（9 単位）**
+
+- `centimeter`、`meter`、`kilometer`、`millimeter`、`foot`、`inch`、`yard`、`mile`、`mile-scandinavian`
+
+**質量（5 単位）**
+
+- `gram`、`kilogram`、`ounce`、`pound`、`stone`
+
+**体積（4 単位）**
+
+- `liter`、`milliliter`、`gallon`、`fluid-ounce`
+
+**面積（2 単位）**
+
+- `acre`、`hectare`
+
+**温度（2 単位）**
+
+- `celsius`、`fahrenheit`
+
+**角度（1 単位）**
+
+- `degree`
+
+**濃度（1 単位）**
+
+- `percent`
+
+**複合単位**もサポートされています（例: `'meter-per-second'`、`'kilogram-per-square-meter'`）
+
+#### 単位の表示オプション
+
+- `'long'` - 単位の完全な名前（例: "12.34 meters"）
+- `'short'` - 単位の省略形（例: "12.34 m"）
+- `'narrow'` - 最もコンパクトな形式（例: "12.34m"）
+
+### 使用例
+
+#### グローバルインポート
+
+```js
+import '@formatjs/intl-numberformat/polyfill.js'
+
+// Currency with accounting sign
+const currency = new Intl.NumberFormat('en', {
+  style: 'currency',
+  currency: 'USD',
+  currencySign: 'accounting',
+})
+currency.format(-100) // "($100.00)"
+
+// Unit formatting
+const unit = new Intl.NumberFormat('en', {
+  style: 'unit',
+  unit: 'kilometer-per-hour',
+  unitDisplay: 'long',
+})
+unit.format(100) // "100 kilometers per hour"
+
+// Rounding with increment
+const rounded = new Intl.NumberFormat('en', {
+  style: 'currency',
+  currency: 'USD',
+  roundingIncrement: 5,
+  minimumFractionDigits: 2,
+  maximumFractionDigits: 2,
+})
+rounded.format(10.03) // "$10.05" (rounded to nearest 0.05)
+
+// Format range
+const range = new Intl.NumberFormat('en', {style: 'percent'})
+range.formatRange(20, 30) // "20%–30%"
+```
+
+<Admonition type="info">
+    グローバルインポートには TypeScript の型宣言が含まれていません。
+    TypeScript プロジェクトでは、代わりに ES モジュールのインポートを使用することをおすすめします。
+
+    グローバルインポートを使用する場合は、型エラーを防ぐために、対応する型宣言ファイル（.d.ts）を手動でプロジェクトに含める必要があります。
+
+</Admonition>
+
+#### ES モジュール
+
+```js
+import {NumberFormat} from '@formatjs/intl-numberformat'
+
+// Currency with accounting sign
+const currency = new NumberFormat('en', {
+  style: 'currency',
+  currency: 'USD',
+  currencySign: 'accounting',
+})
+currency.format(-100) // "($100.00)"
+```
+
+## インストール
+
+<Tabs
+groupId="npm"
+defaultValue="npm"
+values={[
+{label: 'npm', value: 'npm'},
+{label: 'yarn', value: 'yarn'},
+{label: 'pnpm', value: 'pnpm'},
+]}>
+<TabItem value="npm">
+
+```sh
+npm i @formatjs/intl-numberformat
+```
+
+</TabItem>
+<TabItem value="yarn">
+
+```sh
+yarn add @formatjs/intl-numberformat
+```
+
+</TabItem>
+<TabItem value="pnpm">
+
+```sh
+pnpm add @formatjs/intl-numberformat
+```
+
+</TabItem>
+</Tabs>
+
+## 要件
+
+このパッケージには次の機能が必要です。
+
+- コンストラクターの動作のための、ネイティブの `Proxy` のサポート。
+
+- [`Intl.getCanonicalLocales`](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Intl/getCanonicalLocales) または[ポリフィル](intl-getcanonicallocales)
+- [`Intl.Locale`](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Intl/Locale) または[ポリフィル](intl-locale)。
+- [`Intl.PluralRules`](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/PluralRules) または[ポリフィル](intl-pluralrules)。
+
+## 機能
+
+ES2020 Internationalization API 仕様 (https://tc39.es/ecma402) のすべての機能。
+
+CLDR の数字ベースの記数法は、`numberingSystem`
+オプションまたはロケールの `nu` 拡張でサポートされています。フォーマットには、各記数法の数字、記号、ロケールのパターンが使われます。これには Adlam のような補助面の数字も含まれます。
+
+```ts
+new Intl.NumberFormat('en', {numberingSystem: 'adlm'}).format(12345.67)
+// '𞥑𞥒,𞥓𞥔𞥕.𞥖𞥗'
+```
+
+## 使い方
+
+### polyfill-fastly.io 経由
+
+[polyfill-fastly.io の URL ビルダー](https://polyfill-fastly.io/)を使うと、`Intl.NumberFormat` 用のポリフィルの script タグを作成できます。デフォルトでは、作成された URL にはロケールデータが含まれていません。ロケールデータを追加するには、`Intl.NumberFormat.~locale.<locale>` と、必要なポリフィルのロケールデータを機能のリストに追加してください。例:
+
+```html
+<!-- Polyfill Intl.NumberFormat, its dependencies & `en` locale data -->
+<script src="https://polyfill-fastly.io/v3/polyfill.min.js?features=Intl.NumberFormat,Intl.NumberFormat.~locale.en"></script>
+```
+
+`Intl.PluralRules` もポリフィルする必要がある場合は、次のようにします。
+
+```html
+<!-- Polyfill Intl.NumberFormat, its dependencies & `en` locale data -->
+<script src="https://polyfill-fastly.io/v3/polyfill.min.js?features=Intl.NumberFormat,Intl.NumberFormat.~locale.en,Intl.PluralRules.~locale.en"></script>
+```
+
+### シンプルな使い方
+
+```tsx
+import '@formatjs/intl-numberformat/polyfill.js'
+import '@formatjs/intl-numberformat/locale-data/en.js' // locale-data for en
+```
+
+### 動的インポートと機能検出
+
+`shouldPolyfill()` は、ロケールのクエリ、範囲のフォーマット、パートのフォーマットに対するネイティブのサポートをチェックします。ホストの検査で例外がスローされた場合も、ポリフィルが選択されます。
+
+```tsx
+async function polyfill(locale: string) {
+  const unsupportedLocale = shouldPolyfill(locale)
+  // This locale is supported
+  if (!unsupportedLocale) {
+    return
+  }
+  // Load the polyfill 1st BEFORE loading data
+  await import('@formatjs/intl-numberformat/polyfill-force.js')
+  await import(
+    `@formatjs/intl-numberformat/locale-data/${unsupportedLocale}.js`
+  )
+}
+```
+
+## サポートされている単位
+
+### 単純な単位
+
+現在、[仕様](https://tc39.es/ecma402/#sec-issanctionedsimpleunitidentifier)では、認められた単位のリストが次のように定義されています。
+
+```tsx
+type Unit =
+  | 'acre'
+  | 'bit'
+  | 'byte'
+  | 'celsius'
+  | 'centimeter'
+  | 'day'
+  | 'degree'
+  | 'fahrenheit'
+  | 'fluid-ounce'
+  | 'foot'
+  | 'gallon'
+  | 'gigabit'
+  | 'gigabyte'
+  | 'gram'
+  | 'hectare'
+  | 'hour'
+  | 'inch'
+  | 'kilobit'
+  | 'kilobyte'
+  | 'kilogram'
+  | 'kilometer'
+  | 'liter'
+  | 'megabit'
+  | 'megabyte'
+  | 'meter'
+  | 'microsecond'
+  | 'mile'
+  | 'mile-scandinavian'
+  | 'millimeter'
+  | 'milliliter'
+  | 'millisecond'
+  | 'minute'
+  | 'month'
+  | 'nanosecond'
+  | 'ounce'
+  | 'percent'
+  | 'petabyte'
+  | 'pound'
+  | 'second'
+  | 'stone'
+  | 'terabit'
+  | 'terabyte'
+  | 'week'
+  | 'yard'
+  | 'year'
+```
+
+### 複合単位
+
+`X-per-Y` という単位を指定できます。ここで `X` と `Y` は認められた単純な単位です（例: `kilometer-per-hour`）。ライブラリは、この複合単位をフォーマットするために最適なローカライズ済みのパターンを選択します。
+
+## 記数法の検証
+
+形式は正しいもののサポートされていない `numberingSystem` オプションは、ロケールでサポートされている記数法にフォールバックします。`RangeError` をスローするのは、形式が不正な Unicode タイプ識別子の場合のみです。
+
+## 呼び出し可能なオプション
+
+オプションには、フォーマット用のプロパティを持つ関数オブジェクトも指定できます。コンストラクターは、関数を呼び出さずにそれらのプロパティを読み取ります。
+
+```tsx
+const options = Object.assign(() => {}, {maximumFractionDigits: 2})
+new Intl.NumberFormat('en', options).format(1.234) // '1.23'
+```
+
+## 適合性テスト
+
+リポジトリの `:test262` ターゲットは、アップストリームのテストを実行し、明示的な既知の失敗のベースラインと照合します。ベースラインのチェックが成功しても、すべてのテストに合格したことを意味するわけではありません。失敗ゼロを必須とするには、`bazel test //packages/intl-numberformat:test262-strict` を実行します。どちらのモードでも、成功した実行数と失敗した実行数が別々に報告されます。
+
+`signDisplay: "exceptZero"` では、NaN に符号は付きません（英語では `"NaN"`）。
+`signDisplay: "always"` では、引き続きプラス記号が付きます（`"+NaN"`）。
+
+### 範囲の引数
+
+`formatRange(start, end)` と `formatRangeToParts(start, end)` には、両方の端点が必要です。端点が欠けているか `undefined` の場合は、どちらの値も変換される前に `TypeError` がスローされます。
+NaN の端点は `RangeError` をスローします。
+
+フォーマットメソッドは、Symbol に変換されるオブジェクトを含め、Symbol の値に対して `TypeError` をスローします。無効な数値文字列は、引き続き NaN としてフォーマットされます。
+
+### オプションの検証
+
+単位の識別子は大文字と小文字を区別します。`mile` は有効ですが、`MILE` は `RangeError` をスローします。これは選択したスタイルが単位を表示しない場合も同様です。サポートされていない丸めの増分も `RangeError` をスローします。
+
+`microsecond` と `nanosecond` はサポートされている単位であり、複合単位や
+`Intl.supportedValuesOf("unit")` のリストでも使用できます。
+
+`und` のロケールデータを読み込んでも、既存の英語のデータは保持されます。ルートのパターンは、登録の順序に関係なく、言語固有のパターンとは別に保持されます。
+
+### 組み込みのメソッド
+
+NumberFormat のメソッドは呼び出し可能ですが、`new` で構築することはできません。独自の `prototype` プロパティはありません。
+
+### 丸めの優先順位
+
+`roundingPriority` は、末尾のゼロを取り除く前に丸めの精度を比較します。
+`minimumSignificantDigits: 2` と `minimumFractionDigits: 2` を指定して `1` をフォーマットすると、
+`"morePrecision"` では `"1.0"`、`"lessPrecision"` では `"1.00"` になります。
+
+### レシーバーの検証
+
+フォーマットメソッドには、初期化済みの NumberFormat のレシーバーが必要です。プレーンなオブジェクト、
+NumberFormat.prototype を継承したオブジェクト、インスタンスをラップしたプロキシは、引数の変換前に
+`TypeError` をスローします。実際のインスタンスのプロトタイプを変更しても、内部のブランドは失われません。
+
+`resolvedOptions()` は、`trailingZeroDisplay` より前に `roundingPriority` が来るなど、仕様で定められた順序でプロパティを返します。
+
+内部の複数形の選択には null プロトタイプを持つオプションが使われるため、継承されたオプションのゲッターが NumberFormat や、それを利用する RelativeTimeFormat に影響することはありません。
+
+`useGrouping: "auto"` は、CLDR で定められた桁区切りに必要な最小桁数に従います。ポーランド語の 4 桁の数値は桁区切りされませんが、`"always"` を指定すれば引き続き桁区切りが行われます。
+
+ロケールデータは、英語の `en-US` のような CLDR のデフォルトコンテンツのバリアントを登録します。地域のデータを読み込んでも、明示的に読み込んだ言語のデータは保持されます。
+
+数値の範囲では、ロケール固有の区切り文字が保持されます。共通の接辞は
+`formatRangeToParts` によって `shared` とラベル付けされ、端点ごとに異なる符号は別々に保持されます。
+
+両端の値が同じ表示になる範囲では、ロケールに応じた「おおよそ」の記号が使われます。たとえば英語では `~$3` です。その位置はロケールの符号パターンに従います。
+
+符号が一致する場合は、範囲全体で通貨や単位の接辞を共有できます。符号が混在する場合は別々に保持されます。
+
+## ロケールパターンの前処理
+
+生成されるロケールバンドルには、Rust SDK と共有する、準備済みの数値パターンが含まれます。準備済みのパターンを含まない既存のロケールのペイロードも、引き続き
+`NumberFormat.__addLocaleData()` でサポートされます。ロケールごとのインポートは、引き続きツリーシェイキングが可能です。
+
+## Rust Hermes 拡張
+
+実験的な `formatjs_intl_numberformat` クレートは、TypeScript のポリフィルと同じ生成済みの CLDR データを使用して、フォーマット、パート、範囲、解決されたオプションを実装しています。
+decimal、percent、currency、unit の各スタイルをサポートし、コンパクト表記、科学表記、工学表記にも対応しています。
+
+[Hermes Intl SDK](/docs/guides/hermes-intl) は、選択したロケールデータを
+Rust にコンパイルします。独自の Rust プロバイダーを使う場合は、`//crates/intl_numberformat:locale_data` をビルドし、
+`Registry::add_locale_data` を使用してください。コンパイルされていないレジストリは空の状態で始まります。代替のパックが登録されても、既存のフォーマッターはそのロケールレコードを保持します。
+`add_unit_data` は、共有の単位パターンを明示的に更新します。
+
+`Registry::create` は、ロケールタグと型付きのオプションを受け付けます。フォーマットメソッドは、ホストで正規化された ToIntlMathematicalValue の文字列を受け付け、BigInt の整数を正確に保持します。
+Hermes のファサードは、観測可能な JavaScript の型変換とオプションのゲッターの順序を処理します。所有権を持つ C ABI は、ロケールの解決を後続のフォーマットオプションとは別に取得するため、レジストリの置き換えや破棄が行われても既存のインスタンスは保持されます。
+SDK のターゲット `:numberformat` をリンクし、正規化の後に `formatjs::installNumberFormat` を呼び出してください。事前コンパイルのセットアップでは、`js/38-IntlNumberFormat.js` と、セットアップオブジェクトを受け取るインストーラーのオーバーロードを使用します。ランタイムで明示的に上書きする場合は、
+`Intl.NumberFormat.__addLocaleData(jsonText)` を使用してください。これらは独自の複数形ルールを持つため、
+JS の PluralRules をインストールする必要はありません。SDK には、Linux/macOS 向けのアーカイブ、公開ヘッダー、アダプターのソース、型付きの独立したコンシューマーのスモークテストが含まれます。
+[Hermes SDK ガイド](/docs/guides/hermes-intl)をご覧ください。
+
+科学表記の指数には、仮数部の丸めの増分とは関係なく、ローカライズされた数字が使われます。通貨名の翻訳が欠けている場合は、通貨コードにフォールバックします。
+
+## 計測されたパフォーマンス
+
+### TypeScript とネイティブ JavaScript
+
+2026-10-31 に Apple M4 Max、macOS arm64、Node 24.14.0 / ICU 78.2 で計測。ソースは `56d15e997`。ウォームアップ済みの 7 ラウンドの中央値です。
+
+| 操作                        |  TS ops/s | TS フルヘルパー ops/s | ネイティブ JS ops/s |
+| --------------------------- | --------: | --------------------: | ------------------: |
+| format（10 進数）           | 1,599,170 |             1,587,734 |           3,831,639 |
+| formatToParts               | 1,485,792 |             1,448,501 |             830,322 |
+| formatRange                 |   585,925 |               584,530 |              63,138 |
+| formatRangeToParts          |   621,251 |               627,891 |              55,439 |
+| 時間の値 x60                |    79,629 |                80,705 |              98,065 |
+| format（通貨）              | 1,212,590 |             1,200,218 |           3,460,517 |
+| format（単位）              |   847,284 |               510,565 |           3,103,808 |
+| format（パーセント）        | 1,484,939 |             1,473,882 |           3,439,826 |
+| format（科学表記）          |   821,324 |               831,359 |           3,729,988 |
+| format（コンパクト表記）    |   320,403 |               271,129 |           3,385,488 |
+| format（有効桁数）          |   728,792 |               760,763 |           3,430,845 |
+| construct + resolvedOptions |   414,271 |               388,558 |             212,664 |
+
+TS はホストの Intl ヘルパーを使用し、TS フルヘルパーは FormatJS のすべての Intl API をインストールします。モジュールの読み込みとデータの登録は除外されています。構築の行には
+`resolvedOptions()` が含まれます。これらはデスクトップでのマイクロベンチマークであり、ネイティブのロケールデータは異なる場合があります。† はノイズの大きい行（ラウンドの最大/最小 > 1.5）を示します。[ワークロード、コマンド、生の結果](https://github.com/formatjs/formatjs/tree/main/benchmarks/polyfills)をご覧ください。
+
+### Rust コア
+
+| Rust コアの操作             | µs/call | Rust コア ops/s |
+| --------------------------- | ------: | --------------: |
+| format（10 進数）           |   0.430 |       2,326,815 |
+| formatToParts               |   0.409 |       2,442,026 |
+| formatRange                 |   1.035 |         966,362 |
+| formatRangeToParts          |   0.950 |       1,052,147 |
+| 時間の値 x60                |  14.991 |          66,706 |
+| format（通貨）              |   0.675 |       1,480,993 |
+| format（単位）              |   1.022 |         978,777 |
+| format（パーセント）        |   0.549 |       1,820,686 |
+| format（科学表記）          |   0.565 |       1,770,631 |
+| format（コンパクト表記）    |   0.717 |       1,394,030 |
+| format（有効桁数）          |   0.483 |       2,068,331 |
+| construct + resolvedOptions |   1.057 |         945,655 |
+
+同じマシンとソースリビジョン、最適化された Rust ビルド、ウォームアップ済みの 7 ラウンドで計測。
+Rust コアの計測値には Hermes/JSI と JS の境界での処理は含まれず、入力は事前に用意した
+Rust の文字列/UTF-16 です。データや API 境界の違いがあるため、TS/ネイティブ JS に対して直接的な高速化を主張することはできません。† はラウンドの最大/最小 > 1.5 を示します。
+[ワークロードの詳細と生の結果](https://github.com/formatjs/formatjs/tree/main/benchmarks/polyfills#rust-core-suite)。

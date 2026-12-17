@@ -1,0 +1,332 @@
+---
+title: ICU Skeleton Parser (Rust)
+---
+
+## 概要
+
+ICU の数値と日付/時刻のスケルトンパーサーの、高性能な Rust 実装です。このライブラリは、ICU MessageFormat で数値や日付のフォーマットオプションを指定するために使われる、コンパクトなスケルトン構文を解析します。
+
+## 機能
+
+- **📊 数値スケルトンの解析**: `::currency/USD compact-short` のような ICU の数値スケルトンを解析
+- **📅 日付/時刻スケルトンの解析**: `yMMMd` のような日付/時刻スケルトンを解析
+- **🚀 高性能**: 速度を重視して最適化されたネイティブ Rust 実装
+- **🔒 型安全**: 包括的な検証を備えた、厳密に型付けされたオプション
+- **🎯 依存関係ゼロ**: 依存関係を最小限に抑えた構成
+- **🧪 十分なテスト**: 正しさを保証する包括的なテストスイート
+
+## インストール
+
+`Cargo.toml` に追加します。
+
+```toml
+[dependencies]
+formatjs_icu_skeleton_parser = "0.1"
+```
+
+## 使い方
+
+### 数値スケルトンの解析
+
+```rust
+use formatjs_icu_skeleton_parser::parse_number_skeleton;
+
+// Parse a number skeleton
+let skeleton = "::currency/USD compact-short";
+let options = parse_number_skeleton(skeleton).unwrap();
+
+println!("Style: {:?}", options.style);
+println!("Notation: {:?}", options.notation);
+```
+
+### 日付/時刻スケルトンの解析
+
+```rust
+use formatjs_icu_skeleton_parser::parse_date_time_skeleton;
+
+// Parse a date/time skeleton
+let skeleton = "yMMMd";
+let options = parse_date_time_skeleton(skeleton).unwrap();
+
+println!("Year: {:?}", options.year);
+println!("Month: {:?}", options.month);
+println!("Day: {:?}", options.day);
+```
+
+## 数値スケルトンの構文
+
+### 基本的な例
+
+```rust
+use formatjs_icu_skeleton_parser::parse_number_skeleton;
+
+// Currency
+let usd = parse_number_skeleton("::currency/USD").unwrap();
+
+// Compact notation
+let compact = parse_number_skeleton("::compact-short").unwrap();
+
+// Scientific notation
+let scientific = parse_number_skeleton("::scientific").unwrap();
+
+// Engineering notation
+let engineering = parse_number_skeleton("::engineering").unwrap();
+
+// Percent
+let percent = parse_number_skeleton("::percent").unwrap();
+
+// Unit
+let unit = parse_number_skeleton("::unit/length-meter").unwrap();
+```
+
+### 高度なオプション
+
+```rust
+// Precision and rounding
+let precise = parse_number_skeleton("::precision-integer .00").unwrap();
+
+// Sign display
+let signed = parse_number_skeleton("::sign-always").unwrap();
+
+// Grouping
+let grouped = parse_number_skeleton("::group-off").unwrap();
+
+// Multiple options
+let complex = parse_number_skeleton(
+    "::currency/USD compact-short sign-always"
+).unwrap();
+```
+
+### サポートされている数値スケルトンのトークン
+
+- **スタイル**: `currency`、`percent`、`unit`
+- **表記**: `compact-short`、`compact-long`、`scientific`、`engineering`
+- **精度**: `precision-integer`、`precision-increment`、`.##`、`.00`
+- **丸め**: `rounding-mode-half-up`、`rounding-mode-ceiling`
+- **符号**: `sign-always`、`sign-never`、`sign-except-zero`、`sign-accounting`
+- **桁区切り**: `group-off`、`group-min2`、`group-on-aligned`
+- **通貨の表示**: `currency-display-symbol`、`currency-display-code`、`currency-display-name`
+- **単位の表示**: `unit-width-short`、`unit-width-narrow`、`unit-width-full-name`
+
+## 日付/時刻スケルトンの構文
+
+### 基本的な例
+
+```rust
+use formatjs_icu_skeleton_parser::parse_date_time_skeleton;
+
+// Date only
+let date = parse_date_time_skeleton("yMMMd").unwrap();
+// year: numeric, month: short, day: numeric
+
+// Time only
+let time = parse_date_time_skeleton("Hms").unwrap();
+// hour: numeric (24h), minute: numeric, second: numeric
+
+// Date and time
+let datetime = parse_date_time_skeleton("yMMMdjms").unwrap();
+```
+
+### スケルトンのパターン文字
+
+#### 年
+
+- `y` - 数値の年
+- `yy` - 2 桁の年
+- `yyyy` - 完全な年
+
+#### 月
+
+- `M` - 数値の月
+- `MM` - 2 桁の月
+- `MMM` - 短い月名（Jan、Feb）
+- `MMMM` - 長い月名（January、February）
+- `MMMMM` - 最短形の月名（J、F）
+
+#### 日
+
+- `d` - 数値の日
+- `dd` - 2 桁の日
+
+#### 曜日
+
+- `E` - 短い曜日名（Mon、Tue）
+- `EEEE` - 長い曜日名（Monday、Tuesday）
+- `EEEEE` - 最短形の曜日名（M、T）
+
+#### 時
+
+- `h` - 12 時間形式
+- `H` - 24 時間形式
+- `K` - 12 時間形式（0〜11）
+- `k` - 24 時間形式（1〜24）
+
+#### 分
+
+- `m` - 数値の分
+- `mm` - 2 桁の分
+
+#### 秒
+
+- `s` - 数値の秒
+- `ss` - 2 桁の秒
+
+#### タイムゾーン
+
+- `z` - 短いタイムゾーン名
+- `zzzz` - 長いタイムゾーン名
+- `Z` - ISO 8601 のタイムゾーン
+- `v` - 汎用のタイムゾーン名
+- `V` - タイムゾーン ID
+
+## API リファレンス
+
+### 数値の解析
+
+#### `parse_number_skeleton(skeleton: &str) -> Result<ExtendedNumberFormatOptions>`
+
+数値スケルトンの文字列を解析し、フォーマットオプションを返します。
+
+**戻り値:**
+
+- `Ok(ExtendedNumberFormatOptions)`: 成功時は解析されたオプション
+- `Err(String)`: 失敗時はエラーメッセージ
+
+#### `ExtendedNumberFormatOptions`
+
+```rust
+pub struct ExtendedNumberFormatOptions {
+    pub style: Option<NumberFormatOptionsStyle>,
+    pub currency: Option<String>,
+    pub currency_display: Option<NumberFormatOptionsCurrencyDisplay>,
+    pub currency_sign: Option<NumberFormatOptionsCurrencySign>,
+    pub unit: Option<String>,
+    pub unit_display: Option<NumberFormatOptionsUnitDisplay>,
+    pub notation: Option<NumberFormatNotation>,
+    pub compact_display: Option<NumberFormatOptionsCompactDisplay>,
+    pub use_grouping: Option<UseGroupingType>,
+    pub sign_display: Option<NumberFormatOptionsSignDisplay>,
+    pub minimum_integer_digits: Option<u32>,
+    pub minimum_fraction_digits: Option<u32>,
+    pub maximum_fraction_digits: Option<u32>,
+    pub minimum_significant_digits: Option<u32>,
+    pub maximum_significant_digits: Option<u32>,
+    pub rounding_priority: Option<RoundingPriorityType>,
+    pub rounding_increment: Option<u32>,
+    pub rounding_mode: Option<RoundingModeType>,
+    pub trailing_zero_display: Option<TrailingZeroDisplay>,
+}
+```
+
+### 日付/時刻の解析
+
+#### `parse_date_time_skeleton(skeleton: &str) -> Result<DateTimeFormatOptions>`
+
+日付/時刻スケルトンの文字列を解析し、フォーマットオプションを返します。
+
+**戻り値:**
+
+- `Ok(DateTimeFormatOptions)`: 成功時は解析されたオプション
+- `Err(String)`: 失敗時はエラーメッセージ
+
+#### `DateTimeFormatOptions`
+
+```rust
+pub struct DateTimeFormatOptions {
+    pub weekday: Option<DateTimeFormatWeekday>,
+    pub era: Option<DateTimeFormatEra>,
+    pub year: Option<DateTimeFormatYear>,
+    pub month: Option<DateTimeFormatMonth>,
+    pub day: Option<DateTimeFormatDay>,
+    pub hour: Option<DateTimeFormatHour>,
+    pub minute: Option<DateTimeFormatMinute>,
+    pub second: Option<DateTimeFormatSecond>,
+    pub hour_cycle: Option<DateTimeFormatHourCycle>,
+    pub time_zone_name: Option<DateTimeFormatTimeZoneName>,
+}
+```
+
+## 例
+
+### 通貨のフォーマット
+
+```rust
+use formatjs_icu_skeleton_parser::parse_number_skeleton;
+
+// USD with compact notation
+let options = parse_number_skeleton("::currency/USD compact-short").unwrap();
+assert_eq!(options.currency, Some("USD".to_string()));
+assert_eq!(options.notation, Some(NumberFormatNotation::Compact));
+
+// Euro with narrow symbol
+let options = parse_number_skeleton("::currency/EUR currency-display-narrow").unwrap();
+```
+
+### 精度を指定したパーセント
+
+```rust
+let options = parse_number_skeleton("::percent .00").unwrap();
+assert_eq!(options.style, Some(NumberFormatOptionsStyle::Percent));
+assert_eq!(options.minimum_fraction_digits, Some(2));
+assert_eq!(options.maximum_fraction_digits, Some(2));
+```
+
+### ローカライズされた日付の形式
+
+```rust
+use formatjs_icu_skeleton_parser::parse_date_time_skeleton;
+
+// Short date: 1/1/2024
+let short_date = parse_date_time_skeleton("yMd").unwrap();
+
+// Medium date: Jan 1, 2024
+let medium_date = parse_date_time_skeleton("yMMMd").unwrap();
+
+// Long date: January 1, 2024
+let long_date = parse_date_time_skeleton("yMMMMd").unwrap();
+
+// Full date with weekday: Monday, January 1, 2024
+let full_date = parse_date_time_skeleton("EEEEyMMMMd").unwrap();
+```
+
+### 時刻の形式
+
+```rust
+// 12-hour with AM/PM: 1:30 PM
+let time_12h = parse_date_time_skeleton("hms").unwrap();
+
+// 24-hour: 13:30
+let time_24h = parse_date_time_skeleton("Hms").unwrap();
+
+// With seconds: 1:30:45 PM
+let time_with_seconds = parse_date_time_skeleton("hmss").unwrap();
+```
+
+## メッセージパーサーとの統合
+
+スケルトンパーサーは、ICU MessageFormat パーサーの内部で使われています。
+
+```rust
+use formatjs_icu_messageformat_parser::{Parser, ParserOptions};
+
+// The skeleton is parsed automatically
+let message = "Price: {price, number, ::currency/USD}";
+let parser = Parser::new(message, ParserOptions {
+    should_parse_skeletons: true,
+    ..Default::default()
+});
+let ast = parser.parse().unwrap();
+```
+
+## ドキュメント
+
+- [Rust API ドキュメント](https://docs.rs/formatjs_icu_skeleton_parser)
+- [ソースコード](https://github.com/formatjs/formatjs/tree/main/crates/icu_skeleton_parser)
+- [ICU の数値スケルトン](https://unicode-org.github.io/icu/userguide/format_parse/numbers/skeletons.html)
+- [ICU の日付/時刻パターン](https://unicode-org.github.io/icu/userguide/format_parse/datetime/)
+
+## 関連パッケージ
+
+- [`formatjs_icu_messageformat_parser`](/docs/tooling/rust-icu-messageformat-parser) - ICU MessageFormat パーサー
+- [`formatjs_cli`](/docs/tooling/cli#ネイティブ-clirust) - 対応する抽出、コンパイル、検証のワークフロー向けのネイティブ Rust CLI
+- [`@formatjs/icu-skeleton-parser`](https://www.npmjs.com/package/@formatjs/icu-skeleton-parser) - JavaScript 実装

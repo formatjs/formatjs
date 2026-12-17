@@ -1,0 +1,72 @@
+---
+title: Rust
+---
+
+FormatJS は、メッセージのフォーマット、ロケールネゴシエーション、メッセージの抽出、lint、ICU パーサー、Java Formatter の解析、Temporal の日付/時刻の操作のための Rust クレートを提供しています。
+
+## クレートを選ぶ
+
+| クレート                                                                                          | 用途                                                                                                                         |
+| ------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
+| [`formatjs_temporal`](/docs/rust/temporal)                                                        | 型付きの Temporal の値、カレンダーの演算、IANA タイムゾーン。アロケーションを行わない `no_std` のコアを備えています          |
+| [`formatjs_intl`](https://crates.io/crates/formatjs_intl)                                         | アプリケーションレベルのディスクリプター、翻訳カタログ、ロケールネゴシエーション、共有のメッセージキャッシュ                 |
+| [`formatjs_icu_messageformat`](https://crates.io/crates/formatjs_icu_messageformat)               | 呼び出しごとにロケールを指定する、低レベルの ICU MessageFormat のフォーマット                                                |
+| [`formatjs_intl_macros`](https://crates.io/crates/formatjs_intl_macros)                           | `formatjs_intl::message_descriptor!` が使用する手続き型マクロ。アプリケーションは通常、代わりに `formatjs_intl` に依存します |
+| [`formatjs_icu_messageformat_parser`](https://crates.io/crates/formatjs_icu_messageformat_parser) | ICU MessageFormat を強く型付けされた AST に解析する                                                                          |
+| [`formatjs_icu_skeleton_parser`](https://crates.io/crates/formatjs_icu_skeleton_parser)           | ICU の数値と日付/時刻のスケルトンの解析                                                                                      |
+| [`formatjs_linter`](/docs/rust/linter)                                                            | FormatJS の全 26 件のルールと自動修正を備えた、OXC ベースのネイティブ Rust リンター                                          |
+| [`formatjs_cli`](https://crates.io/crates/formatjs_cli)                                           | `formatjs` コマンドによるメッセージの抽出、コンパイル、検証、lint                                                            |
+
+翻訳カタログを使う Rust のバックエンドには、[`formatjs_intl`](/docs/rust/intl) を使用してください。メッセージの選択、ロケールネゴシエーション、カタログの読み込みをすでに別の場所で行っている場合は、
+[`formatjs_icu_messageformat`](/docs/rust/icu-messageformat) を使用してください。
+
+Android 形式の printf 構文には、
+[`formatjs_java_printf_parser`](/docs/tooling/rust-java-printf-parser) を使用してください。このクレートは、
+ICU に依存せずに Java Formatter の構文を解析し、ランタイムの値のフォーマットは行いません。
+iOS/macOS の Foundation のフォーマットには、[`formatjs_apple_printf_parser`](/docs/tooling/rust-apple-printf-parser) を使用してください。オブジェクトのプレースホルダー、長さ修飾子、動的な幅/精度の引数にも対応しています。
+
+## ランタイムのレイヤー
+
+```text
+formatjs_intl
+├── message_descriptor! and stable message IDs
+├── MessageCatalog and ICU4X locale negotiation
+├── IntlCache shared across requests
+└── formatjs_icu_messageformat
+    ├── ICU MessageFormat parser
+    ├── ICU skeleton parser
+    └── ICU4X number, date/time, and plural formatting
+```
+
+## Rust でのメッセージのワークフロー
+
+メッセージは、それを使う場所のすぐそばで宣言します。
+
+```rust
+use formatjs_intl::{MessageDescriptor, message_descriptor};
+
+const GREETING: MessageDescriptor = message_descriptor!(
+    default_message: "Hello, {name}!",
+    description: "Greeting shown after sign-in"
+);
+```
+
+ネイティブ CLI でディスクリプターを抽出します。
+
+```sh
+cargo install formatjs_cli
+formatjs extract "src/**/*.rs" --out-file messages.json
+```
+
+`id` を省略すると、マクロと抽出ツールは
+`[sha512:contenthash:base64:10]` で同じ ID を生成します。アプリケーションで意味のある ID を使う場合は、`id: "greeting"` を追加してください。
+
+## API ドキュメント
+
+- [`formatjs_temporal`](https://docs.rs/formatjs_temporal)
+- [`formatjs_intl`](https://docs.rs/formatjs_intl)
+- [`formatjs_icu_messageformat`](https://docs.rs/formatjs_icu_messageformat)
+- [`formatjs_icu_messageformat_parser`](https://docs.rs/formatjs_icu_messageformat_parser)
+- [`formatjs_icu_skeleton_parser`](https://docs.rs/formatjs_icu_skeleton_parser)
+- [`formatjs_linter`](https://docs.rs/formatjs_linter)
+- [`formatjs_cli`](https://docs.rs/formatjs_cli)

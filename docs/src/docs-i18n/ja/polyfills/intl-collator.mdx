@@ -1,0 +1,181 @@
+`Intl.Collator` のポリフィル/ポニーフィルです。
+
+[![npm Version](https://img.shields.io/npm/v/@formatjs/intl-collator.svg?style=flat-square)](https://www.npmjs.org/package/@formatjs/intl-collator)
+![size](https://badgen.net/bundlephobia/minzip/@formatjs/intl-collator)
+
+`Intl.Collator` は、並べ替えや検索のためにロケールに応じた文字列比較を提供します。FormatJS のポリフィルは ECMA-402 の API を実装しており、ランタイムでの比較には、生成済みの
+Unicode 照合アルゴリズム（UCA）と CLDR の照合データを使用します。
+
+## インストール
+
+<Tabs
+groupId="npm"
+defaultValue="npm"
+values={[
+{label: 'npm', value: 'npm'},
+{label: 'yarn', value: 'yarn'},
+{label: 'pnpm', value: 'pnpm'},
+]}>
+<TabItem value="npm">
+
+```sh
+npm i @formatjs/intl-collator
+```
+
+</TabItem>
+<TabItem value="yarn">
+
+```sh
+yarn add @formatjs/intl-collator
+```
+
+</TabItem>
+<TabItem value="pnpm">
+
+```sh
+pnpm add @formatjs/intl-collator
+```
+
+</TabItem>
+</Tabs>
+
+## 使い方
+
+### グローバルなポリフィル
+
+条件付きのエントリーポイントでは、ホストの `Intl.Collator` が呼び出し可能であれば、そのまま使用します。
+
+```tsx
+import '@formatjs/intl-collator/polyfill.js'
+
+const collator = new Intl.Collator('sv')
+const sorted = ['ä', 'z', 'å'].sort(collator.compare)
+```
+
+### ポリフィルの強制適用
+
+```tsx
+import '@formatjs/intl-collator/polyfill-force.js'
+```
+
+### ES モジュール
+
+```tsx
+import {Collator} from '@formatjs/intl-collator'
+
+const collator = new Collator('zh-u-co-pinyin', {
+  sensitivity: 'variant',
+})
+```
+
+## サポートされている機能
+
+- `Intl.Collator(locales, options)`
+- `Intl.Collator.supportedLocalesOf(locales, options)`
+- `Intl.Collator.prototype.compare`
+- `Intl.Collator.prototype.resolvedOptions()`
+- Unicode 拡張キー `co`、`kn`、`kf`
+- `numeric`、`caseFirst`、`sensitivity`、`usage`、`ignorePunctuation`
+- ルートの CLDR 照合データと、生成済みのロケール照合メタデータおよび
+  テーラリング
+- `fr-CA` におけるカナダフランス語のアクセント順序
+- CLDR の文字体系の順序（それぞれのロケールでギリシャ文字、キリル文字、アラビア文字を
+  ラテン文字より前に並べることを含む）
+
+## データモデル
+
+このパッケージは、`@formatjs_generated/cldr.collation` から生成済みの CLDR 照合データを読み込みます。ビルド時のスクリプトが CLDR common の UCA データと LDML の照合 XML をパースするため、アプリケーションがランタイムで XML をパースすることはありません。
+
+## テスト
+
+このパッケージは、FormatJS のユニットテスト、パーサーのテスト、そして ICU4J とネイティブの
+`Intl.Collator` から生成した適合性データに対してテストされています。
+
+Bazel の `:test262` ターゲットは、上流のスイートをレビュー済みの失敗ベースラインに照らしてチェックします。既知の制限事項については[適合性レポート](https://github.com/formatjs/formatjs/blob/main/knowledge-base/014-test262-conformance.md)を参照してください。`bazel test //packages/intl-collator:test262-strict`
+では失敗がゼロであることが求められます。
+
+## 入力の検証
+
+形式が不正な `collation` オプションは `RangeError` をスローします。形式は正しいもののサポートされていない値は、ロケールネゴシエーションの過程でフォールバックします。`compare` は引数を左から右の順に文字列に変換し、Symbol は `TypeError` で拒否します。
+
+### 組み込みのディスクリプター
+
+`Collator()` は、`new` の有無にかかわらず、呼び出されると新しいインスタンスを作成します。
+
+`resolvedOptions` と `supportedLocalesOf` は書き込み可能かつ設定可能なメソッドですが、
+`new` で構築することはできません。コンストラクターの `prototype` プロパティは書き込み不可です。compare のゲッターとバインドされた関数は、標準の名前を公開します。
+
+解決されたロケールと `usage` によって、`caseFirst` と `ignorePunctuation` のデフォルトが決まります。タイ語ではデフォルトで句読点が無視されます。句読点を保持するには
+`ignorePunctuation: false` を設定してください。
+
+CLDR の `root` データは照合の継承のために引き続き利用できますが、ネゴシエーションで使用される利用可能なロケール識別子からは除外されます。
+
+照合メタデータとテーラリングのキーには、従来の LDML の名前ではなく、
+`phonebk`、`trad`、`dict` のような CLDR の正規の BCP 47 タイプを使用します。
+
+`usage: "search"` は、並べ替え用の照合キーワードとは独立して、CLDR の検索用テーラリングを選択します。解決される照合は `default` です。検索用の比較はマッチングを目的としており、安定した並び順を得るためのものではありません。
+
+## ベンチマーク
+
+リポジトリをチェックアウトした状態で、次を実行します。
+
+```sh
+bazel run //packages/intl-collator/benchmark:run
+```
+
+このベンチマークでは、ラテン文字、アクセント、数値、正規化、スウェーデン語のテーラリング、
+CJK の各ケースをネイティブの `Intl.Collator` と比較します。計測対象の各タスクでは 32 回の比較を行います。フォーマッターの構築とモジュールの初期化は計測から除外されています。
+
+## 比較の一貫性
+
+`numeric: true` では、一致しない数字の並びが有意なまま保たれます（`x < x1 < x2`）。
+`sensitivity: 'case'` は第 1 レベルの重みと大文字小文字の重みを使用するため、大文字小文字が同じであれば幅の違いや合字の異体字は等しいと判定されます。
+variant の感度では、明示的に指定した `caseFirst` によって、丸囲み文字などの他の第 3 レベルの違いよりも大文字小文字の違いが優先されます。`ignorePunctuation` は文字と数字を保持し、無視される句読点に付いたアクセントは無視します。正規等価な文字列は、合成済みのアクセント付き文字と分解されたアクセント付き文字を含め、等しいと判定されます。結合文字は、縮約を保ったまま、それ自身のアクセントの重みを加えることがあります。感度はロケールのテーラリングの後に UCA のレベルを選択します。スウェーデン語では、`ä` と `æ` は第 1 レベルの重みが同じで、アクセントの感度で違いが生じます。
+
+## Rust Hermes 拡張
+
+`crates/intl_collator` は、CLDR の並べ替え/検索の比較プロファイルを Rust に移植したものです。正規化は ICU4X が担います。生成済みのデータは、このパッケージと同様に静的なままです。どちらの実装も、漢字には CLDR の部首画数順を使用し、未割り当てのコードポイントは末尾の文字より前に並べます。日本語の標準照合では、ラテン文字、仮名、漢字の順に並べます。日本語の長音記号は、直前の仮名を使って比較されます。ブルトン語では `ch`、`c’h`、`d` の順に並べます。検索用の照合では CLDR の検索ルールを使用し、タイ語とラオ語の母音については論理順でのマッチングも含みます。デンマーク語とマルタ語では、デフォルトで大文字が先に並びます。タイ語では、並べ替えの場合はデフォルトで句読点を無視し、検索の場合は有意なものとして扱います。明示的なオプションはこれらのデフォルトより優先されます。ホストのロケールが同梱の親データにフォールバックする場合、比較にはその親ロケールの照合が使用され、`resolvedOptions().locale` はホストのロケールを保持します。
+ICU の結果は、Unicode のバージョンやロケールのテーラリングによって異なる場合があります。
+
+[ネイティブ SDK ガイド](/docs/guides/hermes-intl)に従ってください。
+`:collator` をリンクして正規化の後にインストールするか、`js/37-IntlCollator.js` を登録して事前コンパイル済みのインストーラーを呼び出します。SDK には、公開ヘッダー、C++ アダプターのソース、Linux/macOS 向けの Rust アーカイブ、型付きの独立したコンシューマーのスモークテスト例が含まれています。
+SDK ガイドでは、Android 向けのアーカイブと React Native のサンプルについても説明しています。
+
+テストでは、公開しているすべてのロケール/照合、既存のネイティブ/TS のコーパス、オプションの組み合わせ、比較関数の一貫性、UTF-16 の入力、そして Hermes のソース/
+最適化バイトコードとの統合をカバーしています。
+
+## 計測されたパフォーマンス
+
+### TypeScript とネイティブ JavaScript
+
+2026-10-31 に Apple M4 Max、macOS arm64、Node 24.14.0 / ICU 78.2 で計測。ソースは `56d15e997`。ウォームアップ済みの 7 ラウンドの中央値です。
+
+| 操作                        |  TS ops/s | TS フルヘルパー ops/s | ネイティブ JS ops/s |
+| --------------------------- | --------: | --------------------: | ------------------: |
+| compare（ラテン文字）       | 1,737,941 |             1,730,040 |          24,294,971 |
+| compare（アクセント）       | 1,518,781 |             1,571,911 |          15,283,545 |
+| compare（数値）             | 1,056,659 |             1,087,461 |          10,675,164 |
+| compare（正規化）           | 1,225,996 |             1,260,143 |          11,569,382 |
+| compare（スウェーデン語）   |   844,532 |               833,611 |          17,516,847 |
+| compare（CJK）              |     5,823 |                 5,840 |          21,267,978 |
+| construct + resolvedOptions |   751,190 |               623,669 |             477,774 |
+
+TS はホストの Intl ヘルパーを使用し、TS フルヘルパーは FormatJS のすべての Intl API をインストールします。モジュールの読み込みとデータの登録は除外されています。構築の行には
+`resolvedOptions()` が含まれます。これらはデスクトップでのマイクロベンチマークであり、ネイティブのロケールデータは異なる場合があります。† はノイズの大きい行（ラウンドの最大/最小 > 1.5）を示します。[ワークロード、コマンド、生の結果](https://github.com/formatjs/formatjs/tree/main/benchmarks/polyfills)をご覧ください。
+
+### Rust コア
+
+| Rust コアの操作             | µs/call | Rust コア ops/s |
+| --------------------------- | ------: | --------------: |
+| compare（ラテン文字）       |   1.039 |         962,836 |
+| compare（アクセント）       |   0.923 |       1,083,543 |
+| compare（数値）             |   1.358 |         736,517 |
+| compare（正規化）           |   1.213 |         824,714 |
+| compare（スウェーデン語）   |   1.905 |         524,860 |
+| compare（CJK）              | 124.791 |           8,013 |
+| construct + resolvedOptions |   0.910 |       1,098,627 |
+
+同じマシンとソースリビジョン、最適化された Rust ビルド、ウォームアップ済みの 7 ラウンドで計測。
+Rust コアの計測値には Hermes/JSI と JS の境界での処理は含まれず、入力は事前に用意した
+Rust の文字列/UTF-16 です。データや API 境界の違いがあるため、TS/ネイティブ JS に対して直接的な高速化を主張することはできません。† はラウンドの最大/最小 > 1.5 を示します。
+[ワークロードの詳細と生の結果](https://github.com/formatjs/formatjs/tree/main/benchmarks/polyfills#rust-core-suite)。

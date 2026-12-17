@@ -1,0 +1,66 @@
+## React Intl 12 へのアップグレード
+
+React Intl 11 は安定していない移行期のリリースでした。10 または 11 から 12.x の最新パッチにアップグレードし、TypeScript 5.4 以降を使ってください。JavaScript のフォーマット動作に変更はありません。
+
+## メッセージ型の生成
+
+次の ESLint ルールを有効にして `eslint --fix` を実行します。
+
+```json
+{
+  "rules": {
+    "formatjs/enforce-message-types": ["error", {"generateTypes": true}]
+  }
+}
+```
+
+このルールは ICU メッセージを読み取って引数の型を追加します。
+
+```tsx
+// Before
+const items = defineMessage({defaultMessage: '{count, number} items'})
+
+// After autofix
+const items = defineMessage<{readonly count: number | bigint}>({
+  defaultMessage: '{count, number} items',
+})
+
+intl.$t(items, {count: 2}) // OK
+intl.$t(items, {count: 'two'}) // Type error
+intl.$t(items) // Type error: count is required
+```
+
+引数のないメッセージに型引数は不要です。`defineMessage({defaultMessage:
+'Hello'})` はデフォルトで余分な値を拒否します。自動修正で不要な `<{}>` が削除されます。引数のあるメッセージには生成された型が必要です。以前の 12.x パッチからアップグレードする場合も同様です。
+
+メッセージが変わったときに型が更新されるよう、ルールは有効にしておきます。残った診断は手動で修正してください。対応パターンについては[ルールのドキュメント](/docs/tooling/linter#enforce-message-types)を参照してください。
+
+## 確認が必要な破壊的変更
+
+### フォーマッターのジェネリクスでメッセージ引数を記述
+
+`formatMessage` と `$t` の第 1 型引数は ICU 引数を記述するようになりました。リッチテキストの出力型は第 2 型引数に移り、デフォルトは `React.ReactNode` です。
+
+```tsx
+// Before
+intl.$t<React.ReactNode>(descriptor, values)
+
+// After
+intl.$t<{name: MessageValue}, React.ReactNode>(descriptor, values)
+```
+
+`MessageValue` を `react-intl` からインポートしてください。型付きの `defineMessage` または `defineMessages` の結果を使う場合、ディスクリプターが型引数を提供するため、呼び出し側では省略してください。型の付いていない通常のディスクリプターには引き続き厳しい制約がありません。
+
+### ヘルパーの戻り値は読み取り専用
+
+`defineMessage` や `defineMessages` の戻り値を変更せず、新しいディスクリプターやカタログを作成してください。これは TypeScript 上の制約であり、実行時にオブジェクトが凍結されるわけではありません。
+
+明示的な引数型に加えてリテラル ID や独自のメタデータが必要な場合は、`defineMessage<Values, typeof descriptor>(descriptor)` または `defineMessages<Contracts, typeof catalog>(catalog)` を使います。第 1 型引数を指定すると、TypeScript は第 2 型引数を推論できません。
+
+従来の `defineMessages<Key, Descriptor>` インスタンス化式には、第 3 型引数が必要です。`defineMessages<Key, Descriptor, Record<Key, Descriptor>>` と記述してください。
+
+### 型付き FormattedMessage による値の検証
+
+`<FormattedMessage {...items} values={{count: 2}} />` は `$t` と同じ引数型を検証します。必須引数には `values` が必要で、リッチテキストのタグにはコールバックが必要です。型付きディスクリプターの型を `MessageDescriptor` に広げると、こうした検証が行われなくなるので避けてください。
+
+ID のみの呼び出しでは、必要に応じて[メッセージ引数を登録](/docs/react-intl/api#登録済みメッセージ引数)できます。

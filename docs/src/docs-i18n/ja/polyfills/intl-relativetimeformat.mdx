@@ -1,0 +1,276 @@
+[ECMAScript 公式適合性テストスイート](https://github.com/tc39/test262)でテスト済みの Intl.RelativeTimeFormat ポリフィルです。
+
+[![npm Version](https://img.shields.io/npm/v/@formatjs/intl-relativetimeformat.svg?style=flat-square)](https://www.npmjs.org/package/@formatjs/intl-relativetimeformat)
+![size](https://badgen.net/bundlephobia/minzip/@formatjs/intl-relativetimeformat)
+
+## ECMA-402 仕様への準拠
+
+このパッケージは `Intl.RelativeTimeFormat` を実装しています。テスト範囲と既知の制限については、[適合性レポート](https://github.com/formatjs/formatjs/blob/main/knowledge-base/014-test262-conformance.md)を参照してください。
+
+内部のロケールパターンの解析は [ECMA-402 §9.2.15](https://tc39.es/ecma402/#sec-partitionpattern) に従い、あらかじめ取得した文字列操作を使います。フォーマッター全体の適合状況は引き続き上記のレポートで追跡しています。
+
+### 仕様の詳細
+
+- **TC39 提案**: [Intl.RelativeTimeFormat](https://tc39.es/proposal-intl-relative-time/)
+- **段階**: Stage 4（確定）
+- **仕様の該当箇所**: ECMA-402
+
+### ✅ すべての機能を実装済み
+
+#### 主要なメソッド
+
+- **`format(value, unit)`** - 相対時間の値をローカライズされた文字列にフォーマットします
+- **`formatToParts(value, unit)`** - 相対時間の値をフォーマットして各部分の配列を返します
+- **`resolvedOptions()`** - 解決済みのフォーマットオプションを返します
+- **`supportedLocalesOf(locales)`** - 対応するロケールを確認します
+
+#### スタイルのオプション
+
+3 種類すべてのスタイルに対応しています。
+
+- **`'long'`**（デフォルト）- 省略しないテキスト形式（例: "in 3 days"、"3 days ago"）
+- **`'short'`** - 省略形（例: "in 3 days"、"3 days ago"）
+- **`'narrow'`** - 最も短い形式（例: "in 3d"、"3d ago"）
+
+#### 数値表現のオプション
+
+- **`'always'`**（デフォルト）- 常に数値で表現（例: "in 1 day"）
+- **`'auto'`** - 可能な場合は自然な言い回しを使用（例: "in 1 day" の代わりに "tomorrow"）
+
+`numeric: 'auto'` の場合、-1、0、1 などの特別な値にはローカライズされたリテラルを使います。
+
+- `format(-1, 'day')` → "yesterday"
+- `format(0, 'day')` → "today"
+- `format(1, 'day')` → "tomorrow"
+- `format(-1, 'week')` → "last week"
+- `format(1, 'week')` → "next week"
+
+#### 時間の単位
+
+8 種類すべての時間単位に完全に対応しています（単数形と複数形の両方）。
+
+- **`'year'` / `'years'`** - 年
+- **`'quarter'` / `'quarters'`** - 四半期（3 か月間）
+- **`'month'` / `'months'`** - 月
+- **`'week'` / `'weeks'`** - 週
+- **`'day'` / `'days'`** - 日
+- **`'hour'` / `'hours'`** - 時間
+- **`'minute'` / `'minutes'`** - 分
+- **`'second'` / `'seconds'`** - 秒
+
+#### 複数形ルールとの連携
+
+`Intl.PluralRules` を使って複数形を自動的に処理します。
+
+- 正しい複数形カテゴリ（`zero`、`one`、`two`、`few`、`many`、`other`）を選択
+- 700 以上のロケールで LDML のすべての複数形ルールに対応
+- すべての言語で文法的に正しい出力を保証
+
+#### 記数法のサポート
+
+- さまざまな記数法に対応（アラビア・インド数字、タイ数字、デーヴァナーガリー数字など）
+- ロケールから自動的に継承するほか、明示的な設定も可能
+- ECMA-402 仕様に従って記数法の識別子を検証
+
+### 使用例
+
+#### グローバルインポート
+
+```js
+import '@formatjs/intl-relativetimeformat/polyfill.js'
+
+// Basic usage with numeric: 'always' (default)
+const rtf = new Intl.RelativeTimeFormat('en', {style: 'long'})
+rtf.format(-1, 'day') // "1 day ago"
+rtf.format(2, 'week') // "in 2 weeks"
+rtf.format(-3, 'month') // "3 months ago"
+
+// Using numeric: 'auto' for natural language
+const rtfAuto = new Intl.RelativeTimeFormat('en', {
+  numeric: 'auto',
+  style: 'long',
+})
+rtfAuto.format(-1, 'day') // "yesterday"
+rtfAuto.format(0, 'day') // "today"
+rtfAuto.format(1, 'day') // "tomorrow"
+rtfAuto.format(-5, 'day') // "5 days ago" (no special literal)
+
+// Short style
+const rtfShort = new Intl.RelativeTimeFormat('en', {style: 'short'})
+rtfShort.format(3, 'hour') // "in 3 hr."
+
+// Narrow style
+const rtfNarrow = new Intl.RelativeTimeFormat('en', {style: 'narrow'})
+rtfNarrow.format(-2, 'year') // "2y ago"
+
+// formatToParts for custom rendering
+const parts = rtf.formatToParts(3, 'day')
+// [
+//   {type: "literal", value: "in "},
+//   {type: "integer", value: "3", unit: "day"},
+//   {type: "literal", value: " days"}
+// ]
+
+// Different languages with proper plural rules
+const rtfFr = new Intl.RelativeTimeFormat('fr')
+rtfFr.format(-1, 'day') // "il y a 1 jour"
+rtfFr.format(-5, 'day') // "il y a 5 jours"
+
+const rtfAr = new Intl.RelativeTimeFormat('ar')
+rtfAr.format(1, 'day') // "خلال يوم واحد"
+rtfAr.format(2, 'day') // "خلال يومين" (dual form)
+rtfAr.format(3, 'day') // "خلال ٣ أيام" (plural form)
+```
+
+<Admonition type="info">
+    グローバルインポートには TypeScript の型宣言が含まれていません。TypeScript プロジェクトでは、代わりに ES モジュールのインポートを推奨します。
+
+    グローバルインポートを使う場合、型エラーを防ぐため、対応する型宣言ファイル（.d.ts）をプロジェクトに手動で追加する必要があります。
+
+</Admonition>
+
+#### ES モジュール
+
+```js
+import {RelativeTimeFormat} from '@formatjs/intl-relativetimeformat'
+
+// Basic usage with numeric: 'always' (default)
+const rtf = new RelativeTimeFormat('en', {style: 'long'})
+rtf.format(-1, 'day') // "1 day ago"
+```
+
+### ロケールデータ
+
+このポリフィルには、CLDR に基づく 700 以上のロケールの包括的なデータが含まれており、次の機能を提供します。
+
+- すべての言語で正確な複数形ルール
+- 適切な相対時間パターン（過去・未来）
+- よく使う値に対する自然な言い回しのリテラル
+- ロケールごとに 3 種類すべてのスタイルをサポート
+
+## インストール
+
+<Tabs
+groupId="npm"
+defaultValue="npm"
+values={[
+{label: 'npm', value: 'npm'},
+{label: 'yarn', value: 'yarn'},
+{label: 'pnpm', value: 'pnpm'},
+]}>
+<TabItem value="npm">
+
+```sh
+npm i @formatjs/intl-relativetimeformat
+```
+
+</TabItem>
+<TabItem value="yarn">
+
+```sh
+yarn add @formatjs/intl-relativetimeformat
+```
+
+</TabItem>
+<TabItem value="pnpm">
+
+```sh
+pnpm add @formatjs/intl-relativetimeformat
+```
+
+</TabItem>
+</Tabs>
+
+## 要件
+
+このパッケージには次の機能が必要です。
+
+- [`Intl.getCanonicalLocales`](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Intl/getCanonicalLocales) または [ポリフィル](intl-getcanonicallocales)
+- [`Intl.Locale`](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Intl/Locale) または [ポリフィル](intl-locale)。
+- [`Intl.PluralRules`](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/PluralRules) または [ポリフィル](intl-pluralrules)。
+- `Intl.NumberFormat`（`formatToParts` と、選択した記数法に対応しているもの）、または [NumberFormat ポリフィル](intl-numberformat)
+
+`numberingSystem` オプションとロケールの `nu` 拡張は、CLDR の数字による記数法に対応しています。たとえば、英語で `numberingSystem: 'arab'` を指定すると、1234.5 日後は `in ١٬٢٣٤٫٥ days` とフォーマットされます。ホストが指定した記数法に対応していない場合は、NumberFormat ポリフィルを読み込んでください。
+
+## 使い方
+
+### polyfill-fastly.io 経由
+
+[polyfill-fastly.io URL Builder](https://polyfill-fastly.io/) を使うと、`Intl.RelativeTimeFormat` 用のポリフィルの script タグを作成できます。デフォルトでは、生成された URL にロケールデータは含まれません。ロケールデータを追加するには、機能のリストに `Intl.RelativeTimeFormat.~locale.<locale>` を追加します。例を示します。
+
+```html
+<!-- Polyfill Intl.RelativeTimeFormat, its dependencies & `en` locale data -->
+<script src="https://polyfill-fastly.io/v3/polyfill.min.js?features=Intl.RelativeTimeFormat,Intl.RelativeTimeFormat.~locale.en"></script>
+```
+
+### シンプルな使い方
+
+```tsx
+import '@formatjs/intl-relativetimeformat/polyfill.js'
+import '@formatjs/intl-relativetimeformat/locale-data/en.js' // locale-data for en
+```
+
+### 動的インポートと機能検出
+
+`shouldPolyfill()` はホストのロケール照会機能がない場合や例外が発生した場合にフォールバックします。
+
+```tsx
+async function polyfill(locale: string) {
+  const unsupportedLocale = shouldPolyfill(locale)
+  // This locale is supported
+  if (!unsupportedLocale) {
+    return
+  }
+  // Load the polyfill 1st BEFORE loading data
+  await import('@formatjs/intl-relativetimeformat/polyfill-force.js')
+  await import(
+    `@formatjs/intl-relativetimeformat/locale-data/${unsupportedLocale}.js`
+  )
+}
+```
+
+## テスト
+
+Bazel の `:test262` ターゲットでは、レビュー済みの失敗のベースラインを基準に上流のテストスイートを実行します。ベースラインのチェックに合格しても、すべてのテストに合格したとは限りません。[適合性レポート](https://github.com/formatjs/formatjs/blob/main/knowledge-base/014-test262-conformance.md)を参照してください。失敗が 0 件であることを確認するには `bazel test //packages/intl-relativetimeformat:test262-strict` を実行します。
+
+`und` のロケールデータを読み込んでも既存の英語データは維持されます。登録順にかかわらず、ルートパターンと言語固有のパターンは別々に保持されます。
+
+内部の数値および複数形フォーマッターは、解決済みのロケールを使います。内部の数値オプションにはプロトタイプがないため、無関係な継承オプションの影響を受けません。
+
+ロケールデータは、英語の `en-US` など、CLDR のデフォルトコンテンツ変異形を登録します。地域データを読み込んでも、明示的に読み込んだ言語データは維持されます。
+
+## Rust と Hermes
+
+実験的な `formatjs_intl_relativetimeformat` クレートは、相対時間のすべての単位、long/short/narrow スタイル、numeric の always/auto、フォーマット結果の各部分に対応しています。[Hermes Intl SDK](/docs/guides/hermes-intl) は選択したロケールレコードをコンパイルします。カスタム Rust プロバイダーは、未コンパイルのレジストリと `//crates/intl_relativetimeformat:locale_data` を使って JSON パックを登録できます。各パックには相対時間のパターンに加え、独自の数値データと複数形データが含まれます。ホストの ICU やグローバルな JS フォーマッターは不要です。
+
+Rust の呼び出し側では、指定したロケールタグと型付きオプションでインスタンスを作成し、正規化された Number のテキストと単位をフォーマットします。その後、新たな登録があっても、既存のインスタンスはデータを保持します。所有権を持つ C ABI によって、ロケールの解決と最終的なインスタンスの作成を分離し、UTF-16 での単位の検証を維持します。
+
+Hermes アプリケーションでは `//native/hermes:relativetimeformat` をリンクし、正規化処理をインストールしてから `formatjs::installRelativeTimeFormat(runtime)` を呼び出します。SDK ではアプリケーション側でロケールを読み込む必要はありません。明示的な上書きは引き続き `Intl.RelativeTimeFormat.__addLocaleData` で行えます。スタンドアロン SDK には `:relativetimeformat`、ヘッダー、アダプターのソース、事前コンパイル済みのインストール用の `js/39-IntlRelativeTimeFormat.js`、コンパイル済みロケール、`examples/relativetimeformat-smoke.ts` が含まれます。[SDK ガイド](https://github.com/formatjs/formatjs/blob/main/native/hermes/package/README.md)を参照してください。
+
+## 計測されたパフォーマンス
+
+### TypeScript とネイティブ JavaScript
+
+2026-10-31 に Apple M4 Max、macOS arm64、Node 24.14.0 / ICU 78.2 で計測。ソースは `56d15e997`。ウォームアップ済みの 7 ラウンドの中央値です。
+
+| 操作                        |  TS ops/s | TS フルヘルパー ops/s | ネイティブ JS ops/s |
+| --------------------------- | --------: | --------------------: | ------------------: |
+| format                      | 1,837,679 |             1,279,280 |           5,014,887 |
+| formatToParts               | 1,957,444 |             1,314,708 |           2,128,231 |
+| construct + resolvedOptions |   655,920 |               584,223 |             221,976 |
+
+TS はホストの Intl ヘルパーを使用し、TS フルヘルパーは FormatJS のすべての Intl API をインストールします。モジュールの読み込みとデータの登録は除外されています。構築の行には
+`resolvedOptions()` が含まれます。これらはデスクトップでのマイクロベンチマークであり、ネイティブのロケールデータは異なる場合があります。† はノイズの大きい行（ラウンドの最大/最小 > 1.5）を示します。[ワークロード、コマンド、生の結果](https://github.com/formatjs/formatjs/tree/main/benchmarks/polyfills)をご覧ください。
+
+### Rust コア
+
+| Rust コアの操作             | µs/call | Rust コア ops/s |
+| --------------------------- | ------: | --------------: |
+| format                      |   0.229 |       4,372,361 |
+| formatToParts               |   0.288 |       3,467,085 |
+| construct + resolvedOptions |   0.544 |       1,839,359 |
+
+同じマシンとソースリビジョン、最適化された Rust ビルド、ウォームアップ済みの 7 ラウンドで計測。
+Rust コアの計測値には Hermes/JSI と JS の境界での処理は含まれず、入力は事前に用意した
+Rust の文字列/UTF-16 です。データや API 境界の違いがあるため、TS/ネイティブ JS に対して直接的な高速化を主張することはできません。† はラウンドの最大/最小 > 1.5 を示します。
+[ワークロードの詳細と生の結果](https://github.com/formatjs/formatjs/tree/main/benchmarks/polyfills#rust-core-suite)。

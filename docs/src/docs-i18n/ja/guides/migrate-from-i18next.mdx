@@ -1,0 +1,228 @@
+このガイドでは、[i18next](https://www.i18next.com/) / [react-i18next](https://react.i18next.com/) から FormatJS / `react-intl` への移行方法を説明します。どちらのライブラリも同じ課題を解決しますが、構文、API、ファイルの規約が異なります。
+
+## 概念の対応関係
+
+| i18next                                        | FormatJS                                               | 備考                                    |
+| ---------------------------------------------- | ------------------------------------------------------ | --------------------------------------- |
+| `i18next.init()`                               | `<IntlProvider>`                                       | FormatJS は React コンテキストを使用    |
+| `t('key')`                                     | `intl.formatMessage({id: 'key'})`                      | 命令型 API                              |
+| `<Trans>`                                      | `<FormattedMessage>`                                   | 宣言型コンポーネント                    |
+| `useTranslation()`                             | `useIntl()`                                            | React フック                            |
+| `i18next-http-backend`                         | 動的 `import()`                                        | プラグイン不要                          |
+| `i18next-browser-languagedetector`             | `@formatjs/intl-localematcher` + `navigator.languages` | またはミドルウェアを使用（Next.js）     |
+| 名前空間ファイル（`common.json`、`home.json`） | ロケールごとに 1 ファイル（`en.json`）                 | 手動で分割可能                          |
+| `interpolation.escapeValue`                    | 組み込みの XSS 対策                                    | FormatJS はデフォルトでエスケープ       |
+| プラグイン / バックエンド                      | バンドラープラグイン                                   | SWC、Babel、Vite、TS トランスフォーマー |
+
+## 構文の違い
+
+### 補間
+
+```
+# i18next
+Hello, {{name}}!
+
+# FormatJS (ICU MessageFormat)
+Hello, {name}!
+```
+
+ICU MessageFormat では一重の波括弧を使います。エスケープのための特別な設定は必要ありません。
+
+### 複数形
+
+```
+# i18next (separate keys)
+"item": "{{count}} item"
+"item_plural": "{{count}} items"
+"item_zero": "No items"        # optional
+
+# FormatJS (ICU MessageFormat — single key)
+"item": "{count, plural, zero {No items} one {# item} other {# items}}"
+```
+
+ICU の複数形構文ではすべてのバリエーションを 1 つの文字列にまとめるため、翻訳者が全体の文脈を把握しやすくなります。`#` 記号はフォーマットされた数値に置き換えられます。
+
+### 序数
+
+```
+# i18next (suffix keys)
+"rank_ordinal_one": "{{count}}st"
+"rank_ordinal_two": "{{count}}nd"
+"rank_ordinal_few": "{{count}}rd"
+"rank_ordinal_other": "{{count}}th"
+
+# FormatJS (ICU MessageFormat)
+"rank": "{count, selectordinal, one {#st} two {#nd} few {#rd} other {#th}}"
+```
+
+### select（性別 / 列挙値）
+
+```
+# i18next (context)
+"greeting_male": "He left"
+"greeting_female": "She left"
+
+# FormatJS (ICU MessageFormat)
+"greeting": "{gender, select, male {He left} female {She left} other {They left}}"
+```
+
+### リッチテキスト / HTML
+
+```tsx
+// i18next — uses <Trans> with indexed or named components
+<Trans i18nKey="welcome" components={{bold: <strong />, link: <a href="/terms" />}}>
+  Welcome! Read our <bold>terms</bold> and <link>conditions</link>.
+</Trans>
+
+// FormatJS — uses XML-like tags in the ICU message
+<FormattedMessage
+  defaultMessage="Welcome! Read our <bold>terms</bold> and <link>conditions</link>."
+  values={{
+    bold: chunks => <strong>{chunks}</strong>,
+    link: chunks => <a href="/terms">{chunks}</a>,
+  }}
+/>
+```
+
+## 翻訳ファイルの形式
+
+### i18next（ネストされた JSON）
+
+```json
+{
+  "home": {
+    "title": "Welcome",
+    "description": "The best app"
+  },
+  "nav": {
+    "about": "About us"
+  }
+}
+```
+
+### FormatJS（フラットな JSON）
+
+```json
+{
+  "home.title": "Welcome",
+  "home.description": "The best app",
+  "nav.about": "About us"
+}
+```
+
+FormatJS はデフォルトでフラットなキーと値のペアを使用します。必要であれば、[`@formatjs/cli`](/docs/tooling/cli) の `--format` オプションを使って抽出やコンパイルの際にネストされた構造を扱うこともできますが、ランタイムは常にフラットなマップを前提とします。
+
+## 段階的な移行手順
+
+### 1. FormatJS をインストールする
+
+<Tabs
+groupId="npm"
+defaultValue="npm"
+values={[
+{label: 'npm', value: 'npm'},
+{label: 'yarn', value: 'yarn'},
+{label: 'pnpm', value: 'pnpm'},
+]}>
+<TabItem value="npm">
+
+```sh
+npm i react-intl
+npm i -D @formatjs/cli
+```
+
+</TabItem>
+<TabItem value="yarn">
+
+```sh
+yarn add react-intl
+yarn add -D @formatjs/cli
+```
+
+</TabItem>
+<TabItem value="pnpm">
+
+```sh
+pnpm add react-intl
+pnpm add -D @formatjs/cli
+```
+
+</TabItem>
+</Tabs>
+
+### 2. 翻訳ファイルを変換する
+
+i18next の JSON ファイルを FormatJS の形式に変換します。主な変更点は次のとおりです。
+
+- ネストされたキーをドット区切りでフラットにする（例: `home.title` → `"home.title"`）
+- `{{variable}}` を `{variable}` に変換する
+- 複数形のサフィックス付きキー（`_one`、`_other`、`_zero`）を ICU の複数形構文にまとめる
+- コンテキストのサフィックス付きキー（`_male`、`_female`）を ICU の select 構文にまとめる
+
+### 3. プロバイダーを置き換える
+
+```diff
+- import {I18nextProvider} from 'react-i18next'
+- import i18n from './i18n'
++ import {IntlProvider} from 'react-intl'
++ import messages from './messages/en.json'
+
+  function App() {
+    return (
+-     <I18nextProvider i18n={i18n}>
++     <IntlProvider locale="en" messages={messages}>
+        <MyApp />
+-     </I18nextProvider>
++     </IntlProvider>
+    )
+  }
+```
+
+### 4. フックとコンポーネントを置き換える
+
+```diff
+- import {useTranslation} from 'react-i18next'
++ import {useIntl, FormattedMessage} from 'react-intl'
+
+  function MyComponent() {
+-   const {t} = useTranslation()
++   const intl = useIntl()
+
+    return (
+      <div>
+-       <h1>{t('home.title')}</h1>
++       <h1>{intl.formatMessage({id: 'home.title'})}</h1>
+-       <Trans i18nKey="home.welcome" components={{bold: <strong />}}>
+-         Welcome <bold>friend</bold>
+-       </Trans>
++       <FormattedMessage
++         id="home.welcome"
++         defaultMessage="Welcome <bold>friend</bold>"
++         values={{bold: chunks => <strong>{chunks}</strong>}}
++       />
+      </div>
+    )
+  }
+```
+
+### 5. メッセージの抽出を設定する
+
+i18next のスキャナーを [`@formatjs/cli extract`](/docs/tooling/cli) に置き換えます。
+
+```sh
+formatjs extract 'src/**/*.{ts,tsx}' --out-file messages/en.json --id-interpolation-pattern '[sha512:contenthash:base64:6]'
+```
+
+### 6. 段階的な移行
+
+移行中は両方のライブラリを並行して使用できます。
+
+1. `i18next` と `react-intl` を両方インストールしたままにします。
+2. ページやコンポーネントを 1 つずつ移行します。
+3. 両方のプロバイダーはコンポーネントツリー内で共存できます。
+4. すべてのコンポーネントの移行が完了したら、`i18next`、`react-i18next`、およびプラグインをすべて削除します。
+
+<Admonition type="info" title="バンドラープラグイン">
+  移行の早い段階で[バンドラープラグイン](/docs/guides/bundler-plugins)を設定すると、
+  最初から ID の自動注入と AST の事前コンパイルを利用できます。
+</Admonition>

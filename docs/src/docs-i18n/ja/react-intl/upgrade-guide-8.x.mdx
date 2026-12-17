@@ -1,0 +1,73 @@
+## API の破壊的変更
+
+### React 18 以下のサポートを終了
+
+`react-intl` v8 には React 19 が必要です。React 18 以下を使っている場合は、`react-intl` v7 のままにしてください。
+
+<Admonition type="warning">
+  [10.1.14](https://github.com/formatjs/formatjs/releases/tag/react-intl%4010.1.14)
+  以降、 `react-intl` は再び React 18 をサポートしています。
+</Admonition>
+
+変更前:
+
+```json
+{
+  "dependencies": {
+    "react": "^16.6.0 || ^17 || ^18",
+    "react-intl": "^7"
+  }
+}
+```
+
+変更後:
+
+```json
+{
+  "dependencies": {
+    "react": "^19",
+    "react-intl": "^8"
+  }
+}
+```
+
+### ESM に移行
+
+`react-intl` は純粋な ESM パッケージになりました（package.json で `"type": "module"`）。CommonJS を使っている場合は、動的な `import()` を使うか、プロジェクトを ESM に移行する必要があります。
+
+### リッチテキストのラップに cloneElement ではなく Fragment を使用
+
+リッチテキストの要素は、`React.cloneElement` を使う代わりに `React.Fragment` でラップされるようになりました。これにより [#5135](https://github.com/formatjs/formatjs/issues/5135) が修正され、`cloneElement` の使用が推奨されない React 19 での非推奨警告も回避されます。
+
+リッチテキストのコールバックで、`cloneElement` による props のマージに依存していた場合は、コードを更新する必要があるかもしれません。
+
+変更前（v7 — 内部で cloneElement を使用）:
+
+```tsx
+intl.formatMessage(
+  {defaultMessage: 'Hello <b>world</b>'},
+  {b: chunks => <strong className="bold">{chunks}</strong>}
+)
+```
+
+変更後（v8 — API は同じだが、内部のラップには Fragment を使用）:
+
+API は同じです。これが破壊的変更となるのは、props のマージのために内部の cloneElement の動作に依存していた場合のみです。
+
+### `@types/react` を peer dependencies に移動
+
+`@types/react` は、直接の依存関係ではなく peer dependency になりました。プロジェクトにインストールされていることを確認してください。
+
+```bash
+npm install --save-dev @types/react
+```
+
+### ポリフィルのサブ依存関係を ESM に移行
+
+いくつかの推移的な依存関係（`@formatjs/intl-getcanonicallocales`、`@formatjs/intl-pluralrules`、`@formatjs/intl-locale`、`@formatjs/intl-numberformat`、`@formatjs/intl-datetimeformat`）も ESM に移行しました。
+
+## 新機能
+
+### `format` のオーバーライドの厳密な型付け
+
+`FormattedDate`、`FormattedTime`、`FormattedDateParts`、`FormattedTimeParts` は、グローバルな `FormatjsIntl.Formats` 型のオーバーライドによって、`format` prop の厳密な型付けをサポートするようになりました。`FormattedTime` と `FormattedTimeParts` は、`date` ではなく `time` の Formats のオーバーライドを正しく使用するようになりました。

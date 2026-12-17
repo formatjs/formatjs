@@ -1,0 +1,55 @@
+## API の破壊的変更
+
+- リッチテキストのフォーマット用コールバック関数は、可変長引数を取らなくなりました。
+
+変更前:
+
+```tsx
+new IntlMessageFormat('a<b>strong</b>').format({
+  b: (...chunks) => <strong>{chunks}</strong>,
+})
+```
+
+変更後:
+
+```tsx
+new IntlMessageFormat('a<b>strong</b>').format({
+  b: chunks => <strong>{chunks}</strong>,
+})
+```
+
+- `FormattedMessage` の render prop は、可変長引数を取らなくなりました。
+
+変更前:
+
+```tsx
+<FormattedMessage defaultMessage="a<b>strong</b>">
+  {(...chunks) => <b>{chunks}</b>}
+</FormattedMessage>
+```
+
+変更後:
+
+```tsx
+<FormattedMessage defaultMessage="a<b>strong</b>">
+  {chunks => <b>{chunks}</b>}
+</FormattedMessage>
+```
+
+- `intl` コンテキストなしで `FormattedMessage` を使用すると、即座に失敗するようになりました。
+
+## これらの変更を行う理由
+
+### リッチテキストのフォーマット用コールバック関数が可変長引数ではなくなった
+
+- 可変長引数のコールバック関数は使い勝手があまり良くない、というフィードバックをコミュニティから受けました。
+- また、React の `chunks` にキーが付いていないため、開発時に React で警告が発生するという問題もありました。
+- `chunks` だけでは、`<a>link</a> and another <a>link</a>` のように、`<a>` タグに 2 つの異なる `href` をレンダリングしたい重複タグを扱うのに十分ではありません。この場合、特に内容が同じときは `a: chunks => <a>{chunks}</a>` では不十分です。将来的には、2 つの要素を区別するためのメタデータを含む別の引数を設定できるようにする可能性があります。
+
+### `FormattedMessage` の render prop が可変長引数ではなくなった
+
+- 理由は上記と同じです。
+
+### `intl` コンテキストなしで `FormattedMessage` を使用すると即座に失敗する
+
+- これも Dropbox 社内の開発者からのフィードバックによるものです。`FormattedMessage` にはデフォルトの英語のレンダラーがあり、それが `Provider` のセットアップの問題を覆い隠してしまうため、テスト段階でその問題に対処されないままになっていました。

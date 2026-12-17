@@ -1,0 +1,345 @@
+テキストを翻訳するには、各言語に固有の綴りや文法、活用の微妙な違いを翻訳者が表現できる仕組みが必要です。FormatJS では、Java や PHP でも使われている [ICU Message 構文](https://unicode-org.github.io/icu/userguide/format_parse/messages)を採用しています。
+
+[`intl-messageformat`](/docs/intl-messageformat) ライブラリは、メッセージと入力データを受け取り、適切にフォーマットされた文字列を生成します。この機能は、FormatJS が提供するすべての連携機能に含まれています。
+
+以下では ICU Message 構文を説明し、FormatJS ライブラリが提供する機能の使い方を紹介します。
+
+## 基本原則
+
+メッセージの最も単純な変換は、文字列リテラルをそのまま使うことです。
+
+```html
+Hello everyone
+```
+
+それ以外の変換はすべて「引数」と呼ばれる置換要素を使って行います。引数は波括弧（`{` と `}`）で囲み、入力データ内の値を参照します。
+
+## 単純な引数
+
+`{key}` という引数を使うと、メッセージに値を挿入できます。入力データからキーを検索し、対応する値を文字列に埋め込みます。
+
+<IcuEditor defaultMessage="Hello {who}" defaultValues='{"who": "Minh"}' />
+
+## フォーマット付きの引数
+
+値の型に応じてフォーマットすることもできます。その場合は `{key, type, format}` という引数を使います。
+
+引数は次の要素で構成されます。
+
+- `key` は入力データ内のどこからデータを取得するかを指定します。
+- `type` は省略可能で、値の解釈方法を指定します（後述）。
+- `format` は省略可能で、その型のデータの表示方法をさらに詳しく指定します。
+
+<IcuEditor
+  defaultMessage="I have {numCats, number} cats."
+  defaultValues='{"numCats": 3}'
+/>
+
+### `number` 型
+
+ロケールに応じて数値をフォーマットする型です。引数の省略可能な `format` 要素には次の値を指定できます。
+
+<IcuEditor
+  defaultMessage="I have {numCats, number} cats."
+  defaultValues='{"numCats": 3}'
+/>
+
+<IcuEditor
+  defaultMessage="Almost {pctBlack, number, ::percent} of them are black."
+  defaultValues='{"pctBlack": 0.33}'
+/>
+
+内部では Intl.NumberFormat API を使います。`format` 要素にはカスタム値を定義でき、その値は Intl.NumberFormat コンストラクターに渡されます。
+
+数値のフォーマット方法をメッセージに埋め込むと、翻訳者が文脈をつかみやすくなることがあります。同じ構文で ICU 数値スケルトンも使えます。
+
+単位の場合、`unit/fluid-ounce` と `unit/kilometer-per-hour` では単位識別子を省略せずに使います。一方、従来の `measure-unit/volume-fluid-ounce` という表記には種類を示す接頭辞が付きます。
+
+<IcuEditor
+  defaultMessage="The price of this bagel is {num, number, ::sign-always compact-short currency/GBP}"
+  defaultValues='{"num": 10}'
+/>
+
+詳しくは[こちら](https://unicode-org.github.io/icu/userguide/format_parse/numbers/skeletons.html)をご覧ください。
+
+小数部の精度を細かく制御するには、表示する小数点以下の桁数を指定する記号 `#` と `0` を使います。
+
+<IcuEditor
+  defaultMessage="The duration is {num, number, ::.##} seconds"
+  defaultValues='{"num": 123.456789}'
+/>
+
+次の例のように、`#` 記号では小数部の末尾のゼロは表示されません。
+
+<IcuEditor
+  defaultMessage="The duration is {num, number, ::.##} seconds"
+  defaultValues='{"num": 123}'
+/>
+
+末尾のゼロを表示するには `0` 記号を使います。
+
+<IcuEditor
+  defaultMessage="The very precise number is {num, number, ::.00}"
+  defaultValues='{"num": 123.4}'
+/>
+
+詳しくは[小数部の精度](https://unicode-org.github.io/icu/userguide/format_parse/numbers/skeletons.html#fraction-precision)を参照してください。
+
+### `date` 型
+
+ロケールに応じて日付をフォーマットする型です。引数の省略可能なフォーマット要素には次の値を指定できます。
+
+- `short` は日付をできるだけ短く表示します。
+- `medium` は月名を略称で表示します。
+- `long` は月名を省略せずに表示します。
+- `full` は日付を最も詳しく表示します。
+
+<IcuEditor
+  defaultMessage="Sale begins {start, date, medium}"
+  defaultValues='{"start": 1705024329653}'
+/>
+
+内部では `Intl.DateTimeFormat` API を使います。フォーマット要素にはカスタム値を定義でき、その値は `Intl.DateTimeFormat` コンストラクターに渡されます。
+
+### `time` 型
+
+ロケールに応じて時刻をフォーマットする型です。引数の省略可能なフォーマット要素には次の値を指定できます。
+
+- `short` は時と分を表示します。
+- `medium` は時、分、秒を表示します。
+- `long` は時、分、秒、タイムゾーンを表示します。
+- `full` は long と同じです。
+
+<IcuEditor
+  defaultMessage="Coupon expires at {expire, time, short}"
+  defaultValues='{"expire": 1662684029921}'
+/>
+
+内部では `Intl.DateTimeFormat` API を使います。フォーマット要素にはカスタム値を定義でき、その値は `Intl.DateTimeFormat` コンストラクターに渡されます。
+
+### 対応する日時スケルトン
+
+`number` 型と同様に、ICU 日時スケルトンにも対応しています。ICU は日時のフォーマットをカスタマイズするための[多彩なパターン](https://unicode-org.github.io/icu/userguide/format_parse/datetime/#date-field-symbol-table)を提供しています。ただし、ECMA402 の Intl API ですべてのパターンが使えるわけではありません。そのため、対応しているのは次のパターンのみです。
+
+| 記号 | 意味                   | 注記                |
+| ---- | ---------------------- | ------------------- |
+| G    | 紀元の表記             |
+| y    | 年                     |
+| M    | 月                     |
+| L    | 月の単独形             |
+| d    | 日                     |
+| E    | 曜日                   |
+| e    | ローカルの曜日         | `e..eee` には未対応 |
+| c    | ローカルの曜日の単独形 | `c..ccc` には未対応 |
+| a    | 午前・午後の表記       |
+| h    | 時 [1-12]              |
+| H    | 時 [0-23]              |
+| K    | 時 [0-11]              |
+| k    | 時 [1-24]              |
+| m    | 分                     |
+| s    | 秒                     |
+| z    | タイムゾーン           |
+
+### `{select}` 形式
+
+`{key, select, matches}` は、値を複数の選択肢と照合して出力を選ぶために使います（一部のプログラミング言語の `switch` 文に似ています）。入力データから `key` を検索し、対応する値を `matches` の各選択肢と照合して、一致した選択肢の `output` を返します。引数 `key` は [Unicode Pattern_Syntax](https://www.unicode.org/reports/tr31/#Pattern_Syntax) に従う必要があります。
+
+`matches` は、`match {output}` という形式のケースをスペースで区切って並べたリストです（各ケースは一部のプログラミング言語の switch 文にある `case` 文に似ています）。`match` はリテラル値です。`key` の値と一致すると、対応する `output` が使われます。
+
+`output` 自体がメッセージなので、文字列リテラルにすることも、さらに引数をネストすることもできます。
+
+`other` は他のどのケースにも一致しない場合に使う特別なケースです（一部のプログラミング言語の switch 文にある `default` ケースに似ています）。照合パターンでは `other` は変数参照ではなく予約語として扱われます。そのため、入力データに `other` というフィールドがあっても、常にフォールバックとして機能します。
+
+<Admonition type="danger">
+  `other` は `icu4j` の実装に合わせて必須としています。`select` を `other`
+  なしで使うとエラーが発生します。
+</Admonition>
+
+<IcuEditor
+  defaultMessage={`{gender, select,
+    male {He will respond shortly.}
+    female {She will respond shortly.}
+    other {They will respond shortly.}
+}`}
+  defaultValues='{"gender": "male"}'
+/>
+
+引数をネストした例を示します。
+
+<IcuEditor
+  defaultMessage={`{isTaxed, select,
+    yes {An additional {tax, number, percent} tax will be collected.}
+    other {No taxes apply.}
+}`}
+  defaultValues='{"isTaxed": "yes", "tax": 0.4}'
+/>
+
+### `{plural}` 形式
+
+`{key, plural, matches}` は、現在のロケールの複数形ルールに基づいて出力を選ぶために使います。値が数値であることを前提とし、その値を複数形カテゴリに対応付ける点を除けば、前述の `{select}` 形式とよく似ています。
+
+照合に使うのはリテラル値で、次の複数形カテゴリのいずれかと照合します。すべての言語がすべての複数形カテゴリを使うわけではありません。
+
+- `zero`: アラビア語やラトビア語など、個数がゼロの場合に専用の文法形式を持つ言語で使います。
+- `one`: 個数が 1 つ（単数）の場合に専用の文法形式を持つ言語で使います。多くの言語で使われる複数形カテゴリですが、すべての言語で使われるわけではありません（中国語や日本語など、アジアで広く使われている言語の多くでは使いません）。
+- `two`: アラビア語やウェールズ語など、個数が 2 つ（双数）の場合に専用の文法形式を持つ言語で使います。
+- `few`: 個数が少ない場合（少数）に専用の文法形式を持つ言語で使います。2～4 個の場合に使う言語も、3～10 個の場合に使う言語もあれば、さらに複雑なルールを持つ言語もあります。
+- `many`: アラビア語、ポーランド語、ロシア語など、個数が多い場合に専用の文法形式を持つ言語で使います。
+- `other`: 値が他のどの複数形カテゴリにも一致しない場合に使います。英語のように「単数」と「複数」の 2 つだけを区別する言語では、これが「複数」に当たります。
+- `=value`: 現在のロケールの複数形カテゴリにかかわらず、特定の値と照合するために使います。
+
+<Admonition type="info">
+  `=1` を `one` の代わりに使わないでください。`one` は必ずしも `1`
+  を意味するわけではなく、`singular` を表すため、ロケールによっては数値の `1`
+  以外にも一致します。末尾が `1` の数（1、11、111 など）をすべて `singular`
+  と見なすロケールもあります。
+</Admonition>
+
+<Admonition type="danger">
+  `other` は `icu4j` の実装に合わせて必須としています。`plural` を `other`
+  なしで使うとエラーが発生します。
+</Admonition>
+
+<IcuEditor
+  defaultMessage={`{itemCount, plural,
+    one {Cart: {itemCount, number} item}
+    other {Cart: {itemCount, number} items}
+}`}
+  defaultValues='{"itemCount": 123}'
+/>
+
+<IcuEditor
+  defaultMessage={`{itemCount, plural,
+    =0 {You have no items.}
+    one {You have {itemCount, number} item.}
+    other {You have {itemCount, number} items.}
+}`}
+  defaultValues='{"itemCount": 123}'
+/>
+
+一致したケースの `output` では、特殊トークン `#` を数値のプレースホルダーとして使えます。数値は `{key, number}` と同じようにフォーマットされます。この書き方を推奨します。
+
+<IcuEditor
+  defaultMessage={`{itemCount, plural,
+    =0 {You have no items.}
+    one {You have # item.}
+    other {You have # items.}
+}`}
+  defaultValues='{"itemCount": 123}'
+/>
+
+### `{selectordinal}` 形式
+
+`{key, selectordinal, matches}` は、現在のロケールの序数の複数形ルール（1st、2nd、3rd など）に基づいて出力を選ぶために使います。値を序数の複数形カテゴリに対応付ける点を除けば、前述の \{plural\} 形式とよく似ています。
+
+照合に使うのはリテラル値で、次の複数形カテゴリのいずれかと照合します。すべての言語がすべての複数形カテゴリを使うわけではありません。
+
+- `zero`: アラビア語やラトビア語など、個数がゼロの場合に専用の文法形式を持つ言語で使います。
+- `one`: 個数が 1 つの場合に専用の文法形式を持つ言語で使います。多くの言語で使われる複数形カテゴリですが、すべての言語で使われるわけではありません（中国語や日本語など、アジアで広く使われている言語の多くでは使いません）。
+- `two`: アラビア語やウェールズ語など、個数が 2 つの場合に専用の文法形式を持つ言語で使います。
+- `few`: 個数が少ない場合に専用の文法形式を持つ言語で使います。2～4 個の場合に使う言語も、3～10 個の場合に使う言語もあれば、さらに複雑なルールを持つ言語もあります。
+- `many`: アラビア語、ポーランド語、ロシア語など、個数が多い場合に専用の文法形式を持つ言語で使います。
+- `other`: 値が他のどの複数形カテゴリにも一致しない場合に使います。英語のように「単数」と「複数」の 2 つだけを区別する言語では、これが「複数」に当たります。
+- `=value`: 現在のロケールの複数形カテゴリにかかわらず、特定の値と照合するために使います。
+
+<Admonition type="danger">
+  `other` は `icu4j` の実装に合わせて必須としています。`selectordinal` を
+  `other` なしで使うとエラーが発生します。
+</Admonition>
+
+一致したケースの `output` では、特殊トークン `#` を数値のプレースホルダーとして使えます。数値は `{key, number}` と同じようにフォーマットされます。
+
+<IcuEditor
+  defaultMessage={`It's my cat's {year, selectordinal,
+    one {#st}
+    two {#nd}
+    few {#rd}
+    other {#th}
+} birthday!`}
+  defaultValues='{"year": 2}'
+/>
+
+## リッチテキストのフォーマット
+
+タグを使ってメッセージにリッチテキストの書式を埋め込むこともできます。開発者は文を細切れにせず、できるだけ多くのテキストをまとめて埋め込めます。
+
+**注意: これは XML/HTML タグではありません**
+
+### メッセージの形式
+
+```
+Our price is <boldThis>{price, number, ::currency/USD precision-integer}</boldThis>
+with <link>{pct, number, ::percent} discount</link>
+```
+
+### JavaScript での使い方
+
+各タグのレンダリング方法を指定するハンドラー関数を用意する必要があります。
+
+```javascript
+import IntlMessageFormat from 'intl-messageformat'
+
+const message = new IntlMessageFormat(
+  `Our price is <boldThis>{price, number, ::currency/USD precision-integer}</boldThis> with <link>{pct, number, ::percent} discount</link>`,
+  'en'
+)
+
+const output = message.format({
+  price: 2,
+  pct: 0.2,
+  // Handler functions for rich text tags
+  boldThis: chunks => `<b>${chunks.join('')}</b>`,
+  link: chunks => `<a href="https://example.com">${chunks.join('')}</a>`,
+})
+
+console.log(output)
+// "<b>$2</b> with <a href="https://example.com">20% discount</a>"
+```
+
+### React の例
+
+React アプリケーションでは、ハンドラー関数から React 要素を返せます。
+
+```tsx
+import {FormattedMessage} from 'react-intl'
+
+function PriceDisplay() {
+  return (
+    <FormattedMessage
+      id="price.message"
+      defaultMessage="Our price is <boldThis>{price, number, ::currency/USD precision-integer}</boldThis> with <link>{pct, number, ::percent} discount</link>"
+      values={{
+        price: 2,
+        pct: 0.2,
+        boldThis: chunks => <b>{chunks}</b>,
+        link: chunks => <a href="https://example.com">{chunks}</a>,
+      }}
+    />
+  )
+}
+
+// Renders: Our price is <b>$2</b> with <a href="https://example.com">20% discount</a>
+```
+
+<Admonition type="info" title="動作のカスタマイズ">
+  リッチテキストのフォーマットには、タグを処理するハンドラー関数が必要です。タグ名（`boldThis` や `link` など）は自由に決められます。メッセージ内でタグを定義し、対応するハンドラー関数を `values` オブジェクトに指定します。
+
+[defaultRichTextElements](/docs/intl#defaultrichtextelements) を `IntlProvider` で設定すると、デフォルトのハンドラーをグローバルに指定でき、メッセージごとに渡す必要がなくなります。
+
+</Admonition>
+
+## 引用とエスケープ
+
+[ICU の引用とエスケープの動作](https://unicode-org.github.io/icu/userguide/format_parse/messages/#quotingescaping)にならい、メッセージのテキスト部分で ASCII アポストロフィ `'`（U+0027）を使って構文上特別な意味を持つ文字をエスケープできます。
+
+<IcuEditor defaultMessage="This is not an interpolation: '{word}" />
+
+<IcuEditor defaultMessage="These are not interpolations: '{word1} {word2}'" />
+
+<IcuEditor defaultMessage="'<notATag>" />
+
+<IcuEditor defaultMessage="'<notATag>hello</notATag>'" />
+
+ASCII アポストロフィを 2 つ続けると、ASCII アポストロフィ 1 つを表します。これは `%%` が `printf` で 1 つの `%` を表すのと同様です。ただし、人が読む文字列には曲線形のアポストロフィ `’`（U+2019）を使い、ASCII アポストロフィ `'`（U+0027）は ICU メッセージ構文でのみ使うことを推奨します。
+
+<IcuEditor defaultMessage="This '{isn''t}' obvious." />

@@ -1,0 +1,43 @@
+## API の破壊的変更
+
+### ポリフィルパッケージを依存関係から削除
+
+`@formatjs/intl-displaynames` と `@formatjs/intl-listformat` を `react-intl` の依存関係から削除しました。これによりパッケージサイズが小さくなりますが、対象環境が `Intl.DisplayNames` や `Intl.ListFormat` にネイティブで対応していない場合は、これらのポリフィルを別途インストールする必要があります。
+
+### TypeScript 5 が必須に
+
+ポリフィルパッケージの削除に伴い、`react-intl` は `Intl.DisplayNames` と `Intl.ListFormat` のネイティブ TypeScript 型定義に依存するようになりました。これらの型定義は TypeScript 5 以降でのみ利用できます。
+
+変更前:
+
+```json
+{
+  "devDependencies": {
+    "typescript": "^4.7"
+  }
+}
+```
+
+変更後:
+
+```json
+{
+  "devDependencies": {
+    "typescript": "^5.0"
+  }
+}
+```
+
+### `@formatjs/ecma402-abstract` を直接の依存関係から削除
+
+`react-intl` は `@formatjs/ecma402-abstract` に直接依存しなくなりました。代わりに TypeScript 標準の `Intl` 型定義を使います。`@formatjs/ecma402-abstract` の型を `react-intl` 経由でインポートしていた場合は、直接インポートしてください。
+
+## 新機能
+
+### React 19 のサポート
+
+7.0.2 以降、`react-intl` は React 19 をピア依存関係としてサポートしています。7.1.4 で React のピア依存関係の制約を緩和し、React 19 を含めました。
+
+### フォーマットキー `dateTimeRange`
+
+7.1.0 以降、新しいフォーマットキー `dateTimeRange` が `FormattedDateTimeRange` で使えるようになりました。

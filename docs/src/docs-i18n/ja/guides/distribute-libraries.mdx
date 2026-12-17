@@ -1,0 +1,172 @@
+大規模なアプリケーションやモノレポでは、すべてのコンポーネントやライブラリが同じリポジトリやプロジェクトにあるとは限らず、配信方法も異なる場合があります。この問題には複数の解決策がありますが、このガイドでは大規模な開発組織でうまく機能している方法を紹介します。
+
+## 基本的な考え方
+
+翻訳済みの文字列は、CSS や静的な設定、画像と同じくアセットです。全体の構成は通常、いくつかの層に分かれています。
+
+- 翻訳済み文字列を持つ再利用可能なコンポーネントやライブラリ。入れ子にすることもできます。
+- それらのコンポーネントやライブラリを利用する上位のアプリケーション。
+
+![配信の階層構造](/img/distribute-libs.svg)
+
+各機能やライブラリは次の処理を担当します。
+
+- [自身のメッセージの宣言](/docs/getting-started/message-declaration)。
+- [翻訳パイプライン](/docs/getting-started/application-workflow)との連携。
+- [package.json のようなマニフェスト](https://docs.npmjs.com/files/package.json)、規約（常に特定の場所に出力する）、またはその両方による、翻訳・集約済みの文字列の宣言。
+
+## package.json での宣言
+
+`style` 属性で CSS を宣言するのと同様に、次のように宣言できます。
+
+```json
+{
+  "name": "my-library",
+  "version": "1.0.0",
+  "lang": "my-strings",
+  "supportedLocales": ["en", "en-GB", "ja"]
+}
+```
+
+ここで、`my-strings` は `supportedLocales` に含まれるロケールの翻訳済み文字列を格納するフォルダーです。
+
+```
+my-strings
+|- en.json
+|- en-GB.json
+|- ja.json
+```
+
+利用側のアプリケーションは `node_modules` を走査してこれらのフィールドを持つ `package.json` ファイルを探し、文字列を 1 つまたは複数のバンドルにまとめて、任意の方法で JSON を配信できます。
+
+この方法なら `package.json` に宣言さえすれば、翻訳を好きな場所に出力できます。ただし、アプリケーション側の処理コストが増え、出力先もばらつきやすくなります。
+
+## 規約に基づく宣言
+
+[package.json での宣言](#packagejson-での宣言)と似ていますが、翻訳は常に `lang/{locale}.json` に出力します。上位のアプリケーションでは次のようにします。
+
+```sh
+formatjs compile "node_modules/**/lang/en.json" --ast --out-file lang/en.json
+```
+
+これで、使用するすべてのライブラリの翻訳済み文字列を集約できます。
+
+```
+my-lib
+|- src
+|- lang
+    |- en.json
+    |- en-GB.json
+    |- ja.json
+|- node_modules
+    |- library1
+        |- lang
+            |- en.json
+            |- en-GB.json
+            |- ja.json
+    |- library2
+        |- lang
+            |- en.json
+            |- en-GB.json
+            |- ja.json
+```
+
+この方法は一貫性を保ち、さまざまなマニフェストファイルの処理コストを最小限に抑えられますが、柔軟性には欠けます。
+
+<Admonition type="info">
+  これまでの経験では、大規模な開発組織では規約と構造を徹底できる `convention`
+  方式が適しており、より開かれた環境では `manifest` 方式がうまく機能しています。
+</Admonition>
+
+## `intl` オブジェクトの受け渡し
+
+i18n 対応アプリケーションの中核は `intl` オブジェクトです。これには事前コンパイル済みのメッセージ、ロケール設定、フォーマット設定、キャッシュが含まれます。そのため、初期化はアプリケーションの最上位でのみ行ってください。
+
+コンポーネントライブラリでは `intl: IntlShape` をプロパティとして宣言し、次のように下位へ直接渡せます。
+
+<Tabs
+groupId="engine"
+defaultValue="react"
+values={[
+{label: 'React', value: 'react'},
+{label: 'Vue3', value: 'vue'},
+]}>
+
+<TabItem value="react">
+
+```tsx
+interface Props {
+  intl: IntlShape
+}
+
+function MyFeature(props: Props) {
+  return (
+    <div>
+      <MyButton intl={props.intl} />
+      <MyForm intl={props.intl} />
+    </div>
+  )
+}
+```
+
+また、`context` 経由で `RawIntlProvider` を使って渡すこともできます。
+
+```tsx
+interface Props {
+  intl: IntlShape
+}
+
+function MyFeature(props: Props) {
+  return (
+    <RawIntlProvider value={props.intl}>
+      <MyButton />
+      <MyForm />
+    </RawIntlProvider>
+  )
+}
+```
+
+</TabItem>
+
+<TabItem value="vue">
+
+```ts
+const MyFeature = {
+  setup() {
+    const intl = useIntl()
+    return () =>
+      h(
+        'p',
+        {},
+        intl.formatMessage({
+          id: 'foo',
+          defaultMessage: 'Hello',
+        })
+      )
+  },
+}
+```
+
+`provideIntl` 経由で渡す方法もあります。
+
+```ts
+const Ancestor = {
+  setup() {
+    provideIntl(
+      createIntl({
+        locale: 'en',
+        defaultLocale: 'en',
+        messages: {
+          foo: 'Composed',
+        },
+      })
+    )
+  },
+  render() {
+    return h(MyFeature)
+  },
+}
+```
+
+</TabItem>
+</Tabs>

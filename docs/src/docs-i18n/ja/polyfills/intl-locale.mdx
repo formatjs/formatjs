@@ -1,0 +1,250 @@
+[ECMAScript 公式適合性テストスイート](https://github.com/tc39/test262)でテスト済みの Intl.Locale のポリフィル兼ポニーフィルです。
+
+[![npm Version](https://img.shields.io/npm/v/@formatjs/intl-locale.svg?style=flat-square)](https://www.npmjs.org/package/@formatjs/intl-locale)
+![size](https://badgen.net/bundlephobia/minzip/@formatjs/intl-locale)
+
+## ECMA-402 仕様への準拠
+
+このパッケージは `Intl.Locale` を実装しています。テスト範囲と既知の制限については、[適合性レポート](https://github.com/formatjs/formatjs/blob/main/knowledge-base/014-test262-conformance.md)を参照してください。
+
+`-u-kn-false` は `numeric` を `false` に設定します。拡張の比較は [ECMA-262 §7.2.9 SameValue](https://tc39.es/ecma262/#sec-samevalue) に従います。
+
+### ✅ 実装済みの機能
+
+#### 主要なプロパティ
+
+- **`baseName`** - 拡張を除いた基本ロケール（例: "en-US"）
+- **`language`** - 言語サブタグ（例: "en"）
+- **`script`** - 文字体系サブタグ（例: "Latn"）
+- **`region`** - 地域サブタグ（例: "US"）
+- **`calendar`** - カレンダー識別子（例: "gregory"）
+- **`collation`** - 照合識別子（例: "emoji"）
+- **`hourCycle`** - 時間サイクル（例: "h12"、"h23"）
+- **`numberingSystem`** - 記数法（例: "latn"）
+- **`numeric`** - 数値として照合するかどうかのフラグ
+- **`caseFirst`** - 大文字と小文字の優先順位を指定する照合オプション
+
+#### 主要なメソッド
+
+- **`maximize()`** - 推定されるサブタグを追加します（例: "en" → "en-Latn-US"）
+- **`minimize()`** - 推定できるサブタグを削除します（例: "en-Latn-US" → "en"）
+- **`toString()`** - 完全なロケール文字列を返します
+- **`getCalendars()`** - ロケールが対応するカレンダーを返します
+- **`getCollations()`** - ロケールが対応する照合方式を返します
+- **`getHourCycles()`** - ロケールが対応する時間サイクルを返します
+- **`getNumberingSystems()`** - ロケールが対応する記数法を返します
+- **`getTimeZones()`** - ロケールの地域が対応するタイムゾーンを返します
+- **`getTextInfo()`** - テキストの方向に関する情報を返します
+- **`getWeekInfo()`** - 週に関する情報を返します
+
+### 使用例
+
+#### グローバルインポート
+
+```js
+import '@formatjs/intl-locale/polyfill.js'
+
+// Create locale
+const locale = new Intl.Locale('en-US')
+locale.language // "en"
+locale.region // "US"
+locale.baseName // "en-US"
+
+// With Unicode extensions
+const localeWithExt = new Intl.Locale('en-US-u-ca-buddhist-nu-thai')
+localeWithExt.calendar // "buddhist"
+localeWithExt.numberingSystem // "thai"
+
+// Maximize/minimize
+const minimal = new Intl.Locale('en')
+const maximized = minimal.maximize()
+maximized.toString() // "en-Latn-US"
+
+const full = new Intl.Locale('en-Latn-US')
+const minimized = full.minimize()
+minimized.toString() // "en"
+
+// Get locale capabilities
+locale.getCalendars() // ["gregory"]
+locale.getNumberingSystems() // ["latn"]
+locale.getHourCycles() // ["h12"]
+locale.getTimeZones() // ["America/Adak", "America/Anchorage", ...]
+
+// Text and week info
+locale.getTextInfo() // {direction: "ltr"}
+locale.getWeekInfo() // {firstDay: 7, weekend: [6, 7]}
+```
+
+<Admonition type="info">
+    グローバルインポートには TypeScript の型宣言が含まれていません。TypeScript プロジェクトでは、代わりに ES モジュールのインポートを推奨します。
+
+    グローバルインポートを使う場合、型エラーを防ぐため、対応する型宣言ファイル（.d.ts）をプロジェクトに手動で追加する必要があります。
+
+</Admonition>
+
+#### ES モジュール
+
+```js
+import {Locale} from '@formatjs/intl-locale'
+
+// Create locale
+const locale = new Locale('en-US')
+locale.language // "en"
+```
+
+## インストール
+
+<Tabs
+groupId="npm"
+defaultValue="npm"
+values={[
+{label: 'npm', value: 'npm'},
+{label: 'yarn', value: 'yarn'},
+{label: 'pnpm', value: 'pnpm'},
+]}>
+<TabItem value="npm">
+
+```sh
+npm i @formatjs/intl-locale
+```
+
+</TabItem>
+<TabItem value="yarn">
+
+```sh
+yarn add @formatjs/intl-locale
+```
+
+</TabItem>
+<TabItem value="pnpm">
+
+```sh
+pnpm add @formatjs/intl-locale
+```
+
+</TabItem>
+</Tabs>
+
+## 要件
+
+- [`Intl.getCanonicalLocales`](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Intl/getCanonicalLocales) または [ポリフィル](intl-getcanonicallocales)
+
+## 使い方
+
+### polyfill-fastly.io 経由
+
+[polyfill-fastly.io URL Builder](https://polyfill-fastly.io/) を使うと、`Intl.Locale` 用のポリフィルの script タグを作成できます。例を示します。
+
+```html
+<!-- Polyfill Intl.Locale & its dependencies -->
+<script src="https://polyfill-fastly.io/v3/polyfill.min.js?features=Intl.Locale"></script>
+```
+
+### シンプルな使い方
+
+```tsx
+import '@formatjs/intl-locale/polyfill.js'
+```
+
+### 動的インポートと機能検出
+
+```tsx
+async function polyfill() {
+  // This platform already supports Intl.Locale
+  if (shouldPolyfill()) {
+    await import('@formatjs/intl-locale/polyfill.js')
+  }
+  // Alternatively, force the polyfill regardless of support
+  await import('@formatjs/intl-locale/polyfill-force.js')
+}
+```
+
+このパッケージは `Intl.Locale` をインストールする際に、Locale 値を `Intl.getCanonicalLocales` とも連携させます。既存の正規化処理が FormatJS の Locale のプライベートスロットを認識できない場合、インストール時にインポート済みの FormatJS の正規化処理に置き換えます。置き換え前に作成したネイティブの Locale 値も引き続き認識されます。`Locale` ポニーフィルのみをインポートした場合は、ネイティブのグローバル API が維持されます。
+
+## テスト
+
+Bazel の `:test262` ターゲットでは、レビュー済みの失敗のベースラインを基準に上流のテストスイートを実行します。ベースラインのチェックに合格しても、すべてのテストに合格したとは限りません。[適合性レポート](https://github.com/formatjs/formatjs/blob/main/knowledge-base/014-test262-conformance.md)を参照してください。失敗が 0 件であることを確認するには `bazel test //packages/intl-locale:test262-strict` を実行します。
+
+Locale Info のテスト範囲には、照合順序、フォーマッターのデフォルト値、文字体系の方向のメタデータ、Unicode 拡張のエイリアスが含まれます。単独テストスイートは正規化処理との連携を含め、Locale のインストールを検証します。`bazel test //tools/test262:combined-locale` は FormatJS のすべてのポリフィルをインストールし、組み合わせたときの動作を検証します。
+
+## 曜日と数値のオプション
+
+`firstDayOfWeek` は `mon` などの Unicode 型識別子を受け付けます。数値文字列 `0` と `7` はどちらも `sun` に、`1` から `6` はそれぞれ `mon` から `sat` になります。`en-u-kn` のように Unicode の数値キーワードの値が空の場合、`numeric` は `true` に設定されます。
+
+## 週情報の互換性
+
+`getWeekInfo()` は現行の ECMA-402 草案に従い、`{firstDay, weekend}` を返します。曜日番号は ISO 形式（月曜日 = 1、日曜日 = 7）で、週末の配列は呼び出しごとに新しく作成されます。**破壊的変更:** 以前の提案の `minimalDays` プロパティは削除されました。地域ごとの週番号を計算する場合、この値を別途取得する必要があります。週データには、利用可能な `rg` による地域の上書き、地域が明示されていない場合の `sd` による行政区画の指定、認識可能な `fw` による週の開始曜日の上書きが反映されます。
+
+### レシーバーの検証
+
+Locale のゲッターとメソッドには、正規に初期化された Locale インスタンスが必要です。`Locale.prototype` を継承したオブジェクトや Locale インスタンスを包むプロキシでは `TypeError` が発生します。呼び出しに失敗しても、レシーバーに Locale のブランドが付与されることはありません。
+
+オブジェクトのロケールタグには標準の文字列への型変換を使います。これには文字列ヒント付きの `Symbol.toPrimitive` と通常の `valueOf` へのフォールバックが含まれます。呼び出し可能なオブジェクトは受け付けますが、文字列以外のプリミティブ値は拒否します。
+
+コンストラクターオプション `variants` は、拡張を維持したまま既存の変異形サブタグを置き換えます。変異形が空、不正な形式、または重複している場合は `RangeError` が発生します。
+
+ロケールタグはコンストラクターによる上書きの前に正規化されるため、エイリアスの解決には元の言語と文字体系の情報が使われます。
+
+`minimize()` は変異形と拡張を維持しながら、最大化したロケールをどこまで短縮できるかを調べます。たとえば `und-Thai` は `th` に、`zh-Hant` は `zh-TW` に最小化されます。
+
+カレンダーと時間サイクルの選択では、利用可能な `rg` の上書きデータ、明示的な地域、`sd` の行政区画、推定地域、世界共通のフォールバックの順に優先します。上書きに対応するデータがなければ、通常の優先地域にフォールバックします。
+
+Locale オプションのゲッターは、シリアル化されたタグと一致する正規化済みの Unicode 値を返します。たとえば、カレンダーオプション `islamicc` は `islamic-civil` に解決されます。
+
+`maximize()` は指定された要素を維持し、一致しないタグを変更しません。指定された言語の推定サブタグ候補のみを検索します。
+
+`getCollations()` は全体の候補を指定されたロケールで絞り込みます。`co` 拡張が明示されていればその値を返し、ロケールが一致しなければ `emoji` と `eor` を返します。
+
+## ロケール情報の変更
+
+`getTextInfo()` は文字体系のメタデータに従います。Unicode 拡張によって方向が変わることはありません。未知の文字体系や方向の定まらない文字体系では `{direction: undefined}` を返します。呼び出し側はこの場合にも対応する必要があります。
+
+`getNumberingSystems()` は、一致した `Intl.NumberFormat` ロケールのデフォルトの記数法を 1 つ返します。ただし、明示的な `nu` 拡張で制限されている場合を除きます。一致するフォーマッターのロケールがなければ `['latn']` を返します。
+
+## Rust 製の Hermes 拡張
+
+Hermes SDK には Rust 製の `Intl.Locale` 実装が含まれます。Linux でアーカイブをビルドして展開し、Bazel の `:locale` ターゲットを Hermes ランタイムと一緒にリンクします。[SDK のインストール](https://github.com/formatjs/formatjs/blob/main/native/hermes/package/README.md)と[スタンドアロンの例](https://github.com/formatjs/formatjs/tree/main/examples/hermes-intl)を参照してください。
+
+```cpp
+#include <formatjs/hermes/canonical_locales.h>
+#include <formatjs/hermes/supported_values.h>
+#include <formatjs/hermes/intl_locale.h>
+
+formatjs::installCanonicalLocales(*runtime);
+// Install any trusted formatter backends here.
+formatjs::installSupportedValuesOf(*runtime);
+formatjs::installLocale(*runtime);
+formatjs::installCanonicalLocales(*runtime); // Capture the new Locale brand.
+```
+
+バイトコードだけで起動するには、SDK の `js/extensions.js` をコンパイルし、評価して得たセットアップオブジェクトを各インストーラーの第 2 引数として渡します。Core/contrib との統合には `js/32-IntlLocale.js` と明示的な C++ での登録を使います。
+
+対応する JS インスタンスがガベージコレクションで回収されるまで、Rust が Locale レコードを所有します。設定のメタデータは静的ですが、対応する記数法と照合方式はメソッドの呼び出し時に照会します。後から読み込んだフォーマッターのロケールデータも既存のインスタンスに反映されます。フォーマッターが対応していない場合、記数法は `latn` に、照合方式は `emoji` / `eor` にフォールバックします。明示的な `nu` / `co` の制限は引き続き適用されます。
+
+`getTimeZones()` は重複のない正規化されたタイムゾーン識別子を返します。非推奨の地域エイリアスは推定言語にフォールバックします。たとえば `hye-Latn-SU` は `hy-Latn-AM` に正規化されます。これは `hy-Latn` の推定サブタグのエントリーがない場合も同じです。
+
+## 計測されたパフォーマンス
+
+### TypeScript とネイティブ JavaScript
+
+2026-10-31 に Apple M4 Max、macOS arm64、Node 24.14.0 / ICU 78.2 で計測。ソースは `56d15e997`。ウォームアップ済みの 7 ラウンドの中央値です。
+
+| 操作                        | TS ops/s | TS フルヘルパー ops/s | ネイティブ JS ops/s |
+| --------------------------- | -------: | --------------------: | ------------------: |
+| construct + resolvedOptions |  153,508 |               212,989 |             495,987 |
+| maximize                    |  129,910 |               167,115 |             926,798 |
+
+TS はホストの Intl ヘルパーを使用し、TS フルヘルパーは FormatJS のすべての Intl API をインストールします。モジュールの読み込みとデータの登録は除外されています。構築の行には
+`resolvedOptions()` が含まれます。これらはデスクトップでのマイクロベンチマークであり、ネイティブのロケールデータは異なる場合があります。† はノイズの大きい行（ラウンドの最大/最小 > 1.5）を示します。[ワークロード、コマンド、生の結果](https://github.com/formatjs/formatjs/tree/main/benchmarks/polyfills)をご覧ください。
+
+### Rust コア
+
+| Rust コアの操作             | µs/call | Rust コア ops/s |
+| --------------------------- | ------: | --------------: |
+| construct + resolvedOptions |   0.168 |       5,948,875 |
+| maximize                    |   0.218 |       4,578,961 |
+
+同じマシンとソースリビジョン、最適化された Rust ビルド、ウォームアップ済みの 7 ラウンドで計測。
+Rust コアの計測値には Hermes/JSI と JS の境界での処理は含まれず、入力は事前に用意した
+Rust の文字列/UTF-16 です。データや API 境界の違いがあるため、TS/ネイティブ JS に対して直接的な高速化を主張することはできません。† はラウンドの最大/最小 > 1.5 を示します。
+[ワークロードの詳細と生の結果](https://github.com/formatjs/formatjs/tree/main/benchmarks/polyfills#rust-core-suite)。

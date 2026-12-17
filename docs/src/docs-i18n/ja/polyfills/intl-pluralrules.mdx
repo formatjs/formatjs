@@ -1,0 +1,211 @@
+[`Intl.PluralRules`](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/PluralRules) のポリフィルです。[ECMAScript 公式適合性テストスイート](https://github.com/tc39/test262)でテスト済みです。
+
+[![npm Version](https://img.shields.io/npm/v/@formatjs/intl-pluralrules.svg?style=flat-square)](https://www.npmjs.org/package/@formatjs/intl-pluralrules)
+![size](https://badgen.net/bundlephobia/minzip/@formatjs/intl-pluralrules)
+
+## ECMA-402 仕様への準拠
+
+プライベートスロットへのアクセスには、モジュールの読み込み時に取得した WeakMap メソッドを使います。
+
+このパッケージは `Intl.PluralRules` を実装しています。テスト範囲と既知の制限については、[適合性レポート](https://github.com/formatjs/formatjs/blob/main/knowledge-base/014-test262-conformance.md)を参照してください。
+
+### ✅ 実装済みの機能
+
+#### 主要なメソッド
+
+- **`select(number)`** - 数値に対応する複数形カテゴリ（`'zero'`、`'one'`、`'two'`、`'few'`、`'many'`、`'other'`）を返します
+- **`selectRange(start, end)`** - 数値範囲に対応する複数形カテゴリを返します
+- **`resolvedOptions()`** - 解決済みのオプションを返します
+- **`supportedLocalesOf(locales)`** - 対応するロケールを返します
+
+#### ルールの種類
+
+- **`'cardinal'`**（デフォルト）- 基数用（例: "1 item"、"2 items"）
+- **`'ordinal'`** - 序数用（例: "1st"、"2nd"、"3rd"）
+
+#### ロケールデータ
+
+- LDML の正確な複数形ルールで 700 以上のロケールに対応
+- LDML 仕様の 6 種類すべての複数形カテゴリを収録
+- 複雑な複数形ルールに対応（例: アラビア語は 6 形式、中国語は 1 形式）
+
+ロケールデータモジュールは CLDR の補足データにある複数形ルールから生成します。他の CLDR データセットにあるロケールでも、補足の複数形ルールにない場合、このパッケージではそのロケールの `locale-data` モジュールを公開しません。
+
+複数形の選択には、丸めた値と表示される小数部の桁を使います。これには `minimumFractionDigits` で必要となるゼロも含まれます。
+
+### 使用例
+
+#### グローバルインポート
+
+```js
+import '@formatjs/intl-pluralrules/polyfill.js'
+
+const pr = new Intl.PluralRules('en')
+pr.select(0) // "other"
+pr.select(1) // "one"
+pr.select(2) // "other"
+
+const prOrdinal = new Intl.PluralRules('en', {type: 'ordinal'})
+prOrdinal.select(1) // "one"   (1st)
+prOrdinal.select(2) // "two"   (2nd)
+prOrdinal.select(3) // "few"   (3rd)
+prOrdinal.select(4) // "other" (4th)
+
+// selectRange for ranges
+pr.selectRange(1, 5) // "other" (1-5 items)
+```
+
+<Admonition type="info">
+    グローバルインポートには TypeScript の型宣言が含まれていません。TypeScript プロジェクトでは、代わりに ES モジュールのインポートを推奨します。
+
+    グローバルインポートを使う場合、型エラーを防ぐため、対応する型宣言ファイル（.d.ts）をプロジェクトに手動で追加する必要があります。
+
+</Admonition>
+
+#### ES モジュール
+
+```js
+import {PluralRules} from '@formatjs/intl-pluralrules'
+
+const pr = new PluralRules('en')
+pr.select(0) // "other"
+```
+
+## 末尾のゼロの保持（Stage 3）
+
+[末尾のゼロを保持する提案の草案](https://tc39.es/proposal-intl-keep-trailing-zeros/)を実装しています。文字列の精度は複数形の判定に使う表示上のオペランドに反映されます。Number と BigInt の入力は従来どおりに動作します。
+
+```js
+const pr = new Intl.PluralRules('en')
+pr.select(1) // "one"
+pr.select('1.0') // "other"
+pr.selectRange('1', '1.0') // "other"
+
+new Intl.PluralRules('en', {trailingZeroDisplay: 'stripToMinimum'}).select(
+  '1.0'
+) // "one"
+```
+
+`stripToMinimum` は、小数部の桁数または有効桁数の設定上の最小値を超える、元の値の末尾のゼロを削除します。精度は引き続き最大桁数で制限されます。`stripIfInteger` は丸めた値が整数の場合に小数部を削除します。どちらのモードも `resolvedOptions()` が返します。Stage 3 の提案であるため、`shouldPolyfill(locale)` はデフォルトではこの機能を必須としません。ネイティブでの未対応を検出するには `shouldPolyfill(locale, {stage3: true})` を使うか、`@formatjs/intl-pluralrules/polyfill-force.js` をインポートしてください。
+
+## インストール
+
+<Tabs
+groupId="npm"
+defaultValue="npm"
+values={[
+{label: 'npm', value: 'npm'},
+{label: 'yarn', value: 'yarn'},
+{label: 'pnpm', value: 'pnpm'},
+]}>
+<TabItem value="npm">
+
+```sh
+npm i @formatjs/intl-pluralrules
+```
+
+</TabItem>
+<TabItem value="yarn">
+
+```sh
+yarn add @formatjs/intl-pluralrules
+```
+
+</TabItem>
+<TabItem value="pnpm">
+
+```sh
+pnpm add @formatjs/intl-pluralrules
+```
+
+</TabItem>
+</Tabs>
+
+## 要件
+
+- [`Intl.getCanonicalLocales`](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Intl/getCanonicalLocales) または [ポリフィル](intl-getcanonicallocales)
+- [`Intl.Locale`](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Intl/Locale) または [ポリフィル](intl-locale)。
+
+## 使い方
+
+### polyfill-fastly.io 経由
+
+[polyfill-fastly.io URL Builder](https://polyfill-fastly.io/) を使うと、`Intl.PluralRules` 用のポリフィルの script タグを作成できます。デフォルトでは、生成された URL にロケールデータは含まれません。ロケールデータを追加するには、機能のリストに `Intl.PluralRules.~locale.<locale>` を追加します。例を示します。
+
+```html
+<!-- Polyfill Intl.PluralRules, its dependencies & `en` locale data -->
+<script src="https://polyfill-fastly.io/v3/polyfill.min.js?features=Intl.PluralRules,Intl.PluralRules.~locale.en"></script>
+```
+
+### シンプルな使い方
+
+```tsx
+import '@formatjs/intl-pluralrules/polyfill.js'
+import '@formatjs/intl-pluralrules/locale-data/en.js' // locale-data for en
+```
+
+### React Native
+
+ポリフィルの要否を判定するコードは [Android では非常に遅く](https://github.com/formatjs/formatjs/issues/4463)、アプリの起動が数秒遅れることがあります。React Native で使われる Hermes は `Intl.PluralRules` に対応していないため、代わりに `/polyfill-force` をインポートするとパフォーマンスが大幅に向上します。
+
+```tsx
+import '@formatjs/intl-pluralrules/polyfill-force.js' // instead of /polyfill
+import '@formatjs/intl-pluralrules/locale-data/en.js'
+```
+
+### 動的インポートと機能検出
+
+`shouldPolyfill()` はホストのロケール照会機能がない場合や例外が発生した場合にフォールバックします。
+
+```tsx
+async function polyfill(locale: string) {
+  const unsupportedLocale = shouldPolyfill(locale)
+  // This locale is supported
+  if (!unsupportedLocale) {
+    return
+  }
+  // Load the polyfill 1st BEFORE loading data
+  await import('@formatjs/intl-pluralrules/polyfill-force.js')
+  await import(`@formatjs/intl-pluralrules/locale-data/${unsupportedLocale}.js`)
+}
+```
+
+## 草案のオプションと範囲の動作
+
+`notation` は `standard`、`scientific`、`engineering`、`compact` を受け付けます。`compactDisplay` はすべての表記法で検証されますが、結果に含まれるのは `compact` の場合だけです。コンパクト表記には共通のコンパクト表記用のデフォルト桁数を使います。`resolvedOptions()` は通常のオブジェクトを返し、表記法と丸めの設定を示し、複数形カテゴリを `zero`、`one`、`two`、`few`、`many`、`other` の順に列挙します。`selectRange()` は端点に無限大を受け付けますが、NaN は引き続き `RangeError` を発生させます。
+
+コンパクト表記での複数形の選択では、ルールに `c` / `e` を使うロケールで、CLDR から生成した指数テーブルを使います。NumberFormat のロケールデータをインストールする必要はありません。
+
+ロケールデータは、英語の `en-US` など、CLDR のデフォルトコンテンツ変異形を登録します。地域データを読み込んでも、明示的に読み込んだ言語データは維持されます。
+
+## Hermes 上の Rust
+
+[Hermes Intl SDK](/docs/guides/hermes-intl) には Rust 製の PluralRules が含まれます。デフォルトのロケールデータはアーカイブにコンパイルして組み込まれるため、アプリケーションスクリプトが JSON パックを読み込むことはありません。カスタム SDK は `--//crates/intl_data:locales=en,fr` でビルドします。Rust がロケールマッチング、正確な数値の丸め、ICU4X のルール選択を処理します。個別に利用する場合は引き続き `:pluralrules` をリンクし、正規化の後に `formatjs::installPluralRules(runtime)` を呼び出せます。
+
+## 計測されたパフォーマンス
+
+### TypeScript とネイティブ JavaScript
+
+2026-10-31 に Apple M4 Max、macOS arm64、Node 24.14.0 / ICU 78.2 で計測。ソースは `56d15e997`。ウォームアップ済みの 7 ラウンドの中央値です。
+
+| 操作                        | TS ops/s | TS フルヘルパー ops/s | ネイティブ JS ops/s |
+| --------------------------- | -------: | --------------------: | ------------------: |
+| select（基数）              |  932,544 |               919,918 |           4,552,086 |
+| select（序数）              |  861,028 |               875,162 |           2,645,170 |
+| construct + resolvedOptions |  685,222 |               621,338 |             316,752 |
+
+TS はホストの Intl ヘルパーを使用し、TS フルヘルパーは FormatJS のすべての Intl API をインストールします。モジュールの読み込みとデータの登録は除外されています。構築の行には
+`resolvedOptions()` が含まれます。これらはデスクトップでのマイクロベンチマークであり、ネイティブのロケールデータは異なる場合があります。† はノイズの大きい行（ラウンドの最大/最小 > 1.5）を示します。[ワークロード、コマンド、生の結果](https://github.com/formatjs/formatjs/tree/main/benchmarks/polyfills)をご覧ください。
+
+### Rust コア
+
+| Rust コアの操作             | µs/call | Rust コア ops/s |
+| --------------------------- | ------: | --------------: |
+| select（基数）              |   0.059 |      16,854,579 |
+| select（序数）              |   0.065 |      15,323,842 |
+| construct + resolvedOptions |   0.073 |      13,781,888 |
+
+同じマシンとソースリビジョン、最適化された Rust ビルド、ウォームアップ済みの 7 ラウンドで計測。
+Rust コアの計測値には Hermes/JSI と JS の境界での処理は含まれず、入力は事前に用意した
+Rust の文字列/UTF-16 です。データや API 境界の違いがあるため、TS/ネイティブ JS に対して直接的な高速化を主張することはできません。† はラウンドの最大/最小 > 1.5 を示します。
+[ワークロードの詳細と生の結果](https://github.com/formatjs/formatjs/tree/main/benchmarks/polyfills#rust-core-suite)。

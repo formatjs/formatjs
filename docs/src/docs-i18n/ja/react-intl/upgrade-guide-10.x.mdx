@@ -1,0 +1,69 @@
+## API の破壊的変更
+
+### `injectIntl` HOC の削除
+
+高階コンポーネント `injectIntl` は削除されました。代わりに `useIntl()` フックを使ってください。
+
+変更前:
+
+```tsx
+import {injectIntl, WrappedComponentProps} from 'react-intl'
+
+class MyComponent extends React.Component<WrappedComponentProps> {
+  render() {
+    const {intl} = this.props
+    return <div>{intl.formatMessage({defaultMessage: 'Hello'})}</div>
+  }
+}
+
+export default injectIntl(MyComponent)
+```
+
+変更後:
+
+```tsx
+import {useIntl} from 'react-intl'
+
+function MyComponent() {
+  const intl = useIntl()
+  return <div>{intl.formatMessage({defaultMessage: 'Hello'})}</div>
+}
+
+export default MyComponent
+```
+
+`WithIntlProps` 型と `WrappedComponentProps` 型も削除されました。
+
+### `hoist-non-react-statics` の削除
+
+`hoist-non-react-statics` パッケージは `injectIntl` でのみ使われていたため、依存関係から外れました。
+
+### `window.__REACT_INTL_CONTEXT__` と `window.__REACT_INTL_BYPASS_GLOBAL_CONTEXT__` の削除
+
+`react-intl` が複数存在する場合にグローバルな window コンテキストを使う回避策を削除しました。`react-intl` が複数ある場合はバンドラーで重複を排除してください。
+
+### `IntlProvider` の関数コンポーネント化
+
+`IntlProvider` は `PureComponent` クラスから関数コンポーネントに変わりました。ほとんどのユーザーにとって影響はないはずですが、クラスコンポーネントの API（インスタンスにアクセスするための `ref` など）に依存していた場合は、コードの更新が必要です。
+
+## 新機能
+
+### `"use client"` ディレクティブ
+
+`react-intl` のメインエントリーポイントに `"use client"` ディレクティブが追加され、Next.js App Router などのフレームワークで React Server Components に対応できるようになりました。
+
+### `react-intl/server` のエクスポート
+
+React Server Components で使える新しいエントリーポイント `react-intl/server` が追加されました。
+
+```tsx
+import {createIntl, createIntlCache, defineMessage} from 'react-intl/server'
+
+const cache = createIntlCache()
+const intl = createIntl({locale: 'en', messages: {}}, cache)
+
+const message = defineMessage({defaultMessage: 'Hello'})
+const formatted = intl.formatMessage(message)
+```
+
+このエクスポートには `"use client"` ディレクティブが含まれないので、Server Components から安全にインポートできます。

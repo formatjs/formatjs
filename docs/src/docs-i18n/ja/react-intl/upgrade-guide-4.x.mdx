@@ -1,0 +1,39 @@
+## API の破壊的変更
+
+- 指定したすべてのタグには対応する値が必要で、値がない場合はエラーをスローします。例:
+
+```tsx
+new IntlMessageFormat('a<b>strong</b>').format({
+  b: (...chunks) => <strong>{chunks}</strong>,
+})
+```
+
+- 自己終了タグには、すでに ICU の `{placeholder}` 構文を使っているため、自己終了タグのフォーマットは許可しません。
+- XML/HTML タグは、他の ICU の構文と同様にアポストロフィを使ってエスケープします。
+- DOMParser への依存と、`<link>` のような空要素に対する制限を削除しました。これにより、Node で DOMParser をポリフィルする必要が実質的になくなります。
+- `FormattedMessage` が埋め込み HTML タグを完全にサポートするようになったため、`FormattedHTMLMessage` と `intl.formatHTMLMessage` は削除されました。
+
+## これらの変更を行う理由
+
+- `FormattedHTMLMessage` と `intl.formatHTMLMessage` は、もともと React がまだ比較的新しかった頃に作成されました。これらのコンポーネントは、生の HTML から JSX への移行を容易にするのに役立ちました。現在の React の普及度と、`FormattedMessage` で埋め込み HTML タグをレンダリングできることを考えると、もはや必要ありません。
+- 埋め込み HTML のサポートの最初のイテレーションでは、対応するフォーマッターを持たないタグを生の HTML としてレンダリングすることを許可していました。しかし、埋め込み HTML タグをサニタイズせずにそのままレンダリングできるのは XSS のセキュリティリスクであるというフィードバックを内部で受けました。そのため、生の HTML タグを許可するには、アポストロフィでエスケープしてオプトインする必要があります。これをチェックするように、リンターも更新する予定です。
+
+## メッセージ内の埋め込み HTML から移行する
+
+`FormattedHTMLMessage` と `intl.formatHTMLMessage` の以前の動作を再現するには、次のようにリッチテキストのフォーマット機能を使うことをおすすめします。
+
+以前の方法:
+
+```ts
+intl.formatHTMLMessage('This is a <a href="foo">link</a>')
+```
+
+新しい方法:
+
+```tsx
+intl.formatMessage('This is a <a>link</a>', {
+  a: (...chunks) => sanitizeHTML(`<a href="foo">${chunks.join('')}</a>`),
+})
+```
+
+これにより、開発者はレンダリングする HTML とチャンクを常にサニタイズすることになり、XSS を最小限に抑えられます。

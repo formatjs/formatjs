@@ -1,0 +1,257 @@
+[`Intl.DisplayNames`](https://tc39.es/proposal-intl-displaynames) のポリフィルです。
+
+[![npm Version](https://img.shields.io/npm/v/@formatjs/intl-displaynames.svg?style=flat-square)](https://www.npmjs.org/package/@formatjs/intl-displaynames)
+![size](https://badgen.net/bundlephobia/minzip/@formatjs/intl-displaynames)
+
+## 言語サブタグ
+
+言語名には文字体系、地域、変異形のサブタグが含まれます。たとえば `de-1901` の英語名は「German (Traditional German orthography)」です。名前は CLDR の方言名と標準名の検索規則に従い、ロケール固有の方法で組み立てられます。`fallback: 'none'` を指定した場合、名前が見つからないと `undefined` を返します。
+
+カスタムロケールデータでは、修飾語を連結するために `patterns.separator` を指定できます。古いロケールデータのデフォルトは `{0}, {1}` です。正確な名前はロケールデータのバージョンによって異なる場合があります。
+
+## ECMA-402 仕様への準拠
+
+このパッケージは `Intl.DisplayNames` を実装しています。テスト範囲と既知の制限については、[適合性レポート](https://github.com/formatjs/formatjs/blob/main/knowledge-base/014-test262-conformance.md)を参照してください。
+
+### 仕様の詳細
+
+- **TC39 提案**: [Intl.DisplayNames](https://github.com/tc39/proposal-intl-displaynames)
+- **段階**: Stage 4（確定）
+
+### ✅ 実装済みの機能
+
+#### 主要なメソッド
+
+- **`of(code)`** - コードに対応するローカライズされた表示名を返します
+- **`resolvedOptions()`** - 解決済みのオプションを返します。言語名の場合にのみ `languageDisplay` を含みます。
+- **`supportedLocalesOf(locales)`** - 対応するロケールを返します
+
+#### 表示名の種類
+
+6 種類すべてのコードに対応しています。
+
+- **`'language'`** - 言語の表示名（例: "en" → "English"）
+- **`'region'`** - 地域・国の表示名（例: "US" → "United States"）
+- **`'script'`** - 文字体系の表示名（例: "Latn" → "Latin"）
+- **`'currency'`** - 通貨の表示名（例: "USD" → "US Dollar"）
+- **`'calendar'`** - カレンダーの表示名（例: "gregory" → "Gregorian Calendar"）
+- **`'dateTimeField'`** - 日時フィールド名（例: "hour" → "Hour"）
+
+#### 表示スタイル
+
+- **`'long'`**（デフォルト）- 省略しない表示名（例: "United States"）
+- **`'short'`** - 省略形の表示名（例: "US"）
+- **`'narrow'`** - 最も短い形式（例: "U"）
+
+#### 言語の表示オプション
+
+`type: 'language'` の場合、`languageDisplay` オプションで方言名のフォーマットを制御します。
+
+- **`'dialect'`**（デフォルト）- 方言名を表示（例: "Canadian French"）
+- **`'standard'`** - 標準名を表示（例: "French"）
+
+### 使用例
+
+#### グローバルインポート
+
+```js
+import '@formatjs/intl-displaynames/polyfill.js'
+
+// Language names
+const languageNames = new Intl.DisplayNames(['en'], {type: 'language'})
+languageNames.of('en') // "English"
+languageNames.of('fr') // "French"
+languageNames.of('zh') // "Chinese"
+
+// Region names
+const regionNames = new Intl.DisplayNames(['en'], {type: 'region'})
+regionNames.of('US') // "United States"
+regionNames.of('GB') // "United Kingdom"
+regionNames.of('JP') // "Japan"
+
+// Currency names
+const currencyNames = new Intl.DisplayNames(['en'], {type: 'currency'})
+currencyNames.of('USD') // "US Dollar"
+currencyNames.of('EUR') // "Euro"
+currencyNames.of('JPY') // "Japanese Yen"
+
+// Script names
+const scriptNames = new Intl.DisplayNames(['en'], {type: 'script'})
+scriptNames.of('Latn') // "Latin"
+scriptNames.of('Arab') // "Arabic"
+scriptNames.of('Hans') // "Simplified Chinese"
+
+// Calendar names
+const calendarNames = new Intl.DisplayNames(['en'], {type: 'calendar'})
+calendarNames.of('gregory') // "Gregorian Calendar"
+calendarNames.of('islamic') // "Islamic Calendar"
+
+// Date/time field names
+const fieldNames = new Intl.DisplayNames(['en'], {type: 'dateTimeField'})
+fieldNames.of('hour') // "hour"
+fieldNames.of('minute') // "minute"
+fieldNames.of('day') // "day"
+
+// Different styles
+const shortRegions = new Intl.DisplayNames(['en'], {
+  type: 'region',
+  style: 'short',
+})
+shortRegions.of('US') // "US"
+
+const narrowRegions = new Intl.DisplayNames(['en'], {
+  type: 'region',
+  style: 'narrow',
+})
+narrowRegions.of('US') // "🇺🇸" (or similar compact form)
+
+// Language display options
+const dialectNames = new Intl.DisplayNames(['en'], {
+  type: 'language',
+  languageDisplay: 'dialect',
+})
+dialectNames.of('en-CA') // "Canadian English"
+
+const standardNames = new Intl.DisplayNames(['en'], {
+  type: 'language',
+  languageDisplay: 'standard',
+})
+standardNames.of('en-CA') // "English"
+```
+
+<Admonition type="info">
+    グローバルインポートには TypeScript の型宣言が含まれていません。TypeScript プロジェクトでは、代わりに ES モジュールのインポートを推奨します。
+
+    グローバルインポートを使う場合、型エラーを防ぐため、対応する型宣言ファイル（.d.ts）をプロジェクトに手動で追加する必要があります。
+
+</Admonition>
+
+#### ES モジュール
+
+```js
+import {DisplayNames} from '@formatjs/intl-displaynames'
+
+// Language names
+const languageNames = new DisplayNames(['en'], {type: 'language'})
+languageNames.of('en') // "English"
+```
+
+## インストール
+
+<Tabs
+groupId="npm"
+defaultValue="npm"
+values={[
+{label: 'npm', value: 'npm'},
+{label: 'yarn', value: 'yarn'},
+{label: 'pnpm', value: 'pnpm'},
+]}>
+<TabItem value="npm">
+
+```sh
+npm i @formatjs/intl-displaynames
+```
+
+</TabItem>
+<TabItem value="yarn">
+
+```sh
+yarn add @formatjs/intl-displaynames
+```
+
+</TabItem>
+<TabItem value="pnpm">
+
+```sh
+pnpm add @formatjs/intl-displaynames
+```
+
+</TabItem>
+</Tabs>
+
+## 要件
+
+- [`Intl.getCanonicalLocales`](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Intl/getCanonicalLocales) または [ポリフィル](intl-getcanonicallocales)
+- [`Intl.Locale`](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Intl/Locale) または [ポリフィル](intl-locale)。
+
+## 機能
+
+[intl-displaynames 提案](https://github.com/tc39/proposal-intl-displaynames)に含まれるすべての機能。
+
+## 使い方
+
+### polyfill-fastly.io 経由
+
+[polyfill-fastly.io URL Builder](https://polyfill-fastly.io/) を使うと、`Intl.DisplayNames` 用のポリフィルの script タグを作成できます。デフォルトでは、生成された URL にロケールデータは含まれません。ロケールデータを追加するには、機能のリストに `Intl.DisplayNames.~locale.<locale>` を追加します。例を示します。
+
+```html
+<!-- Polyfill Intl.DisplayNames, its dependencies & `en` locale data -->
+<script src="https://polyfill-fastly.io/v3/polyfill.min.js?features=Intl.DisplayNames,Intl.DisplayNames.~locale.en"></script>
+```
+
+### シンプルな使い方
+
+```tsx
+import '@formatjs/intl-displaynames/polyfill.js'
+import '@formatjs/intl-displaynames/locale-data/en.js' // locale-data for en
+```
+
+### 動的インポートと機能検出
+
+`shouldPolyfill()` は、ホストの機能検出で例外が発生した場合に、読み込むロケールパックを返します。
+
+```tsx
+async function polyfill(locale: string) {
+  const unsupportedLocale = shouldPolyfill(locale)
+  // This locale is supported
+  if (!unsupportedLocale) {
+    return
+  }
+  // Load the polyfill 1st BEFORE loading data
+  await import('@formatjs/intl-displaynames/polyfill-force.js')
+  const dataLocale = unsupportedLocale === true ? 'en' : unsupportedLocale
+  await import(`@formatjs/intl-displaynames/locale-data/${dataLocale}.js`)
+}
+```
+
+## コードの検証とフォールバック
+
+カレンダーコードにはハイフン区切りの Unicode 型識別子を使います。アンダースコアを使うと `RangeError` が発生します。`fallback: 'code'` が適用される場合、`of` は正規化されたコードを返します。たとえば、未知の通貨を `zzz` として指定すると `ZZZ` が返ります。通貨名が見つからない場合は、設定されたフォールバックを使います。`dayPeriod` フィールドは英語の `AM/PM` など、そのロケールのラベルを返します。
+
+`und` のロケールデータを読み込んでも既存の英語データは維持されます。登録順にかかわらず、ルートパターンと言語固有のパターンは別々に保持されます。
+
+言語の表示名のコードには ASCII 英字 2 文字、3 文字、または 5～8 文字の Unicode 言語サブタグを指定でき、必要に応じて文字体系、地域、変異形のサブタグも付けられます。
+
+カレンダーの表示名には `gregory` や `ethioaa` などのコードを使います。CLDR エイリアスの `ethiopic-amete-alem` もローカライズされたカレンダー名に解決されます。
+
+ロケールデータは、英語の `en-US` など、CLDR のデフォルトコンテンツ変異形を登録します。地域データを読み込んでも、明示的に読み込んだ言語データは維持されます。
+
+## Hermes 上の Rust
+
+[Hermes Intl SDK](/docs/guides/hermes-intl) には Rust 製の DisplayNames と、ソースおよびバイトコード用のインストーラーが含まれます。ロケールデータはアーカイブにコンパイルして組み込まれます。独自のセットを選ぶにはビルド時のロケールフラグを使ってください。個別に利用する場合は `:displaynames` をリンクし、正規化の後に `formatjs::installDisplayNames(runtime)` を呼び出せます。
+
+## 計測されたパフォーマンス
+
+### TypeScript とネイティブ JavaScript
+
+2026-10-31 に Apple M4 Max、macOS arm64、Node 24.14.0 / ICU 78.2 で計測。ソースは `56d15e997`。ウォームアップ済みの 7 ラウンドの中央値です。
+
+| 操作                        |  TS ops/s | TS フルヘルパー ops/s | ネイティブ JS ops/s |
+| --------------------------- | --------: | --------------------: | ------------------: |
+| of（言語）                  | 2,313,876 |               132,623 |             924,125 |
+| construct + resolvedOptions |  434,929† |               434,551 |            342,502† |
+
+TS はホストの Intl ヘルパーを使用し、TS フルヘルパーは FormatJS のすべての Intl API をインストールします。モジュールの読み込みとデータの登録は除外されています。構築の行には
+`resolvedOptions()` が含まれます。これらはデスクトップでのマイクロベンチマークであり、ネイティブのロケールデータは異なる場合があります。† はノイズの大きい行（ラウンドの最大/最小 > 1.5）を示します。[ワークロード、コマンド、生の結果](https://github.com/formatjs/formatjs/tree/main/benchmarks/polyfills)をご覧ください。
+
+### Rust コア
+
+| Rust コアの操作             | µs/call | Rust コア ops/s |
+| --------------------------- | ------: | --------------: |
+| of（言語）                  |  0.194† |      5,154,025† |
+| construct + resolvedOptions |   0.039 |      25,669,577 |
+
+同じマシンとソースリビジョン、最適化された Rust ビルド、ウォームアップ済みの 7 ラウンドで計測。
+Rust コアの計測値には Hermes/JSI と JS の境界での処理は含まれず、入力は事前に用意した
+Rust の文字列/UTF-16 です。データや API 境界の違いがあるため、TS/ネイティブ JS に対して直接的な高速化を主張することはできません。† はラウンドの最大/最小 > 1.5 を示します。
+[ワークロードの詳細と生の結果](https://github.com/formatjs/formatjs/tree/main/benchmarks/polyfills#rust-core-suite)。

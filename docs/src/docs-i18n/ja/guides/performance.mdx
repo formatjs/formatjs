@@ -1,0 +1,155 @@
+`react-intl` と FormatJS エコシステムは、高速な i18n を実現するように設計されています。このガイドでは、バンドルサイズと実行時のパフォーマンスを最適化する手法をまとめて紹介します。
+
+## メッセージを AST に事前コンパイルする
+
+単独で最も効果の大きい最適化は、ビルド時に [`@formatjs/cli compile`](/docs/tooling/cli) で ICU メッセージを AST に事前コンパイルすることです。
+
+```sh
+formatjs compile lang/en.json --ast --out-file compiled/en.json
+```
+
+これで、実行時に ICU メッセージ文字列を解析する必要がなくなります。特に次の場合に効果が顕著です。
+
+- 複雑な ICU 構文（複数形、選択、入れ子構造）を使ったメッセージが多い場合。
+- 初回読み込み時にフォーマット済みのメッセージを大量にレンダリングする場合（SSR や大規模なフォームなど）。
+
+コンパイルした JSON を `IntlProvider` に直接渡します。
+
+```tsx
+import messages from './compiled/en.json'
+;<IntlProvider locale="en" messages={messages}>
+  <App />
+</IntlProvider>
+```
+
+<Admonition type="caution" title="キャッシュの無効化">
+  この方法では AST
+  をデータソースとして使うため、`@formatjs/icu-messageformat-parser` の AST
+  が変更されたら再コンパイルが必要です。
+</Admonition>
+
+CLI の代わりにバンドラープラグインでビルド時に事前コンパイルすることもできます。FormatJS のバンドラープラグインはすべて `ast: true` オプションに対応しています。
+
+- [babel-plugin-formatjs](/docs/tooling/babel-plugin) — `"ast": true`
+- [SWC プラグイン](/docs/tooling/swc-plugin) — `ast: true`（Next.js で推奨）
+- [Unplugin (Vite, Webpack, Rollup, esbuild, Rspack)](/docs/tooling/unplugin) — `ast: true`
+- [@formatjs/ts-transformer](/docs/tooling/ts-transformer) — `ast: true`
+
+## パーサーを削除する（約 40% 削減）
+
+**すべて**のメッセージと `defaultMessage` を AST に事前コンパイルしていれば（CLI または `ast: true` を指定したバンドラープラグインを使用）、エイリアスで `@formatjs/icu-messageformat-parser` をパーサーなしのバージョンに置き換えられます。これでパーサーのコードがすべて削除され、`react-intl` のサイズが約 40% 小さくなります。
+
+### webpack / Next.js
+
+```js
+// next.config.js or webpack.config.js
+module.exports = {
+  webpack(config) {
+    config.resolve.alias['@formatjs/icu-messageformat-parser'] =
+      '@formatjs/icu-messageformat-parser/no-parser.js'
+    return config
+  },
+}
+```
+
+### Vite / Rollup
+
+```ts
+// vite.config.ts
+import {defineConfig} from 'vite'
+
+export default defineConfig({
+  resolve: {
+    alias: {
+      '@formatjs/icu-messageformat-parser':
+        '@formatjs/icu-messageformat-parser/no-parser.js',
+    },
+  },
+})
+```
+
+<Admonition type="caution" title="すべてのメッセージの事前コンパイルが必要です">
+  AST ではなく未処理の文字列のままのメッセージが 1
+  つでも残っていると、パーサーが削除されているため実行時にエラーになります。このエイリアスを有効にする前に、すべての経路でメッセージが事前コンパイルされることを確認してください。
+</Admonition>
+
+## ロケールデータのツリーシェイキング
+
+ポリフィルパッケージ（`@formatjs/intl-numberformat` など）には 700 以上のロケールのデータが含まれます。アプリが実際に対応するロケールだけをインポートしてください。
+
+```ts
+// Good — only loads the locales you need
+import '@formatjs/intl-numberformat/polyfill'
+import '@formatjs/intl-numberformat/locale-data/en'
+import '@formatjs/intl-numberformat/locale-data/fr'
+import '@formatjs/intl-numberformat/locale-data/de'
+```
+
+本番環境では `@formatjs/intl-numberformat/locale-data/all` のようなワイルドカードインポートは使わないでください。すべてのロケールが取り込まれ、バンドルサイズが数百 KB 増える可能性があります。
+
+多くのロケールに対応するアプリでは、ロケールデータを動的に読み込みます。
+
+```ts
+async function loadLocaleData(locale: string) {
+  await import(`@formatjs/intl-numberformat/locale-data/${locale}`)
+}
+```
+
+## ポリフィルの選択的な使用
+
+すべての環境ですべてのポリフィルが必要なわけではありません。対象のランタイムがすでに対応している機能を確認し、不足している機能だけをポリフィルで補います。
+
+```ts
+import {shouldPolyfill as shouldPolyfillNumberFormat} from '@formatjs/intl-numberformat/should-polyfill'
+import {shouldPolyfill as shouldPolyfillPluralRules} from '@formatjs/intl-pluralrules/should-polyfill'
+
+async function polyfill(locale: string) {
+  if (shouldPolyfillPluralRules(locale)) {
+    await import('@formatjs/intl-pluralrules/polyfill-force')
+    await import(`@formatjs/intl-pluralrules/locale-data/${locale}`)
+  }
+  if (shouldPolyfillNumberFormat(locale)) {
+    await import('@formatjs/intl-numberformat/polyfill-force')
+    await import(`@formatjs/intl-numberformat/locale-data/${locale}`)
+  }
+}
+```
+
+各ポリフィルパッケージは、現在の環境でポリフィルが必要かどうかを判定する `shouldPolyfill` 関数をエクスポートしています。これは一部の Intl API しかネイティブで使えない [React Native + Hermes](/docs/guides/react-native-hermes) で特に重要です。
+
+## ロケールマッチングのパフォーマンス
+
+`@formatjs/intl-localematcher` は 3 段階の最適化を行います。
+
+1. **第 1 段階** — Set 検索による O(1) の完全一致判定
+2. **第 2 段階** — ロケールの最大化とサブタグの段階的な削除
+3. **第 3 段階** — メモ化を使った UTS #35 準拠の完全な CLDR 距離計算
+
+ほとんどの場合、第 1 または第 2 段階で一致が見つかり、コストの高い第 3 段階に進まずに済みます。この最適化により、700 以上のロケールを読み込んだ環境（ポリフィルデータを自動読み込みする React Native など）で、ロケールマッチングの所要時間が約 610 ミリ秒から約 1.4 ミリ秒に短縮されました（439 倍の高速化）。
+
+利用可能なロケールを自分で指定できる場合は、具体的なものから汎用的なものの順に並べると、キャッシュのヒット率が最も高くなります。
+
+## 命令型 API を優先する
+
+`intl.formatMessage()` などの命令型 API は余分な React 要素ノードを生成しないため、`<FormattedMessage>` コンポーネントよりも高速です。
+
+```tsx
+// Faster — no extra React elements
+const title = intl.formatMessage({defaultMessage: 'Welcome, {name}'}, {name})
+
+// Slower — creates wrapper React elements
+<FormattedMessage defaultMessage="Welcome, {name}" values={{name}} />
+```
+
+どちらも機能は同じです。頻繁に実行される箇所やループ内、リッチテキスト（メッセージ内の XML タグ）が不要な場合には命令型 API を使ってください。React コンポーネントを使ってリッチテキストを補間する場合は、引き続き `<FormattedMessage>` が適しています。
+
+## まとめのチェックリスト
+
+| 手法                                         | 効果                              | 作業量                                                         |
+| -------------------------------------------- | --------------------------------- | -------------------------------------------------------------- |
+| メッセージの事前コンパイル（`ast: true`）    | 大 — 実行時の解析が不要           | 小 — 設定を 1 か所変更                                         |
+| パーサーの削除（no-parser エイリアス）       | 大 — バンドルを約 40% 削減        | 小 — エイリアス 1 つの設定と全メッセージの事前コンパイルの確認 |
+| ロケールデータのツリーシェイキング           | 大 — 数百 KB 削減                 | 小 — 選択的にインポート                                        |
+| ポリフィルの選択的な使用（`shouldPolyfill`） | 中 — 不要なポリフィルを省略       | 小 — 条件付きでインポート                                      |
+| 実行頻度の高い箇所での命令型 API の使用      | 中 — React 要素を削減             | 小 — `intl.formatMessage()` を使用                             |
+| ロケールマッチャー（自動）                   | RN/Hermes では大 — 439 倍の高速化 | なし — 組み込みの最適化                                        |

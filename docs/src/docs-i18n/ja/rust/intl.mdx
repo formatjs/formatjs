@@ -1,0 +1,271 @@
+---
+title: Intl Runtime (Rust)
+---
+
+`formatjs_intl` は、アプリケーションレベルの Rust ランタイムです。メッセージディスクリプター、翻訳カタログ、ICU4X によるロケールネゴシエーション、共有のコンパイル済みメッセージのキャッシュを組み合わせています。
+
+## インストール
+
+```toml
+[dependencies]
+formatjs_intl = "2"
+formatjs_icu_messageformat = "0.3"
+serde_json = "1"
+```
+
+2 つ目の依存関係は、ランタイムの引数のための `Value` と `Values` を提供します。
+`serde_json` は、省略可能な事前コンパイル済みのカタログを読み込みます。
+
+## カタログを作成してメッセージをフォーマットする
+
+```rust
+use formatjs_icu_messageformat::{Value, Values};
+use formatjs_intl::{Intl, IntlCache, MessageCatalog, MessageDescriptor, message_descriptor};
+use std::{collections::HashMap, sync::Arc};
+
+const TASKS: MessageDescriptor = message_descriptor!(
+    id: "tasks.count",
+    default_message: "{count, plural, one {# task} other {# tasks}}",
+    description: "Task count"
+);
+
+fn main() -> Result<(), formatjs_intl::Error> {
+    let mut catalog = MessageCatalog::new();
+    catalog.insert("en", HashMap::new())?;
+    catalog.insert(
+        "fr",
+        HashMap::from([(
+            "tasks.count".to_owned(),
+            "{count, plural, one {# tâche} other {# tâches}}".to_owned(),
+        )]),
+    )?;
+
+    let catalog = Arc::new(catalog);
+    let cache = Arc::new(IntlCache::new());
+    let intl = Intl::try_new(["fr-CA", "fr"], "en", catalog, cache)?;
+    let values: Values =
+        HashMap::from([("count".to_owned(), Value::from(2_i64))]);
+
+    assert_eq!(intl.locale().to_string(), "fr");
+    assert_eq!(intl.format_message_to_string(TASKS, &values)?, "2 tâches");
+    Ok(())
+}
+```
+
+デフォルトのロケールにはカタログが必要ですが、そのカタログは空でもかまいません。メッセージの検索は、次の順序でフォールバックします。
+
+1. 選択されたロケールのカタログ
+2. デフォルトのロケールのカタログ
+3. ディスクリプターの `default_message`
+
+## リクエストスコープのロケール
+
+`MessageCatalog` と `IntlCache` は一度だけ構築し、リクエストごとに軽量な `Intl` を作成します。
+
+```rust
+let intl = Intl::try_new(
+    requested_locales,
+    "en",
+    catalog.clone(),
+    cache.clone(),
+)?;
+```
+
+要求するロケールは、あらかじめ優先順に並べておく必要があります。ICU4X は、`fr-CA` から `fr` のように、利用可能なカタログに対してロケールのフォールバックを行います。HTTP の
+`Accept-Language` ヘッダーの解析は、引き続きアプリケーションまたは Web
+フレームワークのアダプターの責任です。
+
+## ディスクリプターと ID
+
+`message_descriptor!` は、コンパイル時の文字列リテラルを受け付けます。
+
+```rust
+const GREETING: MessageDescriptor = message_descriptor!(
+    default_message: "Hello, {name}!",
+    description: "Greeting shown after sign-in"
+);
+```
+
+明示的な `id` がない場合は、`default_message` と `description` から
+`[sha512:contenthash:base64:10]` を生成します。ネイティブの FormatJS CLI は同じマクロを認識し、同じ ID を出力します。
+
+```sh
+formatjs extract "src/**/*.rs" --out-file messages.json
+```
+
+安定した意味のある ID を使いたい場合は、`id: "greeting"` を使用してください。
+
+## インラインのフォーマット
+
+`format_message!` は、抽出可能なディスクリプターを作成し、1 つの式でフォーマットします。
+`values` は省略可能です。
+
+```rust
+use formatjs_intl::format_message;
+
+let title = format_message!(
+    &intl,
+    default_message: "Approve to continue",
+    description: "Approval card title",
+);
+let greeting = format_message!(
+    &intl,
+    default_message: "Hello, {name}!",
+    description: "Greeting shown after sign-in",
+    values: &values,
+);
+```
+
+このマクロは `String` を返します。通常のカタログとデフォルトメッセージのフォールバックを使用します。キャッシュの基盤によってフォーマットできない場合は、
+`with_on_error` を通じてエラーを報告し、`default_message` をそのまま返します。明示的に `Result` を処理する必要がある場合は、
+`format_message_to_string` を使用してください。
+
+## 型付きの表示用テキスト
+
+インターフェースが任意の文字列ではなくフォーマット済みのテキストを受け付けるべき場合は、`formatted_message!` を使用してください。これは `formatjs_intl::FormattedMessage` を返し、`format_message!` と同じ抽出、ID、ロケールネゴシエーション、フォールバック、`with_on_error`
+によるエラー報告を使用します。生の文字列から作成するコンストラクターはありません。
+
+翻訳されないコンテンツは、`VerbatimSource` を実装した、アプリケーションが所有する型から取得する必要があります。このトレイトは、汎用の文字列ラッパーや診断用のエラーではなく、ドメイン型の管理されたコンストラクターと同じ場所で実装してください。
+
+```rust
+use formatjs_intl::{Intl, FormattedMessage, Verbatim, VerbatimSource, formatted_message};
+
+struct SelectedFile {
+    name: String,
+}
+
+impl VerbatimSource for SelectedFile {
+    fn as_verbatim(&self) -> &str {
+        &self.name
+    }
+}
+
+fn render(intl: &Intl, file: &SelectedFile) -> FormattedMessage {
+    formatted_message!(
+        intl,
+        default_message: "Open {path}?",
+        description: "Confirmation before opening a selected file",
+        values: { path: Verbatim::new(file) },
+    )
+}
+```
+
+`Verbatim` は補間専用であり、`FormattedMessage` に直接変換することはできません。文字列、パス、任意の `Display` の値は `VerbatimSource` を実装していないため、`Verbatim::new(&error.to_string())` はコンパイルできません。ドメイン型とトレイトの実装をレビューする責任は、引き続きアプリケーションにあります。これは型レベルのガードであり、セキュリティのサンドボックスではありません。
+
+その他の置換値には、ネストされた `FormattedMessage` の値（借用したメッセージを含む）、数値、真偽値、`formatjs_icu_messageformat::DateTimeValue` を指定できます。再利用可能な置換値のマップには `MessageValues` を使い、`values: &values` を渡してください。静的なディスクリプターの場合、`Intl::format_message_typed` は
+`Result<FormattedMessage>` を返し、`format_message_typed_or_default` では基盤側の障害が発生した場合もディスクリプターのデフォルトメッセージにフォールバックします。結果は、最後の表示の段階で
+`as_str()` で読み取るか、`into_string()` で消費してください。
+
+移行: `FormattedMessage::verbatim(...)` は削除されました。翻訳しないことが許可されたソースは、ドメイン側で実装した `VerbatimSource` を通じて取得し、作成したメッセージの中で `Verbatim::new(&source)` を使って補間してください。古いコンストラクターを、何でも受け付ける文字列ラッパーや、診断情報をそのまま転送する `"{detail}"`
+のようなメッセージで置き換えないでください。
+
+この型はフォーマットの経路を記録するものであり、翻訳の網羅性、補間の成功、HTML のエスケープ、コンテンツのサニタイズを保証するものではありません。これは、既存の低レベルの
+`formatjs_icu_messageformat::FormattedMessage<T>` によるリッチテキストの結果とは別のものです。既存の文字列とリッチテキストのフォーマットのインターフェースは変更されていません。
+
+## 共有キャッシュ
+
+`IntlCache` は、解析済みのメッセージをソース文字列ごとに保存します。1 つの `Arc<IntlCache>` をリクエストスコープの `Intl` の値の間で共有すると、翻訳やデフォルトメッセージを再解析せずに済みます。
+
+## 事前コンパイル済みのカタログ
+
+ランタイムでのメッセージの解析をなくすには、翻訳を FormatJS の AST JSON にコンパイルします。
+
+```sh
+formatjs compile translations/fr.json --out-file translations/fr.compiled.json --ast
+```
+
+その出力をデシリアライズして、直接挿入します。
+
+```rust
+use formatjs_intl::{MessageCatalog, PrecompiledMessages};
+
+let messages: PrecompiledMessages =
+    serde_json::from_str(include_str!("../translations/fr.compiled.json"))?;
+let mut catalog = MessageCatalog::new();
+catalog.insert_precompiled("fr", messages)?;
+```
+
+これらのメッセージは挿入された時点でフォーマットの準備ができており、ランタイムでの解析と `IntlCache` の両方を経由しません。
+
+完全な [`formatjs_intl` API](https://docs.rs/formatjs_intl) をご覧ください。
+
+## ICU の引数の型
+
+インラインの `format_message!` と `formatted_message!` の値は、ランタイムの値に変換される前に、
+ICU のすべての出現箇所と照合してチェックされます。数値/複数形の引数には数値が必要で、日付/時刻の引数にはタイムスタンプまたは `DateTimeValue` を指定でき、
+select の引数にはセレクターと互換性のある値が必要です。解析では、クォート、リッチタグ、ネストされた分岐が処理されます。
+
+`format_message!` は、ランタイムのパートを返すコールバックとしてリッチタグを受け付けます。
+`values: {b: |parts| Ok(parts)}` のように指定します。ローカライズされた出力を返す `formatted_message!` のインターフェースでは、リッチテキストのコールバックと未チェックの文字列を禁止する制限が引き続き維持されます。
+
+これは、`Value::tag(...)` を含め、すでに `Value` に型消去されたインラインの値にとっては破壊的変更です。代わりに、元のスカラー値またはコールバックを渡してください。明示的な
+`values: &values` のマップでは、ランタイムでの検証が維持されます。再利用可能なディスクリプターや ID のみの呼び出しには、まだ引数コントラクトがありません。値の範囲や、翻訳済みカタログとの互換性には、引き続きランタイムでのチェックが必要です。
+
+## 外部の ICU データ
+
+既存の API では、コンパイル済みの ICU データがデフォルトで有効なままです。独自のロケールデータを提供するには、デフォルトのフィーチャーを無効にして、共有のコンテキストを 1 つ作成します。
+
+```toml
+[dependencies]
+formatjs_intl = { version = "2", default-features = false }
+icu_provider_blob = { version = "2.1", features = ["alloc"] }
+```
+
+1 つのコンテキストが、すべてのフォーマッターとロケールのフォールバックを提供します。
+`en-XX` や `en-XX-u-foo-x-private` のようなリクエストは、利用可能な `en` のデータにフォールバックします。カタログの API は変更されていません。キャッシュされたメッセージを共有するには、リクエスト間でコンテキストを再利用してください。
+
+### 英語のアプリにフランス語を追加する
+
+対応する
+[ICU4X の datagen のバージョン](https://icu4x.unicode.org/2_3/tutorials/data-management/)で英語とフランス語のデータを生成し、リリース用のバイナリが使用するマーカーのみを残します。
+
+```sh
+cargo build --release
+icu4x-datagen --markers-for-bin target/release/my-app --locales en fr --format blob --out locale-data.postcard --overwrite
+```
+
+`my-app` は実際のバイナリに置き換えてください。バイナリが `include_bytes!` で blob を埋め込む場合は、プレースホルダーの blob で一度ビルドし、データを生成してから、再ビルドします。まだバイナリがない場合は
+`--markers all` を代わりに使えます。これには datagen のデフォルトのフィーチャー（`use_wasm` または `use_icu4c`）が必要で、はるかに大きな blob が生成されます。blob は一度だけ読み込み、その後でアプリケーションの翻訳を追加します。
+
+```rust
+use formatjs_intl::{Intl, IntlContext, MessageCatalog, format_message};
+use icu_provider_blob::BlobDataProvider;
+use std::{collections::HashMap, sync::Arc};
+
+fn main() -> Result<(), Box<dyn std::error::Error>> {
+    let bytes = std::fs::read("locale-data.postcard")?;
+    let provider = BlobDataProvider::try_new_from_blob(bytes.into_boxed_slice())?;
+    let context = IntlContext::try_with_provider(provider)?;
+
+    let mut catalog = MessageCatalog::new();
+    catalog.insert("en", HashMap::new())?;
+    catalog.insert(
+        "fr",
+        HashMap::from([(
+            "tasks.count".to_owned(),
+            "{count, plural, one {# tâche} other {# tâches}}".to_owned(),
+        )]),
+    )?;
+    context.check_catalog(&catalog)?;
+
+    let intl = Intl::try_new_with_context(["fr"], "en", Arc::new(catalog), &context)?;
+    let label = format_message!(
+        &intl,
+        id: "tasks.count",
+        default_message: "{count, plural, one {# task} other {# tasks}}",
+        values: { count: 2_i64 },
+    );
+    assert_eq!(label, "2 tâches");
+    Ok(())
+}
+```
+
+これで、すべてのフォーマッターがフランス語のデータを持つようになります。別のロケールを追加するには、既存のロケールを含めて blob を再生成し、翻訳を追加して、コンテキストを作り直してください。プロバイダーのデータが欠けている場合は通常のエラー処理に従いますが、1 つだけ例外があります。
+blob にまったく含まれていないカタログのロケールは、ルート（`und`）のデータにフォールバックし、エラーなしでフォーマットされます。コンパイル済みのデータがフォールバックとして使われることはありません。
+
+`IntlContext::check_catalog` は、起動時にすべてのフォーマッターを検証し、言語固有のデータがルートに解決される場合は、そのロケールとフォーマッターを示します。これにより、日付/時刻や複数形のデータが部分的に欠けている場合も検出できます。地域のフォールバック、地域のデフォルト、グローバルなデータ、明示的な `und` は引き続き有効です。ランタイムのフォールバックは変わりません。blob は `--deduplication none` または
+`retain-base-languages` で生成してください。`maximal` では、このチェックに必要な、ルートと同一のロケールデータが削除されてしまいます。
+
+`compiled_data` がない場合は、`Intl::try_new_with_context` を使用し、単独の `negotiate_locale` の代わりに
+`IntlContext::negotiate_locale` を使用してください。デフォルトのキャッシュは利用できません。直接の
+`formatjs_icu_messageformat` の依存関係でもデフォルトを無効にしてください。Cargo は依存関係のフィーチャーを統合します。
