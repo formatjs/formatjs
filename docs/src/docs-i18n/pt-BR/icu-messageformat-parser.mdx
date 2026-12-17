@@ -1,0 +1,120 @@
+Analisa [strings de mensagens ICU](https://unicode-org.github.io/icu/userguide/format_parse/messages) e gera uma AST em JavaScript.
+
+[![Versão no npm](https://badgen.net/npm/v/@formatjs/icu-messageformat-parser)](https://www.npmjs.com/package/@formatjs/icu-messageformat-parser)
+[![tamanho](https://badgen.net/bundlephobia/minzip/@formatjs/icu-messageformat-parser)](https://bundlephobia.com/result?p=@formatjs/icu-messageformat-parser)
+
+## Visão geral
+
+Este pacote implementa um parser em JavaScript que analisa [strings de mensagens ICU](https://unicode-org.github.io/icu/userguide/format_parse/messages), um padrão do setor usado na internacionalização, e gera uma AST. Um compilador como [`intl-messageformat`](/docs/intl-messageformat) pode então usar essa AST para produzir strings localizadas e formatadas para exibição aos usuários.
+
+Na inicialização, o parser detecta o suporte a escapes de propriedades Unicode e, se ele
+não estiver disponível, usa intervalos de caracteres gerados. Não é preciso usar
+polyfills de expressões regulares para analisar identificadores.
+
+As tags de texto rico e os argumentos ICU funcionam em páginas do ASP.NET ScriptManager
+em que o MicrosoftAjax sobrescreve `String.prototype.startsWith`.
+
+## Uso
+
+```ts
+const ast = parse(`this is {count, plural,
+  one{# dog}
+  other{# dogs}
+}`)
+```
+
+### Preservação de escapes
+
+Use `captureEscapes: true` ao analisar mensagens que serão impressas ou transformadas.
+Os nós literais mantêm o `value` decodificado e recebem uma string `rawValue` com a
+grafia original em ICU:
+
+```ts
+import {parse} from '@formatjs/icu-messageformat-parser'
+import {printAST} from '@formatjs/icu-messageformat-parser/printer.js'
+
+const message = "a''''{name}"
+const ast = parse(message, {captureEscapes: true})
+printAST(ast) // "a''''{name}"
+```
+
+A serialização em JSON preserva `rawValue`. A formatação continua usando o valor
+decodificado. Antes de reutilizar `rawValue`, o gerador de texto o valida em relação ao
+valor e ao contexto atuais. Se a grafia estiver desatualizada ou inadequada, o gerador
+aplica o escape novamente. Mover literais para outro contexto pode exigir outra forma de
+usar aspas. A ordem dos seletores e a formatação dos argumentos continuam normalizadas.
+Sem `rawValue`, o gerador emite escapes canônicos equivalentes em vez de preservar a
+grafia original.
+
+Por padrão, a captura fica desativada para manter compactas as ASTs usadas em tempo de
+execução. O plugin Babel, o transformador de TypeScript, o unplugin e a CLI em Rust
+ativam a captura ao remover o aninhamento de mensagens. Em Rust, use
+`ParserOptions { capture_escapes: true, ..Default::default() }`.
+
+A elevação de seletores preserva o escopo de `#` no plural e os deslocamentos. Quando
+mover um `#` ajustado por um deslocamento mudaria seu significado, a remoção do
+aninhamento mantém esse trecho da mensagem no escopo de plural original.
+
+### Exemplo
+
+```tsx live
+<pre>
+  {JSON.stringify(
+    IcuMessageFormatParser.parse(
+      `On {takenDate, date, short} <bold>{name}</bold> took {numPhotos, plural,
+          =0 {no photos.}
+          =1 {one photo.}
+          other {# photos.}
+        }`
+    ),
+    undefined,
+    2
+  )}
+</pre>
+```
+
+## Esqueleto de data e hora compatível
+
+O ICU oferece uma [grande variedade de padrões](https://www.unicode.org/reports/tr35/tr35-dates.html#Date_Field_Symbol_Table) para personalizar o formato de data e hora. No entanto, nem todos estão disponíveis pela API Intl do ECMA402. Por isso, nosso parser aceita apenas os seguintes padrões:
+
+| Símbolo | Significado                 | Observações            |
+| ------- | --------------------------- | ---------------------- |
+| G       | Indicador de era            |
+| y       | Ano                         |
+| M       | Mês do ano                  |
+| L       | Mês do ano isolado          |
+| d       | Dia do mês                  |
+| E       | Dia da semana               |
+| e       | Dia da semana local         | Sem suporte a `e..eee` |
+| c       | Dia da semana local isolado | Sem suporte a `c..ccc` |
+| a       | Marcador de AM/PM           |
+| h       | Hora [1-12]                 |
+| H       | Hora [0-23]                 |
+| K       | Hora [0-11]                 |
+| k       | Hora [1-24]                 |
+| m       | Minuto                      |
+| s       | Segundo                     |
+| z       | Fuso horário                |
+
+Com a opção de análise `locale`, `j` usa o ciclo horário preferencial da localidade. As opções explícitas de `hourCycle` e as extensões `u-hc` têm prioridade. O parser aceita tanto `Intl.Locale.getHourCycles()` quanto a propriedade legada `hourCycles`.
+
+## Comparação estrutural
+
+A função `isStructurallySame` de `@formatjs/icu-messageformat-parser/manipulator.js`
+aceita argumentos compartilhados de data e hora, como
+`Resets {resetDate, date, ::EEE} at {resetDate, time, short}.` As traduções podem mudar
+a ordem desses formatos, mas precisam preservar as duas funções.
+
+## Benchmarks
+
+```
+complex_msg AST length 10861
+normal_msg AST length 1665
+simple_msg AST length 364
+string_msg AST length 131
+
+complex_msg x 29,940 ops/sec ±1.23% (89 runs sampled)
+normal_msg x 253,612 ops/sec ±1.01% (92 runs sampled)
+simple_msg x 1,805,642 ops/sec ±0.70% (94 runs sampled)
+string_msg x 2,694,133 ops/sec ±1.05% (95 runs sampled)
+```

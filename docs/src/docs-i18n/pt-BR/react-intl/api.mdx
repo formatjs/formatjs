@@ -1,0 +1,772 @@
+Existem algumas camadas de API que o React Intl fornece e sobre as quais é construído. Ao usar o React Intl, você interagirá com sua API (documentada aqui) e com seus [componentes](/docs/react-intl/components) React.
+
+## Por que uma API imperativa?
+
+Embora nossos [componentes](/docs/react-intl/components) ofereçam uma integração transparente com o React, a API imperativa é recomendada (e às vezes obrigatória) em vários casos de uso:
+
+- Definir atributos de texto como `title`, `aria-label` e semelhantes, onde um componente React não pode ser usado (por exemplo, `<img title/>`)
+- Formatar texto/data e hora... em ambientes sem React, como Node, API de servidor, store Redux, testes...
+- Cenários de alto desempenho em que o número de componentes React renderizados se torna o gargalo (por exemplo, renderização de carteira de ações financeiras, tabelas virtuais com muitas células...)
+
+## O objeto `intl`
+
+O núcleo do `react-intl` é o objeto `intl` (do tipo [`IntlShape`](#intlshape)), que é a instância responsável por armazenar um cache de todas as APIs `Intl.*`, configurações, mensagens compiladas e afins. O ciclo de vida do objeto `intl` normalmente está vinculado ao `locale` e à lista de `messages` que ele contém, o que significa que, quando você troca `locale`, esse objeto deve ser recriado.
+
+<Admonition type="tip">
+  O objeto `intl` deve ser reutilizado ao máximo para melhor desempenho.
+</Admonition>
+
+Há algumas maneiras de acessar o objeto `intl`:
+
+- Hook `useIntl`: depois de declarar seu `IntlProvider`, você pode acessar o objeto `intl` chamando esse hook no seu componente React funcional.
+- `createIntl`: em um ambiente sem React (Node, Vue, Angular, testes... qualquer um), você pode criar diretamente um objeto `intl` chamando essa função com a mesma configuração do `IntlProvider`.
+
+## Hook useIntl
+
+O hook `useIntl` pode ser útil em componentes funcionais. Esse hook `useIntl` não espera nenhuma opção como argumento ao ser chamado. Normalmente, é assim que você o usará:
+
+```tsx
+const FunctionComponent: React.FC<{date: number | Date}> = ({date}) => {
+  const intl = useIntl()
+  return (
+    <span title={intl.formatDate(date)}>
+      <FormattedDate value={date} />
+    </span>
+  )
+}
+
+export default FunctionComponent
+```
+
+Para manter a superfície da API limpa e simples, fornecemos apenas o hook `useIntl` no pacote. Se preferir, o usuário pode envolver esse hook integrado para criar facilmente um hook personalizado como `useFormatMessage`. Visite o site oficial do React para uma [introdução mais geral sobre hooks do React](https://reactjs.org/docs/hooks-intro.html).
+
+## createIntl
+
+Isso permite criar um objeto `IntlShape` sem usar `Provider`. Assim, você pode formatar valores fora do ciclo de vida do React enquanto reutiliza o mesmo objeto `intl`. Por exemplo:
+
+```tsx
+
+// This is optional but highly recommended
+// since it prevents memory leak
+const cache = createIntlCache()
+
+const intl = createIntl({
+  locale: 'fr-FR',
+  messages: {}
+}, cache)
+
+// Call imperatively
+intl.formatNumber(20)
+
+// Pass it to IntlProvider
+<RawIntlProvider value={intl}>{foo}</RawIntlProvider>
+```
+
+## createIntlCache
+
+Cria uma instância de cache para ser usada globalmente entre localidades. Ela memoiza construtores `Intl.*` criados anteriormente para melhor desempenho e é apenas um cache em memória.
+
+## IntlShape
+
+```ts
+interface IntlConfig {
+  locale: string
+  timeZone?: string
+  formats: CustomFormats
+  textComponent?: React.ComponentType | keyof React.JSX.IntrinsicElements
+  messages: Record<string, string> | Record<string, MessageFormatElement[]>
+  defaultLocale: string
+  defaultFormats: CustomFormats
+  onError(err: string): void
+  onWarn(warning: string): void
+}
+
+interface IntlFormatters {
+  formatDuration(
+    value: Parameters<Intl.DurationFormat['format']>[0],
+    opts?: FormatDurationOptions
+  ): string
+  formatDurationToParts(
+    value: Parameters<Intl.DurationFormat['format']>[0],
+    opts?: FormatDurationOptions
+  ): ReturnType<Intl.DurationFormat['formatToParts']>
+  formatDate(
+    value: Parameters<Intl.DateTimeFormat['format']>[0] | string,
+    opts?: FormatDateOptions
+  ): string
+  formatTime(
+    value: Parameters<Intl.DateTimeFormat['format']>[0] | string,
+    opts?: FormatDateOptions
+  ): string
+  formatDateToParts(
+    value: Parameters<Intl.DateTimeFormat['formatToParts']>[0] | string,
+    opts?: FormatDateOptions
+  ): Intl.DateTimeFormatPart[]
+  formatTimeToParts(
+    value: Parameters<Intl.DateTimeFormat['formatToParts']>[0] | string,
+    opts?: FormatDateOptions
+  ): Intl.DateTimeFormatPart[]
+  formatRelativeTime(
+    value: number,
+    unit?: FormattableUnit,
+    opts?: FormatRelativeTimeOptions
+  ): string
+  formatNumber(value: number, opts?: FormatNumberOptions): string
+  formatNumberToParts(
+    value: number,
+    opts?: FormatNumberOptions
+  ): Intl.NumberFormatPart[]
+  formatPlural(
+    value: number | string,
+    opts?: FormatPluralOptions
+  ): ReturnType<Intl.PluralRules['select']>
+  formatMessage(
+    descriptor: MessageDescriptor,
+    values?: Record<string, PrimitiveType | FormatXMLElementFn<string, string>>
+  ): string
+  formatMessage(
+    descriptor: MessageDescriptor,
+    values?: Record<string, PrimitiveType | T | FormatXMLElementFn<T, R>>
+  ): R
+  formatList(values: Iterable<string>, opts?: FormatListOptions): string
+  formatList(
+    values: Iterable<string | T>,
+    opts?: FormatListOptions
+  ): T | string | Array<string | T>
+  formatListToParts(
+    values: Iterable<string | T>,
+    opts?: FormatListOptions
+  ): Part[]
+  formatDisplayName(
+    value: string,
+    opts?: FormatDisplayNameOptions
+  ): string | undefined
+}
+
+type IntlShape = IntlConfig & IntlFormatters
+```
+
+Esta interface é exportada pelo pacote `react-intl` e representa o objeto `intl` retornado pelo hook [`useIntl`](#hook-useintl) ou por [`createIntl`](#createintl).
+
+Ela é composta por duas partes:
+
+- **`IntlConfig`:** Os metadados de internacionalização passados como props para o `<IntlProvider>` pai.
+- **`IntlFormatters`:** A API imperativa de formatação descrita abaixo.
+
+### locale, formats e messages
+
+Essas propriedades definem a localidade atual do usuário, os formatos e as mensagens usados para renderizar a aplicação. Já `defaultLocale` e `defaultFormats` servem como alternativa ou durante o desenvolvimento e representam o padrão da aplicação. Note que não existe `defaultMessages`, pois cada [Descritor de mensagem](#descritor-de-mensagem) fornece uma `defaultMessage`.
+
+### defaultLocale e defaultFormats
+
+Localidade e formatos padrão para quando uma mensagem não está traduzida (ausente em `messages`). `defaultLocale` deve ser a localidade em que as mensagens padrão são declaradas no campo `defaultMessage`, de modo que uma frase seja coerente em uma única localidade. Sem `defaultLocale` e/ou se ela estiver configurada incorretamente, você pode enfrentar cenários em que uma frase está em inglês, mas a data/hora incorporada está em espanhol.
+
+### textComponent
+
+Fornece uma maneira de configurar o wrapper padrão dos componentes `<Formatted*>` do React Intl. Se não for especificado, [`<React.Fragment>`](https://reactjs.org/docs/fragments.html) é usado. Antes da V3, `span` era usado; consulte o [guia de migração](upgrade-guide-3.x) para mais informações.
+
+### onError
+
+Permite que o usuário forneça um manipulador de erros personalizado. Por padrão, as mensagens de erro são registradas usando `console.error` se `NODE_ENV` não estiver definido como `production`.
+
+### wrapRichTextChunksInFragment
+
+Ao formatar uma mensagem de texto rico, a saída produzida é do tipo `Array<string | React.ReactElement>`, o que dispara um erro de chave. Essa opção envolve a saída em um único `React.Fragment` para suprimir esse erro.
+
+### defaultRichTextElements
+
+Um mapa de tags para funções de formatação de texto rico. O objetivo é fornecer uma maneira centralizada de formatar tags comuns como `<b>`, `<p>`... ou impor um determinado Design System na base de código (por exemplo, `<a>` ou `<button>` padronizados...). Veja https://github.com/formatjs/formatjs/issues/1752 para mais contexto.
+
+### Entradas Temporal
+
+O TypeScript 6.0+ inclui declarações nativas de Temporal. Habilite `esnext.temporal`
+na lista `lib` do seu `tsconfig.json` (ou use `esnext`) para incluí-las nos tipos de
+entrada da API e dos componentes de data/hora.
+
+As APIs de data/hora, incluindo partes e intervalos, aceitam `Temporal.PlainDate`,
+`PlainDateTime`, `PlainTime`, `PlainYearMonth`, `PlainMonthDay` e `Instant`.
+Isso inclui `useIntl()`, `createIntl()` no cliente/servidor e os componentes
+correspondentes `FormattedDate`, `FormattedTime`, de partes e de intervalos.
+
+O `Intl.DateTimeFormat` do runtime precisa oferecer suporte a Temporal, ou você deve usar o
+[polyfill de DateTimeFormat](/docs/polyfills/intl-datetimeformat#entradas-temporal).
+O React Intl repassa objetos Temporal diretamente sem convertê-los em `Date`.
+Valores dos tipos Plain preservam os campos de data e hora locais; instantes usam o fuso horário do formatador.
+
+As opções precisam incluir pelo menos um campo presente no tipo Temporal. `formatTime` usa hora e minuto por padrão,
+então use `PlainTime`, `PlainDateTime` ou `Instant` com esses padrões.
+`PlainYearMonth` e `PlainMonthDay` exigem uma opção `calendar` exatamente correspondente,
+incluindo `iso8601`. As extremidades de um intervalo devem ter o mesmo tipo Temporal.
+`ZonedDateTime` não é suportado; converta-o primeiro para `Instant` ou para um tipo simples.
+
+```tsx
+<FormattedDate value={Temporal.PlainDate.from('2026-11-17')} />
+<FormattedTime value={Temporal.PlainTime.from('12:30')} />
+```
+
+As APIs e componentes de duração aceitam `Temporal.Duration` e strings de duração ISO
+quando o `Intl.DurationFormat` do runtime oferece suporte à integração com Temporal.
+
+## formatDate
+
+```tsx
+function formatDate(
+  value: Parameters<Intl.DateTimeFormat['format']>[0] | string,
+  options?: Intl.DateTimeFormatOptions & {format?: string}
+): string
+```
+
+Esta função retorna uma string de data formatada. Ela aceita um timestamp, `Date`, string de data ou um [objeto Temporal suportado](#entradas-temporal), além de `options` em conformidade com `DateTimeFormatOptions`.
+
+```tsx live
+intl.formatDate(Date.now(), {
+  year: 'numeric',
+  month: 'numeric',
+  day: 'numeric',
+})
+```
+
+## formatTime
+
+```tsx
+function formatTime(
+  value: Parameters<Intl.DateTimeFormat['format']>[0] | string,
+  options?: Intl.DateTimeFormatOptions & {format?: string}
+): string
+```
+
+Esta função retorna uma string de data formatada, mas difere de [`formatDate`](#formatdate) por ter as seguintes opções padrão:
+
+```tsx
+{
+    hour: 'numeric',
+    minute: 'numeric',
+}
+```
+
+Ela aceita um timestamp, `Date`, string de data ou um [objeto Temporal suportado](#entradas-temporal), além de `options` em conformidade com `DateTimeFormatOptions`.
+
+```tsx live
+intl.formatTime(Date.now())
+```
+
+## formatDateTimeRange
+
+<Admonition type="caution" title="suporte em navegadores">
+  Isso requer
+  [Intl.DateTimeFormat.prototype.formatRange](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Intl/DateTimeFormat/formatRange),
+  que tem suporte limitado em navegadores. Use nosso
+  [polyfill](/docs/polyfills/intl-datetimeformat) se planeja oferecer suporte a
+  eles.
+</Admonition>
+
+```tsx
+function formatDateTimeRange(
+  from: Parameters<Intl.DateTimeFormat['formatRange']>[0] | string,
+  to: Parameters<Intl.DateTimeFormat['formatRange']>[1] | string,
+  options?: Intl.DateTimeFormatOptions & {format?: string}
+): string
+```
+
+Esta função retorna uma string de intervalo de data/hora formatada. Tanto `from` quanto `to` aceitam timestamps, valores `Date`, strings de data ou [objetos Temporal suportados](#entradas-temporal).
+
+Ela espera 2 valores (uma data `from` e uma data `to`) e aceita `options` em conformidade com `DateTimeFormatOptions`.
+
+```tsx live
+intl.formatDateTimeRange(new Date('2020-1-1'), new Date('2020-1-15'))
+```
+
+## formatRelativeTime
+
+<Admonition type="caution" title="suporte em navegadores">
+  Isso requer
+  [Intl.RelativeTimeFormat](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Intl/RelativeTimeFormat),
+  que tem suporte limitado em navegadores. Use nosso
+  [polyfill](/docs/polyfills/intl-relativetimeformat) se planeja oferecer
+  suporte a eles.
+</Admonition>
+
+```tsx
+type Unit =
+  'second' | 'minute' | 'hour' | 'day' | 'week' | 'month' | 'quarter' | 'year'
+
+type RelativeTimeFormatOptions = {
+  numeric?: 'always' | 'auto'
+  style?: 'long' | 'short' | 'narrow'
+}
+
+function formatRelativeTime(
+  value: number,
+  unit: Unit,
+  options?: Intl.RelativeTimeFormatOptions & {
+    format?: string
+  }
+): string
+```
+
+Esta função retorna uma string de tempo relativo formatada (por exemplo, "1 hour ago"). Ela espera um `value` numérico, uma `unit` e `options` em conformidade com `Intl.RelativeTimeFormatOptions`.
+
+```tsx live
+intl.formatRelativeTime(0)
+```
+
+```tsx live
+intl.formatRelativeTime(-24, 'hour', {style: 'narrow'})
+```
+
+## formatNumber
+
+Esta função usa as opções de [`Intl.NumberFormat`](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/NumberFormat).
+
+```ts
+function formatNumber(
+  value: number,
+  options?: Intl.NumberFormatOptions & {format?: string}
+): string
+```
+
+Esta função retorna uma string de número formatada. Ela espera um `value` que possa ser analisado como número e aceita `options` em conformidade com `NumberFormatOptions`.
+
+```tsx live
+intl.formatNumber(1000, {style: 'currency', currency: 'USD'})
+```
+
+**Formatando número usando `unit`**
+
+Atualmente isso faz parte do ES2020 [NumberFormat](https://tc39.es/ecma402/#numberformat-objects).
+Fornecemos um polyfill [aqui](/docs/polyfills/intl-numberformat) e os tipos de `react-intl` permitem que os usuários passem
+uma [unidade homologada](/docs/polyfills/intl-numberformat#unidades-aceitas):
+
+```tsx live
+intl.formatNumber(1000, {
+  style: 'unit',
+  unit: 'kilobyte',
+  unitDisplay: 'narrow',
+})
+```
+
+```tsx live
+intl.formatNumber(1000, {
+  unit: 'fahrenheit',
+  unitDisplay: 'long',
+  style: 'unit',
+})
+```
+
+## formatPlural
+
+```ts
+type PluralFormatOptions = {
+  type?: 'cardinal' | 'ordinal' = 'cardinal'
+}
+
+function formatPlural(
+  value: number,
+  options?: Intl.PluralFormatOptions
+): 'zero' | 'one' | 'two' | 'few' | 'many' | 'other'
+```
+
+Esta função retorna uma string de categoria de plural: `"zero"`, `"one"`, `"two"`, `"few"`, `"many"` ou `"other"`. Ela espera um `value` que possa ser analisado como número e aceita `options` em conformidade com `PluralFormatOptions`.
+
+Trata-se de um utilitário de baixo nível cuja saída pode ser usada em uma instrução `switch` para selecionar uma string específica a ser exibida.
+
+```tsx live
+intl.formatPlural(1)
+```
+
+```tsx live
+intl.formatPlural(3, {type: 'ordinal'})
+```
+
+```tsx live
+intl.formatPlural(4, {type: 'ordinal'})
+```
+
+<Admonition type="danger" title="suporte a múltiplos idiomas">
+  Esta função deve ser usada apenas em aplicações que precisam oferecer suporte
+  a apenas um idioma. Se sua aplicação oferece suporte a vários idiomas, use
+  [`formatMessage`](#formatmessage) em vez disso.
+</Admonition>
+
+## formatList
+
+<Admonition type="caution" title="suporte em navegadores">
+  Isso requer
+  [Intl.ListFormat](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Intl/ListFormat),
+  que tem suporte limitado em navegadores. Use nosso
+  [polyfill](/docs/polyfills/intl-listformat) se planeja oferecer suporte a
+  eles.
+</Admonition>
+
+```ts
+type ListFormatOptions = {
+  type?: 'disjunction' | 'conjunction' | 'unit'
+  style?: 'long' | 'short' | 'narrow'
+}
+
+function formatList(
+  elements: (string | React.ReactNode)[],
+  options?: Intl.ListFormatOptions
+): string | React.ReactNode[]
+```
+
+Esta função permite unir os itens de uma lista de acordo com a localidade. Por exemplo, quando a localidade é `en`:
+
+```tsx live
+intl.formatList(['Me', 'myself', 'I'], {type: 'conjunction'})
+```
+
+```tsx live
+intl.formatList(['5 hours', '3 minutes'], {type: 'unit'})
+```
+
+## formatDisplayName
+
+<Admonition type="caution" title="suporte em navegadores">
+  Isso requer
+  [Intl.DisplayNames](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Intl/DisplayNames),
+  que tem suporte limitado em navegadores. Use nosso
+  [polyfill](/docs/polyfills/intl-displaynames) se planeja oferecer suporte a
+  eles.
+</Admonition>
+
+```ts
+type FormatDisplayNameOptions = {
+  style?: 'narrow' | 'short' | 'long'
+  type?: 'language' | 'region' | 'script' | 'currency'
+  fallback?: 'code' | 'none'
+}
+
+function formatDisplayName(
+  value: string | number | Record<string, unknown>,
+  options?: FormatDisplayNameOptions
+): string | undefined
+```
+
+Exemplos de uso:
+
+```tsx live
+intl.formatDisplayName('zh-Hans-SG', {type: 'language'})
+```
+
+```tsx live
+intl.formatDisplayName('Deva', {type: 'script'})
+```
+
+```tsx live
+intl.formatDisplayName('CNY', {type: 'currency'})
+```
+
+```tsx live
+intl.formatDisplayName('UN', {type: 'region'})
+```
+
+## formatMessage
+
+### Sintaxe de mensagens
+
+A formatação de strings/mensagens é um recurso primordial do React Intl e se baseia na [formatação de mensagens ICU](https://unicode-org.github.io/icu/userguide/format_parse/messages) usando a [sintaxe de mensagens ICU](/docs/core-concepts/icu-syntax). Essa sintaxe permite que mensagens simples ou complexas sejam definidas, traduzidas e depois formatadas em runtime.
+
+**Mensagem simples:**
+
+```
+Hello, {name}
+```
+
+**Mensagem complexa:**
+
+```
+Hello, {name}, you have {itemCount, plural,
+    =0 {no items}
+    one {# item}
+    other {# items}
+}.
+```
+
+**Veja:** o [Guia de sintaxe de mensagens](/docs/core-concepts/icu-syntax).
+
+### Descritor de mensagem
+
+O React Intl possui o conceito de descritor de mensagem, usado para definir as mensagens/strings padrão da sua aplicação e passado para `formatMessage`. Os descritores de mensagem funcionam muito bem para fornecer os dados necessários à tradução de strings/mensagens e contêm as seguintes propriedades:
+
+- **`id`:** Um identificador único e estável para a mensagem
+- **`description`:** Contexto para o tradutor sobre como ela é usada na interface
+- **`defaultMessage`:** A mensagem padrão (provavelmente em inglês)
+
+```tsx
+type MessageDescriptor = {
+  id: string
+  defaultMessage?: string
+  description?: string | object
+}
+```
+
+<Admonition type="info" title="Extraindo o descritor de mensagem">
+  Você pode extrair mensagens declaradas inline dos arquivos-fonte usando [nossa
+  CLI](/docs/getting-started/message-extraction).
+</Admonition>
+
+### Alternativas na formatação de mensagens
+
+As APIs de formatação de mensagens oferecem alternativas para os casos mais comuns de falha e devem sempre retornar pelo menos uma string não vazia. As tentativas seguem esta ordem:
+
+1. Buscar e formatar a mensagem traduzida em `id`, passada para `<IntlProvider>`.
+2. Alternativa: formatar a `defaultMessage`.
+3. Alternativa: usar o texto original da mensagem traduzida em `id`.
+4. Alternativa: usar o texto original de `defaultMessage`.
+5. Alternativa: usar o `id` literal da mensagem.
+
+Acima, "texto original" refere-se a usar o modelo exatamente como está, sem nenhuma substituição.
+
+### Argumentos de mensagem tipados
+
+`formatMessage<Values, RichOutput>` e seu alias `$t<Values, RichOutput>`
+recebem primeiro os tipos de argumentos ICU. O segundo genérico opcional tem como padrão
+`React.ReactNode`; omita-o para saída normal de texto rico em React.
+
+`$t` compartilha todas as sobrecargas de `formatMessage`, incluindo tipagem contextual para
+callbacks de texto rico em chamadas sem genéricos.
+
+```tsx
+import {type MessageTag, type MessageValue} from 'react-intl'
+
+intl.$t<{name: MessageValue; b: MessageTag}, React.ReactNode>(
+  {defaultMessage: '<b>{name}</b>'},
+  {name: 'Ada', b: chunks => <b>{chunks}</b>}
+)
+```
+
+`MessageValue` representa um marcador não formatado; `MessageTag` representa um
+callback de tag. Use tipos específicos como `number | bigint` para argumentos numéricos.
+
+Sem genéricos, um descritor simples continua permissivo: o TypeScript não analisa
+a string ICU para exigir argumentos nem verifica o tipo de cada marcador.
+Por exemplo, `intl.$t({defaultMessage: '{count, number}'})` ainda compila,
+embora valores ausentes possam causar um erro de formatação em runtime.
+
+Um descritor criado por `defineMessage<Values>(descriptor)` ou
+`defineMessages<Contracts>(messages)` carrega seu contrato para
+chamadas sem genéricos. Auxiliares sem genéricos carregam um contrato vazio; chamadas
+posteriores de formatação rejeitam valores extras. `TypedMessageDescriptor` usa por padrão esse
+mesmo contrato vazio. Para mensagens com argumentos, forneça o contrato ou habilite
+`formatjs/enforce-message-types` com `generateTypes: true`.
+Contratos escritos manualmente devem corresponder à mensagem; o TypeScript não verifica essa
+correspondência. A formatação em runtime não muda. As mesmas regras aplicam-se a formatadores e
+auxiliares tipados de `react-intl/server`.
+
+Consulte o [Guia de atualização 12.x](/docs/react-intl/upgrade-guide-12.x) para migrar
+das posições anteriores dos genéricos.
+
+### Uso
+
+```ts
+type MessageFormatPrimitiveValue = string | number | boolean | null | undefined
+function formatMessage(
+  descriptor: MessageDescriptor,
+  values?: Record<string, MessageFormatPrimitiveValue>
+): string
+function formatMessage(
+  descriptor: MessageDescriptor,
+  values?: Record<
+    string,
+    MessageFormatPrimitiveValue | React.ReactElement | FormatXMLElementFn
+  >
+): string | React.ReactNode[]
+```
+
+Esta função retorna uma string de mensagem formatada. Ela espera um `MessageDescriptor` com pelo menos uma propriedade `id` e aceita um objeto `values` raso usado para preencher os marcadores na mensagem.
+
+Se uma mensagem traduzida com o `id` tiver sido passada para o `<IntlProvider>` por meio de sua prop `messages`, ela será formatada; caso contrário, a função formatará `defaultMessage` como alternativa. Consulte [Alternativas na formatação de mensagens](#alternativas-na-formatação-de-mensagens) para mais detalhes.
+
+```tsx live
+const messages = defineMessages({
+  greeting: {
+    id: 'app.greeting',
+    defaultMessage: 'Hello, {name}!',
+    description: 'Greeting to welcome the user to the app',
+  },
+})
+
+intl.formatMessage(messages.greeting, {name: 'Eric'})
+```
+
+com `ReactElement`
+
+```tsx live
+const messages = defineMessages({
+  greeting: {
+    id: 'app.greeting',
+    defaultMessage: 'Hello, {name}!',
+    description: 'Greeting to welcome the user to the app',
+  },
+})
+
+intl.formatMessage(messages.greeting, {name: <b>Eric</b>})
+```
+
+com formatação de texto rico
+
+```tsx live
+const messages = defineMessages({
+  greeting: {
+    id: 'app.greeting',
+    defaultMessage: 'Hello, <bold>{name}</bold>!',
+    description: 'Greeting to welcome the user to the app',
+  },
+})
+
+intl.formatMessage(messages.greeting, {name: 'Eric', bold: str => <b>{str}</b>})
+```
+
+A mensagem foi definida usando [`defineMessages`](#definemessagesdefinemessage) para dar suporte à extração via `babel-plugin-formatjs`, mas isso não é obrigatório se você não estiver usando o plugin Babel.
+
+<Admonition type="info" title="mensagem simples">
+  As mensagens podem ser strings simples _sem_ marcadores, e esse é o tipo mais
+  comum de mensagem.
+</Admonition>
+
+## defineMessages/defineMessage
+
+```ts
+interface MessageDescriptor {
+  id?: string
+  description?: string | object
+  defaultMessage?: string
+}
+
+function defineMessages(
+  messageDescriptors: Record<string, MessageDescriptor>
+): Record<string, MessageDescriptor>
+
+function defineMessage(messageDescriptor: MessageDescriptor): MessageDescriptor
+```
+
+Essas funções são exportadas pelo pacote `react-intl` e são simplesmente um _gancho_ para nossa CLI e plugin Babel/TS usarem ao compilar mensagens padrão definidas em arquivos-fonte JavaScript. Essa função simplesmente retorna o objeto de mapa de descritores de mensagem passado como entrada.
+
+```ts
+const messages = defineMessages({
+  greeting: {
+    id: 'app.home.greeting',
+    description: 'Message to greet the user.',
+    defaultMessage: 'Hello, {name}!',
+  },
+})
+
+const msg = defineMessage({
+  id: 'single',
+  defaultMessage: 'single message',
+  description: 'header',
+})
+```
+
+## formatDuration
+
+Formata um objeto de duração na localidade do provedor. Aceita
+`Intl.DurationFormatOptions` exceto `localeMatcher`, além de um nome `format` vindo de
+`formats.duration`. Opções explícitas sobrescrevem o formato nomeado.
+
+```tsx
+const intl = useIntl()
+intl.formatDuration({minutes: 3, seconds: 42}, {style: 'long'})
+// English: "3 minutes, 42 seconds"
+```
+
+Passe um objeto contendo unidades de duração, em vez de um timestamp ou total em
+milissegundos. Esta API requer suporte nativo a `Intl.DurationFormat` ou o
+[polyfill `@formatjs/intl-durationformat`](/docs/polyfills/intl-durationformat).
+Ela também está disponível por meio de `createIntl`, inclusive a partir de `react-intl/server`.
+Se a formatação falhar, `onError` recebe o erro e o resultado é uma string vazia.
+
+## formatDurationToParts
+
+Aceita os mesmos argumentos que `formatDuration` e retorna a saída de
+`Intl.DurationFormat.prototype.formatToParts()`, incluindo metadados de unidade
+para partes numéricas. Use-a para personalizar partes individuais do resultado
+formatado. Se a formatação falhar, `onError` recebe o erro e o resultado é um
+array vazio.
+
+```tsx
+intl.formatDurationToParts({minutes: 3, seconds: 42}, {style: 'long'})
+```
+
+## Argumentos de mensagem registrados
+
+As aplicações podem optar por verificações somente por ID estendendo
+`FormatjsIntl.MessageArguments`. Tanto `formatMessage` quanto `$t` usam o mapa
+em `@formatjs/intl` e no React Intl:
+
+```tsx
+declare global {
+  namespace FormatjsIntl {
+    interface MessageArguments {
+      'cart.total': {readonly count: number | bigint}
+      'cart.empty': {}
+    }
+  }
+}
+
+intl.$t({id: 'cart.total'}, {count: 2})
+intl.$t({id: 'cart.empty'})
+// Type error: count is required.
+intl.$t({id: 'cart.total'})
+```
+
+IDs literais conhecidos verificam argumentos obrigatórios, contratos vazios e callbacks de texto rico.
+IDs com tipos de união exigem valores válidos para todas as mensagens registradas possíveis.
+Strings dinâmicas e IDs não registrados mantêm o comportamento legado; esse mapa não
+substitui a restrição separada `FormatjsIntl.Message.ids`.
+Genéricos de argumento explícitos e descritores tipados mantêm seus próprios contratos.
+Nenhuma análise de ICU, registro ou congelamento acontece em runtime.
+
+Para catálogos que já carregam contratos gerados, use
+`MessageArgumentsFromCatalog<typeof messages>` de qualquer um dos pacotes:
+
+```ts
+import type {MessageArgumentsFromCatalog} from 'react-intl'
+import type {messages} from './messages'
+
+type AppMessageArguments = MessageArgumentsFromCatalog<typeof messages>
+
+declare global {
+  namespace FormatjsIntl {
+    interface MessageArguments extends AppMessageArguments {}
+  }
+}
+```
+
+As entradas do catálogo devem manter IDs literais. Use o genérico explícito de metadados
+do descritor dos auxiliares quando necessário; IDs ampliados para `string` são omitidos. Mantenha os IDs únicos:
+IDs duplicados no catálogo combinam seus contratos. Esta API consome catálogos tipados
+existentes ou declarações da aplicação; ela não adiciona um gerador de declarações na CLI.
+
+### Compartilhando formatadores somente texto
+
+Use `TextMessageFormatter` para auxiliares que aceitam um formatador do núcleo ou do React
+e produzem texto, como títulos de página e metadados. Ele é exportado
+de `@formatjs/intl`, `react-intl` e `react-intl/server`.
+
+```ts
+import type {TextMessageFormatter} from '@formatjs/intl'
+
+function pageTitle(format: TextMessageFormatter, count: number): string {
+  return format<{count: number}>(
+    {id: 'page.items', defaultMessage: '{count, number} items'},
+    {count}
+  )
+}
+
+pageTitle(coreIntl.formatMessage, 2)
+pageTitle(reactIntl.$t, 2)
+```
+
+Esse tipo preserva contratos explícitos de argumentos, descritores tipados e IDs de mensagem
+registrados. Callbacks de texto rico recebem `string[]` e devem retornar strings;
+elementos React não são aceitos. Ele não adiciona nenhum wrapper em runtime e não altera
+os tipos completos de formatador usados para renderizar conteúdo rico.
+
+### Texto de mensagem com marca de tipo
+
+Ative o [texto de mensagem com marca de tipo](/docs/intl#texto-de-mensagem-com-marca-de-tipo) para obter
+`FormattedText` a partir de chamadas somente texto de `formatMessage`, `$t` e `TextMessageFormatter`.
+Ambos os pontos de entrada do React exportam esse tipo e `MessageTextOutput`.
+Texto rico e `<FormattedMessage>` permanecem inalterados.

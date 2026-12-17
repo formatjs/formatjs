@@ -1,0 +1,184 @@
+Esta biblioteca contém nosso plugin para Vue.
+
+## Instalação
+
+<Tabs
+groupId="npm"
+defaultValue="npm"
+values={[
+{label: 'npm', value: 'npm'},
+{label: 'yarn', value: 'yarn'},
+{label: 'pnpm', value: 'pnpm'},
+]}>
+<TabItem value="npm">
+
+```sh
+npm i -S vue-intl
+```
+
+</TabItem>
+<TabItem value="yarn">
+
+```sh
+yarn add vue-intl
+```
+
+</TabItem>
+<TabItem value="pnpm">
+
+```sh
+pnpm add vue-intl
+```
+
+</TabItem>
+</Tabs>
+
+## Uso
+
+Inicialize o plugin `VueIntl` com a mesma configuração `IntlConfig` documentada em [@formatjs/intl](/docs/intl#intlshape).
+
+```tsx
+const app = createApp(App)
+app.use(
+  createIntl({
+    locale: 'en',
+    defaultLocale: 'en',
+    messages: {
+      foo: 'bar',
+    },
+  })
+)
+```
+
+A partir daí, você pode usar nossas APIs de 2 formas:
+
+### inject
+
+Ao especificar `inject: {intl: intlKey}`, você pode usar toda a API `IntlFormatters` documentada em [@formatjs/intl](/docs/intl#intlshape).
+
+Observação: é preciso importar `intlKey` de `vue-intl`.
+
+### Composition API
+
+Também oferecemos suporte à [Composition API](https://composition-api.vuejs.org/) do Vue com `provideIntl` e `useIntl`.
+
+```ts
+const Ancestor = {
+  setup() {
+    provideIntl(
+      createIntl({
+        locale: 'en',
+        defaultLocale: 'en',
+        messages: {
+          foo: 'Composed',
+        },
+      })
+    )
+  },
+  render() {
+    return h(Descendant)
+  },
+}
+
+const Descendant = {
+  setup() {
+    const intl = useIntl()
+    return () =>
+      h(
+        'p',
+        {},
+        intl.formatMessage({
+          id: 'foo',
+          defaultMessage: 'Hello',
+        })
+      )
+  },
+}
+```
+
+### Métodos
+
+Você também pode usar nossos formatadores em templates do Vue adicionando o prefixo `$`, como a seguir:
+
+```vue
+<template>
+  <p>{{ $formatNumber(3, {style: 'currency', currency: 'USD'}) }}</p>
+</template>
+```
+
+Atualmente, oferecemos suporte a:
+
+- `$formatMessage`
+- `$formatDate`
+- `$formatTime`
+- `$formatRelativeTime`
+- `$formatTimeRange`
+- `$formatDisplayName`
+- `$formatList`
+
+Consulte [@formatjs/intl](/docs/intl) para ver a lista completa de assinaturas da API.
+
+## Ferramentas
+
+O conjunto de ferramentas do `formatjs` oferece suporte completo a `vue`:
+
+- [eslint-plugin-formatjs](/docs/tooling/linter): oferece suporte completo a `.vue` e JS/TS.
+- [@formatjs/cli](/docs/tooling/cli): agora permite extrair mensagens de arquivos SFC `.vue`.
+- [babel-plugin-formatjs](/docs/tooling/babel-plugin): compila mensagens durante o empacotamento com `babel`.
+- [@formatjs/ts-transformer](/docs/tooling/ts-transformer): compila mensagens durante o empacotamento com `TypeScript`.
+
+## Ressalvas
+
+### Uso de ICU em SFCs do Vue
+
+Como `}}` e `{{` são tokens especiais em arquivos `.vue` dentro de `<template>`, pode haver conflitos com a sintaxe do ICU MessageFormat. Por exemplo:
+
+```html
+<template>
+  <p>
+    {{ $formatMessage({ defaultMessage: '{count, selectordinal, offset:1 one {#}
+    other {# more}}', }) }}
+  </p>
+</template>
+```
+
+Observe que `{# more}}` termina com `}}`. Isso causa um problema na análise do template de `vue`. Para contornar o problema, recomendamos usar um espaço para transformar `}}` em `} }`.
+
+```vue
+<template>
+  <p>
+    {{
+      $formatMessage({
+        defaultMessage:
+          '{count, selectordinal, offset:1 one {#} other {# more} }',
+      })
+    }}
+  </p>
+</template>
+```
+
+## Mensagens tipadas e migração
+
+A versão 8 exige TypeScript 5.4 ou posterior. As funções auxiliares de mensagens agora
+compartilham os contratos de `@formatjs/intl`. Os descritores e as entradas de catálogo
+retornados são somente leitura. Crie um novo descritor em vez de modificar um existente.
+
+```ts
+import {defineMessage} from 'vue-intl'
+
+const message = defineMessage<{readonly count: number}>(
+  {id: 'items', defaultMessage: '{count, number} items'},
+  {typed: true}
+)
+// intl.formatMessage(message, {count: 3})
+```
+
+`defineMessages<Contracts>(catalog, {typed: true})` associa um contrato de valores
+separado a cada entrada do catálogo. As funções auxiliares retornam os objetos originais
+em tempo de execução. O genérico declara o contrato, mas não analisa literais ICU.
+
+Em `formatMessage` e `$t`, o primeiro parâmetro genérico é o contrato de valores e o
+segundo é o tipo de saída rica. Mova qualquer genérico de saída existente para a segunda
+posição. Sem genéricos, os descritores tipados mantêm suas verificações, e os
+descritores comuns não registrados continuam permissivos. O Vue usa a saída VNode
+configurada. O Svelte usa strings.

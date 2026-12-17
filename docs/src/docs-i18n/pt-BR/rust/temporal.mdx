@@ -1,0 +1,87 @@
+# Temporal para Rust
+
+`formatjs_temporal` é um núcleo Temporal `no_std` sem alocações. Fornece datas, horas,
+durações, calendários e fusos horários tipados, além de `Now`.
+
+## Instalação
+
+```sh
+cargo add formatjs_temporal --features compiled_data
+```
+
+O crate publicado inclui dados gerados de calendários e fusos horários e um script de
+build do Cargo.
+
+## Análise de data e hora com fuso horário
+
+```rust
+use formatjs_temporal::{TemporalContext, ZonedParseOptions};
+
+fn main() -> Result<(), formatjs_temporal::Error> {
+    let context = TemporalContext::compiled()?;
+    let meeting = context.parse_zoned(
+        "2020-03-07T12:00-05:00[America/New_York]",
+        ZonedParseOptions::default(),
+    )?;
+
+    println!("{}", meeting.instant());
+    // 2020-03-07T17:00:00Z
+    Ok(())
+}
+```
+
+Reutilize o contexto entre chamadas. Os valores analisados mantêm seus provedores de
+calendário e fuso horário.
+
+## Como escolher a forma de fornecer dados
+
+| Recurso               | Dados ou integração incluídos                       |
+| --------------------- | --------------------------------------------------- |
+| Padrão                | Calendários aritméticos, UTC e deslocamentos fixos  |
+| `compiled_calendars`  | Tabelas dos calendários chinês, Dangi e Umm al-Qura |
+| `compiled_time_zones` | Histórico e regras futuras recorrentes da IANA      |
+| `compiled_data`       | Ambos os conjuntos de tabelas                       |
+| `ffi`                 | Ponte JSON opcional para backends JavaScript        |
+
+Para calendários aritméticos com UTC ou deslocamentos fixos, comece com registros de dados vazios:
+
+```rust
+use formatjs_temporal::{CalendarRegistry, TemporalContext, TimeZoneRegistry};
+
+let context = TemporalContext::new(
+    CalendarRegistry::arithmetic(),
+    TimeZoneRegistry::empty(),
+);
+let date = context.parse_date("2026-11-17")?;
+```
+
+Para usar dados próprios, passe `CalendarRegistry` e `TimeZoneRegistry` para
+`TemporalContext::new`. Os registros tomam emprestadas as tabelas e as informações de
+transição subjacentes. Mantenha esse armazenamento ativo enquanto os valores o
+utilizarem. Os registros de fuso horário devem estar ordenados pelo identificador
+principal e não podem ter duplicatas. Quem faz a chamada é responsável pelo carregamento
+e pela decodificação dos dados.
+
+A ausência de tabelas retorna `MissingCalendarData` ou `MissingTimeZoneData`. Fusos
+desconhecidos retornam um erro. Ao consultar o padrão do ambiente,
+`TimeZoneRegistry::system` recorre ao UTC se o nome estiver ausente ou não puder ser
+resolvido. Em Rust, `Now` recebe um relógio e um provedor de fusos horários da aplicação
+que o incorpora.
+
+Os cálculos de totais em unidades de calendário validam os dois extremos da
+interpolação. Resultados exatos e totais iguais a zero com fuso horário podem falhar
+perto dos limites de data. Totais iguais a zero sem fuso horário retornam zero.
+
+## JavaScript e Hermes
+
+O [polyfill TypeScript](/docs/polyfills/temporal) expõe o Temporal do JavaScript. O
+[SDK nativo do Hermes](/docs/guides/hermes-intl#temporal) delega as operações tipadas ao
+Rust enquanto o JavaScript cuida da coerção, da ordem das opções e das marcas de tipo.
+
+## Verificação
+
+O [guia de implementação](https://github.com/formatjs/formatjs/blob/main/knowledge-base/015-temporal.md)
+contém links para os testes de conformidade atuais e os intervalos de validade das
+fontes oficiais dos calendários. Consulte a
+[referência da API Rust](https://docs.rs/formatjs_temporal) para conhecer os tipos e
+métodos.

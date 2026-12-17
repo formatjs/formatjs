@@ -1,0 +1,300 @@
+Agora que você já tem um pipeline funcionando, vamos ver em detalhes como otimizar o build com o `formatjs`. No guia de [Extração de mensagens](/docs/getting-started/message-extraction), recomendamos evitar IDs explícitos devido ao risco de colisões em aplicações grandes. Embora nosso extrator possa inserir IDs no arquivo JSON extraído, você também precisará inserir esses IDs na saída JS compilada. Este guia mostrará como fazer isso.
+
+## Usando babel-plugin-formatjs
+
+<Tabs
+groupId="npm"
+defaultValue="npm"
+values={[
+{label: 'npm', value: 'npm'},
+{label: 'yarn', value: 'yarn'},
+{label: 'pnpm', value: 'pnpm'},
+]}>
+<TabItem value="npm">
+
+```sh
+npm i -D babel-plugin-formatjs
+```
+
+</TabItem>
+<TabItem value="yarn">
+
+```sh
+yarn add -D babel-plugin-formatjs
+```
+
+</TabItem>
+<TabItem value="pnpm">
+
+```sh
+pnpm add -D babel-plugin-formatjs
+```
+
+</TabItem>
+</Tabs>
+
+Vamos usar este exemplo simples:
+
+```tsx
+<FormattedMessage
+  description="A message"
+  defaultMessage="My name is {name}"
+  values={{
+    name: userName,
+  }}
+/>
+```
+
+Em tempo de execução, isso lançará um `Error` dizendo `ID is required`. Para injetar um ID no JS transpilado, você pode usar nosso [babel-plugin-formatjs](/docs/tooling/babel-plugin) como no exemplo a seguir:
+
+**babel.config.json**
+
+```json
+{
+  "plugins": [
+    [
+      "formatjs",
+      {
+        "idInterpolationPattern": "[sha512:contenthash:base64:6]",
+        "ast": true
+      }
+    ]
+  ]
+}
+```
+
+Isso produzirá o seguinte JS
+
+```js
+React.createElement(FormattedMessage, {
+  id: '179jda',
+  defaultMessage: 'My name is {name}',
+  values: {
+    name: userName,
+  },
+})
+```
+
+<Admonition type="info" title="description">
+  Nosso plugin também remove `description` porque ela serve apenas para o
+  tradutor, não para o usuário final.
+</Admonition>
+
+## Usando @formatjs/ts-transformer
+
+<Tabs
+  groupId="npm"
+  defaultValue="npm"
+  values={[
+  {label: 'npm', value: 'npm'},
+  {label: 'yarn', value: 'yarn'},
+{label: 'pnpm', value: 'pnpm'},
+]}>
+<TabItem value="npm">
+
+```sh
+npm i -D @formatjs/ts-transformer
+```
+
+</TabItem>
+<TabItem value="yarn">
+
+```sh
+yarn add -D @formatjs/ts-transformer
+```
+
+</TabItem>
+<TabItem value="pnpm">
+
+```sh
+pnpm add -D @formatjs/ts-transformer
+```
+
+</TabItem>
+</Tabs>
+
+Se você usa TypeScript, para ativar um transformador de AST personalizado, considere usar [ts-patch](https://github.com/nonara/ts-patch), [ts-loader](https://github.com/TypeStrong/ts-loader) ou similar.
+
+Vamos usar este exemplo simples:
+
+```tsx
+<FormattedMessage
+  description="A message"
+  defaultMessage="My name is {name}"
+  values={{
+    name: userName,
+  }}
+/>
+```
+
+### ts-loader
+
+Você pode adicionar isso à configuração `ts-loader` do seu webpack.
+
+```js
+// webpack config
+module.exports = {
+  rules: [
+    {
+      test: /\.tsx?$/,
+      use: [
+        {
+          loader: 'ts-loader',
+          options: {
+            getCustomTransformers() {
+              return {
+                before: [
+                  transform({
+                    overrideIdFn: '[sha512:contenthash:base64:6]',
+                  }),
+                ],
+              }
+            },
+          },
+        },
+      ],
+      exclude: /node_modules/,
+    },
+  ],
+}
+```
+
+Isso produzirá o seguinte JS
+
+```js
+React.createElement(FormattedMessage, {
+  id: '179jda',
+  defaultMessage: 'My name is {name}',
+  values: {
+    name: userName,
+  },
+})
+```
+
+<Admonition type="info" title="description">
+  Nosso transformador também remove `description` porque ela serve apenas para o
+  tradutor, não para o usuário final.
+</Admonition>
+
+## Usando @formatjs/unplugin (Recomendado)
+
+[`@formatjs/unplugin`](/docs/tooling/unplugin) é um plugin de build universal que oferece suporte a **Vite**, **Webpack**, **Rollup**, **esbuild**, **Rspack** e **Rsbuild** em um único pacote. Ele fornece as mesmas transformações de `babel-plugin-formatjs` sem exigir Babel.
+
+<Tabs
+  groupId="bundler"
+  defaultValue="vite"
+  values={[
+  {label: 'Vite', value: 'vite'},
+  {label: 'Webpack', value: 'webpack'},
+  {label: 'Rollup', value: 'rollup'},
+  {label: 'esbuild', value: 'esbuild'},
+  {label: 'Rspack', value: 'rspack'},
+  {label: 'Rsbuild', value: 'rsbuild'},
+]}>
+<TabItem value="vite">
+
+```ts
+// vite.config.ts
+import {defineConfig} from 'vite'
+import formatjs from '@formatjs/unplugin/vite'
+
+export default defineConfig({
+  plugins: [
+    formatjs({
+      idInterpolationPattern: '[sha512:contenthash:base64:6]',
+      ast: true,
+    }),
+  ],
+})
+```
+
+</TabItem>
+<TabItem value="webpack">
+
+```js
+// webpack.config.js
+const formatjs = require('@formatjs/unplugin/webpack').default
+
+module.exports = {
+  plugins: [
+    formatjs({
+      idInterpolationPattern: '[sha512:contenthash:base64:6]',
+      ast: true,
+    }),
+  ],
+}
+```
+
+</TabItem>
+<TabItem value="rollup">
+
+```js
+// rollup.config.js
+import formatjs from '@formatjs/unplugin/rollup'
+
+export default {
+  plugins: [
+    formatjs({
+      idInterpolationPattern: '[sha512:contenthash:base64:6]',
+      ast: true,
+    }),
+  ],
+}
+```
+
+</TabItem>
+<TabItem value="esbuild">
+
+```js
+import esbuild from 'esbuild'
+import formatjs from '@formatjs/unplugin/esbuild'
+
+esbuild.build({
+  plugins: [
+    formatjs({
+      idInterpolationPattern: '[sha512:contenthash:base64:6]',
+      ast: true,
+    }),
+  ],
+})
+```
+
+</TabItem>
+<TabItem value="rspack">
+
+```js
+// rspack.config.js
+const formatjs = require('@formatjs/unplugin/rspack').default
+
+module.exports = {
+  plugins: [
+    formatjs({
+      idInterpolationPattern: '[sha512:contenthash:base64:6]',
+      ast: true,
+    }),
+  ],
+}
+```
+
+</TabItem>
+<TabItem value="rsbuild">
+
+```ts
+// rsbuild.config.ts
+import {defineConfig} from '@rsbuild/core'
+import formatjs from '@formatjs/unplugin/rsbuild'
+
+export default defineConfig({
+  plugins: [
+    formatjs({
+      idInterpolationPattern: '[sha512:contenthash:base64:6]',
+      ast: true,
+    }),
+  ],
+})
+```
+
+</TabItem>
+</Tabs>
+
+Consulte a [documentação do Unplugin](/docs/tooling/unplugin) para ver todas as opções.

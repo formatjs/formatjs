@@ -1,0 +1,276 @@
+Um polyfill para [`Intl.DisplayNames`](https://tc39.es/proposal-intl-displaynames).
+
+[![Versão no npm](https://img.shields.io/npm/v/@formatjs/intl-displaynames.svg?style=flat-square)](https://www.npmjs.org/package/@formatjs/intl-displaynames)
+![tamanho](https://badgen.net/bundlephobia/minzip/@formatjs/intl-displaynames)
+
+## Subtags de idioma
+
+Nomes de idioma incluem subtags de script, região e variante. Por exemplo,
+`de-1901` em inglês é “German (Traditional German orthography)”. Os nomes seguem
+a consulta padrão e de dialeto do CLDR com composição específica da localidade. Com
+`fallback: 'none'`, nomes ausentes retornam `undefined`.
+
+Dados de localidade personalizados podem fornecer `patterns.separator` para unir qualificadores. Dados
+de localidade mais antigos usam `{0}, {1}` como padrão. Os nomes exatos podem variar conforme a versão dos dados de localidade.
+
+## Conformidade com a especificação ECMA-402
+
+Este pacote implementa `Intl.DisplayNames`. Consulte o [relatório de conformidade](https://github.com/formatjs/formatjs/blob/main/knowledge-base/014-test262-conformance.md) para cobertura testada e limitações conhecidas.
+
+### Detalhes da especificação
+
+- **Proposta TC39**: [Intl.DisplayNames](https://github.com/tc39/proposal-intl-displaynames)
+- **Estágio**: 4 (proposta finalizada)
+
+### ✅ Recursos implementados
+
+#### Métodos principais
+
+- **`of(code)`** - Retorna o nome de exibição localizado para um código
+- **`resolvedOptions()`** - Retorna as opções resolvidas. Inclui `languageDisplay` apenas para nomes de idioma.
+- **`supportedLocalesOf(locales)`** - Retorna as localidades suportadas
+
+#### Tipos de nome de exibição
+
+Todos os 6 tipos de código são suportados:
+
+- **`'language'`** - Nomes de exibição de idioma (por exemplo, "en" → "English")
+- **`'region'`** - Nomes de exibição de região/país (por exemplo, "US" → "United States")
+- **`'script'`** - Nomes de exibição de script (por exemplo, "Latn" → "Latin")
+- **`'currency'`** - Nomes de exibição de moeda (por exemplo, "USD" → "US Dollar")
+- **`'calendar'`** - Nomes de exibição de calendário (por exemplo, "gregory" → "Gregorian Calendar")
+- **`'dateTimeField'`** - Nomes de campos de data/hora (por exemplo, "hour" → "Hour")
+
+#### Estilos de exibição
+
+- **`'long'`** (padrão) - Nome de exibição completo (por exemplo, "United States")
+- **`'short'`** - Nome de exibição abreviado (por exemplo, "US")
+- **`'narrow'`** - Forma mais compacta (por exemplo, "U")
+
+#### Opções de exibição de idioma
+
+Para `type: 'language'`, a opção `languageDisplay` controla a formatação de dialeto:
+
+- **`'dialect'`** (padrão) - Mostra o dialeto (por exemplo, "Canadian French")
+- **`'standard'`** - Mostra a forma padrão (por exemplo, "French")
+
+### Exemplo de uso
+
+#### Importação global
+
+```js
+import '@formatjs/intl-displaynames/polyfill.js'
+
+// Language names
+const languageNames = new Intl.DisplayNames(['en'], {type: 'language'})
+languageNames.of('en') // "English"
+languageNames.of('fr') // "French"
+languageNames.of('zh') // "Chinese"
+
+// Region names
+const regionNames = new Intl.DisplayNames(['en'], {type: 'region'})
+regionNames.of('US') // "United States"
+regionNames.of('GB') // "United Kingdom"
+regionNames.of('JP') // "Japan"
+
+// Currency names
+const currencyNames = new Intl.DisplayNames(['en'], {type: 'currency'})
+currencyNames.of('USD') // "US Dollar"
+currencyNames.of('EUR') // "Euro"
+currencyNames.of('JPY') // "Japanese Yen"
+
+// Script names
+const scriptNames = new Intl.DisplayNames(['en'], {type: 'script'})
+scriptNames.of('Latn') // "Latin"
+scriptNames.of('Arab') // "Arabic"
+scriptNames.of('Hans') // "Simplified Chinese"
+
+// Calendar names
+const calendarNames = new Intl.DisplayNames(['en'], {type: 'calendar'})
+calendarNames.of('gregory') // "Gregorian Calendar"
+calendarNames.of('islamic') // "Islamic Calendar"
+
+// Date/time field names
+const fieldNames = new Intl.DisplayNames(['en'], {type: 'dateTimeField'})
+fieldNames.of('hour') // "hour"
+fieldNames.of('minute') // "minute"
+fieldNames.of('day') // "day"
+
+// Different styles
+const shortRegions = new Intl.DisplayNames(['en'], {
+  type: 'region',
+  style: 'short',
+})
+shortRegions.of('US') // "US"
+
+const narrowRegions = new Intl.DisplayNames(['en'], {
+  type: 'region',
+  style: 'narrow',
+})
+narrowRegions.of('US') // "🇺🇸" (or similar compact form)
+
+// Language display options
+const dialectNames = new Intl.DisplayNames(['en'], {
+  type: 'language',
+  languageDisplay: 'dialect',
+})
+dialectNames.of('en-CA') // "Canadian English"
+
+const standardNames = new Intl.DisplayNames(['en'], {
+  type: 'language',
+  languageDisplay: 'standard',
+})
+standardNames.of('en-CA') // "English"
+```
+
+<Admonition type="info">
+    A importação global não inclui declarações de tipo TypeScript.
+    Para projetos TypeScript, recomendamos usar importações de módulos ES.
+
+    Se você optar por usar a importação global, para evitar erros de tipo, precisará incluir manualmente os arquivos de declaração de tipo correspondentes (.d.ts) no seu projeto.
+
+</Admonition>
+
+#### Módulos ES
+
+```js
+import {DisplayNames} from '@formatjs/intl-displaynames'
+
+// Language names
+const languageNames = new DisplayNames(['en'], {type: 'language'})
+languageNames.of('en') // "English"
+```
+
+## Instalação
+
+<Tabs
+groupId="npm"
+defaultValue="npm"
+values={[
+{label: 'npm', value: 'npm'},
+{label: 'yarn', value: 'yarn'},
+{label: 'pnpm', value: 'pnpm'},
+]}>
+<TabItem value="npm">
+
+```sh
+npm i @formatjs/intl-displaynames
+```
+
+</TabItem>
+<TabItem value="yarn">
+
+```sh
+yarn add @formatjs/intl-displaynames
+```
+
+</TabItem>
+<TabItem value="pnpm">
+
+```sh
+pnpm add @formatjs/intl-displaynames
+```
+
+</TabItem>
+</Tabs>
+
+## Requisitos
+
+- [`Intl.getCanonicalLocales`](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Intl/getCanonicalLocales) ou [polyfill](intl-getcanonicallocales)
+- [`Intl.Locale`](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Intl/Locale) ou [polyfill](intl-locale).
+
+## Recursos
+
+Tudo o que está na [proposta intl-displaynames](https://github.com/tc39/proposal-intl-displaynames).
+
+## Uso
+
+### Via polyfill-fastly.io
+
+Você pode usar o [Construtor de URL do polyfill-fastly.io](https://polyfill-fastly.io/) para criar uma tag script de polyfill para `Intl.DisplayNames`. Por padrão, a URL criada não inclui dados de localidade. Para adicionar dados de localidade, acrescente `Intl.DisplayNames.~locale.<locale>` à sua lista de recursos. Por exemplo:
+
+```html
+<!-- Polyfill Intl.DisplayNames, its dependencies & `en` locale data -->
+<script src="https://polyfill-fastly.io/v3/polyfill.min.js?features=Intl.DisplayNames,Intl.DisplayNames.~locale.en"></script>
+```
+
+### Simples
+
+```tsx
+import '@formatjs/intl-displaynames/polyfill.js'
+import '@formatjs/intl-displaynames/locale-data/en.js' // locale-data for en
+```
+
+### Importação dinâmica + detecção de recursos
+
+`shouldPolyfill()` retorna um pacote de localidade para carregar quando uma verificação do ambiente lança erro.
+
+```tsx
+async function polyfill(locale: string) {
+  const unsupportedLocale = shouldPolyfill(locale)
+  // This locale is supported
+  if (!unsupportedLocale) {
+    return
+  }
+  // Load the polyfill 1st BEFORE loading data
+  await import('@formatjs/intl-displaynames/polyfill-force.js')
+  const dataLocale = unsupportedLocale === true ? 'en' : unsupportedLocale
+  await import(`@formatjs/intl-displaynames/locale-data/${dataLocale}.js`)
+}
+```
+
+## Validação de código e alternativa
+
+Códigos de calendário usam identificadores de tipo Unicode separados por hífen; formas com sublinhado
+lançam `RangeError`. Quando `fallback: 'code'` se aplica, `of` retorna o código
+canônico, como `ZZZ` para uma moeda desconhecida fornecida como `zzz`.
+Nomes de moeda ausentes usam a alternativa configurada. O campo `dayPeriod`
+retorna o rótulo da localidade, como `AM/PM` em inglês.
+
+Carregar dados de localidade `und` preserva os dados em inglês existentes. Padrões raiz permanecem
+separados dos padrões específicos de idioma, independentemente da ordem de registro.
+
+Códigos de nome de exibição de idioma aceitam subtags de idioma Unicode de duas, três ou
+cinco a oito letras ASCII, com subtags opcionais de script, região e variante.
+
+Nomes de exibição de calendário usam códigos como `gregory` e `ethioaa`. O alias CLDR
+`ethiopic-amete-alem` também resolve para o nome localizado do calendário.
+
+Os dados de localidade registram variantes de conteúdo padrão do CLDR, como `en-US` para inglês.
+Carregar dados regionais preserva dados de idioma carregados explicitamente.
+
+## Rust no Hermes
+
+O [SDK Hermes Intl](/docs/guides/hermes-intl) inclui DisplayNames em Rust e
+instaladores de código-fonte/bytecode. Os dados de localidade são compilados no arquivo; use a
+flag de localidade em tempo de build para escolher um conjunto personalizado. Consumidores individuais podem vincular
+`:displaynames` e chamar `formatjs::installDisplayNames(runtime)` após a canonização.
+
+## Desempenho medido
+
+### TypeScript e JavaScript nativo
+
+Medido em 2026-10-31 em um Apple M4 Max, macOS arm64, Node 24.14.0 / ICU 78.2; revisão `56d15e997`. Mediana de sete rodadas após aquecimento.
+
+| Operação                     | TS (ops/s) | TS com todos os auxiliares (ops/s) | JS nativo (ops/s) |
+| ---------------------------- | ---------: | ---------------------------------: | ----------------: |
+| of para idiomas              |  2,313,876 |                            132,623 |           924,125 |
+| Construção + resolvedOptions |   434,929† |                            434,551 |          342,502† |
+
+A coluna TS usa os auxiliares Intl do ambiente. Na coluna TS com todos os auxiliares, todas as APIs Intl do FormatJS estão instaladas.
+O carregamento de módulos e o registro de dados são excluídos. As linhas de construção incluem
+`resolvedOptions()`. Estes são microbenchmarks em desktop; dados de localidade nativos podem
+diferir. O símbolo † indica linhas com alta variação (máximo/mínimo das rodadas > 1,5). Consulte [cargas de trabalho, comandos e resultados brutos](https://github.com/formatjs/formatjs/tree/main/benchmarks/polyfills).
+
+### Núcleo Rust
+
+| Operação do núcleo Rust      | µs/chamada | Núcleo Rust (ops/s) |
+| ---------------------------- | ---------: | ------------------: |
+| of para idiomas              |     0.194† |          5,154,025† |
+| Construção + resolvedOptions |      0.039 |          25,669,577 |
+
+Mesma máquina e revisão do código-fonte, build Rust otimizado, sete rodadas após aquecimento.
+Os tempos do núcleo Rust excluem Hermes/JSI e o trabalho na interface com JS. As entradas são strings Rust ou sequências UTF-16
+preparadas previamente. Diferenças nos dados e nas interfaces das APIs impedem afirmar ganhos de velocidade por comparação
+direta com TS/JS nativo. O símbolo † indica máximo/mínimo das rodadas > 1,5.
+[Detalhes das cargas de trabalho e resultados brutos](https://github.com/formatjs/formatjs/tree/main/benchmarks/polyfills#rust-core-suite).
