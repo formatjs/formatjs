@@ -1,0 +1,580 @@
+适用于 [FormatJS](https://formatjs.io/) 的 Bazel 规则——通过 Bazel 构建集成为你的 Web 应用实现国际化。
+
+## 功能
+
+- 从源文件（TypeScript、JavaScript、JSX、TSX）中提取消息
+- 编译消息以优化运行时性能
+- 校验翻译的完整性
+- 跨多个模块聚合消息
+- 原生 Rust CLI 工具链，构建速度快
+- 类型安全的消息提取与编译
+- 用于高级分析的自定义 Bazel aspect
+
+## 安装
+
+将 `rules_formatjs` 添加到你的 `MODULE.bazel`：
+
+```starlark
+bazel_dep(name = "rules_formatjs", version = "0.13.0")
+```
+
+或者使用 GitHub 上的特定提交：
+
+```starlark
+git_override(
+    module_name = "rules_formatjs",
+    remote = "https://github.com/formatjs/rules_formatjs.git",
+    commit = "<commit-sha>",
+)
+```
+
+## 用法
+
+### 提取消息
+
+从源代码中提取需要国际化的消息：
+
+```starlark
+load("@rules_formatjs//formatjs:defs.bzl", "formatjs_extract")
+
+formatjs_extract(
+    name = "messages_extracted",
+    srcs = glob(["src/**/*.tsx", "src/**/*.ts"]),
+    out = "en.json",
+    id_interpolation_pattern = "[sha512:contenthash:base64:6]",
+)
+```
+
+### 编译消息
+
+编译已提取的消息，以优化运行时性能：
+
+```starlark
+load("@rules_formatjs//formatjs:defs.bzl", "formatjs_library")
+
+formatjs_library(
+    name = "messages_compiled",
+    src = ":messages_extracted",
+    out = "en-compiled.json",
+    ast = True,  # Compile to AST for better performance
+)
+```
+
+### 校验翻译
+
+校验翻译是否完整且格式正确：
+
+```starlark
+load("@rules_formatjs//formatjs:defs.bzl", "formatjs_verify")
+
+formatjs_verify(
+    name = "verify_translations",
+    reference = ":messages_extracted",  # Base language
+    translations = [
+        "translations/es.json",
+        "translations/fr.json",
+    ],
+)
+```
+
+### 聚合消息
+
+将多个模块的消息聚合到单个文件中：
+
+```starlark
+load("@rules_formatjs//formatjs:defs.bzl", "formatjs_extract", "formatjs_aggregate")
+
+# Extract from multiple modules
+formatjs_extract(name = "module1_msgs", srcs = ["module1/**/*.tsx"])
+formatjs_extract(name = "module2_msgs", srcs = ["module2/**/*.tsx"])
+formatjs_extract(name = "module3_msgs", srcs = ["module3/**/*.tsx"])
+
+# Create aggregation target
+formatjs_aggregate(
+    name = "all_messages",
+    deps = [":module1_msgs", ":module2_msgs", ":module3_msgs"],
+)
+```
+
+然后使用该 aspect 进行构建：
+
+```bash
+bazel build //:all_messages \
+  --aspects=@rules_formatjs//formatjs:aggregate.bzl%formatjs_aggregate_aspect \
+  --output_groups=aggregated_messages
+```
+
+### 完整示例
+
+```starlark
+load("@rules_formatjs//formatjs:defs.bzl", "formatjs_extract", "formatjs_library", "formatjs_verify")
+
+# Extract messages from source files
+formatjs_extract(
+    name = "extract_en",
+    srcs = glob([
+        "src/**/*.ts",
+        "src/**/*.tsx",
+    ]),
+    out = "lang/en.json",
+    id_interpolation_pattern = "[sha512:contenthash:base64:6]",
+    extract_from_format_message_call = True,
+)
+
+# Compile for production
+formatjs_library(
+    name = "compile_en",
+    src = ":extract_en",
+    out = "lang/en-compiled.json",
+    ast = True,
+)
+
+# Compile translations
+formatjs_library(
+    name = "compile_es",
+    src = "translations/es.json",
+    out = "lang/es-compiled.json",
+    ast = True,
+)
+
+# Verify translations are complete
+formatjs_verify(
+    name = "verify_es",
+    reference = ":extract_en",
+    translations = ["translations/es.json"],
+)
+```
+
+## API 参考
+
+### formatjs_extract
+
+从源文件中提取消息。这是一个 **自定义 Bazel 规则**（而不是宏），这意味着你可以为它附加 aspect，以进行高级的构建图分析。
+
+**属性：**
+
+| 属性                               | 类型          | 必需 | 说明                                                                                |
+| ---------------------------------- | ------------- | ---- | ----------------------------------------------------------------------------------- |
+| `name`                             | `string`      | 是   | 目标名称                                                                            |
+| `srcs`                             | `label_list`  | 是   | 要从中提取消息的源文件列表                                                          |
+| `out`                              | `string`      | 否   | 输出 JSON 文件（默认为 `name + ".json"`）                                           |
+| `id_interpolation_pattern`         | `string`      | 否   | 用于生成消息 ID 的模式（例如 `"[sha512:contenthash:base64:6]"`）                    |
+| `extract_from_format_message_call` | `bool`        | 否   | 从 `formatMessage()` 调用中提取                                                     |
+| `additional_component_names`       | `string_list` | 否   | 要从中提取消息的其他组件名称（参见[包装组件指南](/docs/guides/wrapper-components)） |
+| `additional_function_names`        | `string_list` | 否   | 要从中提取消息的其他函数名称（参见[包装组件指南](/docs/guides/wrapper-components)） |
+| `ignore`                           | `string_list` | 否   | 要忽略的 glob 模式列表                                                              |
+
+**Provider：**
+
+- `DefaultInfo`：包含已提取消息的 JSON 文件
+- `FormatjsExtractInfo`：自定义 provider，包含：
+  - `messages`：包含已提取消息的文件
+  - `srcs`：源文件的 depset
+  - `id_interpolation_pattern`：用于生成 ID 的模式
+
+**使用包装组件的示例：**
+
+```starlark
+formatjs_extract(
+    name = "extract_with_custom_components",
+    srcs = glob(["src/**/*.tsx"]),
+    out = "messages.json",
+    id_interpolation_pattern = "[sha512:contenthash:base64:6]",
+    additional_component_names = ["CustomButton", "TranslatableText"],
+    additional_function_names = ["t", "$formatMessage"],
+)
+```
+
+### formatjs_library
+
+编译已提取的消息，以优化运行时性能。
+
+**属性：**
+
+| 属性     | 类型     | 必需 | 说明                                                      |
+| -------- | -------- | ---- | --------------------------------------------------------- |
+| `name`   | `string` | 是   | 目标名称                                                  |
+| `src`    | `label`  | 是   | 包含已提取消息的源 JSON 文件                              |
+| `out`    | `string` | 否   | 输出的已编译 JSON 文件（默认为 `name + ".json"`）         |
+| `ast`    | `bool`   | 否   | 编译为 AST 格式，以获得更好的运行时性能（推荐）           |
+| `format` | `string` | 否   | 输入格式：`simple`、`crowdin`、`smartling` 或 `transifex` |
+
+**示例：**
+
+```starlark
+formatjs_library(
+    name = "compile_messages",
+    src = ":extract_en",
+    out = "en-compiled.json",
+    ast = True,
+    format = "simple",
+)
+```
+
+### formatjs_verify
+
+校验翻译是否完整且格式正确。
+
+**属性：**
+
+| 属性           | 类型         | 必需 | 说明                           |
+| -------------- | ------------ | ---- | ------------------------------ |
+| `name`         | `string`     | 是   | 目标名称                       |
+| `reference`    | `label`      | 是   | 参考消息文件（通常为基础语言） |
+| `translations` | `label_list` | 是   | 要校验的翻译文件列表           |
+
+**示例：**
+
+```starlark
+formatjs_verify(
+    name = "verify_translations",
+    reference = ":extract_en",
+    translations = [
+        "translations/es.json",
+        "translations/fr.json",
+        "translations/de.json",
+    ],
+)
+```
+
+### formatjs_aggregate
+
+创建一个聚合目标，用于收集多个模块中的消息。
+
+**属性：**
+
+| 属性   | 类型         | 必需 | 说明                                 |
+| ------ | ------------ | ---- | ------------------------------------ |
+| `name` | `string`     | 是   | 目标名称                             |
+| `deps` | `label_list` | 是   | 要聚合的 `formatjs_extract` 目标列表 |
+
+**示例：**
+
+```starlark
+formatjs_aggregate(
+    name = "all_messages",
+    deps = [
+        ":module1_msgs",
+        ":module2_msgs",
+        ":module3_msgs",
+    ],
+)
+```
+
+使用聚合 aspect 进行构建：
+
+```bash
+bazel build //:all_messages \
+  --aspects=@rules_formatjs//formatjs:aggregate.bzl%formatjs_aggregate_aspect \
+  --output_groups=aggregated_messages
+```
+
+输出：`bazel-bin/all_messages_aggregated_messages.json`，其中包含所有合并后的消息。
+
+**合并策略**：使用 `jq` 合并 JSON 对象。对于重复的键，后面的文件会覆盖前面的文件。
+
+## 与 React 集成
+
+将已编译的消息与 `react-intl` 搭配使用：
+
+```tsx
+import {createIntl, createIntlCache, RawIntlProvider} from 'react-intl'
+import messages from './lang/en-compiled.json'
+
+const cache = createIntlCache()
+const intl = createIntl(
+  {
+    locale: 'en',
+    messages,
+  },
+  cache
+)
+
+function App() {
+  return <RawIntlProvider value={intl}>{/* Your app */}</RawIntlProvider>
+}
+```
+
+## 高级：使用 Aspect
+
+由于 `formatjs_extract` 是一个自定义规则，你可以为它附加 Bazel aspect，以进行高级分析和转换。这适用于：
+
+- 收集已提取消息的统计信息
+- 校验消息格式与完整性
+- 跨多个目标聚合消息
+- 自定义报告与分析
+
+### 消息聚合 Aspect
+
+`formatjs_aggregate_aspect` 会使用 `jq` 收集某个目标及其所有依赖中已提取的消息，并将它们合并到单个 JSON 文件中。
+
+**示例：**
+
+```starlark
+load("@rules_formatjs//formatjs:defs.bzl", "formatjs_extract", "formatjs_aggregate")
+
+# Extract from multiple modules
+formatjs_extract(name = "module1_msgs", srcs = ["module1/**/*.tsx"])
+formatjs_extract(name = "module2_msgs", srcs = ["module2/**/*.tsx"])
+formatjs_extract(name = "module3_msgs", srcs = ["module3/**/*.tsx"])
+
+# Create aggregation target
+formatjs_aggregate(
+    name = "all_messages",
+    deps = [":module1_msgs", ":module2_msgs", ":module3_msgs"],
+)
+```
+
+然后使用该 aspect 进行构建：
+
+```bash
+bazel build //:all_messages \
+  --aspects=@rules_formatjs//formatjs:aggregate.bzl%formatjs_aggregate_aspect \
+  --output_groups=aggregated_messages
+```
+
+### 内置示例 Aspect
+
+该库在 `formatjs/aspects.bzl` 中提供了一些演示用的 aspect：
+
+#### 消息统计
+
+收集已提取消息的统计信息：
+
+```bash
+bazel build //path/to:target \
+  --aspects=@rules_formatjs//formatjs:aspects.bzl%message_stats_aspect \
+  --output_groups=message_stats
+```
+
+#### 消息校验
+
+校验消息的格式和结构：
+
+```bash
+bazel build //path/to:target \
+  --aspects=@rules_formatjs//formatjs:aspects.bzl%message_validator_aspect \
+  --output_groups=message_validation
+```
+
+#### 消息收集
+
+收集所有依赖中的消息：
+
+```bash
+bazel build //path/to:target \
+  --aspects=@rules_formatjs//formatjs:aspects.bzl%message_collector_aspect \
+  --output_groups=all_messages
+```
+
+### 创建自定义 Aspect
+
+你可以创建自定义 aspect 来分析和转换已提取的消息：
+
+```starlark
+load("@rules_formatjs//formatjs:defs.bzl", "FormatjsExtractInfo")
+
+def _my_aspect_impl(target, ctx):
+    if FormatjsExtractInfo not in target:
+        return []
+
+    info = target[FormatjsExtractInfo]
+
+    # Access extracted message file
+    messages_file = info.messages
+
+    # Access source files
+    src_files = info.srcs.to_list()
+
+    # Perform custom analysis...
+    # For example:
+    # - Count messages by type
+    # - Validate message IDs
+    # - Check for missing translations
+    # - Generate reports
+
+    return [OutputGroupInfo(...)]
+
+my_aspect = aspect(
+    implementation = _my_aspect_impl,
+    doc = "My custom aspect for formatjs_extract",
+)
+```
+
+## 工具链
+
+rules_formatjs 使用原生 Rust CLI 工具链，该工具链会针对你的平台自动下载。工具链支持：
+
+- macOS（Apple Silicon 和 Intel）
+- Linux（x86_64）
+
+添加 MODULE.bazel 依赖后，工具链会自动注册。二进制文件从 GitHub releases 获取，并由 Bazel 缓存。
+
+### 性能优势
+
+原生 Rust CLI 比基于 Node.js 的工具快得多：
+
+- 在仓库内置的 Rust 与 TypeScript CLI 基准测试中，消息提取 **快 20.90 倍**
+- 对于受支持的提取、编译和校验工作流，**无需 Node.js 运行时**
+- **内存占用极小**
+- **即时启动**——无需初始化 JavaScript 运行时
+- **适合 CI/CD**——在持续集成中构建迅速
+
+原生 CLI 使用 Rayon 并行处理每个文件的工作。默认情况下，Rayon 使用可用的逻辑 CPU 数量。在资源受限的 CI 执行器上运行时，可以设置 `RAYON_NUM_THREADS`
+来限制工作线程数。
+
+这些规则所使用的 Rust CLI 覆盖了原生工具链所支持的
+FormatJS 工作流。`@formatjs/cli` 中仅限 Node.js 的行为，例如
+Vue、Svelte、Handlebars、Glimmer、GTS 和 GJS 的框架模板提取，在独立的原生二进制文件中不可用。用于编译的自定义 JavaScript
+格式化器文件在 Node.js CLI 中已被弃用，独立的原生二进制文件也不支持它们。
+
+## 常见工作流
+
+### 开发工作流
+
+1. 从源文件中提取消息
+2. 为开发环境编译（使用 AST 以获得更好的性能）
+3. 校验翻译是否完整
+
+```starlark
+# BUILD.bazel
+formatjs_extract(
+    name = "extract_dev",
+    srcs = glob(["src/**/*.tsx"]),
+    out = "messages.json",
+    id_interpolation_pattern = "[sha512:contenthash:base64:6]",
+)
+
+formatjs_library(
+    name = "compile_dev",
+    src = ":extract_dev",
+    ast = True,
+)
+
+formatjs_verify(
+    name = "verify_dev",
+    reference = ":extract_dev",
+    translations = glob(["translations/*.json"]),
+)
+```
+
+### 生产工作流
+
+1. 从所有模块中提取消息
+2. 在整个应用范围内聚合
+3. 使用 AST 优化进行编译
+4. 校验所有翻译
+
+```starlark
+# Multiple module extraction
+formatjs_extract(name = "auth_msgs", srcs = glob(["auth/**/*.tsx"]))
+formatjs_extract(name = "dashboard_msgs", srcs = glob(["dashboard/**/*.tsx"]))
+formatjs_extract(name = "settings_msgs", srcs = glob(["settings/**/*.tsx"]))
+
+# Aggregate all messages
+formatjs_aggregate(
+    name = "all_app_messages",
+    deps = [":auth_msgs", ":dashboard_msgs", ":settings_msgs"],
+)
+
+# Compile with AST
+formatjs_library(
+    name = "compile_prod",
+    src = ":all_app_messages",
+    out = "app-messages.json",
+    ast = True,
+)
+
+# Verify all translations
+formatjs_verify(
+    name = "verify_all",
+    reference = ":all_app_messages",
+    translations = glob(["translations/*.json"]),
+)
+```
+
+构建聚合后的消息：
+
+```bash
+bazel build //:all_app_messages \
+  --aspects=@rules_formatjs//formatjs:aggregate.bzl%formatjs_aggregate_aspect \
+  --output_groups=aggregated_messages
+```
+
+### CI/CD 集成
+
+将校验添加到你的 CI 流水线中：
+
+```bash
+# Extract and verify in one command
+bazel test //...
+
+# Or run specific verification targets
+bazel test //:verify_all //:verify_es //:verify_fr
+```
+
+## 示例
+
+[rules_formatjs 仓库](https://github.com/formatjs/rules_formatjs)中提供了完整的可运行示例：
+
+- [examples/simple](https://github.com/formatjs/rules_formatjs/tree/main/examples/simple) - 基本的消息提取、编译和校验
+- [examples/aggregate](https://github.com/formatjs/rules_formatjs/tree/main/examples/aggregate) - 聚合多个模块中的消息
+
+## 与其他工具的比较
+
+| 功能         | Bazel 规则 | CLI     | Babel 插件 | TS Transformer |
+| ------------ | ---------- | ------- | ---------- | -------------- |
+| 构建系统集成 | ✅ 原生    | ❌ 外部 | ❌ 外部    | ❌ 外部        |
+| 增量构建     | ✅ 是      | ❌ 否   | ⚠️ 部分    | ⚠️ 部分        |
+| 缓存         | ✅ 是      | ❌ 否   | ⚠️ 有限    | ⚠️ 有限        |
+| 消息聚合     | ✅ 原生    | ⚠️ 手动 | ❌ 否      | ❌ 否          |
+| 翻译校验     | ✅ 原生    | ✅ 是   | ❌ 否      | ❌ 否          |
+| AST 编译     | ✅ 是      | ✅ 是   | ✅ 是      | ✅ 是          |
+| 性能         | ✅ Rust    | ✅ Rust | ⚠️ Node.js | ⚠️ Node.js     |
+| 多模块支持   | ✅ Aspect  | ⚠️ 手动 | ❌ 否      | ❌ 否          |
+| 自定义分析   | ✅ Aspect  | ❌ 否   | ⚠️ 有限    | ⚠️ 有限        |
+
+## 故障排除
+
+### 消息未被提取
+
+1. 确认你的 `srcs` glob 模式能匹配到你的文件
+2. 检查你是否使用了标准的属性名称（参见[包装组件指南](/docs/guides/wrapper-components)）
+3. 如果使用了 `formatMessage()`，请确保已启用 `extract_from_format_message_call`
+4. 使用 `additional_component_names` 和 `additional_function_names` 添加自定义组件/函数
+
+### 构建错误
+
+1. 检查 `rules_formatjs` 是否已正确添加到 MODULE.bazel 中
+2. 确认工具链已注册（应自动完成）
+3. 检查 Bazel 版本兼容性（需要 Bazel 6.0+）
+
+### 聚合不生效
+
+1. 确保使用了正确的 aspect：`@rules_formatjs//formatjs:aggregate.bzl%formatjs_aggregate_aspect`
+2. 确认所有 deps 都是 `formatjs_extract` 目标
+3. 检查你的系统中是否有 `jq`
+4. 使用 `--output_groups=aggregated_messages` 标志
+
+### 构建缓慢
+
+1. 在 `.bazelrc` 中启用远程缓存
+2. 使用 `formatjs_aggregate` 搭配 aspect，而不是手动合并
+3. 确保正在使用 Rust 工具链（查看 Bazel 日志）
+4. 考虑将大型源文件集拆分为多个提取目标
+
+## 资源
+
+- [FormatJS 文档](https://formatjs.io/)
+- [FormatJS CLI](/docs/tooling/cli)
+- [React Intl](/docs/react-intl)
+- [包装组件指南](/docs/guides/wrapper-components)
+- [Bazel](https://bazel.build/)
+- [rules_formatjs GitHub 仓库](https://github.com/formatjs/rules_formatjs)
+
+## 另请参阅
+
+- [CLI 文档](/docs/tooling/cli) - 命令行工具
+- [Babel 插件文档](/docs/tooling/babel-plugin) - Babel 集成
+- [TypeScript Transformer 文档](/docs/tooling/ts-transformer) - TypeScript 集成
+- [消息提取指南](/docs/getting-started/message-extraction) - 提取的通用概念

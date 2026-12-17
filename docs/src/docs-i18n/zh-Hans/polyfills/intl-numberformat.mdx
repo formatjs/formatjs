@@ -1,0 +1,490 @@
+面向 ESNext [`Intl.NumberFormat`][numberformat] 和 [`Number.prototype.toLocaleString`][tolocalestring] 的 Polyfill。
+
+[numberformat]: https://tc39.es/ecma402/#numberformat-objects
+[tolocalestring]: https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Number/toLocaleString
+
+[![npm Version](https://img.shields.io/npm/v/@formatjs/intl-numberformat.svg?style=flat-square)](https://www.npmjs.org/package/@formatjs/intl-numberformat)
+![size](https://badgen.net/bundlephobia/minzip/@formatjs/intl-numberformat)
+
+## ECMA-402 规范符合性
+
+私有槽位访问和标准数字模式缓存使用在模块加载时捕获的 WeakMap 操作。
+
+本包实现了 `Intl.NumberFormat`。关于测试覆盖情况和已知限制，请参阅[一致性报告](https://github.com/formatjs/formatjs/blob/main/knowledge-base/014-test262-conformance.md)。
+
+单值 `formatToParts` 返回的新对象具有自身可写、可枚举且可配置的 `type` 和 `value` 数据属性。
+
+### ✅ 已实现全部特性
+
+#### 核心方法
+
+- **`format(number)`** - 格式化单个数字
+- **`formatToParts(number)`** - 格式化数字并返回分段数组
+- **`formatRange(start, end)`** - 格式化数字范围（[NumberFormat v3](https://github.com/tc39/proposal-intl-numberformat-v3)）
+- **`formatRangeToParts(start, end)`** - 格式化数字范围并返回带来源归属的分段数组
+- **`resolvedOptions()`** - 返回解析后的格式化选项
+
+#### 旧版构造函数调用
+
+当使用继承自 `NumberFormat.prototype` 的接收者调用 `NumberFormat.call(receiver, locales, options)` 时，会返回附带隐藏格式化器的该接收者。其 `format` 和 `resolvedOptions` 方法会使用该隐藏格式化器。`formatToParts`、`formatRange` 和 `formatRangeToParts` 需要已初始化的格式化器，在这类包装对象上调用会抛出异常。重复进行旧版初始化会抛出异常。对已初始化的格式化器调用此方式会保留其原始选项。
+
+安装的 Number 和 BigInt 本地化方法接受各自类型的原始值和装箱对象。无效的接收者会在读取选项前抛出异常。
+
+#### 格式化样式
+
+- **`'decimal'`** - 普通数字格式（默认）
+- **`'currency'`** - 货币格式（例如“$1,234.56”）
+- **`'percent'`** - 百分比格式（例如“12.34%”）
+- **`'unit'`** - 单位格式（例如“12.34 meters”）
+
+#### NumberFormat v3 特性
+
+已实现 [Intl.NumberFormat v3 提案](https://github.com/tc39/proposal-intl-numberformat-v3)中的全部特性：
+
+**1. formatRange 与 formatRangeToParts**
+
+```js
+const nf = new Intl.NumberFormat('en', {style: 'currency', currency: 'USD'})
+nf.formatRange(100, 200) // "$100.00 – $200.00"
+```
+
+**2. 增强的 useGrouping**
+
+- `'always'` - 始终使用分组分隔符
+- `'auto'`（默认）- 根据区域设置决定是否分组
+- `'min2'` - 仅当至少有 2 位数字时才分组
+- `false` - 从不使用分组
+
+**3. 完善的舍入选项**
+
+- **roundingIncrement** - 按指定增量舍入（1、2、5、10、20、25、50、100 等）
+- **roundingMode** - 九种舍入模式：
+  - `'ceil'`、`'floor'`、`'expand'`、`'trunc'`、`'halfCeil'`、`'halfFloor'`、`'halfExpand'`、`'halfTrunc'`、`'halfEven'`
+- **roundingPriority** - 控制有效数字与小数位之间的舍入优先级
+  - `'auto'`、`'morePrecision'`、`'lessPrecision'`
+- **trailingZeroDisplay** - 控制末尾零的显示
+  - `'auto'`（默认）、`'stripIfInteger'`
+
+**4. 字符串十进制数支持**
+
+```js
+// Preserve precision for very large/small numbers
+nf.format('12345678901234567890')
+```
+
+**5. 增强的 signDisplay**
+
+- `'auto'`（默认）、`'always'`、`'never'`、`'exceptZero'`、`'negative'`
+
+#### 保留末尾零（Stage 3）
+
+实现了[保留末尾零草案](https://tc39.es/proposal-intl-keep-trailing-zeros/)。数字字符串在配置的位数限制内保留其原有精度。科学计数法和工程计数法使用精确十进制值选择指数。Number 和 BigInt 输入保持原有行为。
+
+```js
+const nf = new Intl.NumberFormat('en')
+nf.format('1.00') // "1.00"
+nf.format(1) // "1"
+nf.format('1.0000') // "1.000" (default maximumFractionDigits: 3)
+nf.formatRange('1.0', '1.00') // "1.0–1.00"
+
+new Intl.NumberFormat('en', {trailingZeroDisplay: 'stripToMinimum'}).format(
+  '1.00'
+) // "1"
+```
+
+`stripToMinimum` 会移除超出所配置最小小数位或有效数字位数的源末尾零。`stripIfInteger` 仅在舍入结果为整数时移除小数部分。输入字符串中的指数表示法同样保留源精度：`nf.format('1.20e1')` 返回 `"12.0"`。由于这属于 Stage 3 提案，`shouldPolyfill(locale)` 默认不将其作为必需条件；传入 `shouldPolyfill(locale, {stage3: true})` 可检测缺失的原生支持，或直接导入 `@formatjs/intl-numberformat/polyfill-force.js`。
+
+#### 计数法样式
+
+- **`'standard'`** - 标准计数法（默认）
+- **`'scientific'`** - 科学计数法（例如“1.234E3”）
+- **`'engineering'`** - 工程计数法（例如“1.234E3”）
+- **`'compact'`** - 紧凑计数法（例如“1.2K”、“1.2M”）
+  - `compactDisplay`：`'short'` 或 `'long'`
+
+紧凑计数法保留百分号以及货币/会计格式。`useGrouping` 依然生效。百分比分段保持为 `percentSign`。部分原生 ICU 排版与 ECMA-402 当前模型存在差异，请参阅[规范 PR #1117](https://github.com/tc39/ecma402/pull/1117)。
+
+#### 货币选项
+
+- **currencyDisplay**：`'symbol'`、`'narrowSymbol'`、`'code'`、`'name'`
+- **currencySign**：`'standard'`、`'accounting'`
+- 支持所有 ISO 4217 货币代码（150 多种货币）
+
+#### 单位支持
+
+全面支持全部 **45 个 ECMA-402 规范允许的单位**：
+
+**数字存储（11 个单位）**
+
+- `bit`、`byte`、`kilobit`、`kilobyte`、`megabit`、`megabyte`、`gigabit`、`gigabyte`、`terabit`、`terabyte`、`petabyte`
+
+**时长（10 个单位）**
+
+- `year`、`month`、`week`、`day`、`hour`、`minute`、`second`、`millisecond`、`microsecond`、`nanosecond`
+
+**长度（9 个单位）**
+
+- `centimeter`、`meter`、`kilometer`、`millimeter`、`foot`、`inch`、`yard`、`mile`、`mile-scandinavian`
+
+**质量（5 个单位）**
+
+- `gram`、`kilogram`、`ounce`、`pound`、`stone`
+
+**体积（4 个单位）**
+
+- `liter`、`milliliter`、`gallon`、`fluid-ounce`
+
+**面积（2 个单位）**
+
+- `acre`、`hectare`
+
+**温度（2 个单位）**
+
+- `celsius`、`fahrenheit`
+
+**角度（1 个单位）**
+
+- `degree`
+
+**浓度（1 个单位）**
+
+- `percent`
+
+同时支持**复合单位**（例如 `'meter-per-second'`、`'kilogram-per-square-meter'`）
+
+#### 单位显示选项
+
+- `'long'` - 完整单位名称（例如“12.34 meters”）
+- `'short'` - 缩写单位（例如“12.34 m”）
+- `'narrow'` - 最紧凑形式（例如“12.34m”）
+
+### 用法示例
+
+#### 全局导入
+
+```js
+import '@formatjs/intl-numberformat/polyfill.js'
+
+// Currency with accounting sign
+const currency = new Intl.NumberFormat('en', {
+  style: 'currency',
+  currency: 'USD',
+  currencySign: 'accounting',
+})
+currency.format(-100) // "($100.00)"
+
+// Unit formatting
+const unit = new Intl.NumberFormat('en', {
+  style: 'unit',
+  unit: 'kilometer-per-hour',
+  unitDisplay: 'long',
+})
+unit.format(100) // "100 kilometers per hour"
+
+// Rounding with increment
+const rounded = new Intl.NumberFormat('en', {
+  style: 'currency',
+  currency: 'USD',
+  roundingIncrement: 5,
+  minimumFractionDigits: 2,
+  maximumFractionDigits: 2,
+})
+rounded.format(10.03) // "$10.05" (rounded to nearest 0.05)
+
+// Format range
+const range = new Intl.NumberFormat('en', {style: 'percent'})
+range.formatRange(20, 30) // "20%–30%"
+```
+
+<Admonition type="info">
+    全局导入不包含 TypeScript 类型声明。对于 TypeScript 项目，我们建议改用 ES 模块导入。
+
+    如果你选择使用全局导入，为避免类型错误，必须在项目中手动包含对应的类型声明文件（.d.ts）。
+
+</Admonition>
+
+#### ES 模块
+
+```js
+import {NumberFormat} from '@formatjs/intl-numberformat'
+
+// Currency with accounting sign
+const currency = new NumberFormat('en', {
+  style: 'currency',
+  currency: 'USD',
+  currencySign: 'accounting',
+})
+currency.format(-100) // "($100.00)"
+```
+
+## 安装
+
+<Tabs
+groupId="npm"
+defaultValue="npm"
+values={[
+{label: 'npm', value: 'npm'},
+{label: 'yarn', value: 'yarn'},
+{label: 'pnpm', value: 'pnpm'},
+]}>
+<TabItem value="npm">
+
+```sh
+npm i @formatjs/intl-numberformat
+```
+
+</TabItem>
+<TabItem value="yarn">
+
+```sh
+yarn add @formatjs/intl-numberformat
+```
+
+</TabItem>
+<TabItem value="pnpm">
+
+```sh
+pnpm add @formatjs/intl-numberformat
+```
+
+</TabItem>
+</Tabs>
+
+## 依赖要求
+
+本包依赖以下运行时能力：
+
+- 原生 `Proxy` 支持，用于实现构造函数行为。
+
+- [`Intl.getCanonicalLocales`](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Intl/getCanonicalLocales) 或 [Polyfill](intl-getcanonicallocales)
+- [`Intl.Locale`](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Intl/Locale) 或 [Polyfill](intl-locale)。
+- [`Intl.PluralRules`](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/PluralRules) 或 [Polyfill](intl-pluralrules)。
+
+## 特性
+
+涵盖 ES2020 国际化 API 规范（[https://tc39.es/ecma402](https://tc39.es/ecma402)）中的全部内容。
+
+通过 `numberingSystem` 选项或区域设置的 `nu` 扩展支持 CLDR 中的数值计数系统。格式化会使用各系统的数字字符、符号及区域设置模式，包括 Adlam 等辅助平面数字：
+
+```ts
+new Intl.NumberFormat('en', {numberingSystem: 'adlm'}).format(12345.67)
+// '𞥑𞥒,𞥓𞥔𞥕.𞥖𞥗'
+```
+
+## 用法
+
+### 通过 polyfill-fastly.io
+
+你可以使用 [polyfill-fastly.io URL Builder](https://polyfill-fastly.io/) 为 `Intl.NumberFormat` 生成 Polyfill 脚本标签。默认生成的 URL 不包含任何区域设置数据。如需添加区域设置数据，请将 `Intl.NumberFormat.~locale.<locale>` 以及所有必需 Polyfill 的区域设置数据追加到特性列表中。例如：
+
+```html
+<!-- Polyfill Intl.NumberFormat, its dependencies & `en` locale data -->
+<script src="https://polyfill-fastly.io/v3/polyfill.min.js?features=Intl.NumberFormat,Intl.NumberFormat.~locale.en"></script>
+```
+
+如果同时需要为 `Intl.PluralRules` 提供 Polyfill：
+
+```html
+<!-- Polyfill Intl.NumberFormat, its dependencies & `en` locale data -->
+<script src="https://polyfill-fastly.io/v3/polyfill.min.js?features=Intl.NumberFormat,Intl.NumberFormat.~locale.en,Intl.PluralRules.~locale.en"></script>
+```
+
+### 简单用法
+
+```tsx
+import '@formatjs/intl-numberformat/polyfill.js'
+import '@formatjs/intl-numberformat/locale-data/en.js' // locale-data for en
+```
+
+### 动态导入 + 能力检测
+
+`shouldPolyfill()` 会检查原生环境对区域设置查询、范围格式化和分段格式化的支持情况。如果宿主环境探测抛出异常，也会启用 Polyfill。
+
+```tsx
+async function polyfill(locale: string) {
+  const unsupportedLocale = shouldPolyfill(locale)
+  // This locale is supported
+  if (!unsupportedLocale) {
+    return
+  }
+  // Load the polyfill 1st BEFORE loading data
+  await import('@formatjs/intl-numberformat/polyfill-force.js')
+  await import(
+    `@formatjs/intl-numberformat/locale-data/${unsupportedLocale}.js`
+  )
+}
+```
+
+## 支持的单位
+
+### 简单单位
+
+目前，[规范](https://tc39.es/ecma402/#sec-issanctionedsimpleunitidentifier)定义了如下受允许的单位列表。
+
+```tsx
+type Unit =
+  | 'acre'
+  | 'bit'
+  | 'byte'
+  | 'celsius'
+  | 'centimeter'
+  | 'day'
+  | 'degree'
+  | 'fahrenheit'
+  | 'fluid-ounce'
+  | 'foot'
+  | 'gallon'
+  | 'gigabit'
+  | 'gigabyte'
+  | 'gram'
+  | 'hectare'
+  | 'hour'
+  | 'inch'
+  | 'kilobit'
+  | 'kilobyte'
+  | 'kilogram'
+  | 'kilometer'
+  | 'liter'
+  | 'megabit'
+  | 'megabyte'
+  | 'meter'
+  | 'microsecond'
+  | 'mile'
+  | 'mile-scandinavian'
+  | 'millimeter'
+  | 'milliliter'
+  | 'millisecond'
+  | 'minute'
+  | 'month'
+  | 'nanosecond'
+  | 'ounce'
+  | 'percent'
+  | 'petabyte'
+  | 'pound'
+  | 'second'
+  | 'stone'
+  | 'terabit'
+  | 'terabyte'
+  | 'week'
+  | 'yard'
+  | 'year'
+```
+
+### 复合单位
+
+你可以指定 `X-per-Y` 形式的复合单位，其中 `X` 和 `Y` 均为规范允许的简单单位（例如 `kilometer-per-hour`）。本库会自动选择最合适的本地化模式来格式化此类复合单位。
+
+## 计数系统校验
+
+格式正确但不受支持的 `numberingSystem` 选项会回退到该区域设置支持的计数系统。只有格式错误的 Unicode 类型标识符才会抛出 `RangeError`。
+
+## 可调用选项
+
+选项对象可以是带有格式化属性的函数对象。构造函数会直接读取这些属性，而不会调用该函数。
+
+```tsx
+const options = Object.assign(() => {}, {maximumFractionDigits: 2})
+new Intl.NumberFormat('en', options).format(1.234) // '1.23'
+```
+
+## 一致性测试
+
+代码库中的 `:test262` 目标会执行上游测试并对照明确的已知失败基线进行检查。基线检查通过并不意味着所有测试均已通过。运行 `bazel test //packages/intl-numberformat:test262-strict` 可要求零失败。两种模式均会分别报告通过和失败的执行数量。
+
+当设置 `signDisplay: "exceptZero"` 时，NaN 不带符号（英语中为 `"NaN"`）；而 `signDisplay: "always"` 仍会包含正号（`"+NaN"`）。
+
+### 范围参数
+
+`formatRange(start, end)` 和 `formatRangeToParts(start, end)` 要求同时提供两个端点。缺失或为 `undefined` 的端点会在转换任一值前抛出 `TypeError`；NaN 端点会抛出 `RangeError`。
+
+格式化方法遇到 Symbol 值（包括会转换为 Symbol 的对象）时会抛出 `TypeError`。无效的数字字符串仍会格式化为 NaN。
+
+### 选项校验
+
+单位标识符区分大小写：`mile` 有效，而 `MILE` 会抛出 `RangeError`，即使所选样式并不显示单位也是如此。不受支持的舍入增量同样会抛出 `RangeError`。
+
+`microsecond` 和 `nanosecond` 均受支持，包括在复合单位以及 `Intl.supportedValuesOf("unit")` 列表中。
+
+加载 `und` 区域设置数据会保留现有的英语数据。无论注册顺序如何，根模式始终与特定语言的模式保持分离。
+
+### 内置方法
+
+NumberFormat 的方法可调用但不能使用 `new` 构造，且没有自身的 `prototype` 属性。
+
+### 舍入优先级
+
+`roundingPriority` 在移除末尾零之前比较舍入精度。当设置 `minimumSignificantDigits: 2` 和 `minimumFractionDigits: 2` 时，格式化 `1` 在 `"morePrecision"` 下得到 `"1.0"`，在 `"lessPrecision"` 下得到 `"1.00"`。
+
+### 接收者校验
+
+格式化方法要求接收者必须是已初始化的 NumberFormat 实例。普通对象、继承自 NumberFormat.prototype 的对象以及包装实例的 Proxy 都会在参数转换前抛出 `TypeError`。修改真实实例的原型不会移除其内部品牌标记。
+
+`resolvedOptions()` 按规范顺序返回属性，包括将 `roundingPriority` 排在 `trailingZeroDisplay` 之前。
+
+内部复数选择使用空原型选项对象，防止继承的选项 getter 影响 NumberFormat 或使用它的 RelativeTimeFormat。
+
+`useGrouping: "auto"` 遵循 CLDR 的最小分组位数要求。波兰语中的四位数保持不分组，而 `"always"` 仍会强制分组。
+
+区域设置数据会注册 CLDR 默认内容变体（例如英语的 `en-US`）。加载地区数据会保留已显式加载的语言数据。
+
+数字范围会保留特定于区域设置的分隔符。`formatRangeToParts` 会将共享词缀标记为 `shared`，不同的端点符号保持各自独立。
+
+当范围两端格式化结果相同时，会使用符合区域设置习惯的约等号（例如英语中的 `~$3`），其位置遵循区域设置的符号模式。
+
+符号相同时，整个范围可以共享货币或单位词缀；符号不同时则各自保留。
+
+## 区域设置模式预处理
+
+生成的区域设置数据包包含与 Rust SDK 共享的预处理数字模式。`NumberFormat.__addLocaleData()` 仍兼容不含预处理模式的旧版区域设置数据。按区域设置导入依然支持 tree-shaking。
+
+## Rust Hermes 扩展
+
+实验性的 `formatjs_intl_numberformat` crate 使用与 TypeScript Polyfill 相同的生成 CLDR 数据，实现了格式化、分段、范围格式化以及解析选项查询。它支持十进制、百分比、货币和单位样式，包括紧凑、科学和工程计数法。
+
+[Hermes Intl SDK](/docs/guides/hermes-intl) 会将选定的区域设置数据编译进 Rust。如需自定义 Rust 提供方，请构建 `//crates/intl_numberformat:locale_data` 并使用 `Registry::add_locale_data`；未编译数据的注册表初始为空。注册替换数据包时，现有格式化器仍会保留其原有的区域设置记录。`add_unit_data` 用于显式更新共享单位模式。
+
+`Registry::create` 接受区域设置标签和带类型的选项。格式化方法接受宿主规范化后的 ToIntlMathematicalValue 字符串，保留精确的 BigInt 整数。Hermes 外观层负责处理可观测的 JavaScript 类型转换及选项 getter 调用顺序。所有权归属的 C ABI 会将区域设置解析与后续格式化选项分开捕获，在注册表被替换或销毁时仍能保留现有实例。链接 SDK 目标 `:numberformat`，并在规范化之后调用 `formatjs::installNumberFormat`。若使用预编译配置，请加载 `js/38-IntlNumberFormat.js` 并调用接受配置对象的安装器重载。如需在运行时显式覆盖数据，请调用 `Intl.NumberFormat.__addLocaleData(jsonText)`；其内置的复数规则不依赖 JS PluralRules 安装。SDK 包含 Linux/macOS 静态库、公共头文件、适配器源码以及带类型的独立使用方冒烟测试。请参阅 [Hermes SDK 指南](/docs/guides/hermes-intl)。
+
+科学计数法的指数使用本地化数字，且独立于尾数的舍入增量。缺失的货币名称翻译会回退为货币代码。
+
+## 实测性能
+
+### TypeScript 与原生 JavaScript
+
+于 2026-10-31 在 Apple M4 Max、macOS arm64、Node 24.14.0 / ICU 78.2 上测得；源码版本 `56d15e997`。取七轮预热后的中位数。
+
+| 操作                        |  TS ops/s | TS 完整辅助函数 ops/s | 原生 JS ops/s |
+| --------------------------- | --------: | --------------------: | ------------: |
+| format decimal              | 1,599,170 |             1,587,734 |     3,831,639 |
+| formatToParts               | 1,485,792 |             1,448,501 |       830,322 |
+| formatRange                 |   585,925 |               584,530 |        63,138 |
+| formatRangeToParts          |   621,251 |               627,891 |        55,439 |
+| time values x60             |    79,629 |                80,705 |        98,065 |
+| format currency             | 1,212,590 |             1,200,218 |     3,460,517 |
+| format unit                 |   847,284 |               510,565 |     3,103,808 |
+| format percent              | 1,484,939 |             1,473,882 |     3,439,826 |
+| format scientific           |   821,324 |               831,359 |     3,729,988 |
+| format compact              |   320,403 |               271,129 |     3,385,488 |
+| format significant digits   |   728,792 |               760,763 |     3,430,845 |
+| construct + resolvedOptions |   414,271 |               388,558 |       212,664 |
+
+TS 使用宿主 Intl 辅助函数；TS 完整辅助函数安装了全部 FormatJS Intl API。统计不包含模块加载和数据注册。构造行包含 `resolvedOptions()`。以上为桌面端微基准测试，原生区域设置数据可能存在差异。† 表示波动较大的行（轮次最大值/最小值 > 1.5）。请参阅[工作负载、命令和原始结果](https://github.com/formatjs/formatjs/tree/main/benchmarks/polyfills)。
+
+### Rust 核心
+
+| Rust 核心操作               | µs/call | Rust 核心 ops/s |
+| --------------------------- | ------: | --------------: |
+| format decimal              |   0.430 |       2,326,815 |
+| formatToParts               |   0.409 |       2,442,026 |
+| formatRange                 |   1.035 |         966,362 |
+| formatRangeToParts          |   0.950 |       1,052,147 |
+| time values x60             |  14.991 |          66,706 |
+| format currency             |   0.675 |       1,480,993 |
+| format unit                 |   1.022 |         978,777 |
+| format percent              |   0.549 |       1,820,686 |
+| format scientific           |   0.565 |       1,770,631 |
+| format compact              |   0.717 |       1,394,030 |
+| format significant digits   |   0.483 |       2,068,331 |
+| construct + resolvedOptions |   1.057 |         945,655 |
+
+在同一台机器和源码版本下使用优化后的 Rust 构建，预热后测量七轮。Rust 核心计时不包含 Hermes/JSI 及 JS 边界开销，输入为预先准备好的 Rust 字符串/UTF-16。由于数据和 API 边界存在差异，不能直接以此断言相对于 TS/原生 JS 的加速倍数。† 表示轮次最大值/最小值 > 1.5。[工作负载详情和原始结果](https://github.com/formatjs/formatjs/tree/main/benchmarks/polyfills#rust-core-suite)。

@@ -1,0 +1,228 @@
+本指南帮助你从 [i18next](https://www.i18next.com/) / [react-i18next](https://react.i18next.com/) 迁移到 FormatJS / `react-intl`。两者解决的是同一个问题，但在语法、API 和文件约定上有所不同。
+
+## 概念映射
+
+| i18next                                    | FormatJS                                               | 说明                        |
+| ------------------------------------------ | ------------------------------------------------------ | --------------------------- |
+| `i18next.init()`                           | `<IntlProvider>`                                       | FormatJS 使用 React context |
+| `t('key')`                                 | `intl.formatMessage({id: 'key'})`                      | 命令式 API                  |
+| `<Trans>`                                  | `<FormattedMessage>`                                   | 声明式组件                  |
+| `useTranslation()`                         | `useIntl()`                                            | React Hook                  |
+| `i18next-http-backend`                     | 动态 `import()`                                        | 无需插件                    |
+| `i18next-browser-languagedetector`         | `@formatjs/intl-localematcher` + `navigator.languages` | 或使用中间件（Next.js）     |
+| 命名空间文件（`common.json`、`home.json`） | 每个区域设置单个文件（`en.json`）                      | 可手动拆分                  |
+| `interpolation.escapeValue`                | 内置 XSS 防护                                          | FormatJS 默认进行转义       |
+| 插件 / 后端                                | 打包工具插件                                           | SWC、Babel、Vite、TS 转换器 |
+
+## 语法差异
+
+### 插值
+
+```
+# i18next
+Hello, {{name}}!
+
+# FormatJS (ICU MessageFormat)
+Hello, {name}!
+```
+
+ICU MessageFormat 使用单花括号，无需额外的转义配置。
+
+### 复数
+
+```
+# i18next (separate keys)
+"item": "{{count}} item"
+"item_plural": "{{count}} items"
+"item_zero": "No items"        # optional
+
+# FormatJS (ICU MessageFormat — single key)
+"item": "{count, plural, zero {No items} one {# item} other {# items}}"
+```
+
+ICU 复数语法将所有变体保留在同一个字符串中，方便译者查看完整上下文。`#` 符号会被替换为格式化后的数字。
+
+### 序数
+
+```
+# i18next (suffix keys)
+"rank_ordinal_one": "{{count}}st"
+"rank_ordinal_two": "{{count}}nd"
+"rank_ordinal_few": "{{count}}rd"
+"rank_ordinal_other": "{{count}}th"
+
+# FormatJS (ICU MessageFormat)
+"rank": "{count, selectordinal, one {#st} two {#nd} few {#rd} other {#th}}"
+```
+
+### 选择（性别 / 枚举）
+
+```
+# i18next (context)
+"greeting_male": "He left"
+"greeting_female": "She left"
+
+# FormatJS (ICU MessageFormat)
+"greeting": "{gender, select, male {He left} female {She left} other {They left}}"
+```
+
+### 富文本 / HTML
+
+```tsx
+// i18next — uses <Trans> with indexed or named components
+<Trans i18nKey="welcome" components={{bold: <strong />, link: <a href="/terms" />}}>
+  Welcome! Read our <bold>terms</bold> and <link>conditions</link>.
+</Trans>
+
+// FormatJS — uses XML-like tags in the ICU message
+<FormattedMessage
+  defaultMessage="Welcome! Read our <bold>terms</bold> and <link>conditions</link>."
+  values={{
+    bold: chunks => <strong>{chunks}</strong>,
+    link: chunks => <a href="/terms">{chunks}</a>,
+  }}
+/>
+```
+
+## 翻译文件格式
+
+### i18next（嵌套 JSON）
+
+```json
+{
+  "home": {
+    "title": "Welcome",
+    "description": "The best app"
+  },
+  "nav": {
+    "about": "About us"
+  }
+}
+```
+
+### FormatJS（扁平 JSON）
+
+```json
+{
+  "home.title": "Welcome",
+  "home.description": "The best app",
+  "nav.about": "About us"
+}
+```
+
+FormatJS 默认使用扁平的键值对。如果你更倾向于嵌套结构，可以在提取和编译阶段使用 [`@formatjs/cli`](/docs/tooling/cli) 的 `--format` 选项，但运行时始终要求扁平映射。
+
+## 分步迁移
+
+### 1. 安装 FormatJS
+
+<Tabs
+groupId="npm"
+defaultValue="npm"
+values={[
+{label: 'npm', value: 'npm'},
+{label: 'yarn', value: 'yarn'},
+{label: 'pnpm', value: 'pnpm'},
+]}>
+<TabItem value="npm">
+
+```sh
+npm i react-intl
+npm i -D @formatjs/cli
+```
+
+</TabItem>
+<TabItem value="yarn">
+
+```sh
+yarn add react-intl
+yarn add -D @formatjs/cli
+```
+
+</TabItem>
+<TabItem value="pnpm">
+
+```sh
+pnpm add react-intl
+pnpm add -D @formatjs/cli
+```
+
+</TabItem>
+</Tabs>
+
+### 2. 转换翻译文件
+
+将你的 i18next JSON 文件转换为 FormatJS 格式。主要改动包括：
+
+- 使用点号分隔符展平嵌套键（例如 `home.title` → `"home.title"`）
+- 将 `{{variable}}` 转换为 `{variable}`
+- 将复数后缀键（`_one`、`_other`、`_zero`）合并为 ICU 复数语法
+- 将上下文后缀键（`_male`、`_female`）合并为 ICU 选择语法
+
+### 3. 替换 Provider
+
+```diff
+- import {I18nextProvider} from 'react-i18next'
+- import i18n from './i18n'
++ import {IntlProvider} from 'react-intl'
++ import messages from './messages/en.json'
+
+  function App() {
+    return (
+-     <I18nextProvider i18n={i18n}>
++     <IntlProvider locale="en" messages={messages}>
+        <MyApp />
+-     </I18nextProvider>
++     </IntlProvider>
+    )
+  }
+```
+
+### 4. 替换 Hooks 和组件
+
+```diff
+- import {useTranslation} from 'react-i18next'
++ import {useIntl, FormattedMessage} from 'react-intl'
+
+  function MyComponent() {
+-   const {t} = useTranslation()
++   const intl = useIntl()
+
+    return (
+      <div>
+-       <h1>{t('home.title')}</h1>
++       <h1>{intl.formatMessage({id: 'home.title'})}</h1>
+-       <Trans i18nKey="home.welcome" components={{bold: <strong />}}>
+-         Welcome <bold>friend</bold>
+-       </Trans>
++       <FormattedMessage
++         id="home.welcome"
++         defaultMessage="Welcome <bold>friend</bold>"
++         values={{bold: chunks => <strong>{chunks}</strong>}}
++       />
+      </div>
+    )
+  }
+```
+
+### 5. 配置消息提取
+
+用 [`@formatjs/cli extract`](/docs/tooling/cli) 替换原有的 i18next 扫描工具：
+
+```sh
+formatjs extract 'src/**/*.{ts,tsx}' --out-file messages/en.json --id-interpolation-pattern '[sha512:contenthash:base64:6]'
+```
+
+### 6. 渐进式迁移
+
+在迁移期间，你可以同时并行运行两个库：
+
+1. 同时保留 `i18next` 和 `react-intl` 的安装。
+2. 逐个页面或组件进行迁移。
+3. 两个 Provider 可以在组件树中共存。
+4. 所有组件迁移完成后，移除 `i18next`、`react-i18next` 以及相关插件。
+
+<Admonition type="info" title="打包工具插件">
+  建议在迁移早期就配置[打包工具插件](/docs/guides/bundler-plugins)，以便从一开始就获得自动
+  ID 注入和 AST 预编译能力。
+</Admonition>

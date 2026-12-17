@@ -1,0 +1,43 @@
+## 破坏性 API 变更
+
+### 从依赖中移除 Polyfill 包
+
+`@formatjs/intl-displaynames` 和 `@formatjs/intl-listformat` 已从 `react-intl` 的依赖中移除。这减小了包体积，但也意味着如果你的目标环境不原生支持 `Intl.DisplayNames` 或 `Intl.ListFormat`，你需要单独安装这些 Polyfill。
+
+### 需要 TypeScript 5
+
+由于移除了这些 Polyfill 包，`react-intl` 现在依赖 TypeScript 原生提供的 `Intl.DisplayNames` 和 `Intl.ListFormat` 类型定义，而这些类型定义从 TypeScript 5 开始才可用。
+
+变更前：
+
+```json
+{
+  "devDependencies": {
+    "typescript": "^4.7"
+  }
+}
+```
+
+变更后：
+
+```json
+{
+  "devDependencies": {
+    "typescript": "^5.0"
+  }
+}
+```
+
+### 从直接依赖中移除 `@formatjs/ecma402-abstract`
+
+`react-intl` 不再直接依赖 `@formatjs/ecma402-abstract`，而是改用 TypeScript 原生的 `Intl` 类型定义。如果你此前通过 `react-intl` 从 `@formatjs/ecma402-abstract` 导入类型，请改为直接导入。
+
+## 新功能
+
+### 支持 React 19
+
+从 7.0.2 开始，`react-intl` 支持将 React 19 作为对等依赖。7.1.4 放宽了 React 对等依赖的版本范围，使其包含 React 19。
+
+### `dateTimeRange` 格式键
+
+从 7.1.0 开始，新增了 `dateTimeRange` 格式键，可与 `FormattedDateTimeRange` 配合使用。

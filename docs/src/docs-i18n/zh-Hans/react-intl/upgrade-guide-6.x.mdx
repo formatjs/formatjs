@@ -1,0 +1,29 @@
+## 破坏性 API 变更
+
+### React 18 类型修复
+
+`react-intl` v6 修复了与 React 18 的类型兼容性问题。如果你使用 TypeScript，并且此前依赖了旧版（不正确的）类型，可能会看到新的类型错误。
+
+### `@formatjs/cli` 打包为单个文件
+
+`@formatjs/cli` 现在被打包为单个文件。`@vue/compiler-core` 已移至 `peerDependencies`，因此如果你使用 Vue，需要手动安装它：
+
+```bash
+npm install @vue/compiler-core
+```
+
+## 新功能
+
+### `onWarn` 回调
+
+`IntlProvider` 现在接受 `onWarn` 属性，用于处理警告消息（在 5.25.0 中加入，自 6.x 起可用）：
+
+```tsx
+<IntlProvider locale="en" onWarn={msg => console.warn(msg)}>
+  {children}
+</IntlProvider>
+```
+
+### 全局上下文记忆化
+
+从 6.3.0 开始，`IntlContext` 会被记忆化到一个全局变量（`window.__REACT_INTL_CONTEXT__`）中，以处理打包产物中存在多份 `react-intl` 副本的情况。你可以在挂载之前设置 `window.__REACT_INTL_BYPASS_GLOBAL_CONTEXT__ = true` 来禁用此行为。

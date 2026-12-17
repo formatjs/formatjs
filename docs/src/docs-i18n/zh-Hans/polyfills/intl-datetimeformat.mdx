@@ -1,0 +1,437 @@
+经[官方 ECMAScript 一致性测试套件](https://github.com/tc39/test262)验证的 Intl.DateTimeFormat Polyfill。
+
+[![npm Version](https://img.shields.io/npm/v/@formatjs/intl-datetimeformat.svg?style=flat-square)](https://www.npmjs.org/package/@formatjs/intl-datetimeformat)
+![size](https://badgen.net/bundlephobia/minzip/@formatjs/intl-datetimeformat)
+
+<Admonition type="caution">
+  默认内置公历（Gregorian）和 ISO 8601
+  日历。其他日历需要加载可选模块和对应的区域设置模式；请求未加载的日历时会回退到已加载的日历。
+</Admonition>
+
+偏移量形式的 `timeZone` 字符串采用小时/分钟格式，例如 `+05:30`。
+
+时区数据包保留了来自 IANA TZif 文件的历史变更记录以及周期性的未来规则。2100 年之后的夏令时（DST）将继续沿用固定发布版本的规则；后续法律变更需要更新时区数据。
+
+## ECMA-402 规范符合性
+
+私有槽位、区域设置和模式缓存在模块加载时捕获其 WeakMap 方法。
+
+本包实现了 `Intl.DateTimeFormat`。关于测试覆盖情况和已知限制，请参阅[一致性报告](https://github.com/formatjs/formatjs/blob/main/knowledge-base/014-test262-conformance.md)。
+
+模式渲染会将无法识别的字段保留为 `unknown` 分段。两位数宽字段会保留其最后两个 Unicode 码位，包括辅助平面数字字符。
+
+非正数的日历显示年份遵循 [ECMA-402 §11.5.4 step 15.f.iv](https://tc39.es/ecma402/#sec-formatdatetimepattern)：显示年份为 `1 - year`。例如，佛历 0 年显示为 1 年；原生 ICU 当前显示为 0。日历算术运算保留其原始年份。公历/ISO 本地时间记录依据 [§11.5.12 Table 17](https://tc39.es/ecma402/#sec-datetimeformat-tolocaltime-records) 保留带符号的天文年份；格式化时将 0 年转换为公元前 1 年（1 BC），将 −1 年转换为公元前 2 年（2 BC）。
+
+内部区域设置模式解析使用捕获的字符串操作并遵循 [ECMA-402 §9.2.15](https://tc39.es/ecma402/#sec-partitionpattern)。完整的格式化器一致性状态持续记录在前述报告中。
+
+`formatToParts` 结果数组的分配遵循 [ECMA-262 §10.4.2.2 ArrayCreate](https://tc39.es/ecma262/#sec-arraycreate)。返回的每个分段都拥有自身可写、可枚举且可配置的 `type` 和 `value` 数据属性。
+
+TypeScript 和 Rust 版本还在 Bazel CI 中运行独立的 ICU4J 79.1 快照对比测试：共 12,808 个用例，涵盖 17 种区域设置、多种日历、计数系统、夏令时、样式、小数秒和范围分段。快照保留原始 ICU4J 与 ICU4C 证据，包括 ECMA-402 规范要求与 ICU 存在差异的部分；它们并不意味着与 ICU 完全一致。请参阅[快照覆盖情况](https://github.com/formatjs/formatjs/tree/main/crates/intl_datetimeformat/tests)。ICU4C 79 还独立对照 ICU4J 检查了 145 条时段边界范围字符串，包括 12/24 小时制以及显式灵活时段。完整审计同时采集了 5,678 个范围的 ICU4C 字符串与分段。未分类的差异会导致审计失败；端点字段证据用于校验规范修正。生成的范围模板会在匹配前展开；包体积测试用于防止区域设置数据异常膨胀。
+
+### 已实现的特性
+
+#### ✅ 核心方法
+
+- **`format(date)`** - 格式化单个日期/时间
+- **`formatToParts(date)`** - 格式化日期/时间并返回分段数组
+- **`formatRange(startDate, endDate)`** - 格式化日期范围（[提案](https://github.com/tc39/proposal-intl-DateTimeFormat-formatRange)）
+- **`formatRangeToParts(startDate, endDate)`** - 格式化日期范围并返回带来源归属的分段数组
+- **`resolvedOptions()`** - 返回解析后的格式化选项
+
+范围模式可以使用与单日期模式不同的字段宽度。折叠后的范围会复用单日期输出，共享字段使用起始端点的值。
+
+#### Temporal 输入
+
+当在导入本 Polyfill 之前环境中已存在 `globalThis.Temporal` 时，全部四个格式化方法均接受 `Temporal.PlainDate`、`PlainDateTime`、`PlainTime`、`PlainYearMonth`、`PlainMonthDay` 和 `Instant` 值。Plain 类型值使用其本地时钟字段；`Instant` 使用格式化器的时区。范围的两个端点必须具有相同的 Temporal 类型。根据 [Temporal Intl 集成规范](https://tc39.es/proposal-temporal/#sec-temporal-handledatetimevalue)，`ZonedDateTime` 会被拒绝。格式化过程读取捕获的 Temporal 内建方法，忽略实例覆写，并在不修改旧版 `RegExp` 状态的情况下转换输入字段。
+
+对于没有原生 Temporal 的运行时，请安装 [`@formatjs/temporal`](/docs/polyfills/temporal) 并优先加载：
+
+```js
+import '@formatjs/temporal/polyfill.js'
+import '@formatjs/intl-datetimeformat/polyfill-force'
+import '@formatjs/intl-datetimeformat/locale-data/en'
+```
+
+选项仅选择与输入类型相关的字段。无重叠的选项会抛出 `TypeError`；不兼容的日历会抛出 `RangeError`。支持的日历包括 `gregory`、`iso8601`、`buddhist`、`coptic`、`ethiopic`、`ethioaa`、`roc`、`indian`、`islamic-civil`、`islamic-tbla`、`islamic-umalqura`、`persian`、`japanese`、`hebrew`、`chinese` 和 `dangi`。`PlainYearMonth` 和 `PlainMonthDay` 要求格式化器的日历精确匹配，包括 `iso8601`。日历别名会被规范化；例如 `calendar: 'islamicc'` 会选择 `islamic-civil`。
+
+#### ✅ dateStyle 与 timeStyle 选项
+
+- **提案**：[Intl.DateTimeFormat dateStyle & timeStyle](https://github.com/tc39/proposal-intl-datetime-style)
+- **可选值**：`'full'`、`'long'`、`'medium'`、`'short'`
+- **用法**：可单独或组合使用，实现快捷的日期/时间格式化
+- **示例**：
+
+#### 全局导入
+
+```js
+new Intl.DateTimeFormat('en', {dateStyle: 'long', timeStyle: 'short'})
+// "January 1, 2024 at 12:00 PM"
+```
+
+<Admonition type="info">
+    全局导入不包含 TypeScript 类型声明。对于 TypeScript 项目，我们建议改用 ES 模块导入。
+
+    如果你选择使用全局导入，为避免类型错误，必须在项目中手动包含对应的类型声明文件（.d.ts）。
+
+</Admonition>
+
+#### ES 模块
+
+```js
+import {DateTimeFormat} from '@formatjs/intl-datetimeformat'
+
+new DateTimeFormat('en', {dateStyle: 'long', timeStyle: 'short'})
+// "January 1, 2024 at 12:00 PM"
+```
+
+#### ✅ 扩展的 timeZoneName 选项
+
+历史时区格式化会保留 1970 年之前的直接 CLDR 名称，并在回退到本地化 GMT 名称时包含偏移秒数。
+
+支持全部 6 种 `timeZoneName` 取值：
+
+- **`'short'`** - 短标准格式（例如“EST”、“PST”）
+- **`'long'`** - 长标准格式（例如“Eastern Standard Time”）
+- **`'shortOffset'`** - 带 UTC 偏移量的短格式（例如“GMT-5”）
+- **`'longOffset'`** - 带 UTC 偏移量的长格式（例如“GMT-05:00”）
+- **`'shortGeneric'`** - 短通用非地点格式（例如“ET”、“PT”）
+- **`'longGeneric'`** - 长通用非地点格式（例如“Eastern Time”）
+
+#### ✅ 其他特性
+
+- **dayPeriod** - 格式化时段（`'narrow'`、`'short'`、`'long'`）
+- **fractionalSecondDigits** - 控制秒的小数精度（1-3 位）
+- **era** - 格式化纪元信息（`'narrow'`、`'short'`、`'long'`）
+- **hour12** 和 **hourCycle** - 12/24 小时制控制
+- **完整的 IANA 时区支持** - 600 多个时区及精确的夏令时转换
+- **UTC 偏移量时区** - 直接支持偏移量（例如 `'+01:00'`、`'-05:30'`）
+
+### 尚未实现（Stage 2.7 提案 - 尚未定稿）
+
+- **eraDisplay 选项** - 控制纪元显示方式（`'always'`、`'never'`、`'auto'`）
+- **monthCode 支持** - 非公历日历的 ISO 8601 月份代码
+
+## 特性
+
+- [dateStyle/timeStyle](https://github.com/tc39/proposal-intl-datetime-style)
+- [formatRange](https://github.com/tc39/proposal-intl-DateTimeFormat-formatRange)
+
+## 安装
+
+<Tabs
+groupId="npm"
+defaultValue="npm"
+values={[
+{label: 'npm', value: 'npm'},
+{label: 'yarn', value: 'yarn'},
+{label: 'pnpm', value: 'pnpm'},
+]}>
+<TabItem value="npm">
+
+```sh
+npm i @formatjs/intl-datetimeformat
+```
+
+</TabItem>
+<TabItem value="yarn">
+
+```sh
+yarn add @formatjs/intl-datetimeformat
+```
+
+</TabItem>
+<TabItem value="pnpm">
+
+```sh
+pnpm add @formatjs/intl-datetimeformat
+```
+
+</TabItem>
+</Tabs>
+
+## 依赖要求
+
+本包依赖以下运行时能力：
+
+- [`Intl.getCanonicalLocales`](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Intl/getCanonicalLocales) 或 [Polyfill](intl-getcanonicallocales)
+- [`Intl.Locale`](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Intl/Locale) 或 [Polyfill](intl-locale)。
+- 支持 `formatToParts` 且支持所选计数系统的 [`Intl.NumberFormat`](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/NumberFormat)，或 [NumberFormat Polyfill](intl-numberformat)。
+
+`numberingSystem` 选项以及区域设置的 `nu` 扩展支持 CLDR 数值计数系统，包括 Adlam 等辅助平面数字。两位数宽字段会保留两个完整数字。当宿主环境缺少所需的计数系统时，请加载 NumberFormat Polyfill。
+
+## 用法
+
+### 通过 polyfill-fastly.io
+
+你可以使用 [polyfill-fastly.io URL Builder](https://polyfill-fastly.io/) 为 `Intl.DateTimeFormat` 生成 Polyfill 脚本标签。默认生成的 URL 不包含任何区域设置数据。如需添加区域设置数据，请将 `Intl.DateTimeFormat.~locale.<locale>` 以及所有必需 Polyfill 的区域设置数据追加到特性列表中。例如：
+
+```html
+<!-- Polyfill Intl.DateTimeFormat, its dependencies & `en` locale data -->
+<script src="https://polyfill-fastly.io/v3/polyfill.min.js?features=Intl.DateTimeFormat,Intl.DateTimeFormat.~locale.en,Intl.NumberFormat.~locale.en"></script>
+```
+
+### 简单用法
+
+```tsx
+import '@formatjs/intl-datetimeformat/polyfill.js'
+import '@formatjs/intl-datetimeformat/locale-data/en.js' // locale-data for en
+import '@formatjs/intl-datetimeformat/add-all-tz.js' // Add ALL tz data
+```
+
+本 Polyfill 还会将 `Date.prototype.toLocaleString`、`toLocaleDateString` 和 `toLocaleTimeString` 替换为符合 ECMA-402 规范的实现，包括仅设置 `timeZone` 时的标准日期与时间默认值。无效日期返回 `"Invalid Date"`；对于有效日期，无效的区域设置或选项会抛出错误。
+
+替换 `Object.prototype.isPrototypeOf` 不会影响格式化器构造。
+
+### Temporal 命名空间
+
+DateTimeFormat 能够识别 Temporal 内建品牌标记，包括独立打包的命名空间。加载隔离的命名空间时，请在格式化前注册一次：
+
+```js
+DateTimeFormat.__addTemporalNamespace(Temporal)
+```
+
+FormatJS 的 Temporal 安装器会自动执行此注册。读取器在注册时捕获，因此遮蔽实例字段不会改变格式化结果。Temporal 的本地化方法会复用格式化器已加载的区域设置、日历和时区数据。
+
+### 可选日历
+
+基础 Polyfill 和 `locale-data/<locale>.js` 默认包含公历（Gregorian）和 ISO 8601。ISO 8601 使用自身的 CLDR 模式，包括年份在前的数字日期（例如 `2024-01-15`）。公历格式化则遵循对应区域设置的日期顺序。不含 ISO 模式的旧版数据包会回退使用其公历模式。其他日历需要同时加载其算术模块以及对应的本地化名称和模式，请在构造格式化器前完成加载：
+
+```js
+await import('@formatjs/intl-datetimeformat/polyfill-force.js')
+await Promise.all([
+  import('@formatjs/intl-datetimeformat/locale-data/en.js'),
+  import('@formatjs/intl-datetimeformat-calendar-hebrew'),
+  import('@formatjs/intl-datetimeformat-calendar-hebrew/locale-data/en.js'),
+])
+
+new Intl.DateTimeFormat('en', {calendar: 'hebrew'}).format(new Date())
+```
+
+日历模块会自动注册，也可以在安装 Polyfill 之前排队等待。算术模块与区域设置模式可以按任意顺序加载。只有两者均已加载的日历才会参与日历协商；请求未加载的日历会回退到已加载的日历。已创建的格式化器实例会保留其构造时选定的日历。
+
+请为你需要的每个日历安装 `@formatjs/intl-datetimeformat-calendar-<calendar>`，并如上所示导入该包及其 `locale-data/<locale>.js` 入口。需要 `@formatjs/intl-datetimeformat` 7.7.0 或更高版本。
+
+从 7.7.x 升级时，请替换以下导入路径：
+
+- 将 `@formatjs/intl-datetimeformat/calendar-data/<calendar>.js` 替换为 `@formatjs/intl-datetimeformat-calendar-<calendar>`。
+- 将 `@formatjs/intl-datetimeformat/calendar-data/<calendar>/<locale>.js` 替换为 `@formatjs/intl-datetimeformat-calendar-<calendar>/locale-data/<locale>.js`。
+
+`add-all-calendars.js` 已被移除，请按需导入各个日历包。这些包不会安装 `globalThis.Temporal`。
+
+自定义提供方也可以使用相同的注册 API。`__addCalendarData` 接受 `{calendar, dateFromTime}`；回调接收经时区调整后的毫秒数，并返回 `{era, year, month, day}`（月份从 0 开始、日期从 1 开始、年份为纪元内年份）。`__addCalendarLocaleData` 接受 `{locale, calendar, data, formats}`，包含该日历的 CLDR 风格名称和模式。必须同时加载两条记录后才能选择该日历。此提供方 API 是 FormatJS 的扩展。
+
+算术模块也导出其注册记录以供 Ponyfill 使用：
+
+```js
+import {DateTimeFormat} from '@formatjs/intl-datetimeformat'
+import hebrew from '@formatjs/intl-datetimeformat-calendar-hebrew'
+
+DateTimeFormat.__addCalendarData(hebrew)
+// Register base locale data with __addLocaleData and calendar-specific
+// locale records with __addCalendarLocaleData when using the ponyfill directly.
+```
+
+### 动态导入 + 能力检测
+
+```tsx
+async function polyfill(locale: string) {
+  const unsupportedLocale = shouldPolyfill(locale)
+  // This locale is supported
+  if (!unsupportedLocale) {
+    return
+  }
+  // Load the polyfill 1st BEFORE loading data
+  await import('@formatjs/intl-datetimeformat/polyfill-force.js')
+
+  // Parallelize CLDR data loading
+  const dataPolyfills = [
+    import('@formatjs/intl-datetimeformat/add-all-tz.js'),
+    import(`@formatjs/intl-datetimeformat/locale-data/${unsupportedLocale}.js`),
+  ]
+  await Promise.all(dataPolyfills)
+}
+```
+
+### 添加 IANA 时区数据库
+
+时区数据使用 IANA tzdb 2026f。古巴将一直保持 UTC-04 至 2027 年 11 月 7 日；此版本同时修正了巴西 1965 年和 1966 年的时区变更记录。
+
+我们提供了 2 套预处理的 IANA 时区数据：
+
+#### Full：包含 IANA 数据库中的全部时区
+
+```tsx
+import '@formatjs/intl-datetimeformat/polyfill.js'
+import '@formatjs/intl-datetimeformat/add-all-tz.js'
+```
+
+#### Golden：包含 IANA 数据库中的常用时区集合
+
+```tsx
+import '@formatjs/intl-datetimeformat/polyfill.js'
+import '@formatjs/intl-datetimeformat/add-golden-tz.js'
+```
+
+将日期字段与 `timeZoneName` 搭配使用，可获得诸如 `Jan 15, 2026, EST` 的标签。带有转换规则的显式具名时区需要加载对应的数据包；不可用的名称或别名会抛出 `RangeError`。
+
+### UTC 偏移量时区
+
+`timeZone` 选项接受 IANA 时区名称以及分钟精度的 UTC 偏移量。[ECMA-402 §11.1.2](https://tc39.es/ecma402/#sec-createdatetimeformat)
+
+#### 支持的格式
+
+支持以下 UTC 偏移量格式：
+
+- `±HH:MM` - 例如 `"+01:00"`、`"-05:00"`（推荐格式）
+- `±HHMM` - 例如 `"+0100"`、`"-0500"`
+- `±HH` - 例如 `"+01"`、`"-05"`
+
+`resolvedOptions().timeZone` 会将偏移量规范化为 `±HH:MM`。包含秒数的偏移量会抛出 `RangeError`。
+
+#### 用法示例
+
+```tsx
+import '@formatjs/intl-datetimeformat/polyfill.js'
+import '@formatjs/intl-datetimeformat/locale-data/en.js'
+
+// Using UTC offset timezone
+const formatter = new Intl.DateTimeFormat('en-GB', {
+  timeZone: '+01:00',
+  year: 'numeric',
+  month: 'numeric',
+  day: 'numeric',
+  hour: 'numeric',
+  minute: 'numeric',
+})
+
+console.log(formatter.format(new Date('2024-01-01T00:00:00Z')))
+// Output: "01/01/2024, 01:00"
+
+// Works with @date-fns/tz and other libraries
+const dtf = new Intl.DateTimeFormat('en-GB', {
+  timeZone: '+01:00',
+  hour: 'numeric',
+  timeZoneName: 'longOffset',
+})
+```
+
+#### 兼容性
+
+- 无需加载时区数据即可使用 UTC 偏移量和 IANA `Etc/GMT±N` 时区。
+- 兼容 React Native/Hermes 环境中的 `@date-fns/tz` 等库。
+- 行为与 Chrome 和 Node.js 22+ 原生实现保持一致。
+
+### 默认时区
+
+Polyfill 会优先采用宿主 Intl 时区的主名称。如果数据包仅包含宿主别名，则使用该别名；如果两者都不可用，则回退至 `UTC`。
+
+你可以为每个格式化器传入 `timeZone`，或调用 `__setDefaultTimeZone` 设置全局覆盖值。如果替换数据包移除了覆盖值对应的时区，新创建的格式化器会暂时使用宿主时区或 UTC，直到该时区再次可用。
+
+由于 `__setDefaultTimeZone` 不属于规范，调用前请务必检查其是否存在，并确保在加载时区数据之后调用，例如：
+
+```tsx
+import '@formatjs/intl-datetimeformat/polyfill.js'
+import '@formatjs/intl-datetimeformat/add-all-tz.js'
+
+if ('__setDefaultTimeZone' in Intl.DateTimeFormat) {
+  Intl.DateTimeFormat.__setDefaultTimeZone('America/Los_Angeles')
+}
+```
+
+## 测试
+
+Bazel `:test262` 目标会对照经过评审的失败基线运行上游测试套件。基线检查通过并不意味着所有测试均已通过。请参阅[一致性报告](https://github.com/formatjs/formatjs/blob/main/knowledge-base/014-test262-conformance.md)；运行 `bazel test //packages/intl-datetimeformat:test262-strict` 可要求零失败。
+
+## 偏移量时区
+
+`timeZone` 选项接受 `±HH`、`±HHMM` 和 `±HH:MM` 形式的偏移量。包含秒数或小数部分的偏移量会抛出 `RangeError`，即使显式指定的秒数为零也是如此。
+
+加载 `und` 区域设置数据会保留现有的英语数据。无论注册顺序如何，根模式始终与特定语言的模式保持分离。
+
+## 小数时间戳
+
+格式化在执行日历转换前会将小数毫秒时间戳向零截断。例如，`-0.9` 会格式化为 Unix 纪元，与 `0` 一致。同一规则适用于范围的两个端点。数字参数执行一次标准的 `ToNumber` 转换；BigInt 和 Symbol 值会抛出 `TypeError`。在 `format()` 或 `formatToParts()` 中省略日期参数时会使用当前时间。
+
+即使初始化后全局 `Number` 或 `Number.isSafeInteger` 被替换，Temporal Instant 格式化仍能保留纳秒向下取整行为。
+
+## 内置方法
+
+DateTimeFormat 的方法不能使用 `new` 构造，且没有自身的 `prototype` 属性。构造函数的 `length` 为 `0`，`supportedLocalesOf.length` 为 `1`，与其必需参数个数一致。
+
+超出精确的 ±8,640,000,000,000,000 毫秒 TimeClip 边界的日期会抛出 `RangeError`，哪怕仅超出任一端点 1 毫秒。年份计算使用公历算术，因此当有效端点的本地时区偏移跨越原生 Date 范围时也能正确格式化。
+
+DateTimeFormat 方法在转换日期参数之前会先检查接收者是否为已初始化的实例。仅仅继承其原型并不会创建有效的 DateTimeFormat 实例。
+
+解析后的选项遵循规范的属性顺序：`hour12` 紧随 `hourCycle` 之后，样式属性位于组件属性之后。
+
+公历天文 0 年格式化为公元前 1 年（1 BC），公元 1 年为 AD 纪元的起点。
+
+零 UTC 偏移量规范化为 `+00:00`。具名时区匹配仅忽略 ASCII 字母大小写；非 ASCII 相似字符会被拒绝。
+
+遵循 Stage 4 Temporal 时区行为，`resolvedOptions().timeZone` 会以 IANA 大小写保留具名标识符：`asia/calcutta` 变为 `Asia/Calcutta`，`Etc/GMT` 保持为 `Etc/GMT`。格式化时使用关联时区的转换数据和本地化名称。`__setDefaultTimeZone` 同样保留名称。`shouldPolyfill()` 接受原生别名规范化（包括将 `Etc/UTC` 转为 `UTC`），并会检查数字偏移量以及可调用的区域设置、范围和分段方法。如果能力探测抛出异常，也会启用 Polyfill。该检测器不保证 Temporal 集成的完全一致性（包括 Temporal 输入与标识符保留）。
+
+构造函数选项按规范顺序读取一次。默认日期字段应用到内部记录，不会修改调用方传入的选项对象。
+
+不含“at time”连接词的旧版区域设置数据包会使用其标准日期/时间连接词。
+
+每个区域设置都通过选项和 Unicode 扩展支持显式指定 `h11`、`h12`、`h23` 和 `h24` 小时制；默认值仍由区域设置偏好决定。
+
+`hour12` 选项会选择该区域设置对应的 12 小时制或 24 小时制偏好。例如，英语使用 `h12` 或 `h23`；日语使用 `h11` 或 `h23`。
+
+DateTimeFormat 会复用区域设置注册期间解析的模式字段，在构造函数格式匹配期间保留旧版 RegExp 静态属性。
+
+小时制偏好仅在请求了小时字段时才影响匹配。仅含分钟/秒的格式会保留所请求的字段。
+
+范围格式化在显示的精度级别上比较两个端点，并在不同格式化器实例之间保持共享的区域设置回退模式不变。
+
+`dayPeriod` 选项使用本地化的 CLDR 时段，包括正午以及如“in the evening”等灵活时段，名称宽度遵循请求设置。
+
+AM/PM 间距遵循区域设置的默认 CLDR 模式，包括在规范要求处使用窄不换行空格。
+
+区域设置数据会注册 CLDR 默认内容变体（例如英语的 `en-US`）。加载地区数据会保留已显式加载的语言数据。
+
+`formatRangeToParts` 为每个分段标记 `startRange`、`endRange` 或 `shared`。当没有可用的区间模式时，每个端点保留自身字面量，仅分隔符标记为共享。
+
+显式指定 `hourCycle: "h24"` 时，单日期和范围都会将午夜格式化为 `24`。如需将午夜显示为 `00`，请使用 `h23`；`hour12: false` 会选择 `h23`。
+
+范围格式化会忽略未显示的 AM/PM 和灵活时段边界。隐藏的傍晚/夜晚变化不再导致同一天的 24 小时制范围重复显示日期。
+
+范围字段宽度遵循所选区域设置的区间模式。例如，12 小时制区间可能使用不补零的小时，而 `format()` 和 `resolvedOptions()` 仍保留 `hour: '2-digit'`。当区域设置数据提供匹配模式时，组合日期/时间样式会在同一天的时间区间内共享日期部分。
+
+## 基准测试
+
+在代码库中运行 `bazel run //packages/intl-datetimeformat:benchmark`。该基准测试针对 `format`、`formatRange` 和 `formatRangeToParts` 使用固定的 UTC 输入并与原生实现对比，涵盖同日、跨日及折叠范围场景。每个计时任务批处理 16 次调用，不包含构造和区域设置数据注册开销。
+
+## 实测性能
+
+### TypeScript 与原生 JavaScript
+
+于 2026-10-31 在 Apple M4 Max、macOS arm64、Node 24.14.0 / ICU 78.2 上测得；源码版本 `56d15e997`。取七轮预热后的中位数。
+
+| 操作                        | TS ops/s | TS 完整辅助函数 ops/s | 原生 JS ops/s |
+| --------------------------- | -------: | --------------------: | ------------: |
+| format date                 |  849,803 |               772,347 |     2,578,151 |
+| formatToParts               |  822,550 |               727,054 |       996,306 |
+| formatRange                 |  306,935 |               286,979 |        90,907 |
+| formatRangeToParts          |  296,790 |               286,306 |        81,258 |
+| format date time            |  600,028 |               507,938 |     1,761,259 |
+| format fractional seconds   |  673,757 |               586,938 |     1,965,520 |
+| format zone name            |  448,480 |               394,450 |       990,488 |
+| construct + resolvedOptions |    2,837 |                 3,085 |        43,700 |
+
+TS 使用宿主 Intl 辅助函数；TS 完整辅助函数安装了全部 FormatJS Intl API。统计不包含模块加载和数据注册。构造行包含 `resolvedOptions()`。以上为桌面端微基准测试，原生区域设置数据可能存在差异。† 表示波动较大的行（轮次最大值/最小值 > 1.5）。请参阅[工作负载、命令和原始结果](https://github.com/formatjs/formatjs/tree/main/benchmarks/polyfills)。
+
+### Rust 核心
+
+| Rust 核心操作               | µs/call | Rust 核心 ops/s |
+| --------------------------- | ------: | --------------: |
+| format date                 |   1.151 |         868,526 |
+| formatToParts               |   1.153 |         867,064 |
+| formatRange                 |   3.349 |         298,607 |
+| formatRangeToParts          |   3.245 |         308,131 |
+| format date time            |   2.283 |         438,087 |
+| format fractional seconds   |   1.978 |         505,553 |
+| format zone name            |   2.599 |         384,765 |
+| construct + resolvedOptions |  44.814 |          22,314 |
+
+在同一台机器和源码版本下使用优化后的 Rust 构建，预热后测量七轮。Rust 核心计时不包含 Hermes/JSI 及 JS 边界开销，输入为预先准备好的 Rust 字符串/UTF-16。由于数据和 API 边界存在差异，不能直接以此断言相对于 TS/原生 JS 的加速倍数。† 表示轮次最大值/最小值 > 1.5。[工作负载详情和原始结果](https://github.com/formatjs/formatjs/tree/main/benchmarks/polyfills#rust-core-suite)。

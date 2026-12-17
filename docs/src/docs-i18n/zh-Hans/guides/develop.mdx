@@ -1,0 +1,145 @@
+除了专注助力 i18n 生产流水线之外，`formatjs` 还致力于通过 [eslint-plugin-formatjs](/docs/tooling/linter) 提升 i18n 的开发者体验。
+
+## 安装 Linter
+
+<Tabs
+groupId="npm"
+defaultValue="npm"
+values={[
+{label: 'npm', value: 'npm'},
+{label: 'yarn', value: 'yarn'},
+{label: 'pnpm', value: 'pnpm'},
+]}>
+<TabItem value="npm">
+
+```sh
+npm i -D eslint-plugin-formatjs eslint
+```
+
+</TabItem>
+<TabItem value="yarn">
+
+```sh
+yarn add -D eslint-plugin-formatjs eslint
+```
+
+</TabItem>
+<TabItem value="pnpm">
+
+```sh
+pnpm add -D eslint-plugin-formatjs eslint
+```
+
+</TabItem>
+</Tabs>
+
+然后在你的 eslint 配置中添加：
+
+```json
+{
+  "plugins": ["formatjs"],
+  "rules": {
+    "formatjs/no-offset": "error"
+  }
+}
+```
+
+前往 [eslint-plugin-formatjs](/docs/tooling/linter) 了解关于各项规则的更多详情。
+
+## Source map
+
+发布的 JavaScript 打包产物包含带有内嵌源码内容的 source map。`sources/` 下的路径用于标识原始工作区文件和依赖文件，无需单独提供 TypeScript 源文件。打包工具可以直接链接这些 map，而无需解析已安装包外部的路径。
+
+## 错误码
+
+`react-intl` 的设计原则是：遇到配置问题时快速失败，遇到翻译问题时回退到 `defaultLocale`。以下列表展示了我们在运行过程中发出的错误，你可以在测试期间捕获它们：
+
+### `FORMAT_ERROR`
+
+在尝试格式化句子时，某些占位符的值格式不正确，例如向期望 `Date` 的占位符传入了 `string`。
+
+### `UNSUPPORTED_FORMATTER`
+
+当声明了自定义格式但没有对应的格式化器时，会触发此错误。例如：
+
+```tsx
+intl.formatMessage({
+  defaultMessage: 'the price is {p, number, customCurrency}',
+})
+```
+
+但并不存在名为 `customCurrency` 的格式化器。
+
+### `INVALID_CONFIG`
+
+某些配置值存在错误，例如缺少 `locale`。
+
+### `MISSING_DATA`
+
+某些原生 Intl API 不支持特定区域设置，或在配置 Polyfill 时缺少 `locale-data`。这通常发生在较旧版本的浏览器或 Node 环境中，或尝试在尚未支持新 API 的浏览器中使用这些 API 时。
+
+### `MISSING_TRANSLATION`
+
+当我们尝试在 `messages` 中根据给定 `id` 查找翻译消息但未找到，且该 `id` 也没有作为回退的 `defaultMessage` 时，会触发此错误。
+
+<Admonition type="caution" title="日志量">
+  由于每条缺少翻译的消息都会触发此错误，因此触发频率会非常高。如果你将其上报至远程日志系统，务必做好限流处理。
+</Admonition>
+
+### `MISSING_OTHER_CLAUSE`
+
+在消息编译期间，如果 `plural` 或 `select` 参数缺少必需的 `other` 子句，就会触发此错误。根据 ICU MessageFormat 规范，复数和选择参数必须始终包含 `other` 选项作为回退。
+
+例如，以下消息会触发该错误：
+
+```tsx
+intl.formatMessage({
+  defaultMessage: '{count, plural, one {# item} few {# items}}',
+})
+```
+
+要修复该问题，请添加 `other` 子句：
+
+```tsx
+intl.formatMessage({
+  defaultMessage: '{count, plural, one {# item} few {# items} other {# items}}',
+})
+```
+
+## Test262 Polyfill 覆盖情况
+
+每个 Intl Polyfill 都有三个 Bazel 目标：
+
+- `:test262` 会对照经过评审的失败基线执行完整的固定版本测试套件。
+- `:test262-strict` 要求每一次执行都必须通过。
+- `:test262-native` 在不启用 Polyfill 的情况下，使用固定版本的 Node 运行时运行同一套测试。
+
+基线检查会单独报告失败项，并拒绝新增失败、诊断信息变更、缺失执行以及意外通过。基线检查通过并不代表完全符合规范。子 realm 同样会应用 Polyfill；所有测试框架模式均使用带稳定 Temporal 支持的固定版本 Node 26.8.1。构建工具继续使用 Node 24.14.0。组合安装多个 Polyfill 的覆盖率仍作为单独工作推进。
+
+Test262 的 strict 和 native 目标使用 rules_js 生成的 harness 测试规则。基线测试会调用生成的 harness 二进制文件，并在同一个测试中校验其输出的 JSON 和退出码。报告作为测试产物输出；使用 `--nocache_test_results` 可重新执行 harness。Realm prelude 仍作为生成输入保留。
+
+## npm 发布恢复
+
+Release Please 在运行后会对每个当前公开包的版本与 npm 进行对账。即使最新提交未修改某些包，之前发布失败而缺失的版本也会被纳入处理。恢复流程会重新校验注册表元数据；缺失的版本会被重试，而注册表错误会中止恢复流程。
+
+发布工作流仅构建选定包的产物，先发布工作区依赖包，并在发布依赖方之前验证其版本已出现在 npm 上。已存在的版本会被跳过，因此维护者在解决发布失败原因后，可以使用受影响的 `npm_paths` 重试 `release.yml`。
+
+## Rust 发布恢复
+
+Crate 发布事件会先发布缺失的本地依赖，再发布其依赖方。已发布的版本会被跳过；每次上传都必须先出现在 crates.io 索引中，发布才会继续。注册表错误会中止本次运行。
+
+通过 `crates-release.yml` 选择受影响的 crate 即可重试失败的发布。保持 `dry_run` 启用可在不上传的情况下校验缺失的 crate；关闭该选项即可正式发布。生成的数据依然来自 Bazel 包组装流程。
+
+## Rust BUILD 文件维护
+
+修改 Rust 模块或导入后，使用以下命令重新生成 BUILD 文件：
+
+```sh
+bazel run //:gazelle -- -strict
+bazel run //:gazelle -- -strict -mode=diff
+bazel test //crates/... //packages/icu-messageformat-parser/integration-tests:integration_tests
+```
+
+保持 Rust crate 根目录文件（`lib.rs`、`main.rs`）与 BUILD 文件位于同一目录。将测试放在独立的 `*.test.rs` 文件中，并导入公开的库 API。Gazelle 会自动发现这些文件；测试宏会为每个目标生成一个聚合的 main。将测试辅助代码放在同级测试模块中，不要新增仅供测试使用的公开 API。
+
+内部导入按 crate 名称解析。根级 Cargo 依赖声明和 lockfile 用于选择外部简写别名。将特性开关、原生链接器设置、发布目标和测试数据保留在 BUILD 文件中。Cargo 清单仍用于描述发布的 crate，而仓库的构建与测试由 Bazel 负责管理。

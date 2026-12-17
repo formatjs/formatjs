@@ -1,0 +1,233 @@
+处理使用 react-intl 的模块中的字符串消息以供翻译，具体包括：
+
+- 解析并校验消息是否符合 ICU 规范，无任何语法问题。
+- 从消息描述符中移除 `description` 以节省字节数，因为它在运行时不会被使用。
+- 可选地从消息描述符中移除 `defaultMessage` 以节省字节数，因为它在运行时不会被使用。
+- 根据指定模式自动注入消息 ID。
+
+## 安装
+
+<Tabs
+groupId="npm"
+defaultValue="npm"
+values={[
+{label: 'npm', value: 'npm'},
+{label: 'yarn', value: 'yarn'},
+{label: 'pnpm', value: 'pnpm'},
+]}>
+<TabItem value="npm">
+
+```sh
+npm i babel-plugin-formatjs
+```
+
+</TabItem>
+<TabItem value="yarn">
+
+```sh
+yarn add babel-plugin-formatjs
+```
+
+</TabItem>
+<TabItem value="pnpm">
+
+```sh
+pnpm add babel-plugin-formatjs
+```
+
+</TabItem>
+</Tabs>
+
+## 用法
+
+**此 Babel 插件仅访问 `import` React Intl 的 ES6 模块。**
+
+应用默认语言的默认消息描述符将从以下位置进行处理：`defineMessages()`、`defineMessage()`、`intl.formatMessage` 和 `<FormattedMessage>`；它们均为 React Intl 包的具名导出。
+
+此插件本身不会启用任何语法解析。要从 `<FormattedMessage>` 元素中提取消息，你必须在自己的 Babel 配置中启用 JSX 解析（例如 `@babel/preset-react`、用于 `.tsx` 文件的 `@babel/preset-typescript`，或 `@babel/plugin-syntax-jsx`），这在使用 JSX 的项目中通常已经配置好了。
+
+启用 TypeScript 解析后，消息值和内联描述符可以使用 `satisfies`、`as`、非空断言以及类型断言。这些包装语法同样适用于 `defineMessages` 映射及其条目，包括嵌套包装：
+
+```tsx
+;<FormattedMessage defaultMessage={`Hello` satisfies string} />
+
+const messages = defineMessages({
+  greeting: {
+    defaultMessage: 'Hello' as const,
+    description: 'Greeting',
+  } satisfies MessageDescriptor,
+} as const)
+```
+
+值仍然必须可静态求值。字符串重写会保留其包装语法；`ast: true` 会将整个消息值替换为编译后的 AST，而 `removeDefaultMessage: true` 会移除对应的属性或特性。
+
+### 通过 `babel.config.json`（推荐）
+
+**babel.config.json**
+
+```json
+{
+  "plugins": [
+    [
+      "formatjs",
+      {
+        "idInterpolationPattern": "[sha512:contenthash:base64:6]",
+        "ast": true
+      }
+    ]
+  ]
+}
+```
+
+### 通过 Node API
+
+提取出的消息描述符可通过 Babel `transform()` API 返回对象上的 `metadata` 属性获取：
+
+```javascript
+transform('code', {
+  plugins: ['formatjs'],
+}) // => { code, map, ast, metadata['formatjs'].messages, metadata['formatjs'].meta };
+```
+
+## 选项
+
+### **`overrideIdFn`**
+
+签名为 `(id: string, defaultMessage: string, description: string|object) => string` 的函数，允许你在提取出的 JavaScript 和消息中同时覆盖 ID。
+
+### **`idInterpolationPattern`**
+
+如果某些消息描述符没有 id，将使用此 `pattern` 自动为其生成 ID。默认值为 `[sha512:contenthash:base64:6]`。哈希算法请参阅 [nodejs crypto createHash](https://nodejs.org/api/crypto.html#crypto_crypto_createhash_algorithm_options)，摘要编码请参阅 [nodejs buffer 文档](https://nodejs.org/api/buffer.html#buffer_buffers_and_character_encodings)。
+
+使用 `[content]` 可以插入未经哈希的原始内容而非哈希值：即默认消息，若存在描述则后接 `#` 和描述内容。例如，`"idInterpolationPattern": "[content]"` 会直接将每条默认消息作为其自身的 ID。
+
+### **`removeDefaultMessage`**
+
+提取后在生成的 js 中移除 `defaultMessage` 字段。
+
+### **`additionalComponentNames`**
+
+用于提取消息的额外组件名称，例如：`['FormattedFooBarMessage']`。
+
+此选项适用于创建内置了 react-intl 功能的包装组件。例如，如果你有一个内部使用 `formatMessage` 的自定义按钮组件：
+
+```tsx
+// Your wrapper component - must accept same props as FormattedMessage
+function CustomButton({id, defaultMessage, description, values, onClick}) {
+  const intl = useIntl()
+  return (
+    <button onClick={onClick}>
+      {intl.formatMessage({id, defaultMessage, description}, values)}
+    </button>
+  )
+}
+
+// Usage - this will be extracted when CustomButton is in additionalComponentNames
+;<CustomButton
+  defaultMessage="Click me"
+  description="Button text"
+  onClick={handleClick}
+/>
+```
+
+**配置：**
+
+```json
+{
+  "plugins": [
+    [
+      "formatjs",
+      {
+        "idInterpolationPattern": "[sha512:contenthash:base64:6]",
+        "additionalComponentNames": ["CustomButton"]
+      }
+    ]
+  ]
+}
+```
+
+**注意**：默认情况下，我们会检查 `FormattedMessage` 是否从 `moduleSourceName` 导入，以确保变量别名能正常工作。此选项不会执行该检查，因此安全性较低——任何具有指定名称的组件无论从何处导入都会被处理。
+
+有关创建支持自动 ID 生成的包装组件的完整指南，请参阅[包装组件指南](/docs/guides/wrapper-components)。
+
+### **`additionalFunctionNames`**
+
+用于提取消息的额外函数名称，例如：`['$formatMessage']`。
+
+当你想围绕 `formatMessage` 创建自定义函数包装器或使用更短的别名时，此选项非常有用。例如：
+
+```tsx
+// Custom translation hook - wrapper must match formatMessage signature
+function useTranslation() {
+  const intl = useIntl()
+  const t = (descriptor, values) => intl.formatMessage(descriptor, values)
+  return {t}
+}
+
+// Usage - this will be extracted when 't' is in additionalFunctionNames
+function MyComponent() {
+  const {t} = useTranslation()
+  return (
+    <div>{t({defaultMessage: 'Hello world', description: 'Greeting'})}</div>
+  )
+}
+```
+
+**配置：**
+
+```json
+{
+  "plugins": [
+    [
+      "formatjs",
+      {
+        "idInterpolationPattern": "[sha512:contenthash:base64:6]",
+        "additionalFunctionNames": ["t", "$formatMessage"]
+      }
+    ]
+  ]
+}
+```
+
+有关创建支持自动 ID 生成的函数包装器的完整指南，请参阅[包装组件指南](/docs/guides/wrapper-components)。
+
+### **`pragma`**
+
+解析特定的额外自定义 pragma。这允许你为某些文件标记元数据（例如 `project`）。例如对于如下文件：
+
+```tsx
+// @intl-meta project:my-custom-project
+<FormattedMessage defaultMessage="foo" id="bar" />
+```
+
+配合选项 `{pragma: "@intl-meta"}`，我们会将 `// @intl-meta project:my-custom-project` 解析为结果文件中的 `{project: 'my-custom-project'}`。
+
+### **`ast`**
+
+将 `defaultMessage` 预解析为 AST 以提升运行时性能。当 `removeDefaultMessage` 为 `true` 时，此标志不生效。
+
+### **`preserveWhitespace`**
+
+设置为 true 时，将禁用消息首尾空白修剪。
+
+### **`throws`**
+
+默认为 `true`。设置为 `false` 可跳过提取失败的消息描述符。被跳过的描述符将保持原样。
+
+### **`flatten`**
+
+是否尽可能提升选择器并扁平化句子。例如：
+
+```
+I have {count, plural, one{a dog} other{many dogs}}
+```
+
+会变为
+
+```
+{count, plural, one{I have a dog} other{I have many dogs}}
+```
+
+复数 `#` 的作用域和偏移量会被保留。如果提升某些选择器会改变 `#` 输出的数字，这些选择器将保持嵌套。
+
+其目标是尽可能提供完整的句子，因为支离破碎的句子对译者不够友好。使用 `overrideIdFn` 或 `idInterpolationPattern` 时，此转换会在 ID 生成之前执行，从而确保 ID 基于扁平化后的消息格式生成。

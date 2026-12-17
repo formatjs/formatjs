@@ -1,0 +1,264 @@
+Intl.DurationFormat 的 Polyfill
+
+[![npm Version](https://img.shields.io/npm/v/@formatjs/intl-durationformat.svg?style=flat-square)](https://www.npmjs.com/package/@formatjs/intl-durationformat)
+![size](https://badgen.net/bundlephobia/minzip/@formatjs/intl-durationformat)
+
+## ECMA-402 规范符合性
+
+本包实现了 `Intl.DurationFormat`。关于测试覆盖情况和已知限制，请参阅[一致性报告](https://github.com/formatjs/formatjs/blob/main/knowledge-base/014-test262-conformance.md)。
+
+类时长对象的字段只会进行一次 Number 转换。小数或非有限值会抛出 `RangeError`；BigInt 和 Symbol 值会抛出 `TypeError`。
+
+宿主对象（例如 `document.all`）在作为选项和类时长字段使用时仍保留对象语义，包括通过 `Temporal.Duration.prototype.toLocaleString` 进行格式化时。
+
+Temporal 可以在 DurationFormat 之前或之后加载。加载兼容的 Temporal 实现后，注册其命名空间即可格式化带品牌标记的时长对象和 ISO 时长字符串：
+
+```ts
+import {DurationFormat} from '@formatjs/intl-durationformat'
+
+DurationFormat.__addTemporalNamespace(Temporal)
+new DurationFormat('en', {style: 'digital'}).format('PT1H2M3S') // '1:02:03'
+```
+
+FormatJS 的 Temporal 安装器会自动完成注册。请在修改 Temporal 的公共方法或 getter 之前完成注册；格式化时会使用捕获的内建方法。
+
+### 规范详情
+
+- **TC39 提案**：[Intl.DurationFormat](https://tc39.es/proposal-intl-duration-format/)
+- **阶段**：Stage 4（已定稿）
+- **ECMA-402 版本**：第 12 版（2025 年 6 月）
+- **规范页码**：57-62
+
+### ✅ 已实现全部特性
+
+#### 核心方法
+
+- **`format(duration)`** - 将时长对象格式化为本地化字符串
+- **`formatToParts(duration)`** - 格式化时长并返回分段数组
+- **`resolvedOptions()`** - 返回解析后的格式化选项
+- **`supportedLocalesOf(locales)`** - 检查支持哪些区域设置
+
+#### 样式选项
+
+支持全部 4 种样式值：
+
+- **`'long'`** - 完整格式（例如“3 hours, 25 minutes”）
+- **`'short'`**（默认）- 缩写格式（例如“3 hr, 25 min”）
+- **`'narrow'`** - 最紧凑格式（例如“3h 25m”）
+- **`'digital'`** - 数字时钟格式（例如“3:25:00”）
+
+#### 时长单位
+
+全面支持全部 10 个时长字段：
+
+- **年**（`years`）
+- **月**（`months`）
+- **周**（`weeks`）
+- **天**（`days`）
+- **小时**（`hours`）
+- **分钟**（`minutes`）
+- **秒**（`seconds`）
+- **毫秒**（`milliseconds`）
+- **微秒**（`microseconds`）
+- **纳秒**（`nanoseconds`）
+
+每个单位都支持多种格式样式：
+
+- `'long'`、`'short'`、`'narrow'` - 文本格式
+- `'numeric'` - 数字格式
+- `'2-digit'` - 两位数格式（适用于小时、分钟、秒）
+
+#### 显示控制
+
+按单位设置的显示选项，可选值为 `'always'` | `'auto'`：
+
+- `yearsDisplay`、`monthsDisplay`、`weeksDisplay`、`daysDisplay`
+- `hoursDisplay`、`minutesDisplay`、`secondsDisplay`
+- `millisecondsDisplay`、`microsecondsDisplay`、`nanosecondsDisplay`
+
+设为 `'auto'` 时会省略零值；设为 `'always'` 时会包含零值。
+
+#### 其他选项
+
+- **`fractionalDigits`** - 控制小数精度（0-9 位）
+- **`numberingSystem`** - 其他计数系统（支持 50 多种）
+- **`localeMatcher`** - 区域设置解析算法（`'best fit'` 或 `'lookup'`）
+
+### 用法示例
+
+#### 全局导入
+
+```js
+import '@formatjs/intl-durationformat/polyfill.js'
+
+const formatter = new Intl.DurationFormat('en', {
+  style: 'long',
+  hours: 'numeric',
+  minutes: 'numeric',
+  seconds: 'numeric',
+})
+
+formatter.format({hours: 3, minutes: 25, seconds: 7})
+// "3 hours, 25 minutes, 7 seconds"
+
+// Digital format
+const digital = new Intl.DurationFormat('en', {style: 'digital'})
+digital.format({hours: 1, minutes: 30, seconds: 45})
+// "1:30:45"
+
+// formatToParts
+const parts = formatter.formatToParts({hours: 2, minutes: 30})
+// [
+//   {type: "integer", value: "2", unit: "hour"},
+//   {type: "literal", value: " hours, "},
+//   {type: "integer", value: "30", unit: "minute"},
+//   {type: "literal", value: " minutes"}
+// ]
+```
+
+<Admonition type="info">
+    全局导入不包含 TypeScript 类型声明。对于 TypeScript 项目，我们建议改用 ES 模块导入。
+
+    如果你选择使用全局导入，为避免类型错误，必须在项目中手动包含对应的类型声明文件（.d.ts）。
+
+</Admonition>
+
+#### ES 模块
+
+```js
+import {DurationFormat} from '@formatjs/intl-durationformat'
+
+const formatter = new DurationFormat('en', {
+  style: 'long',
+  hours: 'numeric',
+  minutes: 'numeric',
+  seconds: 'numeric',
+})
+
+formatter.format({hours: 3, minutes: 25, seconds: 7})
+// "3 hours, 25 minutes, 7 seconds"
+```
+
+## 安装
+
+<Tabs
+groupId="npm"
+defaultValue="npm"
+values={[
+{label: 'npm', value: 'npm'},
+{label: 'yarn', value: 'yarn'},
+{label: 'pnpm', value: 'pnpm'},
+]}>
+<TabItem value="npm">
+
+```sh
+npm i @formatjs/intl-durationformat
+```
+
+</TabItem>
+<TabItem value="yarn">
+
+```sh
+yarn add @formatjs/intl-durationformat
+```
+
+</TabItem>
+<TabItem value="pnpm">
+
+```sh
+pnpm add @formatjs/intl-durationformat
+```
+
+</TabItem>
+</Tabs>
+
+## 依赖要求
+
+- [`Intl.ListFormat`](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Intl/ListFormat) 或 [Polyfill](intl-listformat)
+- [`Intl.NumberFormat`](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Intl/NumberFormat) 或 [Polyfill](intl-numberformat)。
+
+请在创建 DurationFormat 实例之前加载所需的 NumberFormat 或 ListFormat Polyfill。请使用对应包的 `polyfill` 或 `polyfill-force` 入口点，以便新实例能够使用已安装的格式化器。每个实例都会保留其在构造时选定的格式化器。
+
+## 用法
+
+### 简单用法
+
+```tsx
+import '@formatjs/intl-durationformat/polyfill.js'
+```
+
+### 动态导入 + 能力检测
+
+```tsx
+import {shouldPolyfill} from '@formatjs/intl-durationformat/should-polyfill.js'
+
+async function polyfill() {
+  if (shouldPolyfill()) {
+    await import('@formatjs/intl-durationformat/polyfill-force.js')
+  }
+}
+```
+
+## 计数系统校验
+
+格式正确但不受支持的 `numberingSystem` 选项会回退到该区域设置支持的计数系统。只有格式错误的 Unicode 类型标识符才会抛出 `RangeError`。
+
+## 时长记录校验
+
+每个时长字段都会按 ECMA-402 规定的顺序读取一次。字段必须能转换为同符号的有限整数。无效的数字字段会抛出 `RangeError`；空记录会抛出 `TypeError`。年、月、周的绝对值必须小于 `2 ** 32`；规范化后的总秒数绝对值必须小于 `2 ** 53`。亚秒部分会精确参与边界比较。
+
+## 内置元数据
+
+`DurationFormat.length` 为 `0`；`DurationFormat.supportedLocalesOf.length` 为 `1`。实例通过 `Symbol.toStringTag` 标识为 `[object Intl.DurationFormat]`。`resolvedOptions()` 按规范顺序返回属性，并在未显式设置值时省略 `fractionalDigits`。
+
+## 负时长
+
+负时长仅在第一个显示的单位上带有一个负号。这同样适用于前导零：在英语中，对 `{seconds: -1}` 进行数字时钟格式化会得到 `"-0:00:01"`。在 `format()` 和 `formatToParts()` 中，后续单位均省略符号。
+
+数字样式的时长字段即使数值很大也不会包含分组分隔符。时钟分隔符遵循构造格式化器时解析得到的区域设置。文本样式保留区域设置的分组规则。小数运算保留每个输入 Number 的精确整数值，包括超出安全整数范围的值。
+
+数字时间样式会向更小的时间单位传播。分钟和秒默认保持显示；更小的亚秒单位使用 `auto`。亚秒单位不能请求 `always` 显示，也不能后接文本样式的单位。
+
+即使设置了 `minutesDisplay: "auto"`，在已显示的数字小时和秒之间仍会保留零分钟。例如，`{hours: 1, seconds: 1}` 会格式化为 `"1:00:01"`。
+
+计数系统解析会包含所选 `Intl.NumberFormat` 依赖支持的系统，并将区域设置默认系统排在首位。支持情况按构造函数惰性检查。时间分隔符数据包含 CLDR 提供的每条计数系统符号记录。
+
+### Temporal 集成
+
+如果在加载本包之前环境中已存在 Temporal 实现，`format` 和 `formatToParts` 会通过 `Temporal.Duration.from` 接受 ISO 时长字符串。读取 Temporal 时长时会使用捕获的内建 getter，因此后续对 `Temporal.Duration.prototype` 的修改不会影响格式化结果。普通类时长对象仍保持 ECMA-402 规定的属性读取顺序。
+
+在没有 Temporal 时，类时长对象依然受支持，但时长字符串会抛出 `RangeError`。此集成遵循 Temporal 提案对 Intl 的变更。
+
+## Rust Hermes 扩展
+
+原生移植版在 Rust 中实现了时长校验、区域设置/选项解析和格式化。Hermes 外观层保留了有序 getter、原始类型转换、接收者品牌标记以及捕获的 Temporal 内建方法。源码安装器和字节码安装器使用同一工厂，两者均与本 TypeScript 包进行对比验证。
+
+时长区域设置与时间分隔符元数据保持静态。原生 NumberFormat 和 ListFormat 依赖使用编译后的 SDK 区域设置数据，无需公开 JS 格式化器回调。有关安装、数据钩子、Temporal 加载时机及独立使用方示例，请参阅 [Hermes SDK 指南](/docs/guides/hermes-intl)。
+
+## 实测性能
+
+### TypeScript 与原生 JavaScript
+
+于 2026-10-31 在 Apple M4 Max、macOS arm64、Node 24.14.0 / ICU 78.2 上测得；源码版本 `56d15e997`。取七轮预热后的中位数。
+
+| 操作                        | TS ops/s | TS 完整辅助函数 ops/s | 原生 JS ops/s |
+| --------------------------- | -------: | --------------------: | ------------: |
+| format long                 |   89,664 |                89,675 |        31,950 |
+| formatToParts long          |   91,340 |                89,470 |        29,683 |
+| format digital              |  132,696 |               176,617 |        77,434 |
+| formatToParts digital       |  134,372 |               172,715 |        65,289 |
+| construct + resolvedOptions |  184,968 |               175,152 |        33,707 |
+
+TS 使用宿主 Intl 辅助函数；TS 完整辅助函数安装了全部 FormatJS Intl API。统计不包含模块加载和数据注册。构造行包含 `resolvedOptions()`。以上为桌面端微基准测试，原生区域设置数据可能存在差异。† 表示波动较大的行（轮次最大值/最小值 > 1.5）。请参阅[工作负载、命令和原始结果](https://github.com/formatjs/formatjs/tree/main/benchmarks/polyfills)。
+
+### Rust 核心
+
+| Rust 核心操作               | µs/call | Rust 核心 ops/s |
+| --------------------------- | ------: | --------------: |
+| format long                 |   4.084 |         244,837 |
+| formatToParts long          |   3.996 |         250,227 |
+| format digital              |   1.719 |         581,591 |
+| formatToParts digital       |   1.628 |         614,293 |
+| construct + resolvedOptions |   0.806 |       1,241,261 |
+
+在同一台机器和源码版本下使用优化后的 Rust 构建，预热后测量七轮。Rust 核心计时不包含 Hermes/JSI 及 JS 边界开销，输入为预先准备好的 Rust 字符串/UTF-16。由于数据和 API 边界存在差异，不能直接以此断言相对于 TS/原生 JS 的加速倍数。† 表示轮次最大值/最小值 > 1.5。[工作负载详情和原始结果](https://github.com/formatjs/formatjs/tree/main/benchmarks/polyfills#rust-core-suite)。

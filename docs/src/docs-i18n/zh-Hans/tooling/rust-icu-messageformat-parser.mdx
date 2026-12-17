@@ -1,0 +1,227 @@
+---
+title: ICU MessageFormat Parser (Rust)
+---
+
+## 概览
+
+ICU MessageFormat 解析器的高性能 Rust 实现，为 Rust 应用提供原生解析能力。
+
+## 特性
+
+- **🚀 高性能**：比 JavaScript 解析器快 2.3–3.5 倍（优化构建）
+- **🌐 完整支持 ICU MessageFormat**：完整的语法支持，包括复数、选择和格式化
+- **🔒 类型安全**：强类型 AST，并提供全面的错误处理
+- **🎯 零拷贝解析**：高效解析，尽可能减少内存分配
+- **🧪 经过充分测试**：全面的测试套件确保正确性
+
+## 安装
+
+添加到你的 `Cargo.toml` 中：
+
+```toml
+[dependencies]
+formatjs_icu_messageformat_parser = "2"
+```
+
+## 用法
+
+```rust
+use formatjs_icu_messageformat_parser::{Parser, ParserOptions};
+
+fn main() {
+    let message = "Hello {name}! You have {count, plural, one{# message} other{# messages}}.";
+    let options = ParserOptions::default();
+    let parser = Parser::new(message, options);
+
+    match parser.parse() {
+        Ok(ast) => {
+            println!("Parsed AST: {:?}", ast);
+        }
+        Err(e) => {
+            eprintln!("Parse error: {}", e);
+        }
+    }
+}
+```
+
+## API 参考
+
+### `Parser::new(message: &str, options: ParserOptions) -> Parser`
+
+创建一个新的解析器实例。
+
+**参数：**
+
+- `message`：要解析的 ICU MessageFormat 字符串
+- `options`：解析器配置选项
+
+### `Parser::parse(&self) -> Result<Vec<MessageFormatElement>, ParserError>`
+
+解析消息并返回 AST。
+
+**返回值：**
+
+- `Ok(Vec<MessageFormatElement>)`：成功时返回解析后的 AST
+- `Err(ParserError)`：失败时返回详细的错误信息
+
+### `ParserOptions`
+
+解析器的配置选项：
+
+```rust
+pub struct ParserOptions {
+    pub ignore_tag: bool,           // Treat HTML-like tags as literals
+    pub should_parse_skeletons: bool, // Parse number/date skeletons
+    pub capture_location: bool,      // Include location info in AST
+}
+```
+
+### AST 类型
+
+解析器会生成强类型的 AST，包含以下元素类型：
+
+- `LiteralElement`：纯文本
+- `ArgumentElement`：简单变量引用 `{name}`
+- `NumberElement`：数字格式化 `{price, number, ::currency/USD}`
+- `DateElement`：日期格式化 `{today, date, short}`
+- `TimeElement`：时间格式化 `{now, time, short}`
+- `PluralElement`：复数规则 `{count, plural, one{#} other{#}}`
+- `SelectElement`：选择分支 `{gender, select, male{he} female{she}}`
+- `TagElement`：类 HTML 标签 `<b>text</b>`
+- `PoundElement`：井号 `#`（复数规则中的占位符）
+
+## 实用函数
+
+### AST 操作
+
+```rust
+use formatjs_icu_messageformat_parser::{hoist_selectors, is_structurally_same};
+
+// Hoist nested selectors to top level
+let hoisted_ast = hoist_selectors(ast);
+
+// Compare two ASTs for structural equivalence
+let are_same = is_structurally_same(
+    &source_ast,
+    &target_ast,
+    "message.id".to_string()
+);
+```
+
+`is_structurally_same` 接受共享的日期/时间参数，例如
+`Resets {resetDate, date, ::EEE} at {resetDate, time, short}.`
+译文可以调整这些格式的顺序，但必须同时保留这两种用途。
+
+### AST 打印
+
+```rust
+use formatjs_icu_messageformat_parser::print_ast;
+
+// Convert AST back to ICU MessageFormat string
+let message = print_ast(&ast);
+println!("{}", message);
+```
+
+## 示例
+
+### 解析复数
+
+```rust
+use formatjs_icu_messageformat_parser::{Parser, ParserOptions, MessageFormatElement};
+
+let message = "I have {count, plural, one{# dog} other{# dogs}}.";
+let parser = Parser::new(message, ParserOptions::default());
+let ast = parser.parse().unwrap();
+
+// Process plural element
+if let MessageFormatElement::Plural(plural) = &ast[1] {
+    println!("Variable: {}", plural.value);
+    println!("Options: {:?}", plural.options.keys());
+}
+```
+
+### 使用骨架解析
+
+依赖区域设置的 `j` 骨架会遵循 `u-hc` 覆盖设置以及“语言-地区”的小时制偏好，例如 `fr-CA` 中的 24 小时制。
+
+```rust
+use formatjs_icu_messageformat_parser::{Parser, ParserOptions};
+
+let message = "Price: {price, number, ::currency/USD}";
+let options = ParserOptions {
+    should_parse_skeletons: true,
+    ..Default::default()
+};
+let parser = Parser::new(message, options);
+let ast = parser.parse().unwrap();
+```
+
+### 错误处理
+
+```rust
+use formatjs_icu_messageformat_parser::{Parser, ParserOptions, ErrorKind};
+
+let invalid_message = "{unclosed";
+let parser = Parser::new(invalid_message, ParserOptions::default());
+
+match parser.parse() {
+    Ok(_) => println!("Parsed successfully"),
+    Err(e) => {
+        println!("Error: {}", e);
+        println!("Location: {:?}", e.location);
+        match e.kind {
+            ErrorKind::Expect(expected) => {
+                println!("Expected: {}", expected);
+            }
+            _ => {}
+        }
+    }
+}
+```
+
+## 性能
+
+与 JavaScript 实现相比，Rust 解析器（优化构建）带来了显著的性能提升：
+
+### 基准测试结果
+
+运行命令：`bazel run -c opt //crates/icu_messageformat_parser:parser_bench -- --bench --output-format bencher`
+
+| 消息类型    | Rust 解析器 | JavaScript | 加速比         | SWC 解析器 | 对比 SWC   |
+| ----------- | ----------- | ---------- | -------------- | ---------- | ---------- |
+| complex_msg | 9.43 µs     | 21.39 µs   | **快 2.27 倍** | 10.3 µs    | 快 1.09 倍 |
+| normal_msg  | 1.18 µs     | 3.10 µs    | **快 2.63 倍** | 1.25 µs    | 快 1.06 倍 |
+| simple_msg  | 153 ns      | 543 ns     | **快 3.55 倍** | 184 ns     | 快 1.20 倍 |
+| string_msg  | 59 ns       | 146 ns     | **快 2.47 倍** | 126 ns     | 快 2.14 倍 |
+
+### 主要性能特征
+
+- **解析速度**：在仓库内置的基准测试中，比 JavaScript 解析器快 2.3–3.5 倍
+- **内存占用**：得益于高效的内存分配，内存占用更低
+- **优化手段**：分支预测提示、预分配向量、零拷贝解析
+- **注意**：发布构建请始终使用 `-c opt` 以启用优化
+
+## 从源码构建
+
+```bash
+# Run tests
+bazel test //crates/icu_messageformat_parser:icu_messageformat_parser_test
+
+# Run benchmarks (always use -c opt for accurate results)
+bazel run -c opt //crates/icu_messageformat_parser:parser_bench
+
+# Run the parser benchmark with Criterion output
+bazel run -c opt //crates/icu_messageformat_parser:parser_bench -- --bench --output-format bencher
+```
+
+## 文档
+
+- [Rust API 文档](https://docs.rs/formatjs_icu_messageformat_parser)
+- [源代码](https://github.com/formatjs/formatjs/tree/main/crates/icu_messageformat_parser)
+- [ICU MessageFormat 语法](https://unicode-org.github.io/icu/userguide/format_parse/messages/)
+
+## 相关包
+
+- [`formatjs_cli`](/docs/tooling/cli#原生-clirust) - 原生 Rust CLI，支持提取、编译和校验工作流
+- [`formatjs_icu_skeleton_parser`](/docs/tooling/rust-icu-skeleton-parser) - 数字和日期骨架解析器
+- [`@formatjs/icu-messageformat-parser`](https://www.npmjs.com/package/@formatjs/icu-messageformat-parser) - JavaScript 实现

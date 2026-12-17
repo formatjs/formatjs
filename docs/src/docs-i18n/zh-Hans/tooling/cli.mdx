@@ -1,0 +1,976 @@
+## 安装
+
+<Tabs
+groupId="npm"
+defaultValue="npm"
+values={[
+{label: 'npm', value: 'npm'},
+{label: 'yarn', value: 'yarn'},
+{label: 'pnpm', value: 'pnpm'},
+]}>
+<TabItem value="npm">
+
+```sh
+npm i -D @formatjs/cli
+```
+
+</TabItem>
+<TabItem value="yarn">
+
+```sh
+yarn add -D @formatjs/cli
+```
+
+</TabItem>
+<TabItem value="pnpm">
+
+```sh
+pnpm add -D @formatjs/cli
+```
+
+</TabItem>
+</Tabs>
+
+将以下命令添加到你的 `package.json` 的 `scripts` 中：
+
+```json
+{
+  "scripts": {
+    "extract": "formatjs extract",
+    "compile": "formatjs compile"
+  }
+}
+```
+
+## npm CLI 中的 Rust 绑定
+
+`@formatjs/cli` 和 `@formatjs/cli-lib` 使用 Rust 绑定执行消息提取、编译和资源验证。这两个包优先使用当前操作系统和 CPU 架构的可选原生绑定；如果无法加载，则回退到内置的 WASI 绑定。WASI 需要 Node.js 20.19、22.12 或更高受支持版本。在具备原生绑定的平台上，可以设置 `FORMATJS_FORCE_WASI=1` 来测试回退路径。在 Windows 上，WASI 编译会从首次加载该绑定的磁盘驱动器或 UNC 共享路径读取文件。CI 会在 NetBSD 和 OpenBSD 上对自动 WASI 回退执行冒烟测试。
+
+npm 包目前为以下平台提供原生绑定：
+
+| 平台                | 包                                      |
+| ------------------- | --------------------------------------- |
+| macOS Apple Silicon | `@formatjs/cli-native-darwin-arm64`     |
+| macOS Intel         | `@formatjs/cli-native-darwin-x64`       |
+| Linux arm64 (glibc) | `@formatjs/cli-native-linux-arm64`      |
+| Linux arm64 (musl)  | `@formatjs/cli-native-linux-arm64-musl` |
+| Linux x64 (glibc)   | `@formatjs/cli-native-linux-x64`        |
+| Linux x64 (musl)    | `@formatjs/cli-native-linux-x64-musl`   |
+| FreeBSD x64         | `@formatjs/cli-native-freebsd-x64`      |
+| Windows x64         | `@formatjs/cli-native-win32-x64`        |
+| Windows arm64       | `@formatjs/cli-native-win32-arm64`      |
+
+Vite 插件也使用这些绑定来求值非字面量消息字段。在没有 Oxc 原生绑定的平台上，请单独安装与之匹配的 Oxc WASI 绑定。
+
+## 原生 CLI（Rust）
+
+<Admonition type="tip" title="快 20 倍的提取速度">
+我们提供了高性能的原生 Rust CLI，在仓库内置的提取基准测试中比 Node.js 版本**快 20.90 倍**。它非常适合不需要 Node.js 专属 CLI 特性的 CI/CD 流水线以及大型 JavaScript/TypeScript 代码库。
+
+可通过 Cargo 使用 `cargo install formatjs_cli` 安装，或从 [GitHub Releases](https://github.com/formatjs/formatjs/releases) 下载预构建二进制文件。从源码构建需要 Rust 1.98 或更高版本。
+
+</Admonition>
+
+<Admonition type="caution">
+  原生 CLI 并非 `@formatjs/cli` 全部特性的完全即插即用替代品。它目前专注于
+  **带有 JSX/TSX 的
+  JavaScript/TypeScript**，仅支持内置格式化器，且不会加载自定义 JavaScript
+  格式化器文件。如果你需要 Vue、Svelte、Glimmer、Handlebars、GTS/GJS
+  或自定义格式化器支持，请使用上方的 npm CLI。
+</Admonition>
+
+### 安装
+
+通过 Cargo 安装：
+
+```sh
+cargo install formatjs_cli
+formatjs --version
+```
+
+Cargo 会将 `formatjs` 命令安装到 `~/.cargo/bin`。如果你的 shell 找不到它，请将 Cargo 的 bin 目录添加到 `PATH`：
+
+```sh
+export PATH="$HOME/.cargo/bin:$PATH"
+```
+
+你也可以下载适用于你平台的预构建二进制文件：
+
+<Tabs
+groupId="platform"
+defaultValue="macos"
+values={[
+{label: 'macOS (Apple Silicon)', value: 'macos'},
+{label: 'Linux x64', value: 'linux'},
+{label: 'Windows x64', value: 'windows'},
+]}>
+<TabItem value="macos">
+
+```sh
+# Download and install
+curl -L https://github.com/formatjs/formatjs/releases/download/<version>/formatjs_cli-darwin-arm64 -o formatjs
+chmod +x formatjs
+sudo mv formatjs /usr/local/bin/
+
+# Verify
+formatjs --version
+```
+
+</TabItem>
+<TabItem value="linux">
+
+```sh
+# Download and install
+curl -L https://github.com/formatjs/formatjs/releases/download/<version>/formatjs_cli-linux-x64 -o formatjs
+chmod +x formatjs
+sudo mv formatjs /usr/local/bin/
+
+# Verify
+formatjs --version
+```
+
+</TabItem>
+<TabItem value="windows">
+
+```powershell
+# Download and verify
+curl.exe -L https://github.com/formatjs/formatjs/releases/download/<version>/formatjs_cli-win32-x64.exe -o formatjs.exe
+.\formatjs.exe --version
+```
+
+</TabItem>
+</Tabs>
+
+### 优势
+
+- **快 20.90 倍的提取速度**：在仓库内置的 Rust 与 TypeScript CLI 基准测试中，提取速度大幅提升
+- **受支持特性无需 Node.js 运行时**：单个二进制文件，无需 Node.js 运行时
+- **低内存占用**：极小的内存开销
+- **瞬时启动**：无 Node.js 初始化开销
+- **对 CI/CD 友好**：非常适合构建流水线和自动化流程
+
+### 用法
+
+对于受支持的工作流，原生 CLI 使用相同的 `formatjs` 命令名称：
+
+```sh
+# Extract messages
+formatjs extract "src/**/*.{ts,tsx}" --out-file messages.json
+
+# Compile translations
+formatjs compile "lang/*.json" --out-file compiled.json --ast
+
+# Verify translations
+formatjs verify "lang/*.json" --source-locale en --missing-keys
+
+# Lint source files (native Rust linter)
+formatjs lint "src/**/*.{ts,tsx}" --fix
+```
+
+JavaScript 和 TypeScript 提取支持被括号、`as`、`satisfies`、非空断言和尖括号断言包裹的内联消息描述符。这同样适用于 `defineMessages` 映射及其条目。`defaultMessage`、`description` 和 `id` 等描述符键名可以是带引号的字符串。
+
+原生 CLI 还可以从 Rust 源码中提取 `formatjs_intl::message_descriptor!` 调用：
+
+```rust
+const GREETING: formatjs_intl::MessageDescriptor =
+    formatjs_intl::message_descriptor!(
+        default_message: "Hello, {name}!",
+        description: "Greeting shown after sign-in"
+    );
+```
+
+```sh
+formatjs extract "src/**/*.rs" --out-file messages.json
+```
+
+缺失的 Rust 描述符 ID 会使用 `[sha512:contenthash:base64:10]` 生成，与 `message_descriptor!` 在编译期生成的 ID 一致。
+
+原生 CLI 使用 Rayon 按文件并行处理工作。默认情况下，Rayon 会使用可用的逻辑 CPU 数量。在 CPU 受限的环境中，可以设置 `RAYON_NUM_THREADS` 来限制工作线程数：
+
+```sh
+RAYON_NUM_THREADS=4 formatjs extract "src/**/*.{ts,tsx}" --out-file messages.json
+```
+
+大多数常用的提取、编译和验证选项均可配合原生 CLI 使用。与 Node.js CLI 的主要差异如下：
+
+- `--format` 仅接受内置格式化器名称：`default`、`simple`、`transifex`、`smartling`、`lokalise` 或 `crowdin`。
+- 用于 `compile` 和 `compile-folder` 的自定义 JavaScript 格式化器文件在 Node.js CLI 中已弃用，且独立的原生 CLI 不支持它们。
+- 面向 Vue、Svelte、Handlebars、Glimmer、GTS 和 GJS 的框架模板提取仅受 Node.js CLI 支持。
+
+---
+
+我们构建了这个 [CLI](https://www.npmjs.com/package/@formatjs/cli)，帮助你从文件列表中提取消息。它在底层使用 [`@formatjs/ts-transformer`](ts-transformer)，只要你使用以下任意一种机制声明消息，就能完成提取：
+
+```tsx
+defineMessages({
+  foo: {
+    id: 'foo',
+    defaultMessage: 'foo',
+    description: 'bar',
+  },
+})
+
+defineMessage({
+  id: 'single',
+  defaultMessage: 'single message',
+  description: 'header',
+})
+```
+
+```tsx
+<FormattedMessage id="foo" defaultMessage="foo" description="bar" />
+```
+
+```tsx
+function Comp(props) {
+  const {intl} = props
+  return intl.formatMessage({
+    // The whole `intl.formatMessage` is required so we can extract
+    id: 'foo',
+    defaultMessage: 'foo',
+    description: 'bar',
+  })
+}
+```
+
+## 提取
+
+<Tabs
+groupId="npm"
+defaultValue="npm"
+values={[
+{label: 'npm', value: 'npm'},
+{label: 'yarn', value: 'yarn'},
+{label: 'pnpm', value: 'pnpm'},
+]}>
+<TabItem value="npm">
+
+```sh
+npm run extract -- --help
+# Usage: formatjs extract [options] [files...]
+
+# Extract string messages from React components that use react-intl.
+# The input language is expected to be TypeScript or ES2017 with JSX.
+```
+
+例如：
+
+```sh
+npm run extract -- "src/**/*.{ts,tsx,vue,svelte}" --out-file lang.json
+```
+
+</TabItem>
+<TabItem value="yarn">
+
+```sh
+yarn extract --help
+# Usage: formatjs extract [options] [files...]
+
+# Extract string messages from React components that use react-intl.
+# The input language is expected to be TypeScript or ES2017 with JSX.
+```
+
+例如：
+
+```sh
+yarn extract "src/**/*.{ts,tsx,vue,svelte}" --out-file lang.json
+```
+
+</TabItem>
+</Tabs>
+
+<Admonition type="caution">
+  你应该始终使用引号（`"` 或 `'`）包裹 glob 模式（例如 `"src/**/*"`），以避免
+  shell 自动展开这些 glob——不同
+  shell（`zsh`、`fish`、`bash`）的展开行为各不相同。
+</Admonition>
+
+### `--format [path]`
+
+格式化器文件的路径，用于控制 `--out-file` 输出的 JSON 文件结构。格式化器文件必须导出一个名为 `format` 的函数，其签名如下：
+
+```tsx
+type FormatFn = <T = Record<string, MessageDescriptor>>(
+  msgs: Record<string, MessageDescriptor>
+) => T
+```
+
+这对于将我们提取的格式转换为特定 TMS 所需的格式尤其有用。
+
+示例请参阅我们的[内置格式化器](https://github.com/formatjs/formatjs/tree/main/packages/cli-lib/formatters)。
+
+### `--in-file [path]`
+
+包含待提取文件路径列表的文件。这有助于绕过 bash 命令行长度限制。
+
+### `--out-file [path]`
+
+目标文件路径，插件会将所提供 `files` 中的所有翻译聚合输出到该 `.json` 文件中。设置此标志将忽略 `--messages-dir`。
+
+### `--id-interpolation-pattern [pattern]`
+
+如果某些消息描述符没有 id，将使用此 `pattern` 自动为其生成 ID。默认值为 `[sha512:contenthash:base64:6]`。哈希算法请参阅 [nodejs crypto createHash](https://nodejs.org/api/crypto.html#crypto_crypto_createhash_algorithm_options)，摘要编码请参阅 [nodejs buffer 文档](https://nodejs.org/api/buffer.html#buffer_buffers_and_character_encodings)。
+
+空字符串描述生成的 ID 与省略描述时相同。提取出的消息目录仍会保留 `description: ""`。
+
+使用 `[content]` 可以插入未经哈希的原始内容而非哈希值：即默认消息，若存在描述则后接 `#` 和描述内容。例如，`--id-interpolation-pattern '[content]'` 会直接将每条默认消息作为其自身的 ID。占位符在单次遍历中展开，因此消息或文件路径内部带方括号的文本会原样保留。
+
+### `--extract-source-location`
+
+是否应提取消息在源文件中位置的元数据。如果设为 `true`，每个提取出的消息描述符都会包含 `file`、`start` 和 `end` 字段。（默认值：`false`）
+
+### `--additional-component-names [comma-separated-names]`
+
+用于提取消息的额外组件名称，例如：`CustomButton,TranslatableText`。
+
+此选项适用于创建内置了 react-intl 功能的包装组件。例如，如果你有一个内部使用 `formatMessage` 的自定义按钮组件：
+
+```tsx
+// Your wrapper component - must accept same props as FormattedMessage
+function CustomButton({id, defaultMessage, description, values, onClick}) {
+  const intl = useIntl()
+  return (
+    <button onClick={onClick}>
+      {intl.formatMessage({id, defaultMessage, description}, values)}
+    </button>
+  )
+}
+
+// Usage - this will be extracted when using --additional-component-names
+;<CustomButton
+  defaultMessage="Click me"
+  description="Button text"
+  onClick={handleClick}
+/>
+```
+
+**用法：**
+
+```bash
+formatjs extract "src/**/*.{ts,tsx}" \
+  --out-file messages.json \
+  --additional-component-names CustomButton,TranslatableText
+```
+
+**注意**：默认情况下，我们会检查 `FormattedMessage` 是否从 `moduleSourceName` 导入，以确保变量别名能正常工作。此选项不会执行该检查，因此安全性较低——任何具有指定名称的组件无论从何处导入都会被处理。
+
+有关创建支持自动 ID 生成的包装组件的完整指南，请参阅[包装组件指南](/docs/guides/wrapper-components)。
+
+### `--additional-function-names [comma-separated-names]`
+
+用于提取消息的额外函数名称，例如：`t,$formatMessage`。
+
+当你想围绕 `formatMessage` 创建自定义函数包装器或使用更短的别名时，此选项非常有用。例如：
+
+```tsx
+// Custom translation hook - wrapper must match formatMessage signature
+function useTranslation() {
+  const intl = useIntl()
+  const t = (descriptor, values) => intl.formatMessage(descriptor, values)
+  return {t}
+}
+
+// Usage - this will be extracted when using --additional-function-names
+function MyComponent() {
+  const {t} = useTranslation()
+  return (
+    <div>{t({defaultMessage: 'Hello world', description: 'Greeting'})}</div>
+  )
+}
+```
+
+**用法：**
+
+```bash
+formatjs extract "src/**/*.{ts,tsx}" \
+  --out-file messages.json \
+  --additional-function-names t,$formatMessage
+```
+
+有关创建支持自动 ID 生成的函数包装器的完整指南，请参阅[包装组件指南](/docs/guides/wrapper-components)。
+
+### `--ignore [files]`
+
+**不**从中提取翻译的 glob 路径列表。
+
+### `--throws`
+
+在解析、遍历或处理批处理中的任意文件失败时是否抛出异常。
+
+两种 CLI 在遇到输入读取错误（包括 `EMFILE`）时都会始终失败，并保持现有输出目录不变。`--throws` 还会使消息处理错误变为致命错误。不启用该选项时，来自可读文件的有效消息会被保留。
+
+Node.js 提取会将并发文件读取数限制为可用 CPU 数量，与 Rayon 的默认行为一致。可将 `RAYON_NUM_THREADS` 设为正整数以覆盖此限制；零值或无效值会回退为默认值。
+
+### `--pragma [pragma]`
+
+解析特定的额外自定义 pragma。这允许你为某些文件标记元数据（例如 `project`）。例如对于如下文件：
+
+```tsx
+// @intl-meta project:my-custom-project
+<FormattedMessage defaultMessage="foo" id="bar" />
+```
+
+配合选项 `{pragma: "intl-meta"}`，我们会将 `// @intl-meta project:my-custom-project` 解析为结果文件中的 `{project: 'my-custom-project'}`。
+
+### `--preserve-whitespace`
+
+是否在输出中保留空白字符和换行符。我们通常会移除连续的空白和换行符，因为它们经常被滥用来做样式排版。
+
+### `--flatten`
+
+是否尽可能提升选择器并扁平化句子。例如：
+
+```
+I have {count, plural, one{a dog} other{many dogs}}
+```
+
+会变为
+
+```
+{count, plural, one{I have a dog} other{I have many dogs}}
+```
+
+复数 `#` 的作用域和偏移量会被保留。如果提升某些选择器会改变 `#` 输出的数字，这些选择器将保持嵌套。
+
+其目标是尽可能提供完整的句子，因为支离破碎的句子对译者不够友好。
+
+## 验证
+
+验证翻译文件，以确保所有键均已翻译且消息在结构上与源区域设置兼容。
+
+<Tabs
+groupId="npm"
+defaultValue="npm"
+values={[
+{label: 'npm', value: 'npm'},
+{label: 'yarn', value: 'yarn'},
+{label: 'pnpm', value: 'pnpm'},
+]}>
+<TabItem value="npm">
+
+```sh
+npm run formatjs verify [options] <translationFiles>
+```
+
+</TabItem>
+<TabItem value="yarn">
+
+```sh
+yarn formatjs verify [options] <translationFiles>
+```
+
+</TabItem>
+</Tabs>
+
+### `--source-locale <sourceLocale>`
+
+用于对比的源区域设置。按区域设置拆分的 JSON 需要匹配的 `<sourceLocale>.json` 文件。Apple 模式会从每个目录的 `sourceLanguage` 中推断它；若显式指定了该值，则必须与之匹配。
+
+### `--missing-keys`
+
+检查已知目标区域设置中缺失的键。此选项不会检查翻译状态，也不会判断文本是否已被翻译。
+
+### `--structural-equality`
+
+是否检查源区域设置与目标区域设置之间消息的结构等价性。这可以确保译文能够正常格式化，且没有遗漏任何占位标记。
+
+### `--message-syntax <syntax>`
+
+为 `--structural-equality` 选择 `icu`（默认）、`java-printf`、`apple-printf` 或 `android`。npm CLI 和 Rust 二进制文件共享同一套 Rust printf 校验器。
+
+```sh
+formatjs verify "lang/*.json" --source-locale en \
+  --message-syntax java-printf --structural-equality --missing-keys --extra-keys
+```
+
+Java printf 校验会拒绝源消息或目标消息中的错误语法、缺失/多余的已解析参数索引以及被改变的参数要求。例如，`%s %d` 与 `%2$d %1$s %<s` 匹配；`%1$d` 会因第一个参数类型不兼容且缺少第二个参数而失败。诊断信息包含区域设置和消息 ID。
+
+每个参数的转换要求集合必须匹配。允许重排、重复引用、大写变体以及兼容的数值/日期展示变更。字符串、布尔、哈希、字符、整数、浮点数和日期/时间用途彼此保持独立。`%#s`、带符号八进制/十六进制标志以及十六进制浮点数带有更严格的要求。不会推断运行时的 Java 类型/值和日期字段。
+
+输入仍为叶子节点为字符串的 JSON，可选择嵌套结构。此模式不会读取 Android XML：验证前请先解码资源 XML、跳过 `formatted="false"`，并将每个复数项或数组项作为独立格式化的消息输出。
+
+Apple 模式接受 Xcode `.xcstrings` 目录以及原生 `.strings` / `.stringsdict` 资源：
+
+```sh
+formatjs verify "Resources/**/*.xcstrings" \
+  --message-syntax apple-printf --structural-equality --missing-keys
+```
+
+每个文件均包含自身的区域设置。源语言取自 `sourceLanguage`；可选的 `--source-locale` 必须与之匹配。存在显式源本地化内容时使用该内容作为源值，否则使用字符串键。目录路径使不同字符串表中的键保持独立。
+
+校验涵盖嵌套的设备/复数变体和命名替换项。`%#@name@` 通过其替换项的 `argNum` 和 `formatSpecifier` 解析；分支内的 `%arg` 使用该参数。不同区域设置的复数类别可以不同，且选择器占位符可以省略。其他占位符必须在每个适用分支或其外层文本中保留。
+
+对象（`%@`）、字节字符串（`%s`）、UTF-16（`%C`、`%S`）、指针、整数符号性/长度、浮点数以及动态宽度/精度要求彼此保持独立。支持重排与复用；`%ld` 变为 `%d` 或 `%@` 变为 `%s` 将报错。相同的 ABI 大小并不意味着不同的声明类型可以互换。
+
+`--missing-keys` 会跨所有提供的目录检查已知目标区域设置，并跳过 `shouldTranslate: false`。目标区域设置从目录本地化信息中推断。`--extra-keys` 不会增加额外检查，因为一个目录已在各区域设置间共享同一键集合。翻译状态元数据不作为完整性检查依据。
+
+目录不携带显式的格式化标志。源参数说明符或替换元数据用于识别已格式化消息；普通百分比文本保持字面量。百分号后跟空格本身不足以确立格式化意图。这种推断无法区分每一个字面量与格式化字符串。
+
+支持 `1.0` 和 `1.1` 版本。对于已格式化消息，会拒绝带有多个数值参数的歧义根复数选择器、嵌套命名替换项、未知变体轴、`%n` 以及日志隐私语法。Apple 模式不支持扁平 JSON。校验过程只读取目录，不会修改元数据或翻译状态。对于原生资源文件：
+
+```sh
+formatjs verify 'Resources/**/*.strings*' --source-locale en \
+  --message-syntax apple-printf --structural-equality --missing-keys --extra-keys
+```
+
+原生文件使用 `<locale>.lproj` 目录并需要 `--source-locale`。键按资源目录和表名划分作用域；同一张表的 `.strings` 和 `.stringsdict` 会一起验证。与 Foundation 一致，复数条目会覆盖匹配的纯文本回退条目。同一文件内的重复键会报错。缺失/多余键会对照该表的源区域设置检查，包括空区域设置文件。其他表的区域设置不会产生缺失键要求。
+
+文本资源支持带可选 BOM 的 UTF-8 和带 BOM 标记的 UTF-16、带引号及无引号字符串、注释、Unicode/八进制转义以及 XML plist 字典。解析器会保留描述并拒绝重复字段和格式错误的输入。复数规则要求包含 `NSStringPluralRuleType`、参数类型、命名格式引用和 `other`。参数归属使用现有的 Apple printf 校验器检查。不支持二进制 plist 和非复数 stringsdict 规则。
+
+请参阅 [Apple printf 解析器](/docs/tooling/rust-apple-printf-parser)。
+
+### `--extra-keys`
+
+是否检查存在于目标区域设置但不存在于源区域设置中的键。这可确保翻译文件不包含过时或未使用的键。
+
+## 代码检查
+
+<Admonition type="info">
+  `formatjs lint` 在[原生 Rust CLI](#原生-clirust)（`formatjs_cli`）中可用，由
+  [`formatjs_linter`](/docs/rust/linter) crate 驱动。
+</Admonition>
+
+使用 Rayon 并行检查 JavaScript 和 TypeScript（`js`、`jsx`、`ts`、`tsx`、`mjs`、`cjs`、`mts`、`cts`）源文件，覆盖 [`eslint-plugin-formatjs`](/docs/tooling/linter#可用规则) 中全部 26 条规则以发现 FormatJS 和 ICU MessageFormat 问题：
+
+```sh
+# Lint with the recommended preset (default)
+formatjs lint "src/**/*.{ts,tsx}"
+
+# Lint with the strict preset and apply autofixes in place
+formatjs lint "src/**/*.{ts,tsx}" --preset strict --fix
+
+# Lint using an ESLint / .oxlintrc.json-style JSON config
+formatjs lint src --config .formatjsrc.json --fix
+
+# List all supported rule names
+formatjs lint --list-rules
+```
+
+### 选项
+
+| 选项                             | 说明                                                                                     |
+| -------------------------------- | ---------------------------------------------------------------------------------------- |
+| `--preset <recommended\|strict>` | 省略 `--config` 时使用的内置规则预设（默认值：`recommended`）。                          |
+| `--config <PATH>`                | JSON 检查配置文件的路径（`rules`、`settings.formatjs`、`ignorePatterns`、`overrides`）。 |
+| `--fix`                          | 原地应用可用的自动修复（最多迭代运行 10 轮直至无问题）。                                 |
+| `--format <text\|json>`          | 诊断信息的输出格式（默认值：`text`）。                                                   |
+| `--ignore <GLOB>`                | 要排除的 Glob 模式（可重复指定）。                                                       |
+| `--additional-component-names`   | 除 `FormattedMessage` 外需要检查的逗号分隔组件名称列表。                                 |
+| `--additional-function-names`    | 除 `formatMessage`、`$formatMessage` 和 `$t` 外需要检查的逗号分隔函数名称列表。          |
+| `--ignore-tag`                   | 解析 ICU 消息时将 HTML/XML 标签视为字符串字面量。                                        |
+| `--list-rules`                   | 打印全部 26 条受支持的规则名称（遵循 `--format`）并退出。                                |
+
+### 配置文件
+
+`--config` 接受与 ESLint / `.oxlintrc.json` 兼容的 JSON，支持 `formatjs/*` 规则键、`settings.formatjs`、`ignorePatterns` 以及按路径生效的 `overrides`：
+
+```json
+{
+  "settings": {
+    "formatjs": {
+      "additionalComponentNames": ["CustomFormattedMessage"],
+      "additionalFunctionNames": ["t"]
+    }
+  },
+  "ignorePatterns": ["**/__generated__/**"],
+  "rules": {
+    "formatjs/enforce-default-message": ["error", "literal"],
+    "formatjs/enforce-description": "error",
+    "formatjs/enforce-id": [
+      "error",
+      {
+        "idInterpolationPattern": "[sha512:contenthash:base64:10]"
+      }
+    ],
+    "formatjs/no-offset": "error"
+  },
+  "overrides": [
+    {
+      "files": ["**/*.test.{ts,tsx}"],
+      "rules": {
+        "formatjs/no-literal-string-in-jsx": "off"
+      }
+    }
+  ]
+}
+```
+
+### 行内抑制注释
+
+使用 `formatjs-disable*` 指令在行内抑制单条或全部规则（为便于迁移，同样支持针对 `formatjs/*` 规则的 `oxlint-disable*` 和 `eslint-disable*` 注释）：
+
+```tsx
+// formatjs-disable-next-line formatjs/no-literal-string-in-jsx
+;<span>BrandName</span>
+
+/* formatjs-disable formatjs/enforce-description */
+intl.formatMessage({defaultMessage: 'Temporary string'})
+/* formatjs-enable formatjs/enforce-description */
+```
+
+完整的规则说明和选项请参阅 [Linter 规则参考](/docs/tooling/linter#可用规则)。如需将该 Linter 嵌入到 Rust 工具链或基于 OXC 的 Linter 中，请参阅 [`formatjs_linter`](/docs/rust/linter)。
+
+## 编译
+
+将 `formatjs extract` 提取的文件编译为可供 [react-intl](/docs/react-intl) 使用的 JSON 文件。此步骤同时也会执行 ICU 消息校验。更多详情请参阅[消息分发](/docs/getting-started/message-distribution)。
+
+<Tabs
+groupId="npm"
+defaultValue="npm"
+values={[
+{label: 'npm', value: 'npm'},
+{label: 'yarn', value: 'yarn'},
+{label: 'pnpm', value: 'pnpm'},
+]}>
+<TabItem value="npm">
+
+```sh
+npm run compile -- --help
+```
+
+</TabItem>
+<TabItem value="yarn">
+
+```sh
+yarn compile --help
+```
+
+</TabItem>
+</Tabs>
+
+### `--format <name-or-path>`
+
+将 `<translation_file>` 转换为 `Record<string, string>` 以便编译的内置格式化器名称。内置格式化器名称包括 `default`、`simple`、`transifex`、`smartling`、`lokalise` 和 `crowdin`。
+
+传入自定义格式化器文件路径已弃用且会打印警告。该文件必须导出一个名为 `compile` 的函数，其签名如下：
+
+```tsx
+type CompileFn = <T = Record<string, MessageDescriptor>>(
+  msgs: T
+) => Record<string, string>
+```
+
+这在历史上用于将特定 TMS 的格式转换回 react-intl 格式。请优先使用内置格式化器名称，或在运行 `formatjs compile` 之前预处理翻译文件。
+
+示例请参阅我们的[内置格式化器](https://github.com/formatjs/formatjs/tree/main/packages/cli-lib/formatters)。
+
+### `--out-file <output>`
+
+包含编译后消息的目标文件。
+
+### `--ast`
+
+是否将消息编译为 AST 而非普通字符串。请参阅[高级用法](/docs/guides/advanced-usage)。
+
+### `--pseudo-locale <pseudoLocale>`
+
+是否改为将消息编译为伪区域设置。可用的伪区域设置如下：
+
+以英文消息 `my name is {name}` 为例：
+
+| 区域设置 | 消息                                         |
+| -------- | -------------------------------------------- |
+| `xx-LS`  | `my name is {name}SSSSSSSSSSSSSSSSSSSSSSSSS` |
+| `xx-AC`  | `MY NAME IS {name}`                          |
+| `xx-HA`  | `[javascript]my name is {name}`              |
+| `en-XA`  | `[ḿẏ ƞȧȧḿḗḗ īş {name}]`                      |
+| `en-XB`  | `‮ɯʎ uɐɯǝ ıs {name}‬`                        |
+
+<Admonition type="caution">需要 `--ast`</Admonition>
+
+## 使用单个脚本完成提取与编译
+
+在某些环境中，你可能只想直接将消息提取为可供 react-intl 使用的文件，而无需经过中间提取消息文件格式。这对于快速轻松地为使用默认消息的源语言创建文件非常方便。如果你使用的翻译管理系统（TMS）最适合直接处理编译后的文件，这也很有用。请注意，编译后的文件不包含消息描述，因此译者处理起来会更困难。理想情况下，你应该寻找或编写一个自定义格式化器，将消息提取为适用于你的 TMS 的文件格式。
+
+要在单个脚本中实现提取和编译，只需像下面这样在 `package.json` 中配置一条脚本即可：
+
+```json
+"scripts": {
+  "extract": "formatjs extract",
+  "compile": "formatjs compile",
+  "extract-compile": "formatjs extract 'src/**/*.ts*' --out-file temp.json --flatten --id-interpolation-pattern '[sha512:contenthash:base64:6]' && formatjs compile 'temp.json' --out-file lang/en.json && rm temp.json"
+}
+```
+
+### 脚本拆解
+
+示例中的 `extract-compile` 脚本由依次执行的三个操作组成。
+
+```sh
+formatjs extract 'src/**/*.ts*' --out-file temp.json --flatten --id-interpolation-pattern '[sha512:contenthash:base64:6]'
+```
+
+第一条命令从位于 `src` 子文件夹中的所有 TypeScript 文件里提取消息。你可能需要忽略某些可能触发错误或警告的文件，例如 `--ignore myFolder/myFile.ts`。
+
+```sh
+formatjs compile 'temp.json' --out-file lang/en.json
+```
+
+第二条命令将 `temp.json` 中的消息编译到 `lang/en.json` 文件中。该文件可直接供 react-intl 使用。
+
+```sh
+rm temp.json
+```
+
+最后一条命令删除提取生成的 `temp.json` 文件。如果你想保留该文件，可以直接从脚本中移除这一步。
+
+### 生成的文件
+
+在这里你可以看到提取出的文件（使用默认格式化器）与编译后文件格式之间的区别。在上面的脚本中，`temp.json` 是提取文件，`en.json` 是编译后的文件。
+
+<Tabs
+groupId="json"
+defaultValue="extracted"
+values={[
+{label: '提取的消息', value: 'extracted'},
+{label: '编译后的消息', value: 'compiled'},
+]}>
+<TabItem value="extracted">
+
+```json
+{
+  "hak27d": {
+    "defaultMessage": "Control Panel",
+    "description": "title of control panel section"
+  },
+  "haqsd": {
+    "defaultMessage": "Delete user {name}",
+    "description": "delete button"
+  },
+  "19hjs": {
+    "defaultMessage": "New Password",
+    "description": "placeholder text"
+  },
+  "explicit-id": {
+    "defaultMessage": "Confirm Password",
+    "description": "placeholder text"
+  }
+}
+```
+
+</TabItem>
+<TabItem value="compiled">
+
+```json
+{
+  "hak27d": "Control Panel",
+  "haqsd": "Delete user {name}",
+  "19hjs": "New Password",
+  "explicit-id": "Confirm Password"
+}
+```
+
+</TabItem>
+</Tabs>
+
+## 文件夹编译
+
+将包含 `formatjs extract` 提取文件的文件夹批量编译为包含 react-intl 可消费 JSON 文件的文件夹。此步骤同时也会执行 ICU 消息校验。更多详情请参阅[消息分发](/docs/getting-started/message-distribution)。
+
+<Tabs
+groupId="npm"
+defaultValue="npm"
+values={[
+{label: 'npm', value: 'npm'},
+{label: 'yarn', value: 'yarn'},
+{label: 'pnpm', value: 'pnpm'},
+]}>
+<TabItem value="npm">
+
+```sh
+npm run formatjs compile-folder [options] <folder> <outFolder>
+```
+
+</TabItem>
+<TabItem value="yarn">
+
+```sh
+yarn formatjs compile-folder [options] <folder> <outFolder>
+```
+
+</TabItem>
+</Tabs>
+
+文件夹结构应为 `<folder>/<locale>.json`，输出结果将为 `<outFolder>/<locale>.json`。
+
+### `--format <name-or-path>`
+
+将 `<folder>` 中的 JSON 文件转换为 `Record<string, string>` 以便编译的内置格式化器名称。内置格式化器名称包括 `default`、`simple`、`transifex`、`smartling`、`lokalise` 和 `crowdin`。
+
+传入自定义格式化器文件路径已弃用且会打印警告。该文件必须导出一个名为 `compile` 的函数，其签名如下：
+
+```tsx
+type CompileFn = <T = Record<string, MessageDescriptor>>(
+  msgs: T
+) => Record<string, string>
+```
+
+这在历史上用于将特定 TMS 的格式转换回 react-intl 格式。请优先使用内置格式化器名称，或在运行 `formatjs compile-folder` 之前预处理翻译文件。
+
+### `--ast`
+
+是否将消息编译为 AST 而非普通字符串。请参阅[高级用法](/docs/guides/advanced-usage)。
+
+### `--skip-errors`
+
+在解析某条消息遇到错误后是否继续编译其余消息。任何包含错误的键都不会被包含在输出文件中。
+
+## 内置格式化器
+
+我们提供以下内置格式化器以集成第三方 TMS：
+
+| TMS                                                                                                   | `--format`  |
+| ----------------------------------------------------------------------------------------------------- | ----------- |
+| [BabelEdit](https://www.codeandweb.com/babeledit/format-js)                                           | `simple`    |
+| [Crowdin Chrome JSON](https://support.crowdin.com/file-formats/chrome-json/)                          | `crowdin`   |
+| [Lingohub](https://lingohub.com/developers/resource-files/json-localization/)                         | `simple`    |
+| [Localize's Simple JSON](https://developers.localizejs.com/docs/simple-json-import-export)            | `simple`    |
+| [Localizely](https://localizely.com/flat-json-file/?tab=react-intl)                                   | `simple`    |
+| [locize](https://docs.locize.com/integration/supported-formats#json-nested)                           | `simple`    |
+| [Lokalise Structured JSON](https://docs.lokalise.com/en/articles/3229161-structured-json)             | `lokalise`  |
+| [Phrase](https://support.phrase.com/hc/en-us/articles/6111390065948--JSON-React-Intl-Simple-Strings-) | `simple`    |
+| [POEditor Key-Value JSON](https://poeditor.com/localization/files/key-value-json)                     | `simple`    |
+| [SimpleLocalize](https://simplelocalize.io/docs/integrations/format-js-cli/)                          | `simple`    |
+| [Smartling ICU JSON](https://help.smartling.com/hc/en-us/articles/360008000733-JSON)                  | `smartling` |
+| [Transifex's Structured JSON](https://docs.transifex.com/formats/json/structured-json)                | `transifex` |
+
+<Admonition type="caution">
+  `extract` 和 `compile` 所使用的 `format` 必须一致，也就是说如果你执行了
+  `extract --format smartling`，就必须同样执行 `compile --format smartling`，
+  反之亦然。
+</Admonition>
+
+## 自定义格式化器
+
+用于编译的自定义格式化器文件已弃用，并将在未来版本中移除。目前它们在 Node.js CLI 中仍可使用，但在向 `formatjs
+compile` 和 `formatjs compile-folder` 的 `--format` 传入格式化器文件路径时会打印警告。请优先使用上述内置格式化器名称，或在编译前预处理翻译文件。
+
+对于提取，或在已弃用的编译格式化器文件支持仍保留期间，你可以通过实现我们的接口提供自己的格式化器：
+
+```tsx
+interface VendorJson {}
+
+// [Optional] Format @formatjs/cli structure to vendor's structure
+export const format: FormatFn<VendorJson> = () => {}
+// [Optional] Format vendor's structure to @formatjs/cli structure
+export const compile: CompileFn<VendorJson> = () => {}
+// [Optional] Sort the messages in a specific order during serialization
+export const compareMessages: Comparator = () => {}
+```
+
+示例请参阅我们的[内置格式化器代码](https://github.com/formatjs/formatjs/tree/main/packages/cli-lib/formatters)。
+
+## Node API
+
+如需以编程方式使用，请改安装 `@formatjs/cli-lib`
+
+<Admonition type="caution">
+  `compile` 和 `compileAndWrite` API 与 `formatjs compile`
+  具有相同的原生绑定要求。`extract` 和 `extractAndWrite` API 不需要原生绑定。
+</Admonition>
+
+<Tabs
+groupId="npm"
+defaultValue="npm"
+values={[
+{label: 'npm', value: 'npm'},
+{label: 'yarn', value: 'yarn'},
+{label: 'pnpm', value: 'pnpm'},
+]}>
+<TabItem value="npm">
+
+```sh
+npm i -D @formatjs/cli-lib
+```
+
+</TabItem>
+<TabItem value="yarn">
+
+```sh
+yarn add -D @formatjs/cli-lib
+```
+
+</TabItem>
+<TabItem value="pnpm">
+
+```sh
+pnpm add -D @formatjs/cli-lib
+```
+
+</TabItem>
+</Tabs>
+
+### 提取
+
+```tsx
+const resultAsString: Promise<string> = extract(files, {
+  idInterpolationPattern: '[sha512:contenthash:base64:6]',
+})
+```
+
+### 编译
+
+```tsx
+const resultAsString: Promise<string> = compile(files, {
+  ast: true,
+})
+```
+
+### 自定义格式化器
+
+```tsx
+export const format: FormatFn = msgs => msgs
+
+// Sort key reverse alphabetically
+export const compareMessages = (el1, el2) => {
+  return el1.key < el2.key ? 1 : -1
+}
+
+export const compile: CompileFn = msgs => {
+  const results: Record<string, string> = {}
+  for (const k in msgs) {
+    results[k] = msgs[k].defaultMessage!
+  }
+  return results
+}
+```
+
+### Android 资源验证
+
+```sh
+formatjs verify 'app/src/main/res/**/*.xml' \
+  --message-syntax android --source-locale en \
+  --structural-equality --missing-keys --extra-keys
+```
+
+Rust CLI 和 npm CLI 使用相同的 Rust Android 资源解析器。它读取包含字符串、字符串数组和复数的 UTF-8 `<resources>` XML。无论 XML 文件名如何，资源都按其 `res` 目录分组。`values` 提供 `--source-locale`；本地化文件夹支持 `values-fr`、`values-pt-rBR` 和 `values-b+sr+Latn`。旧版 `iw`、`in` 和 `ji` 会规范化为 `he`、`id` 和 `yi`。诸如 `values-fr-night` 等附加配置限定符会被拒绝；请分别独立验证不同配置。来自不同源码集的文件视为独立目录，不进行 Android 覆盖解析。
+
+XML 实体（包括声明的内部实体）会在 Android 引号、反斜杠转义和空白处理之前解码。接受带引号的单引号、`\'`、U+2019 以及数字形式的不换行空格。未声明实体、格式错误的 XML、未转义单引号和无效 Unicode 转义会报错。绝不会获取外部实体。校验器绝不会重写 XML，也不会强制执行排版、品牌拼写或 CDATA 拼写规则。结构等价性检查还会保留自定义实体引用。
+
+`--structural-equality` 会在解码后的条目文本上使用 Java printf 参数兼容性检查、校验数组长度和格式化模式变更，并验证源与目标 printf 语法。`formatted="false"` 会跳过 printf 检查；条目属性会覆盖所属资源的设置。复数要求包含互不相同的受支持数量类别以及 `other`；仅存在于目标中的数量类别会对照源 `other` 条目比较。不要求特定区域设置的类别集合完全一致。`translatable="false"` 资源会被排除，无关的 Android 资源类型会被忽略。
+
+`--structural-equality` 还要求复数条目使用该区域设置的 CLDR 基数规则所选择的数量类别，因此 `values-ja` 中的 `one` 或 `values-es` 中的 `few` 会报错。Android 绝不会查找这些条目，且 lint 会将其报告为 `UnusedQuantity`。源区域设置和目标区域设置都会接受检查。查找时会丢弃尾随子标签（`b+sr+Latn` 使用 `sr`）；CLDR 中没有规则的语言会被跳过。数据来自内置的 `cldr-core`；`vi` 的 `one` 和 `gl` 的 `many` 同样会被拒绝，因为当前的 Android lint 仍使用不包含它们的 CLDR 42。
+
+这是一个字符串资源验证器，不能替代 AAPT2 资源链接。请参阅 [Android 字符串资源规则](https://developer.android.com/guide/topics/resources/string-resource#FormattingAndStyling)。
+
+#### 保留自定义实体引用
+
+在 Android 模式下，`--structural-equality` 会比较每个对应字符串、数组项或复数项中的自定义 XML 实体名称及出现次数：
+
+```sh
+formatjs verify 'app/src/main/res/**/*.xml' \
+  --message-syntax android --source-locale en \
+  --structural-equality --missing-keys
+```
+
+`&brand;` 不能变成字面文本或其他实体，重复引用也不能被删除或额外复制。允许在条目内部重排；在数组项/复数项之间移动引用会报错。仅存在于目标中的复数类别使用源 `other` 条目。检查包含行内属性，且即使设置了 `formatted="false"` 依然生效（该属性仅跳过 printf 检查）。缺失资源仍需配合 `--missing-keys` 检查。
+
+预定义 XML 实体（`amp`、`lt`、`gt`、`apos`、`quot`）、数字引用、注释、处理指令和 CDATA 内容不计入此检查。例如，`&amp;brand;` 和 `<![CDATA[&brand;]]>` 属于字面文本，而不是对 `brand` 的引用。实体定义仍需满足有效 XML 要求，但不会比较它们的替换值。不带 `--structural-equality` 的基础 XML 校验仍会接受展开后等价的文本。
+
+#### 保留原生标记与资源引用
+
+Android 的 `--structural-equality` 还会比较每个对应条目中的行内元素名称、属性、数量和嵌套结构。允许兄弟节点重排；XLIFF 包装元素属于元数据，不影响此比较。XML 命名空间前缀拼写和属性顺序无关紧要。转义的 HTML 和 CDATA 仍视为文本，不会解析其 HTML 内容。不会比较文本与 span 的位置关系。
+
+整值资源引用（如 `@string/name`、`@android:string/ok` 和 `?attr/name`）必须保留其目标。`@null` 和 `@empty` 也会被保留。主题简写 `?name` 等价于 `?attr/name`；包前缀通过 Android 资源命名空间声明解析。检测在 Android 反转义之前基于 XML 解码后的文本进行：`\@string/name` 和 `"@string/name"` 属于字面文本，因此二者都不能替代真实的资源引用。与 AAPT2 一致，原生样式 span 也会强制按文本解释。资源查找与链接仍由 AAPT2 负责。
+
+这些检查适用于字符串、数组项和复数项，包括设置了 `formatted="false"` 的条目。仅存在于目标中的复数数量类别会对照源 `other` 进行比较。

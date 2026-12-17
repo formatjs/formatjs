@@ -1,0 +1,568 @@
+# 创建支持自动生成 ID 的包装组件
+
+在大型应用中，一种常见模式是创建包装组件，将 `react-intl` 的功能与自定义样式、校验逻辑或业务逻辑封装在一起。本指南介绍如何创建这类组件，同时继续支持自动消息提取和 ID 生成。
+
+## 面临的问题
+
+当你创建接受文本作为 prop 的包装组件时，Babel 插件和其他提取工具默认不会自动将它们识别为可翻译的消息候选。例如：
+
+```tsx
+// ❌ This won't be extracted by default
+<CustomButton text="Click me" />
+
+// ✅ This will be extracted
+<FormattedMessage defaultMessage="Click me" />
+```
+
+解决方案是配置提取工具，使其识别你的自定义组件名称。
+
+## 关键要求
+
+<Admonition type="danger">
+**你的包装组件必须使用与 `FormattedMessage` 完全相同的 prop 名称**：
+
+- `id` - 消息 ID（可选，未提供时会自动生成）
+- `defaultMessage` - 默认消息文本
+- `description` - 供译者参考的上下文说明
+- `values` - 需要插值到消息中的变量
+
+提取工具会查找这些特定的 prop 名称。使用其他名称（例如 `message`、`text` 或 `content`）将无法生效。
+
+</Admonition>
+
+## 解决方案：使用 `additionalComponentNames`
+
+所有 FormatJS 提取工具都支持 `additionalComponentNames` 和 `additionalFunctionNames` 选项，用于识别自定义组件和函数。
+
+### 第 1 步：创建包装组件
+
+创建一个内部使用 `react-intl` 并接受与 `FormattedMessage` 相同 props 的包装组件：
+
+```tsx
+// components/CustomButton.tsx
+import {useIntl} from 'react-intl'
+
+interface CustomButtonProps {
+  id?: string
+  defaultMessage?: string
+  description?: string | object
+  values?: Record<string, any>
+  onClick?: () => void
+  variant?: 'primary' | 'secondary'
+}
+
+export function CustomButton({
+  id,
+  defaultMessage,
+  description,
+  values,
+  onClick,
+  variant = 'primary',
+}: CustomButtonProps) {
+  const intl = useIntl()
+  const text = intl.formatMessage({id, defaultMessage, description}, values)
+
+  return (
+    <button className={`btn btn-${variant}`} onClick={onClick}>
+      {text}
+    </button>
+  )
+}
+```
+
+### 第 2 步：通过消息描述符 Props 使用组件
+
+使用组件时，直接传入消息描述符 props：
+
+```tsx
+// ✅ Correct: Pass message descriptor props directly
+<CustomButton
+  defaultMessage="Click me"
+  description="Button to submit the form"
+  onClick={handleSubmit}
+/>
+
+// ✅ With explicit ID
+<CustomButton
+  id="submit.button"
+  defaultMessage="Submit"
+  description="Submit button text"
+  onClick={handleSubmit}
+/>
+
+// ✅ With variables
+<CustomButton
+  defaultMessage="Hello, {name}!"
+  description="Greeting with user name"
+  values={{name: 'World'}}
+  onClick={handleSubmit}
+/>
+```
+
+### 第 3 步：配置提取工具
+
+配置你的提取工具，将 `CustomButton` 识别为包含可翻译消息的组件。
+
+具体工具的配置方式请参见下文：
+
+- [Babel 插件配置](#babel-插件配置)
+- [TypeScript 转换器配置](#typescript-转换器配置)
+- [CLI 配置](#cli-配置)
+
+## 模式：带内联消息描述符的组件
+
+对于更简单的场景，如果你希望直接通过 prop 传递消息，可以创建一个接受消息描述符 props 的组件：
+
+```tsx
+// components/TranslatableButton.tsx
+import {FormattedMessage} from 'react-intl'
+
+interface TranslatableButtonProps {
+  id?: string
+  defaultMessage: string
+  description?: string
+  values?: Record<string, any>
+  onClick?: () => void
+}
+
+export function TranslatableButton({
+  id,
+  defaultMessage,
+  description,
+  values,
+  onClick,
+}: TranslatableButtonProps) {
+  return (
+    <button className="btn" onClick={onClick}>
+      <FormattedMessage
+        id={id}
+        defaultMessage={defaultMessage}
+        description={description}
+        values={values}
+      />
+    </button>
+  )
+}
+```
+
+用法：
+
+```tsx
+// ✅ This will be extracted when you configure additionalComponentNames
+<TranslatableButton
+  defaultMessage="Click me"
+  description="Submit button"
+  onClick={handleSubmit}
+/>
+```
+
+配置：
+
+```json
+{
+  "plugins": [
+    [
+      "formatjs",
+      {
+        "idInterpolationPattern": "[sha512:contenthash:base64:6]",
+        "additionalComponentNames": ["TranslatableButton"]
+      }
+    ]
+  ]
+}
+```
+
+## 模式：formatMessage 的函数包装器
+
+你也可以为 `formatMessage` 创建函数包装器。请注意，包装器必须接受与 `intl.formatMessage` 相同的函数签名：
+
+```tsx
+// utils/i18n.ts
+import {useIntl, type MessageDescriptor} from 'react-intl'
+
+export function useTranslation() {
+  const intl = useIntl()
+
+  // Create a shorter alias - must match formatMessage signature
+  const t = (descriptor: MessageDescriptor, values?: Record<string, any>) =>
+    intl.formatMessage(descriptor, values)
+
+  return {t}
+}
+```
+
+用法：
+
+```tsx
+function MyComponent() {
+  const {t} = useTranslation()
+
+  return (
+    <div>
+      {t(
+        {
+          defaultMessage: 'Hello, {name}!',
+          description: 'Greeting message',
+        },
+        {name: 'World'}
+      )}
+    </div>
+  )
+}
+```
+
+要从 `t` 函数中提取消息，请按如下方式配置：
+
+```json
+{
+  "plugins": [
+    [
+      "formatjs",
+      {
+        "idInterpolationPattern": "[sha512:contenthash:base64:6]",
+        "additionalFunctionNames": ["t"]
+      }
+    ]
+  ]
+}
+```
+
+## Babel 插件配置
+
+对于 [babel-plugin-formatjs](/docs/tooling/babel-plugin)，在 Babel 配置中添加 `additionalComponentNames` 选项：
+
+**babel.config.json**：
+
+```json
+{
+  "plugins": [
+    [
+      "formatjs",
+      {
+        "idInterpolationPattern": "[sha512:contenthash:base64:6]",
+        "additionalComponentNames": ["CustomButton", "TranslatableButton"],
+        "additionalFunctionNames": ["t", "$formatMessage"]
+      }
+    ]
+  ]
+}
+```
+
+## TypeScript 转换器配置
+
+对于 [@formatjs/ts-transformer](/docs/tooling/ts-transformer)，在你的构建工具中进行配置：
+
+**webpack 配合 ts-loader**：
+
+```tsx
+module.exports = {
+  module: {
+    rules: [
+      {
+        test: /\.tsx?$/,
+        use: [
+          {
+            loader: 'ts-loader',
+            options: {
+              getCustomTransformers() {
+                return {
+                  before: [
+                    transform({
+                      overrideIdFn: '[sha512:contenthash:base64:6]',
+                      additionalComponentNames: [
+                        'CustomButton',
+                        'TranslatableButton',
+                      ],
+                      additionalFunctionNames: ['t', '$formatMessage'],
+                    }),
+                  ],
+                }
+              },
+            },
+          },
+        ],
+      },
+    ],
+  },
+}
+```
+
+**在 tsconfig.json 中使用 ts-patch**：
+
+```json
+{
+  "compilerOptions": {
+    "plugins": [
+      {
+        "transform": "@formatjs/ts-transformer",
+        "import": "transform",
+        "type": "config",
+        "overrideIdFn": "[sha512:contenthash:base64:6]",
+        "additionalComponentNames": ["CustomButton", "TranslatableButton"],
+        "additionalFunctionNames": ["t", "$formatMessage"]
+      }
+    ]
+  }
+}
+```
+
+## CLI 配置
+
+对于 [@formatjs/cli](/docs/tooling/cli)，使用命令行参数：
+
+```bash
+formatjs extract "src/**/*.{ts,tsx}" \
+  --out-file messages.json \
+  --id-interpolation-pattern '[sha512:contenthash:base64:6]' \
+  --additional-component-names CustomButton,TranslatableButton \
+  --additional-function-names t,$formatMessage
+```
+
+或者创建配置文件并在 package.json 脚本中引用：
+
+**package.json**：
+
+```json
+{
+  "scripts": {
+    "extract": "formatjs extract 'src/**/*.{ts,tsx}' --out-file messages.json --additional-component-names CustomButton,TranslatableButton --additional-function-names t,$formatMessage"
+  }
+}
+```
+
+## 重要注意事项
+
+### 类型安全
+
+`additionalComponentNames` 和 `additionalFunctionNames` 选项的安全性不如默认提取方式，因为它们不会校验导入来源。这意味着：
+
+```tsx
+// ⚠️ This will be extracted even if CustomButton is not from react-intl
+import {CustomButton} from 'some-other-library'
+;<CustomButton defaultMessage="Hello" />
+```
+
+为了保持类型安全：
+
+1. 使用 TypeScript 强制校验正确的 prop 类型
+2. 建立命名约定（例如，所有可翻译组件都以 `Translatable` 开头）
+3. 为你的包装组件编写清晰的文档
+
+### 消息描述符结构
+
+<Admonition type="warning" title="必需的 Prop 名称">
+  你的包装组件**必须**接受符合 `MessageDescriptor` 接口的
+  props。提取工具会严格查找这些 prop 名称，自定义 prop 名称不会生效。
+</Admonition>
+
+```tsx
+interface MessageDescriptor {
+  id?: string
+  defaultMessage?: string
+  description?: string | object
+}
+```
+
+**有效与无效用法示例**：
+
+```tsx
+// ✅ CORRECT - Uses standard prop names
+<CustomButton defaultMessage="Click me" description="Button text" />
+
+// ❌ WRONG - Custom prop names won't be extracted
+<CustomButton message="Click me" tooltip="Button text" />
+<CustomButton text="Click me" />
+<CustomButton label={{defaultMessage: "Click me"}} />
+```
+
+### 自动生成 ID
+
+当使用 `idInterpolationPattern` 或 `overrideIdFn` 时，系统会根据 `defaultMessage` 的内容自动生成 ID。对于使用与 `FormattedMessage` 相同 prop 名称的自定义组件，这一机制可以无缝工作：
+
+```tsx
+// Without explicit ID - auto-generates ID from content hash
+<CustomButton defaultMessage="Click me" description="Submit button" />
+// Generates ID like: "2Hd9f0" (hash of "Click me")
+
+// With explicit ID - ID is preserved
+<CustomButton id="submit.button" defaultMessage="Click me" description="Submit button" />
+// Uses ID: "submit.button"
+```
+
+## 完整示例
+
+下面是一个在设计系统中使用包装组件的完整示例：
+
+```tsx
+// components/design-system/Button.tsx
+import {useIntl} from 'react-intl'
+
+interface ButtonProps {
+  id?: string
+  defaultMessage?: string
+  description?: string | object
+  values?: Record<string, any>
+  variant?: 'primary' | 'secondary' | 'danger'
+  size?: 'small' | 'medium' | 'large'
+  onClick?: () => void
+  disabled?: boolean
+}
+
+export function Button({
+  id,
+  defaultMessage,
+  description,
+  values,
+  variant = 'primary',
+  size = 'medium',
+  onClick,
+  disabled,
+}: ButtonProps) {
+  const intl = useIntl()
+  const text = intl.formatMessage({id, defaultMessage, description}, values)
+
+  return (
+    <button
+      className={`btn btn-${variant} btn-${size}`}
+      onClick={onClick}
+      disabled={disabled}
+      aria-label={text}
+    >
+      {text}
+    </button>
+  )
+}
+
+// components/design-system/Alert.tsx
+import {FormattedMessage} from 'react-intl'
+
+interface AlertProps {
+  titleId?: string
+  titleDefaultMessage?: string
+  titleDescription?: string | object
+  messageId?: string
+  messageDefaultMessage?: string
+  messageDescription?: string | object
+  type?: 'info' | 'warning' | 'error' | 'success'
+}
+
+export function Alert({
+  titleId,
+  titleDefaultMessage,
+  titleDescription,
+  messageId,
+  messageDefaultMessage,
+  messageDescription,
+  type = 'info',
+}: AlertProps) {
+  return (
+    <div className={`alert alert-${type}`}>
+      <h4>
+        <FormattedMessage
+          id={titleId}
+          defaultMessage={titleDefaultMessage}
+          description={titleDescription}
+        />
+      </h4>
+      <p>
+        <FormattedMessage
+          id={messageId}
+          defaultMessage={messageDefaultMessage}
+          description={messageDescription}
+        />
+      </p>
+    </div>
+  )
+}
+
+// App.tsx
+import {Button, Alert} from './components/design-system'
+
+export function MyForm() {
+  const [showSuccess, setShowSuccess] = useState(false)
+
+  return (
+    <div>
+      {showSuccess && (
+        <Alert
+          titleDefaultMessage="Success!"
+          titleDescription="Success alert title"
+          messageDefaultMessage="Your changes have been saved."
+          messageDescription="Success alert message"
+          type="success"
+        />
+      )}
+
+      <Button
+        defaultMessage="Save changes"
+        description="Button to save form data"
+        variant="primary"
+        onClick={() => setShowSuccess(true)}
+      />
+
+      <Button
+        defaultMessage="Cancel"
+        description="Button to cancel the operation"
+        variant="secondary"
+        onClick={() => {}}
+      />
+    </div>
+  )
+}
+```
+
+**babel.config.json**：
+
+```json
+{
+  "plugins": [
+    [
+      "formatjs",
+      {
+        "idInterpolationPattern": "[sha512:contenthash:base64:6]",
+        "additionalComponentNames": ["Button", "Alert"],
+        "ast": true
+      }
+    ]
+  ]
+}
+```
+
+使用此配置后：
+
+- 所有 `Button` 和 `Alert` 组件中的消息都会被提取
+- ID 将根据 `defaultMessage` 自动生成
+- 消息将被预编译为 AST 以获得更好的运行时性能
+- 通过 TypeScript 保持类型安全
+
+## 故障排查
+
+### 消息未被提取
+
+1. 确认你的组件已列入 `additionalComponentNames`
+2. 检查 prop 名称是否符合 `MessageDescriptor` 接口（`defaultMessage`、`id`、`description`）
+3. 确保组件通过 JSX 语法使用（而非动态创建）
+4. 使用 `--throws` 参数运行提取命令以查看详细错误
+
+### 未生成 ID
+
+1. 确认已配置 `idInterpolationPattern` 或 `overrideIdFn`
+2. 检查是否传入了空的 `id` prop（请使用 `undefined` 或直接省略）
+3. 确保提供了 `defaultMessage`（生成 ID 的必要条件）
+
+### 类型错误
+
+1. 从 `react-intl` 导入 `MessageDescriptor` 类型
+2. 确保你的组件 props 继承或匹配 `MessageDescriptor`
+3. 启用 TypeScript 严格模式以便尽早发现不匹配问题
+
+## 相关 Issue
+
+- [#5972 - Creating wrapper components with dynamic IDs](https://github.com/formatjs/formatjs/issues/5972)
+
+## 另请参阅
+
+- [Babel 插件文档](/docs/tooling/babel-plugin)
+- [TypeScript 转换器文档](/docs/tooling/ts-transformer)
+- [CLI 文档](/docs/tooling/cli)
+- [消息提取指南](/docs/getting-started/message-extraction)

@@ -1,0 +1,71 @@
+## 升级到 React Intl 12
+
+React Intl 11 是一个不稳定的过渡版本。请从 10 或 11 直接升级到最新的 12.x 补丁版本，并使用 TypeScript 5.4 或更高版本。
+JavaScript 的格式化行为没有变化。
+
+## 生成消息类型
+
+启用以下 ESLint 规则并运行 `eslint --fix`：
+
+```json
+{
+  "rules": {
+    "formatjs/enforce-message-types": ["error", {"generateTypes": true}]
+  }
+}
+```
+
+该规则会读取你的 ICU 消息，并为其添加参数类型：
+
+```tsx
+// Before
+const items = defineMessage({defaultMessage: '{count, number} items'})
+
+// After autofix
+const items = defineMessage<{readonly count: number | bigint}>({
+  defaultMessage: '{count, number} items',
+})
+
+intl.$t(items, {count: 2}) // OK
+intl.$t(items, {count: 'two'}) // Type error
+intl.$t(items) // Type error: count is required
+```
+
+不含参数的消息不需要泛型：`defineMessage({defaultMessage:
+'Hello'})` 默认会拒绝多余的值。自动修复会移除多余的 `<{}>`。含参数的消息则需要生成的类型，即使是从较早的 12.x 补丁版本升级也是如此。
+
+请保持该规则启用，以便在消息变化时更新类型。其余诊断问题请手动修复；支持的写法请参阅[规则文档](/docs/tooling/linter#enforce-message-types)。
+
+## 检查以下破坏性变更
+
+### 格式化器泛型现在描述消息参数
+
+`formatMessage` 和 `$t` 的第一个泛型参数现在用于描述 ICU 参数。富文本输出类型移到了第二个泛型参数，默认为 `React.ReactNode`：
+
+```tsx
+// Before
+intl.$t<React.ReactNode>(descriptor, values)
+
+// After
+intl.$t<{name: MessageValue}, React.ReactNode>(descriptor, values)
+```
+
+请从 `react-intl` 导入 `MessageValue`。使用带类型的 `defineMessage` 或
+`defineMessages` 结果时，可以省略调用处的泛型参数——描述符会提供它们。普通的无类型描述符仍然保持宽松检查。
+
+### 辅助函数的结果是只读的
+
+请创建新的描述符或消息目录，而不要修改
+`defineMessage` 或 `defineMessages` 的结果。这是 TypeScript 层面的限制；对象在运行时并不会被冻结。
+
+如果你需要在显式参数类型之外同时保留字面量 ID 或自定义元数据，请使用 `defineMessage<Values, typeof descriptor>(descriptor)` 或
+`defineMessages<Contracts, typeof catalog>(catalog)`。在你提供第一个泛型参数之后，TypeScript 无法推断第二个泛型参数。
+
+旧版的 `defineMessages<Key, Descriptor>` 实例化表达式需要提供第三个泛型参数：`defineMessages<Key, Descriptor, Record<Key, Descriptor>>`。
+
+### 带类型的 FormattedMessage 会检查 values
+
+`<FormattedMessage {...items} values={{count: 2}} />` 会执行与 `$t` 相同的参数类型检查。必需参数需要提供 `values`；富文本标签需要提供回调函数。请避免将带类型的描述符放宽为 `MessageDescriptor`，否则会失去这些检查。
+
+对于仅使用 ID 的调用，你可以选择
+[注册消息参数](/docs/react-intl/api#已注册的消息参数)。

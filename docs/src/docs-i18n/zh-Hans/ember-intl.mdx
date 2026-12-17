@@ -1,0 +1,191 @@
+`ember-intl` 可以帮助你为 Ember 应用和插件（addon）实现国际化。
+
+## 安装
+
+本页介绍“v2 应用”（使用 Vite 构建的 Ember 应用）的最小化配置。
+
+<Tabs
+groupId="npm"
+defaultValue="npm"
+values={[
+{label: 'npm', value: 'npm'},
+{label: 'yarn', value: 'yarn'},
+{label: 'pnpm', value: 'pnpm'},
+]}>
+<TabItem value="npm">
+
+```sh
+npm i -S ember-intl @ember-intl/vite
+```
+
+</TabItem>
+<TabItem value="yarn">
+
+```sh
+yarn add ember-intl @ember-intl/vite
+```
+
+</TabItem>
+<TabItem value="pnpm">
+
+```sh
+pnpm add ember-intl @ember-intl/vite
+```
+
+</TabItem>
+</Tabs>
+
+要定义翻译，请在 `translations` 文件夹中创建一个 JSON 或 YAML 文件。
+
+```json
+/* translations/en-us.json */
+{
+  "hello.message": "Hello, {name}!"
+}
+```
+
+然后，将 `loadTranslations()` 添加到所使用的 Vite 插件列表中。
+
+```ts
+/* vite.config.mts */
+import {loadTranslations} from '@ember-intl/vite'
+import {defineConfig} from 'vite'
+
+export default defineConfig({
+  plugins: [
+    // ...
+    loadTranslations(),
+  ],
+})
+```
+
+应用启动时，`@ember-intl/vite` 会自动加载你的翻译，但不会将它们传递给 `intl` 服务（唯一可信数据源）。你需要自行导入所需的翻译，然后调用 `addTranslations` 将它们传递给 `intl` 服务。
+
+```ts
+/* app/routes/application.ts */
+import Route from '@ember/routing/route'
+import {type Registry as Services, service} from '@ember/service'
+import translationsForEnUs from 'virtual:ember-intl/translations/en-us'
+
+export default class ApplicationRoute extends Route {
+  @service declare intl: Services['intl']
+
+  beforeModel(): void {
+    this.setupIntl()
+  }
+
+  private setupIntl(): void {
+    this.intl.addTranslations('en-us', translationsForEnUs)
+    this.intl.setLocale(['en-us'])
+  }
+}
+```
+
+以 `virtual:` 为前缀的文件路径在 Vite 中称为“虚拟模块”，它们并不实际存在于磁盘上。如果你使用 TypeScript：请将路径 `@ember-intl/vite/virtual` 添加到 `tsconfig.json` 的 `compilerOptions.types` 中，以便 TypeScript 能够识别 `ember-intl` 提供的虚拟模块。
+
+```json
+/* tsconfig.json */
+{
+  "compilerOptions": {
+    "types": [
+      /* ... */
+      "@ember-intl/vite/virtual"
+    ]
+  }
+}
+```
+
+更多信息请参阅[快速入门](https://ember-intl.github.io/ember-intl/docs/quickstart)和[懒加载翻译](https://ember-intl.github.io/ember-intl/docs/advanced/lazy-loading-translations)。
+
+## 用法
+
+### 服务
+
+`ember-intl` 提供了一个感知区域设置的服务，名为 `intl`。借助该服务，你可以在任何类中使用 `ember-intl` 的 API：组件、路由，甚至是 _原生_ 类！
+
+```gts
+/* app/components/hello.gts */
+import {type Registry as Services, service} from '@ember/service'
+import Component from '@glimmer/component'
+
+interface HelloSignature {
+  Args: {
+    name: string
+  }
+}
+
+export default class Hello extends Component<HelloSignature> {
+  @service declare intl: Services['intl']
+
+  get message(): string {
+    const { name } = this.args
+
+    return this.intl.t('hello.message', { name })
+  }
+
+  <template>{{this.message}}</template>
+}
+```
+
+```gts
+/* app/templates/application.gts */
+import Hello from '#app/components/hello'
+
+<template>
+  <Hello @name="Zoey" />
+</template>
+```
+
+更多信息请参阅[服务](https://ember-intl.github.io/ember-intl/docs/services/introduction)。
+
+### 辅助函数
+
+`ember-intl` 提供了多个感知区域设置的辅助函数（helper），用于显示翻译、数字、日期等内容。这些辅助函数只是在模板中调用 `intl` 服务方法的快捷方式。
+
+```gts
+/* app/components/hello.gts */
+import type {TOC} from '@ember/component/template-only'
+import {t} from 'ember-intl'
+
+interface HelloSignature {
+  Args: {
+    name: string
+  }
+}
+
+<template>
+  {{t "hello.message" name=@name}}
+</template> satisfies TOC<HelloSignature>
+```
+
+更多信息请参阅[辅助函数](https://ember-intl.github.io/ember-intl/docs/helpers/introduction)。
+
+### 测试辅助函数
+
+`ember-intl` 提供了测试辅助函数，方便你测试依赖区域设置的代码。
+
+```ts
+/* tests/integration/components/hello-test.gts */
+import Hello from '#app/components/hello'
+import {render} from '@ember/test-helpers'
+import {setupIntl} from 'ember-intl/test-support'
+import {setupRenderingTest} from 'ember-qunit'
+import {module, test} from 'qunit'
+
+module('Integration | Component | hello', function (hooks) {
+  setupRenderingTest(hooks)
+  setupIntl(hooks, 'en-us')
+
+  test('it renders', async function (assert) {
+    await render(
+      <template>
+        <Hello @name="Zoey" />
+      </template>
+    )
+
+    assert.dom().hasText('Hello, Zoey!')
+  })
+})
+```
+
+更多信息请参阅[测试辅助函数](https://ember-intl.github.io/ember-intl/docs/testing/introduction)。

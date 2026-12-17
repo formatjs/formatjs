@@ -1,0 +1,794 @@
+React Intl 提供了一组 React 组件，以声明式的方式设置 i18n 上下文，并格式化日期、数字和字符串，以便在 Web UI 中显示。这些组件基于 React Intl 的命令式 [API](api) 来渲染 React 元素。
+
+## 为什么使用组件？
+
+除了提供一种符合 React 习惯的方式来将国际化集成到 React 应用中之外，`<Formatted*>` 组件相比始终直接使用命令式 API 还有以下优势：
+
+- 渲染 React 元素，可与其他 React 组件无缝组合。
+- 在 `<FormattedMessage>` 中支持富文本字符串/消息格式化。
+- 实现高级功能，例如 `<FormattedRelativeTime>` 会随时间推移自动更新。
+- 提供 TypeScript 类型定义。
+
+## IntlProvider
+
+React Intl 使用 provider 模式将 i18n 上下文的作用域限定在一棵组件树中。这样就可以在组件树的根部提供当前区域设置和已翻译的字符串/消息等配置，并让 `<Formatted*>` 组件使用这些配置。这与 [Redux](http://redux.js.org/) 等 Flux 框架在组件树中提供 store 访问的概念相同。
+
+<Admonition type="caution">
+所有使用 React Intl 的应用都必须使用 `<IntlProvider>` 或 `<RawIntlProvider>` 组件。
+</Admonition>
+
+此组件用于为组件树设置 i18n 上下文。通常，此组件会包裹应用的根组件，使整个应用都处于已配置的 i18n 上下文中。可以设置的 i18n 配置属性如下：
+
+```ts
+interface IntlConfig {
+  locale: string
+  formats: CustomFormats
+  messages: Record<string, string> | Record<string, MessageFormatElement[]>
+  defaultLocale: string
+  defaultFormats: CustomFormats
+  timeZone?: string
+  textComponent?: React.ComponentType | keyof React.JSX.IntrinsicElements
+  wrapRichTextChunksInFragment?: boolean
+  defaultRichTextElements?: Record<string, FormatXMLElementFn<React.ReactNode>>
+  onError(err: string): void
+}
+```
+
+### locale、formats 和 messages
+
+用户当前的区域设置，以及应用应当使用什么来渲染。而 `defaultLocale` 和 `defaultFormats` 则用于回退或开发阶段，表示应用的默认值。请注意，这里没有 `defaultMessages`，因为每个[消息描述符](#消息描述符)都提供了 `defaultMessage`。
+
+### defaultLocale 和 defaultFormats
+
+当消息未被翻译（`messages` 中缺失该消息）时使用的默认区域设置和格式。`defaultLocale` 应当是声明 `defaultMessage` 时所用的区域设置，这样一个句子才能在单一区域设置中保持连贯。如果没有设置 `defaultLocale` 或设置不正确，可能会出现句子是英文、但其中嵌入的日期/时间却是西班牙语的情况。
+
+### textComponent
+
+提供一种方式来配置 React Intl 的 `<Formatted*>` 组件的默认包装元素。如果未指定，则使用 [`<React.Fragment>`](https://reactjs.org/docs/fragments.html)。在 V3 之前使用的是 `span`；更多信息请参阅[迁移指南](upgrade-guide-3.x)。
+
+### onError
+
+允许用户提供自定义错误处理函数。默认情况下，如果 `NODE_ENV` 未设置为 `production`，错误消息会通过 `console.error` 输出。
+
+### onWarn
+
+允许用户提供自定义警告处理函数。默认情况下，如果 `NODE_ENV` 未设置为 `production`，警告消息会通过 `console.warn` 输出。
+
+### wrapRichTextChunksInFragment
+
+格式化富文本消息时，我们生成的输出类型为 `Array<string | React.ReactElement>`，这会触发 key 错误。此选项会将输出包裹在单个 `React.Fragment` 中以避免该错误。
+
+### defaultRichTextElements
+
+从标签到富文本格式化函数的映射。其目的是提供一种集中化的方式来格式化 `<b>`、`<p>` 等常用标签，或者在代码库中强制使用特定的设计系统（例如标准化的 `<a>` 或 `<button>` 等）。请参阅 https://github.com/formatjs/formatjs/issues/1752 了解更多背景信息。
+
+这些配置属性会与 `<IntlProvider>` 组件特有的属性组合在一起：
+
+**属性：**
+
+```tsx
+props: IntlConfig &
+  {
+    children: ReactNode,
+  }
+```
+
+最后，_必须_ 为 `<IntlProvider>` 提供子元素。
+
+**示例：**
+
+```tsx
+const App = ({importantDate}) => (
+  <div>
+    <FormattedDate
+      value={importantDate}
+      year="numeric"
+      month="long"
+      day="numeric"
+      weekday="long"
+    />
+  </div>
+)
+
+ReactDOM.render(
+  <IntlProvider locale={navigator.language}>
+    <App importantDate={new Date(1459913574887)} />
+  </IntlProvider>,
+  document.getElementById('container')
+)
+```
+
+假设 `navigator.language` 为 `"fr"`：
+
+```html
+<div>mardi 5 avril 2016</div>
+```
+
+## RawIntlProvider
+
+这是 `IntlProvider` 所使用的底层 `React.Context.Provider` 对象。它可以与 `createIntl` 结合使用：
+
+```tsx
+
+// This is optional but highly recommended
+// since it prevents memory leak
+const cache = createIntlCache()
+
+const intl = createIntl({
+  locale: 'fr-FR',
+  messages: {}
+}, cache)
+
+// Pass it to IntlProvider
+<RawIntlProvider value={intl}>{foo}</RawIntlProvider>
+```
+
+## FormattedDate
+
+当运行时格式化器支持时，日期/时间、parts 和范围组件可以接受 [Temporal 输入](./api#temporal-输入)。
+
+此组件使用 [`formatDate`](/docs/react-intl/api#formatdate) 和 [`Intl.DateTimeFormat`](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/DateTimeFormat) API，其 `props` 与上面指定的 `DateTimeFormatOptions` 相对应。
+
+**属性：**
+
+```ts
+props: Intl.DateTimeFormatOptions &
+  {
+    value: any,
+    format: string,
+    children: (formattedDate: string) => ReactElement,
+  }
+```
+
+默认情况下，`<FormattedDate>` 会将格式化后的日期渲染到 `<React.Fragment>` 中。如果需要自定义渲染，可以用另一个 React 元素包裹它（推荐），或者传入一个函数作为子元素。
+
+**示例：**
+
+```tsx live
+<FormattedDate value={new Date(1459832991883)} />
+```
+
+**带选项的示例：**
+
+```tsx live
+<FormattedDate
+  value={new Date(1459832991883)}
+  year="numeric"
+  month="long"
+  day="2-digit"
+/>
+```
+
+## FormattedDateParts
+
+<Admonition type="caution" title="浏览器支持">
+  此功能需要
+  [Intl.DateTimeFormat.prototype.formatToParts](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Intl/DateTimeFormat/formatToParts)，
+  而较旧的浏览器中没有该 API。如果你计划支持这些浏览器，请使用我们的
+  [Polyfill](/docs/polyfills/intl-datetimeformat)。
+</Admonition>
+
+此组件允许子函数访问格式化后日期的底层各个部分，从而为 `FormattedDate` 提供更多自定义能力。可用的部分列在[这里](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/DateTimeFormat/formatToParts)
+
+**属性：**
+
+```ts
+props: Intl.DateTimeFormatOptions &
+  {
+    value: any,
+    format: string,
+    children: (parts: Intl.DateTimeFormatPart[]) => ReactElement,
+  }
+```
+
+```tsx live
+<FormattedDateParts
+  value={new Date(1459832991883)}
+  year="numeric"
+  month="long"
+  day="2-digit"
+>
+  {parts => (
+    <>
+      <b>{parts[0].value}</b>
+      {parts[1].value}
+      <small>{parts[2].value}</small>
+    </>
+  )}
+</FormattedDateParts>
+```
+
+## FormattedTime
+
+此组件使用 [`formatTime`](/docs/react-intl/api#formattime) 和 [`Intl.DateTimeFormat`](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/DateTimeFormat) API，其 `props` 与上面指定的 `DateTimeFormatOptions` 相对应，并具有以下默认值：
+
+```tsx
+{
+    hour: 'numeric',
+    minute: 'numeric',
+}
+```
+
+**属性：**
+
+```tsx
+props: DateTimeFormatOptions &
+  {
+    value: any,
+    format: string,
+    children: (formattedDate: string) => ReactElement,
+  }
+```
+
+默认情况下，`<FormattedTime>` 会将格式化后的时间渲染到 `React.Fragment` 中。如果需要自定义渲染，可以用另一个 React 元素包裹它（推荐），或者传入一个函数作为子元素。
+
+**示例：**
+
+```tsx live
+<FormattedTime value={new Date(1459832991883)} />
+```
+
+## FormattedTimeParts
+
+<Admonition type="caution" title="浏览器支持">
+  此功能需要
+  [Intl.DateTimeFormat.prototype.formatToParts](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Intl/DateTimeFormat/formatToParts)，
+  而较旧的浏览器中没有该 API。如果你计划支持这些浏览器，请使用我们的
+  [Polyfill](/docs/polyfills/intl-datetimeformat)。
+</Admonition>
+
+此组件允许子函数访问格式化后日期的底层各个部分，从而为 `FormattedTime` 提供更多自定义能力。可用的部分列在[这里](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/DateTimeFormat/formatToParts)
+
+**属性：**
+
+```ts
+props: Intl.DateTimeFormatOptions &
+  {
+    value: any,
+    format: string,
+    children: (parts: Intl.DateTimeFormatPart[]) => ReactElement,
+  }
+```
+
+```tsx live
+<FormattedTimeParts value={new Date(1459832991883)}>
+  {parts => (
+    <>
+      <b>{parts[0].value}</b>
+      {parts[1].value}
+      <small>{parts[2].value}</small>
+    </>
+  )}
+</FormattedTimeParts>
+```
+
+## FormattedDateTimeRange
+
+<Admonition type="caution" title="浏览器支持">
+  此功能需要 stage-3 API
+  [Intl.DateTimeFormat.prototype.formatRange](https://github.com/tc39/proposal-intl-DateTimeFormat-formatRange)，
+  其浏览器支持有限。如果你计划支持这些浏览器，请使用我们的
+  [Polyfill](/docs/polyfills/intl-datetimeformat)。
+</Admonition>
+
+此组件使用 [`formatDateTimeRange`](/docs/react-intl/api#formatdatetimerange) 和 [`Intl.DateTimeFormat`](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/DateTimeFormat) API，其 `props` 与上面指定的 `DateTimeFormatOptions` 相对应
+
+**属性：**
+
+```tsx
+props: DateTimeFormatOptions &
+  {
+    from: number | Date,
+    to: number | Date,
+    children: (formattedDate: string) => ReactElement,
+  }
+```
+
+默认情况下，`<FormattedDateTimeRange>` 会将格式化后的时间渲染到 `React.Fragment` 中。如果需要自定义渲染，可以用另一个 React 元素包裹它（推荐），或者传入一个函数作为子元素。
+
+**示例：**
+
+```tsx live
+<FormattedDateTimeRange
+  from={new Date('2020-1-1')}
+  to={new Date('2020-1-15')}
+/>
+```
+
+## FormattedRelativeTime
+
+<Admonition type="caution" title="浏览器支持">
+  此功能需要
+  [Intl.RelativeTimeFormat](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Intl/RelativeTimeFormat)，
+  其浏览器支持有限。如果你计划支持这些浏览器，请使用我们的
+  [Polyfill](/docs/polyfills/intl-relativetimeformat)。
+</Admonition>
+
+此组件使用 [`formatRelativeTime`](/docs/react-intl/api#formatrelativetime) API，其 `props` 与以下相对时间格式化选项相对应：
+
+```ts
+type RelativeTimeFormatOptions = {
+  numeric?: 'always' | 'auto'
+  style?: 'long' | 'short' | 'narrow'
+}
+```
+
+**属性类型：**
+
+```ts
+props: RelativeTimeFormatOptions &
+  {
+    value: number,
+    unit: Unit,
+    format: string,
+    updateIntervalInSeconds: number,
+    children: (formattedDate: string) => ReactElement,
+  }
+```
+
+默认情况下，`<FormattedRelativeTime>` 会将格式化后的相对时间渲染到 `React.Fragment` 中。如果需要自定义渲染，可以用另一个 React 元素包裹它（推荐），或者传入一个函数作为子元素。
+
+**示例：**
+
+```tsx live
+<FormattedRelativeTime value={0} numeric="auto" updateIntervalInSeconds={1} />
+```
+
+<Admonition type="info" title="最大间隔">
+  你可以通过设置 `updateIntervalInSeconds` 来调整组件重新渲染的
+  最大间隔。设置为假值（falsy）会关闭自动更新。
+  更新机制很智能，会将下一次更新安排在下一个 _有意义的时刻_。
+</Admonition>
+
+_有意义的时刻_ 定义为该 `unit` 下一个非小数的 `value`。例如：
+
+```tsx live
+<FormattedRelativeTime value={-59} updateIntervalInSeconds={1} />
+```
+
+这会先渲染 `59 seconds ago`，1 秒后渲染 `1 minute ago`，然后直到整整一分钟过去之前都不会重新渲染，届时会渲染 `2 minutes ago`。它不会尝试渲染 `1.2 minutes ago`。
+
+<Admonition type="caution" title="限制">
+  对于比 `hour` 更长的 `unit`（即 `day`、`week`、`quarter`、`year`），无法启用
+  `updateIntervalInSeconds`。这主要是因为以 `day` 为单位
+  安排超时没有意义，而且一天的 `ms` 数超过了 `setTimeout` 所接受的最大超时值。
+</Admonition>
+
+## FormattedNumber
+
+此组件使用 [`formatNumber`](/docs/react-intl/api#formatnumber) 和 [`Intl.NumberFormat`](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/NumberFormat) API，其 `props` 与 `Intl.NumberFormatOptions` 相对应。
+
+**属性：**
+
+```ts
+props: NumberFormatOptions &
+  {
+    value: number,
+    format: string,
+    children: (formattedNumber: string) => ReactElement,
+  }
+```
+
+默认情况下，`<FormattedNumber>` 会将格式化后的数字渲染到 `React.Fragment` 中。如果需要自定义渲染，可以用另一个 React 元素包裹它（推荐），或者传入一个函数作为子元素。
+
+**示例：**
+
+```tsx live
+<FormattedNumber value={1000} />
+```
+
+**格式化货币值的示例**
+
+```tsx live
+<FormattedNumber value={1000} style="currency" currency="USD" />
+```
+
+**使用 `unit` 格式化数字**
+
+目前这是 ES2020 [NumberFormat](https://tc39.es/ecma402/#numberformat-objects) 的一部分。我们在[这里](/docs/polyfills/intl-numberformat)提供了 Polyfill，并且 `react-intl` 的类型允许用户传入
+[认可的单位](/docs/polyfills/intl-numberformat#支持的单位)。例如：
+
+```tsx live
+<FormattedNumber
+  value={1000}
+  style="unit"
+  unit="kilobyte"
+  unitDisplay="narrow"
+/>
+```
+
+```tsx live
+<FormattedNumber
+  value={1000}
+  unit="fahrenheit"
+  unitDisplay="long"
+  style="unit"
+/>
+```
+
+## FormattedNumberParts
+
+<Admonition type="caution" title="浏览器支持">
+  此功能需要
+  [Intl.NumberFormat.prototype.formatToParts](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Intl/NumberFormat/formatToParts)，
+  而较旧的浏览器中没有该 API。如果你计划支持这些浏览器，请使用我们的
+  [Polyfill](/docs/polyfills/intl-numberformat)。
+</Admonition>
+
+此组件允许子函数访问格式化后数字的底层各个部分，从而为 `FormattedNumber` 提供更多自定义能力。可用的部分列在[这里](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/NumberFormat/formatToParts)。
+
+**属性：**
+
+```ts
+props: NumberFormatOptions &
+  {
+    value: number,
+    format: string,
+    children: (parts: Intl.NumberFormatPart[]) => ReactElement,
+  }
+```
+
+**示例：**
+
+```tsx live
+<FormattedNumberParts value={1000}>
+  {parts => (
+    <>
+      <b>{parts[0].value}</b>
+      {parts[1].value}
+      <small>{parts[2].value}</small>
+    </>
+  )}
+</FormattedNumberParts>
+```
+
+## FormattedPlural
+
+此组件使用 [`formatPlural`](/docs/react-intl/api#formatplural) API 和 [`Intl.PluralRules`](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/PluralRules)，其 `props` 与 `Intl.PluralRulesOptions` 相对应。
+
+**属性：**
+
+```ts
+props: PluralFormatOptions &
+  {
+    value: any,
+
+    other: ReactElement,
+    zero: ReactElement,
+    one: ReactElement,
+    two: ReactElement,
+    few: ReactElement,
+    many: ReactElement,
+
+    children: (formattedPlural: ReactElement) => ReactElement,
+  }
+```
+
+默认情况下，`<FormattedPlural>` 会选择一个[复数类别](http://www.unicode.org/cldr/charts/latest/supplemental/language_plural_rules.html)（`zero`、`one`、`two`、`few`、`many` 或 `other`），并将对应的 React 元素渲染到 `React.Fragment` 中。如果需要自定义渲染，可以用另一个 React 元素包裹它（推荐），或者传入一个函数作为子元素。
+
+**示例：**
+
+```tsx live
+<FormattedPlural value={10} one="message" other="messages" />
+```
+
+## FormattedList
+
+<Admonition type="caution" title="浏览器支持">
+  此功能需要
+  [Intl.ListFormat](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Intl/ListFormat)，
+  其浏览器支持有限。如果你计划支持这些浏览器，请使用我们的
+  [Polyfill](/docs/polyfills/intl-listformat)。
+</Admonition>
+
+此组件使用 [`formatList`](/docs/react-intl/api#formatlist) API 和 [Intl.ListFormat](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/ListFormat)。其属性与 `Intl.ListFormatOptions` 相对应。
+
+**属性：**
+
+```tsx
+props: ListFormatOptions &
+  {
+    children: (chunksOrString: string | React.ReactElement[]) => ReactElement,
+  }
+```
+
+**示例：**
+
+当区域设置为 `en` 时：
+
+```tsx live
+<FormattedList type="conjunction" value={['Me', 'myself', 'I']} />
+```
+
+```tsx live
+<FormattedList type="conjunction" value={['Me', <b>myself</b>, 'I']} />
+```
+
+## FormattedListParts
+
+<Admonition type="caution" title="浏览器支持">
+  此功能需要
+  [Intl.ListFormat](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Intl/ListFormat)，
+  其浏览器支持有限。如果你计划支持这些浏览器，请使用我们的
+  [Polyfill](/docs/polyfills/intl-listformat)。
+</Admonition>
+
+此组件使用 [`formatListToParts`](/docs/react-intl/api#intlshape) API 和 [Intl.ListFormat](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/ListFormat)。其属性与 `Intl.ListFormatOptions` 相对应。
+
+**属性：**
+
+```tsx
+props: ListFormatOptions &
+  {
+    children: (chunks: Array<React.ReactElement | string>) => ReactElement,
+  }
+```
+
+**示例：**
+
+当区域设置为 `en` 时：
+
+```tsx live
+<FormattedListParts type="conjunction" value={['Me', 'myself', 'I']}>
+  {parts => (
+    <>
+      <b>{parts[0].value}</b>
+      {parts[1].value}
+      <small>{parts[2].value}</small>
+      {parts[3].value}
+      <small>{parts[4].value}</small>
+    </>
+  )}
+</FormattedListParts>
+```
+
+## FormattedDisplayName
+
+<Admonition type="caution" title="浏览器支持">
+  此功能需要
+  [Intl.DisplayNames](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Intl/DisplayNames)，
+  其浏览器支持有限。如果你计划支持这些浏览器，请使用我们的
+  [Polyfill](/docs/polyfills/intl-displaynames)。
+</Admonition>
+
+此组件使用 [`formatDisplayName`](/docs/react-intl/api#formatdisplayname) 和 [`Intl.DisplayNames`](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Intl/DisplayNames)，其 `props` 与 `DisplayNameOptions` 相对应。你可能需要一个 [Polyfill](/docs/polyfills/intl-displaynames)。
+
+**属性：**
+
+```ts
+props: FormatDisplayNameOptions &
+  {
+    value: string | number | (Record<string, unknown>),
+  }
+```
+
+**示例：**
+
+当区域设置为 `en` 时：
+
+```tsx live
+<FormattedDisplayName type="language" value="zh-Hans-SG" />
+```
+
+```tsx live
+<FormattedDisplayName type="currency" value="JPY" />
+```
+
+## FormattedMessage
+
+此组件使用 [`formatMessage`](/docs/react-intl/api#formatmessage) API，其 `props` 与[消息描述符](#消息描述符)相对应。
+
+**属性：**
+
+```tsx
+props: MessageDescriptor &
+  {
+    values: object,
+    tagName: string,
+    children: (chunks: ReactElement) => ReactElement,
+  }
+```
+
+### 消息语法
+
+字符串/消息格式化是 React Intl 的一项核心功能，它通过使用 [ICU 消息语法](/docs/core-concepts/icu-syntax)，构建在 [ICU 消息格式化](https://unicode-org.github.io/icu/userguide/format_parse/messages)之上。这种消息语法可以定义从简单到复杂的各种消息，对其进行翻译，然后在运行时进行格式化。
+
+**简单消息：**
+
+```
+Hello, {name}
+```
+
+**复杂消息：**
+
+```
+Hello, {name}, you have {itemCount, plural,
+    =0 {no items}
+    one {# item}
+    other {# items}
+}.
+```
+
+**另请参阅：**[消息语法指南](/docs/core-concepts/icu-syntax)。
+
+### 消息描述符
+
+React Intl 有一个“消息描述符”的概念，用于定义应用的默认消息/字符串。`<FormattedMessage>` 的属性与消息描述符相对应。消息描述符非常适合用来提供翻译字符串/消息所需的数据，它们包含以下属性：
+
+- **`id`：** 消息的唯一且稳定的标识符
+- **`description`：** 为译者提供的上下文，说明该消息在 UI 中的使用方式
+- **`defaultMessage`：** 默认消息（通常为英文）
+
+```tsx
+type MessageDescriptor = {
+  id?: string
+  defaultMessage?: string
+  description?: string
+}
+```
+
+<Admonition type="info" title="编译消息描述符">
+  [babel-plugin-formatjs](/docs/tooling/babel-plugin) 和
+  [@formatjs/ts-transformer](/docs/tooling/ts-transformer) 包可用于将 JavaScript
+  源文件中定义的消息描述符编译为 AST，以提升性能。
+</Admonition>
+
+### 消息格式化回退机制
+
+消息格式化 API 会尽力为格式化失败的常见情况提供回退；至少应始终返回一个非空字符串。消息格式化回退算法如下：
+
+1. 查找传给 [`<IntlProvider>`](#intlprovider) 的、位于 `id` 处的已翻译消息并进行格式化。
+2. 回退到格式化 `defaultMessage`。
+3. 回退到 `id` 处已翻译消息的原文。
+4. 回退到 `defaultMessage` 原文。
+5. 回退到字面量的消息 `id`。
+
+### 用法
+
+默认情况下，`<FormattedMessage>` 会将格式化后的字符串渲染到 `<React.Fragment>` 中。如果需要自定义渲染，可以用另一个 React 元素包裹它（推荐），指定不同的 `tagName`（例如 `'div'`），或者传入一个函数作为子元素。
+
+**示例：**
+
+```tsx live
+<FormattedMessage
+  id="app.greeting"
+  description="Greeting to welcome the user to the app"
+  defaultMessage="Hello, {name}!"
+  values={{
+    name: 'Eric',
+  }}
+/>
+```
+
+**示例：** 函数作为子元素
+
+```tsx live
+<FormattedMessage id="title">{txt => <h1>{txt}</h1>}</FormattedMessage>
+```
+
+<Admonition type="info" title="简单消息">
+  消息可以是 _不含_ 占位符的简单字符串，这也是最常见的
+  消息类型。这种情况经过了高度优化，但仍然能享受
+  [回退流程](#消息格式化回退机制)带来的好处。
+</Admonition>
+
+### 富文本格式化
+
+对于带类型的描述符，`MessageTag` 契约会将回调参数推断为
+`React.ReactNode[]`；无需为回调添加类型注解：
+
+```tsx
+import {defineMessage, FormattedMessage, type MessageTag} from 'react-intl'
+
+const greeting = defineMessage<{b: MessageTag}>(
+  {id: 'greeting', defaultMessage: 'Hello <b>world</b>'},
+  {typed: true}
+)
+
+function Greeting() {
+  return (
+    <FormattedMessage
+      {...greeting}
+      values={{b: chunks => <strong>{chunks}</strong>}}
+    />
+  )
+}
+```
+
+`<FormattedMessage>` 还支持富文本格式化：在消息中指定一个 XML 标签，然后在 `values` 属性中解析该标签。示例如下：
+
+```tsx live
+<FormattedMessage
+  id="app.greeting"
+  description="Greeting to welcome the user to the app"
+  defaultMessage="Hello, <b>Eric</b> {icon}"
+  values={{
+    b: chunks => <b>{chunks}</b>,
+    icon: <svg />,
+  }}
+/>
+```
+
+通过允许嵌入 XML 标签，我们希望确保在需要为字符串的一部分设置样式时，上下文信息不会丢失。在更复杂的示例中，例如：
+
+```tsx live
+<FormattedMessage
+  id="foo"
+  defaultMessage="To buy a shoe, <a>visit our website</a> and <cta>buy a shoe</cta>"
+  values={{
+    a: chunks => (
+      <a
+        class="external_link"
+        target="_blank"
+        href="https://www.example.com/shoe"
+      >
+        {chunks}
+      </a>
+    ),
+    cta: chunks => <strong class="important">{chunks}</strong>,
+  }}
+/>
+```
+
+### 函数作为子元素
+
+由于富文本格式化允许嵌入 `ReactElement`，在函数作为子元素的场景中，该函数会以单个参数的形式接收格式化后的消息片段。
+
+```tsx live
+<FormattedMessage
+  id="foo"
+  defaultMessage="To buy a shoe, <a>visit our website</a> and <cta>buy a shoe</cta>"
+  values={{
+    a: chunks => (
+      <a
+        class="external_link"
+        target="_blank"
+        href="https://www.example.com/shoe"
+      >
+        {chunks}
+      </a>
+    ),
+    cta: chunks => <strong class="important">{chunks}</strong>,
+  }}
+>
+  {chunks => <h2>{chunks}</h2>}
+</FormattedMessage>
+```
+
+所有富文本会被一起翻译，从而得到更高质量的输出。这也使其在功能上与其他翻译库保持一致，例如 Mozilla 的 [fluent](https://projectfluent.org/)（使用 `overlays` 概念）。
+
+对此进行扩展后，用户还有可能使用其他富文本格式，例如 [Markdown](https://daringfireball.net/projects/markdown/)。
+
+## FormattedDuration
+
+使用 [`formatDuration`](./api#formatduration) 渲染一个时长。其 `value`
+是一个包含各时长单位的对象。格式化选项可以通过属性提供，也可以通过 `format` 从 provider 的 `formats.duration` 中选择。
+
+```tsx
+<IntlProvider locale="en" formats={{duration: {clock: {style: 'digital'}}}}>
+  <FormattedDuration value={{hours: 1, minutes: 30}} format="clock" />
+  <FormattedDuration value={{minutes: 3, seconds: 42}} style="long">
+    {duration => <strong>{duration}</strong>}
+  </FormattedDuration>
+</IntlProvider>
+```
+
+在没有渲染函数的情况下，该组件会使用 provider 的 `textComponent`
+（或 React fragment）。当区域设置或格式发生变化时，它会更新。需要原生的 `Intl.DurationFormat` 支持或
+[`@formatjs/intl-durationformat` Polyfill](/docs/polyfills/intl-durationformat)。
+
+## FormattedDurationParts
+
+使用与 `FormattedDuration` 相同的属性调用 [`formatDurationToParts`](./api#formatdurationtoparts)。必须提供一个函数作为子元素，它会接收本地化后的各个部分，其中数值部分还包含时长单位的元数据。
+
+```tsx
+<FormattedDurationParts value={{minutes: 3, seconds: 42}} style="long">
+  {parts => (
+    <span>
+      {parts.map((part, index) =>
+        part.type === 'integer' ? <b key={index}>{part.value}</b> : part.value
+      )}
+    </span>
+  )}
+</FormattedDurationParts>
+```

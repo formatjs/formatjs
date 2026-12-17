@@ -1,0 +1,294 @@
+对于使用 Hermes 的 React Native 应用，我们推荐使用原生的 Hermes Intl SDK。
+
+## 原生 Hermes SDK（推荐）
+
+对于使用新架构和 Hermes 的 React Native 0.76+ 应用，请安装支持自动链接的包装包，以获得十二个由 Rust 驱动的 Intl API，以及可选的、由
+Rust 驱动的 `Temporal`：
+
+<Tabs
+groupId="npm"
+defaultValue="npm"
+values={[
+{label: 'npm', value: 'npm'},
+{label: 'yarn', value: 'yarn'},
+{label: 'pnpm', value: 'pnpm'},
+]}>
+<TabItem value="npm">
+
+```sh
+npm install @formatjs/react-native-hermes-intl @formatjs/react-native-hermes-temporal
+cd ios && pod install
+```
+
+</TabItem>
+<TabItem value="yarn">
+
+```sh
+yarn add @formatjs/react-native-hermes-intl @formatjs/react-native-hermes-temporal
+cd ios && pod install
+```
+
+</TabItem>
+<TabItem value="pnpm">
+
+```sh
+pnpm add @formatjs/react-native-hermes-intl @formatjs/react-native-hermes-temporal
+cd ios && pod install
+```
+
+</TabItem>
+</Tabs>
+
+如果只需要 `Intl`，可以不安装 `@formatjs/react-native-hermes-temporal`。请在应用入口文件（`index.js` /
+`index.ts`）顶部、应用代码或 `react-intl` 之前，先导入 Intl，再导入 Temporal：
+
+```ts
+import '@formatjs/react-native-hermes-intl'
+import '@formatjs/react-native-hermes-temporal'
+```
+
+Gradle 和 CocoaPods 会自动为当前平台下载对应的预构建 SDK 压缩包，进行 SHA-256 校验并缓存。Temporal 包装包会自动读取设备当前的 IANA 时区（iOS/macOS 上使用 `CFTimeZoneCopySystem`，
+Android 上使用 `persist.sys.timezone`），并安装
+`globalThis.Temporal` 和 `Date.prototype.toTemporalInstant`。
+
+关于自定义区域设置子集、`FORMATJS_HERMES_SDK` 覆盖以及直接通过 CMake 集成，请参阅 [Hermes Intl SDK 指南](/docs/guides/hermes-intl)。
+[React Native 示例](https://github.com/formatjs/hermes-intl)展示了 Android
+和 iOS 的原生集成以及渲染输出测试。
+
+其余各节介绍在你无法添加原生代码或重新构建应用时，作为回退方案使用的 TypeScript Polyfill。
+
+## Hermes 的 Intl 支持
+
+Hermes 内置支持部分 Intl API，但并非全部。下表列出了哪些 API 原生可用、哪些需要 Polyfill：
+
+| API                        | Hermes 支持  | Polyfill 包                                                 |
+| -------------------------- | ------------ | ----------------------------------------------------------- |
+| `Intl.NumberFormat`        | 部分（基础） | `@formatjs/intl-numberformat`                               |
+| `Intl.DateTimeFormat`      | 部分（基础） | `@formatjs/intl-datetimeformat`                             |
+| `Intl.PluralRules`         | 否           | `@formatjs/intl-pluralrules`                                |
+| `Intl.Locale`              | 否           | `@formatjs/intl-locale`                                     |
+| `Intl.RelativeTimeFormat`  | 否           | `@formatjs/intl-relativetimeformat`                         |
+| `Intl.ListFormat`          | 否           | `@formatjs/intl-listformat`                                 |
+| `Intl.DisplayNames`        | 否           | `@formatjs/intl-displaynames`                               |
+| `Intl.DurationFormat`      | 否           | `@formatjs/intl-durationformat`                             |
+| `Intl.Segmenter`           | 否           | `@formatjs/intl-segmenter`                                  |
+| `Intl.getCanonicalLocales` | 是           | `@formatjs/intl-getcanonicallocales`（适用于较旧的 Hermes） |
+| `Temporal`                 | 否           | `@formatjs/temporal`                                        |
+
+<Admonition type="info" title="检查你的 Hermes 版本">
+  Hermes 的 Intl 支持会随版本演进。请使用各个包提供的 `shouldPolyfill`
+  函数，在运行时检测是否确实需要 Polyfill。
+</Admonition>
+
+## 安装 Polyfill
+
+只安装你的应用所需的 Polyfill：
+
+<Tabs
+groupId="npm"
+defaultValue="npm"
+values={[
+{label: 'npm', value: 'npm'},
+{label: 'yarn', value: 'yarn'},
+{label: 'pnpm', value: 'pnpm'},
+]}>
+<TabItem value="npm">
+
+```sh
+npm i @formatjs/intl-locale @formatjs/intl-pluralrules @formatjs/intl-numberformat @formatjs/intl-datetimeformat @formatjs/intl-relativetimeformat @formatjs/intl-getcanonicallocales react-intl
+```
+
+</TabItem>
+<TabItem value="yarn">
+
+```sh
+yarn add @formatjs/intl-locale @formatjs/intl-pluralrules @formatjs/intl-numberformat @formatjs/intl-datetimeformat @formatjs/intl-relativetimeformat @formatjs/intl-getcanonicallocales react-intl
+```
+
+</TabItem>
+<TabItem value="pnpm">
+
+```sh
+pnpm add @formatjs/intl-locale @formatjs/intl-pluralrules @formatjs/intl-numberformat @formatjs/intl-datetimeformat @formatjs/intl-relativetimeformat @formatjs/intl-getcanonicallocales react-intl
+```
+
+</TabItem>
+</Tabs>
+
+## Polyfill 加载顺序
+
+Polyfill 必须按依赖顺序加载。某些 Polyfill 依赖于其他 Polyfill 先行加载。请在应用入口文件中、任何格式化代码运行 **之前** 加载它们。
+
+**polyfills.ts**
+
+```ts
+import {shouldPolyfill as shouldPolyfillGetCanonicalLocales} from '@formatjs/intl-getcanonicallocales/should-polyfill'
+import {shouldPolyfill as shouldPolyfillLocale} from '@formatjs/intl-locale/should-polyfill'
+import {shouldPolyfill as shouldPolyfillPluralRules} from '@formatjs/intl-pluralrules/should-polyfill'
+import {shouldPolyfill as shouldPolyfillNumberFormat} from '@formatjs/intl-numberformat/should-polyfill'
+import {shouldPolyfill as shouldPolyfillDateTimeFormat} from '@formatjs/intl-datetimeformat/should-polyfill'
+import {shouldPolyfill as shouldPolyfillRelativeTimeFormat} from '@formatjs/intl-relativetimeformat/should-polyfill'
+
+export async function loadPolyfills(locale: string) {
+  // 1. getCanonicalLocales — no deps
+  if (shouldPolyfillGetCanonicalLocales()) {
+    await import('@formatjs/intl-getcanonicallocales/polyfill')
+  }
+
+  // 2. Locale — depends on getCanonicalLocales
+  if (shouldPolyfillLocale()) {
+    await import('@formatjs/intl-locale/polyfill')
+  }
+
+  // 3. PluralRules — depends on Locale
+  if (shouldPolyfillPluralRules(locale)) {
+    await import('@formatjs/intl-pluralrules/polyfill-force')
+    await import(`@formatjs/intl-pluralrules/locale-data/${locale}`)
+  }
+
+  // 4. NumberFormat — depends on PluralRules, Locale
+  if (shouldPolyfillNumberFormat(locale)) {
+    await import('@formatjs/intl-numberformat/polyfill-force')
+    await import(`@formatjs/intl-numberformat/locale-data/${locale}`)
+  }
+
+  // 5. DateTimeFormat — depends on Locale
+  if (shouldPolyfillDateTimeFormat(locale)) {
+    await import('@formatjs/intl-datetimeformat/polyfill-force')
+    await import(`@formatjs/intl-datetimeformat/locale-data/${locale}`)
+    // Add timezone data if needed
+    await import('@formatjs/intl-datetimeformat/add-all-tz')
+  }
+
+  // 6. RelativeTimeFormat — depends on PluralRules, Locale
+  if (shouldPolyfillRelativeTimeFormat(locale)) {
+    await import('@formatjs/intl-relativetimeformat/polyfill-force')
+    await import(`@formatjs/intl-relativetimeformat/locale-data/${locale}`)
+  }
+}
+```
+
+<Admonition type="caution" title="加载顺序很重要">
+  `Intl.NumberFormat` 依赖 `Intl.PluralRules`，PluralRules 依赖
+  `Intl.Locale`，而 Locale 又依赖 `Intl.getCanonicalLocales`。不按顺序
+  加载会导致错误。
+</Admonition>
+
+## 按需选择区域设置数据
+
+每个 Polyfill 都附带了 700 多个区域设置的数据。在 React Native 中，**你导入的每个区域设置数据文件都会被打包**——文件级别不会进行 tree-shaking。
+
+只导入你的应用支持的区域设置：
+
+```ts
+// Good — only 3 locales
+import '@formatjs/intl-numberformat/locale-data/en'
+import '@formatjs/intl-numberformat/locale-data/fr'
+import '@formatjs/intl-numberformat/locale-data/de'
+```
+
+如果你的应用支持大量区域设置，请使用动态 `import()` 按需加载（参见上面的 polyfills.ts 示例）。
+
+对于 `@formatjs/intl-datetimeformat`，时区数据的体积也相当可观。如果你只需要少数几个时区，请按需导入，而不要使用 `add-all-tz`：
+
+```ts
+import '@formatjs/intl-datetimeformat/add-golden-tz'
+```
+
+## 区域设置匹配性能
+
+在 React Native 中，某些 Polyfill 会自动注册所有受支持的区域设置。当 `@formatjs/intl-localematcher` 在 700 多个可用区域设置中执行匹配时，朴素算法曾经极其缓慢（在 Hermes 上约 610ms）。
+
+`@formatjs/intl-localematcher` 包含一项三级优化，将耗时降低到约 1.4ms（快了 439 倍）：
+
+1. **O(1) 精确匹配** — 通过 Set 查找精确的区域设置字符串
+2. **子标签回退** — 最大化区域设置并逐步移除子标签
+3. **CLDR 距离** — 带记忆化的完整 UTS #35 算法（很少走到的路径）
+
+这项优化是自动进行的，无需任何配置。更多详情请参阅[性能调优指南](/docs/guides/performance)。
+
+## Metro 打包工具配置
+
+React Native 使用 Metro。如果你将消息预编译为 AST，并希望通过别名移除解析器（参见[性能调优](/docs/guides/performance)），请配置 Metro 的解析器（resolver）：
+
+**metro.config.js**
+
+```js
+const {getDefaultConfig, mergeConfig} = require('@react-native/metro-config')
+
+const config = {
+  resolver: {
+    // Alias the parser to the no-parser build
+    resolveRequest(context, moduleName, platform) {
+      if (moduleName === '@formatjs/icu-messageformat-parser') {
+        return context.resolveRequest(
+          context,
+          '@formatjs/icu-messageformat-parser/no-parser',
+          platform
+        )
+      }
+      return context.resolveRequest(context, moduleName, platform)
+    },
+  },
+}
+
+module.exports = mergeConfig(getDefaultConfig(__dirname), config)
+```
+
+## 使用 react-intl
+
+加载 Polyfill 后，`react-intl` 的用法与 Web 端完全相同：
+
+**App.tsx**
+
+```tsx
+import {IntlProvider, FormattedMessage, useIntl} from 'react-intl'
+import {Text, View} from 'react-native'
+import {useEffect, useState} from 'react'
+import {loadPolyfills} from './polyfills'
+
+const messages = {
+  greeting: 'Hello, {name}!',
+  itemCount: 'You have {count, plural, one {# item} other {# items}}.',
+}
+
+function HomeScreen() {
+  const intl = useIntl()
+  return (
+    <View>
+      <Text>{intl.formatMessage({id: 'greeting'}, {name: 'World'})}</Text>
+      <Text>{intl.formatMessage({id: 'itemCount'}, {count: 5})}</Text>
+    </View>
+  )
+}
+
+export default function App() {
+  const [ready, setReady] = useState(false)
+
+  useEffect(() => {
+    loadPolyfills('en').then(() => setReady(true))
+  }, [])
+
+  if (!ready) return null
+
+  return (
+    <IntlProvider locale="en" messages={messages}>
+      <HomeScreen />
+    </IntlProvider>
+  )
+}
+```
+
+## 故障排除
+
+### 启动时出现 `RangeError: invalid locale`
+
+缺少某个 Polyfill 依赖。请检查加载顺序，确保首先加载 `@formatjs/intl-getcanonicallocales` 和 `@formatjs/intl-locale`。
+
+### 首次渲染缓慢
+
+如果你的应用会预先加载大量区域设置，区域设置匹配器可能正在执行开销较大的 CLDR 距离计算。自 v0.5.10 起，`@formatjs/intl-localematcher` 的优化会自动处理这种情况，但请确认你使用的是较新的版本。
+
+### 缺少时区数据
+
+`@formatjs/intl-datetimeformat` 需要显式导入时区数据。如果你发现时区行为不正确，请添加 `@formatjs/intl-datetimeformat/add-all-tz`，或按需导入你所需的时区。

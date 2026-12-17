@@ -1,0 +1,251 @@
+[`Intl.Segmenter`](https://tc39.es/proposal-intl-segmenter) 的 Polyfill。
+
+[![npm Version](https://img.shields.io/npm/v/@formatjs/intl-segmenter.svg?style=flat-square)](https://www.npmjs.org/package/@formatjs/intl-segmenter)
+![size](https://badgen.net/bundlephobia/minzip/@formatjs/intl-segmenter)
+
+## ECMA-402 规范符合性
+
+本包实现了 `Intl.Segmenter`。关于测试覆盖情况和已知限制，请参阅[一致性报告](https://github.com/formatjs/formatjs/blob/main/knowledge-base/014-test262-conformance.md)。
+
+Rust 和 TypeScript 实现共享一套独立的 ICU4C/ICU4J 测试矩阵，用于验证 UTF-16 边界和词语分类。Hermes 在源码和字节码两种模式下运行两种实现，包括 `containing()` 和记录属性检查。词典分词和句子缩写抑制在不同实现之间可能存在差异。
+
+### 规范详情
+
+- **TC39 提案**：[Intl.Segmenter](https://github.com/tc39/proposal-intl-segmenter)
+- **阶段**：Stage 4（已定稿）
+- **规范**：[ECMA-402 Intl.Segmenter](https://tc39.es/ecma402/#segmenter-objects)
+
+### ✅ 已实现的特性
+
+#### 核心方法
+
+- **`segment(string)`** - 为字符串返回一个可迭代的 `Segments` 对象
+- **`resolvedOptions()`** - 返回解析后的选项
+- **`supportedLocalesOf(locales)`** - 返回受支持的区域设置
+
+#### 切分粒度选项
+
+支持全部 3 种切分粒度：
+
+- **`'grapheme'`** - 字素簇边界（用户感知的单个字符）
+  - 处理组合标记、表情符号等
+  - 示例：“👨‍👩‍👧‍👦”是一个字素
+- **`'word'`** - 词语边界及词语/标点分类
+  - 识别词语、空格和标点符号
+  - 提供 `isWordLike` 属性
+- **`'sentence'`** - 句子边界
+  - 处理缩写、数字和引号
+  - 区域设置感知的断句规则
+
+#### Segments 对象
+
+`segment()` 返回的 `Segments` 对象具备以下特性：
+
+- **可迭代** - 可用于 `for...of` 循环
+- **`containing(index)`** - 查找包含指定 UTF-16 码元索引的分段
+
+分段记录会保留原始 UTF-16 文本，包括孤立代理项。
+
+#### Segment 对象属性
+
+每个分段包含以下属性：
+
+- **`segment`** - 该分段的文本内容
+- **`index`** - 在原始字符串中的起始索引
+- **`input`** - 原始输入字符串
+- **`isWordLike`** -（仅限 word 粒度）该分段是否为类词片段
+
+### 用法示例
+
+#### 全局导入
+
+```js
+import '@formatjs/intl-segmenter/polyfill.js'
+
+// Grapheme segmentation (user-perceived characters)
+const graphemeSegmenter = new Intl.Segmenter('en', {granularity: 'grapheme'})
+const graphemes = [...graphemeSegmenter.segment('Hello👋')]
+// [
+//   {segment: 'H', index: 0, input: 'Hello👋'},
+//   {segment: 'e', index: 1, input: 'Hello👋'},
+//   {segment: 'l', index: 2, input: 'Hello👋'},
+//   {segment: 'l', index: 3, input: 'Hello👋'},
+//   {segment: 'o', index: 4, input: 'Hello👋'},
+//   {segment: '👋', index: 5, input: 'Hello👋'}  // Emoji as one grapheme
+// ]
+
+// Word segmentation
+const wordSegmenter = new Intl.Segmenter('en', {granularity: 'word'})
+const words = [...wordSegmenter.segment('Hello, world!')]
+// [
+//   {segment: 'Hello', index: 0, isWordLike: true},
+//   {segment: ',', index: 5, isWordLike: false},
+//   {segment: ' ', index: 6, isWordLike: false},
+//   {segment: 'world', index: 7, isWordLike: true},
+//   {segment: '!', index: 12, isWordLike: false}
+// ]
+
+// Filter to only word-like segments
+const onlyWords = words.filter(s => s.isWordLike)
+// [{segment: 'Hello', ...}, {segment: 'world', ...}]
+
+// Sentence segmentation
+const sentenceSegmenter = new Intl.Segmenter('en', {granularity: 'sentence'})
+const sentences = [
+  ...sentenceSegmenter.segment('Hello! How are you? I am fine.'),
+]
+// [
+//   {segment: 'Hello! ', index: 0, input: '...'},
+//   {segment: 'How are you? ', index: 7, input: '...'},
+//   {segment: 'I am fine.', index: 20, input: '...'}
+// ]
+
+// containing() method - find segment at specific index
+const segments = wordSegmenter.segment('Hello, world!')
+segments.containing(7)
+// {segment: 'world', index: 7, isWordLike: true}
+
+// Locale-aware segmentation
+const thaiSegmenter = new Intl.Segmenter('th', {granularity: 'word'})
+const thaiWords = [...thaiSegmenter.segment('สวัสดีครับ')]
+// Correctly segments Thai text without spaces
+
+// Complex emoji handling
+const emojiSegmenter = new Intl.Segmenter('en', {granularity: 'grapheme'})
+const emojis = [...emojiSegmenter.segment('👨‍👩‍👧‍👦🏴󠁧󠁢󠁳󠁣󠁴󠁿')]
+// [
+//   {segment: '👨‍👩‍👧‍👦', index: 0},  // Family emoji (ZWJ sequence)
+//   {segment: '🏴󠁧󠁢󠁳󠁣󠁴󠁿', index: ...}   // Scotland flag
+// ]
+```
+
+<Admonition type="info">
+    全局导入不包含 TypeScript 类型声明。对于 TypeScript 项目，我们建议改用 ES 模块导入。
+
+    如果你选择使用全局导入，为避免类型错误，必须在项目中手动包含对应的类型声明文件（.d.ts）。
+
+</Admonition>
+
+#### ES 模块
+
+```js
+import {Segmenter} from '@formatjs/intl-segmenter'
+
+// Grapheme segmentation (user-perceived characters)
+const graphemeSegmenter = new Segmenter('en', {granularity: 'grapheme'})
+const graphemes = [...graphemeSegmenter.segment('Hello👋')]
+```
+
+### 使用场景
+
+- **字符计数**：准确统计字符数，包括复杂表情符号
+- **词数统计**：跨不同文字体系和语言统计词语数量
+- **文本截断**：在字素边界处安全截断文本
+- **语法高亮**：将代码切分为词语分段
+- **搜索索引**：为全文检索切分文本
+- **文本分析**：分析句子结构
+
+## 安装
+
+<Tabs
+groupId="npm"
+defaultValue="npm"
+values={[
+{label: 'npm', value: 'npm'},
+{label: 'yarn', value: 'yarn'},
+{label: 'pnpm', value: 'pnpm'},
+]}>
+<TabItem value="npm">
+
+```sh
+npm i @formatjs/intl-segmenter
+```
+
+</TabItem>
+<TabItem value="yarn">
+
+```sh
+yarn add @formatjs/intl-segmenter
+```
+
+</TabItem>
+<TabItem value="pnpm">
+
+```sh
+pnpm add @formatjs/intl-segmenter
+```
+
+</TabItem>
+</Tabs>
+
+## 特性
+
+涵盖 [intl-segmenter 提案](https://tc39.es/proposal-intl-segmenter)中的全部内容。
+
+## 用法
+
+### 简单用法
+
+```tsx
+import '@formatjs/intl-segmenter/polyfill.js'
+```
+
+### 动态导入 + 能力检测
+
+```tsx
+import {shouldPolyfill} from '@formatjs/intl-segmenter/should-polyfill.js'
+
+async function polyfill() {
+  if (shouldPolyfill()) {
+    await import('@formatjs/intl-segmenter/polyfill-force.js')
+  }
+}
+```
+
+## 迭代与默认区域设置
+
+`segment()` 返回一个带有 `containing()` 方法的可复用可迭代对象。每次调用其 `Symbol.iterator` 都会创建一个独立的迭代器。迭代器从 `Symbol.iterator` 返回其自身，并从当前位置继续迭代。`next()` 属于迭代器，而不属于 `segment()` 返回的可迭代对象。回退区域设置为 `en`，底层使用根切分规则。
+
+`containing(index)` 会将索引强制转换为数字并向零截断。BigInt 值会抛出 `TypeError`，包括装箱 BigInt 以及会转换为 BigInt 的对象。类型转换期间抛出的错误会原样向上传播。
+
+没有专属 CLDR 定制规则的区域设置使用根 Unicode 切分规则。地区性区域设置会保留其语言的定制规则，包括句子抑制规则。
+
+## Rust Hermes 扩展
+
+实验性的 Rust 移植版使用 ICU4X 的字素、词语和句子模型。请按照[原生 SDK 指南](/docs/guides/hermes-intl)在规范化之后安装 SDK 目标 `:segmenter`。对于预编译的 Hermes 扩展配置，请注册 `js/36-IntlSegmenter.js`。SDK 包含公共头文件、适配器源码、编译后的 ICU 数据以及带类型的使用方示例。桌面端和 Android 静态库请参阅 [SDK 指南](/docs/guides/hermes-intl)。
+
+ICU 词典/LSTM 模型能够识别复杂文字体系中的词语。原始 UTF-16 输入与索引保持精确，游标独立推进。`containing` 在边界检查前向零截断，因此 `-0.5` 会选中索引 0；BigInt 会抛出 `TypeError`。
+
+词语/句子边界以及类词判定取决于具体实现。与 TS 实现相比，ICU 会对词典词语进行分组、采用不同的缩写配置，并将孤立标记和表情符号排除在类词分段之外。测试交叉比对了 ICU4C/J/X、两种实现以及完整的 Unicode 17 字素、词语和句子语料库。Segmenter 保持静态数据加载，与现有包的加载模型一致。
+
+## 实测性能
+
+### TypeScript 与原生 JavaScript
+
+于 2026-10-31 在 Apple M4 Max、macOS arm64、Node 24.14.0 / ICU 78.2 上测得；源码版本 `56d15e997`。取七轮预热后的中位数。
+
+| 操作                        |   TS ops/s | TS 完整辅助函数 ops/s | 原生 JS ops/s |
+| --------------------------- | ---------: | --------------------: | ------------: |
+| iterate grapheme            |    124,953 |               125,293 |       408,686 |
+| containing grapheme         | 1,249,213† |            1,012,022† |    1,690,622† |
+| iterate word                |     83,901 |                80,581 |      415,554† |
+| containing word             |    462,305 |               451,576 |    1,123,222† |
+| iterate sentence            |     49,657 |                50,576 |    1,085,707† |
+| containing sentence         |     99,709 |               100,245 |    1,950,412† |
+| construct + resolvedOptions |     11,380 |                11,391 |       221,330 |
+
+TS 使用宿主 Intl 辅助函数；TS 完整辅助函数安装了全部 FormatJS Intl API。统计不包含模块加载和数据注册。构造行包含 `resolvedOptions()`。以上为桌面端微基准测试，原生区域设置数据可能存在差异。† 表示波动较大的行（轮次最大值/最小值 > 1.5）。请参阅[工作负载、命令和原始结果](https://github.com/formatjs/formatjs/tree/main/benchmarks/polyfills)。
+
+### Rust 核心
+
+| Rust 核心操作               | µs/call | Rust 核心 ops/s |
+| --------------------------- | ------: | --------------: |
+| iterate grapheme            |   0.603 |       1,659,686 |
+| containing grapheme         |   0.547 |       1,828,818 |
+| iterate word                |   0.669 |       1,493,850 |
+| containing word             |   0.643 |       1,556,216 |
+| iterate sentence            |   0.222 |       4,503,509 |
+| containing sentence         |   0.216 |       4,622,556 |
+| construct + resolvedOptions |   0.749 |       1,335,186 |
+
+在同一台机器和源码版本下使用优化后的 Rust 构建，预热后测量七轮。Rust 核心计时不包含 Hermes/JSI 及 JS 边界开销，输入为预先准备好的 Rust 字符串/UTF-16。由于数据和 API 边界存在差异，不能直接以此断言相对于 TS/原生 JS 的加速倍数。† 表示轮次最大值/最小值 > 1.5。[工作负载详情和原始结果](https://github.com/formatjs/formatjs/tree/main/benchmarks/polyfills#rust-core-suite)。

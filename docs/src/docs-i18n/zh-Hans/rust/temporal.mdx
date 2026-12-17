@@ -1,0 +1,67 @@
+# 面向 Rust 的 Temporal
+
+`formatjs_temporal` 是一个零堆分配的 `no_std` Temporal 核心库。它提供带类型的日期、时间、持续时间、日历、时区以及 `Now`。
+
+## 安装
+
+```sh
+cargo add formatjs_temporal --features compiled_data
+```
+
+已发布的 crate 包含生成的日历与时区数据以及 Cargo 构建脚本。
+
+## 解析带时区的日期和时间
+
+```rust
+use formatjs_temporal::{TemporalContext, ZonedParseOptions};
+
+fn main() -> Result<(), formatjs_temporal::Error> {
+    let context = TemporalContext::compiled()?;
+    let meeting = context.parse_zoned(
+        "2020-03-07T12:00-05:00[America/New_York]",
+        ZonedParseOptions::default(),
+    )?;
+
+    println!("{}", meeting.instant());
+    // 2020-03-07T17:00:00Z
+    Ok(())
+}
+```
+
+请在多次调用间复用该上下文。解析得到的值会保留其日历和时区提供器。
+
+## 选择数据提供方式
+
+| 特性                  | 包含的数据或集成                                            |
+| --------------------- | ----------------------------------------------------------- |
+| 默认                  | 算术日历、UTC 和固定偏移量                                  |
+| `compiled_calendars`  | 农历（Chinese）、檀纪（Dangi）和乌姆库拉（Umm al-Qura）历表 |
+| `compiled_time_zones` | IANA 历史记录和周期性未来规则                               |
+| `compiled_data`       | 以上两套数据表                                              |
+| `ffi`                 | 面向 JavaScript 后端的可选 JSON 桥接                        |
+
+对于算术日历以及 UTC 或固定偏移量，可以从空数据注册表开始：
+
+```rust
+use formatjs_temporal::{CalendarRegistry, TemporalContext, TimeZoneRegistry};
+
+let context = TemporalContext::new(
+    CalendarRegistry::arithmetic(),
+    TimeZoneRegistry::empty(),
+);
+let date = context.parse_date("2026-11-17")?;
+```
+
+如需使用自有数据，请向 `TemporalContext::new` 传入 `CalendarRegistry` 和 `TimeZoneRegistry`。这些注册表会借用底层的数据表和转换记录。只要有值在使用这些存储，就必须保持其存活。时区记录必须按主标识符排序且不含重复项。数据的加载与解码由调用方负责。
+
+缺失数据表时会返回 `MissingCalendarData` 或 `MissingTimeZoneData`。未知时区会返回错误。对于宿主默认查找，当名称缺失或无法解析时，`TimeZoneRegistry::system` 会回退到 UTC。Rust 的 `Now` 从宿主嵌入应用接收时钟和时区提供器。
+
+日历单位总计会验证插值的两个端点。精确结果和零值带时区总计在接近日期边界时可能会失败。纯零总计会返回零。
+
+## JavaScript 与 Hermes
+
+[TypeScript Polyfill](/docs/polyfills/temporal) 暴露 JavaScript Temporal。[原生 Hermes SDK](/docs/guides/hermes-intl#temporal) 将带类型的运算委托给 Rust，同时由 JavaScript 处理类型转换、选项顺序和品牌检查。
+
+## 验证
+
+[实现指南](https://github.com/formatjs/formatjs/blob/main/knowledge-base/015-temporal.md)链接了当前的一致性测试和日历权威范围。类型与方法请参阅 [Rust API 参考](https://docs.rs/formatjs_temporal)。

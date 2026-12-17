@@ -1,0 +1,329 @@
+使用数字、日期、复数和选择占位符格式化 ICU 消息字符串，以生成本地化消息。
+
+[![npm Version](https://img.shields.io/npm/v/intl-messageformat.svg?style=flat-square)](https://www.npmjs.org/package/intl-messageformat)
+![`intl-messageformat` minzipped size](https://badgen.net/badgesize/normal/https://unpkg.com/intl-messageformat/dist/umd/intl-messageformat.min.js?label=intl-messageformat+minzipped+size)
+
+## 概览
+
+### 目标
+
+本包旨在为你提供一种管理和格式化 JavaScript 应用字符串消息的方法，从而为应用用户呈现本地化字符串。你可以在浏览器端以及基于 Node.js 的服务端使用本包。
+
+本实现基于 [Strawman 提案](https://web.archive.org/web/20170121112743/http://wiki.ecmascript.org/doku.php?id=globalization:messageformatting)，但在少数细节上有所差异。
+
+<Admonition type="info" title="未来变更">
+  此 `IntlMessageFormat` API 可能会为了与 ECMA-402
+  保持同步而发生变更，但本包将严格遵循 [semver](http://semver.org/) 规范。
+</Admonition>
+
+### 工作原理
+
+消息可以作为 `String` 消息或[预解析的 AST](/docs/icu-messageformat-parser) 对象传入构造函数。
+
+```tsx
+const msg = new IntlMessageFormat(message, locales, [formats], [opts])
+```
+
+字符串 `message` 会被解析并在内部存储为编译后的形式，专门针对 `format()` 方法进行优化，以便高效地生成展示给用户的格式化字符串。
+
+```tsx
+const output = msg.format(values)
+```
+
+### 常见用法示例
+
+一个非常常见的场景是格式化包含数字和复数标签的消息。借助本包，你可以确保字符串能够根据用户的区域设置正确格式化，例如：
+
+```tsx live
+new IntlMessageFormat(
+  `{numPhotos, plural,
+      =0 {You have no photos.}
+      =1 {You have one photo.}
+      other {You have # photos.}
+    }`,
+  'en-US'
+).format({numPhotos: 1000})
+```
+
+```tsx live
+new IntlMessageFormat(
+  `{numPhotos, plural,
+      =0 {Usted no tiene fotos.}
+      =1 {Usted tiene una foto.}
+      other {Usted tiene # fotos.}
+    }`,
+  'es-ES'
+).format({numPhotos: 1000})
+```
+
+### 消息语法
+
+本包使用的消息语法并非私有格式，而是一种跨编程语言通用、专业译者十分熟悉的标准消息语法。本包采用 **[ICU 消息语法](https://unicode-org.github.io/icu/userguide/format_parse/messages)**，适用于所有定义了复数规则的 [CLDR 语言](http://cldr.unicode.org/)。
+
+### 特性
+
+- 采用行业标准：[ICU 消息语法](https://unicode-org.github.io/icu/userguide/format_parse/messages)与 [CLDR 区域设置数据](http://cldr.unicode.org/)。
+
+- 支持 **plural**、**select** 和 **selectordinal** 消息参数。
+
+- 分别使用 [`Intl.NumberFormat`](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/NumberFormat) 和 [`Intl.DateTimeFormat`](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/DateTimeFormat) 格式化消息中的数字与日期/时间。
+
+- 针对重复调用 `IntlMessageFormat` 实例的 `format()` 方法进行了优化。
+
+- 支持定义自定义格式样式和选项。
+
+- 支持对消息语法字符进行转义，例如：`"'{foo}'"` 在格式化后会输出 `"{foo}"`，而不会被解析为 `foo` 参数。
+
+## 用法
+
+### 现代 `Intl` 依赖
+
+本包假定运行时环境中存在 [`Intl`](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Intl) 全局对象。所有现代浏览器以及 Node（含完整 ICU）均提供 `Intl`。我们依赖的 `Intl` 方法包括：
+
+1. `Intl.NumberFormat` 用于数字格式化（可使用 [@formatjs/intl-numberformat](/docs/polyfills/intl-numberformat) 提供 Polyfill）
+2. `Intl.DateTimeFormat` 用于日期时间格式化（可使用 [@formatjs/intl-datetimeformat](/docs/polyfills/intl-datetimeformat) 提供 Polyfill）
+3. `Intl.PluralRules` 用于复数/序数格式化（可使用 [@formatjs/intl-pluralrules](/docs/polyfills/intl-pluralrules) 提供 Polyfill）
+
+### 在浏览器中加载 Intl MessageFormat
+
+```html
+<script src="intl-messageformat/intl-messageformat.min.js"></script>
+```
+
+### 在 Node.js 中加载 Intl MessageFormat
+
+```tsx
+import IntlMessageFormat from 'intl-messageformat'
+```
+
+**注意：你的 Node 必须包含[完整 ICU](https://nodejs.org/api/intl.html)**
+
+## 公共 API
+
+### `IntlMessageFormat` 构造函数
+
+要创建待格式化的消息，请使用 `IntlMessageFormat` 构造函数。该构造函数接受四个参数：
+
+- **`message: string | AST`** - 作为格式化模板的字符串消息（或预解析的 AST）。
+
+- **`locales: string | string[]`** - 包含 BCP 47 语言标签的字符串，或此类字符串的数组。如果未提供区域设置，将使用默认区域设置。当传入区域设置数组时，会依次检查每一项及其祖先区域设置，并返回第一个已注册区域设置数据的项。**详见：[区域设置解析](#区域设置解析)。**
+
+- **`formats?: object`** - 可选对象，包含用户自定义的格式样式选项。
+
+- **`opts?: { formatters?: Formatters, ignoreTag?: boolean }`** - 可选配置项。
+  - `formatters`：包含已记忆化格式化器的映射表，用于提升性能。
+  - `ignoreTag`：是否将 HTML/XML 标签视为普通字符串字面量，而非解析为标签 token。当设为 `false` 时，仅允许不带任何属性的简单标签。
+
+```tsx
+const msg = new IntlMessageFormat('My name is {name}.', 'en-US')
+```
+
+### 区域设置解析
+
+`IntlMessageFormat` 使用 `Intl.NumberFormat.supportedLocalesOf()`，根据传入构造函数的 `locales` 值决定使用哪份区域设置数据。该解析过程的结果可通过调用原型方法 `resolvedOptions()` 获取。
+
+### `resolvedOptions()` 方法
+
+该方法返回一个对象，包含实例创建期间解析得到的选项值。目前仅包含一个 `locale` 属性；示例如下：
+
+```tsx live
+new IntlMessageFormat('', 'en-us').resolvedOptions().locale
+```
+
+可以看到，传入的区域设置是全小写的 `"en-us"`，但解析并规范化后的结果为 `"en-US"`。
+
+### `format(values)` 方法
+
+创建消息后，通过调用实例上的 `format()` 方法并传入 `values` 集合即可完成消息格式化：
+
+```tsx live
+new IntlMessageFormat('My name is {name}.', 'en-US').format({name: 'Eric'})
+```
+
+<Admonition type="danger" title="占位符">
+  对于构造实例所用消息模板中的每一个参数，都**必须**提供对应的值。
+</Admonition>
+
+#### 富文本支持
+
+```tsx live
+new IntlMessageFormat('hello <b>world</b>', 'en').format({
+  b: chunks => <strong>{chunks}</strong>,
+})
+```
+
+我们支持在消息中嵌入 XML 标签，例如 `this is a <b>strong</b> tag`。这并非旨在成为完整嵌入 HTML 的方案，而是用于标记特定文本片段，从而为翻译提供更清晰的上下文。因此存在以下限制：
+
+1. HTML 标签上的任何属性都会被忽略。
+2. 自闭合标签会被视为字符串字面量且不受支持，请改用常规 ICU 占位符，例如 `{placeholder}`。
+3. 所有指定的标签都必须提供对应的值，缺失时将抛出错误，例如：
+
+```tsx live
+function () {
+  try {
+    return new IntlMessageFormat('a <foo>strong</foo>').format()
+  } catch (e) {
+    return String(e)
+  }
+}
+```
+
+4. XML/HTML 标签与其他 ICU 语法结构一样，使用单引号进行转义。你可以按如下方式转义：
+
+```tsx live
+new IntlMessageFormat("I '<'3 cats").format()
+```
+
+```tsx live
+new IntlMessageFormat("raw '<b>HTML</b>'").format()
+```
+
+```tsx live
+new IntlMessageFormat("raw '<b>HTML</b>' with '<a>'{placeholder}'</a>'").format(
+  {placeholder: 'some word'}
+)
+```
+
+5. 由于我们并未支持完整的 HTML/XHTML/XML 规范，嵌入合法 HTML 标签目前仍属于灰色地带。
+
+### `getAst` 方法
+
+返回已编译消息对应的底层 AST。
+
+### 日期/时间/数字骨架
+
+我们支持 ICU 数字骨架以及日期/时间骨架的子集，以便进一步自定义格式。
+
+#### 数字骨架
+
+示例：
+
+```tsx live
+new IntlMessageFormat(
+  'The price is: {price, number, ::currency/EUR}',
+  'en-GB'
+).format({price: 100})
+```
+
+完整的选项和语法可参阅[此处](https://unicode-org.github.io/icu/userguide/format_parse/numbers/skeletons.html)。
+
+#### 日期/时间骨架
+
+ICU 提供了[丰富的模式](https://www.unicode.org/reports/tr35/tr35-dates.html#Date_Field_Symbol_Table)用于自定义日期时间格式。但并非所有模式都能通过 ECMA402 的 Intl API 使用。因此，我们的解析器仅支持以下模式：
+
+| 符号 | 含义           | 说明            |
+| ---- | -------------- | --------------- |
+| G    | 纪元标识       |                 |
+| y    | 年份           |                 |
+| M    | 年中的月份     |                 |
+| L    | 独立月份       |                 |
+| d    | 月中的日期     |                 |
+| E    | 星期几         |                 |
+| e    | 本地星期几     | 不支持 `e..eee` |
+| c    | 独立本地星期几 | 不支持 `c..ccc` |
+| a    | 上午/下午标记  |                 |
+| h    | 小时 [1-12]    |                 |
+| H    | 小时 [0-23]    |                 |
+| K    | 小时 [0-11]    |                 |
+| k    | 小时 [1-24]    |                 |
+| m    | 分钟           |                 |
+| s    | 秒             |                 |
+| z    | 时区           |                 |
+
+示例：
+
+```tsx live
+new IntlMessageFormat('Today is: {now, date, ::yyyyMMdd}', 'en-GB').format({
+  now: new Date(),
+})
+```
+
+## 进阶用法
+
+### 传入 AST
+
+你可以按如下方式向 IntlMessageFormat 传入预解析的 AST：
+
+```tsx
+new IntlMessageFormat('hello').format() // prints out hello
+
+// is equivalent to
+
+new IntlMessageFormat(parse('hello')).format() // prints out hello
+```
+
+由于 `AST` 可以缓存，这有助于提升 SSR 或支持预加载/预编译的平台的性能。
+
+如果所有消息都已是 AST，请将 `@formatjs/icu-messageformat-parser` 设置别名为 `@formatjs/icu-messageformat-parser/no-parser.js` 以排除解析器。请参阅[打包工具配置](/docs/guides/advanced-usage#不含解析器的-react-intl)。
+
+### 格式化器
+
+对于复杂消息，初始化 `Intl.*` 构造函数的开销可能较高。因此，我们允许用户传入 `formatters` 以提供这些 `Intl` 对象的记忆化实例。根据下方的基准测试结果，将该选项与[传入 AST](#传入-ast) 以及 `fast-memoize` 结合使用，性能可提升 30 倍。
+
+例如：
+
+```ts
+const formatters = {
+  getNumberFormat: memoize(
+    (locale, opts) => new Intl.NumberFormat(locale, opts)
+  ),
+  getDateTimeFormat: memoize(
+    (locale, opts) => new Intl.DateTimeFormat(locale, opts)
+  ),
+  getPluralRules: memoize((locale, opts) => new Intl.PluralRules(locale, opts)),
+}
+new IntlMessageFormat('hello {number, number}', 'en', undefined, {
+  formatters,
+}).format({number: 3}) // prints out `hello, 3`
+```
+
+## 基准测试
+
+```
+format_cached_complex_msg x 153,868 ops/sec ±1.13% (85 runs sampled)
+format_cached_string_msg x 21,661,621 ops/sec ±4.06% (84 runs sampled)
+new_complex_msg_preparsed x 719,056 ops/sec ±2.83% (78 runs sampled)
+new_complex_msg x 12,844 ops/sec ±1.97% (85 runs sampled)
+new_string_msg x 409,770 ops/sec ±2.57% (79 runs sampled)
+complex msg format x 12,065 ops/sec ±1.66% (81 runs sampled)
+complex msg w/ formatters format x 11,649 ops/sec ±2.05% (78 runs sampled)
+complex preparsed msg w/ formatters format x 597,153 ops/sec ±1.46% (90 runs sampled)
+complex preparsed msg w/ new formatters format x 684,263 ops/sec ±1.37% (89 runs sampled)
+```
+
+## 带类型的参数契约
+
+带类型的 API 需要 TypeScript 5.4 或更高版本。
+
+将参数契约作为类泛型传入，即可校验 `format` 和 `formatToParts`。省略泛型将保持现有的宽松 API：TypeScript 不会从消息字面量推断必需参数及其类型，缺失值仍可能导致运行时格式化错误。
+
+```ts
+import IntlMessageFormat from 'intl-messageformat'
+
+const message = new IntlMessageFormat<{count: number | bigint}>(
+  '{count, plural, one {# item} other {# items}}',
+  'en'
+)
+message.format({count: 2}) // OK
+message.format({count: 'two'}) // TypeScript error
+message.formatToParts() // TypeScript error: missing count
+```
+
+该契约同时适用于消息字符串和已解析的 AST。可选启用的 [`formatjs/enforce-message-types`](/docs/tooling/linter#enforce-message-types) 规则会使用 ICU 解析器为静态字符串生成并更新泛型。TypeScript 本身不会验证手写的契约是否与消息匹配。
+
+`MessageValue` 用于描述未格式化的参数，`MessageTag` 用于描述富文本回调函数。对于富文本对象，请向 `format<T>` 或 `formatToParts<T>` 提供输出类型：
+
+```ts
+import IntlMessageFormat, {type MessageTag} from 'intl-messageformat'
+
+const rich = new IntlMessageFormat<{b: MessageTag}>('<b>Hello</b>', 'en')
+const result = rich.format<{children: unknown[]}>({
+  b: chunks => ({children: chunks}),
+})
+```
+
+这些契约同时也是 `@formatjs/intl` 和 React Intl 带类型描述符的底层基础。各框架集成会提供各自的富文本值类型；共享契约本身不依赖 React 或消息描述符。
+
+与框架方法不同，此类在 `IntlMessageFormat<Values>` 上接受 `Values`，在 `format<RichOutput>` 或 `formatToParts<RichOutput>` 上接受富文本输出类型。关于 `formatMessage<Values, RichOutput>` 和 `$t<Values, RichOutput>`，请参阅[核心 Intl](/docs/intl#带类型的消息参数) 和 [React Intl](/docs/react-intl/api#带类型的消息参数) 指南。
+
+契约属性可以是可选的，例如 `{count?: number}` 或 `{b?: MessageTag}`。传入时会检查其类型。如果所有属性都是可选的，则可以省略 values 参数；但运行时 ICU 要求仍然适用。

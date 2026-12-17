@@ -1,0 +1,150 @@
+---
+title: Python
+---
+
+FormatJS 为其 Rust 解析器和运行时提供 Python 3.12+ 绑定。Wheel 包使用 Python 的稳定 ABI，因此单个 `cp312-abi3` wheel 可在同一平台的 CPython 3.12 及更高版本上运行。预构建的 wheel 覆盖 Windows x64、Linux x64/arm64（manylinux 2.28）以及 macOS x64/arm64。
+
+## 包列表
+
+| 包                         | Rust 后端                           | 适用场景                         |
+| -------------------------- | ----------------------------------- | -------------------------------- |
+| `py_intl`                  | `formatjs_intl`                     | 消息目录查找、区域设置协商和回退 |
+| `icu_messageformat`        | `formatjs_icu_messageformat`        | 格式化单条 ICU 消息              |
+| `icu_messageformat_parser` | `formatjs_icu_messageformat_parser` | 解析或打印 ICU MessageFormat AST |
+| `icu_skeleton_parser`      | `formatjs_icu_skeleton_parser`      | 解析 ICU 数字与日期/时间骨架     |
+
+只需安装应用所需的层级即可：
+
+```sh
+python -m pip install py_intl
+```
+
+## 格式化消息
+
+```python
+from datetime import date
+
+from intl import Intl, IntlError
+
+errors: list[IntlError] = []
+intl = Intl(
+    ["fr-CA", "fr"],
+    "en",
+    {
+        "en": {},
+        "fr": {"tasks": "{count, plural, one {# tâche} other {# tâches}}"},
+    },
+    on_error=errors.append,
+)
+
+assert intl.locale == "fr"
+assert intl.format_message("tasks", values={"count": 2}) == "2 tâches"
+```
+
+为每个请求的区域设置创建或选择一个 `Intl` 实例。生成的消息 ID 仅取决于规范化后的默认消息和描述，因此消息目录在各个区域设置之间使用相同的 ID。
+
+`formatjs extract "src/**/*.py"` 可提取字面量 `define_message(...)` 声明和 `format_message(...)` 调用。内联调用支持动态 `values`。ID 是可选的；缺失 ID 时会使用与 Rust 相同的 10 字符生成 ID。
+
+```python
+title = intl.format_message(
+    default_message="Welcome, {name}!",
+    values={"name": user.name},
+)
+```
+
+可复用描述符与 Bazel 使用方所采用的后端编写形式一致：
+
+```python
+from intl import define_message
+
+TITLE = define_message(default_message="Welcome, {name}!")
+title = intl.format_message(TITLE, values={"name": user.name})
+```
+
+Python 的 `date` 和 `datetime` 值可直接用于 ICU 日期与时间参数：
+
+```python
+created = intl.format_message(
+    default_message="Created {value, date, medium}",
+    values={"value": date(2024, 1, 2)},
+)
+```
+
+日期时间字段会按传入的原样格式化。格式化之前，请先将带时区信息的值转换为目标展示时区。
+
+与 `@formatjs/intl` 一样，格式化会直接返回格式化后的结果。已恢复的缺失翻译和格式化失败会发送给 `on_error`。
+
+`Intl` 还使用协商后的区域设置和可选的 `time_zone` 暴露了独立的值格式化器（`format_number`、`format_number_to_parts`、`format_date`、`format_date_to_parts`、`format_time`、`format_time_to_parts`、`format_date_time_range`、`format_relative_time`、`format_plural`、`format_list`、`format_list_to_parts`、`format_display_name`、`format_duration`、`format_duration_to_parts`）：
+
+```python
+from datetime import date, timedelta
+
+intl = Intl(["en-US"], "en-US", {"en-US": {}}, time_zone="America/New_York")
+intl.format_number(19.99, style="currency", currency="USD")
+intl.format_date(date(2024, 1, 2), date_style="medium")
+intl.format_relative_time(-1, "day", numeric="auto")
+intl.format_plural(2, type="ordinal")
+intl.format_list(["A", "B", "C"])
+intl.format_display_name("US", type="region")
+intl.format_duration(timedelta(hours=1, minutes=30), style="short")
+```
+
+如果消息目录查找在其他地方完成，请使用 `icu_messageformat`：
+
+```python
+from icu_messageformat import IcuMessageFormat
+
+message = IcuMessageFormat(
+    "{count, plural, one {# item} other {# items}}",
+    locale="en",
+)
+assert message.format({"count": 2}) == "2 items"
+```
+
+## 解析消息与骨架
+
+```python
+from icu_messageformat_parser import parse, print_ast
+from icu_skeleton_parser import parse_number_skeleton
+
+ast = parse("Hello, {name}!")
+assert print_ast(ast) == "Hello, {name}!"
+
+options = parse_number_skeleton("currency/USD compact-short")
+```
+
+Python API 采用 `snake_case` 命名风格。`py_intl` 分发包的导入名为 `intl`；其余分发包名与导入包名一致。密封交叉编译的 wheel 面向 arm64 和 x86_64 架构的 macOS 以及 manylinux 2.28。
+
+## 生成的消息契约
+
+从 FormatJS 源消息目录生成带类型的 Python 包装函数：
+
+```json
+{
+  "cart.total": {"defaultMessage": "{count, plural, other {# items}}"},
+  "cart.empty": {"defaultMessage": "Your cart is empty"}
+}
+```
+
+```sh
+python -m intl.codegen en.json --out messages.py
+```
+
+请同时保留两个生成的文件：`messages.py` 提供运行时包装函数，`messages.pyi` 提供针对每条消息的 `TypedDict` 契约。存根文件使用 `typing_extensions.ReadOnly` 以兼容 Python 3.12。包装函数本身不增加对 typing_extensions 的运行时依赖。
+
+```python
+from messages import cart_total, cart_empty
+
+cart_total(intl, values={"count": 2})
+cart_empty(intl)
+
+# Type errors:
+cart_total(intl)
+cart_total(intl, values={"count": "two"})
+```
+
+函数名由消息目录 ID 将标点替换为下划线派生而来；以数字开头或与 Python 关键字冲突的名称会加上 `message_` 前缀。发生命名冲突时会报错拒绝。同时支持字符串目录以及包含 `defaultMessage` 和可选字符串 `description` 的描述符。
+
+契约由 Rust ICU 解析器生成，涵盖单引号转义和所有嵌套分支。数字/复数参数要求 `int | float`；日期/时间参数接受 `date | datetime | int | float`。重复出现的参数必须满足其所有角色的类型要求。对类型检查器而言，所有契约字段均为必需且只读。空消息允许省略 values。运行时字典不会被冻结。
+
+Python 的类型系统将 `bool` 视为 `int` 的子类，因此静态数字检查无法排除布尔值。运行时格式化仍会检查传入值和已翻译消息。由于 Python Intl 没有富文本回调 API，生成阶段会拒绝包含富文本标签的消息。原始 `Intl.format_message` 调用保持原有的动态接口；如需按消息执行类型检查，请使用生成的包装函数。请始终从源消息目录生成代码，而非针对每份译文分别生成。

@@ -1,0 +1,40 @@
+---
+title: Apple Printf Parser (Rust)
+---
+
+`formatjs_apple_printf_parser` 用于解析 iOS/macOS 上 `NSString`、`CFString` 和 Swift `String(format:)` 使用的 Apple Foundation 格式化字符串。无运行时依赖；需要 Rust 1.90 或更高版本。
+
+```toml
+[dependencies]
+formatjs_apple_printf_parser = "0.2"
+```
+
+```rust
+use formatjs_apple_printf_parser::{parse, Element};
+
+let elements = parse("Hello %2$@, %1$ld %%").unwrap();
+let indices: Vec<_> = elements.iter().filter_map(|element| match element {
+    Element::Specifier(specifier) => specifier.argument.map(|argument| argument.index),
+    Element::Literal(_) => None,
+}).collect();
+assert_eq!(indices, [2, 1]);
+```
+
+借用的字面量和格式说明符会保留 UTF-8 字节范围。说明符暴露原始文本、标志、固定/动态宽度和精度、长度修饰符、转换类型、原始转换字符以及解析后的从 1 开始的值参数索引。动态 `%*.*f` 依次消费宽度、精度和值。位置参数支持重排和复用；混合索引、空洞、零索引和溢出会产生结构化错误。CoreFoundation 将显式索引上限限制为 127。`parse_specifier(input, first_argument)` 针对目录片段解析单个前导标记，普通索引从传入的参数起算，并允许位置空洞交由外层目录解析。
+
+遵循 Foundation 语义：`%@` 表示对象，`%C` 表示 UTF-16 码元，`%S` 表示 UTF-16 字符串，`%s` 表示字节字符串，`%D/%U/%O` 为 32 位整数别名。支持整数长度 `hh h l ll q j z t` 以及浮点长度 `l L`。这些语义不同于 libc；`%lc/%ls` 不会映射到 UTF-16。
+
+该解析器实现了一个严格的文档化子集。它拒绝 `%n`、命名 `.stringsdict` 引用（`%#@name@`）、日志隐私注解、单引号分组以及对象/指针/字符串/字符转换上的长度修饰符。它不模拟 Foundation 对格式错误转换的字面量回退行为。运行时值、ABI 差异、plist 解码以及复数展开仍由调用方负责。
+
+## 验证翻译目录
+
+```sh
+formatjs verify "Resources/**/*.xcstrings" \
+  --message-syntax apple-printf --structural-equality
+```
+
+Apple 模式接受 `.xcstrings` 目录，包括嵌套的设备/复数变体和命名替换项。源语言取自 `sourceLanguage`；当不存在源本地化内容时，源值会回退到字符串键。`%#@name@` 和 `%arg` 通过 `argNum` 和 `formatSpecifier` 元数据进行解析。不同区域设置的复数类别可以不同；分支可以省略其选择器值。每个分支都会保留其匹配的源分支或源 `other` 回退分支的要求。参数类型/长度和动态宽度/精度角色保持一致。源目录必须为所有参数位置指明类型。
+
+目录本身没有显式的格式化标志。校验过程会从源参数说明符或替换元数据推断已格式化的消息；普通百分比文本保持字面量。百分号后跟空格存在歧义，单独出现时不会将源标记为已格式化。运行时格式化意图并非总能推断出来。带有多个数值参数的歧义根复数以及嵌套命名替换项会明确报错。原生 `.strings`/`.stringsdict` 资源同样受支持，扁平 JSON 目录则不受支持。请参阅 [CLI 验证](/docs/tooling/cli#--message-syntax-syntax)。
+
+参考资料：[Apple 格式说明符](https://developer.apple.com/library/archive/documentation/Cocoa/Conceptual/Strings/Articles/formatSpecifiers.html)、[Apple printf 语法](https://developer.apple.com/library/archive/documentation/System/Conceptual/ManPages_iPhoneOS/man3/printf.3.html)。测试用例基于这些参考资料与 CoreFoundation 解析器构建；Linux 测试不代表对 Darwin 运行时一致性的保证。

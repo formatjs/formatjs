@@ -1,0 +1,248 @@
+---
+title: Intl Runtime (Rust)
+---
+
+`formatjs_intl` 是应用级的 Rust 运行时。它将消息描述符、翻译目录、ICU4X 区域设置协商以及共享的已编译消息缓存结合在一起。
+
+## 安装
+
+```toml
+[dependencies]
+formatjs_intl = "2"
+formatjs_icu_messageformat = "0.3"
+serde_json = "1"
+```
+
+第二个依赖提供用于运行时参数的 `Value` 和 `Values`。`serde_json` 用于加载可选的预编译目录。
+
+## 创建目录并格式化消息
+
+```rust
+use formatjs_icu_messageformat::{Value, Values};
+use formatjs_intl::{Intl, IntlCache, MessageCatalog, MessageDescriptor, message_descriptor};
+use std::{collections::HashMap, sync::Arc};
+
+const TASKS: MessageDescriptor = message_descriptor!(
+    id: "tasks.count",
+    default_message: "{count, plural, one {# task} other {# tasks}}",
+    description: "Task count"
+);
+
+fn main() -> Result<(), formatjs_intl::Error> {
+    let mut catalog = MessageCatalog::new();
+    catalog.insert("en", HashMap::new())?;
+    catalog.insert(
+        "fr",
+        HashMap::from([(
+            "tasks.count".to_owned(),
+            "{count, plural, one {# tâche} other {# tâches}}".to_owned(),
+        )]),
+    )?;
+
+    let catalog = Arc::new(catalog);
+    let cache = Arc::new(IntlCache::new());
+    let intl = Intl::try_new(["fr-CA", "fr"], "en", catalog, cache)?;
+    let values: Values =
+        HashMap::from([("count".to_owned(), Value::from(2_i64))]);
+
+    assert_eq!(intl.locale().to_string(), "fr");
+    assert_eq!(intl.format_message_to_string(TASKS, &values)?, "2 tâches");
+    Ok(())
+}
+```
+
+默认区域设置必须拥有一个目录，但该目录可以为空。消息查找按以下顺序回退：
+
+1. 选定区域设置的目录
+2. 默认区域设置的目录
+3. 描述符的 `default_message`
+
+## 请求作用域的区域设置
+
+只需构建一次 `MessageCatalog` 和 `IntlCache`，然后为每个请求创建一个轻量级的 `Intl`：
+
+```rust
+let intl = Intl::try_new(
+    requested_locales,
+    "en",
+    catalog.clone(),
+    cache.clone(),
+)?;
+```
+
+请求的区域设置必须已经按优先级排序。ICU4X 会针对可用目录执行区域设置回退，例如从 `fr-CA` 回退到 `fr`。解析 HTTP `Accept-Language` 请求头仍由应用程序或 Web 框架适配器负责。
+
+## 描述符与 ID
+
+`message_descriptor!` 接受编译期字符串字面量：
+
+```rust
+const GREETING: MessageDescriptor = message_descriptor!(
+    default_message: "Hello, {name}!",
+    description: "Greeting shown after sign-in"
+);
+```
+
+未显式指定 `id` 时，它会根据 `default_message` 和 `description` 生成 `[sha512:contenthash:base64:10]`。原生 FormatJS CLI 会识别同一个宏并输出相同的 ID：
+
+```sh
+formatjs extract "src/**/*.rs" --out-file messages.json
+```
+
+如果需要稳定的语义化 ID，请使用 `id: "greeting"`。
+
+## 内联格式化
+
+`format_message!` 在一个表达式中同时创建可提取的描述符并对其进行格式化。`values` 为可选项：
+
+```rust
+use formatjs_intl::format_message;
+
+let title = format_message!(
+    &intl,
+    default_message: "Approve to continue",
+    description: "Approval card title",
+);
+let greeting = format_message!(
+    &intl,
+    default_message: "Hello, {name}!",
+    description: "Greeting shown after sign-in",
+    values: &values,
+);
+```
+
+该宏返回 `String`，并使用常规的目录和默认消息回退机制。如果缓存基础设施导致无法格式化，它会通过 `with_on_error` 报告错误并原样返回 `default_message`。需要显式处理 `Result` 时，请使用 `format_message_to_string`。
+
+## 强类型展示文本
+
+当接口应接收格式化后的文本而非任意字符串时，请使用 `formatted_message!`。它返回 `formatjs_intl::FormattedMessage`，并使用与 `format_message!` 相同的提取、ID、区域设置协商、回退及 `with_on_error` 错误报告机制。它不提供原始字符串构造函数。
+
+未经翻译的内容必须来自应用自有、且实现了 `VerbatimSource` 的类型。请在该领域类型的受控构造函数旁边实现该 trait，而不要在通用字符串包装器或诊断错误上实现它。
+
+```rust
+use formatjs_intl::{Intl, FormattedMessage, Verbatim, VerbatimSource, formatted_message};
+
+struct SelectedFile {
+    name: String,
+}
+
+impl VerbatimSource for SelectedFile {
+    fn as_verbatim(&self) -> &str {
+        &self.name
+    }
+}
+
+fn render(intl: &Intl, file: &SelectedFile) -> FormattedMessage {
+    formatted_message!(
+        intl,
+        default_message: "Open {path}?",
+        description: "Confirmation before opening a selected file",
+        values: { path: Verbatim::new(file) },
+    )
+}
+```
+
+`Verbatim` 仅用于插值：它无法直接转换为 `FormattedMessage`。字符串、路径和任意 `Display` 值均未实现 `VerbatimSource`，因此 `Verbatim::new(&error.to_string())` 无法通过编译。应用程序仍需负责审查其领域类型和 trait 实现；这是一种类型级防护，而非安全沙箱。
+
+其他替换值支持嵌套的 `FormattedMessage` 值（包括借用的消息）、数字、布尔值以及 `formatjs_icu_messageformat::DateTimeValue`。对于可复用的替换映射，请使用 `MessageValues` 并传入 `values: &values`。对于静态描述符，`Intl::format_message_typed` 返回 `Result<FormattedMessage>`，而 `format_message_typed_or_default` 还能在基础设施故障时使用描述符默认值恢复。在最终展示阶段，可使用 `as_str()` 读取结果，或使用 `into_string()` 消费它。
+
+迁移说明：`FormattedMessage::verbatim(...)` 已被移除。请将允许的未翻译来源改为通过领域自有的 `VerbatimSource` 实现提供，并在编写的消息中使用 `Verbatim::new(&source)` 进行插值。切勿用万能字符串包装器或转发诊断信息的 `"{detail}"` 消息来替代旧构造函数。
+
+该类型记录的是格式化路径；它并不保证翻译覆盖率、插值成功、HTML 转义或内容净化。它独立于现有的底层 `formatjs_icu_messageformat::FormattedMessage<T>` 富文本结果。现有的字符串和富文本格式化接口保持不变。
+
+## 共享缓存
+
+`IntlCache` 按源字符串存储解析后的消息。请在请求作用域的 `Intl` 值之间共享同一个 `Arc<IntlCache>`，以避免重复解析翻译和默认消息。
+
+## 预编译目录
+
+将翻译编译为 FormatJS AST JSON，以消除运行时的消息解析开销：
+
+```sh
+formatjs compile translations/fr.json --out-file translations/fr.compiled.json --ast
+```
+
+反序列化该输出并直接插入：
+
+```rust
+use formatjs_intl::{MessageCatalog, PrecompiledMessages};
+
+let messages: PrecompiledMessages =
+    serde_json::from_str(include_str!("../translations/fr.compiled.json"))?;
+let mut catalog = MessageCatalog::new();
+catalog.insert_precompiled("fr", messages)?;
+```
+
+这些消息在插入后即可直接用于格式化，跳过运行时解析和 `IntlCache`。
+
+请参阅完整的 [`formatjs_intl` API](https://docs.rs/formatjs_intl)。
+
+## ICU 参数类型
+
+内联 `format_message!` 和 `formatted_message!` 的值在转换为运行时值之前，会针对消息中的每一处 ICU 出现位置进行检查。数字/复数参数要求数值；日期/时间参数接受时间戳或 `DateTimeValue`；select 参数要求兼容选择器的值。解析会处理引号转义、富文本标签和嵌套分支。
+
+`format_message!` 接受返回运行时片段的回调函数作为富文本标签：`values: {b: |parts| Ok(parts)}`。面向本地化输出的 `formatted_message!` 接口仍保留对富文本回调和未检查字符串的限制。
+
+对于已经类型擦除为 `Value` 的内联值（包括 `Value::tag(...)`），这是一项破坏性变更。请改为直接传入原始标量或回调函数。显式的 `values: &values` 映射仍保留运行时验证。可复用描述符和仅含 ID 的调用尚未携带参数契约。取值范围和已翻译目录的兼容性仍需运行时检查。
+
+## 外部 ICU 数据
+
+现有 API 默认保持编译内置 ICU 数据启用。如需自行提供区域设置数据，请禁用默认特性并创建一个共享上下文：
+
+```toml
+[dependencies]
+formatjs_intl = { version = "2", default-features = false }
+icu_provider_blob = { version = "2.1", features = ["alloc"] }
+```
+
+一个上下文即可提供所有格式化器和区域设置回退。诸如 `en-XX` 或 `en-XX-u-foo-x-private` 的请求会回退到可用的 `en` 数据。目录 API 保持不变；在请求之间复用该上下文即可共享缓存的消息。
+
+### 为英文应用添加法语
+
+使用匹配的 [ICU4X datagen 版本](https://icu4x.unicode.org/2_3/tutorials/data-management/)生成英语和法语数据，仅保留发布二进制文件实际使用的标记：
+
+```sh
+cargo build --release
+icu4x-datagen --markers-for-bin target/release/my-app --locales en fr --format blob --out locale-data.postcard --overwrite
+```
+
+将 `my-app` 替换为你的二进制文件名。如果二进制文件通过 `include_bytes!` 嵌入数据块，请先使用占位数据块构建一次、生成数据，然后再重新构建。在尚未有二进制文件时，可以改用 `--markers all`：它需要 datagen 的默认特性（`use_wasm` 或 `use_icu4c`），且生成的数据块会大得多。加载一次数据块后，再添加应用翻译：
+
+```rust
+use formatjs_intl::{Intl, IntlContext, MessageCatalog, format_message};
+use icu_provider_blob::BlobDataProvider;
+use std::{collections::HashMap, sync::Arc};
+
+fn main() -> Result<(), Box<dyn std::error::Error>> {
+    let bytes = std::fs::read("locale-data.postcard")?;
+    let provider = BlobDataProvider::try_new_from_blob(bytes.into_boxed_slice())?;
+    let context = IntlContext::try_with_provider(provider)?;
+
+    let mut catalog = MessageCatalog::new();
+    catalog.insert("en", HashMap::new())?;
+    catalog.insert(
+        "fr",
+        HashMap::from([(
+            "tasks.count".to_owned(),
+            "{count, plural, one {# tâche} other {# tâches}}".to_owned(),
+        )]),
+    )?;
+    context.check_catalog(&catalog)?;
+
+    let intl = Intl::try_new_with_context(["fr"], "en", Arc::new(catalog), &context)?;
+    let label = format_message!(
+        &intl,
+        id: "tasks.count",
+        default_message: "{count, plural, one {# task} other {# tasks}}",
+        values: { count: 2_i64 },
+    );
+    assert_eq!(label, "2 tâches");
+    Ok(())
+}
+```
+
+现在所有格式化器都已拥有法语数据。如需添加其他区域设置，请重新生成包含现有区域设置的数据块、添加翻译并重新创建上下文。缺失提供器数据会遵循常规错误处理，但有一个例外：如果目录中的某个区域设置在数据块中完全缺失，它会回退到根（`und`）数据并在不报错的情况下完成格式化。编译内置数据永远不会被用作回退。
+
+`IntlContext::check_catalog` 会在启动时校验每个格式化器，当语言专属数据解析为根数据时标明对应的区域设置和格式化器。这还能捕获部分缺失的日期/时间或复数数据。地区回退、地区默认值、全局数据以及显式的 `und` 仍然有效。运行时回退保持不变。请使用 `--deduplication none` 或 `retain-base-languages` 生成数据块；`maximal` 会移除此检查所依赖的与根数据相同的区域设置数据。
+
+禁用 `compiled_data` 时，请使用 `Intl::try_new_with_context`，并用 `IntlContext::negotiate_locale` 替代独立的 `negotiate_locale`；默认缓存将不可用。同时也要在直接依赖的 `formatjs_icu_messageformat` 上禁用默认特性：Cargo 会合并依赖的特性。

@@ -1,0 +1,67 @@
+---
+title: Rust
+---
+
+FormatJS 提供用于消息格式化、区域设置协商、消息提取、代码检查、ICU 解析器、Java Formatter 解析以及 Temporal 日期/时间操作的 Rust crate。
+
+## 选择 crate
+
+| Crate                                                                                             | 适用场景                                                                                 |
+| ------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------- |
+| [`formatjs_temporal`](/docs/rust/temporal)                                                        | 带类型的 Temporal 值、日历算术运算和 IANA 时区，提供零堆分配的 `no_std` 核心             |
+| [`formatjs_intl`](https://crates.io/crates/formatjs_intl)                                         | 应用级消息描述符、翻译目录、区域设置协商和共享消息缓存                                   |
+| [`formatjs_icu_messageformat`](https://crates.io/crates/formatjs_icu_messageformat)               | 底层 ICU MessageFormat 格式化，每次调用时传入区域设置                                    |
+| [`formatjs_intl_macros`](https://crates.io/crates/formatjs_intl_macros)                           | 供 `formatjs_intl::message_descriptor!` 使用的过程宏；应用通常应直接依赖 `formatjs_intl` |
+| [`formatjs_icu_messageformat_parser`](https://crates.io/crates/formatjs_icu_messageformat_parser) | 将 ICU MessageFormat 解析为强类型 AST                                                    |
+| [`formatjs_icu_skeleton_parser`](https://crates.io/crates/formatjs_icu_skeleton_parser)           | 解析 ICU 数字与日期/时间骨架                                                             |
+| [`formatjs_linter`](/docs/rust/linter)                                                            | 基于 OXC 的原生 Rust Linter，包含全部 26 条 FormatJS 规则并支持自动修复                  |
+| [`formatjs_cli`](https://crates.io/crates/formatjs_cli)                                           | 通过 `formatjs` 命令提取、编译、验证和检查消息                                           |
+
+对于使用翻译目录的 Rust 后端，请使用 [`formatjs_intl`](/docs/rust/intl)。当消息选择、区域设置协商和目录加载已在其他地方完成时，请使用 [`formatjs_icu_messageformat`](/docs/rust/icu-messageformat)。
+
+对于 Android 风格的 printf 语法，请使用 [`formatjs_java_printf_parser`](/docs/tooling/rust-java-printf-parser)。它可以解析 Java Formatter 语法，不依赖 ICU，也不会格式化运行时值。对于 iOS/macOS Foundation 格式，请使用 [`formatjs_apple_printf_parser`](/docs/tooling/rust-apple-printf-parser)，支持对象占位符、长度修饰符以及动态宽度/精度参数。
+
+## 运行时分层
+
+```text
+formatjs_intl
+├── message_descriptor! and stable message IDs
+├── MessageCatalog and ICU4X locale negotiation
+├── IntlCache shared across requests
+└── formatjs_icu_messageformat
+    ├── ICU MessageFormat parser
+    ├── ICU skeleton parser
+    └── ICU4X number, date/time, and plural formatting
+```
+
+## Rust 消息工作流
+
+在使用消息的位置附近声明消息：
+
+```rust
+use formatjs_intl::{MessageDescriptor, message_descriptor};
+
+const GREETING: MessageDescriptor = message_descriptor!(
+    default_message: "Hello, {name}!",
+    description: "Greeting shown after sign-in"
+);
+```
+
+使用原生 CLI 提取描述符：
+
+```sh
+cargo install formatjs_cli
+formatjs extract "src/**/*.rs" --out-file messages.json
+```
+
+省略 `id` 时，宏和提取器都会使用 `[sha512:contenthash:base64:10]` 生成相同的 ID。当你的应用使用语义化 ID 时，请添加 `id: "greeting"`。
+
+## API 文档
+
+- [`formatjs_temporal`](https://docs.rs/formatjs_temporal)
+- [`formatjs_intl`](https://docs.rs/formatjs_intl)
+- [`formatjs_icu_messageformat`](https://docs.rs/formatjs_icu_messageformat)
+- [`formatjs_icu_messageformat_parser`](https://docs.rs/formatjs_icu_messageformat_parser)
+- [`formatjs_icu_skeleton_parser`](https://docs.rs/formatjs_icu_skeleton_parser)
+- [`formatjs_linter`](https://docs.rs/formatjs_linter)
+- [`formatjs_cli`](https://docs.rs/formatjs_cli)

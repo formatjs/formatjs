@@ -1,0 +1,73 @@
+`react-intl` 针对运行时和编译时渲染都进行了优化。如果你的应用有严格的性能预算，可以参考以下几项建议。
+
+## 预编译消息
+
+你也可以使用 [`@formatjs/cli`](/docs/tooling/cli) 的 `compile` 命令将所有消息预编译为 `AST`，然后传入 `IntlProvider`。这种方式性能明显更高，因为它省去了在运行时将 `string` 解析为 `AST` 的开销。适用场景包括：
+
+1. 服务端渲染或预编译场景，你可以缓存 AST，无需重复承担编译开销。
+2. 基于 Electron 或 CEF 的桌面应用，你可以在运行时之前提前预加载和预编译内容。
+
+<Admonition type="caution" title="缓存">
+  由于该方案使用 `AST` 作为数据源，当 `@formatjs/icu-messageformat-parser` 的
+  `AST` 发生变化时，需要使缓存失效。
+</Admonition>
+<Admonition type="caution" title="资源体积">
+  `AST` 的体积比普通 `string` 消息略大，但可以被高效压缩。
+</Admonition>
+
+## 不含解析器的 `react-intl`
+
+预编译可以跳过运行时解析，但不会将解析器从打包产物中移除。在预编译所有消息和 `defaultMessage` 后，可以将 `@formatjs/icu-messageformat-parser` 设置别名为 `@formatjs/icu-messageformat-parser/no-parser.js`。这会保留 AST 格式化能力，并在需要解析时抛出错误。
+
+### vite.config.js
+
+```js
+export default {
+  resolve: {
+    alias: {
+      '@formatjs/icu-messageformat-parser':
+        '@formatjs/icu-messageformat-parser/no-parser.js',
+    },
+  },
+}
+```
+
+### webpack.config.js
+
+```js
+module.exports = {
+  //...
+  resolve: {
+    alias: {
+      '@formatjs/icu-messageformat-parser':
+        '@formatjs/icu-messageformat-parser/no-parser.js',
+    },
+  },
+}
+```
+
+### rollup.config.js
+
+```js
+module.exports = {
+  //...
+  plugins: [
+    alias({
+      entries: {
+        '@formatjs/icu-messageformat-parser':
+          '@formatjs/icu-messageformat-parser/no-parser.js',
+      },
+    }),
+  ],
+}
+```
+
+未来，我们计划将此设为默认行为。
+
+## 命令式 API
+
+命令式 API（例如 `formatMessage` 等）通常比 `Formatted` 组件更快，因为它们不会创建额外的 `ReactElement` 节点，同时具备与 `Formatted` 组件完全一致的功能。
+
+## 更多示例
+
+前往 https://github.com/formatjs/formatjs/tree/main/packages/react-intl/examples 查看更多关于如何使用我们库的代码示例。

@@ -1,0 +1,162 @@
+`Intl.Collator` 的 Polyfill/Ponyfill。
+
+[![npm Version](https://img.shields.io/npm/v/@formatjs/intl-collator.svg?style=flat-square)](https://www.npmjs.org/package/@formatjs/intl-collator)
+![size](https://badgen.net/bundlephobia/minzip/@formatjs/intl-collator)
+
+`Intl.Collator` 提供区域设置感知的字符串比较功能，适用于排序与搜索。FormatJS 的 Polyfill 实现了 ECMA-402 API 接口，并在运行时使用生成的 Unicode 排序算法（UCA）和 CLDR 排序数据进行比较。
+
+## 安装
+
+<Tabs
+groupId="npm"
+defaultValue="npm"
+values={[
+{label: 'npm', value: 'npm'},
+{label: 'yarn', value: 'yarn'},
+{label: 'pnpm', value: 'pnpm'},
+]}>
+<TabItem value="npm">
+
+```sh
+npm i @formatjs/intl-collator
+```
+
+</TabItem>
+<TabItem value="yarn">
+
+```sh
+yarn add @formatjs/intl-collator
+```
+
+</TabItem>
+<TabItem value="pnpm">
+
+```sh
+pnpm add @formatjs/intl-collator
+```
+
+</TabItem>
+</Tabs>
+
+## 用法
+
+### 全局 Polyfill
+
+条件加载入口点会保留宿主环境中可调用的 `Intl.Collator`。
+
+```tsx
+import '@formatjs/intl-collator/polyfill.js'
+
+const collator = new Intl.Collator('sv')
+const sorted = ['ä', 'z', 'å'].sort(collator.compare)
+```
+
+### 强制 Polyfill
+
+```tsx
+import '@formatjs/intl-collator/polyfill-force.js'
+```
+
+### ES 模块
+
+```tsx
+import {Collator} from '@formatjs/intl-collator'
+
+const collator = new Collator('zh-u-co-pinyin', {
+  sensitivity: 'variant',
+})
+```
+
+## 支持的特性
+
+- `Intl.Collator(locales, options)`
+- `Intl.Collator.supportedLocalesOf(locales, options)`
+- `Intl.Collator.prototype.compare`
+- `Intl.Collator.prototype.resolvedOptions()`
+- Unicode 扩展键 `co`、`kn` 和 `kf`
+- `numeric`、`caseFirst`、`sensitivity`、`usage` 和 `ignorePunctuation`
+- CLDR 根排序数据以及生成的区域设置排序元数据与定制规则
+- 面向 `fr-CA` 的加拿大法语重音排序
+- CLDR 文字体系排序，包括在各自区域设置中将希腊文、西里尔文和阿拉伯文排在拉丁文之前
+
+## 数据模型
+
+本包使用来自 `@formatjs_generated/cldr.collation` 的生成 CLDR 排序数据。构建期脚本会解析 CLDR 通用 UCA 数据和 LDML 排序 XML，因此应用无需在运行时解析 XML。
+
+## 测试
+
+本包使用 FormatJS 单元测试、解析器测试，以及基于 ICU4J 和原生 `Intl.Collator` 生成的一致性数据进行测试。
+
+Bazel `:test262` 目标会对照经过评审的失败基线检查上游测试套件。关于已知限制，请参阅[一致性报告](https://github.com/formatjs/formatjs/blob/main/knowledge-base/014-test262-conformance.md)；运行 `bazel test //packages/intl-collator:test262-strict` 则要求零失败。
+
+## 输入校验
+
+格式错误的 `collation` 选项会抛出 `RangeError`；格式正确但不受支持的值会在区域设置协商期间回退。`compare` 按从左到右的顺序将参数转换为字符串，并在遇到 Symbol 时抛出 `TypeError`。
+
+### 内置描述符
+
+无论是否使用 `new` 调用，`Collator()` 都会创建一个全新实例。
+
+`resolvedOptions` 和 `supportedLocalesOf` 是可写、可配置的方法，但不能使用 `new` 作为构造函数调用。构造函数的 `prototype` 属性不可写；compare 的 getter 和绑定函数暴露标准名称。
+
+解析后的区域设置和 `usage` 决定了 `caseFirst` 和 `ignorePunctuation` 的默认值。泰语默认忽略标点符号；如需保留标点，请设置 `ignorePunctuation: false`。
+
+CLDR `root` 数据仍可用于排序规则继承，但不会出现在区域设置协商所用的可用区域设置标识符中。
+
+排序元数据与定制键使用 CLDR 中的规范 BCP 47 类型（如 `phonebk`、`trad` 和 `dict`），而非旧版 LDML 名称。
+
+`usage: "search"` 会独立于排序规则关键字选择 CLDR 搜索定制规则。其解析后的 collation 为 `default`；搜索比较用于匹配，不保证稳定的排序顺序。
+
+## 基准测试
+
+在代码库工作目录中运行：
+
+```sh
+bazel run //packages/intl-collator/benchmark:run
+```
+
+该基准测试将本实现与原生 `Intl.Collator` 在拉丁字符、重音、数字、规范化、瑞典语定制规则和 CJK 场景下进行对比。每个计时任务执行 32 次比较，不包含格式化器构造和模块初始化开销。
+
+## 比较一致性
+
+`numeric: true` 会让未匹配的数字串仍参与比较（`x < x1 < x2`）。`sensitivity: 'case'` 使用一级权重和大小写权重，因此相同大小写的全半角和连字变体会比较为相等。在 variant 敏感度下，显式设置的 `caseFirst` 会在其他三级差异（如带圈字符）之前优先比较大小写。`ignorePunctuation` 保留字母和数字，并忽略附着在被忽略标点上的重音。规范等价的字符串比较为相等，包括预组合和分解形式的带重音字母。组合标记可以在不破坏缩合字符的同时贡献自身的重音权重。敏感度在区域设置定制规则之后选择 UCA 级别。在瑞典语中，`ä` 和 `æ` 共享一级权重，但在重音敏感度下存在差异。
+
+## Rust Hermes 扩展
+
+`crates/intl_collator` 将 CLDR 排序/搜索比较配置移植到了 Rust。规范化由 ICU4X 提供。生成的数据保持静态，与本包一致。两种实现均对汉字使用 CLDR 部首笔画顺序，并将未分配码位排在尾部字符之前。日语标准排序顺序为拉丁文、假名，然后是汉字。日语长音符号依据其前一个假名进行比较。布列塔尼语按 `ch`、`c’h`、`d` 的顺序排序。搜索排序使用 CLDR 搜索规则，包括泰语和老挝语元音的逻辑顺序匹配。丹麦语和马耳他语默认大写字母优先。泰语在排序时默认忽略标点，但在搜索时将其视为有效差异。显式选项可覆盖这些默认值。当宿主区域设置回退到内置父级数据时，比较会使用该父级的排序规则，而 `resolvedOptions().locale` 保留宿主区域设置。ICU 结果可能因 Unicode 版本和区域设置定制规则而异。
+
+按照[原生 SDK 指南](/docs/guides/hermes-intl)进行集成：链接 `:collator`，在规范化之后安装，或注册 `js/37-IntlCollator.js` 并调用预编译安装器。SDK 提供公共头文件、C++ 适配器源码、Linux/macOS Rust 静态库以及带类型的独立使用方冒烟测试示例。SDK 指南还涵盖 Android 静态库和 React Native 示例。
+
+测试覆盖了所有声明支持的区域设置与排序规则、现有原生/TS 语料库、选项组合、比较器一致性、UTF-16 输入以及 Hermes 源码/优化字节码集成。
+
+## 实测性能
+
+### TypeScript 与原生 JavaScript
+
+于 2026-10-31 在 Apple M4 Max、macOS arm64、Node 24.14.0 / ICU 78.2 上测得；源码版本 `56d15e997`。取七轮预热后的中位数。
+
+| 操作                        |  TS ops/s | TS 完整辅助函数 ops/s | 原生 JS ops/s |
+| --------------------------- | --------: | --------------------: | ------------: |
+| compare Latin               | 1,737,941 |             1,730,040 |    24,294,971 |
+| compare accent              | 1,518,781 |             1,571,911 |    15,283,545 |
+| compare numeric             | 1,056,659 |             1,087,461 |    10,675,164 |
+| compare normalization       | 1,225,996 |             1,260,143 |    11,569,382 |
+| compare Swedish             |   844,532 |               833,611 |    17,516,847 |
+| compare CJK                 |     5,823 |                 5,840 |    21,267,978 |
+| construct + resolvedOptions |   751,190 |               623,669 |       477,774 |
+
+TS 使用宿主 Intl 辅助函数；TS 完整辅助函数安装了全部 FormatJS Intl API。统计不包含模块加载和数据注册。构造行包含 `resolvedOptions()`。以上为桌面端微基准测试，原生区域设置数据可能存在差异。† 表示波动较大的行（轮次最大值/最小值 > 1.5）。请参阅[工作负载、命令和原始结果](https://github.com/formatjs/formatjs/tree/main/benchmarks/polyfills)。
+
+### Rust 核心
+
+| Rust 核心操作               | µs/call | Rust 核心 ops/s |
+| --------------------------- | ------: | --------------: |
+| compare Latin               |   1.039 |         962,836 |
+| compare accent              |   0.923 |       1,083,543 |
+| compare numeric             |   1.358 |         736,517 |
+| compare normalization       |   1.213 |         824,714 |
+| compare Swedish             |   1.905 |         524,860 |
+| compare CJK                 | 124.791 |           8,013 |
+| construct + resolvedOptions |   0.910 |       1,098,627 |
+
+在同一台机器和源码版本下使用优化后的 Rust 构建，预热后测量七轮。Rust 核心计时不包含 Hermes/JSI 及 JS 边界开销，输入为预先准备好的 Rust 字符串/UTF-16。由于数据和 API 边界存在差异，不能直接以此断言相对于 TS/原生 JS 的加速倍数。† 表示轮次最大值/最小值 > 1.5。[工作负载详情和原始结果](https://github.com/formatjs/formatjs/tree/main/benchmarks/polyfills#rust-core-suite)。

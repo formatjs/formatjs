@@ -1,0 +1,116 @@
+---
+title: Linter (Rust)
+---
+
+`formatjs_linter` 是基于 [OXC](https://oxc.rs) AST 访问器构建的原生 Rust Linter，面向 FormatJS 和 `react-intl`。它实现了 [`eslint-plugin-formatjs`](/docs/tooling/linter) 中的全部 26 条规则，支持自动修复、行内禁用指令以及 ESLint / `.oxlintrc.json` 配置兼容。
+
+它驱动着 [`formatjs lint`](/docs/tooling/cli#代码检查) CLI 命令，也可以直接嵌入到自定义 Rust 工具链或基于 OXC 的 Linter 中。
+
+## 安装
+
+将 `formatjs_linter` 添加到你的 `Cargo.toml`：
+
+```toml
+[dependencies]
+formatjs_linter = "0.3"
+oxc_span = "0.162"
+```
+
+## 快速开始
+
+使用 `lint_source` 并配合内置预设（`LintConfig::recommended()` 或 `LintConfig::strict()`）来解析并检查 JavaScript 或 TypeScript 文件：
+
+```rust
+use formatjs_linter::{LintConfig, apply_fixes, line_col, lint_source};
+use oxc_span::SourceType;
+
+fn main() {
+    let source = r#"
+        import {FormattedMessage} from 'react-intl';
+        export const Greeting = () => (
+            <FormattedMessage defaultMessage="Hello  world" />
+        );
+    "#;
+
+    let config = LintConfig::recommended();
+    let diagnostics = lint_source(source, SourceType::tsx(), &config);
+
+    for diag in &diagnostics {
+        let (line, col) = line_col(source, diag.start);
+        println!("{line}:{col} [{}] {}", diag.rule, diag.message);
+    }
+
+    // Apply all non-overlapping autofixes
+    if let Some(fixed) = apply_fixes(source, &diagnostics) {
+        println!("{fixed}");
+    }
+}
+```
+
+## 嵌入到 OXC 访问器中
+
+如果你的工具已经使用 `oxc_parser` 解析了文件，请将解析后的 `Program` 直接传递给 `lint_program`（或通过 `oxc::ast_visit::Visit` 嵌入 `FormatJsVisitor`），以避免重复解析：
+
+```rust
+use formatjs_linter::{FormatJsVisitor, LintConfig, lint_program};
+use oxc::ast_visit::Visit;
+use oxc_allocator::Allocator;
+use oxc_parser::Parser;
+use oxc_span::SourceType;
+
+fn lint_existing_ast(source: &str, config: &LintConfig) {
+    let allocator = Allocator::default();
+    let ret = Parser::new(&allocator, source, SourceType::tsx()).parse();
+
+    // Runs FormatJsVisitor and applies inline disable directives
+    let diagnostics = lint_program(&ret.program, source, config);
+    println!("Found {} diagnostic(s)", diagnostics.len());
+
+    // Or drive FormatJsVisitor directly inside a composite AST walk
+    let mut visitor = FormatJsVisitor::new(source, config);
+    visitor.visit_program(&ret.program);
+    let raw_diagnostics = visitor.into_diagnostics();
+    println!("Raw diagnostics before directives: {}", raw_diagnostics.len());
+}
+```
+
+## 配置
+
+`LintConfig::from_oxlintrc_json` 加载 ESLint / `.oxlintrc.json` 风格的 JSON 文件，支持 `rules`（`"formatjs/<rule>"` 键）、`settings.formatjs`、`ignorePatterns` 以及按路径生效的 `overrides`：
+
+```rust
+use formatjs_linter::{LintConfig, lint_source};
+use oxc_span::SourceType;
+
+fn lint_with_config(raw_json: &str, rel_path: &str, source: &str) -> anyhow::Result<()> {
+    let root_config = LintConfig::from_oxlintrc_json(raw_json)?;
+    if root_config.is_ignored(rel_path) {
+        return Ok(());
+    }
+
+    let file_config = root_config.for_file(rel_path);
+    let diagnostics = lint_source(source, SourceType::tsx(), &file_config);
+    println!("{rel_path}: {} diagnostic(s)", diagnostics.len());
+    Ok(())
+}
+```
+
+## 行内禁用指令
+
+`lint_source` 和 `lint_program` 会遵守 JS、TS 和 JSX 中的行内抑制注释：
+
+- `// formatjs-disable-next-line [rule, ...]`
+- `// formatjs-disable-line [rule, ...]`
+- `/* formatjs-disable [rule, ...] */` 和 `/* formatjs-enable [rule, ...] */`
+
+为了便于从 ESLint 或 Oxlint 无缝迁移，针对 `formatjs/<rule>` 的 `oxlint-disable*` 和 `eslint-disable*` 指令同样会被识别。
+
+## 规则对等性
+
+`ALL_RULE_NAMES` 中的全部 26 条规则均与 [`eslint-plugin-formatjs`](/docs/tooling/linter#可用规则) 保持一致，并通过并排一致性测试套件对规则名称、诊断信息、自动修复以及 `recommended` / `strict` 预设进行校验。
+
+## API 文档
+
+- [docs.rs 上的 `formatjs_linter`](https://docs.rs/formatjs_linter)
+- [crates.io 上的 `formatjs_linter`](https://crates.io/crates/formatjs_linter)
+- [`formatjs lint` CLI 参考](/docs/tooling/cli#代码检查)
