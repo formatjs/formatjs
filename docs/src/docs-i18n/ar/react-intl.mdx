@@ -4,12 +4,12 @@
 
 ## متطلبات بيئة التشغيل
 
-**ندعم IE11 وآخر إصدارين من Edge وChrome وFirefox وSafari.**
+**ندعم آخر إصدارين من Edge وChrome وFirefox وSafari.**
 
 تعتمد React Intl على واجهات برمجة `Intl` التالية:
 
-- [Intl.NumberFormat](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/NumberFormat): متوفرة على IE11+
-- [Intl.DateTimeFormat](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/DateTimeFormat): متوفرة على IE11+
+- [Intl.NumberFormat](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/NumberFormat)
+- [Intl.DateTimeFormat](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/DateTimeFormat)
 - [Intl.PluralRules](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/PluralRules): يمكن توفير مكتبة تكميلية لها باستخدام [هذه الحزمة](/docs/polyfills/intl-pluralrules).
 - [Intl.RelativeTimeFormat](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/RelativeTimeFormat): يمكن توفير مكتبة تكميلية لها باستخدام [هذه الحزمة](/docs/polyfills/intl-relativetimeformat).
 - (اختياري) [Intl.DisplayNames](https://tc39.es/proposal-intl-displaynames/): مطلوبة إذا كنت تستخدم [`formatDisplayName`](/docs/react-intl/api#formatdisplayname)
@@ -20,9 +20,9 @@
 1. إذا كنت تدعم متصفحات لا تحتوي على `Intl`، فضمّن هذه [المكتبة التكميلية](/docs/polyfills/intl-getcanonicallocales) في عملية البناء الخاصة بك.
 2. وفّر مكتبة تكميلية لـ `Intl.NumberFormat` باستخدام [`@formatjs/intl-numberformat`](/docs/polyfills/intl-numberformat).
 3. وفّر مكتبة تكميلية لـ `Intl.DateTimeFormat` باستخدام [`@formatjs/intl-datetimeformat`](/docs/polyfills/intl-datetimeformat)
-4. إذا كنت تدعم متصفحات لا تحتوي على [`Intl.PluralRules`](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/PluralRules) (مثل IE11 وSafari 12 وما قبله)، فضمّن هذه [المكتبة التكميلية](/docs/polyfills/intl-pluralrules) في عملية البناء الخاصة بك.
+4. إذا كنت تدعم متصفحات لا تحتوي على [`Intl.PluralRules`](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/PluralRules) (مثل Safari 12 وما قبله)، فضمّن هذه [المكتبة التكميلية](/docs/polyfills/intl-pluralrules) في عملية البناء الخاصة بك.
 
-5. إذا كنت تدعم متصفحات لا تحتوي على [Intl.RelativeTimeFormat](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/RelativeTimeFormat) (مثل IE11 وEdge وSafari 12 وما قبله)، فضمّن هذه [المكتبة التكميلية](/docs/polyfills/intl-relativetimeformat) في عملية البناء مع بيانات CLDR الفردية لكل لغة محلية تدعمها.
+5. إذا كنت تدعم متصفحات لا تحتوي على [Intl.RelativeTimeFormat](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/RelativeTimeFormat) (مثل Safari 12 وما قبله)، فضمّن هذه [المكتبة التكميلية](/docs/polyfills/intl-relativetimeformat) في عملية البناء مع بيانات CLDR الفردية لكل لغة محلية تدعمها.
 
 6. إذا كنت بحاجة إلى `Intl.DisplayNames`، فضمّن هذه [المكتبة التكميلية](/docs/polyfills/intl-displaynames) في عملية البناء مع بيانات CLDR الفردية لكل لغة محلية تدعمها.
 
@@ -84,12 +84,12 @@ pnpm add react-intl
 </TabItem>
 </Tabs>
 
-توزّع حزمة `react-intl` على npm الوحدات التالية (الروابط من [unpkg](https://unpkg.com/)):
+توزّع حزمة `react-intl` على npm كوحدات ES مع نقاط الدخول التالية (الروابط من [unpkg](https://unpkg.com/)):
 
-- [**CommonJS**](https://unpkg.com/react-intl@latest/index.js):
-  اعتماديات غير مجمّعة، الحقل `"main"` في `package.json`، تحذيرات في وضع التطوير.
-- [**ES6**](https://unpkg.com/react-intl@latest/lib/index.js):
-  اعتماديات غير مجمّعة، الحقل `"module"` في `package.json`، تحذيرات في وضع التطوير.
+- [**`react-intl`**](https://unpkg.com/react-intl@latest/index.js):
+  اعتماديات غير مجمّعة، `"."` في `"exports"` في `package.json`، تحذيرات في وضع التطوير.
+- [**`react-intl/server`**](https://unpkg.com/react-intl@latest/server.js):
+  الأجزاء غير المعتمدة على React لـ [مكوّنات الخادم (Server Components)](/docs/guides/nextjs-app-router)، `"./server"` في `"exports"` في `package.json`.
 
 ### أدوات تجميع الوحدات
 

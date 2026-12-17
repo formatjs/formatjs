@@ -8,7 +8,7 @@
 
 ### أضف استدعاءً لـ `addLocaleData()` في المتصفح
 
-توجد الآن دالة [`addLocaleData()`](/docs/react-intl/api#addlocaledata) يجب استدعاؤها مع بيانات اللغة المحلية التي جرى تحميلها. ويمكنك تنفيذ ما يلي في نقطة الدخول الرئيسية لشيفرة JavaScript الخاصة بالعميل:
+توجد الآن دالة `addLocaleData()` يجب استدعاؤها مع بيانات اللغة المحلية التي جرى تحميلها. ويمكنك تنفيذ ما يلي في نقطة الدخول الرئيسية لشيفرة JavaScript الخاصة بالعميل:
 
 يفترض هذا أن وسم `<script>` لبيانات اللغة المحلية يُضاف بناءً على الطلب؛ على سبيل المثال، للمستخدمين الناطقين بالفرنسية:
 
@@ -42,7 +42,7 @@ if ('ReactIntlLocaleData' in window) {
 
 ## أزل Intl Mixin
 
-**أُزيل `IntlMixin` من React Intl v2.** كان هذا الـ mixin يؤدي مهمتين: ينشر `locales` و`formats` و`messages` تلقائيًا عبر التسلسل الهرمي للتطبيق، ويوفّر واجهة برمجية أمرية عبر الدوال `format*()`. وأصبحت هاتان المهمتان الآن من مسؤولية [`<IntlProvider>`](/docs/react-intl/components#intlprovider) و[`injectIntl()`](/docs/react-intl/api#injection-api) على الترتيب:
+**أُزيل `IntlMixin` من React Intl v2.** كان هذا الـ mixin يؤدي مهمتين: ينشر `locales` و`formats` و`messages` تلقائيًا عبر التسلسل الهرمي للتطبيق، ويوفّر واجهة برمجية أمرية عبر الدوال `format*()`. وأصبحت هاتان المهمتان الآن من مسؤولية [`<IntlProvider>`](/docs/react-intl/components#intlprovider) و`injectIntl()` على الترتيب:
 
 ### الانتقال إلى `IntlProvider`
 
@@ -64,7 +64,7 @@ ReactDOM.render(
 
 ### الانتقال إلى `injectIntl()`
 
-كان `IntlMixin` يوفّر أيضًا الواجهة البرمجية الأمرية للمكوّنات المخصّصة كي تستخدم التوابع `format*()`؛ مثل `formatDate()` للحصول على سلاسل نصية منسَّقة لاستخدامها في مواضع مثل السمة `title` والسمات `aria`. أزل `IntlMixin` واستخدم بدلًا من ذلك دالة المصنع [`injectIntl()`](/docs/react-intl/api#injectintl) الخاصة بالمكوّن عالي الرتبة (HOC) لحقن الواجهة البرمجية الأمرية عبر `props`.
+كان `IntlMixin` يوفّر أيضًا الواجهة البرمجية الأمرية للمكوّنات المخصّصة كي تستخدم التوابع `format*()`؛ مثل `formatDate()` للحصول على سلاسل نصية منسَّقة لاستخدامها في مواضع مثل السمة `title` والسمات `aria`. أزل `IntlMixin` واستخدم بدلًا من ذلك دالة المصنع `injectIntl()` الخاصة بالمكوّن عالي الرتبة (HOC) لحقن الواجهة البرمجية الأمرية عبر `props`.
 
 إليك مثالًا لمكوّن مخصّص عديم الحالة `<RelativeTime>` يستخدم `injectIntl()` والواجهة البرمجية الأمرية [`formatDate()`](/docs/react-intl/api#formatdate):
 
@@ -181,13 +181,12 @@ let message = this.props.intl.formatMessage({id: 'some.message.id'}, values)
 
 <Admonition type="info">
   في React Intl v2، تُحقَن الدالة
-  [`formatMessage()`](/docs/react-intl/api#formatmessage) عبر
-  [`injectIntl()`](/docs/react-intl/api#injectintl).
+  [`formatMessage()`](/docs/react-intl/api#formatmessage) عبر `injectIntl()`.
 </Admonition>
 
 ### حدّث نسخ `FormattedMessage` و`FormattedHTMLMessage`
 
-تغيّرت خصائص هذين المكوّنين كليًا في React Intl v2. فبدلًا من استقبال الخاصية `message` ومعاملة جميع الخصائص الأخرى بوصفها قيمًا لملء العناصر النائبة في الرسالة، أصبح [`<FormattedMessage>`](/docs/react-intl/components#formattedmessage) و[`<FormattedHTMLMessage>`](/docs/react-intl/components#formattedhtmlmessage) يستقبلان الآن خصائص واصف الرسالة نفسها، إضافةً إلى خاصية جديدة هي `values`.
+تغيّرت خصائص هذين المكوّنين كليًا في React Intl v2. فبدلًا من استقبال الخاصية `message` ومعاملة جميع الخصائص الأخرى بوصفها قيمًا لملء العناصر النائبة في الرسالة، أصبح [`<FormattedMessage>`](/docs/react-intl/components#formattedmessage) و`<FormattedHTMLMessage>` يستقبلان الآن خصائص واصف الرسالة نفسها، إضافةً إلى خاصية جديدة هي `values`.
 
 تجمع الخاصية الجديدة `values` جميع قيم العناصر النائبة في الرسالة معًا داخل كائن.
 
@@ -251,5 +250,5 @@ let relative = this.props.intl.formatRelative(date, {
 <Admonition type="info">
   في React Intl v2، تُحقَن الدالة
   [`formatRelative()`](/docs/react-intl/api#formatrelativetime) عبر
-  [`injectIntl()`](/docs/react-intl/api#injectintl).
+  `injectIntl()`.
 </Admonition>

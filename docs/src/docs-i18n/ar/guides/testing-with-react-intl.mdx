@@ -16,7 +16,7 @@ $ mocha --recursive test/
 
 #### المتصفح
 
-يمكنك إما تحميل المكتبة التكميلية في المتصفح من `node_modules` أو استخدام خدمة [polyfill-fastly.io](https://polyfill-fastly.io/v2/docs/) من Financial Times:
+يمكنك إما تحميل المكتبة التكميلية في المتصفح من `node_modules` أو استخدام خدمة [polyfill-fastly.io](https://polyfill-fastly.io/) من Financial Times:
 
 ```html
 <script src="https://polyfill-fastly.io/v2/polyfill.min.js?features=Intl,Intl.~locale.en-US"></script>
@@ -24,7 +24,7 @@ $ mocha --recursive test/
 
 ## التصيير السطحي (Shallow Rendering)
 
-تحتوي حزمة `react-addons-test-utils` في React على ميزة [التصيير السطحي (shallow rendering)](http://facebook.github.io/react/docs/test-utils.html#shallow-rendering) التي قد تستخدمها لاختبار مكوّنات React في تطبيقك. إذا كان المكوّن الذي تحاول اختباره باستخدام `ReactShallowRenderer` يستخدم React Intl — وتحديداً `useIntl()` أو مكوّنات `<Formatted*>` — فستحتاج إلى القيام بعمل إعداد إضافي لأن مكوّنات React Intl تتوقع أن تكون متداخلة داخل `<IntlProvider>`.
+تحتوي حزمة `react-addons-test-utils` في React على ميزة [التصيير السطحي (shallow rendering)](https://legacy.reactjs.org/docs/shallow-renderer.html) التي قد تستخدمها لاختبار مكوّنات React في تطبيقك. إذا كان المكوّن الذي تحاول اختباره باستخدام `ReactShallowRenderer` يستخدم React Intl — وتحديداً `useIntl()` أو مكوّنات `<Formatted*>` — فستحتاج إلى القيام بعمل إعداد إضافي لأن مكوّنات React Intl تتوقع أن تكون متداخلة داخل `<IntlProvider>`.
 
 ### اختبار أمثلة لمكوّنات تستخدم React Intl
 
@@ -174,11 +174,11 @@ test('app main should be rendered', () => {
 })
 ```
 
-يمكنك العثور على مثال قابل للتشغيل [هنا](https://github.com/formatjs/formatjs/tree/master/packages/react-intl/examples/jest-snapshot-testing) ومزيد من المعلومات حول Jest [هنا](http://facebook.github.io/jest/).
+يمكنك العثور على مزيد من المعلومات حول Jest [هنا](https://jestjs.io/).
 
 ### اختبار DOM
 
-إذا كنت ترغب في استخدام Jest مع اختبار DOM، فراجع قسم `@testing-library/react` أعلاه أو اطّلع على [توثيق](http://facebook.github.io/jest/docs/tutorial-react.html#dom-testing) Jest الرسمي.
+إذا كنت ترغب في استخدام Jest مع اختبار DOM، فراجع قسم `@testing-library/react` أعلاه أو اطّلع على [توثيق](https://jestjs.io/docs/29.7/tutorial-react#dom-testing) Jest الرسمي.
 
 ## Vitest
 

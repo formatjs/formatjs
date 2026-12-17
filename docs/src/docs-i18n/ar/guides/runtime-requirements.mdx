@@ -1,16 +1,16 @@
 ## المتصفح
 
 <Admonition type="info" title="دعم المتصفحات">
-  ندعم **IE11** و**أحدث إصدارين من Edge وChrome وFirefox وSafari**. إذا كنت
-  بحاجة إلى دعم متصفحات أقدم، فاطّلع على
-  [polyfill-library](https://github.com/Financial-Times/polyfill-library) التي
-  تستخدم `formatjs` أيضًا، لكنها تحزم مسبقًا مكتبات تكميلية أخرى نستخدمها.
+  ندعم **أحدث إصدارين من Edge وChrome وFirefox وSafari**. إذا كنت بحاجة إلى دعم
+  متصفحات أقدم، فاطّلع على
+  [polyfill-library](https://github.com/mrhenry/polyfill-library) التي تستخدم
+  `formatjs` أيضًا، لكنها تحزم مسبقًا مكتبات تكميلية أخرى نستخدمها.
 </Admonition>
 
 تعتمد React Intl على واجهات `Intl` البرمجية التالية:
 
-- [Intl.NumberFormat](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/NumberFormat): متاحة في IE11 وما بعده
-- [Intl.DateTimeFormat](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/DateTimeFormat): متاحة في IE11 وما بعده
+- [Intl.NumberFormat](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/NumberFormat)
+- [Intl.DateTimeFormat](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/DateTimeFormat)
 - [Intl.PluralRules](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/PluralRules): يمكن توفيرها عبر مكتبة تكميلية باستخدام [هذه الحزمة](/docs/polyfills/intl-pluralrules).
 - (اختيارية) [Intl.RelativeTimeFormat](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/RelativeTimeFormat): مطلوبة إذا كنت تستخدم [`formatRelativeTime`](/docs/react-intl/api#formatrelativetime)
   أو [`FormattedRelativeTime`](/docs/react-intl/components#formattedrelativetime). يمكن توفيرها عبر مكتبة تكميلية باستخدام [هذه الحزمة](/docs/polyfills/intl-relativetimeformat).
@@ -21,8 +21,6 @@
   و`formatDurationToParts` و[`FormattedDuration`](/docs/react-intl/components#formattedduration)
   و`FormattedDurationParts`. يمكن توفيرها عبر مكتبة تكميلية باستخدام
   [`@formatjs/intl-durationformat`](/docs/polyfills/intl-durationformat).
-
-ندعم رسميًا IE11 إلى جانب أحدث إصدارين من Edge وChrome وFirefox.
 
 ## Node.js
 

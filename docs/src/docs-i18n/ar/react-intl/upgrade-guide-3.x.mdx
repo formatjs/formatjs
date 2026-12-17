@@ -116,8 +116,8 @@ const MyComponentWithHook = props => {
 
 إذا كنت تستخدم سابقًا `addLocaleData` لدعم المتصفحات القديمة، فنوصيك بما يلي:
 
-1. إذا كنت تدعم متصفحات لا تتوفر فيها [Intl.PluralRules](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/PluralRules) (مثل IE11 وSafari 12 وما قبله)، فضمّن هذه [المكتبة التكميلية](https://www.npmjs.com/package/@formatjs/intl-pluralrules) في عملية البناء لديك.
-2. إذا كنت تدعم متصفحات لا تتوفر فيها [Intl.RelativeTimeFormat](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/RelativeTimeFormat) (مثل IE11 وEdge وSafari 13 وما قبله)، فضمّن هذه [المكتبة التكميلية](https://www.npmjs.com/package/@formatjs/intl-relativetimeformat) في عملية البناء لديك، إلى جانب بيانات CLDR الخاصة بكل لغة محلية تدعمها.
+1. إذا كنت تدعم متصفحات لا تتوفر فيها [Intl.PluralRules](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/PluralRules) (مثل Safari 12 وما قبله)، فضمّن هذه [المكتبة التكميلية](https://www.npmjs.com/package/@formatjs/intl-pluralrules) في عملية البناء لديك.
+2. إذا كنت تدعم متصفحات لا تتوفر فيها [Intl.RelativeTimeFormat](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/RelativeTimeFormat) (مثل Safari 13 وما قبله)، فضمّن هذه [المكتبة التكميلية](https://www.npmjs.com/package/@formatjs/intl-relativetimeformat) في عملية البناء لديك، إلى جانب بيانات CLDR الخاصة بكل لغة محلية تدعمها.
 
 ```tsx
 require('@formatjs/intl-pluralrules/polyfill')
