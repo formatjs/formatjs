@@ -85,7 +85,7 @@ pnpm add react-intl
 Das npm-Paket `react-intl` wird als ES-Module mit den folgenden Einstiegspunkten ausgeliefert (Links von [unpkg](https://unpkg.com/)):
 
 - [**`react-intl`**](https://unpkg.com/react-intl@latest/index.js):
-  nicht gebündelte Abhängigkeiten, `"."` unter `"exports"` in `package.json`, Warnungen während der Entwicklung.
+  nicht gebündelte Abhängigkeiten, `"."` unter `"exports"` in `package.json`.
 - [**`react-intl/server`**](https://unpkg.com/react-intl@latest/server.js):
   die von React unabhängigen Teile für [Server Components](/docs/guides/nextjs-app-router), `"./server"` unter `"exports"` in `package.json`.
 
@@ -97,7 +97,7 @@ React Intl funktioniert mit jedem Bundler, der ES-Module und `"exports"` in `pac
 
 - In `package.json` ist `"sideEffects": false` gesetzt, sodass Bundler nicht verwendete Exporte per Tree-Shaking entfernen können.
 
-- Die Standard-Handler für `onError` und `onWarn` geben nur dann Meldungen aus, wenn `process.env.NODE_ENV !== 'production'` gilt. Setzen Sie `NODE_ENV` beim Bündeln und Minifizieren auf `production`, damit diese Codeblöcke entfernt werden.
+- Die Standard-Handler für `onError` und `onWarn` geben nur dann Meldungen aus, wenn `process.env.NODE_ENV !== 'production'` gilt. Bei Produktions-Builds ersetzen Vite, webpack (`mode: 'production'`) und esbuild (`--minify`) diesen Ausdruck und entfernen den Code für die Protokollierung. Rollup lässt den Ausdruck unverändert. Fügen Sie daher [`@rollup/plugin-replace`](https://github.com/rollup/plugins/tree/master/packages/replace) hinzu, um denselben Effekt zu erzielen.
 
 - Es werden keine Gebietsschemadaten gebündelt. Für die Formatierung verwendet React Intl die `Intl`-APIs der Laufzeitumgebung. Welche Polyfills Sie gegebenenfalls benötigen, erfahren Sie unter [Laufzeitanforderungen](#laufzeitanforderungen).
 

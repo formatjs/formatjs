@@ -86,7 +86,7 @@ pnpm add react-intl
 `react-intl` npm 패키지는 ES 모듈로 배포되며 진입점은 다음과 같습니다([unpkg](https://unpkg.com/) 링크).
 
 - [**`react-intl`**](https://unpkg.com/react-intl@latest/index.js):
-  번들되지 않은 의존성, `package.json`의 `"exports"`에 있는 `"."`, 개발 환경에서 경고 표시.
+  번들되지 않은 의존성, `package.json`의 `"exports"`에 있는 `"."`.
 - [**`react-intl/server`**](https://unpkg.com/react-intl@latest/server.js):
   [서버 컴포넌트](/docs/guides/nextjs-app-router)용으로 React에 의존하지 않는 부분, `package.json`의 `"exports"`에 있는 `"./server"`.
 
@@ -98,7 +98,7 @@ React Intl은 Vite, Rollup, webpack, esbuild처럼 ES 모듈과 `package.json`�
 
 - `package.json`에 `"sideEffects": false`가 설정되어 있으므로 번들러가 사용하지 않는 export를 트리 셰이킹할 수 있습니다.
 
-- 기본 `onError` 및 `onWarn` 핸들러는 `process.env.NODE_ENV !== 'production'`일 때만 로그를 남깁니다. 번들링 및 압축 시 `NODE_ENV`를 `production`으로 지정하면 해당 코드 블록이 제거됩니다.
+- 기본 `onError` 및 `onWarn` 핸들러는 `process.env.NODE_ENV !== 'production'`일 때만 로그를 남깁니다. Vite, webpack(`mode: 'production'`), esbuild(`--minify`)의 프로덕션 빌드는 이 표현식을 치환하고 로그 코드를 제거합니다. Rollup은 이 표현식을 그대로 두므로, 같은 효과를 얻으려면 [`@rollup/plugin-replace`](https://github.com/rollup/plugins/tree/master/packages/replace)를 추가하세요.
 
 - 로케일 데이터는 번들에 포함되지 않습니다. 포맷팅은 런타임의 `Intl` API에 의존하므로, 필요한 폴리필은 [런타임 요구 사항](#런타임-요구-사항)을 참고하세요.
 

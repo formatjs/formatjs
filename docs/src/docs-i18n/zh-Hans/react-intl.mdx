@@ -80,7 +80,7 @@ pnpm add react-intl
 `react-intl` npm 包以 ES 模块形式分发，包含以下入口点（链接来自 [unpkg](https://unpkg.com/)）：
 
 - [**`react-intl`**](https://unpkg.com/react-intl@latest/index.js)：
-  未打包依赖，`package.json` 的 `"exports"` 中的 `"."`，开发环境包含警告。
+  未打包依赖，`package.json` 的 `"exports"` 中的 `"."`。
 - [**`react-intl/server`**](https://unpkg.com/react-intl@latest/server.js)：
   用于 [Server Components](/docs/guides/nextjs-app-router) 的非 React 部分，`package.json` 的 `"exports"` 中的 `"./server"`。
 
@@ -92,7 +92,7 @@ React Intl 可与任何支持 ES 模块和 `package.json` 中 `"exports"` 的打
 
 - `package.json` 中设置了 `"sideEffects": false`，因此打包工具可以对未使用的导出进行 tree-shake。
 
-- 默认的 `onError` 和 `onWarn` 处理程序仅在 `process.env.NODE_ENV !== 'production'` 时输出日志。打包和压缩时将 `NODE_ENV` 设为 `production` 即可移除这些代码块。
+- 默认的 `onError` 和 `onWarn` 处理程序仅在 `process.env.NODE_ENV !== 'production'` 时输出日志。使用 Vite、webpack（`mode: 'production'`）和 esbuild（`--minify`）进行生产构建时会替换该表达式并移除日志代码。Rollup 会原样保留该表达式，因此需要添加 [`@rollup/plugin-replace`](https://github.com/rollup/plugins/tree/master/packages/replace) 来实现相同效果。
 
 - 不打包任何区域设置数据。格式化依赖于运行时的 `Intl` API，请参阅[运行时要求](#运行时要求)了解可能需要的 Polyfill。
 

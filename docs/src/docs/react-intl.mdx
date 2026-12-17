@@ -87,7 +87,7 @@ pnpm add react-intl
 The `react-intl` npm package is distributed as ES modules with the following entry points (links from [unpkg](https://unpkg.com/)):
 
 - [**`react-intl`**](https://unpkg.com/react-intl@latest/index.js):
-  unbundled dependencies, `"."` in `"exports"` of `package.json`, warnings in dev.
+  unbundled dependencies, `"."` in `"exports"` of `package.json`.
 - [**`react-intl/server`**](https://unpkg.com/react-intl@latest/server.js):
   the non-React parts for [Server Components](/docs/guides/nextjs-app-router), `"./server"` in `"exports"` of `package.json`.
 
@@ -99,9 +99,9 @@ React Intl works with any bundler that understands ES modules and `"exports"` in
 
 - `"sideEffects": false` is set in `package.json`, so bundlers can tree-shake the exports you don't use.
 
-- The default `onError` and `onWarn` handlers only log when `process.env.NODE_ENV !== 'production'`. Set `NODE_ENV` to `production` when bundling and minifying to have these code blocks removed.
+- The default `onError` and `onWarn` handlers only log when `process.env.NODE_ENV !== 'production'`. Production builds with Vite, webpack (`mode: 'production'`), and esbuild (`--minify`) replace that expression and drop the logging code. Rollup leaves it as is, so add [`@rollup/plugin-replace`](https://github.com/rollup/plugins/tree/master/packages/replace) to do the same.
 
-- No locale data is bundled. Formatting relies on the `Intl` APIs of the runtime, see [Runtime Requirements](#runtime-requirements) for the polyfills you may need.
+- No locale data is bundled. Formatting relies on the `Intl` APIs of the runtime. See [Runtime Requirements](#runtime-requirements) for the polyfills you may need.
 
 ## The React Intl Module
 
