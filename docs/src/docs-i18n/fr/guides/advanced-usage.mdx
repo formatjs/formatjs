@@ -1,0 +1,75 @@
+`react-intl` est optimisé à la fois pour le rendu à l'exécution et à la compilation. Voici quelques recommandations à suivre si vous disposez d'un budget de performances strict.
+
+## Précompilation des messages
+
+Vous pouvez également précompiler tous les messages en `AST` à l'aide de la commande `compile` de [`@formatjs/cli`](/docs/tooling/cli) et les transmettre à `IntlProvider`. Cette approche est particulièrement rapide, car elle évite de devoir analyser des `string` en `AST`. Les cas d'utilisation de cette prise en charge sont les suivants :
+
+1. Le rendu côté serveur ou la précompilation, qui permettent de mettre l'AST en cache afin de ne pas payer plusieurs fois le coût de la compilation.
+2. Les applications de bureau utilisant Electron ou CEF, où il est possible de précharger et précompiler les éléments à l'avance avant l'exécution.
+
+<Admonition type="caution" title="Mise en cache">
+  Comme cette approche utilise `AST` comme source de données, toute modification
+  de l'`AST` de `@formatjs/icu-messageformat-parser` nécessitera une
+  invalidation du cache.
+</Admonition>
+<Admonition type="caution" title="Taille des ressources">
+  L'`AST` est également légèrement plus volumineux que des messages `string`
+  classiques, mais il se compresse très efficacement.
+</Admonition>
+
+## `react-intl` sans analyseur
+
+La précompilation évite l'analyse à l'exécution, mais ne retire pas l'analyseur de votre bundle. Après avoir précompilé tous vos messages et `defaultMessage`, créez un alias de `@formatjs/icu-messageformat-parser` vers `@formatjs/icu-messageformat-parser/no-parser.js`. Cela conserve le formatage d'AST et lève une erreur si une analyse est nécessaire.
+
+### vite.config.js
+
+```js
+export default {
+  resolve: {
+    alias: {
+      '@formatjs/icu-messageformat-parser':
+        '@formatjs/icu-messageformat-parser/no-parser.js',
+    },
+  },
+}
+```
+
+### webpack.config.js
+
+```js
+module.exports = {
+  //...
+  resolve: {
+    alias: {
+      '@formatjs/icu-messageformat-parser':
+        '@formatjs/icu-messageformat-parser/no-parser.js',
+    },
+  },
+}
+```
+
+### rollup.config.js
+
+```js
+module.exports = {
+  //...
+  plugins: [
+    alias({
+      entries: {
+        '@formatjs/icu-messageformat-parser':
+          '@formatjs/icu-messageformat-parser/no-parser.js',
+      },
+    }),
+  ],
+}
+```
+
+À l'avenir, nous tendrons à faire de ce mode le comportement par défaut.
+
+## API impératives
+
+Les API impératives (par exemple `formatMessage`...) sont généralement plus rapides que les composants `Formatted`, car elles ne créent pas de nœuds `ReactElement` supplémentaires. Elles sont censées offrir exactement les mêmes fonctionnalités que les composants `Formatted`.
+
+## Plus d'exemples
+
+Rendez-vous sur https://github.com/formatjs/formatjs/tree/main/packages/react-intl/examples pour découvrir davantage d'exemples d'utilisation de nos bibliothèques.

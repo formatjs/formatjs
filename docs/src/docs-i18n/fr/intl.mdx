@@ -1,0 +1,667 @@
+Cette bibliothèque contient le cœur de l'API intl utilisé par `react-intl`.
+
+## Installation
+
+<Tabs
+groupId="npm"
+defaultValue="npm"
+values={[
+{label: 'npm', value: 'npm'},
+{label: 'yarn', value: 'yarn'},
+{label: 'pnpm', value: 'pnpm'},
+]}>
+<TabItem value="npm">
+
+```sh
+npm i -S @formatjs/intl
+```
+
+</TabItem>
+<TabItem value="yarn">
+
+```sh
+yarn add @formatjs/intl
+```
+
+</TabItem>
+<TabItem value="pnpm">
+
+```sh
+pnpm add @formatjs/intl
+```
+
+</TabItem>
+</Tabs>
+
+## L'objet `intl`
+
+Le cœur de `@formatjs/intl` est l'objet `intl` (de type [`IntlShape`](#intlshape)), qui est l'instance stockant un cache de toutes les API `Intl.*`, les configurations, les messages compilés, etc. Le cycle de vie de l'objet `intl` est généralement lié à la `locale` et à la liste des `messages` qu'il contient, ce qui signifie que lorsque vous changez de `locale`, cet objet doit être recréé.
+
+<Admonition type="tip">
+  L'objet `intl` doit être réutilisé autant que possible pour les performances.
+</Admonition>
+
+## createIntl
+
+Cette fonction vous permet de créer un objet `IntlShape` contenant toutes les méthodes `format*`. Par exemple :
+
+```tsx
+// This is optional but highly recommended
+// since it prevents memory leak
+const cache = createIntlCache()
+
+const intl = createIntl(
+  {
+    locale: 'fr-FR',
+    messages: {},
+  },
+  cache
+)
+
+// Call imperatively
+intl.formatNumber(20)
+```
+
+## createIntlCache
+
+Crée une instance de cache à utiliser globalement entre plusieurs locales. Cela mémoïse les constructeurs `Intl.*` créés précédemment pour de meilleures performances et constitue uniquement un cache en mémoire.
+
+## IntlShape
+
+```ts
+interface IntlConfig {
+  locale: string
+  timeZone?: string
+  fallbackOnEmptyString?: boolean
+  formats: CustomFormats
+  messages: Record<string, string> | Record<string, MessageFormatElement[]>
+  defaultLocale: string
+  defaultRichTextElements?: Record<string, FormatXMLElementFn<React.ReactNode>>
+  defaultFormats: CustomFormats
+  onError(err: string): void
+  onWarn(warning: string): void
+}
+
+interface IntlFormatters {
+  formatDuration(
+    value: Parameters<Intl.DurationFormat['format']>[0],
+    opts?: FormatDurationOptions
+  ): string
+  formatDurationToParts(
+    value: Parameters<Intl.DurationFormat['format']>[0],
+    opts?: FormatDurationOptions
+  ): ReturnType<Intl.DurationFormat['formatToParts']>
+  formatDate(value: number | Date | string, opts?: FormatDateOptions): string
+  formatTime(value: number | Date | string, opts?: FormatDateOptions): string
+  formatDateToParts(
+    value: number | Date | string,
+    opts?: FormatDateOptions
+  ): Intl.DateTimeFormatPart[]
+  formatTimeToParts(
+    value: number | Date | string,
+    opts?: FormatDateOptions
+  ): Intl.DateTimeFormatPart[]
+  formatRelativeTime(
+    value: number,
+    unit?: FormattableUnit,
+    opts?: FormatRelativeTimeOptions
+  ): string
+  formatNumber(value: number, opts?: FormatNumberOptions): string
+  formatNumberToParts(
+    value: number,
+    opts?: FormatNumberOptions
+  ): Intl.NumberFormatPart[]
+  formatPlural(
+    value: number | string,
+    opts?: FormatPluralOptions
+  ): ReturnType<Intl.PluralRules['select']>
+  formatMessage(
+    descriptor: MessageDescriptor,
+    values?: Record<string, PrimitiveType | FormatXMLElementFn<string, string>>
+  ): string
+  formatMessage(
+    descriptor: MessageDescriptor,
+    values?: Record<string, PrimitiveType | T | FormatXMLElementFn<T, R>>
+  ): R
+  formatList(values: Iterable<string>, opts?: FormatListOptions): string
+  formatList(
+    values: Iterable<string | T>,
+    opts?: FormatListOptions
+  ): T | string | Array<string | T>
+  formatListToParts(
+    values: Iterable<string | T>,
+    opts?: FormatListOptions
+  ): Part[]
+  formatDisplayName(
+    value: string,
+    opts?: FormatDisplayNameOptions
+  ): string | undefined
+}
+
+type IntlShape = IntlConfig & IntlFormatters
+```
+
+La définition ci-dessus montre à quoi ressemble l'objet `intl`. Il se compose de deux parties :
+
+- **`IntlConfig` :** les métadonnées intl passées en tant que props au `<IntlProvider>` parent.
+- **`IntlFormatters` :** l'API impérative de formatage décrite ci-dessous.
+
+### locale, formats, and messages
+
+La locale courante de l'utilisateur et celle dans laquelle l'application doit être rendue. En revanche, `defaultLocale` et `defaultFormats` servent de valeurs de repli ou pendant le développement et représentent les valeurs par défaut de l'application. Notez qu'il n'existe pas de `defaultMessages`, car chaque [Descripteur de message](#descripteur-de-message) fournit un `defaultMessage`.
+
+### defaultLocale and defaultFormats
+
+La locale et les formats par défaut utilisés lorsqu'un message n'est pas traduit (absent de `messages`). `defaultLocale` doit correspondre à la locale dans laquelle les `defaultMessage` sont déclarés afin qu'une phrase reste cohérente dans une même locale. Sans `defaultLocale`, ou si cette valeur est mal configurée, vous risquez d'obtenir une phrase en anglais avec une date ou une heure intégrée en espagnol.
+
+### onError
+
+Permet à l'utilisateur de fournir un gestionnaire d'erreurs personnalisé. Par défaut, les messages d'erreur sont journalisés avec `console.error` si `NODE_ENV` n'est pas défini sur `production`.
+
+### defaultRichTextElements
+
+Une table associant une balise à une fonction de formatage de texte enrichi. Cela permet de centraliser le formatage de balises courantes telles que `<b>`, `<p>`... ou d'imposer un design system donné dans la base de code (par exemple des `<a>` ou `<button>` standardisés...). Voir https://github.com/formatjs/formatjs/issues/1752 pour plus de contexte.
+
+### fallbackOnEmptyString
+
+Vaut `true` par défaut.
+
+Cette option booléenne est utile si vous souhaitez fournir intentionnellement des valeurs vides pour certaines locales via des chaînes vides. Lorsque `fallbackOnEmptyString` vaut `false`, les chaînes vides sont retournées au lieu de déclencher le mécanisme de repli. Ce comportement peut être exploité pour « ignorer » du contenu dans certaines locales.
+
+Voir [ce ticket](https://github.com/formatjs/formatjs/issues/607) pour plus de contexte.
+
+## formatDate
+
+```tsx
+function formatDate(
+  value: number | Date,
+  options?: Intl.DateTimeFormatOptions & {format?: string}
+): string
+```
+
+Cette fonction retourne une chaîne de date formatée. Elle attend une `value` pouvant être analysée comme une date (c'est-à-dire `isFinite(new Date(value))`) et accepte des `options` conformes à `DateTimeFormatOptions`.
+
+```ts live
+intl.formatDate(Date.now(), {
+  year: 'numeric',
+  month: 'numeric',
+  day: 'numeric',
+})
+```
+
+## formatTime
+
+```tsx
+function formatTime(
+  value: number | Date,
+  options?: Intl.DateTimeFormatOptions & {format?: string}
+): string
+```
+
+Cette fonction retourne une chaîne de date formatée, mais elle diffère de [`formatDate`](#formatdate) en appliquant les options par défaut suivantes :
+
+```tsx
+{
+    hour: 'numeric',
+    minute: 'numeric',
+}
+```
+
+Elle attend une `value` pouvant être analysée comme une date (c'est-à-dire `isFinite(new Date(value))`) et accepte des `options` conformes à `DateTimeFormatOptions`.
+
+```tsx live
+intl.formatTime(Date.now()) // "4:03 PM"
+```
+
+## formatRelativeTime
+
+<Admonition type="caution" title="prise en charge des navigateurs">
+  Ceci nécessite
+  [Intl.RelativeTimeFormat](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Intl/RelativeTimeFormat)
+  dont la prise en charge par les navigateurs est limitée. Veuillez utiliser
+  notre [polyfill](/docs/polyfills/intl-relativetimeformat) si vous prévoyez de
+  les prendre en charge.
+</Admonition>
+
+```tsx
+type Unit =
+  'second' | 'minute' | 'hour' | 'day' | 'week' | 'month' | 'quarter' | 'year'
+
+type RelativeTimeFormatOptions = {
+  numeric?: 'always' | 'auto'
+  style?: 'long' | 'short' | 'narrow'
+}
+
+function formatRelativeTime(
+  value: number,
+  unit: Unit,
+  options?: Intl.RelativeTimeFormatOptions & {
+    format?: string
+  }
+): string
+```
+
+Cette fonction retourne une chaîne d'heure relative formatée (par exemple « il y a 1 heure »). Elle attend une `value` numérique, une `unit` et des `options` conformes à `Intl.RelativeTimeFormatOptions`.
+
+```tsx live
+intl.formatRelativeTime(0)
+```
+
+```tsx live
+intl.formatRelativeTime(-24, 'hour', {style: 'narrow'})
+```
+
+## formatNumber
+
+Cette fonction utilise les options de [`Intl.NumberFormat`](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/NumberFormat).
+
+```ts
+function formatNumber(
+  value: number,
+  options?: Intl.NumberFormatOptions & {format?: string}
+): string
+```
+
+Cette fonction retourne une chaîne de nombre formatée. Elle attend une `value` pouvant être analysée comme un nombre et accepte des `options` conformes à `NumberFormatOptions`.
+
+```tsx live
+intl.formatNumber(1000, {style: 'currency', currency: 'USD'})
+```
+
+**Formater un nombre à l'aide de `unit`**
+
+Cela fait actuellement partie d'ES2020 [NumberFormat](https://tc39.es/ecma402/#numberformat-objects).
+Nous fournissons un polyfill [ici](/docs/polyfills/intl-numberformat) et les types de `@formatjs/intl` permettent aux utilisateurs de passer une [unité autorisée](/docs/polyfills/intl-numberformat#unités-prises-en-charge) :
+
+```tsx live
+intl.formatNumber(1000, {
+  style: 'unit',
+  unit: 'kilobyte',
+  unitDisplay: 'narrow',
+})
+```
+
+```tsx live
+intl.formatNumber(1000, {
+  unit: 'fahrenheit',
+  unitDisplay: 'long',
+  style: 'unit',
+})
+```
+
+## formatPlural
+
+```ts
+type PluralFormatOptions = {
+  type?: 'cardinal' | 'ordinal' = 'cardinal'
+}
+
+function formatPlural(
+  value: number,
+  options?: Intl.PluralFormatOptions
+): 'zero' | 'one' | 'two' | 'few' | 'many' | 'other'
+```
+
+Cette fonction retourne une chaîne de catégorie de pluriel : `"zero"`, `"one"`, `"two"`, `"few"`, `"many"` ou `"other"`. Elle attend une `value` pouvant être analysée comme un nombre et accepte des `options` conformes à `PluralFormatOptions`.
+
+Il s'agit d'un utilitaire de bas niveau dont la sortie peut être passée à une instruction `switch` pour sélectionner une chaîne précise à afficher.
+
+```tsx live
+intl.formatPlural(1)
+```
+
+```tsx live
+intl.formatPlural(3, {type: 'ordinal'})
+```
+
+```tsx live
+intl.formatPlural(4, {type: 'ordinal'})
+```
+
+<Admonition type="danger" title="prise en charge multilingue">
+  Cette fonction ne doit être utilisée que dans les applications qui ne doivent
+  prendre en charge qu'une seule langue. Si votre application prend en charge
+  plusieurs langues, utilisez plutôt [`formatMessage`](#formatmessage).
+</Admonition>
+
+## formatList
+
+<Admonition type="caution" title="prise en charge des navigateurs">
+  Ceci nécessite
+  [Intl.ListFormat](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Intl/ListFormat)
+  dont la prise en charge par les navigateurs est limitée. Veuillez utiliser
+  notre [polyfill](/docs/polyfills/intl-listformat) si vous prévoyez de les
+  prendre en charge.
+</Admonition>
+
+```ts
+type ListFormatOptions = {
+  type?: 'disjunction' | 'conjunction' | 'unit'
+  style?: 'long' | 'short' | 'narrow'
+}
+
+function formatList(
+  elements: Iterable<string | React.ReactNode>,
+  options?: Intl.ListFormatOptions
+): string | React.ReactNode[]
+```
+
+Cette fonction vous permet d'assembler une liste d'éléments de manière sûre pour l'i18n. Par exemple, lorsque la locale est `en` :
+
+```tsx live
+intl.formatList(['Me', 'myself', 'I'], {type: 'conjunction'})
+```
+
+```tsx live
+intl.formatList(['5 hours', '3 minutes'], {type: 'unit'})
+```
+
+## formatDisplayName
+
+<Admonition type="caution" title="prise en charge des navigateurs">
+  Ceci nécessite
+  [Intl.DisplayNames](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Intl/DisplayNames)
+  dont la prise en charge par les navigateurs est limitée. Veuillez utiliser
+  notre [polyfill](/docs/polyfills/intl-displaynames) si vous prévoyez de les
+  prendre en charge.
+</Admonition>
+
+```ts
+type FormatDisplayNameOptions = {
+  style?: 'narrow' | 'short' | 'long'
+  type?: 'language' | 'region' | 'script' | 'currency'
+  fallback?: 'code' | 'none'
+}
+
+function formatDisplayName(
+  value: string | number | Record<string, unknown>,
+  options: FormatDisplayNameOptions
+): string | undefined
+```
+
+Exemples d'utilisation :
+
+```ts live
+intl.formatDisplayName('zh-Hans-SG', {type: 'language'})
+```
+
+```ts live
+// ISO-15924 four letters script code to localized display name
+intl.formatDisplayName('Deva', {type: 'script'})
+```
+
+```ts live
+// ISO-4217 currency code to localized display name
+intl.formatDisplayName('CNY', {type: 'currency'})
+```
+
+```ts live
+// ISO-3166 two letters region code to localized display name
+intl.formatDisplayName('UN', {type: 'region'})
+```
+
+## formatMessage
+
+Pour les vérifications d'arguments TypeScript et les valeurs génériques par défaut, voir [Arguments de message typés](#arguments-de-message-typés).
+
+### Syntaxe des messages
+
+Le formatage de chaînes et de messages est une fonctionnalité essentielle de React Intl ; il s'appuie sur le [formatage ICU Message](https://unicode-org.github.io/icu/userguide/format_parse/messages) en utilisant la [syntaxe ICU Message](/docs/core-concepts/icu-syntax). Cette syntaxe permet de définir, traduire, puis formater à l'exécution des messages simples comme des messages complexes.
+
+**Message simple :**
+
+```
+Hello, {name}
+```
+
+**Message complexe :**
+
+```
+Hello, {name}, you have {itemCount, plural,
+    =0 {no items}
+    one {# item}
+    other {# items}
+}.
+```
+
+**Voir :** le [guide de la syntaxe ICU Message](/docs/core-concepts/icu-syntax).
+
+### Descripteur de message
+
+React Intl repose sur le concept de descripteur de message, utilisé pour définir les messages et chaînes par défaut de votre application et passé à `formatMessage`. Les descripteurs de message sont particulièrement adaptés pour fournir les données nécessaires à la traduction des chaînes et contiennent les propriétés suivantes :
+
+- **`id` :** un identifiant unique et stable pour le message
+- **`description` :** le contexte pour le traducteur quant à son utilisation dans l'interface
+- **`defaultMessage` :** le message par défaut (probablement en anglais)
+
+```tsx
+type MessageDescriptor = {
+  id: string
+  defaultMessage?: string
+  description?: string | object
+}
+```
+
+<Admonition type="info" title="Extraire les descripteurs de message">
+  Vous pouvez extraire les messages déclarés en ligne depuis les fichiers source
+  à l'aide de [notre CLI](/docs/getting-started/message-extraction).
+</Admonition>
+
+### Mécanismes de repli du formatage des messages
+
+Les API de formatage de messages mettent tout en œuvre pour fournir des solutions de repli dans les situations courantes où le formatage échoue ; au minimum, une chaîne non vide doit toujours être retournée. Voici l'algorithme de repli du formatage des messages :
+
+1. Rechercher et formater le message traduit à l'`id`, transmis à `<IntlProvider>`.
+2. Se replier sur le formatage de `defaultMessage`.
+3. Se replier sur la source du message traduit à l'`id`.
+4. Se replier sur la source de `defaultMessage`.
+5. Se replier sur l'`id` littéral du message.
+
+Ci-dessus, « source » désigne l'utilisation du modèle tel quel, sans aucune substitution.
+
+### Utilisation
+
+```ts
+type MessageFormatPrimitiveValue = string | number | boolean | null | undefined
+function formatMessage(
+  descriptor: MessageDescriptor,
+  values?: Record<string, MessageFormatPrimitiveValue>
+): string
+function formatMessage(
+  descriptor: MessageDescriptor,
+  values?: Record<
+    string,
+    MessageFormatPrimitiveValue | React.ReactElement | FormatXMLElementFn
+  >
+): string | React.ReactNode[]
+```
+
+Cette fonction retourne une chaîne de message formatée. Elle attend un `MessageDescriptor` disposant au moins d'une propriété `id`, et accepte un objet `values` plat utilisé pour remplir les espaces réservés du message.
+
+Si un message traduit portant cet `id` a été transmis à `<IntlProvider>` via sa prop `messages`, il sera formaté ; sinon, le formatage se repliera sur `defaultMessage`. Voir [Mécanismes de repli du formatage des messages](#mécanismes-de-repli-du-formatage-des-messages) pour plus de détails.
+
+```ts live
+function () {
+  const messages = defineMessages({
+    greeting: {
+      id: 'app.greeting',
+      defaultMessage: 'Hello, {name}!',
+      description: 'Greeting to welcome the user to the app',
+    },
+  })
+
+  return intl.formatMessage(messages.greeting, {name: 'Eric'})
+}
+```
+
+avec `ReactElement`
+
+```ts live
+  const messages = defineMessages({
+    greeting: {
+      id: 'app.greeting',
+      defaultMessage: 'Hello, {name}!',
+      description: 'Greeting to welcome the user to the app',
+    },
+  })
+
+  return intl.formatMessage(messages.greeting, {name: <b>Eric</b>})
+```
+
+avec formatage de texte enrichi
+
+```ts live
+function () {
+  const messages = defineMessages({
+    greeting: {
+      id: 'app.greeting',
+      defaultMessage: 'Hello, <bold>{name}</bold>!',
+      description: 'Greeting to welcome the user to the app',
+    },
+  })
+
+  return intl.formatMessage(messages.greeting, {
+    name: 'Eric',
+    bold: str => <b>{str}</b>,
+  })
+}
+```
+
+Nous avons défini le message à l'aide de [`defineMessages`](#definemessagesdefinemessage) pour prendre en charge l'extraction via `babel-plugin-formatjs`, mais ce n'est pas obligatoire si vous n'utilisez pas le plugin Babel.
+
+<Admonition type="info" title="message simple">
+  Les messages peuvent être de simples chaînes _sans_ espaces réservés, et c'est
+  d'ailleurs le type de message le plus courant.
+</Admonition>
+
+## defineMessages/defineMessage
+
+```ts
+interface MessageDescriptor {
+  id?: string
+  description?: string | object
+  defaultMessage?: string
+}
+
+function defineMessages(
+  messageDescriptors: Record<string, MessageDescriptor>
+): Record<string, MessageDescriptor>
+
+function defineMessage(messageDescriptor: MessageDescriptor): MessageDescriptor
+```
+
+Ces fonctions sont exportées par le paquet `@formatjs/intl` et servent simplement de _point d'accroche_ pour notre CLI et nos plugins Babel/TS lors de la compilation des messages par défaut définis dans les fichiers source JavaScript. Cette fonction retourne simplement l'objet de correspondance des descripteurs de message qui lui est passé.
+
+```ts
+const messages = defineMessages({
+  greeting: {
+    id: 'app.home.greeting',
+    description: 'Message to greet the user.',
+    defaultMessage: 'Hello, {name}!',
+  },
+})
+
+const msg = defineMessage({
+  id: 'single',
+  defaultMessage: 'single message',
+  description: 'header',
+})
+```
+
+## formatDuration
+
+Formate un objet de durée à l'aide de la locale configurée et de `Intl.DurationFormat`. Les valeurs sont des objets contenant des unités telles que `{hours: 1, minutes: 30}`, et non des horodatages ou un nombre total de millisecondes.
+
+```tsx
+const intl = createIntl({
+  locale: 'en',
+  formats: {duration: {clock: {style: 'digital'}}},
+})
+
+intl.formatDuration({hours: 1, minutes: 30}, {style: 'long'})
+// "1 hour, 30 minutes"
+intl.formatDuration({hours: 1, minutes: 30}, {format: 'clock'})
+// "1:30:00"
+```
+
+`FormatDurationOptions` accepte `Intl.DurationFormatOptions` à l'exception de `localeMatcher`, plus `format` pour sélectionner une entrée nommée dans `formats.duration`. Les options explicites remplacent le format nommé. Les instances de formateur sont mises en cache par locale et par options, y compris entre les instances intl partageant `createIntlCache()`.
+
+Cette API nécessite la prise en charge native de `Intl.DurationFormat` ou le [polyfill `@formatjs/intl-durationformat`](/docs/polyfills/intl-durationformat). Le polyfill n'est pas chargé automatiquement. Les autres API de formatage n'en ont pas besoin. Si le formatage échoue, `onError` reçoit l'erreur et le résultat est une chaîne vide.
+
+## formatDurationToParts
+
+Accepte la même durée et les mêmes options que `formatDuration`, et retourne la sortie de `Intl.DurationFormat.prototype.formatToParts()` pour un rendu personnalisé. Chaque partie numérique inclut son unité de durée ; les parties littérales conservent les séparateurs localisés. Si le formatage échoue, `onError` reçoit l'erreur et le résultat est un tableau vide.
+
+```tsx
+intl.formatDurationToParts({minutes: 3, seconds: 42}, {style: 'long'})
+```
+
+## Prérequis TypeScript
+
+TypeScript 5.4 ou une version plus récente est requis. Les déclarations de formateurs utilisent `NoInfer` afin de garder les contrats de messages typés indépendants des valeurs fournies. L'utilisation JavaScript existante reste inchangée.
+
+## Arguments de message typés
+
+`formatMessage<Values, RichOutput>` et son alias `$t<Values, RichOutput>` acceptent d'abord un contrat d'arguments ICU, puis un type de sortie enrichie facultatif. `RichOutput` prend par défaut le type fourni à `createIntl<T>()` (`string` par défaut) ; un type de sortie explicite doit être compatible avec ce type.
+
+Sans paramètres génériques, un descripteur simple conserve l'API permissive : TypeScript vérifie le descripteur et les types de valeurs pris en charge, mais n'infère pas les noms d'espaces réservés requis ni leurs types à partir de la chaîne ICU. Des valeurs manquantes peuvent toujours échouer à l'exécution. Un descripteur utilitaire typé transporte son contrat, de sorte qu'aucun paramètre générique n'est nécessaire au point d'appel.
+
+```ts
+import {defineMessage} from '@formatjs/intl'
+
+// Accepted by TypeScript; no ICU argument checks.
+intl.$t({defaultMessage: '{count, number}'})
+intl.$t({defaultMessage: '{count, number}'}, {count: 'two'})
+
+// Explicit contract: count is required and must be numeric.
+intl.$t<{count: number | bigint}>(
+  {defaultMessage: '{count, number}'},
+  {count: 2}
+)
+
+// The helper carries the contract into calls without generics.
+const count = defineMessage<{count: number | bigint}>(
+  {defaultMessage: '{count, number}'},
+  {typed: true}
+)
+intl.$t(count, {count: 2})
+intl.$t(count) // TypeScript error: missing count
+```
+
+`defineMessages<Contracts>(catalog, {typed: true})` fonctionne de la même manière pour une table de messages. Sans paramètres génériques, les utilitaires transportent un contrat ICU vide et rejettent les valeurs supplémentaires aux points de formatage. `TypedMessageDescriptor` utilise également par défaut un contrat vide. Pour les messages comportant des arguments, fournissez le contrat ou générez-le avec `formatjs/enforce-message-types` et `generateTypes: true`. TypeScript ne vérifie pas qu'un contrat écrit manuellement correspond au message. Ces types ne modifient pas le formatage à l'exécution.
+
+Pour migrer depuis les anciennes positions des paramètres génériques de sortie enrichie, fournissez `Values` en premier et déplacez le type de sortie vers le second paramètre générique.
+
+## Texte de message typé par marque (Branded message text)
+
+Pour distinguer les messages formatés des chaînes simples, ajoutez ceci aux déclarations TypeScript de votre application :
+
+```ts
+import '@formatjs/intl'
+
+declare global {
+  namespace FormatjsIntl {
+    interface MessageFormatting {
+      brandedText: true
+    }
+  }
+}
+```
+
+Les appels textuels à `intl.formatMessage`, `intl.$t` et `TextMessageFormatter` retournent désormais `FormattedText`, un type de chaîne qui rejette le texte non formaté :
+
+```ts
+import {createIntl, type FormattedText} from '@formatjs/intl'
+
+const intl = createIntl({locale: 'en'})
+function pageTitle(title: FormattedText): string {
+  return title
+}
+
+pageTitle(intl.formatMessage({id: 'home.title', defaultMessage: 'Home'}))
+pageTitle('Home') // TypeScript error: plain strings lack the brand.
+```
+
+Toutes les intégrations de frameworks exportent le même type `FormattedText`. Il reste utilisable partout où une `string` est attendue, mais les opérations sur les chaînes font généralement perdre la marque. Le texte de repli est également accepté : ce type ne garantit ni la traduction ni la sécurité.
+
+Activez cette option dans les applications, et non dans les bibliothèques réutilisables : elle affecte l'ensemble du programme TypeScript. Le comportement à l'exécution, le texte enrichi, les autres formateurs, `IntlMessageFormat.format()` et la fonction autonome `formatMessage` du cœur restent inchangés. Sans activation, la sortie texte reste `string` ; `MessageTextOutput` reflète le mode sélectionné.

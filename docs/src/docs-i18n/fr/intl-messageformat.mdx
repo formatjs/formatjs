@@ -1,0 +1,331 @@
+Formate des chaînes ICU Message contenant des espaces réservés de nombres, de dates, de pluriels et de sélections pour créer des messages localisés.
+
+[![npm Version](https://img.shields.io/npm/v/intl-messageformat.svg?style=flat-square)](https://www.npmjs.org/package/intl-messageformat)
+![`intl-messageformat` minzipped size](https://badgen.net/badgesize/normal/https://unpkg.com/intl-messageformat/dist/umd/intl-messageformat.min.js?label=intl-messageformat+minzipped+size)
+
+## Vue d'ensemble
+
+### Objectifs
+
+Ce paquet vise à vous offrir un moyen de gérer et de formater les messages textuels de votre application JavaScript en chaînes localisées pour vos utilisateurs. Vous pouvez utiliser ce paquet dans le navigateur ainsi que côté serveur via Node.js.
+
+Cette implémentation est basée sur la [proposition Strawman](https://web.archive.org/web/20170121112743/http://wiki.ecmascript.org/doku.php?id=globalization:messageformatting), bien qu'elle s'en écarte sur quelques points.
+
+<Admonition type="info" title="Modifications futures">
+  Cette API `IntlMessageFormat` peut évoluer pour rester synchronisée avec
+  ECMA-402, mais ce paquet suivra [semver](http://semver.org/).
+</Admonition>
+
+### Fonctionnement
+
+Les messages sont transmis au constructeur sous forme de `String` ou d'objet [AST pré-analysé](/docs/icu-messageformat-parser).
+
+```tsx
+const msg = new IntlMessageFormat(message, locales, [formats], [opts])
+```
+
+La chaîne `message` est analysée, puis stockée en interne sous une forme compilée optimisée pour que la méthode `format()` produise la chaîne formatée à afficher à l'utilisateur.
+
+```tsx
+const output = msg.format(values)
+```
+
+### Exemple d'utilisation courante
+
+Un exemple très courant consiste à formater des messages contenant des nombres avec des libellés au pluriel. Grâce à ce paquet, vous pouvez vous assurer que la chaîne est correctement formatée pour la locale de l'utilisateur, par exemple :
+
+```tsx live
+new IntlMessageFormat(
+  `{numPhotos, plural,
+      =0 {You have no photos.}
+      =1 {You have one photo.}
+      other {You have # photos.}
+    }`,
+  'en-US'
+).format({numPhotos: 1000})
+```
+
+```tsx live
+new IntlMessageFormat(
+  `{numPhotos, plural,
+      =0 {Usted no tiene fotos.}
+      =1 {Usted tiene una foto.}
+      other {Usted tiene # fotos.}
+    }`,
+  'es-ES'
+).format({numPhotos: 1000})
+```
+
+### Syntaxe des messages
+
+La syntaxe des messages utilisée par ce paquet n'est pas propriétaire ; il s'agit en fait d'une syntaxe standard courante qui fonctionne dans de nombreux langages de programmation et que les traducteurs professionnels connaissent bien. Ce paquet utilise la **[syntaxe ICU Message](https://unicode-org.github.io/icu/userguide/format_parse/messages)** et fonctionne pour toutes les [langues CLDR](http://cldr.unicode.org/) disposant de règles de pluriel définies.
+
+### Fonctionnalités
+
+- Utilise des standards de l'industrie : la [syntaxe ICU Message](https://unicode-org.github.io/icu/userguide/format_parse/messages) et les [données de locale CLDR](http://cldr.unicode.org/).
+
+- Prend en charge les arguments de message **plural**, **select** et **selectordinal**.
+
+- Formate les nombres et les dates/heures dans les messages à l'aide respectivement de [`Intl.NumberFormat`](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/NumberFormat) et [`Intl.DateTimeFormat`](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/DateTimeFormat).
+
+- Optimisé pour des appels répétés à la méthode `format()` d'une instance `IntlMessageFormat`.
+
+- Prend en charge la définition de styles et d'options de format personnalisés.
+
+- Prend en charge les séquences d'échappement pour les caractères de syntaxe des messages, par exemple : `"'{foo}'"` produira `"{foo}"` dans le résultat formaté au lieu de l'interpréter comme un argument `foo`.
+
+## Utilisation
+
+### Dépendance à `Intl` moderne
+
+Ce paquet suppose que l'objet global [`Intl`](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Intl) existe dans le runtime. `Intl` est présent dans tous les navigateurs modernes et dans Node (avec ICU complet). Les méthodes `Intl` sur lesquelles nous nous appuyons sont :
+
+1. `Intl.NumberFormat` pour le formatage des nombres (peut être polyfillé avec [@formatjs/intl-numberformat](/docs/polyfills/intl-numberformat))
+2. `Intl.DateTimeFormat` pour le formatage des dates et heures (peut être polyfillé avec [@formatjs/intl-datetimeformat](/docs/polyfills/intl-datetimeformat))
+3. `Intl.PluralRules` pour le formatage des pluriels et ordinaux (peut être polyfillé avec [@formatjs/intl-pluralrules](/docs/polyfills/intl-pluralrules))
+
+### Charger Intl MessageFormat dans un navigateur
+
+```html
+<script src="intl-messageformat/intl-messageformat.min.js"></script>
+```
+
+### Charger Intl MessageFormat dans Node.js
+
+```tsx
+import IntlMessageFormat from 'intl-messageformat'
+```
+
+**REMARQUE : votre version de Node doit inclure [ICU complet](https://nodejs.org/api/intl.html)**
+
+## API publique
+
+### Constructeur `IntlMessageFormat`
+
+Pour créer un message à formater, utilisez le constructeur `IntlMessageFormat`. Le constructeur accepte quatre paramètres :
+
+- **`message: string | AST`** - Chaîne de message (ou AST pré-analysé) servant de modèle de formatage.
+
+- **`locales: string | string[]`** - Une chaîne contenant une balise de langue BCP 47, ou un tableau de telles chaînes. Si vous ne fournissez pas de locale, la locale par défaut est utilisée. Lorsqu'un tableau de locales est fourni, chaque élément ainsi que ses locales ancêtres sont vérifiés et le premier disposant de données de locale enregistrées est retourné. **Voir : [Résolution de locale](#résolution-de-locale) pour plus de détails.**
+
+- **`formats?: object`** - Objet facultatif contenant des options définies par l'utilisateur pour les styles de format.
+
+- **`opts?: { formatters?: Formatters, ignoreTag?: boolean }`** - Options facultatives.
+  - `formatters` : table contenant des formateurs mémoïsés pour les performances.
+  - `ignoreTag` : indique s'il faut traiter les balises HTML/XML comme des chaînes littérales au lieu de les analyser comme des jetons de balise. Lorsque cette option vaut `false`, seules les balises simples sans attributs sont autorisées
+
+```tsx
+const msg = new IntlMessageFormat('My name is {name}.', 'en-US')
+```
+
+### Résolution de locale
+
+`IntlMessageFormat` utilise `Intl.NumberFormat.supportedLocalesOf()` pour déterminer quelles données de locale utiliser en fonction de la valeur `locales` passée au constructeur. Le résultat de ce processus de résolution peut être obtenu en appelant la méthode de prototype `resolvedOptions()`.
+
+### Méthode `resolvedOptions()`
+
+Cette méthode retourne un objet contenant les valeurs d'options résolues lors de la création de l'instance. Il ne contient actuellement qu'une propriété `locale` ; voici un exemple :
+
+```tsx live
+new IntlMessageFormat('', 'en-us').resolvedOptions().locale
+```
+
+Remarquez que la locale spécifiée était entièrement en minuscules (`"en-us"`), mais qu'elle a été résolue et normalisée en `"en-US"`.
+
+### Méthode `format(values)`
+
+Une fois le message créé, son formatage s'effectue en appelant la méthode `format()` sur l'instance et en lui passant un ensemble de `values` :
+
+```tsx live
+new IntlMessageFormat('My name is {name}.', 'en-US').format({name: 'Eric'})
+```
+
+<Admonition type="danger" title="espaces réservés">
+  Une valeur **doit** être fournie pour chaque argument présent dans le modèle
+  de message avec lequel l'instance a été construite.
+</Admonition>
+
+#### Prise en charge du texte enrichi
+
+```tsx live
+new IntlMessageFormat('hello <b>world</b>', 'en').format({
+  b: chunks => <strong>{chunks}</strong>,
+})
+```
+
+Nous prenons en charge les balises XML intégrées dans le message, par exemple `this is a <b>strong</b> tag`. Il ne s'agit pas d'un mécanisme complet pour intégrer du HTML, mais plutôt d'un moyen de baliser des segments de texte précis afin que la traduction soit plus contextuelle. Par conséquent, les restrictions suivantes s'appliquent :
+
+1. Tous les attributs d'une balise HTML sont ignorés.
+2. Les balises auto-fermantes sont traitées comme des chaînes littérales et ne sont pas prises en charge ; utilisez un espace réservé ICU classique comme `{placeholder}`.
+3. Toutes les balises spécifiées doivent avoir des valeurs correspondantes et lèveront
+   une erreur si l'une d'elles manque, par exemple :
+
+```tsx live
+function () {
+  try {
+    return new IntlMessageFormat('a <foo>strong</foo>').format()
+  } catch (e) {
+    return String(e)
+  }
+}
+```
+
+4. Les balises XML/HTML sont échappées à l'aide d'apostrophes, comme les autres constructions ICU. Pour échapper, vous pouvez procéder ainsi :
+
+```tsx live
+new IntlMessageFormat("I '<'3 cats").format()
+```
+
+```tsx live
+new IntlMessageFormat("raw '<b>HTML</b>'").format()
+```
+
+```tsx live
+new IntlMessageFormat("raw '<b>HTML</b>' with '<a>'{placeholder}'</a>'").format(
+  {placeholder: 'some word'}
+)
+```
+
+5. L'intégration de balises HTML valides reste actuellement une zone grise, car nous ne prenons pas en charge l'intégralité des spécifications HTML/XHTML/XML.
+
+### Méthode `getAst`
+
+Retourne l'AST sous-jacent du message compilé.
+
+### Squelettes Date/Time/Number
+
+Nous prenons en charge les squelettes de nombres ICU ainsi qu'un sous-ensemble des squelettes Date/Time pour personnaliser davantage les formats.
+
+#### Squelette de nombre
+
+Exemple :
+
+```tsx live
+new IntlMessageFormat(
+  'The price is: {price, number, ::currency/EUR}',
+  'en-GB'
+).format({price: 100})
+```
+
+L'ensemble complet des options et de la syntaxe est disponible [ici](https://unicode-org.github.io/icu/userguide/format_parse/numbers/skeletons.html)
+
+#### Squelette Date/Time
+
+ICU propose un [large éventail de motifs](https://www.unicode.org/reports/tr35/tr35-dates.html#Date_Field_Symbol_Table) pour personnaliser le format de date et d'heure. Cependant, tous ne sont pas disponibles via l'API Intl d'ECMA-402. Par conséquent, notre analyseur ne prend en charge que les motifs suivants
+
+| Symbole | Signification                     | Remarques                         |
+| ------- | --------------------------------- | --------------------------------- |
+| G       | Indicateur d'ère                  |
+| y       | année                             |
+| M       | mois de l'année                   |
+| L       | mois autonome de l'année          |
+| d       | jour du mois                      |
+| E       | jour de la semaine                |
+| e       | jour local de la semaine          | `e..eee` n'est pas pris en charge |
+| c       | jour local autonome de la semaine | `c..ccc` n'est pas pris en charge |
+| a       | Indicateur AM/PM                  |
+| h       | Heure [1-12]                      |
+| H       | Heure [0-23]                      |
+| K       | Heure [0-11]                      |
+| k       | Heure [1-24]                      |
+| m       | Minute                            |
+| s       | Seconde                           |
+| z       | Fuseau horaire                    |
+
+Exemple :
+
+```tsx live
+new IntlMessageFormat('Today is: {now, date, ::yyyyMMdd}', 'en-GB').format({
+  now: new Date(),
+})
+```
+
+## Utilisation avancée
+
+### Passer un AST
+
+Vous pouvez passer un AST pré-analysé à IntlMessageFormat comme ceci :
+
+```tsx
+new IntlMessageFormat('hello').format() // prints out hello
+
+// is equivalent to
+
+new IntlMessageFormat(parse('hello')).format() // prints out hello
+```
+
+Cela améliore les performances dans des cas comme le SSR ou les plateformes prenant en charge le préchargement et la précompilation, car `AST` peut être mis en cache.
+
+Si tous les messages sont des AST, créez un alias de `@formatjs/icu-messageformat-parser` vers `@formatjs/icu-messageformat-parser/no-parser.js` pour exclure l'analyseur. Consultez la [configuration du bundler](/docs/guides/advanced-usage#react-intl-sans-analyseur).
+
+### Formateurs
+
+Pour les messages complexes, l'initialisation des constructeurs `Intl.*` peut être coûteuse. Nous permettons donc à l'utilisateur de passer `formatters` afin de fournir des instances mémoïsées de ces objets `Intl`. Combiner cette option avec [Passer un AST](#passer-un-ast) et `fast-memoize` peut accélérer l'exécution jusqu'à 30 fois selon le benchmark ci-dessous.
+
+Par exemple :
+
+```ts
+const formatters = {
+  getNumberFormat: memoize(
+    (locale, opts) => new Intl.NumberFormat(locale, opts)
+  ),
+  getDateTimeFormat: memoize(
+    (locale, opts) => new Intl.DateTimeFormat(locale, opts)
+  ),
+  getPluralRules: memoize((locale, opts) => new Intl.PluralRules(locale, opts)),
+}
+new IntlMessageFormat('hello {number, number}', 'en', undefined, {
+  formatters,
+}).format({number: 3}) // prints out `hello, 3`
+```
+
+## Benchmark
+
+```
+format_cached_complex_msg x 153,868 ops/sec ±1.13% (85 runs sampled)
+format_cached_string_msg x 21,661,621 ops/sec ±4.06% (84 runs sampled)
+new_complex_msg_preparsed x 719,056 ops/sec ±2.83% (78 runs sampled)
+new_complex_msg x 12,844 ops/sec ±1.97% (85 runs sampled)
+new_string_msg x 409,770 ops/sec ±2.57% (79 runs sampled)
+complex msg format x 12,065 ops/sec ±1.66% (81 runs sampled)
+complex msg w/ formatters format x 11,649 ops/sec ±2.05% (78 runs sampled)
+complex preparsed msg w/ formatters format x 597,153 ops/sec ±1.46% (90 runs sampled)
+complex preparsed msg w/ new formatters format x 684,263 ops/sec ±1.37% (89 runs sampled)
+```
+
+## Contrats d'arguments typés
+
+Les API typées nécessitent TypeScript 5.4 ou une version plus récente.
+
+Passez un contrat d'arguments comme paramètre générique de la classe pour vérifier `format` et `formatToParts`. Omettre le paramètre générique conserve l'API permissive existante : TypeScript n'infère pas les arguments requis ni leurs types à partir du littéral de message. Des valeurs manquantes peuvent donc toujours provoquer une erreur de formatage à l'exécution.
+
+```ts
+import IntlMessageFormat from 'intl-messageformat'
+
+const message = new IntlMessageFormat<{count: number | bigint}>(
+  '{count, plural, one {# item} other {# items}}',
+  'en'
+)
+message.format({count: 2}) // OK
+message.format({count: 'two'}) // TypeScript error
+message.formatToParts() // TypeScript error: missing count
+```
+
+Le contrat fonctionne aussi bien avec les chaînes de message qu'avec les AST analysés. La règle opt-in [`formatjs/enforce-message-types`](/docs/tooling/linter#enforce-message-types) génère et actualise le paramètre générique pour les chaînes statiques à l'aide de l'analyseur ICU. TypeScript lui-même ne vérifie pas qu'un contrat écrit manuellement correspond au message.
+
+`MessageValue` décrit un argument non formaté. `MessageTag` décrit un callback de texte enrichi. Pour des objets enrichis, fournissez le type de sortie à `format<T>` ou `formatToParts<T>` :
+
+```ts
+import IntlMessageFormat, {type MessageTag} from 'intl-messageformat'
+
+const rich = new IntlMessageFormat<{b: MessageTag}>('<b>Hello</b>', 'en')
+const result = rich.format<{children: unknown[]}>({
+  b: chunks => ({children: chunks}),
+})
+```
+
+Ces contrats sous-tendent également les descripteurs typés de `@formatjs/intl` et React Intl. Les intégrations de frameworks fournissent leurs propres types de valeurs enrichies ; le contrat partagé n'a aucune dépendance envers React ni envers les descripteurs de message.
+
+Contrairement aux méthodes des frameworks, cette classe reçoit `Values` sur `IntlMessageFormat<Values>` et la sortie enrichie sur `format<RichOutput>` ou `formatToParts<RichOutput>`. Consultez les guides du [cœur Intl](/docs/intl#arguments-de-message-typés) et de [React Intl](/docs/react-intl/api#arguments-de-message-typés) pour `formatMessage<Values, RichOutput>` et `$t<Values, RichOutput>`.
+
+Les propriétés du contrat peuvent être facultatives, par exemple `{count?: number}` ou `{b?: MessageTag}`. Leurs types sont vérifiés lorsqu'elles sont fournies. Si toutes les propriétés sont facultatives, l'argument des valeurs peut être omis ; les exigences ICU à l'exécution s'appliquent toujours.

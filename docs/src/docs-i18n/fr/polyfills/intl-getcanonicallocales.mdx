@@ -1,0 +1,125 @@
+Un polyfill/ponyfill pour `Intl.getCanonicalLocales` testé avec la [suite officielle de tests de conformité ECMAScript](https://github.com/tc39/test262)
+
+[![npm Version](https://img.shields.io/npm/v/@formatjs/intl-getcanonicallocales.svg?style=flat-square)](https://www.npmjs.org/package/@formatjs/intl-getcanonicallocales)
+![size](https://badgen.net/bundlephobia/minzip/@formatjs/intl-getcanonicallocales)
+
+## Installation
+
+<Tabs
+groupId="npm"
+defaultValue="npm"
+values={[
+{label: 'npm', value: 'npm'},
+{label: 'yarn', value: 'yarn'},
+{label: 'pnpm', value: 'pnpm'},
+]}>
+<TabItem value="npm">
+
+```sh
+npm i @formatjs/intl-getcanonicallocales
+```
+
+</TabItem>
+<TabItem value="yarn">
+
+```sh
+yarn add @formatjs/intl-getcanonicallocales
+```
+
+</TabItem>
+<TabItem value="pnpm">
+
+```sh
+pnpm add @formatjs/intl-getcanonicallocales
+```
+
+</TabItem>
+</Tabs>
+
+## Utilisation
+
+Les listes de locales de type tableau lisent et convertissent `length` une seule fois. Les entrées d'objets non-Locale utilisent l'indice de conversion en chaîne, y compris les objets hôtes de type `document.all`. Les longueurs BigInt ou Symbol lèvent `TypeError` ; NaN et les longueurs négatives produisent une liste vide.
+
+### Via polyfill-fastly.io
+
+Vous pouvez utiliser le [générateur d'URL polyfill-fastly.io](https://polyfill-fastly.io/) pour créer une balise script de polyfill pour `Intl.getCanonicalLocales`. Par exemple :
+
+```html
+<!-- Polyfill Intl.getCanonicalLocales & its dependencies -->
+<script src="https://polyfill-fastly.io/v3/polyfill.min.js?features=Intl.getCanonicalLocales"></script>
+```
+
+### Simple
+
+```tsx
+import '@formatjs/intl-getcanonicallocales/polyfill.js'
+```
+
+### Import dynamique + détection des capacités
+
+`shouldPolyfill()` détecte les implémentations manquantes ainsi que les bogues connus de canonisation. L'installation normale remplace les implémentations qui suppriment `yes` des clés sans rapport (`en-u-aa-yes`) ou qui ne canonisent pas les alias booléens (`en-u-kn-yes` en `en-u-kn`).
+
+```tsx
+import {shouldPolyfill} from '@formatjs/intl-getcanonicallocales/should-polyfill.js'
+
+async function polyfill() {
+  if (shouldPolyfill()) {
+    await import('@formatjs/intl-getcanonicallocales/polyfill.js')
+  }
+  // Alternatively, force the polyfill regardless of support
+  await import('@formatjs/intl-getcanonicallocales/polyfill-force.js')
+}
+```
+
+## SDK Hermes natif
+
+Les intégrateurs Hermes peuvent utiliser l'implémentation adossée à Rust via JSI. Le [SDK Hermes Intl](/docs/guides/hermes-intl) couvre les archives précompilées bureau/Android, l'installation en un appel et les données de locale compilées. Les consommateurs individuels peuvent toujours appeler `formatjs::installCanonicalLocales(runtime)`.
+
+## Tests
+
+La cible Bazel `:test262` exécute la suite amont par rapport à une référence d'échecs vérifiée. Une vérification de référence au vert ne signifie pas que tous les tests ont réussi. Consultez le [rapport de conformité](https://github.com/formatjs/formatjs/blob/main/knowledge-base/014-test262-conformance.md) ; exécutez `bazel test //packages/intl-getcanonicallocales:test262-strict` pour exiger zéro échec.
+
+## Conversion des listes de locales
+
+`getCanonicalLocales` rejette `null`, convertit les longueurs de type tableau une seule fois avec `ToLength` et accepte les entrées d'objets convertibles en chaînes. Les valeurs Locale natives et les valeurs issues du polyfill Locale installé utilisent leur balise de locale intrinsèque, en ignorant les propriétés d'instance surchargées. Les lecteurs de marque sont connectés lors de l'initialisation du paquet, y compris entre des copies FormatJS empaquetées séparément. Remplacer `Intl.Locale` ou ses méthodes de prototype par la suite ne modifie pas ces vérifications de marque. Les objets qui exposent simplement `language` et `baseName` sont traités comme des entrées ordinaires de type tableau.
+
+La casse des identifiants de locale est normalisée avant la recherche d'alias CLDR, y compris les sous-étiquettes de langue, d'écriture, de région et de variante.
+
+Les extensions Unicode et transformées utilisent les alias BCP 47 de CLDR. Les extensions transformées acceptent une langue, des champs ou les deux, et conservent les valeurs de champ `true`.
+
+Les clés Unicode `rg` et `sd` résolvent les alias de subdivision CLDR. Les remplacements de territoire reçoivent le suffixe requis `zzzz` ; en cas de remplacements multiples, le premier est utilisé.
+
+Les alias composés CLDR suppriment les sous-étiquettes correspondantes, préservent les champs sans rapport et appliquent d'abord la règle la plus spécifique, y compris les variantes indépendantes de la langue.
+
+La canonisation crée directement les éléments de liste sans appeler un `Array.prototype.push` surchargé, y compris pendant l'analyse et l'émission des extensions.
+
+L'analyse de locale vérifie directement les sous-étiquettes ASCII et préserve les propriétés statiques héritées de RegExp. La correspondance des singletons d'extension est insensible à la casse, y compris pour la détection des doublons.
+
+Les séquences à usage privé restent en dernier lorsque les autres extensions sont triées. Par exemple, `en-z-foo-u-kn-x-private` devient `en-u-kn-z-foo-x-private` ; le contenu à usage privé reste inchangé hormis la casse.
+
+## Performances mesurées
+
+### TypeScript et JavaScript natif
+
+Mesuré le 2026-10-31 sur Apple M4 Max, macOS arm64, Node 24.14.0 / ICU 78.2 ; source `56d15e997`. Médiane de sept passes après préchauffage.
+
+| Opération               | TS ops/s | TS avec helpers complets ops/s | JS natif ops/s |
+| ----------------------- | -------: | -----------------------------: | -------------: |
+| aliases + deduplication |   49,249 |                         49,423 |        200,113 |
+
+TS utilise les helpers Intl de l'hôte ; TS avec helpers complets installe toutes les API Intl de FormatJS.
+Le chargement des modules et l'enregistrement des données sont exclus. Les lignes de construction incluent
+`resolvedOptions()`. Il s'agit de micro-benchmarks sur ordinateur de bureau ; les données de locale natives peuvent
+différer. † signale les lignes bruitées (rapport max/min entre passes > 1,5). Consultez les [charges de travail, commandes et résultats bruts](https://github.com/formatjs/formatjs/tree/main/benchmarks/polyfills).
+
+### Cœur Rust
+
+| Opération du cœur Rust | µs/appel | Cœur Rust ops/s |
+| ---------------------- | -------: | --------------: |
+| aliases                |    0.758 |       1,319,086 |
+
+Même machine et même révision des sources, build Rust optimisé, sept passes après préchauffage.
+Les temps du cœur Rust excluent Hermes/JSI et le travail à la frontière JS ; les entrées sont des
+chaînes Rust/UTF-16 préparées à l'avance. Les différences de données et de frontière d'API empêchent de revendiquer
+directement des gains de vitesse par rapport à TS ou au JS natif. † signale un rapport max/min entre passes > 1,5.
+[Détails des charges de travail et résultats bruts](https://github.com/formatjs/formatjs/tree/main/benchmarks/polyfills#rust-core-suite).

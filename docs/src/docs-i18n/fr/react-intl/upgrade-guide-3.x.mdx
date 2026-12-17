@@ -1,0 +1,362 @@
+## Changements d'API avec rupture de compatibilité
+
+- `addLocaleData` a été supprimé. Consultez [Migrer vers les API Intl natives](#migrer-vers-les-api-intl-natives) pour plus de détails.
+- `ReactIntlLocaleData` a été supprimé. Consultez [Migrer vers les API Intl natives](#migrer-vers-les-api-intl-natives) pour plus de détails.
+- `intlShape` a été supprimé. Consultez [Prise en charge de TypeScript](#prise-en-charge-de-typescript) pour plus de détails.
+- Le `textComponent` par défaut de `IntlProvider` devient `React.Fragment`. Pour conserver l'ancien comportement, vous pouvez définir explicitement `textComponent` à `span`.
+
+```tsx
+<IntlProvider textComponent="span" />
+```
+
+- `FormattedRelative` a été renommé `FormattedRelativeTime` et son API a profondément changé. Consultez [FormattedRelativeTime](#formattedrelativetime) pour plus de détails.
+- `formatRelative` a été renommé `formatRelativeTime` et son API a profondément changé. Consultez [FormattedRelativeTime](#formattedrelativetime) pour plus de détails.
+- Changements de la syntaxe Message Format. Consultez [Changements de la syntaxe Message Format](#changements-de-la-syntaxe-message-format) pour plus de détails.
+- `IntlProvider` n'hérite plus du `IntlProvider` amont.
+
+## Utiliser React 16.3 ou une version ultérieure
+
+React Intl v3 prend en charge la nouvelle API de contexte, ce qui corrige toutes sortes de problèmes de mise à jour de l'arbre :tada:
+Il utilise en outre les nouveaux hooks de cycle de vie (et se débarrasse de ceux qui sont [dépréciés](https://reactjs.org/blog/2018/03/27/update-on-async-rendering.html)).
+Il prend également en charge le nouveau `React.forwardRef()`, qui permet d'accéder directement aux refs via la prop standard `ref` (voir ci-dessous pour plus d'informations).
+
+## Migrer de withRef vers forwardRef
+
+Avec le passage à React `>= 16.3`, nous pouvons utiliser la nouvelle fonctionnalité `React.forwardRef()` ; c'est pourquoi l'option `withRef` du HOC `injectIntl` est dépréciée au profit de `forwardRef`.
+Lorsque `forwardRef` vaut true, vous pouvez désormais faire comme si le HOC n'existait pas.
+
+Intl v2 :
+
+```tsx
+class MyComponent extends React.Component {
+  doSomething = () => console.log(this.state || null)
+
+  render() {
+    return <div>Hello World</div>
+  }
+}
+
+export default injectIntl(MyComponent, {withRef: true})
+
+// somewhere else
+class Parent extends React.Component {
+  componentDidMount() {
+    this.myComponentRef.getWrappedInstance().doSomething()
+  }
+
+  render() {
+    return (
+      <MyComponent
+        ref={ref => {
+          this.myComponentRef = ref
+        }}
+      />
+    )
+  }
+}
+```
+
+Intl v3 :
+
+```tsx
+class MyComponent extends React.Component {
+  doSomething = () => console.log(this.state || null)
+
+  render() {
+    return <div>Hello World</div>
+  }
+}
+
+export default injectIntl(MyComponent, {forwardRef: true})
+
+// somewhere else
+class Parent extends React.Component {
+  myComponentRef = React.createRef()
+
+  componentDidMount() {
+    this.myComponentRef.doSomething() // no need to call getWrappedInstance()
+  }
+
+  render() {
+    return <MyComponent ref={this.myComponentRef} />
+  }
+}
+```
+
+## Nouveau hook useIntl, alternative au HOC injectIntl
+
+Cette version v3 prend également en charge la dernière API de hooks de React pour les utilisateurs de React `>= 16.8`. Vous pouvez désormais utiliser le hook `useIntl` comme alternative au HOC `injectIntl` dans les _composants fonctionnels_. Les deux méthodes donnent accès à l'instance `intl` ; voici une comparaison rapide :
+
+```tsx
+// injectIntl
+
+const MyComponentWithHOC = injectIntl(({intl, ...props}) => {
+  // do something
+})
+
+// useIntl
+
+const MyComponentWithHook = props => {
+  const intl = useIntl()
+
+  // do something
+}
+```
+
+Pour garder une surface d'API propre et simple, nous ne fournissons que le hook `useIntl` dans le paquet. Si vous le souhaitez, vous pouvez facilement envelopper ce hook intégré pour créer un hook personnalisé comme `useFormatMessage`. Consultez le site officiel de React pour une [introduction plus générale aux hooks React](https://reactjs.org/docs/hooks-intro.html).
+
+## Migrer vers les API Intl natives
+
+React Intl v3 n'embarque plus de données CLDR et s'appuie à la place sur les API Intl natives. Plus précisément, les nouvelles API sur lesquelles nous nous appuyons sont :
+
+- [Intl.PluralRules](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/PluralRules) : elle peut être fournie par polyfill avec [ce paquet](https://www.npmjs.com/package/@formatjs/intl-pluralrules).
+- [Intl.RelativeTimeFormat](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/RelativeTimeFormat) : elle peut être fournie par polyfill avec [ce paquet](https://www.npmjs.com/package/@formatjs/intl-relativetimeformat).
+
+Ce changement vise à pérenniser React Intl, car ces API sont toutes stables et en cours d'implémentation dans les navigateurs modernes. Cela signifie aussi que nous n'empaquetons et ne consommons plus de données CLDR dans ce paquet.
+
+Si vous utilisiez auparavant `addLocaleData` pour prendre en charge d'anciens navigateurs, nous vous recommandons de procéder ainsi :
+
+1. Si vous prenez en charge des navigateurs dépourvus d'[Intl.PluralRules](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/PluralRules) (par exemple Safari 12 et antérieurs), incluez ce [polyfill](https://www.npmjs.com/package/@formatjs/intl-pluralrules) dans votre build.
+2. Si vous prenez en charge des navigateurs dépourvus d'[Intl.RelativeTimeFormat](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/RelativeTimeFormat) (par exemple Safari 13 et antérieurs), incluez ce [polyfill](https://www.npmjs.com/package/@formatjs/intl-relativetimeformat) dans votre build, ainsi que les données CLDR propres à chaque locale prise en charge.
+
+```tsx
+require('@formatjs/intl-pluralrules/polyfill')
+require('@formatjs/intl-pluralrules/locale-data/de') // Add locale data for de
+
+require('@formatjs/intl-relativetimeformat/polyfill')
+require('@formatjs/intl-relativetimeformat/locale-data/de') // Add locale data for de
+```
+
+Pour utiliser React Intl dans Node.js, il faut **Node.js 16 ou une version ultérieure**, qui inclut par défaut une prise en charge complète de l'internationalisation.
+
+## Prise en charge de TypeScript
+
+`react-intl` a été réécrit en TypeScript et prend donc en charge TypeScript nativement. Nous avons par conséquent supprimé la dépendance `prop-types` et exposons désormais `IntlShape` sous forme d'interface.
+
+Tous les types doivent être disponibles depuis le fichier `index` de premier niveau, sans import depuis des sous-fichiers spécifiques. Par exemple :
+
+```ts
+import {IntlShape} from 'react-intl' // Correct
+import {IntlShape} from 'react-intl/lib/types' // Incorrect
+```
+
+S'il manque la prise en charge d'une interface au premier niveau, faites-le-nous savoir ; une PR est également très appréciée :)
+
+<Admonition type="info">
+  Vous devrez peut-être apporter quelques modifications à votre code si vous
+  dépendiez du paquet **@types/react-intl**, désormais déprécié. L'exemple le
+  plus courant est `InjectedIntlProps`, qui doit être remplacé par
+  `WrappedComponentProps`.
+</Admonition>
+
+## FormattedRelativeTime
+
+Lorsque nous avons introduit `FormattedRelative`, la spécification d'[`Intl.RelativeTimeFormat`](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/RelativeTimeFormat) était encore instable. Elle a désormais atteint le stage 3 et plusieurs navigateurs l'ont implémentée. Son API diffère toutefois de celle de `FormattedRelative` : nous avons donc ajusté l'API pour qu'elle corresponde à la spécification, ce qui la rend incompatible avec les versions précédentes.
+
+1. Toutes les `units` (comme `day-short`) deviennent une combinaison de `unit` et de `style` :
+
+```tsx
+<FormattedRelative units="second-short"/>
+// will be
+<FormattedRelativeTime unit="second" style="short"/>
+```
+
+2. `style` devient `numeric` (la valeur par défaut) :
+
+```tsx
+<FormattedRelative style="numeric"/>
+// will be
+<FormattedRelativeTime />
+
+<FormattedRelative style="best fit"/>
+// will be
+<FormattedRelativeTime numeric="auto"/>
+```
+
+3. Le type de `value` n'est plus `Date`, mais un `delta` dans l'`unit` spécifiée :
+
+```tsx
+<FormattedRelative value={Date.now() - 1000} units="second-narrow"/>
+// will be
+<FormattedRelativeTime value={-1} unit="second" style="narrow" />
+
+<FormattedRelative value={Date.now() + 2000} units="second-narrow"/>
+// will be
+<FormattedRelativeTime value={2} unit="second" style="narrow" />
+```
+
+4. `updateInterval` devient `updateIntervalInSeconds` et n'accepte que l'écart de temps en secondes. Le comportement de mise à jour reste le même, par exemple :
+
+```tsx
+<FormattedRelativeTime
+  value={2}
+  numeric="auto"
+  unit="second"
+  style="narrow"
+  updateIntervalInSeconds={1}
+/>
+// Initially prints: `in 2s`
+// 1 second later: `in 1s`
+// 1 second later: `now`
+// 1 second later: `1s ago`
+// 60 seconds later: `1m ago`
+```
+
+5. `initialNow` a été supprimé.
+
+De même, l'équivalent fonctionnel de ce composant, `formatRelative`, a été renommé `formatRelativeTime` et ses paramètres ont été modifiés pour refléter les props de ce composant.
+
+6. Reproduire le comportement de `FormattedRelative`
+
+Vous pouvez utiliser `@formatjs/intl-utils` pour vous rapprocher de l'ancien comportement, comme ceci :
+
+```tsx
+const {value, unit} = selectUnit(Date.now() - 48 * 3600 * 1000)
+// render
+<FormattedRelativeTime value={value} unit={unit} />
+```
+
+## Formatage de texte enrichi amélioré pour `FormattedMessage` et `formatMessage`
+
+Dans la v2, pour faire du formatage de texte enrichi (intégrer un `ReactElement`), il fallait procéder ainsi :
+
+```tsx
+<FormattedMessage
+  defaultMessage="To buy a shoe, { link } and { cta }"
+  values={{
+    link: (
+      <a class="external_link" target="_blank" href="https://www.shoe.com/">
+        visit our website
+      </a>
+    ),
+    cta: <strong class="important">eat a shoe</strong>,
+  }}
+/>
+```
+
+Vous pouvez désormais écrire :
+
+```tsx
+<FormattedMessage
+  defaultMessage="To buy a shoe, <a>visit our website</a> and <cta>eat a shoe</cta>"
+  values={{
+    a: msg => (
+      <a class="external_link" target="_blank" href="https://www.shoe.com/">
+        {msg}
+      </a>
+    ),
+    cta: msg => <strong class="important">{msg}</strong>,
+  }}
+/>
+```
+
+Ce changement résout plusieurs problèmes :
+
+1. Les informations de contexte étaient perdues lorsqu'il fallait styliser une partie de la chaîne : dans l'exemple ci-dessus, `link` est en pratique un espace réservé opaque pour le traducteur. Il peut s'agir d'une personne, d'un animal ou d'un horodatage. Transmettre des informations de contexte via la `description` et la variable `placeholder` ne suffit souvent pas, car la variable peut devenir assez complexe.
+2. Cela offre la parité fonctionnelle avec d'autres bibliothèques de traduction, comme [fluent](https://projectfluent.org/) de Mozilla (avec les Overlays).
+
+Si vous passiez auparavant un `ReactElement` à un espace réservé, nous vous recommandons vivement de repenser la structure afin de déclarer autant de texte que possible :
+
+Avant
+
+```tsx
+<FormattedMessage
+  defaultMessage="Hello, {name} is {awesome} and {fun}"
+  values={{
+    name: <b>John</b>,
+    awesome: <span style="font-weight: bold;">awesome</span>
+    fun: <span>fun and <FormattedTime value={Date.now()}/></span>
+  }}
+/>
+```
+
+Après
+
+```tsx
+<FormattedMessage
+  defaultMessage="Hello, <b>John</b> is <custom>awesome</custom> and <more>fun and {ts, time}</more>"
+  values={{
+    b: name => <b>{name}</b>,
+    custom: str => <span style="font-weight: bold;">{str}</span>,
+    more: chunks => <span>{chunks}</span>,
+  }}
+/>
+```
+
+## Build ESM
+
+`react-intl` et ses bibliothèques sous-jacentes (`intl-messageformat-parser`, `intl-messageformat`, `@formatjs/intl-relativetimeformat`, `intl-format-cache`, `intl-utils`) exportent des artefacts ESM. Vous devez donc configurer votre chaîne d'outils de build pour transpiler ces bibliothèques.
+
+### Jest
+
+Ajoutez `transformIgnorePatterns` pour toujours inclure ces bibliothèques, par exemple :
+
+```tsx
+{
+  transformIgnorePatterns: [
+    '/node_modules/(?!intl-messageformat|intl-messageformat-parser).+\\.js$',
+  ],
+}
+```
+
+### webpack
+
+Si vous utilisez `babel-loader`, ajoutez ces bibliothèques dans `include`, par exemple :
+
+```tsx
+include: [
+  path.join(__dirname, "node_modules/react-intl"),
+  path.join(__dirname, "node_modules/intl-messageformat"),
+  path.join(__dirname, "node_modules/intl-messageformat-parser"),
+],
+```
+
+## Créer intl sans utiliser de Provider
+
+Nous avons ajouté une nouvelle API, `createIntl`, qui permet de créer un objet `IntlShape` sans utiliser de `Provider`. Vous pouvez ainsi formater en dehors du cycle de vie de React tout en réutilisant le même objet `intl`. Par exemple :
+
+```tsx
+
+// This is optional but highly recommended
+// since it prevents memory leak
+const cache = createIntlCache()
+
+const intl = createIntl({
+  locale: 'fr-FR',
+  messages: {}
+}, cache)
+
+// Call imperatively
+intl.formatNumber(20)
+
+// Pass it to IntlProvider
+<RawIntlProvider value={intl}>{foo}</RawIntlProvider>
+```
+
+C'est particulièrement intéressant en SSR, où vous pouvez réutiliser le même objet `intl` d'une requête à l'autre.
+
+## Changements de la syntaxe Message Format
+
+Nous avons réécrit notre analyseur pour qu'il soit plus fidèle à [ICU Message Format](https://unicode-org.github.io/icu/userguide/format_parse/messages/), afin de pouvoir éventuellement prendre en charge les squelettes. Pour l'instant, les changements incompatibles sont les suivants :
+
+### Le caractère d'échappement est désormais l'apostrophe (`'`).
+
+Auparavant, bien que nous utilisions la syntaxe ICU Message Format, notre caractère d'échappement était la barre oblique inversée (`\`). Cela posait toutefois problème avec les prestataires de traduction ICU stricts qui prennent en charge d'autres implémentations comme ICU4J/ICU4C. Grâce à [@pyrocat101](https://github.com/pyrocat101), nous avons modifié ce comportement pour qu'il soit conforme à la spécification. Cela signifie :
+
+```tsx
+// Before
+<FormattedMessage defaultMessage="\\{foo\\}" /> //prints out "{foo}"
+
+// After
+<FormattedMessage defaultMessage="'{foo}'" /> //prints out "{foo}"
+```
+
+Nous vous recommandons vivement de lire la spécification pour en savoir plus sur le fonctionnement des guillemets et de l'échappement [ici](https://unicode-org.github.io/icu/userguide/format_parse/messages), dans la section **Quoting/Escaping**.
+
+### Changement de syntaxe des arguments d'espace réservé
+
+Un argument d'espace réservé ne peut plus contenir de `-` (par exemple, `this is a {placeholder-var}` est invalide, mais `this is a {placeholder_var}` est valide).
+
+## Tests
+
+Nous avons supprimé `IntlProvider.getChildContext` pour les tests : vous pouvez désormais utiliser `createIntl` pour créer un objet `intl` autonome en dehors de React et l'utiliser à des fins de test. Consultez [Tests avec React Intl](/docs/guides/testing-with-react-intl) pour plus de détails.

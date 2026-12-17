@@ -1,0 +1,225 @@
+Un polyfill pour Intl.ListFormat, testé avec la [suite officielle de tests de conformité ECMAScript](https://github.com/tc39/test262)
+
+[![npm Version](https://img.shields.io/npm/v/@formatjs/intl-listformat.svg?style=flat-square)](https://www.npmjs.org/package/@formatjs/intl-listformat)
+![size](https://badgen.net/bundlephobia/minzip/@formatjs/intl-listformat)
+
+## Conformité à la spécification ECMA-402
+
+Ce paquet implémente `Intl.ListFormat`. Consultez le [rapport de conformité](https://github.com/formatjs/formatjs/blob/main/knowledge-base/014-test262-conformance.md) pour connaître la couverture testée et les limites connues.
+
+L'analyse interne des motifs de locale suit [ECMA-402 §9.2.15](https://tc39.es/ecma402/#sec-partitionpattern)
+en utilisant des opérations sur les chaînes capturées. La conformité complète du formateur reste suivie
+dans le rapport ci-dessus.
+
+### ✅ Fonctionnalités implémentées
+
+#### Méthodes principales
+
+- **`format(list)`** - Formate une liste de chaînes en une chaîne localisée
+- **`formatToParts(list)`** - Formate une liste et renvoie un tableau de parties
+- **`resolvedOptions()`** - Renvoie les options de formatage résolues
+- **`supportedLocalesOf(locales)`** - Renvoie les locales prises en charge
+
+#### Types de listes
+
+- **`'conjunction'`** (par défaut) - Listes avec « et » (par exemple, « A, B, and C »)
+- **`'disjunction'`** - Listes avec « ou » (par exemple, « A, B, or C »)
+- **`'unit'`** - Listes d'unités (par exemple, « 5 pounds, 12 ounces »)
+
+#### Styles de listes
+
+- **`'long'`** (par défaut) - Format complet (par exemple, « A, B, and C »)
+- **`'short'`** - Format abrégé (par exemple, « A, B, & C »)
+- **`'narrow'`** - Format le plus compact (par exemple, « A, B, C »)
+
+### Exemples d'utilisation
+
+#### Import global
+
+```js
+import '@formatjs/intl-listformat/polyfill.js'
+
+// Conjunction (and)
+const conjunctionFormatter = new Intl.ListFormat('en', {
+  style: 'long',
+  type: 'conjunction',
+})
+conjunctionFormatter.format(['Apple', 'Banana', 'Orange'])
+// "Apple, Banana, and Orange"
+
+// Disjunction (or)
+const disjunctionFormatter = new Intl.ListFormat('en', {
+  type: 'disjunction',
+})
+disjunctionFormatter.format(['Red', 'Green', 'Blue'])
+// "Red, Green, or Blue"
+
+// Unit lists
+const unitFormatter = new Intl.ListFormat('en', {
+  style: 'short',
+  type: 'unit',
+})
+unitFormatter.format(['5 lb', '12 oz'])
+// "5 lb, 12 oz"
+
+// formatToParts
+const parts = conjunctionFormatter.formatToParts(['A', 'B', 'C'])
+// [
+//   {type: "element", value: "A"},
+//   {type: "literal", value: ", "},
+//   {type: "element", value: "B"},
+//   {type: "literal", value: ", and "},
+//   {type: "element", value: "C"}
+// ]
+```
+
+<Admonition type="info">
+    L'import global n'inclut pas les déclarations de types TypeScript.
+    Pour les projets TypeScript, nous recommandons plutôt d'utiliser les imports de modules ES.
+
+    Si vous choisissez d'utiliser l'import global, vous devez, pour éviter les erreurs de type, inclure manuellement dans votre projet les fichiers de déclaration de types correspondants (.d.ts).
+
+</Admonition>
+
+#### Modules ES
+
+```js
+import {ListFormat} from '@formatjs/intl-listformat'
+
+// Conjunction (and)
+const conjunctionFormatter = new ListFormat('en', {
+  style: 'long',
+  type: 'conjunction',
+})
+conjunctionFormatter.format(['Apple', 'Banana', 'Orange'])
+// "Apple, Banana, and Orange"
+```
+
+## Installation
+
+<Tabs
+groupId="npm"
+defaultValue="npm"
+values={[
+{label: 'npm', value: 'npm'},
+{label: 'yarn', value: 'yarn'},
+{label: 'pnpm', value: 'pnpm'},
+]}>
+<TabItem value="npm">
+
+```sh
+npm i @formatjs/intl-listformat
+```
+
+</TabItem>
+<TabItem value="yarn">
+
+```sh
+yarn add @formatjs/intl-listformat
+```
+
+</TabItem>
+<TabItem value="pnpm">
+
+```sh
+pnpm add @formatjs/intl-listformat
+```
+
+</TabItem>
+</Tabs>
+
+## Prérequis
+
+- [`Intl.getCanonicalLocales`](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Intl/getCanonicalLocales) ou son [polyfill](intl-getcanonicallocales)
+- [`Intl.Locale`](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Intl/Locale) ou son [polyfill](intl-locale).
+
+## Utilisation
+
+### Via polyfill-fastly.io
+
+Vous pouvez utiliser le [générateur d'URL de polyfill-fastly.io](https://polyfill-fastly.io/) pour créer une balise script de polyfill pour `Intl.ListFormat`. Par défaut, l'URL générée n'inclut aucune donnée de locale. Pour ajouter des données de locale, ajoutez `Intl.ListFormat.~locale.<locale>` à votre liste de fonctionnalités. Par exemple :
+
+```html
+<!-- Polyfill Intl.ListFormat, its dependencies & `en` locale data -->
+<script src="https://polyfill-fastly.io/v3/polyfill.min.js?features=Intl.ListFormat,Intl.ListFormat.~locale.en"></script>
+```
+
+### Utilisation simple
+
+```tsx
+import '@formatjs/intl-listformat/polyfill.js'
+import '@formatjs/intl-listformat/locale-data/en.js' // locale-data for en
+```
+
+### Import dynamique + détection des capacités
+
+`shouldPolyfill()` se replie sur le polyfill lorsque la requête de locale de l'hôte est absente ou lève une exception.
+
+```tsx
+async function polyfill(locale: string) {
+  const unsupportedLocale = shouldPolyfill(locale)
+  // This locale is supported
+  if (!unsupportedLocale) {
+    return
+  }
+  // Load the polyfill 1st BEFORE loading data
+  await import('@formatjs/intl-listformat/polyfill-force.js')
+  await import(`@formatjs/intl-listformat/locale-data/${unsupportedLocale}.js`)
+}
+```
+
+## Tests
+
+La cible Bazel `:test262` exécute la suite amont par rapport à une base d'échecs revue. Une vérification réussie par rapport à cette base ne signifie pas que tous les tests sont passés. Consultez le [rapport de conformité](https://github.com/formatjs/formatjs/blob/main/knowledge-base/014-test262-conformance.md) ; exécutez `bazel test //packages/intl-listformat:test262-strict` pour exiger zéro échec.
+
+## Entrées itérables
+
+`format` et `formatToParts` acceptent des itérables de chaînes, y compris les points de code
+individuels d'une chaîne. `undefined` produit une liste vide. Les non-itérables et les
+éléments qui ne sont pas des chaînes lèvent une `TypeError` ; un élément invalide ferme également l'itérateur.
+
+Le chargement des données de locale `und` préserve les données anglaises existantes. Les motifs racine restent
+distincts des motifs propres à chaque langue, quel que soit l'ordre d'enregistrement.
+
+Le chargement d'une locale enregistre également ses variantes de contenu par défaut de CLDR. Par exemple,
+les données anglaises prennent en charge `en-US`. Les données régionales chargées explicitement restent distinctes
+des données de leur langue, quel que soit l'ordre de chargement.
+Le rechargement d'un paquet met à jour ses alias et parents déduits pour les nouveaux formateurs.
+
+## Rust sur Hermes
+
+Le [SDK Hermes Intl](/docs/guides/hermes-intl) inclut ListFormat en Rust ainsi que
+des installateurs à partir des sources ou du bytecode. Les données de locale sont compilées dans l'archive ; utilisez
+l'option de locales au moment du build pour choisir un ensemble personnalisé. Les consommateurs individuels peuvent lier
+`:listformat` et appeler `formatjs::installListFormat(runtime)` après la canonicalisation.
+
+## Performances mesurées
+
+### TypeScript et JavaScript natif
+
+Mesures du 2026-10-31 sur Apple M4 Max, macOS arm64, Node 24.14.0 / ICU 78.2 ; source `56d15e997`. Médiane de sept passes après préchauffage.
+
+| Opération                      |  TS ops/s | TS avec helpers complets ops/s | JS natif ops/s |
+| ------------------------------ | --------: | -----------------------------: | -------------: |
+| format                         | 3,400,324 |                      3,216,479 |      2,220,136 |
+| formatToParts                  | 3,097,416 |                      3,041,058 |        972,724 |
+| construction + resolvedOptions |   917,700 |                        826,297 |        823,913 |
+
+TS utilise les helpers Intl de l'hôte ; TS avec helpers complets installe toutes les API Intl de FormatJS.
+Le chargement des modules et l'enregistrement des données sont exclus. Les lignes de construction incluent
+`resolvedOptions()`. Il s'agit de micro-benchmarks sur ordinateur de bureau ; les données de locale natives peuvent
+différer. † signale les lignes bruitées (rapport max/min entre passes > 1,5). Consultez les [charges de travail, commandes et résultats bruts](https://github.com/formatjs/formatjs/tree/main/benchmarks/polyfills).
+
+### Cœur Rust
+
+| Opération du cœur Rust         | µs/appel | Cœur Rust ops/s |
+| ------------------------------ | -------: | --------------: |
+| format                         |    0.038 |      26,195,586 |
+| formatToParts                  |    0.159 |       6,294,216 |
+| construction + resolvedOptions |    0.045 |      22,265,695 |
+
+Même machine et même révision des sources, build Rust optimisé, sept passes après préchauffage.
+Les temps du cœur Rust excluent Hermes/JSI et le travail à la frontière JS ; les entrées sont des
+chaînes Rust/UTF-16 préparées à l'avance. Les différences de données et de frontière d'API empêchent de revendiquer
+directement des gains de vitesse par rapport à TS ou au JS natif. † signale un rapport max/min entre passes > 1,5.
+[Détails des charges de travail et résultats bruts](https://github.com/formatjs/formatjs/tree/main/benchmarks/polyfills#rust-core-suite).

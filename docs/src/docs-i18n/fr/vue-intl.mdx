@@ -1,0 +1,184 @@
+Cette bibliothèque contient notre plugin pour Vue.
+
+## Installation
+
+<Tabs
+groupId="npm"
+defaultValue="npm"
+values={[
+{label: 'npm', value: 'npm'},
+{label: 'yarn', value: 'yarn'},
+{label: 'pnpm', value: 'pnpm'},
+]}>
+<TabItem value="npm">
+
+```sh
+npm i -S vue-intl
+```
+
+</TabItem>
+<TabItem value="yarn">
+
+```sh
+yarn add vue-intl
+```
+
+</TabItem>
+<TabItem value="pnpm">
+
+```sh
+pnpm add vue-intl
+```
+
+</TabItem>
+</Tabs>
+
+## Utilisation
+
+Initialisez le plugin `VueIntl` avec la même `IntlConfig` documentée dans [@formatjs/intl](/docs/intl#intlshape).
+
+```tsx
+const app = createApp(App)
+app.use(
+  createIntl({
+    locale: 'en',
+    defaultLocale: 'en',
+    messages: {
+      foo: 'bar',
+    },
+  })
+)
+```
+
+À partir de là, vous pouvez utiliser nos API de 2 façons :
+
+### inject
+
+En spécifiant `inject: {intl: intlKey}`, vous pouvez utiliser l'intégralité de l'API `IntlFormatters` documentée dans [@formatjs/intl](/docs/intl#intlshape).
+
+Remarque : `intlKey` doit être importé depuis `vue-intl`.
+
+### Composition API
+
+Nous prenons également en charge la [Composition API](https://composition-api.vuejs.org/) de Vue avec `provideIntl` et `useIntl`.
+
+```ts
+const Ancestor = {
+  setup() {
+    provideIntl(
+      createIntl({
+        locale: 'en',
+        defaultLocale: 'en',
+        messages: {
+          foo: 'Composed',
+        },
+      })
+    )
+  },
+  render() {
+    return h(Descendant)
+  },
+}
+
+const Descendant = {
+  setup() {
+    const intl = useIntl()
+    return () =>
+      h(
+        'p',
+        {},
+        intl.formatMessage({
+          id: 'foo',
+          defaultMessage: 'Hello',
+        })
+      )
+  },
+}
+```
+
+### Méthodes
+
+Vous pouvez également utiliser nos formateurs dans un template Vue en les préfixant par `$` comme ci-dessous :
+
+```vue
+<template>
+  <p>{{ $formatNumber(3, {style: 'currency', currency: 'USD'}) }}</p>
+</template>
+```
+
+Nous prenons actuellement en charge :
+
+- `$formatMessage`
+- `$formatDate`
+- `$formatTime`
+- `$formatRelativeTime`
+- `$formatTimeRange`
+- `$formatDisplayName`
+- `$formatList`
+
+Consultez [@formatjs/intl](/docs/intl) pour la liste complète des signatures d'API.
+
+## Outillage
+
+La chaîne d'outils `formatjs` prend entièrement en charge `vue` :
+
+- [eslint-plugin-formatjs](/docs/tooling/linter) : prend entièrement en charge `.vue` ainsi que JS/TS.
+- [@formatjs/cli](/docs/tooling/cli) : nous prenons désormais en charge l'extraction des messages depuis les fichiers SFC `.vue`.
+- [babel-plugin-formatjs](/docs/tooling/babel-plugin) : compile les messages pendant le bundling pour `babel`.
+- [@formatjs/ts-transformer](/docs/tooling/ts-transformer) : compile les messages pendant le bundling pour `TypeScript`.
+
+## Précautions
+
+### Utiliser ICU dans un SFC Vue
+
+Comme `}}` et `{{` sont des jetons spéciaux dans le `<template>` d'un fichier `.vue`, cela peut provoquer un conflit potentiel avec la syntaxe ICU MessageFormat, par exemple :
+
+```html
+<template>
+  <p>
+    {{ $formatMessage({ defaultMessage: '{count, selectordinal, offset:1 one {#}
+    other {# more}}', }) }}
+  </p>
+</template>
+```
+
+Remarquez `{# more}}` qui se termine par `}}`. Cela provoquera une erreur d'analyse dans votre template `vue`. Pour contourner ce problème, nous recommandons d'ajouter une espace afin de transformer `}}` en `} }`.
+
+```vue
+<template>
+  <p>
+    {{
+      $formatMessage({
+        defaultMessage:
+          '{count, selectordinal, offset:1 one {#} other {# more} }',
+      })
+    }}
+  </p>
+</template>
+```
+
+## Messages typés et migration
+
+La version 8 nécessite TypeScript 5.4 ou une version ultérieure. Les helpers de messages partagent désormais les
+contrats `@formatjs/intl`. Les descripteurs et entrées de catalogue renvoyés sont en lecture seule ;
+construisez un nouveau descripteur au lieu d'en muter un existant.
+
+```ts
+import {defineMessage} from 'vue-intl'
+
+const message = defineMessage<{readonly count: number}>(
+  {id: 'items', defaultMessage: '{count, number} items'},
+  {typed: true}
+)
+// intl.formatMessage(message, {count: 3})
+```
+
+`defineMessages<Contracts>(catalog, {typed: true})` associe un contrat de valeurs distinct
+à chaque entrée du catalogue. Les helpers renvoient les objets d'origine à l'exécution.
+Le paramètre générique déclare le contrat ; il n'analyse pas les littéraux ICU.
+
+Pour `formatMessage` et `$t`, le premier paramètre générique est le contrat de valeurs et le
+second est le type de sortie enrichie. Déplacez un paramètre générique de sortie existant en seconde
+position. Sans paramètres génériques, les descripteurs typés conservent leurs vérifications ; les descripteurs
+ordinaires non enregistrés restent permissifs. Vue utilise sa sortie VNode configurée ;
+Svelte utilise des chaînes de caractères.

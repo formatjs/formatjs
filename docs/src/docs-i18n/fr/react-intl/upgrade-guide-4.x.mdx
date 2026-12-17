@@ -1,0 +1,39 @@
+## Changements d'API avec rupture de compatibilité
+
+- Toutes les balises spécifiées doivent disposer de valeurs correspondantes et lèveront une erreur si elles sont absentes, par exemple :
+
+```tsx
+new IntlMessageFormat('a<b>strong</b>').format({
+  b: (...chunks) => <strong>{chunks}</strong>,
+})
+```
+
+- Nous n'autorisons pas le formatage des balises auto-fermantes car nous utilisons déjà la syntaxe ICU `{placeholder}` à cet effet.
+- Les balises XML/HTML sont échappées à l'aide d'une apostrophe, tout comme les autres constructions ICU.
+- Suppression de la dépendance à DOMParser et des restrictions sur les éléments vides comme `<link>`. Cela signifie concrètement que vous n'avez plus besoin de fournir de polyfill pour DOMParser dans Node.
+- `FormattedHTMLMessage` et `intl.formatHTMLMessage` ont été supprimés car `FormattedMessage` prend désormais entièrement en charge les balises HTML intégrées.
+
+## Pourquoi effectuons-nous ces changements ?
+
+- `FormattedHTMLMessage` et `intl.formatHTMLMessage` avaient été créés à l'origine lorsque React était encore relativement récent. Ces composants facilitaient la migration du HTML brut vers JSX. Compte tenu de la popularité actuelle de React et du fait que `FormattedMessage` permet de rendre des balises HTML intégrées, cela n'est plus nécessaire.
+- Initialement, lors de la première itération de la prise en charge du HTML intégré, nous autorisions toute balise sans formateur correspondant à être rendue en HTML brut. Nous avons reçu des retours en interne indiquant qu'autoriser le rendu tel quel de balises HTML intégrées sans assainissement représente un risque de sécurité XSS. Par conséquent, pour autoriser des balises HTML brutes, vous devez le faire explicitement en les échappant à l'aide d'une apostrophe. Nous mettrons également à jour notre linter pour vérifier cela.
+
+## Migrer hors du HTML intégré dans les messages
+
+Pour restaurer l'ancien comportement de `FormattedHTMLMessage` et `intl.formatHTMLMessage`, nous vous suggérons d'utiliser la fonctionnalité de formatage de texte enrichi comme ci-dessous :
+
+Ancienne méthode :
+
+```ts
+intl.formatHTMLMessage('This is a <a href="foo">link</a>')
+```
+
+Nouvelle méthode :
+
+```tsx
+intl.formatMessage('This is a <a>link</a>', {
+  a: (...chunks) => sanitizeHTML(`<a href="foo">${chunks.join('')}</a>`),
+})
+```
+
+Cela oblige les développeurs à toujours assainir leur HTML rendu et leurs fragments, minimisant ainsi les risques XSS.

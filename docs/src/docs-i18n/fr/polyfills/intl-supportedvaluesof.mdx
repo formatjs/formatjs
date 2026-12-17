@@ -1,0 +1,142 @@
+Un polyfill/ponyfill pour `Intl.supportedValuesOf`.
+
+[![npm Version](https://img.shields.io/npm/v/@formatjs/intl-supportedvaluesof.svg?style=flat-square)](https://www.npmjs.org/package/@formatjs/intl-supportedvaluesof)
+![size](https://badgen.net/bundlephobia/minzip/@formatjs/intl-supportedvaluesof)
+
+## Installation
+
+<Tabs
+groupId="npm"
+defaultValue="npm"
+values={[
+{label: 'npm', value: 'npm'},
+{label: 'yarn', value: 'yarn'},
+{label: 'pnpm', value: 'pnpm'},
+]}>
+<TabItem value="npm">
+
+```sh
+npm i @formatjs/intl-supportedvaluesof
+```
+
+</TabItem>
+<TabItem value="yarn">
+
+```sh
+yarn add @formatjs/intl-supportedvaluesof
+```
+
+</TabItem>
+<TabItem value="pnpm">
+
+```sh
+pnpm add @formatjs/intl-supportedvaluesof
+```
+
+</TabItem>
+</Tabs>
+
+## Prérequis
+
+- [`Intl.Collator`](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Intl/Collator)
+- [`Intl.DateTimeFormat`](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Intl/DateTimeFormat) ou son [polyfill](intl-datetimeformat)
+- [`Intl.NumberFormat`](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Intl/NumberFormat) ou son [polyfill](intl-numberformat).
+
+## Utilisation
+
+L'énumération des fuseaux horaires utilise des identifiants principaux IANA/CLDR épinglés, y compris les identifiants spécifiques à un pays tels que `Africa/Accra`. Elle omet les alias tels que `America/Yellowknife`. La liste inclut toujours `UTC`. Avec FormatJS DateTimeFormat, elle reflète également le pack de fuseaux horaires chargé ainsi que les fuseaux IANA fixes intégrés. L'énumération des fuseaux horaires fonctionne avant le chargement des données de locale. Les anciens hôtes peuvent résoudre un identifiant principal vers une orthographe plus ancienne.
+
+### Simple
+
+```tsx
+import '@formatjs/intl-supportedvaluesof/polyfill.js'
+```
+
+### Import dynamique + détection des capacités
+
+```tsx
+import {shouldPolyfill} from '@formatjs/intl-supportedvaluesof/should-polyfill.js'
+
+async function polyfill() {
+  if (shouldPolyfill()) {
+    await import('@formatjs/intl-supportedvaluesof/polyfill-force.js')
+  }
+}
+```
+
+## SDK Hermes natif
+
+Le [SDK Hermes partagé](intl-getcanonicallocales#sdk-hermes-natif) fournit également `Intl.supportedValuesOf`. Compilez-le et extrayez-le sur Linux, puis liez `@formatjs_intl_getcanonicallocales_hermes//:supported_values` dans le consommateur. Il contient une archive Rust précompilée ; les consommateurs ont besoin de Hermes et d'une chaîne d'outils C++, et non d'un compilateur Rust. Consultez le [guide du SDK](/docs/guides/hermes-intl) pour les paquets bureau et Android et l'installation des douze API.
+
+Installez d'abord des implémentations fiables de `Intl.DateTimeFormat`, `Intl.NumberFormat` et `Intl.Collator`. Rust filtre les candidats CLDR/IANA en fonction des capacités réelles de ces formateurs. L'installateur fournit `UTC`, `iso8601` ainsi que les unités et systèmes de numération requis sans dépendre des formateurs.
+
+```cpp
+#include <formatjs/hermes/supported_values.h>
+
+formatjs::installSupportedValuesOf(*runtime);
+```
+
+Pour un démarrage d'extension uniquement en bytecode, compilez le fichier `js/extensions.js` du SDK avec le `hermesc` correspondant, évaluez-le pour obtenir `extensions`, puis appelez :
+
+```cpp
+formatjs::installSupportedValuesOf(*runtime, extensions);
+```
+
+Pour l'enregistrement dans Hermes core/contrib, ajoutez `js/31-IntlSupportedValuesOf.js` à la liste des sources d'extensions et appelez le même installateur à deux arguments depuis son répartiteur C++. Consultez les [instructions du SDK](https://github.com/formatjs/formatjs/blob/main/native/hermes/package/README.md) et le [consommateur autonome](https://github.com/formatjs/formatjs/tree/main/examples/hermes-intl).
+
+## Tests
+
+La cible Bazel `:test262` exécute la suite amont par rapport à une référence d'échecs vérifiée. Une vérification de référence au vert ne signifie pas que tous les tests ont réussi. Consultez le [rapport de conformité](https://github.com/formatjs/formatjs/blob/main/knowledge-base/014-test262-conformance.md) ; exécutez `bazel test //packages/intl-supportedvaluesof:test262-strict` pour exiger zéro échec.
+
+`//packages/intl-supportedvaluesof:rust_conformance_test` compare chaque liste de sortie Rust avec TypeScript à partir d'observations réelles du formateur hôte. `//native/hermes/tests:supported_values_conformance_test` répète la comparaison dans Hermes avec de vrais formateurs TS et vérifie la conversion, l'identité des exceptions, les descripteurs de fonctions et la fraîcheur des tableaux résultats. BuildBuddy sous Linux compile et teste le SDK et compile en croisé le consommateur autonome ; macOS exécute uniquement son exécutable et son bytecode téléchargés.
+
+## Conversion des clés
+
+`Intl.supportedValuesOf` convertit sa clé en chaîne avant de valider la catégorie. Les objets enveloppes String sont acceptés ; les Symbol lèvent `TypeError`.
+
+`Intl.supportedValuesOf` est appelable, mais ne peut pas être utilisé comme constructeur.
+
+Avec FormatJS DateTimeFormat, les résultats de calendriers reflètent les données de calendrier chargées pour toutes les locales et utilisent des identifiants canoniques.
+
+La catégorie `unit` retourne toutes les unités autorisées indépendamment de la prise en charge par les formateurs. [ECMA-402 §6.6.3](https://tc39.es/ecma402/#sec-availablecanonicalunits)
+
+La catégorie `numberingSystem` inclut chaque système du tableau 30. Les systèmes supplémentaires nécessitent une prise en charge dans NumberFormat, DateTimeFormat et RelativeTimeFormat. Le polyfill vérifie l'anglais et les locales associées au système dans CLDR. [ECMA-402 §6.7.1](https://tc39.es/ecma402/#sec-availablecanonicalnumberingsystems)
+
+Les codes de devise sont vérifiés avec NumberFormat et, lorsqu'il est installé, DisplayNames. Le polyfill sonde d'autres locales CLDR lorsque CLDR ne possède pas de nom anglais. FormatJS fournit également le nom anglais enregistré pour `XAD`. [ECMA-402 §6.4](https://tc39.es/ecma402/#sec-availablecanonicalcurrencies) [Amendement 179 d'ISO 4217](https://www.six-group.com/dam/download/financial-information/data-center/iso-currrency/amendments/dl-currency-iso-amendment-179.pdf)
+
+FormatJS DateTimeFormat fournit directement sa liste de calendriers chargés. Pour les autres formateurs, les sondes de calendrier testent l'anglais et les locales associées à chaque calendrier dans CLDR. [ECMA-402 §6.9.1](https://tc39.es/ecma402/#sec-availablecalendars)
+
+Les candidats de fuseaux horaires incluent les enregistrements Zone `etcetera` IANA épinglés ainsi que `UTC`, en plus des fuseaux continentaux à transitions. Le filtrage à l'exécution conserve les identifiants principaux et omet les alias tels que `Etc/UTC`.
+
+L'énumération des collations sonde les locales candidates dérivées de CLDR pour chaque type, y compris les collations propres à une locale comme l'allemand `phonebk` et l'espagnol `trad`. Seules les collations acceptées par le Collator installé sont retournées.
+
+## Performances mesurées
+
+### TypeScript et JavaScript natif
+
+Mesuré le 2026-10-31 sur Apple M4 Max, macOS arm64, Node 24.14.0 / ICU 78.2 ; source `56d15e997`. Médiane de sept passes après préchauffage.
+
+| Opération | TS ops/s | TS avec helpers complets ops/s | JS natif ops/s |
+| --------- | -------: | -----------------------------: | -------------: |
+| calendar  |   29,875 |                         45,964 |       319,540† |
+| timeZone  |    1,193 |                          1,702 |         16,757 |
+| unit      |   10,122 |                         39,207 |        519,946 |
+
+TS utilise les helpers Intl de l'hôte ; TS avec helpers complets installe toutes les API Intl de FormatJS.
+Le chargement des modules et l'enregistrement des données sont exclus. Les lignes de construction incluent
+`resolvedOptions()`. Il s'agit de micro-benchmarks sur ordinateur de bureau ; les données de locale natives peuvent
+différer. † signale les lignes bruitées (rapport max/min entre passes > 1,5). Consultez les [charges de travail, commandes et résultats bruts](https://github.com/formatjs/formatjs/tree/main/benchmarks/polyfills).
+
+### Cœur Rust
+
+| Opération du cœur Rust |  µs/appel | Cœur Rust ops/s |
+| ---------------------- | --------: | --------------: |
+| calendar               |   878.891 |           1,138 |
+| timeZone               | 20653.490 |              48 |
+| unit                   |    60.491 |          16,531 |
+
+Même machine et même révision des sources, build Rust optimisé, sept passes après préchauffage.
+Les temps du cœur Rust excluent Hermes/JSI et le travail à la frontière JS ; les entrées sont des
+chaînes Rust/UTF-16 préparées à l'avance. Les différences de données et de frontière d'API empêchent de revendiquer
+directement des gains de vitesse par rapport à TS ou au JS natif. † signale un rapport max/min entre passes > 1,5.
+[Détails des charges de travail et résultats bruts](https://github.com/formatjs/formatjs/tree/main/benchmarks/polyfills#rust-core-suite).

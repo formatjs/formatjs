@@ -1,0 +1,182 @@
+---
+title: Python
+---
+
+FormatJS fournit des liaisons Python 3.12+ pour ses analyseurs et runtimes Rust. Les wheels
+utilisent l'ABI stable de Python, de sorte qu'une seule wheel `cp312-abi3` fonctionne sur CPython 3.12 et
+versions ultérieures pour la même plateforme. Les wheels précompilées couvrent Windows x64, Linux x64/arm64
+(manylinux 2.28) et macOS x64/arm64.
+
+## Paquets
+
+| Paquet                     | Backend Rust                        | Utilisation                                                 |
+| -------------------------- | ----------------------------------- | ----------------------------------------------------------- |
+| `py_intl`                  | `formatjs_intl`                     | Recherche dans un catalogue, négociation de locale et repli |
+| `icu_messageformat`        | `formatjs_icu_messageformat`        | Formatage d'un message ICU unique                           |
+| `icu_messageformat_parser` | `formatjs_icu_messageformat_parser` | Analyse ou impression d'AST ICU MessageFormat               |
+| `icu_skeleton_parser`      | `formatjs_icu_skeleton_parser`      | Analyse de squelettes ICU de nombres et de dates/heures     |
+
+Installez uniquement la couche dont l'application a besoin :
+
+```sh
+python -m pip install py_intl
+```
+
+## Formater des messages
+
+```python
+from datetime import date
+
+from intl import Intl, IntlError
+
+errors: list[IntlError] = []
+intl = Intl(
+    ["fr-CA", "fr"],
+    "en",
+    {
+        "en": {},
+        "fr": {"tasks": "{count, plural, one {# tâche} other {# tâches}}"},
+    },
+    on_error=errors.append,
+)
+
+assert intl.locale == "fr"
+assert intl.format_message("tasks", values={"count": 2}) == "2 tâches"
+```
+
+Créez ou sélectionnez une instance `Intl` pour chaque locale de requête. Les identifiants de messages
+générés dépendent uniquement du message par défaut normalisé et de la description, de sorte que les catalogues
+utilisent les mêmes identifiants pour toutes les locales.
+
+`formatjs extract "src/**/*.py"` extrait les déclarations littérales `define_message(...)`
+et les appels `format_message(...)`. Les appels en ligne acceptent des `values` dynamiques.
+Les identifiants sont facultatifs ; les identifiants manquants utilisent le même identifiant généré de 10 caractères
+qu'en Rust.
+
+```python
+title = intl.format_message(
+    default_message="Welcome, {name}!",
+    values={"name": user.name},
+)
+```
+
+Les descripteurs réutilisables correspondent au format de rédaction backend utilisé par les consommateurs Bazel :
+
+```python
+from intl import define_message
+
+TITLE = define_message(default_message="Welcome, {name}!")
+title = intl.format_message(TITLE, values={"name": user.name})
+```
+
+Les valeurs Python `date` et `datetime` fonctionnent avec les arguments ICU de date et d'heure :
+
+```python
+created = intl.format_message(
+    default_message="Created {value, date, medium}",
+    values={"value": date(2024, 1, 2)},
+)
+```
+
+Les champs datetime sont formatés tels que fournis. Convertissez les valeurs avec fuseau horaire vers le
+fuseau horaire de présentation souhaité avant le formatage.
+
+Comme `@formatjs/intl`, le formatage renvoie directement la valeur formatée.
+Les traductions manquantes récupérées et les échecs de formatage sont envoyés à `on_error`.
+
+`Intl` expose également des formateurs de valeurs autonomes (`format_number`,
+`format_number_to_parts`, `format_date`, `format_date_to_parts`, `format_time`,
+`format_time_to_parts`, `format_date_time_range`, `format_relative_time`,
+`format_plural`, `format_list`, `format_list_to_parts`, `format_display_name`,
+`format_duration`, `format_duration_to_parts`) utilisant la locale négociée et le
+paramètre facultatif `time_zone` :
+
+```python
+from datetime import date, timedelta
+
+intl = Intl(["en-US"], "en-US", {"en-US": {}}, time_zone="America/New_York")
+intl.format_number(19.99, style="currency", currency="USD")
+intl.format_date(date(2024, 1, 2), date_style="medium")
+intl.format_relative_time(-1, "day", numeric="auto")
+intl.format_plural(2, type="ordinal")
+intl.format_list(["A", "B", "C"])
+intl.format_display_name("US", type="region")
+intl.format_duration(timedelta(hours=1, minutes=30), style="short")
+```
+
+Utilisez `icu_messageformat` lorsque la recherche dans le catalogue s'effectue ailleurs :
+
+```python
+from icu_messageformat import IcuMessageFormat
+
+message = IcuMessageFormat(
+    "{count, plural, one {# item} other {# items}}",
+    locale="en",
+)
+assert message.format({"count": 2}) == "2 items"
+```
+
+## Analyser des messages et des squelettes
+
+```python
+from icu_messageformat_parser import parse, print_ast
+from icu_skeleton_parser import parse_number_skeleton
+
+ast = parse("Hello, {name}!")
+assert print_ast(ast) == "Hello, {name}!"
+
+options = parse_number_skeleton("currency/USD compact-short")
+```
+
+Les API Python utilisent `snake_case`. La distribution `py_intl` s'importe sous le nom `intl` ;
+les autres noms de distributions et de paquets d'importation coïncident. Les wheels hermétiques compilées de façon croisée
+ciblent macOS et manylinux 2.28 sur arm64 et x86_64.
+
+## Contrats de messages générés
+
+Générez des enveloppes Python typées à partir d'un catalogue source FormatJS :
+
+```json
+{
+  "cart.total": {"defaultMessage": "{count, plural, other {# items}}"},
+  "cart.empty": {"defaultMessage": "Your cart is empty"}
+}
+```
+
+```sh
+python -m intl.codegen en.json --out messages.py
+```
+
+Conservez les deux fichiers générés : `messages.py` fournit les enveloppes d'exécution ;
+`messages.pyi` fournit les contrats `TypedDict` spécifiques à chaque message. Le fichier stub utilise
+`typing_extensions.ReadOnly` pour la compatibilité avec Python 3.12. Les enveloppes n'ajoutent
+aucune dépendance d'exécution sur typing_extensions.
+
+```python
+from messages import cart_total, cart_empty
+
+cart_total(intl, values={"count": 2})
+cart_empty(intl)
+
+# Type errors:
+cart_total(intl)
+cart_total(intl, values={"count": "two"})
+```
+
+Les noms dérivent des identifiants du catalogue en remplaçant la ponctuation par des tirets bas ;
+les chiffres en début de nom et les mots-clés Python reçoivent un préfixe `message_`. Les collisions
+sont rejetées. Les catalogues de chaînes et les descripteurs avec `defaultMessage` et une
+`description` facultative de type chaîne sont pris en charge.
+
+Les contrats proviennent de l'analyseur ICU Rust, y compris les échappements d'apostrophe et chaque
+branche imbriquée. Les nombres/pluriels exigent `int | float` ; les dates/heures acceptent
+`date | datetime | int | float`. Les arguments répétés doivent satisfaire chaque rôle.
+Tous les champs du contrat sont requis et en lecture seule pour le vérificateur de types. Les messages vides
+permettent d'omettre les valeurs. Les dictionnaires à l'exécution ne sont pas figés.
+
+Le système de types de Python traite `bool` comme un `int`, de sorte que les vérifications numériques statiques ne peuvent pas
+exclure les booléens. Le formatage à l'exécution vérifie tout de même les valeurs et les messages traduits.
+Les balises de texte enrichi sont rejetées lors de la génération car Python Intl ne dispose pas d'API de callback
+pour le texte enrichi. Les appels bruts `Intl.format_message` conservent leur interface dynamique existante ;
+utilisez les enveloppes générées pour des vérifications par message. Générez à partir des catalogues sources,
+et non indépendamment à partir de chaque traduction.
