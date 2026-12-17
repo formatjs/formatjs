@@ -86,17 +86,19 @@ pnpm add react-intl
 
 ### 模块打包工具
 
-我们确保了 React Intl 能够与 Browserify、Webpack 或 Rollup 等模块打包工具良好协作，用于将 React Intl 打包到浏览器环境中：
+React Intl 可与任何支持 ES 模块和 `package.json` 中 `"exports"` 的打包工具协作，例如 Vite、Rollup、webpack 或 esbuild：
 
-- `package.json` 中指定了 `"browser"` 字段，以便在打包时仅包含基础英语区域设置数据。这样在 Node 中使用 `"main"` 模块时会加载全部区域设置数据，而在为浏览器打包时会忽略它们。
+- 该包仅提供 ESM（`package.json` 中设置了 `"type": "module"`），不提供 CommonJS 或 UMD 构建。
 
-- React Intl 的 ES6 版本在 `package.json` 中以 `"jsnext:main"` 和 `"module"` 提供，可用于 Rollup。
+- `package.json` 中设置了 `"sideEffects": false`，因此打包工具可以对未使用的导出进行 tree-shake。
 
-- 开发时警告使用 `process.env.NODE_ENV !== 'production'` 包裹，这样你可以在打包和压缩时指定 `NODE_ENV` 以移除这些代码块。
+- 默认的 `onError` 和 `onWarn` 处理程序仅在 `process.env.NODE_ENV !== 'production'` 时输出日志。打包和压缩时将 `NODE_ENV` 设为 `production` 即可移除这些代码块。
+
+- 不打包任何区域设置数据。格式化依赖于运行时的 `Intl` API，请参阅[运行时要求](#运行时要求)了解可能需要的 Polyfill。
 
 ## React Intl 模块
 
-无论你使用 ES6、CommonJS 还是 UMD 版本的 React Intl，它们都提供相同的具名导出：
+`react-intl` 入口点提供的具名导出包括：
 
 - [`useIntl`](/docs/react-intl/api#useintl-hook)
 - [`defineMessages`](/docs/react-intl/api#definemessagesdefinemessage)
@@ -107,12 +109,6 @@ pnpm add react-intl
 - [`FormattedNumber`](/docs/react-intl/components#formattednumber)
 - [`FormattedPlural`](/docs/react-intl/components#formattedplural)
 - [`FormattedMessage`](/docs/react-intl/components#formattedmessage)
-
-<Admonition type="danger" title="react">
-  在*不*使用模块系统的情况下使用 UMD 版本的 React Intl 时，它会假定 `react`
-  存在于全局变量 **`React`** 上，并将上述具名导出挂载到全局变量 **`ReactIntl`**
-  上。
-</Admonition>
 
 ## 创建 I18n 上下文
 

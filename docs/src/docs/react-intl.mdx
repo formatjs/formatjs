@@ -93,17 +93,19 @@ The `react-intl` npm package is distributed as ES modules with the following ent
 
 ### Module Bundlers
 
-We've made React Intl work well with module bundlers like: Browserify, Webpack, or Rollup which can be used to bundle React Intl for the browser:
+React Intl works with any bundler that understands ES modules and `"exports"` in `package.json`, such as Vite, Rollup, webpack, or esbuild:
 
-- The `"browser"` field in `package.json` is specified so that only basic English locale data is included when bundling. This way when using the `"main"` module in Node all locale data is loaded, but ignored when bundled for the browser.
+- The package is ESM-only (`"type": "module"` in `package.json`). There is no CommonJS or UMD build.
 
-- An ES6 version of React Intl is provided as `"jsnext:main"` and `"module"` in `package.json` and can be used with Rollup.
+- `"sideEffects": false` is set in `package.json`, so bundlers can tree-shake the exports you don't use.
 
-- Development-time warnings are wrapped with `process.env.NODE_ENV !== 'production'`, this allows you to specify `NODE_ENV` when bundling and minifying to have these code blocks removed.
+- The default `onError` and `onWarn` handlers only log when `process.env.NODE_ENV !== 'production'`. Set `NODE_ENV` to `production` when bundling and minifying to have these code blocks removed.
+
+- No locale data is bundled. Formatting relies on the `Intl` APIs of the runtime, see [Runtime Requirements](#runtime-requirements) for the polyfills you may need.
 
 ## The React Intl Module
 
-Whether you use the ES6, CommonJS, or UMD version of React Intl, they all provide the same named exports:
+The `react-intl` entry point provides named exports including:
 
 - [`useIntl`](/docs/react-intl/api#useintl-hook)
 - [`defineMessages`](/docs/react-intl/api#definemessagesdefinemessage)
@@ -114,12 +116,6 @@ Whether you use the ES6, CommonJS, or UMD version of React Intl, they all provid
 - [`FormattedNumber`](/docs/react-intl/components#formattednumber)
 - [`FormattedPlural`](/docs/react-intl/components#formattedplural)
 - [`FormattedMessage`](/docs/react-intl/components#formattedmessage)
-
-<Admonition type="danger" title="react">
-  When using the UMD version of React Intl _without_ a module system, it will
-  expect `react` to exist on the global variable: **`React`**, and put the above
-  named exports on the global variable: **`ReactIntl`**.
-</Admonition>
 
 ## Creating an I18n Context
 

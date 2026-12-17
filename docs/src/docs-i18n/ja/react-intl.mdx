@@ -90,17 +90,19 @@ pnpm add react-intl
 
 ### モジュールバンドラー
 
-React Intl は、Browserify、Webpack、Rollup などのモジュールバンドラーでうまく動作するようにしており、これらを使ってブラウザー向けに React Intl をバンドルできます。
+React Intl は、ES モジュールと `package.json` の `"exports"` を解釈できるバンドラー（Vite、Rollup、webpack、esbuild など）であれば、どれでも使えます。
 
-- `package.json` には `"browser"` フィールドが指定されているため、バンドル時には英語の基本的なロケールデータのみが含まれます。これにより、Node で `"main"` モジュールを使う場合はすべてのロケールデータが読み込まれますが、ブラウザー向けにバンドルする場合は無視されます。
+- このパッケージは ESM のみで提供されています（`package.json` の `"type": "module"`）。CommonJS 版や UMD 版のビルドはありません。
 
-- React Intl の ES6 版は、`package.json` の `"jsnext:main"` と `"module"` として提供されており、Rollup で使用できます。
+- `package.json` で `"sideEffects": false` が指定されているため、バンドラーは使わないエクスポートをツリーシェイキングで除去できます。
 
-- 開発時の警告は `process.env.NODE_ENV !== 'production'` で囲まれているため、バンドルや圧縮の際に `NODE_ENV` を指定すると、これらのコードブロックを削除できます。
+- デフォルトの `onError` と `onWarn` ハンドラーは、`process.env.NODE_ENV !== 'production'` の場合にのみログを出力します。バンドルや圧縮の際に `NODE_ENV` を `production` に設定すると、これらのコードブロックが削除されます。
+
+- ロケールデータはバンドルされていません。フォーマットはランタイムの `Intl` API に依存します。必要になるポリフィルについては[ランタイム要件](#ランタイム要件)を参照してください。
 
 ## React Intl モジュール
 
-React Intl の ES6 版、CommonJS 版、UMD 版のいずれを使っても、すべて同じ名前付きエクスポートが提供されます。
+`react-intl` エントリーポイントは、次のような名前付きエクスポートを提供します。
 
 - [`useIntl`](/docs/react-intl/api#useintl-フック)
 - [`defineMessages`](/docs/react-intl/api#definemessagesdefinemessage)
@@ -111,12 +113,6 @@ React Intl の ES6 版、CommonJS 版、UMD 版のいずれを使っても、す
 - [`FormattedNumber`](/docs/react-intl/components#formattednumber)
 - [`FormattedPlural`](/docs/react-intl/components#formattedplural)
 - [`FormattedMessage`](/docs/react-intl/components#formattedmessage)
-
-<Admonition type="danger" title="react">
-  モジュールシステム _なし_ で React Intl の UMD 版を使う場合、 `react`
-  がグローバル変数 **`React`** に存在することが前提となり、上記の
-  名前付きエクスポートはグローバル変数 **`ReactIntl`** に配置されます。
-</Admonition>
 
 ## i18n コンテキストを作成する
 
