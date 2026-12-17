@@ -12,7 +12,7 @@ actions:
           - 'codex/*'
     resource_requests:
       memory: 16GB
-      disk: 32GB
+      disk: 64GB
     bazel_commands:
       - 'test --config=bb-workflow --remote_download_minimal //...'
 
