@@ -84,7 +84,7 @@ pnpm add react-intl
 `react-intl` npm パッケージは ES モジュールとして配布されており、次のエントリーポイントがあります（リンク先は [unpkg](https://unpkg.com/)）。
 
 - [**`react-intl`**](https://unpkg.com/react-intl@latest/index.js):
-  依存関係はバンドルされておらず、`package.json` の `"exports"` の `"."` で指定され、開発時に警告を出力します。
+  依存関係はバンドルされておらず、`package.json` の `"exports"` の `"."` で指定されます。
 - [**`react-intl/server`**](https://unpkg.com/react-intl@latest/server.js):
   [Server Components](/docs/guides/nextjs-app-router) 向けの React 以外の部分で、`package.json` の `"exports"` の `"./server"` で指定されます。
 
@@ -96,7 +96,7 @@ React Intl は、ES モジュールと `package.json` の `"exports"` を解釈�
 
 - `package.json` で `"sideEffects": false` が指定されているため、バンドラーは使わないエクスポートをツリーシェイキングで除去できます。
 
-- デフォルトの `onError` と `onWarn` ハンドラーは、`process.env.NODE_ENV !== 'production'` の場合にのみログを出力します。バンドルや圧縮の際に `NODE_ENV` を `production` に設定すると、これらのコードブロックが削除されます。
+- デフォルトの `onError` と `onWarn` ハンドラーは、`process.env.NODE_ENV !== 'production'` の場合にのみログを出力します。Vite、webpack（`mode: 'production'`）、esbuild（`--minify`）の本番ビルドでは、この式が置き換えられ、ログ出力のコードが削除されます。Rollup はこの式をそのまま残すため、同じ処理を行うには [`@rollup/plugin-replace`](https://github.com/rollup/plugins/tree/master/packages/replace) を追加してください。
 
 - ロケールデータはバンドルされていません。フォーマットはランタイムの `Intl` API に依存します。必要になるポリフィルについては[ランタイム要件](#ランタイム要件)を参照してください。
 

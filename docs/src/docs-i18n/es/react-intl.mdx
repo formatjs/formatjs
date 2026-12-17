@@ -87,7 +87,7 @@ pnpm add react-intl
 El paquete npm `react-intl` se distribuye como módulos ES con los siguientes puntos de entrada (enlaces de [unpkg](https://unpkg.com/)):
 
 - [**`react-intl`**](https://unpkg.com/react-intl@latest/index.js):
-  dependencias sin empaquetar, `"."` en `"exports"` de `package.json`, advertencias en desarrollo.
+  dependencias sin empaquetar, `"."` en `"exports"` de `package.json`.
 - [**`react-intl/server`**](https://unpkg.com/react-intl@latest/server.js):
   las partes que no dependen de React para [componentes de servidor](/docs/guides/nextjs-app-router), `"./server"` en `"exports"` de `package.json`.
 
@@ -99,7 +99,7 @@ React Intl funciona con cualquier empaquetador que admita módulos ES y `"export
 
 - `"sideEffects": false` está establecido en `package.json`, por lo que los empaquetadores pueden eliminar mediante tree shaking las exportaciones que no uses.
 
-- Los controladores predeterminados `onError` y `onWarn` solo registran mensajes cuando `process.env.NODE_ENV !== 'production'`. Establece `NODE_ENV` en `production` al empaquetar y minificar para que se eliminen estos bloques de código.
+- Los controladores predeterminados `onError` y `onWarn` solo registran mensajes cuando `process.env.NODE_ENV !== 'production'`. Las compilaciones de producción con Vite, webpack (`mode: 'production'`) y esbuild (`--minify`) reemplazan esa expresión y eliminan el código de registro. Rollup la deja tal cual, así que añade [`@rollup/plugin-replace`](https://github.com/rollup/plugins/tree/master/packages/replace) para conseguir lo mismo.
 
 - No se incluyen datos de configuración regional en el bundle. El formato depende de las API de `Intl` del entorno de ejecución; consulta [Requisitos del entorno de ejecución](#requisitos-del-entorno-de-ejecución) para ver los polyfills que podrías necesitar.
 

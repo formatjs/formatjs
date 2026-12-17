@@ -87,7 +87,7 @@ pnpm add react-intl
 توزّع حزمة `react-intl` على npm كوحدات ES مع نقاط الدخول التالية (الروابط من [unpkg](https://unpkg.com/)):
 
 - [**`react-intl`**](https://unpkg.com/react-intl@latest/index.js):
-  اعتماديات غير مجمّعة، `"."` في `"exports"` في `package.json`، تحذيرات في وضع التطوير.
+  اعتماديات غير مجمّعة، `"."` في `"exports"` في `package.json`.
 - [**`react-intl/server`**](https://unpkg.com/react-intl@latest/server.js):
   الأجزاء غير المعتمدة على React لـ [مكوّنات الخادم (Server Components)](/docs/guides/nextjs-app-router)، `"./server"` في `"exports"` في `package.json`.
 
@@ -99,7 +99,7 @@ pnpm add react-intl
 
 - تم تعيين `"sideEffects": false` في `package.json`، مما يتيح لأدوات التجميع إزالة الصادرات غير المستخدمة (tree-shaking).
 
-- تسجّل معالجات `onError` و`onWarn` الافتراضية فقط عندما يكون `process.env.NODE_ENV !== 'production'`. اضبط `NODE_ENV` على `production` أثناء التجميع والتصغير لإزالة كتل الشيفرة هذه.
+- تسجّل معالجات `onError` و`onWarn` الافتراضية فقط عندما يكون `process.env.NODE_ENV !== 'production'`. تقوم عمليات بناء الإنتاج باستخدام Vite وwebpack (`mode: 'production'`) وesbuild (`--minify`) باستبدال هذا التعبير وإزالة شيفرة التسجيل. أما Rollup فيتركه كما هو، لذا أضف [`@rollup/plugin-replace`](https://github.com/rollup/plugins/tree/master/packages/replace) لتحقيق النتيجة نفسها.
 
 - لا تُضمَّن أي بيانات لغات محلية في الحزمة. يعتمد التنسيق على واجهات برمجة `Intl` في بيئة التشغيل؛ راجع [متطلبات بيئة التشغيل](#متطلبات-بيئة-التشغيل) لمعرفة المكتبات التكميلية التي قد تحتاجها.
 
