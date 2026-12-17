@@ -92,6 +92,11 @@ export interface NativeBinding {
     spans: EvaluationSpan[]
   ): EvaluatedString[]
   compile(inputFiles: string[], opts?: NativeCompileOptions): string
+  compileFolder(
+    files: string[],
+    outFolder: string,
+    opts?: NativeCompileOptions
+  ): void
   compileMessages(
     messages: NativeCompileMessage[],
     opts?: NativeCompileOptions
@@ -107,6 +112,13 @@ export interface NativeBinding {
     defaultMessage?: string,
     descriptionJson?: string,
     filename?: string
+  ): string
+  verifyIcu(
+    catalogsJson: string,
+    sourceLocale: string,
+    missingKeys: boolean,
+    extraKeys: boolean,
+    structuralEquality: boolean
   ): string
   verifyJavaPrintf(catalogsJson: string, sourceLocale: string): string
   verifyAppleResources(
@@ -169,18 +181,32 @@ function loadWasi(): NativeBinding {
     },
   }).addonModule.exports as NativeBinding
 
+  const toWasiPath = (file: string): string => {
+    const absolute = resolve(file)
+    if (parse(absolute).root.toLowerCase() !== root.toLowerCase()) {
+      throw new Error(`WASI cannot read files outside ${root}: ${file}`)
+    }
+    return '/' + absolute.slice(root.length).split(sep).join('/')
+  }
+
   return {
     ...binding,
     compile(files, options) {
-      return binding.compile(
-        files.map(file => {
-          const absolute = resolve(file)
-          if (parse(absolute).root.toLowerCase() !== root.toLowerCase()) {
-            throw new Error(`WASI cannot read files outside ${root}: ${file}`)
-          }
-          return '/' + absolute.slice(root.length).split(sep).join('/')
-        }),
+      return binding.compile(files.map(toWasiPath), options)
+    },
+    compileFolder(files, outFolder, options) {
+      return binding.compileFolder(
+        files.map(toWasiPath),
+        toWasiPath(outFolder),
         options
+      )
+    },
+    extract(files, options) {
+      return binding.extract(
+        files.map(toWasiPath),
+        options?.inFile
+          ? {...options, inFile: toWasiPath(options.inFile)}
+          : options
       )
     },
   }
@@ -281,6 +307,27 @@ export function compileWithNative(
   })
 }
 
+export function compileFolderWithNative(
+  files: string[],
+  outFolder: string,
+  opts: NativeCompileOptions = {}
+): void {
+  const native = loadNative()
+  if (typeof native.compileFolder !== 'function') {
+    throw new Error(
+      'Installed FormatJS native package does not support folder compilation; update @formatjs/cli and its native package.'
+    )
+  }
+  native.compileFolder(files, outFolder, {
+    ast: opts.ast,
+    format: opts.format,
+    followLinks: opts.followLinks,
+    ignoreTag: opts.ignoreTag,
+    pseudoLocale: opts.pseudoLocale,
+    skipErrors: opts.skipErrors,
+  })
+}
+
 export function compileMessagesWithNative(
   messages: NativeCompileMessage[],
   opts: NativeCompileOptions = {}
@@ -292,6 +339,14 @@ export function compileMessagesWithNative(
     pseudoLocale: opts.pseudoLocale,
     skipErrors: opts.skipErrors,
   })
+}
+
+export function extractWithNative(
+  inputFiles: string[],
+  opts: NativeExtractOptions = {}
+): string {
+  const native = loadNative()
+  return native.extract(inputFiles, opts)
 }
 
 export function extractSourcesWithNative(
@@ -314,6 +369,41 @@ export function generateIdWithNative(
     defaultMessage,
     description === undefined ? undefined : JSON.stringify(description),
     filename
+  )
+}
+
+export interface NativeIcuStructuralError {
+  key: string
+  error: string
+}
+
+export interface NativeIcuVerificationReport {
+  missingKeys: Record<string, string[]>
+  extraKeys: Record<string, string[]>
+  structuralErrors: Record<string, NativeIcuStructuralError[]>
+}
+
+export function verifyIcuWithNative(
+  catalogs: Record<string, unknown>,
+  sourceLocale: string,
+  missingKeys: boolean,
+  extraKeys: boolean,
+  structuralEquality: boolean
+): NativeIcuVerificationReport {
+  const native = loadNative()
+  if (typeof native.verifyIcu !== 'function') {
+    throw new Error(
+      'Installed FormatJS native package does not support ICU verification; update @formatjs/cli and its native package.'
+    )
+  }
+  return JSON.parse(
+    native.verifyIcu(
+      JSON.stringify(catalogs),
+      sourceLocale,
+      missingKeys,
+      extraKeys,
+      structuralEquality
+    )
   )
 }
 

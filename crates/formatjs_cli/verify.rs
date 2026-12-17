@@ -1,9 +1,61 @@
 use anyhow::{Context, Result};
 use rayon::prelude::*;
+use serde::Serialize;
 use serde_json::Value;
-use std::collections::{HashMap, HashSet};
+use std::collections::{BTreeMap, HashMap, HashSet};
 use std::path::{Path, PathBuf};
 use walkdir::WalkDir;
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct IcuStructuralError {
+    pub key: String,
+    pub error: String,
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct IcuVerificationReport {
+    pub missing_keys: BTreeMap<String, Vec<String>>,
+    pub extra_keys: BTreeMap<String, Vec<String>>,
+    pub structural_errors: BTreeMap<String, Vec<IcuStructuralError>>,
+}
+
+impl IcuVerificationReport {
+    pub fn is_empty(&self) -> bool {
+        self.missing_keys.is_empty()
+            && self.extra_keys.is_empty()
+            && self.structural_errors.is_empty()
+    }
+}
+
+pub fn verify_icu_catalogs(
+    locales: &HashMap<String, Value>,
+    source_locale: &str,
+    missing_keys: bool,
+    extra_keys: bool,
+    structural_equality: bool,
+) -> Result<IcuVerificationReport> {
+    if !locales.contains_key(source_locale) {
+        anyhow::bail!(" Missing source {}.json file", source_locale);
+    }
+
+    let mut report = IcuVerificationReport::default();
+
+    if missing_keys {
+        report.missing_keys = collect_missing_keys(locales, source_locale);
+    }
+
+    if extra_keys {
+        report.extra_keys = collect_extra_keys(locales, source_locale);
+    }
+
+    if structural_equality {
+        report.structural_errors = collect_structural_errors(locales, source_locale);
+    }
+
+    Ok(report)
+}
 
 #[derive(Clone, Copy, Debug, Default)]
 pub enum MessageSyntax {
@@ -336,16 +388,18 @@ fn flatten(value: &Value, parent_key: &str) -> HashMap<String, String> {
     result
 }
 
-/// Check for missing keys in target locales compared to source
-fn check_missing_keys(locales: &HashMap<String, Value>, source_locale: &str) -> bool {
+/// Collect missing keys per target locale compared to source
+fn collect_missing_keys(
+    locales: &HashMap<String, Value>,
+    source_locale: &str,
+) -> BTreeMap<String, Vec<String>> {
     let source = locales.get(source_locale).unwrap();
     let source_keys = extract_keys(source, "");
     let source_key_set: HashSet<_> = source_keys.iter().collect();
 
-    let mut all_passed = true;
+    let mut result = BTreeMap::new();
 
     for (locale, content) in locales {
-        // Skip source locale
         if locale == source_locale {
             continue;
         }
@@ -354,39 +408,49 @@ fn check_missing_keys(locales: &HashMap<String, Value>, source_locale: &str) -> 
         let target_key_set: HashSet<_> = target_keys.iter().collect();
 
         // Find keys in source that are missing in target
-        let mut missing: Vec<_> = source_key_set.difference(&target_key_set).collect();
+        let mut missing: Vec<String> = source_key_set
+            .difference(&target_key_set)
+            .map(|key| (*key).clone())
+            .collect();
 
         // Sort missing keys: parent keys before nested keys (shorter keys first, then alphabetically)
-        missing.sort_by(|a, b| {
-            let a_len = a.len();
-            let b_len = b.len();
-            a_len.cmp(&b_len).then_with(|| a.cmp(b))
-        });
+        missing.sort_by(|a, b| a.len().cmp(&b.len()).then_with(|| a.cmp(b)));
 
         if !missing.is_empty() {
-            all_passed = false;
-            eprintln!("---------------------------------");
-            eprintln!("Missing translation keys for locale {}:", locale);
-            for key in missing {
-                eprintln!("{}", key);
-            }
-            eprintln!();
+            result.insert(locale.clone(), missing);
         }
     }
 
-    all_passed
+    result
 }
 
-/// Check for extra keys in target locales not present in source
-fn check_extra_keys(locales: &HashMap<String, Value>, source_locale: &str) -> bool {
+/// Check for missing keys in target locales compared to source
+fn check_missing_keys(locales: &HashMap<String, Value>, source_locale: &str) -> bool {
+    let missing_by_locale = collect_missing_keys(locales, source_locale);
+    for (locale, missing) in &missing_by_locale {
+        eprintln!("---------------------------------");
+        eprintln!("Missing translation keys for locale {}:", locale);
+        for key in missing {
+            eprintln!("{}", key);
+        }
+        eprintln!();
+    }
+
+    missing_by_locale.is_empty()
+}
+
+/// Collect extra keys per target locale not present in source
+fn collect_extra_keys(
+    locales: &HashMap<String, Value>,
+    source_locale: &str,
+) -> BTreeMap<String, Vec<String>> {
     let source = locales.get(source_locale).unwrap();
     let source_keys = extract_keys(source, "");
     let source_key_set: HashSet<_> = source_keys.iter().collect();
 
-    let mut all_passed = true;
+    let mut result = BTreeMap::new();
 
     for (locale, content) in locales {
-        // Skip source locale
         if locale == source_locale {
             continue;
         }
@@ -395,91 +459,110 @@ fn check_extra_keys(locales: &HashMap<String, Value>, source_locale: &str) -> bo
         let target_key_set: HashSet<_> = target_keys.iter().collect();
 
         // Find keys in target that are not in source
-        let extra: Vec<_> = target_key_set.difference(&source_key_set).collect();
+        let mut extra: Vec<String> = target_key_set
+            .difference(&source_key_set)
+            .map(|key| (*key).clone())
+            .collect();
+        extra.sort();
 
         if !extra.is_empty() {
-            all_passed = false;
-            eprintln!("---------------------------------");
-            eprintln!("Extra translation keys for locale {}:", locale);
-            for key in extra {
-                eprintln!("{}", key);
-            }
-            eprintln!();
+            result.insert(locale.clone(), extra);
         }
     }
 
-    all_passed
+    result
 }
 
-/// Check for structural equality between source and target messages
-fn check_structural_equality(locales: &HashMap<String, Value>, source_locale: &str) -> bool {
+/// Check for extra keys in target locales not present in source
+fn check_extra_keys(locales: &HashMap<String, Value>, source_locale: &str) -> bool {
+    let extra_by_locale = collect_extra_keys(locales, source_locale);
+    for (locale, extra) in &extra_by_locale {
+        eprintln!("---------------------------------");
+        eprintln!("Extra translation keys for locale {}:", locale);
+        for key in extra {
+            eprintln!("{}", key);
+        }
+        eprintln!();
+    }
+
+    extra_by_locale.is_empty()
+}
+
+/// Collect structural equality errors per target locale compared to source
+fn collect_structural_errors(
+    locales: &HashMap<String, Value>,
+    source_locale: &str,
+) -> BTreeMap<String, Vec<IcuStructuralError>> {
     let source = locales.get(source_locale).unwrap();
     let source_messages = flatten(source, "");
 
-    let mut all_passed = true;
+    let mut result = BTreeMap::new();
 
     for (locale, content) in locales {
-        // Skip source locale
         if locale == source_locale {
             continue;
         }
 
         let target_messages = flatten(content, "");
-        let mut errors: Vec<_> = source_messages
+        let mut errors: Vec<IcuStructuralError> = source_messages
             .par_iter()
             .filter_map(|(key, source_msg)| {
                 // Skip if key doesn't exist in target (that's covered by missing keys check)
                 let target_msg = target_messages.get(key)?;
 
                 // Parse both messages and compare structure with message ID as context
-                match compare_message_structure(source_msg, target_msg, Some(key)) {
-                    Ok((true, _)) => None,
-                    Ok((false, Some(detail))) => Some((key.clone(), format_error_message(&detail))),
-                    Ok((false, None)) => Some((
-                        key.clone(),
-                        "Messages are structurally different".to_string(),
-                    )),
+                let error = match compare_message_structure(source_msg, target_msg, Some(key)) {
+                    Ok((true, _)) => return None,
+                    Ok((false, Some(detail))) => format_error_message(&detail),
+                    Ok((false, None)) => "Messages are structurally different".to_string(),
                     Err(e) => {
                         // Extract parse error code from error message
                         let error_msg = format!("{:#}", e); // Use alternate display to get root cause
-                        // Check if the error message contains a parse error code
-                        let formatted_error = if error_msg.contains("EXPECT_ARGUMENT_CLOSING_BRACE")
-                        {
+                        if error_msg.contains("EXPECT_ARGUMENT_CLOSING_BRACE") {
                             "EXPECT_ARGUMENT_CLOSING_BRACE".to_string()
                         } else if let Some(code) = extract_parse_error_code(&error_msg) {
                             code
                         } else {
                             format_error_message(&error_msg)
-                        };
-                        Some((key.clone(), formatted_error))
+                        }
                     }
-                }
+                };
+                Some(IcuStructuralError {
+                    key: key.clone(),
+                    error,
+                })
             })
             .collect();
 
         if !errors.is_empty() {
-            all_passed = false;
-            eprintln!("---------------------------------");
-            eprintln!(
-                "These translation keys for locale {} are structurally different from {}:",
-                locale, source_locale
-            );
             // Sort errors by key (numeric if possible, otherwise lexicographic)
-            errors.sort_by(|a, b| {
-                // Try to parse as numbers first
-                match (a.0.parse::<i32>(), b.0.parse::<i32>()) {
-                    (Ok(a_num), Ok(b_num)) => a_num.cmp(&b_num),
-                    _ => a.0.cmp(&b.0),
-                }
+            errors.sort_by(|a, b| match (a.key.parse::<i32>(), b.key.parse::<i32>()) {
+                (Ok(a_num), Ok(b_num)) => a_num.cmp(&b_num),
+                _ => a.key.cmp(&b.key),
             });
-            for (key, error) in errors {
-                eprintln!("{}: {}", key, error);
-            }
-            eprintln!();
+            result.insert(locale.clone(), errors);
         }
     }
 
-    all_passed
+    result
+}
+
+/// Check for structural equality between source and target messages
+fn check_structural_equality(locales: &HashMap<String, Value>, source_locale: &str) -> bool {
+    let errors_by_locale = collect_structural_errors(locales, source_locale);
+    for (locale, errors) in &errors_by_locale {
+        eprintln!("---------------------------------");
+        eprintln!(
+            "These translation keys for locale {} are structurally different from {}:",
+            locale, source_locale
+        );
+        for err in errors {
+            eprintln!("{}: {}", err.key, err.error);
+        }
+        eprintln!();
+    }
+
+    errors_by_locale.is_empty()
 }
 
 /// Extract parse error code from error message

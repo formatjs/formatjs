@@ -2,14 +2,12 @@ import {basename} from 'path'
 import {
   verifyAndroidResourcesWithNative,
   verifyAppleResourcesWithNative,
+  verifyIcuWithNative,
 } from '#packages/cli-lib/native.js'
 import {debug, writeStderr} from '#packages/cli-lib/console_utils.js'
 import {checkJavaPrintfStructure} from '#packages/cli-lib/verify/checkJavaPrintfStructure.js'
-import {checkMissingKeys} from '#packages/cli-lib/verify/checkMissingKeys.js'
-import {checkExtraKeys} from '#packages/cli-lib/verify/checkExtraKeys.js'
 import {readJSON} from 'fs-extra/esm'
 import {readFile} from 'node:fs/promises'
-import {checkStructuralEquality} from '#packages/cli-lib/verify/checkStructuralEquality.js'
 export interface VerifyOpts {
   sourceLocale?: string
   missingKeys: boolean
@@ -75,27 +73,50 @@ export async function verify(
 
   let exitCode = 0
 
-  if (
-    missingKeys &&
-    !(await checkMissingKeys(translationFilesContents, sourceLocale))
-  ) {
-    exitCode = 1
-  }
+  const checkIcuStructural = structuralEquality && messageSyntax === 'icu'
+  if (missingKeys || extraKeys || checkIcuStructural) {
+    const report = verifyIcuWithNative(
+      translationFilesContents,
+      sourceLocale,
+      missingKeys,
+      extraKeys,
+      checkIcuStructural
+    )
 
-  if (
-    extraKeys &&
-    !(await checkExtraKeys(translationFilesContents, sourceLocale))
-  ) {
-    exitCode = 1
+    for (const [locale, keys] of Object.entries(report.missingKeys)) {
+      writeStderr('---------------------------------\n')
+      writeStderr(`Missing translation keys for locale ${locale}:\n`)
+      for (const key of keys) {
+        writeStderr(`${key}\n`)
+      }
+      exitCode = 1
+    }
+
+    for (const [locale, keys] of Object.entries(report.extraKeys)) {
+      writeStderr('---------------------------------\n')
+      writeStderr(`Extra translation keys for locale ${locale}:\n`)
+      for (const key of keys) {
+        writeStderr(`${key}\n`)
+      }
+      exitCode = 1
+    }
+
+    for (const [locale, errors] of Object.entries(report.structuralErrors)) {
+      writeStderr('---------------------------------\n')
+      writeStderr(
+        `These translation keys for locale ${locale} are structurally different from ${sourceLocale}:\n`
+      )
+      for (const {key, error} of errors) {
+        writeStderr(`${key}: ${error}\n`)
+      }
+      exitCode = 1
+    }
   }
 
   if (
     structuralEquality &&
-    !(await (
-      messageSyntax === 'java-printf'
-        ? checkJavaPrintfStructure
-        : checkStructuralEquality
-    )(translationFilesContents, sourceLocale))
+    messageSyntax === 'java-printf' &&
+    !(await checkJavaPrintfStructure(translationFilesContents, sourceLocale))
   ) {
     exitCode = 1
   }

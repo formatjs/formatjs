@@ -479,15 +479,10 @@ fn resolve_files_from_globs(
                 continue;
             }
             Err(error) if !is_glob => {
-                let message = format!(
+                anyhow::bail!(
                     "Failed to resolve input file {}: {error}",
                     glob_path.display()
                 );
-                if throws {
-                    anyhow::bail!(message);
-                }
-                eprintln!("{message}");
-                continue;
             }
             _ => {}
         }

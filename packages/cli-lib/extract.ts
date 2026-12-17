@@ -9,12 +9,14 @@ import * as stringifyNs from 'json-stable-stringify'
 import {extname} from 'path'
 import {availableParallelism} from 'os'
 
+import {isBuiltinFormatter} from '#packages/cli-lib/compile.js'
 import {
   type Formatter,
   resolveBuiltinFormatter,
 } from '#packages/cli-lib/formatters/index.js'
 import {
   extractSourcesWithNative,
+  extractWithNative,
   generateIdWithNative,
   type NativeMessageDescriptor,
 } from '#packages/cli-lib/native.js'
@@ -319,6 +321,45 @@ async function mapWithConcurrencyLimit<T, R>(
   return results
 }
 
+const NATIVE_EXTRACT_EXTENSIONS = new Set([
+  '.cjs',
+  '.cts',
+  '.js',
+  '.jsx',
+  '.mjs',
+  '.mts',
+  '.py',
+  '.rs',
+  '.ts',
+  '.tsx',
+])
+
+function canUseNativeExtractFastPath(
+  files: readonly string[],
+  readFromStdin: boolean | undefined,
+  opts: Omit<ExtractOpts, 'throws' | 'readFromStdin' | 'signal'>
+): boolean {
+  if (readFromStdin || files.length === 0) {
+    return false
+  }
+  if (opts.format && !isBuiltinFormatter(opts.format)) {
+    return false
+  }
+  if (
+    typeof opts.overrideIdFn === 'function' ||
+    opts.onMsgExtracted ||
+    opts.onMetaExtracted ||
+    opts.onMsgError ||
+    opts.extractSourceLocation ||
+    opts.pragma
+  ) {
+    return false
+  }
+  return files.every(file =>
+    NATIVE_EXTRACT_EXTENSIONS.has(extname(file).toLowerCase())
+  )
+}
+
 /**
  * Extract strings from source files
  * @param files list of files
@@ -331,8 +372,28 @@ export async function extract(
   extractOpts: ExtractOpts
 ): Promise<string> {
   const {throws, readFromStdin, signal, ...opts} = extractOpts
+  signal?.throwIfAborted()
   // Message errors may be skipped; input read failures are always fatal.
   const shouldThrow = throws === true
+
+  if (canUseNativeExtractFastPath(files, readFromStdin, opts)) {
+    const idInterpolationPattern =
+      typeof opts.overrideIdFn === 'string'
+        ? opts.overrideIdFn
+        : opts.idInterpolationPattern || DEFAULT_ID_INTERPOLATION_PATTERN
+    return extractWithNative([...files], {
+      additionalComponentNames: [
+        '$formatMessage',
+        ...(opts.additionalComponentNames || []),
+      ],
+      additionalFunctionNames: opts.additionalFunctionNames,
+      flatten: opts.flatten,
+      format: typeof opts.format === 'string' ? opts.format : undefined,
+      idInterpolationPattern,
+      preserveWhitespace: opts.preserveWhitespace,
+      throws: shouldThrow,
+    })
+  }
   // Pass throws option to transformer for per-message error handling
   const optsWithThrows = {
     ...opts,
