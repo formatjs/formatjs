@@ -1,0 +1,39 @@
+## Cambios incompatibles en la API
+
+- Todas las etiquetas especificadas deben tener valores correspondientes; si falta alguno, se lanzará un error. Por ejemplo:
+
+```tsx
+new IntlMessageFormat('a<b>strong</b>').format({
+  b: (...chunks) => <strong>{chunks}</strong>,
+})
+```
+
+- No permitimos dar formato a etiquetas de cierre automático porque ya usamos la sintaxis ICU `{placeholder}` para eso.
+- Las etiquetas XML/HTML se escapan con apóstrofos, igual que las demás construcciones de ICU.
+- Se eliminan la dependencia de DOMParser y las restricciones sobre elementos vacíos como `<link>`. En la práctica, esto significa que ya no necesitas un polyfill de DOMParser en Node.
+- Se han eliminado `FormattedHTMLMessage` e `intl.formatHTMLMessage`, ya que `FormattedMessage` ahora admite por completo las etiquetas HTML incrustadas.
+
+## ¿Por qué hacemos estos cambios?
+
+- `FormattedHTMLMessage` e `intl.formatHTMLMessage` se crearon originalmente cuando React era bastante nuevo. Estos componentes facilitaban la migración de HTML sin procesar a JSX. Dada la popularidad actual de React y el hecho de que `FormattedMessage` permite renderizar etiquetas HTML incrustadas, ya no son necesarios.
+- Al principio, durante la primera iteración de la compatibilidad con HTML incrustado, permitíamos que cualquier etiqueta sin un formateador correspondiente se renderizara como HTML sin procesar. Hemos recibido comentarios internos de que permitir que las etiquetas HTML incrustadas se rendericen tal cual, sin sanitizar, supone un riesgo de seguridad de XSS. Por lo tanto, para permitir etiquetas HTML sin procesar, tienes que habilitarlo expresamente escapándolas con apóstrofos. También actualizaremos nuestro linter para que compruebe esto.
+
+## Migrar del HTML incrustado en los mensajes
+
+Para restaurar el comportamiento anterior de `FormattedHTMLMessage` e `intl.formatHTMLMessage`, te sugerimos usar la funcionalidad de formato de texto enriquecido como se muestra a continuación:
+
+Forma anterior:
+
+```ts
+intl.formatHTMLMessage('This is a <a href="foo">link</a>')
+```
+
+Forma nueva:
+
+```tsx
+intl.formatMessage('This is a <a>link</a>', {
+  a: (...chunks) => sanitizeHTML(`<a href="foo">${chunks.join('')}</a>`),
+})
+```
+
+Esto obliga a los desarrolladores a sanitizar siempre el HTML y los fragmentos que renderizan, lo que minimiza el riesgo de XSS.

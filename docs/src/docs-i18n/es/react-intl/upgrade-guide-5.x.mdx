@@ -1,0 +1,55 @@
+## Cambios incompatibles en la API
+
+- La función callback de formato de texto enriquecido ya no es variádica.
+
+Antes:
+
+```tsx
+new IntlMessageFormat('a<b>strong</b>').format({
+  b: (...chunks) => <strong>{chunks}</strong>,
+})
+```
+
+Después:
+
+```tsx
+new IntlMessageFormat('a<b>strong</b>').format({
+  b: chunks => <strong>{chunks}</strong>,
+})
+```
+
+- La render prop de `FormattedMessage` ya no es variádica.
+
+Antes:
+
+```tsx
+<FormattedMessage defaultMessage="a<b>strong</b>">
+  {(...chunks) => <b>{chunks}</b>}
+</FormattedMessage>
+```
+
+Después:
+
+```tsx
+<FormattedMessage defaultMessage="a<b>strong</b>">
+  {chunks => <b>{chunks}</b>}
+</FormattedMessage>
+```
+
+- Usar `FormattedMessage` sin un contexto `intl` fallará de inmediato.
+
+## ¿Por qué hacemos estos cambios?
+
+### La función callback de formato de texto enriquecido ya no es variádica
+
+- La comunidad nos hizo saber que una función callback variádica no es muy ergonómica.
+- También existe el problema de que los `chunks` de React no incluyen claves, lo que provoca advertencias en React durante el desarrollo.
+- Los `chunks` por sí solos no bastan para renderizar etiquetas duplicadas, como `<a>link</a> and another <a>link</a>`, cuando quieres renderizar 2 `href` diferentes para la etiqueta `<a>`. En este caso, `a: chunks => <a>{chunks}</a>` no es suficiente, sobre todo cuando el contenido es el mismo. En el futuro podremos añadir otro argumento que contenga metadatos para distinguir entre los 2 elementos.
+
+### La render prop de `FormattedMessage` ya no es variádica
+
+- Por los mismos motivos que antes.
+
+### Usar `FormattedMessage` sin un contexto `intl` fallará de inmediato
+
+- Esto también procede de los comentarios de los desarrolladores internos de Dropbox. `FormattedMessage` tiene un renderizador predeterminado en inglés que oculta los problemas de configuración de `Provider`, lo que hace que no se detecten durante la fase de pruebas.

@@ -1,0 +1,191 @@
+`ember-intl` te ayuda a internacionalizar aplicaciones y complementos de Ember.
+
+## Instalación
+
+Esta página muestra la configuración mínima para las «aplicaciones v2» (aplicaciones de Ember compiladas con Vite).
+
+<Tabs
+groupId="npm"
+defaultValue="npm"
+values={[
+{label: 'npm', value: 'npm'},
+{label: 'yarn', value: 'yarn'},
+{label: 'pnpm', value: 'pnpm'},
+]}>
+<TabItem value="npm">
+
+```sh
+npm i -S ember-intl @ember-intl/vite
+```
+
+</TabItem>
+<TabItem value="yarn">
+
+```sh
+yarn add ember-intl @ember-intl/vite
+```
+
+</TabItem>
+<TabItem value="pnpm">
+
+```sh
+pnpm add ember-intl @ember-intl/vite
+```
+
+</TabItem>
+</Tabs>
+
+Para definir las traducciones, crea un archivo JSON o YAML en la carpeta `translations`.
+
+```json
+/* translations/en-us.json */
+{
+  "hello.message": "Hello, {name}!"
+}
+```
+
+Luego agrega `loadTranslations()` a la lista de plugins de Vite que usas.
+
+```ts
+/* vite.config.mts */
+import {loadTranslations} from '@ember-intl/vite'
+import {defineConfig} from 'vite'
+
+export default defineConfig({
+  plugins: [
+    // ...
+    loadTranslations(),
+  ],
+})
+```
+
+Cuando se inicia la aplicación, `@ember-intl/vite` carga automáticamente las traducciones, pero no las pasa al servicio `intl` (la fuente de verdad). Tú debes importar las traducciones que necesites y luego llamar a `addTranslations` para pasarlas al servicio `intl`.
+
+```ts
+/* app/routes/application.ts */
+import Route from '@ember/routing/route'
+import {type Registry as Services, service} from '@ember/service'
+import translationsForEnUs from 'virtual:ember-intl/translations/en-us'
+
+export default class ApplicationRoute extends Route {
+  @service declare intl: Services['intl']
+
+  beforeModel(): void {
+    this.setupIntl()
+  }
+
+  private setupIntl(): void {
+    this.intl.addTranslations('en-us', translationsForEnUs)
+    this.intl.setLocale(['en-us'])
+  }
+}
+```
+
+En Vite, las rutas de archivo con el prefijo `virtual:` se denominan «módulos virtuales». No existen físicamente en el disco. Si usas TypeScript, agrega la ruta `@ember-intl/vite/virtual` a `compilerOptions.types` en `tsconfig.json` para que TypeScript pueda interpretar los módulos virtuales de `ember-intl`.
+
+```json
+/* tsconfig.json */
+{
+  "compilerOptions": {
+    "types": [
+      /* ... */
+      "@ember-intl/vite/virtual"
+    ]
+  }
+}
+```
+
+Para obtener más información, consulta [Inicio rápido](https://ember-intl.github.io/ember-intl/docs/quickstart) y [Carga diferida de traducciones](https://ember-intl.github.io/ember-intl/docs/advanced/lazy-loading-translations).
+
+## Uso
+
+### Servicios
+
+`ember-intl` ofrece un servicio llamado `intl` que tiene en cuenta la configuración regional. Este servicio te permite usar la API de `ember-intl` en cualquier clase: componentes, rutas e incluso clases _nativas_.
+
+```gts
+/* app/components/hello.gts */
+import {type Registry as Services, service} from '@ember/service'
+import Component from '@glimmer/component'
+
+interface HelloSignature {
+  Args: {
+    name: string
+  }
+}
+
+export default class Hello extends Component<HelloSignature> {
+  @service declare intl: Services['intl']
+
+  get message(): string {
+    const { name } = this.args
+
+    return this.intl.t('hello.message', { name })
+  }
+
+  <template>{{this.message}}</template>
+}
+```
+
+```gts
+/* app/templates/application.gts */
+import Hello from '#app/components/hello'
+
+<template>
+  <Hello @name="Zoey" />
+</template>
+```
+
+Para obtener más información, consulta [Servicios](https://ember-intl.github.io/ember-intl/docs/services/introduction).
+
+### Funciones auxiliares
+
+`ember-intl` ofrece varias funciones auxiliares que tienen en cuenta la configuración regional para que puedas mostrar traducciones, números, fechas, etc. Son simplemente un atajo para llamar a un método del servicio `intl` en una plantilla.
+
+```gts
+/* app/components/hello.gts */
+import type {TOC} from '@ember/component/template-only'
+import {t} from 'ember-intl'
+
+interface HelloSignature {
+  Args: {
+    name: string
+  }
+}
+
+<template>
+  {{t "hello.message" name=@name}}
+</template> satisfies TOC<HelloSignature>
+```
+
+Para obtener más información, consulta [Funciones auxiliares](https://ember-intl.github.io/ember-intl/docs/helpers/introduction).
+
+### Funciones auxiliares para pruebas
+
+`ember-intl` ofrece funciones auxiliares para probar código que depende de una configuración regional.
+
+```ts
+/* tests/integration/components/hello-test.gts */
+import Hello from '#app/components/hello'
+import {render} from '@ember/test-helpers'
+import {setupIntl} from 'ember-intl/test-support'
+import {setupRenderingTest} from 'ember-qunit'
+import {module, test} from 'qunit'
+
+module('Integration | Component | hello', function (hooks) {
+  setupRenderingTest(hooks)
+  setupIntl(hooks, 'en-us')
+
+  test('it renders', async function (assert) {
+    await render(
+      <template>
+        <Hello @name="Zoey" />
+      </template>
+    )
+
+    assert.dom().hasText('Hello, Zoey!')
+  })
+})
+```
+
+Para obtener más información, consulta [Funciones auxiliares para pruebas](https://ember-intl.github.io/ember-intl/docs/testing/introduction).

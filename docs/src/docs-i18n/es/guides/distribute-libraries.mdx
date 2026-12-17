@@ -1,0 +1,174 @@
+En aplicaciones o monorepos grandes, no todos los componentes y bibliotecas se encuentran en el mismo repositorio o proyecto y es posible que se distribuyan de maneras distintas. Aunque hay varias formas de resolver este problema, esta guía presenta un enfoque que hemos visto funcionar muy bien en grandes organizaciones de ingeniería.
+
+## Concepto general
+
+Las cadenas traducidas son, en esencia, recursos como el CSS, la configuración estática o las imágenes. La estructura general suele tener varias capas:
+
+- Componentes o bibliotecas reutilizables con cadenas traducidas, que pueden estar anidados.
+- Aplicaciones de nivel superior que usan esos componentes o bibliotecas.
+
+![Jerarquía de distribución](/img/distribute-libs.svg)
+
+Cada funcionalidad o biblioteca se encargaría de:
+
+- [Declarar sus mensajes](/docs/getting-started/message-declaration).
+- Integrarse con el [pipeline de traducción](/docs/getting-started/application-workflow).
+- Declarar sus cadenas traducidas y agrupadas mediante un [manifiesto como package.json](https://docs.npmjs.com/files/package.json), una convención (generar siempre los archivos en una ubicación específica) o ambos.
+
+## Declaración en package.json
+
+Es similar al uso del atributo `style` para declarar CSS. Puedes declarar algo como esto:
+
+```json
+{
+  "name": "my-library",
+  "version": "1.0.0",
+  "lang": "my-strings",
+  "supportedLocales": ["en", "en-GB", "ja"]
+}
+```
+
+donde `my-strings` es la carpeta que contiene las cadenas traducidas para las configuraciones regionales incluidas en `supportedLocales`:
+
+```
+my-strings
+|- en.json
+|- en-GB.json
+|- ja.json
+```
+
+La aplicación que usa la biblioteca puede recorrer `node_modules` en busca de archivos `package.json` con estos campos, agrupar las cadenas en un solo bundle (o en varios) y servir esos archivos JSON como prefiera.
+
+Esto te permite guardar las traducciones donde quieras siempre que declares la ubicación en `package.json`. Sin embargo, también implica un costo adicional de procesamiento para la aplicación y favorece la falta de uniformidad en la ubicación de los archivos generados.
+
+## Declaración por convención
+
+Es similar a la [declaración en package.json](#declaración-en-packagejson), salvo que la traducción siempre se guarda en `lang/{locale}.json`. La aplicación que usa las bibliotecas puede ejecutar
+
+```sh
+formatjs compile "node_modules/**/lang/en.json" --ast --out-file lang/en.json
+```
+
+para agrupar las cadenas ya traducidas de todas sus bibliotecas.
+
+```
+my-lib
+|- src
+|- lang
+    |- en.json
+    |- en-GB.json
+    |- ja.json
+|- node_modules
+    |- library1
+        |- lang
+            |- en.json
+            |- en-GB.json
+            |- ja.json
+    |- library2
+        |- lang
+            |- en.json
+            |- en-GB.json
+            |- ja.json
+```
+
+Este enfoque aporta uniformidad y minimiza el costo de procesar distintos archivos de manifiesto, pero también es menos flexible.
+
+<Admonition type="info">
+  Hemos observado que el enfoque basado en una convención (`convention`)
+  funciona mejor en grandes organizaciones de ingeniería porque impone una
+  convención y una estructura, mientras que el enfoque basado en un manifiesto
+  (`manifest`) funciona bien en un entorno más abierto.
+</Admonition>
+
+## Cómo pasar el objeto `intl` a los descendientes
+
+El núcleo de una aplicación internacionalizada es el objeto `intl`, que contiene los mensajes precompilados, la configuración regional, las opciones de formato y la caché. Por tanto, solo se debe inicializar en el nivel superior de la aplicación.
+
+Las bibliotecas de componentes pueden declarar `intl: IntlShape` como prop y luego pasarla directamente a los descendientes de esta forma:
+
+<Tabs
+groupId="engine"
+defaultValue="react"
+values={[
+{label: 'React', value: 'react'},
+{label: 'Vue3', value: 'vue'},
+]}>
+
+<TabItem value="react">
+
+```tsx
+interface Props {
+  intl: IntlShape
+}
+
+function MyFeature(props: Props) {
+  return (
+    <div>
+      <MyButton intl={props.intl} />
+      <MyForm intl={props.intl} />
+    </div>
+  )
+}
+```
+
+o pasarla por `context` mediante `RawIntlProvider`:
+
+```tsx
+interface Props {
+  intl: IntlShape
+}
+
+function MyFeature(props: Props) {
+  return (
+    <RawIntlProvider value={props.intl}>
+      <MyButton />
+      <MyForm />
+    </RawIntlProvider>
+  )
+}
+```
+
+</TabItem>
+
+<TabItem value="vue">
+
+```ts
+const MyFeature = {
+  setup() {
+    const intl = useIntl()
+    return () =>
+      h(
+        'p',
+        {},
+        intl.formatMessage({
+          id: 'foo',
+          defaultMessage: 'Hello',
+        })
+      )
+  },
+}
+```
+
+o pasarla mediante `provideIntl`
+
+```ts
+const Ancestor = {
+  setup() {
+    provideIntl(
+      createIntl({
+        locale: 'en',
+        defaultLocale: 'en',
+        messages: {
+          foo: 'Composed',
+        },
+      })
+    )
+  },
+  render() {
+    return h(MyFeature)
+  },
+}
+```
+
+</TabItem>
+</Tabs>

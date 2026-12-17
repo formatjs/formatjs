@@ -1,0 +1,222 @@
+Un polyfill/ponyfill para `Intl.Collator`.
+
+[![npm Version](https://img.shields.io/npm/v/@formatjs/intl-collator.svg?style=flat-square)](https://www.npmjs.org/package/@formatjs/intl-collator)
+![size](https://badgen.net/bundlephobia/minzip/@formatjs/intl-collator)
+
+`Intl.Collator` ofrece comparación de cadenas sensible a la configuración regional para ordenar y
+buscar. El polyfill de FormatJS implementa la superficie de la API de ECMA-402 y usa
+datos generados del algoritmo de intercalación de Unicode (UCA) y de intercalación de CLDR para
+la comparación en tiempo de ejecución.
+
+## Instalación
+
+<Tabs
+groupId="npm"
+defaultValue="npm"
+values={[
+{label: 'npm', value: 'npm'},
+{label: 'yarn', value: 'yarn'},
+{label: 'pnpm', value: 'pnpm'},
+]}>
+<TabItem value="npm">
+
+```sh
+npm i @formatjs/intl-collator
+```
+
+</TabItem>
+<TabItem value="yarn">
+
+```sh
+yarn add @formatjs/intl-collator
+```
+
+</TabItem>
+<TabItem value="pnpm">
+
+```sh
+pnpm add @formatjs/intl-collator
+```
+
+</TabItem>
+</Tabs>
+
+## Uso
+
+### Polyfill global
+
+El punto de entrada condicional conserva un `Intl.Collator` del entorno que se pueda invocar.
+
+```tsx
+import '@formatjs/intl-collator/polyfill.js'
+
+const collator = new Intl.Collator('sv')
+const sorted = ['ä', 'z', 'å'].sort(collator.compare)
+```
+
+### Forzar el polyfill
+
+```tsx
+import '@formatjs/intl-collator/polyfill-force.js'
+```
+
+### Módulos ES
+
+```tsx
+import {Collator} from '@formatjs/intl-collator'
+
+const collator = new Collator('zh-u-co-pinyin', {
+  sensitivity: 'variant',
+})
+```
+
+## Funcionalidades admitidas
+
+- `Intl.Collator(locales, options)`
+- `Intl.Collator.supportedLocalesOf(locales, options)`
+- `Intl.Collator.prototype.compare`
+- `Intl.Collator.prototype.resolvedOptions()`
+- Claves de extensión Unicode `co`, `kn` y `kf`
+- `numeric`, `caseFirst`, `sensitivity`, `usage` e `ignorePunctuation`
+- Datos de intercalación raíz de CLDR, además de metadatos de intercalación y adaptaciones
+  (tailorings) generados para cada configuración regional
+- Ordenación de acentos del francés canadiense para `fr-CA`
+- Ordenación de escrituras de CLDR, incluidos el griego, el cirílico y el árabe antes del alfabeto latino en
+  sus respectivas configuraciones regionales
+
+## Modelo de datos
+
+El paquete consume los datos de intercalación de CLDR generados en
+`@formatjs_generated/cldr.collation`. Los scripts que se ejecutan durante la compilación analizan los datos UCA comunes de CLDR
+y el XML de intercalación LDML para que las aplicaciones no tengan que analizar XML en tiempo de ejecución.
+
+## Pruebas
+
+Este paquete se prueba con las pruebas unitarias de FormatJS, las pruebas del analizador y
+datos de conformidad generados a partir de ICU4J y del `Intl.Collator` nativo.
+
+El destino `:test262` de Bazel compara los resultados de las pruebas originales con una línea base de fallos
+revisada. Consulta el [informe de conformidad](https://github.com/formatjs/formatjs/blob/main/knowledge-base/014-test262-conformance.md)
+para conocer las limitaciones conocidas; `bazel test //packages/intl-collator:test262-strict`
+exige cero fallos.
+
+## Validación de entradas
+
+Las opciones `collation` mal formadas lanzan `RangeError`; los valores bien formados pero no admitidos
+recurren a una alternativa durante la negociación de la configuración regional. `compare` convierte los argumentos en cadenas en
+orden de izquierda a derecha y rechaza los Symbols con `TypeError`.
+
+### Descriptores integrados
+
+`Collator()` crea una instancia nueva tanto si se llama con `new` como sin él.
+
+`resolvedOptions` y `supportedLocalesOf` son métodos modificables y configurables,
+pero no se pueden construir con `new`. La propiedad `prototype` del constructor
+no es modificable; el getter de compare y la función enlazada exponen los nombres estándar.
+
+La configuración regional resuelta y `usage` proporcionan los valores predeterminados de `caseFirst` e
+`ignorePunctuation`. En tailandés, la puntuación se ignora de forma predeterminada. Establece
+`ignorePunctuation: false` para conservarla.
+
+Los datos `root` de CLDR siguen disponibles para la herencia de la intercalación, pero se excluyen
+de los identificadores de configuración regional disponibles que se usan durante la negociación.
+
+Los metadatos de intercalación y las claves de adaptación usan los tipos canónicos de BCP 47 de CLDR,
+como `phonebk`, `trad` y `dict`, en lugar de los nombres heredados de LDML.
+
+`usage: "search"` selecciona la adaptación de búsqueda de CLDR con independencia de las palabras clave
+de intercalación para ordenar. Su intercalación resuelta es `default`; las comparaciones de búsqueda están pensadas
+para buscar coincidencias, no para obtener un orden estable.
+
+## Pruebas de rendimiento
+
+Desde una copia del repositorio:
+
+```sh
+bazel run //packages/intl-collator/benchmark:run
+```
+
+La prueba de rendimiento compara casos de escritura latina, acentos, números, normalización, adaptación al sueco
+y CJK con el `Intl.Collator` nativo. Cada tarea cronometrada realiza 32 comparaciones;
+se excluyen la construcción del formateador y la inicialización de los módulos.
+
+## Coherencia de las comparaciones
+
+`numeric: true` mantiene como significativas las secuencias de dígitos sin correspondencia (`x < x1 < x2`).
+`sensitivity: 'case'` usa los pesos primarios y de mayúsculas/minúsculas, por lo que las variantes de anchura y de
+ligadura con el mismo uso de mayúsculas se consideran iguales.
+Con la sensibilidad variant, un `caseFirst` explícito ordena las mayúsculas/minúsculas antes que otras diferencias
+terciarias, como las formas en círculo. `ignorePunctuation` conserva las letras y los
+dígitos e ignora los acentos unidos a la puntuación ignorada. Las cadenas canónicamente
+equivalentes se consideran iguales, incluidas las letras acentuadas precompuestas y descompuestas.
+Una marca combinante puede dejar intacta una contracción y aportar a la vez su
+propio peso de acento. La sensibilidad selecciona los niveles de UCA después de la adaptación
+a la configuración regional. En sueco, `ä` y `æ` comparten un peso primario y se diferencian con
+la sensibilidad accent.
+
+## Extensión de Rust para Hermes
+
+`crates/intl_collator` porta a Rust el perfil de comparación de ordenación y búsqueda de CLDR.
+ICU4X proporciona la normalización. Los datos generados siguen siendo
+estáticos, igual que en este paquete. Ambas implementaciones usan el orden por radical y trazos de CLDR
+para los caracteres han y ordenan los puntos de código no asignados antes de los caracteres finales.
+La intercalación estándar del japonés ordena primero el alfabeto latino, luego el kana y después el han.
+Las marcas de vocal larga del japonés se comparan usando el kana anterior.
+El bretón ordena `ch`, `c’h` y luego `d`.
+La intercalación de búsqueda usa las reglas de búsqueda de CLDR, incluida la coincidencia en orden lógico para
+las vocales del tailandés y del lao.
+El danés y el maltés ordenan primero las mayúsculas de forma predeterminada. El tailandés ignora la puntuación de
+forma predeterminada al ordenar y la mantiene como significativa al buscar. Las opciones explícitas prevalecen sobre
+estos valores predeterminados.
+Cuando una configuración regional del entorno recurre a los datos de una configuración regional padre incluida en el bundle, la comparación usa la
+intercalación de esa configuración regional padre y `resolvedOptions().locale` conserva la configuración regional del entorno.
+Los resultados de ICU pueden variar según la versión de Unicode y la adaptación de la configuración regional.
+
+Sigue la [guía del SDK nativo](/docs/guides/hermes-intl): enlaza
+`:collator`, instálalo después de la canonicalización, o registra `js/37-IntlCollator.js`
+y llama al instalador precompilado. El SDK incluye encabezados públicos, el código fuente del adaptador de C++,
+archivos de Rust para Linux/macOS y un ejemplo de prueba de humo tipado para un consumidor independiente.
+La guía del SDK también cubre los archivos para Android y el ejemplo de React Native.
+
+Las pruebas cubren todas las configuraciones regionales e intercalaciones anunciadas, el corpus nativo/TS existente,
+las combinaciones de opciones, la coherencia del comparador, las entradas UTF-16 y la integración de Hermes con código fuente y
+bytecode optimizado.
+
+## Rendimiento medido
+
+### TypeScript y JavaScript nativo
+
+Mediciones del 2026-10-31 en Apple M4 Max, macOS arm64, Node 24.14.0 / ICU 78.2; revisión `56d15e997`. Mediana de siete rondas tras el calentamiento.
+
+| Operación                      |  TS ops/s | TS con todas las funciones auxiliares, ops/s | JS nativo, ops/s |
+| ------------------------------ | --------: | -------------------------------------------: | ---------------: |
+| compare, alfabeto latino       | 1,737,941 |                                    1,730,040 |       24,294,971 |
+| compare, acentos               | 1,518,781 |                                    1,571,911 |       15,283,545 |
+| compare, numérico              | 1,056,659 |                                    1,087,461 |       10,675,164 |
+| compare, normalización         | 1,225,996 |                                    1,260,143 |       11,569,382 |
+| compare, sueco                 |   844,532 |                                      833,611 |       17,516,847 |
+| compare, CJK                   |     5,823 |                                        5,840 |       21,267,978 |
+| construcción + resolvedOptions |   751,190 |                                      623,669 |          477,774 |
+
+TS usa las funciones auxiliares de Intl del entorno; TS con todas las funciones auxiliares instala todas las API de Intl de FormatJS.
+Se excluyen la carga de módulos y el registro de datos. Las filas de construcción incluyen
+`resolvedOptions()`. Son micropruebas de rendimiento en escritorio; los datos de configuración regional nativos pueden
+variar. † indica filas con alta variabilidad (máx./mín. de las rondas > 1,5). Consulta las [cargas de trabajo, los comandos y los resultados sin procesar](https://github.com/formatjs/formatjs/tree/main/benchmarks/polyfills).
+
+### Núcleo de Rust
+
+| Operación del núcleo de Rust   | µs/llamada | Núcleo de Rust, ops/s |
+| ------------------------------ | ---------: | --------------------: |
+| compare, alfabeto latino       |      1.039 |               962,836 |
+| compare, acentos               |      0.923 |             1,083,543 |
+| compare, numérico              |      1.358 |               736,517 |
+| compare, normalización         |      1.213 |               824,714 |
+| compare, sueco                 |      1.905 |               524,860 |
+| compare, CJK                   |    124.791 |                 8,013 |
+| construcción + resolvedOptions |      0.910 |             1,098,627 |
+
+Misma máquina y revisión del código, compilación optimizada de Rust, siete rondas tras el calentamiento.
+Los tiempos del núcleo de Rust excluyen el trabajo de Hermes/JSI y la comunicación con JS; las entradas son
+cadenas de Rust o UTF-16 preparadas de antemano. Las diferencias en los datos y en las interfaces de las API impiden cuantificar directamente
+la mejora de velocidad respecto a TS o JS nativo. † indica una relación máx./mín. entre rondas > 1,5.
+[Detalles de la carga de trabajo y resultados sin procesar](https://github.com/formatjs/formatjs/tree/main/benchmarks/polyfills#rust-core-suite).

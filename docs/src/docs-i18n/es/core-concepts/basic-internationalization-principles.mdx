@@ -1,0 +1,62 @@
+## ¿Qué es la internacionalización y por qué es importante?
+
+El software internacionalizado admite los idiomas y las costumbres culturales de personas de todo el mundo. La Web llega a todos los rincones del planeta. Las aplicaciones web internacionalizadas ofrecen una excelente experiencia de uso a personas de cualquier lugar.
+
+El software localizado se adapta a un idioma y una cultura específicos al traducir los textos al idioma del usuario y dar formato a los datos según sus expectativas. Por lo general, las aplicaciones se localizan para un conjunto reducido de configuraciones regionales.
+
+La [especificación de internacionalización de JavaScript ECMA-402](https://github.com/tc39/ecma402) ofrece una excelente descripción general.
+
+## Configuraciones regionales: idioma y región
+
+Una «configuración regional» refleja las expectativas lingüísticas y culturales de una región. Se representa mediante un «código de configuración regional» definido en [UTS LDML](https://www.unicode.org/reports/tr35/tr35.html#Identifiers).
+
+Este código consta de varias partes separadas por guiones (-). La primera es una cadena corta que representa el idioma. La segunda, opcional, es una cadena corta que representa la región. Además, se pueden especificar diversas extensiones y variantes.
+
+Para saber cómo elegir los componentes adecuados de una configuración regional, consulta el [artículo del W3C sobre la selección de etiquetas de idioma](https://www.w3.org/International/questions/qa-choosing-language-tags).
+
+Por lo general, las aplicaciones web se localizan solo para un idioma o una combinación de idioma y región. Estos son algunos ejemplos de códigos de configuración regional:
+
+- `en` para el inglés
+- `en-US` para el inglés de Estados Unidos
+- `en-GB` para el inglés del Reino Unido
+- `es-AR` para el español de Argentina
+- `ar-001` para el árabe de todo el mundo
+- `ar-AE` para el árabe de los Emiratos Árabes Unidos
+
+La mayoría de las aplicaciones internacionalizadas solo admiten unas pocas configuraciones regionales.
+
+## Traducción de cadenas
+
+Es probable que tu aplicación contenga texto en un idioma natural, como el inglés o el japonés. Para admitir otras configuraciones regionales, tendrás que traducir esas cadenas.
+
+FormatJS te permite escribir el «software» central de tu aplicación sin código específico para cada traducción. Las particularidades de cada configuración regional se encapsulan en las cadenas traducidas y en nuestras bibliotecas.
+
+```tsx
+const messages = {
+  en: {
+    GREETING: 'Hello {name}',
+  },
+  fr: {
+    GREETING: 'Bonjour {name}',
+  },
+}
+```
+
+Usamos la [sintaxis de mensajes ICU](https://unicode-org.github.io/icu/userguide/format_parse/messages), que también se utiliza en [Java](http://docs.oracle.com/javase/7/docs/api/java/text/MessageFormat.html), C, PHP y otras plataformas.
+
+## Empaquetado de cadenas traducidas
+
+Es habitual organizar las traducciones principalmente por configuración regional, ya que solo necesitas las traducciones de la configuración regional actual del usuario. Nuestras integraciones con bibliotecas de plantillas y componentes están diseñadas para trabajar con las traducciones de una sola configuración regional. Si tu aplicación es compleja, puedes subdividir las traducciones, por ejemplo, por página o sección del sitio.
+
+## Estructura del código
+
+Para dar formato a los datos y las cadenas traducidas y presentarlos, se suelen seguir estos pasos:
+
+1. Determina la configuración regional del usuario como se describe en la guía de entornos de ejecución.
+2. Configura una de las integraciones de FormatJS con los siguientes datos:
+   - La configuración regional actual del usuario
+   - Las cadenas traducidas para esa configuración regional
+   - Opcionalmente, los formatos personalizados que necesites
+3. Llama al motor de plantillas y pásale los datos a los que debes dar formato.
+
+Para obtener consejos prácticos sobre cómo redactar mensajes fáciles de traducir, consulta [Mejores prácticas de internacionalización](/docs/guides/best-practices).

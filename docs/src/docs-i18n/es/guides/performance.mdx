@@ -1,0 +1,156 @@
+`react-intl` y el ecosistema de FormatJS se diseñaron para ofrecer i18n de alto rendimiento. Esta guía reúne todas las técnicas para optimizar el tamaño del bundle y el rendimiento durante la ejecución.
+
+## Precompilar mensajes en un AST
+
+La optimización que más impacto tiene por sí sola es precompilar los mensajes ICU en un AST durante la compilación mediante [`@formatjs/cli compile`](/docs/tooling/cli):
+
+```sh
+formatjs compile lang/en.json --ast --out-file compiled/en.json
+```
+
+Así evitas analizar las cadenas de mensajes ICU durante la ejecución. Las mejoras se notan sobre todo cuando:
+
+- Tienes muchos mensajes con sintaxis ICU compleja (plurales, selecciones, estructuras anidadas).
+- Renderizas muchos mensajes con formato en la carga inicial (por ejemplo, con SSR o formularios grandes).
+
+Pasa el JSON compilado directamente a `IntlProvider`:
+
+```tsx
+import messages from './compiled/en.json'
+;<IntlProvider locale="en" messages={messages}>
+  <App />
+</IntlProvider>
+```
+
+<Admonition type="caution" title="Invalidación de la caché">
+  Como este enfoque usa el AST como fuente de datos, si cambia el AST de
+  `@formatjs/icu-messageformat-parser` tendrás que volver a compilar.
+</Admonition>
+
+También puedes precompilar durante la compilación con un plugin de empaquetador en lugar de la CLI. Todos los plugins de empaquetadores de FormatJS admiten la opción `ast: true`:
+
+- [babel-plugin-formatjs](/docs/tooling/babel-plugin) — `"ast": true`
+- [Plugin de SWC](/docs/tooling/swc-plugin) — `ast: true` (recomendado para Next.js)
+- [Unplugin (Vite, Webpack, Rollup, esbuild, Rspack)](/docs/tooling/unplugin) — `ast: true`
+- [@formatjs/ts-transformer](/docs/tooling/ts-transformer) — `ast: true`
+
+## Eliminar el analizador (reducción de ~40%)
+
+Si **todos** tus mensajes y valores de `defaultMessage` están precompilados como AST (mediante la CLI o un plugin de empaquetador con `ast: true`), puedes configurar un alias para que `@formatjs/icu-messageformat-parser` apunte a su variante sin analizador. Esto elimina por completo el código del analizador y reduce el tamaño de `react-intl` en un ~40%.
+
+### webpack / Next.js
+
+```js
+// next.config.js or webpack.config.js
+module.exports = {
+  webpack(config) {
+    config.resolve.alias['@formatjs/icu-messageformat-parser'] =
+      '@formatjs/icu-messageformat-parser/no-parser.js'
+    return config
+  },
+}
+```
+
+### Vite / Rollup
+
+```ts
+// vite.config.ts
+import {defineConfig} from 'vite'
+
+export default defineConfig({
+  resolve: {
+    alias: {
+      '@formatjs/icu-messageformat-parser':
+        '@formatjs/icu-messageformat-parser/no-parser.js',
+    },
+  },
+})
+```
+
+<Admonition type="caution" title="Todos los mensajes deben estar precompilados">
+  Si algún mensaje sigue siendo una cadena sin procesar (no un AST), fallará
+  durante la ejecución porque se eliminó el analizador. Asegúrate de que todos
+  los mensajes, independientemente de su origen, se precompilen antes de
+  habilitar este alias.
+</Admonition>
+
+## Eliminar los datos de configuración regional no usados mediante tree shaking
+
+Los paquetes de polyfills (por ejemplo, `@formatjs/intl-numberformat`) incluyen datos de más de 700 configuraciones regionales. Importa solo las que admita tu aplicación:
+
+```ts
+// Good — only loads the locales you need
+import '@formatjs/intl-numberformat/polyfill'
+import '@formatjs/intl-numberformat/locale-data/en'
+import '@formatjs/intl-numberformat/locale-data/fr'
+import '@formatjs/intl-numberformat/locale-data/de'
+```
+
+Nunca uses importaciones con comodines como `@formatjs/intl-numberformat/locale-data/all` en producción: incluyen todas las configuraciones regionales y pueden agregar cientos de kilobytes al bundle.
+
+Si tu aplicación admite muchas configuraciones regionales, carga los datos de forma dinámica:
+
+```ts
+async function loadLocaleData(locale: string) {
+  await import(`@formatjs/intl-numberformat/locale-data/${locale}`)
+}
+```
+
+## Polyfills selectivos
+
+No todos los entornos necesitan todos los polyfills. Comprueba qué admite el entorno de ejecución de destino y usa polyfills solo para lo que falte:
+
+```ts
+import {shouldPolyfill as shouldPolyfillNumberFormat} from '@formatjs/intl-numberformat/should-polyfill'
+import {shouldPolyfill as shouldPolyfillPluralRules} from '@formatjs/intl-pluralrules/should-polyfill'
+
+async function polyfill(locale: string) {
+  if (shouldPolyfillPluralRules(locale)) {
+    await import('@formatjs/intl-pluralrules/polyfill-force')
+    await import(`@formatjs/intl-pluralrules/locale-data/${locale}`)
+  }
+  if (shouldPolyfillNumberFormat(locale)) {
+    await import('@formatjs/intl-numberformat/polyfill-force')
+    await import(`@formatjs/intl-numberformat/locale-data/${locale}`)
+  }
+}
+```
+
+Cada paquete de polyfill exporta una función `shouldPolyfill` que detecta si el entorno actual necesita el polyfill. Esto es especialmente importante para [React Native + Hermes](/docs/guides/react-native-hermes), donde solo algunas API de Intl están disponibles de forma nativa.
+
+## Rendimiento de la búsqueda de configuraciones regionales
+
+`@formatjs/intl-localematcher` usa una optimización de tres niveles:
+
+1. **Nivel 1** — Coincidencia exacta en O(1) mediante una búsqueda en un Set
+2. **Nivel 2** — Maximización de la configuración regional y eliminación progresiva de subetiquetas
+3. **Nivel 3** — Cálculo completo de distancia de CLDR según UTS #35 con memoización
+
+En la mayoría de los casos, el nivel 1 o 2 encuentra la coincidencia sin llegar al costoso nivel 3. Esta optimización redujo el tiempo de búsqueda de ~610 ms a ~1,4 ms (439 veces más rápido) en entornos con más de 700 configuraciones regionales cargadas (por ejemplo, React Native con carga automática de datos de polyfills).
+
+Si controlas qué configuraciones regionales están disponibles, ordénalas de la más específica a la más general para maximizar los aciertos de caché.
+
+## Dar preferencia a las API imperativas
+
+Las API imperativas como `intl.formatMessage()` son más rápidas que los componentes `<FormattedMessage>` porque evitan crear nodos adicionales de elementos de React:
+
+```tsx
+// Faster — no extra React elements
+const title = intl.formatMessage({defaultMessage: 'Welcome, {name}'}, {name})
+
+// Slower — creates wrapper React elements
+<FormattedMessage defaultMessage="Welcome, {name}" values={{name}} />
+```
+
+Ambas opciones ofrecen las mismas funciones. Usa las API imperativas en rutas de ejecución frecuente, en bucles o cuando no necesites texto enriquecido (etiquetas XML en los mensajes). `<FormattedMessage>` sigue siendo la mejor opción cuando necesitas interpolar texto enriquecido con componentes de React.
+
+## Lista de comprobación resumida
+
+| Técnica                                             | Impacto                                        | Esfuerzo                                                              |
+| --------------------------------------------------- | ---------------------------------------------- | --------------------------------------------------------------------- |
+| Precompilar los mensajes (`ast: true`)              | Alto: elimina el análisis durante la ejecución | Bajo: un cambio de configuración                                      |
+| Eliminar el analizador (alias no-parser)            | Alto: reduce el bundle en ~40%                 | Bajo: un alias y comprobar que todos los mensajes estén precompilados |
+| Eliminar datos de configuración regional no usados  | Alto: ahorra cientos de KB                     | Bajo: importaciones selectivas                                        |
+| Polyfills selectivos (`shouldPolyfill`)             | Medio: evita polyfills innecesarios            | Bajo: importaciones condicionales                                     |
+| API imperativas en rutas de ejecución frecuente     | Medio: menos elementos de React                | Bajo: usar `intl.formatMessage()`                                     |
+| Búsqueda de configuraciones regionales (automática) | Alto en RN/Hermes: 439 veces más rápida        | Ninguno: optimización integrada                                       |

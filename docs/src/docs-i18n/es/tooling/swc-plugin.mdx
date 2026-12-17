@@ -1,0 +1,201 @@
+Prepara para su traducción las cadenas de mensajes de los módulos que usan react-intl; en concreto:
+
+- Analiza y verifica que los mensajes cumplan con ICU, sin ningún problema de sintaxis.
+- Elimina `description` del descriptor de mensaje para ahorrar bytes, ya que no se usa en tiempo de ejecución.
+- Ofrece una opción para eliminar `defaultMessage` del descriptor de mensaje para ahorrar bytes, ya que no se usa en tiempo de ejecución.
+- Inserta automáticamente el ID del mensaje según un patrón específico.
+
+Este plugin se ha trasladado al repositorio de SWC y lo mantiene el equipo de SWC. Ofrece las mismas transformaciones que [babel-plugin-formatjs](/docs/tooling/babel-plugin) y [@formatjs/ts-transformer](/docs/tooling/ts-transformer), pero se ejecuta de forma nativa dentro de SWC, lo que lo hace mucho más rápido y la opción recomendada para los proyectos de Next.js.
+
+## Instalación
+
+<Tabs
+groupId="npm"
+defaultValue="npm"
+values={[
+{label: 'npm', value: 'npm'},
+{label: 'yarn', value: 'yarn'},
+{label: 'pnpm', value: 'pnpm'},
+]}>
+<TabItem value="npm">
+
+```sh
+npm i -D @swc/plugin-formatjs
+```
+
+</TabItem>
+<TabItem value="yarn">
+
+```sh
+yarn add -D @swc/plugin-formatjs
+```
+
+</TabItem>
+<TabItem value="pnpm">
+
+```sh
+pnpm add -D @swc/plugin-formatjs
+```
+
+</TabItem>
+</Tabs>
+
+<Admonition type="caution" title="Compatibilidad de versiones">
+  Los plugins de SWC deben coincidir exactamente con la versión de `@swc/core`
+  que usa tu cadena de herramientas. Si usas Next.js, instala la versión del
+  plugin que corresponda a la versión de SWC integrada en tu versión de Next.js.
+  Consulta la matriz de compatibilidad en
+  [plugins.swc.rs](https://plugins.swc.rs/).
+</Admonition>
+
+## Uso con Next.js
+
+Next.js usa SWC de forma predeterminada. Añade el plugin al array `experimental.swcPlugins` de la configuración de Next.js:
+
+**next.config.js**
+
+```js
+module.exports = {
+  experimental: {
+    swcPlugins: [
+      [
+        '@swc/plugin-formatjs',
+        {
+          idInterpolationPattern: '[sha512:contenthash:base64:6]',
+          ast: true,
+        },
+      ],
+    ],
+  },
+}
+```
+
+Por ejemplo, dado este componente:
+
+```tsx
+<FormattedMessage
+  description="A message"
+  defaultMessage="My name is {name}"
+  values={{
+    name: userName,
+  }}
+/>
+```
+
+El plugin generará:
+
+```js
+React.createElement(FormattedMessage, {
+  id: '179jda',
+  defaultMessage: 'My name is {name}',
+  values: {
+    name: userName,
+  },
+})
+```
+
+<Admonition type="info" title="description">
+  El plugin también elimina `description`, porque solo está destinado a quienes
+  traducen, no a los usuarios finales.
+</Admonition>
+
+## Uso con .swcrc
+
+Si usas SWC directamente (sin Next.js), configura el plugin en tu archivo `.swcrc`:
+
+**.swcrc**
+
+```json
+{
+  "jsc": {
+    "experimental": {
+      "plugins": [
+        [
+          "@swc/plugin-formatjs",
+          {
+            "idInterpolationPattern": "[sha512:contenthash:base64:6]",
+            "ast": true
+          }
+        ]
+      ]
+    }
+  }
+}
+```
+
+## Opciones
+
+### **`idInterpolationPattern`**
+
+Si algunos descriptores de mensaje no tienen ID, se usará este `pattern` para generarles los ID automáticamente. El valor predeterminado es `[sha512:contenthash:base64:6]`. Consulta [createHash de crypto en Node.js](https://nodejs.org/api/crypto.html#crypto_crypto_createhash_algorithm_options) para conocer los algoritmos de hash y la [documentación de Buffer de Node.js](https://nodejs.org/api/buffer.html#buffer_buffers_and_character_encodings) para conocer las codificaciones del resumen.
+
+### **`removeDefaultMessage`**
+
+Elimina el campo `defaultMessage` del código JS generado después de la extracción.
+
+### **`additionalComponentNames`**
+
+Nombres de componentes adicionales de los que se extraerán mensajes, por ejemplo: `['FormattedFooBarMessage']`.
+
+```js
+// next.config.js
+module.exports = {
+  experimental: {
+    swcPlugins: [
+      [
+        '@swc/plugin-formatjs',
+        {
+          idInterpolationPattern: '[sha512:contenthash:base64:6]',
+          additionalComponentNames: ['CustomButton'],
+        },
+      ],
+    ],
+  },
+}
+```
+
+### **`additionalFunctionNames`**
+
+Nombres de funciones adicionales de las que se extraerán mensajes, por ejemplo: `['$formatMessage']`.
+
+### **`ast`**
+
+Preanaliza `defaultMessage` para generar un AST y mejorar el rendimiento durante la ejecución. Esta opción no tiene efecto cuando `removeDefaultMessage` es `true`. Consulta la guía de [Ajuste de rendimiento](/docs/guides/performance) para saber cómo la precompilación del AST mejora el rendimiento en tiempo de ejecución.
+
+### **`preserveWhitespace`**
+
+Si se establece en true, se desactiva el recorte de los mensajes.
+
+### **`extractSourceLocation`**
+
+Si se establece en true, extrae los metadatos sobre la ubicación de cada mensaje en el archivo de código fuente.
+
+## Migración desde babel-plugin-formatjs
+
+Si actualmente usas `babel-plugin-formatjs` y quieres cambiar al plugin de SWC:
+
+1. Instala `@swc/plugin-formatjs` y elimina `babel-plugin-formatjs`.
+2. Traslada las opciones del plugin de `babel.config.json` a `next.config.js` (o a `.swcrc`).
+3. Las opciones son las mismas, con una excepción: `overrideIdFn` no se admite como función, ya que los plugins de SWC no pueden aceptar funciones de JavaScript. Usa `idInterpolationPattern` en su lugar.
+
+```diff
+- // babel.config.json
+- {
+-   "plugins": [
+-     ["formatjs", { "idInterpolationPattern": "[sha512:contenthash:base64:6]", "ast": true }]
+-   ]
+- }
++ // next.config.js
++ module.exports = {
++   experimental: {
++     swcPlugins: [
++       ['@swc/plugin-formatjs', { idInterpolationPattern: '[sha512:contenthash:base64:6]', ast: true }],
++     ],
++   },
++ }
+```
+
+<Admonition type="caution" title="overrideIdFn">
+  El plugin de SWC no admite `overrideIdFn` como función de JavaScript. Usa
+  `idInterpolationPattern` para generar los ID automáticamente.
+</Admonition>

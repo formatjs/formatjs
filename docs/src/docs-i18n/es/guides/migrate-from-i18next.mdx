@@ -1,0 +1,229 @@
+Esta guía te ayuda a migrar de [i18next](https://www.i18next.com/) / [react-i18next](https://react.i18next.com/) a FormatJS / `react-intl`. Ambas bibliotecas resuelven el mismo problema, pero usan una sintaxis, unas API y unas convenciones de archivos diferentes.
+
+## Correspondencia de conceptos
+
+| i18next                                                      | FormatJS                                                | Notas                                               |
+| ------------------------------------------------------------ | ------------------------------------------------------- | --------------------------------------------------- |
+| `i18next.init()`                                             | `<IntlProvider>`                                        | FormatJS usa el contexto de React                   |
+| `t('key')`                                                   | `intl.formatMessage({id: 'key'})`                       | API imperativa                                      |
+| `<Trans>`                                                    | `<FormattedMessage>`                                    | Componente declarativo                              |
+| `useTranslation()`                                           | `useIntl()`                                             | Hook de React                                       |
+| `i18next-http-backend`                                       | `import()` dinámico                                     | No se necesita ningún plugin                        |
+| `i18next-browser-languagedetector`                           | `@formatjs/intl-localematcher` + `navigator.languages`  | O usa un middleware (Next.js)                       |
+| Archivos por espacio de nombres (`common.json`, `home.json`) | Un único archivo por configuración regional (`en.json`) | Se puede dividir manualmente                        |
+| `interpolation.escapeValue`                                  | Protección integrada contra XSS                         | FormatJS escapa los valores de forma predeterminada |
+| Plugins / backends                                           | Plugins de empaquetador                                 | SWC, Babel, Vite, transformador de TS               |
+
+## Diferencias de sintaxis
+
+### Interpolación
+
+```
+# i18next
+Hello, {{name}}!
+
+# FormatJS (ICU MessageFormat)
+Hello, {name}!
+```
+
+ICU MessageFormat usa llaves simples. No se necesita ninguna configuración especial de escape.
+
+### Plurales
+
+```
+# i18next (separate keys)
+"item": "{{count}} item"
+"item_plural": "{{count}} items"
+"item_zero": "No items"        # optional
+
+# FormatJS (ICU MessageFormat — single key)
+"item": "{count, plural, zero {No items} one {# item} other {# items}}"
+```
+
+La sintaxis de plural de ICU mantiene todas las variantes en una sola cadena, lo que facilita que los traductores vean el contexto completo. El símbolo `#` se reemplaza por el número formateado.
+
+### Ordinales
+
+```
+# i18next (suffix keys)
+"rank_ordinal_one": "{{count}}st"
+"rank_ordinal_two": "{{count}}nd"
+"rank_ordinal_few": "{{count}}rd"
+"rank_ordinal_other": "{{count}}th"
+
+# FormatJS (ICU MessageFormat)
+"rank": "{count, selectordinal, one {#st} two {#nd} few {#rd} other {#th}}"
+```
+
+### Select (género / enumeración)
+
+```
+# i18next (context)
+"greeting_male": "He left"
+"greeting_female": "She left"
+
+# FormatJS (ICU MessageFormat)
+"greeting": "{gender, select, male {He left} female {She left} other {They left}}"
+```
+
+### Texto enriquecido / HTML
+
+```tsx
+// i18next — uses <Trans> with indexed or named components
+<Trans i18nKey="welcome" components={{bold: <strong />, link: <a href="/terms" />}}>
+  Welcome! Read our <bold>terms</bold> and <link>conditions</link>.
+</Trans>
+
+// FormatJS — uses XML-like tags in the ICU message
+<FormattedMessage
+  defaultMessage="Welcome! Read our <bold>terms</bold> and <link>conditions</link>."
+  values={{
+    bold: chunks => <strong>{chunks}</strong>,
+    link: chunks => <a href="/terms">{chunks}</a>,
+  }}
+/>
+```
+
+## Formato de los archivos de traducción
+
+### i18next (JSON anidado)
+
+```json
+{
+  "home": {
+    "title": "Welcome",
+    "description": "The best app"
+  },
+  "nav": {
+    "about": "About us"
+  }
+}
+```
+
+### FormatJS (JSON plano)
+
+```json
+{
+  "home.title": "Welcome",
+  "home.description": "The best app",
+  "nav.about": "About us"
+}
+```
+
+FormatJS usa pares clave-valor planos de forma predeterminada. Si lo prefieres, puedes usar la opción `--format` de [`@formatjs/cli`](/docs/tooling/cli) para trabajar con estructuras anidadas durante la extracción y la compilación, pero el entorno de ejecución siempre espera un mapa plano.
+
+## Migración paso a paso
+
+### 1. Instala FormatJS
+
+<Tabs
+groupId="npm"
+defaultValue="npm"
+values={[
+{label: 'npm', value: 'npm'},
+{label: 'yarn', value: 'yarn'},
+{label: 'pnpm', value: 'pnpm'},
+]}>
+<TabItem value="npm">
+
+```sh
+npm i react-intl
+npm i -D @formatjs/cli
+```
+
+</TabItem>
+<TabItem value="yarn">
+
+```sh
+yarn add react-intl
+yarn add -D @formatjs/cli
+```
+
+</TabItem>
+<TabItem value="pnpm">
+
+```sh
+pnpm add react-intl
+pnpm add -D @formatjs/cli
+```
+
+</TabItem>
+</Tabs>
+
+### 2. Convierte los archivos de traducción
+
+Convierte tus archivos JSON de i18next al formato de FormatJS. Los cambios principales son:
+
+- Aplana las claves anidadas con puntos como separadores (por ejemplo, `home.title` → `"home.title"`)
+- Convierte `{{variable}}` en `{variable}`
+- Combina las claves con sufijo de plural (`_one`, `_other`, `_zero`) en la sintaxis de plural de ICU
+- Combina las claves con sufijo de contexto (`_male`, `_female`) en la sintaxis select de ICU
+
+### 3. Reemplaza el proveedor
+
+```diff
+- import {I18nextProvider} from 'react-i18next'
+- import i18n from './i18n'
++ import {IntlProvider} from 'react-intl'
++ import messages from './messages/en.json'
+
+  function App() {
+    return (
+-     <I18nextProvider i18n={i18n}>
++     <IntlProvider locale="en" messages={messages}>
+        <MyApp />
+-     </I18nextProvider>
++     </IntlProvider>
+    )
+  }
+```
+
+### 4. Reemplaza los hooks y los componentes
+
+```diff
+- import {useTranslation} from 'react-i18next'
++ import {useIntl, FormattedMessage} from 'react-intl'
+
+  function MyComponent() {
+-   const {t} = useTranslation()
++   const intl = useIntl()
+
+    return (
+      <div>
+-       <h1>{t('home.title')}</h1>
++       <h1>{intl.formatMessage({id: 'home.title'})}</h1>
+-       <Trans i18nKey="home.welcome" components={{bold: <strong />}}>
+-         Welcome <bold>friend</bold>
+-       </Trans>
++       <FormattedMessage
++         id="home.welcome"
++         defaultMessage="Welcome <bold>friend</bold>"
++         values={{bold: chunks => <strong>{chunks}</strong>}}
++       />
+      </div>
+    )
+  }
+```
+
+### 5. Configura la extracción de mensajes
+
+Reemplaza cualquier escáner de i18next por [`@formatjs/cli extract`](/docs/tooling/cli):
+
+```sh
+formatjs extract 'src/**/*.{ts,tsx}' --out-file messages/en.json --id-interpolation-pattern '[sha512:contenthash:base64:6]'
+```
+
+### 6. Migración incremental
+
+Puedes usar ambas bibliotecas en paralelo durante la migración:
+
+1. Mantén `i18next` y `react-intl` instalados a la vez.
+2. Migra una página o componente a la vez.
+3. Ambos proveedores pueden coexistir en el árbol de componentes.
+4. Cuando hayas migrado todos los componentes, elimina `i18next`, `react-i18next` y cualquier plugin.
+
+<Admonition type="info" title="Plugin de empaquetador">
+  Configura un [plugin de empaquetador](/docs/guides/bundler-plugins) al
+  principio de la migración para disponer desde el inicio de la inyección
+  automática de ID y la precompilación a AST.
+</Admonition>

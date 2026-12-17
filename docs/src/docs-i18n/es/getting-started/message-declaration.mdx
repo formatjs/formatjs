@@ -1,0 +1,81 @@
+Aunque puedes declarar tus mensajes solo con sus `id`, te recomendamos encarecidamente declarar cada `defaultMessage` donde se usa por las siguientes razones:
+
+1. Los mensajes que se declaran donde se usan se mantienen por sí solos: al modificar o eliminar su uso, también se modifican o eliminan los mensajes.
+2. Los mensajes dependen mucho del contexto. Hemos visto muchos casos en los que los desarrolladores dan por sentada una estructura gramatical al redactar sus mensajes. Los botones y las llamadas a la acción también se traducen de forma distinta a las etiquetas.
+3. El estilo del texto también depende del propio mensaje. Aspectos como el truncamiento y el uso de mayúsculas influyen sin duda en los mensajes.
+4. Mejor integración con las cadenas de herramientas. La mayoría no puede comprobar referencias entre archivos para validar la sintaxis o el uso.
+
+Consulta [Mejores prácticas de internacionalización](/docs/guides/best-practices) para obtener orientación sobre mensajes completos, formatos adaptados a la configuración regional, nombres de marcas y terminología.
+
+En líneas generales, los mensajes de formatjs usan la [sintaxis de mensajes ICU](/docs/core-concepts/icu-syntax) con un par de mejoras habituales en otros formatos de mensajes como [Fluent](https://github.com/projectfluent/fluent.js/). Esta sección se centra en las formas admitidas de llamar a las API de `formatjs` para poder extraer los mensajes.
+
+## Uso de la API imperativa `intl.formatMessage`
+
+```tsx
+// Method must be exactly `intl.formatMessage`
+intl.formatMessage(
+  {
+    description: 'A message', // Description should be a string literal
+    defaultMessage: 'My name is {name}', // Message should be a string literal
+  },
+  {
+    name: userName,
+  } // Values should be an object literal, but not necessarily every value inside
+)
+```
+
+## Uso de la API de React `<FormattedMessage/>`
+
+```tsx
+<FormattedMessage
+  description="A message" // Description should be a string literal
+  defaultMessage="My name is {name}" // Message should be a string literal
+  values={
+    {
+      name: userName,
+    } // Values should be an object literal, but not necessarily every value inside
+  }
+/>
+```
+
+## Uso de la API de Vue y de métodos de plantilla como `$formatMessage`
+
+```vue
+<template>
+  <p>{{ $formatNumber(3, {style: 'currency', currency: 'USD'}) }}</p>
+</template>
+```
+
+## Declaración anticipada con `defineMessage` para uso posterior (menos recomendable)
+
+```tsx
+const message = defineMessage({
+  description: 'A message', // Description should be a string literal
+  defaultMessage: 'My name is {name}', // Message should be a string literal
+})
+
+intl.formatMessage(message, {name: 'John'}) // My name is John
+
+<FormattedMessage
+  {...message}
+  values={{
+    name: 'John',
+  }}
+/> // My name is John
+```
+
+<Admonition type="caution">
+  Nos basamos en el AST para extraer los mensajes del código, así que asegúrate
+  de llamar a `intl.formatMessage()`, usar nuestros componentes integrados de
+  React, usar nuestros métodos de Vue o configurar correctamente
+  `--additionalFunctionNames`/`--additionalComponentNames` en nuestra
+  [CLI](/docs/tooling/cli).
+</Admonition>
+
+<Admonition type="caution">
+  Puedes declarar un mensaje sin darle formato de inmediato mediante
+  `defineMessage` y nuestro extractor podrá extraerlo de todos modos. Sin
+  embargo, nuestra regla de lint
+  [enforce-placeholders](/docs/tooling/linter#enforce-placeholders) no podrá
+  analizarlo.
+</Admonition>

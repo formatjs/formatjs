@@ -1,0 +1,63 @@
+Uno de nuestros objetivos es que los desarrolladores tengan acceso a las API de Intl más recientes de ECMA-402. Por eso, FormatJS también ofrece varios polyfills de alta calidad, probados exhaustivamente con el [conjunto oficial de pruebas de conformidad de ECMAScript](https://github.com/tc39/test262).
+
+Nuestra lista actual de polyfills incluye:
+
+- [Temporal](/docs/polyfills/temporal) para fechas, horas, calendarios y zonas horarias
+- [Intl.PluralRules](/docs/polyfills/intl-pluralrules)
+- [Intl.RelativeTimeFormat](/docs/polyfills/intl-relativetimeformat)
+- [Intl.ListFormat](/docs/polyfills/intl-listformat)
+- [Intl.DisplayNames](/docs/polyfills/intl-displaynames)
+- [Intl.NumberFormat](/docs/polyfills/intl-numberformat) (ES2020)
+- [Intl.Collator](/docs/polyfills/intl-collator)
+- [Intl.Locale](/docs/polyfills/intl-locale)
+- [Intl.LocaleMatcher](/docs/polyfills/intl-localematcher)
+- [Intl.getCanonicalLocales](/docs/polyfills/intl-getcanonicallocales)
+- [Intl.DateTimeFormat](/docs/polyfills/intl-datetimeformat) (ES2020)
+- [Intl.Segmenter](/docs/polyfills/intl-segmenter)
+- [Intl.DurationFormat](/docs/polyfills/intl-durationformat)
+- [Intl.supportedValuesOf](/docs/polyfills/intl-supportedvaluesof)
+
+![Jerarquía de polyfills](/img/polyfills.svg)
+
+# Datos de configuración regional
+
+Los datos de los polyfills usan [CLDR 49](https://cldr.unicode.org/downloads/cldr-49).
+DateTimeFormat, NumberFormat, DisplayNames, ListFormat y RelativeTimeFormat
+ofrecen 657 archivos de datos de configuración regional. Respecto a CLDR 48.2, en el proyecto original se agregaron cinco configuraciones regionales
+y se eliminaron 114; las importaciones de las configuraciones eliminadas, como `locale-data/aa`,
+ya no están disponibles. Comprueba los archivos de datos disponibles al actualizar.
+Los nombres localizados y los patrones de formato también pueden cambiar entre versiones de CLDR.
+
+Los scripts de configuración regional registran los datos de inmediato si el polyfill está instalado o los ponen
+en cola hasta que se instale. Cada script incluye sus datos una sola vez y limita el ámbito de sus variables
+temporales, por lo que se pueden cargar varios scripts de configuración regional juntos.
+
+# Entradas numéricas
+
+DateTimeFormat, RelativeTimeFormat, los campos de duración y las opciones numéricas usan
+la conversión a Number de ECMAScript y rechazan las entradas BigInt. Los valores a los que se da formato con NumberFormat y
+PluralRules admiten BigInt mediante una conversión independiente
+a valor matemático.
+
+# Integración con polyfill-fastly.io
+
+Para casos de uso básicos, recomendamos usar [polyfill-fastly.io](https://polyfill-fastly.io/) o [polyfill-library](https://github.com/mrhenry/polyfill-library) para generar el bundle de polyfills, ya que resuelven automáticamente las dependencias anteriores.
+
+## Pruebas de conformidad
+
+El repositorio ejecuta Test262 tanto con cada polyfill instalado por separado como
+con los doce instalados a la vez. Las pruebas combinadas cubren interacciones que una
+prueba aislada podría delegar en las implementaciones nativas de Intl.
+
+Ejecuta `bazel test //tools/test262:combined` para realizar las comprobaciones de regresión combinadas.
+Una referencia de fallos revisada no equivale a la conformidad total. Usa el destino
+`test262-strict` de un paquete o `//tools/test262:combined-<polyfill>-strict` para
+comprobar que no haya fallos. Los recuentos y los fallos pendientes se registran en
+[`knowledge-base/014-test262-conformance.md`](https://github.com/formatjs/formatjs/blob/main/knowledge-base/014-test262-conformance.md).
+
+Los conjuntos de pruebas combinados usan cuatro procesos de trabajo del entorno de pruebas con las correspondientes reservas de CPU. Esto
+permite ejecutar el conjunto completo dentro de los límites de tiempo de CI sin perder el aislamiento
+de procesos por prueba ni excluir ninguna prueba.
+
+Los scripts de inicialización de Test262 cargan datos de prueba compartidos para los metadatos de configuración regional del proyecto original,
+incluidas las dependencias que se usan cuando se instalan todos los polyfills juntos.
