@@ -60,7 +60,7 @@ describe('extract file reads', () => {
       return `defineMessage({id: 'message.${id}', defaultMessage: 'Message ${id}'})`
     })
 
-    const result = JSON.parse(await extract(files, {}))
+    const result = JSON.parse(await extract(files, {onMsgExtracted: () => {}}))
 
     expect(maxInFlight).toBe(limit)
     expect(Object.keys(result)).toHaveLength(files.length)
@@ -95,7 +95,11 @@ describe('extract file reads', () => {
       )
 
       await expect(
-        extractAndWrite([good, bad], {outFile, throws})
+        extractAndWrite([good, bad], {
+          outFile,
+          throws,
+          onMsgError: () => {},
+        })
       ).rejects.toBe(error)
       expect(await actualFs.readFile(outFile, 'utf8')).toBe(previousCatalog)
     }
@@ -105,7 +109,7 @@ describe('extract file reads', () => {
     const outFile = join(tempDir, 'messages.json')
     await expect(
       extractAndWrite([join(tempDir, 'missing.ts')], {outFile})
-    ).rejects.toMatchObject({code: 'ENOENT'})
+    ).rejects.toThrow(/Failed to resolve input file/)
     await expect(actualFs.stat(outFile)).rejects.toMatchObject({code: 'ENOENT'})
   })
 
@@ -117,7 +121,9 @@ describe('extract file reads', () => {
         await new Promise(resolve => setTimeout(resolve, 10))
       return `defineMessage({id: 'duplicate', defaultMessage: '${file}'})`
     })
-    expect(JSON.parse(await extract(files, {}))).toEqual({
+    expect(
+      JSON.parse(await extract(files, {onMsgExtracted: () => {}}))
+    ).toEqual({
       duplicate: {defaultMessage: 'last.ts'},
     })
   })

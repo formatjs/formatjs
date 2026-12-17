@@ -1,10 +1,12 @@
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, HashMap};
 use std::path::PathBuf;
 
 use formatjs_cli::compile::{self as cli_compile, PseudoLocale};
+use formatjs_cli::compile_folder as cli_compile_folder;
 use formatjs_cli::extract as cli_extract;
 use formatjs_cli::formatters::Formatter;
 use formatjs_cli::id_generator::IdGenerator;
+use formatjs_cli::verify as cli_verify;
 use napi::Error;
 use napi_derive::napi;
 
@@ -46,6 +48,27 @@ pub struct ExtractOptions {
 pub struct ExtractSourceInput {
     pub filename: String,
     pub source: String,
+}
+
+#[napi]
+pub fn verify_icu(
+    catalogs_json: String,
+    source_locale: String,
+    missing_keys: bool,
+    extra_keys: bool,
+    structural_equality: bool,
+) -> napi::Result<String> {
+    let catalogs: HashMap<String, serde_json::Value> =
+        serde_json::from_str(&catalogs_json).map_err(to_napi_error)?;
+    let report = cli_verify::verify_icu_catalogs(
+        &catalogs,
+        &source_locale,
+        missing_keys,
+        extra_keys,
+        structural_equality,
+    )
+    .map_err(|error| Error::from_reason(format!("{error:#}")))?;
+    serde_json::to_string(&report).map_err(to_napi_error)
 }
 
 #[napi]
@@ -178,6 +201,29 @@ pub fn compile(
 
     cli_compile::compile_to_string(
         &files,
+        parse_formatter(opts.format)?,
+        opts.ast.unwrap_or(false),
+        opts.skip_errors.unwrap_or(false),
+        parse_pseudo_locale(opts.pseudo_locale)?,
+        opts.ignore_tag.unwrap_or(false),
+        opts.follow_links.unwrap_or(true),
+    )
+    .map_err(to_napi_error)
+}
+
+#[napi]
+pub fn compile_folder(
+    files: Vec<String>,
+    out_folder: String,
+    opts: Option<CompileOptions>,
+) -> napi::Result<()> {
+    let opts = opts.unwrap_or_default();
+    let files = files.into_iter().map(PathBuf::from).collect::<Vec<_>>();
+    let out_folder = PathBuf::from(out_folder);
+
+    cli_compile_folder::compile_files_to_folder(
+        &files,
+        &out_folder,
         parse_formatter(opts.format)?,
         opts.ast.unwrap_or(false),
         opts.skip_errors.unwrap_or(false),

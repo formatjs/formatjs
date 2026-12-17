@@ -112,7 +112,7 @@ export async function compile(
   })
 }
 
-function isBuiltinFormatter(
+export function isBuiltinFormatter(
   format: string | Formatter<unknown>
 ): format is string {
   return typeof format === 'string' && BUILTIN_FORMATTERS.has(format)

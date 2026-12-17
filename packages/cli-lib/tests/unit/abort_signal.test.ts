@@ -1,6 +1,7 @@
 import {describe, it, expect} from 'vitest'
 import {extract} from '#packages/cli-lib/extract'
 import {compile} from '#packages/cli-lib/compile'
+import compileFolder from '#packages/cli-lib/compile_folder'
 
 describe('AbortSignal support', () => {
   describe('extract()', () => {
@@ -27,6 +28,18 @@ describe('AbortSignal support', () => {
       controller.abort()
       await expect(
         compile(['nonexistent.json'], {signal: controller.signal})
+      ).rejects.toThrow()
+    })
+  })
+
+  describe('compileFolder()', () => {
+    it('rejects when signal is already aborted', async () => {
+      const controller = new AbortController()
+      controller.abort()
+      await expect(
+        compileFolder(['nonexistent.json'], '/tmp/out', {
+          signal: controller.signal,
+        })
       ).rejects.toThrow()
     })
   })

@@ -1,9 +1,52 @@
 use anyhow::{Context, Result};
-use std::path::PathBuf;
+use rayon::prelude::*;
+use std::path::{Path, PathBuf};
 use walkdir::WalkDir;
 
 use crate::compile;
 use crate::formatters::Formatter;
+
+/// Batch compile an explicit list of translation JSON files into `out_folder`,
+/// writing each file using its basename (matching `@formatjs/cli-lib`'s `compileFolder`).
+#[allow(clippy::too_many_arguments)]
+pub fn compile_files_to_folder(
+    files: &[PathBuf],
+    out_folder: &Path,
+    format: Option<Formatter>,
+    ast: bool,
+    skip_errors: bool,
+    pseudo_locale: Option<compile::PseudoLocale>,
+    ignore_tag: bool,
+    follow_links: bool,
+) -> Result<()> {
+    if files.is_empty() {
+        return Ok(());
+    }
+
+    std::fs::create_dir_all(out_folder).with_context(|| {
+        format!(
+            "Failed to create output directory: {}",
+            out_folder.display()
+        )
+    })?;
+
+    files.par_iter().try_for_each(|file| -> Result<()> {
+        let filename = file
+            .file_name()
+            .with_context(|| format!("Failed to get filename for {}", file.display()))?;
+        let out_file = out_folder.join(filename);
+        compile::compile(
+            std::slice::from_ref(file),
+            format,
+            Some(&out_file),
+            ast,
+            skip_errors,
+            pseudo_locale,
+            ignore_tag,
+            follow_links,
+        )
+    })
+}
 
 /// Batch compile all extracted translation JSON files in a folder.
 ///
