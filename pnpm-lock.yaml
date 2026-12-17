@@ -543,7 +543,7 @@ importers:
         version: 2.1.1
       codescythe:
         specifier: ^0.11.0
-        version: 0.11.3
+        version: 0.11.5
       commander:
         specifier: ^15.0.0
         version: 15.1.0
@@ -4794,23 +4794,23 @@ packages:
     resolution: {integrity: sha512-QVb0dM5HvG+uaxitm8wONl7jltx8dqhfU33DcqtOZcLSVIKSDDLDi7+0LbAKiyI8hD9u42m2YxXSkMGWThaecQ==}
     engines: {iojs: '>= 1.0.0', node: '>= 0.12.0'}
 
-  codescythe-darwin-arm64@0.11.3:
-    resolution: {integrity: sha512-ye2JWI2qgNe0RjM1yNfvWczSN37MKAg9pWBTc+golpSiCxWR0afiu3scpbE62zINqC07RMGgY+DFnrG+Kr/4bw==}
+  codescythe-darwin-arm64@0.11.5:
+    resolution: {integrity: sha512-s3hKWP15lSGGxJmP0WZkXAY9IGkmKbR1aabHtBa1OquCIN6wScAErB0smJ5UeP3QYCvKPxBmHvw2+1rtjRiCyg==}
     cpu: [arm64]
     os: [darwin]
 
-  codescythe-linux-amd64@0.11.3:
-    resolution: {integrity: sha512-buqBRoprWGJrmd0CiV4DHeLkE+tiiwHv0lhgt7TBDpE97u5cuwmjSr05vvihGMyctiVbF9nxsDEuku1JlXxPbQ==}
+  codescythe-linux-amd64@0.11.5:
+    resolution: {integrity: sha512-aSJWAnH2NeHAEFxPMnk/7x/ojJt68OBjPEVIq8e0dE2cxlB1KodeNI3vVsCFYRqqbrTED/STNb/Km2Xip+X1AA==}
     cpu: [x64]
     os: [linux]
 
-  codescythe-linux-arm64@0.11.3:
-    resolution: {integrity: sha512-bP943phq76yiTmim2PwKrSmLbq/9HpiYdA23iuPmggRluJWceMCz8qIAEufGm5XdtKStPdxx22e0Wyq5Q/5L2A==}
+  codescythe-linux-arm64@0.11.5:
+    resolution: {integrity: sha512-nMUfnMNetCbLm4fo1oxnchMdC/ZqT0GSszIZ6dRfNHBh7tCn9J1aUiJebJcTKs5i/H7/FJ7lqjU6BJ19wtaE+w==}
     cpu: [arm64]
     os: [linux]
 
-  codescythe@0.11.3:
-    resolution: {integrity: sha512-L8+Lp97kVTFdty1dHoD08ul9K/mGdOvMvZ0sYQ7HwHw5spNEl2S+faMrZqC/1vqhoIp+mPJnjmlRN4zqUH7siQ==}
+  codescythe@0.11.5:
+    resolution: {integrity: sha512-djyZzQL5hGDRS9TkpLAWLFoBRr3cB7wgWIw7dJCMEjuLVYxqLiu5UeRrkDac1XRCo+YBVwYq9KT0exFzGkC9Qg==}
     engines: {node: '>=22.18.0'}
     hasBin: true
 
@@ -11483,20 +11483,20 @@ snapshots:
 
   co@4.6.0: {}
 
-  codescythe-darwin-arm64@0.11.3:
+  codescythe-darwin-arm64@0.11.5:
     optional: true
 
-  codescythe-linux-amd64@0.11.3:
+  codescythe-linux-amd64@0.11.5:
     optional: true
 
-  codescythe-linux-arm64@0.11.3:
+  codescythe-linux-arm64@0.11.5:
     optional: true
 
-  codescythe@0.11.3:
+  codescythe@0.11.5:
     optionalDependencies:
-      codescythe-darwin-arm64: 0.11.3
-      codescythe-linux-amd64: 0.11.3
-      codescythe-linux-arm64: 0.11.3
+      codescythe-darwin-arm64: 0.11.5
+      codescythe-linux-amd64: 0.11.5
+      codescythe-linux-arm64: 0.11.5
 
   collapse-white-space@2.1.0: {}
 
