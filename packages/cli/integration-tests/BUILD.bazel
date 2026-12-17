@@ -20,11 +20,6 @@ copy_file(
     visibility = ["//visibility:private"],
 )
 
-GLIMMER_HBS_DEPS = [
-    "//:node_modules/@glimmer/syntax",
-    "//:node_modules/content-tag",
-]
-
 # Export fixtures for use by Rust CLI integration tests
 filegroup(
     name = "compile_fixtures",
@@ -114,11 +109,8 @@ vitest(
         exclude = ["extract-vue/*.test.ts"],
     ),
     deps = [
-        "//:node_modules/@babel/types",
         "//:node_modules/@formatjs/cli",
-        "//:node_modules/@vue/compiler-core",
         "//:node_modules/fast-glob",
-        "//:node_modules/vue",
     ],
 )
 
@@ -132,10 +124,9 @@ vitest(
         exclude = ["extract-glimmer/*.test.ts"],
     ),
     deps = [
-        "//:node_modules/@babel/types",
         "//:node_modules/@formatjs/cli",
         "//:node_modules/fast-glob",
-    ] + GLIMMER_HBS_DEPS,
+    ],
 )
 
 vitest(

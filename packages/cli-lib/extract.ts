@@ -17,7 +17,6 @@ import {
 import {
   extractSourcesWithNative,
   extractWithNative,
-  generateIdWithNative,
   type NativeMessageDescriptor,
 } from '#packages/cli-lib/native.js'
 import {
@@ -122,21 +121,27 @@ function calculateLineColFromOffset(
   return {line: lines.length, col: lastLine.length}
 }
 
+const NATIVE_EXTRACT_EXTENSIONS = new Set([
+  '.cjs',
+  '.cts',
+  '.gjs',
+  '.gts',
+  '.hbs',
+  '.js',
+  '.jsx',
+  '.mjs',
+  '.mts',
+  '.py',
+  '.rs',
+  '.svelte',
+  '.ts',
+  '.tsx',
+  '.vue',
+])
+
 function nativeScriptFilename(filename: string): string {
   const extension = extname(filename).toLowerCase()
-  if (
-    [
-      '.cjs',
-      '.cts',
-      '.js',
-      '.jsx',
-      '.mjs',
-      '.mts',
-      '.rs',
-      '.ts',
-      '.tsx',
-    ].includes(extension)
-  ) {
+  if (NATIVE_EXTRACT_EXTENSIONS.has(extension)) {
     return filename
   }
   return `${filename}.tsx`
@@ -176,30 +181,26 @@ async function processFile(source: string, fn: string, opts: ExtractOpts) {
     messages = messages.concat(extracted)
     opts.onMsgExtracted?.(filePath, extracted)
   }
-  const scriptParseFn = (
-    scriptSource: string,
-    sourceOffset = 0,
-    wrapperOffset = 0
-  ): void => {
-    const result = extractSourcesWithNative(
-      [{filename: nativeScriptFilename(fn), source: scriptSource}],
-      {
-        additionalComponentNames: [
-          '$formatMessage',
-          ...(opts.additionalComponentNames || []),
-        ],
-        additionalFunctionNames: opts.additionalFunctionNames,
-        extractSourceLocation: opts.extractSourceLocation,
-        idInterpolationPattern,
-        pragma: opts.pragma,
-        preserveWhitespace: opts.preserveWhitespace,
-        flatten: opts.flatten,
-        throws: opts.throws,
-      },
-      typeof opts.overrideIdFn !== 'function'
-    )
-    const file = result.files[0]
-    if (!file) return
+  debug('Processing %s using native extractor', fn)
+  const result = extractSourcesWithNative(
+    [{filename: nativeScriptFilename(fn), source}],
+    {
+      additionalComponentNames: [
+        '$formatMessage',
+        ...(opts.additionalComponentNames || []),
+      ],
+      additionalFunctionNames: opts.additionalFunctionNames,
+      extractSourceLocation: opts.extractSourceLocation,
+      idInterpolationPattern,
+      pragma: opts.pragma,
+      preserveWhitespace: opts.preserveWhitespace,
+      flatten: opts.flatten,
+      throws: opts.throws,
+    },
+    typeof opts.overrideIdFn !== 'function'
+  )
+  const file = result.files[0]
+  if (file) {
     if (file.meta) {
       meta = {...meta, ...file.meta}
     }
@@ -214,21 +215,11 @@ async function processFile(source: string, fn: string, opts: ExtractOpts) {
         const start =
           message.start === undefined
             ? undefined
-            : sourceOffset +
-              Math.max(
-                0,
-                byteOffsetToStringOffset(scriptSource, message.start) -
-                  wrapperOffset
-              )
+            : byteOffsetToStringOffset(source, message.start)
         const end =
           message.end === undefined
             ? undefined
-            : sourceOffset +
-              Math.max(
-                0,
-                byteOffsetToStringOffset(scriptSource, message.end) -
-                  wrapperOffset
-              )
+            : byteOffsetToStringOffset(source, message.end)
         return {
           ...message,
           file: fn,
@@ -239,44 +230,6 @@ async function processFile(source: string, fn: string, opts: ExtractOpts) {
       })
     }
     collectMessages(fn, extracted)
-  }
-  const hbsOptions: ExtractTransformOptions = {
-    ...opts,
-    overrideIdFn:
-      typeof opts.overrideIdFn === 'function'
-        ? opts.overrideIdFn
-        : (id, defaultMessage, description, filename) =>
-            id ||
-            generateIdWithNative(
-              idInterpolationPattern,
-              defaultMessage,
-              description,
-              filename
-            ),
-    onMsgExtracted: collectMessages,
-    onMetaExtracted(_filePath, extractedMeta) {
-      meta = {...meta, ...extractedMeta}
-    },
-  }
-  if (fn.endsWith('.vue')) {
-    debug('Processing %s using vue extractor', fn)
-    const {parseFile} = await import('./vue_extractor.js')
-    parseFile(source, fn, scriptParseFn)
-  } else if (fn.endsWith('.svelte')) {
-    debug('Processing %s using svelte extractor', fn)
-    const {parseFile} = await import('./svelte_extractor.js')
-    parseFile(source, fn, scriptParseFn)
-  } else if (fn.endsWith('.hbs')) {
-    debug('Processing %s using hbs extractor', fn)
-    const {parseFile} = await import('./hbs_extractor.js')
-    parseFile(source, fn, hbsOptions)
-  } else if (fn.endsWith('.gts') || fn.endsWith('.gjs')) {
-    debug('Processing %s as gts/gjs file', fn)
-    const {parseFile} = await import('./gts_extractor.js')
-    parseFile(source, fn, hbsOptions, scriptParseFn)
-  } else {
-    debug('Processing %s using native extractor', fn)
-    scriptParseFn(source)
   }
   debug('Done extracting %s messages: %s', fn, messages)
   if (meta) {
@@ -320,19 +273,6 @@ async function mapWithConcurrencyLimit<T, R>(
   )
   return results
 }
-
-const NATIVE_EXTRACT_EXTENSIONS = new Set([
-  '.cjs',
-  '.cts',
-  '.js',
-  '.jsx',
-  '.mjs',
-  '.mts',
-  '.py',
-  '.rs',
-  '.ts',
-  '.tsx',
-])
 
 function canUseNativeExtractFastPath(
   files: readonly string[],

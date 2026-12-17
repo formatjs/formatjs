@@ -32,7 +32,6 @@
     "./static-evaluation": "./static-evaluation.js"
   },
   "dependencies": {
-    "@babel/types": "8",
     "@bazel/runfiles": "6",
     "@emnapi/core": "2.0.0-beta.6",
     "@emnapi/runtime": "2.0.0-beta.6",
@@ -44,39 +43,6 @@
     "fs-extra": "11",
     "json-stable-stringify": "1",
     "loud-rejection": "2"
-  },
-  "peerDependencies": {
-    "@glimmer/syntax": "^0.84.3 || ^0.95.0 || ^0.97.0",
-    "@vue/compiler-core": "3",
-    "content-tag": "4",
-    "svelte": "5",
-    "vue": "3"
-  },
-  "peerDependenciesMeta": {
-    "@glimmer/env": {
-      "optional": true
-    },
-    "@glimmer/reference": {
-      "optional": true
-    },
-    "@glimmer/syntax": {
-      "optional": true
-    },
-    "@glimmer/validator": {
-      "optional": true
-    },
-    "@vue/compiler-core": {
-      "optional": true
-    },
-    "content-tag": {
-      "optional": true
-    },
-    "svelte": {
-      "optional": true
-    },
-    "vue": {
-      "optional": true
-    }
   },
   "optionalDependencies": {
     "@formatjs/cli-native-darwin-arm64": "workspace:*",
