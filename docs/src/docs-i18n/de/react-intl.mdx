@@ -91,17 +91,19 @@ Das npm-Paket `react-intl` wird als ES-Module mit den folgenden Einstiegspunkten
 
 ### Modul-Bundler
 
-React Intl ist auf das Zusammenspiel mit Modul-Bundlern wie Browserify, Webpack und Rollup ausgelegt. Damit können Sie React Intl für den Browser bündeln:
+React Intl funktioniert mit jedem Bundler, der ES-Module und `"exports"` in `package.json` unterstützt, etwa Vite, Rollup, webpack oder esbuild:
 
-- Das Feld `"browser"` in `package.json` ist so konfiguriert, dass beim Bündeln nur grundlegende englische Gebietsschemadaten einbezogen werden. Bei Verwendung des Moduls `"main"` in Node werden also alle Gebietsschemadaten geladen, beim Bündeln für den Browser bleiben die übrigen Daten unberücksichtigt.
+- Das Paket ist ausschließlich als ES-Modul verfügbar (`"type": "module"` in `package.json`). Es gibt weder einen CommonJS- noch einen UMD-Build.
 
-- Eine ES6-Version von React Intl ist unter `"jsnext:main"` und `"module"` in `package.json` angegeben und kann mit Rollup verwendet werden.
+- In `package.json` ist `"sideEffects": false` gesetzt, sodass Bundler nicht verwendete Exporte per Tree-Shaking entfernen können.
 
-- Warnungen für die Entwicklung sind in die Bedingung `process.env.NODE_ENV !== 'production'` eingeschlossen. So können Sie beim Bündeln und Minifizieren `NODE_ENV` angeben, um diese Codeblöcke entfernen zu lassen.
+- Die Standard-Handler für `onError` und `onWarn` geben nur dann Meldungen aus, wenn `process.env.NODE_ENV !== 'production'` gilt. Setzen Sie `NODE_ENV` beim Bündeln und Minifizieren auf `production`, damit diese Codeblöcke entfernt werden.
+
+- Es werden keine Gebietsschemadaten gebündelt. Für die Formatierung verwendet React Intl die `Intl`-APIs der Laufzeitumgebung. Welche Polyfills Sie gegebenenfalls benötigen, erfahren Sie unter [Laufzeitanforderungen](#laufzeitanforderungen).
 
 ## Das React-Intl-Modul
 
-Die ES6-, CommonJS- und UMD-Versionen von React Intl stellen dieselben benannten Exporte bereit:
+Der Einstiegspunkt `react-intl` stellt unter anderem folgende benannte Exporte bereit:
 
 - [`useIntl`](/docs/react-intl/api#useintl-hook)
 - [`defineMessages`](/docs/react-intl/api#definemessagesdefinemessage)
@@ -112,12 +114,6 @@ Die ES6-, CommonJS- und UMD-Versionen von React Intl stellen dieselben benannten
 - [`FormattedNumber`](/docs/react-intl/components#formattednumber)
 - [`FormattedPlural`](/docs/react-intl/components#formattedplural)
 - [`FormattedMessage`](/docs/react-intl/components#formattedmessage)
-
-<Admonition type="danger" title="react">
-  Wenn Sie die UMD-Version von React Intl _ohne_ Modulsystem verwenden, erwartet
-  sie `react` in der globalen Variablen **`React`** und stellt die oben
-  genannten Exporte über die globale Variable **`ReactIntl`** bereit.
-</Admonition>
 
 ## Einen i18n-Kontext erstellen
 

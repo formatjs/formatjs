@@ -93,17 +93,19 @@ pnpm add react-intl
 
 ### أدوات تجميع الوحدات
 
-جعلنا React Intl تعمل بسلاسة مع أدوات تجميع الوحدات مثل Browserify أو Webpack أو Rollup التي يمكن استخدامها لتجميع React Intl للمتصفح:
+تعمل React Intl مع أي أداة تجميع تفهم وحدات ES وحقل `"exports"` في `package.json`، مثل Vite أو Rollup أو webpack أو esbuild:
 
-- تم تحديد الحقل `"browser"` في `package.json` بحيث لا تُضمَّن سوى بيانات اللغة الإنجليزية الأساسية عند التجميع. بهذه الطريقة، عند استخدام الوحدة `"main"` في Node تُحمَّل جميع بيانات اللغات المحلية، لكنها تُتجاهل عند التجميع للمتصفح.
+- الحزمة بصيغة ESM فقط (`"type": "module"` في `package.json`). لا يوجد إصدار CommonJS أو UMD.
 
-- يتم توفير نسخة ES6 من React Intl عبر `"jsnext:main"` و`"module"` في `package.json` ويمكن استخدامها مع Rollup.
+- تم تعيين `"sideEffects": false` في `package.json`، مما يتيح لأدوات التجميع إزالة الصادرات غير المستخدمة (tree-shaking).
 
-- تُغلّف تحذيرات وقت التطوير بشرط `process.env.NODE_ENV !== 'production'`، مما يتيح لك تحديد `NODE_ENV` أثناء التجميع والتصغير لإزالة كتل الشيفرة هذه.
+- تسجّل معالجات `onError` و`onWarn` الافتراضية فقط عندما يكون `process.env.NODE_ENV !== 'production'`. اضبط `NODE_ENV` على `production` أثناء التجميع والتصغير لإزالة كتل الشيفرة هذه.
+
+- لا تُضمَّن أي بيانات لغات محلية في الحزمة. يعتمد التنسيق على واجهات برمجة `Intl` في بيئة التشغيل؛ راجع [متطلبات بيئة التشغيل](#متطلبات-بيئة-التشغيل) لمعرفة المكتبات التكميلية التي قد تحتاجها.
 
 ## وحدة React Intl
 
-سواء استخدمت نسخة ES6 أو CommonJS أو UMD من React Intl، فإنها جميعاً توفر الصادرات المسمّاة نفسها:
+توفر نقطة الدخول `react-intl` صادرات مسمّاة تشمل:
 
 - [`useIntl`](/docs/react-intl/api#الخطاف-useintl)
 - [`defineMessages`](/docs/react-intl/api#definemessagesdefinemessage)
@@ -114,12 +116,6 @@ pnpm add react-intl
 - [`FormattedNumber`](/docs/react-intl/components#formattednumber)
 - [`FormattedPlural`](/docs/react-intl/components#formattedplural)
 - [`FormattedMessage`](/docs/react-intl/components#formattedmessage)
-
-<Admonition type="danger" title="react">
-  عند استخدام نسخة UMD من React Intl _دون_ نظام وحدات، ستتوقع وجود `react` على
-  المتغير العام: **`React`**، وستضع الصادرات المسمّاة أعلاه على المتغير العام:
-  **`ReactIntl`**.
-</Admonition>
 
 ## إنشاء سياق التدويل (I18n)
 

@@ -93,17 +93,19 @@ Le paquet npm `react-intl` est distribué sous forme de modules ES avec les poin
 
 ### Bundlers de modules
 
-Nous avons conçu React Intl pour qu'il fonctionne bien avec les bundlers de modules tels que Browserify, Webpack ou Rollup, qui peuvent être utilisés pour bundler React Intl pour le navigateur :
+React Intl fonctionne avec tout bundler prenant en charge les modules ES et `"exports"` dans `package.json`, tels que Vite, Rollup, webpack ou esbuild :
 
-- Le champ `"browser"` dans `package.json` est spécifié de sorte que seules les données de locale anglaises de base soient incluses lors du bundling. Ainsi, lors de l'utilisation du module `"main"` dans Node, toutes les données de locale sont chargées, mais ignorées lors du bundling pour le navigateur.
+- Le paquet est exclusivement ESM (`"type": "module"` dans `package.json`). Il n'existe pas de build CommonJS ni UMD.
 
-- Une version ES6 de React Intl est fournie via `"jsnext:main"` et `"module"` dans `package.json` et peut être utilisée avec Rollup.
+- `"sideEffects": false` est défini dans `package.json`, afin que les bundlers puissent éliminer par tree-shaking les exports que vous n'utilisez pas.
 
-- Les avertissements en phase de développement sont encapsulés dans `process.env.NODE_ENV !== 'production'`, ce qui vous permet de spécifier `NODE_ENV` lors du bundling et de la minification afin que ces blocs de code soient supprimés.
+- Les gestionnaires par défaut `onError` et `onWarn` n'enregistrent des messages que lorsque `process.env.NODE_ENV !== 'production'`. Définissez `NODE_ENV` sur `production` lors du bundling et de la minification afin que ces blocs de code soient supprimés.
+
+- Aucune donnée de locale n'est bundlée. Le formatage s'appuie sur les API `Intl` du runtime ; consultez [Prérequis d'exécution](#prérequis-dexécution) pour les polyfills dont vous pourriez avoir besoin.
 
 ## Le module React Intl
 
-Que vous utilisiez la version ES6, CommonJS ou UMD de React Intl, toutes fournissent les mêmes exports nommés :
+Le point d'entrée `react-intl` fournit des exports nommés, notamment :
 
 - [`useIntl`](/docs/react-intl/api#hook-useintl)
 - [`defineMessages`](/docs/react-intl/api#definemessagesdefinemessage)
@@ -114,13 +116,6 @@ Que vous utilisiez la version ES6, CommonJS ou UMD de React Intl, toutes fournis
 - [`FormattedNumber`](/docs/react-intl/components#formattednumber)
 - [`FormattedPlural`](/docs/react-intl/components#formattedplural)
 - [`FormattedMessage`](/docs/react-intl/components#formattedmessage)
-
-<Admonition type="danger" title="react">
-  Lorsque vous utilisez la version UMD de React Intl _sans_ système de modules,
-  elle s'attendra à ce que `react` existe sur la variable globale **`React`**,
-  et placera les exports nommés ci-dessus sur la variable globale
-  **`ReactIntl`**.
-</Admonition>
 
 ## Créer un contexte i18n
 
