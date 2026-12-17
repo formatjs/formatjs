@@ -358,20 +358,6 @@ export function extractSourcesWithNative(
   return JSON.parse(native.extractSources(sources, opts, generateIds))
 }
 
-export function generateIdWithNative(
-  pattern: string,
-  defaultMessage?: string,
-  description?: string | object,
-  filename?: string
-): string {
-  return loadNative().generateId(
-    pattern,
-    defaultMessage,
-    description === undefined ? undefined : JSON.stringify(description),
-    filename
-  )
-}
-
 export interface NativeIcuStructuralError {
   key: string
   error: string

@@ -781,18 +781,6 @@ importers:
       '@emnapi/runtime':
         specifier: 2.0.0-beta.6
         version: 2.0.0-beta.6
-      '@glimmer/syntax':
-        specifier: ^0.84.3 || ^0.95.0 || ^0.97.0
-        version: 0.97.0
-      '@vue/compiler-core':
-        specifier: '3'
-        version: 3.5.47
-      content-tag:
-        specifier: '4'
-        version: 4.3.0
-      vue:
-        specifier: '3'
-        version: 3.5.47(typescript@7.0.2(patch_hash=e8f3253d18aba594ebb6588699219c7533508cf5a9afd35f86b8a2737e7191d0))
     optionalDependencies:
       '@formatjs/cli-native-darwin-arm64':
         specifier: workspace:*
@@ -824,9 +812,6 @@ importers:
 
   packages/cli-lib:
     dependencies:
-      '@babel/types':
-        specifier: '8'
-        version: 8.1.6
       '@bazel/runfiles':
         specifier: '6'
         version: 6.5.0
@@ -839,24 +824,15 @@ importers:
       '@formatjs/icu-messageformat-parser':
         specifier: workspace:*
         version: link:../icu-messageformat-parser
-      '@glimmer/syntax':
-        specifier: ^0.84.3 || ^0.95.0 || ^0.97.0
-        version: 0.97.0
       '@types/fs-extra':
         specifier: '11'
         version: 11.0.4
       '@types/node':
         specifier: 22 || 24 || 26
         version: 24.13.3
-      '@vue/compiler-core':
-        specifier: '3'
-        version: 3.5.47
       commander:
         specifier: '15'
         version: 15.1.0
-      content-tag:
-        specifier: '4'
-        version: 4.3.0
       fast-glob:
         specifier: '3'
         version: 3.3.3
@@ -869,12 +845,6 @@ importers:
       loud-rejection:
         specifier: '2'
         version: 2.2.0
-      svelte:
-        specifier: '5'
-        version: 5.60.2
-      vue:
-        specifier: '3'
-        version: 3.5.47(typescript@7.0.2(patch_hash=e8f3253d18aba594ebb6588699219c7533508cf5a9afd35f86b8a2737e7191d0))
     optionalDependencies:
       '@formatjs/cli-native-darwin-arm64':
         specifier: workspace:*
