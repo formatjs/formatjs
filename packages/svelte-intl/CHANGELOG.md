@@ -3,6 +3,15 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [2.1.9](https://github.com/formatjs/formatjs/compare/@formatjs/svelte-intl@2.1.8...@formatjs/svelte-intl@2.1.9) (2026-12-18)
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @formatjs/intl bumped to 6.2.2
+
 ## [2.1.8](https://github.com/formatjs/formatjs/compare/@formatjs/svelte-intl@2.1.7...@formatjs/svelte-intl@2.1.8) (2026-11-23)
 
 
