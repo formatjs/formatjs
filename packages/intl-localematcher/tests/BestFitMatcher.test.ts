@@ -1,4 +1,5 @@
 import {BestFitMatcher} from '#packages/intl-localematcher/abstract/BestFitMatcher.js'
+import {FilterLocales} from '#packages/intl-localematcher/abstract/LookupSupportedLocales.js'
 import {expect, test} from 'vitest'
 test('BestFitMatcher', function () {
   expect(BestFitMatcher(['fr', 'en'], ['fr-XX', 'en'], () => 'en')).toEqual({
@@ -98,5 +99,74 @@ test('first equivalent request keeps its Unicode extension', () => {
   ).toEqual({
     locale: 'de',
     extension: '-u-co-phonebk',
+  })
+})
+
+test('GH #8512: falls back to ordinary prefix match when distance matching rejects the only language file', () => {
+  const cases: Array<[string[], string, string]> = [
+    [['en', 'zh'], 'zh-TW', 'zh'],
+    [['en', 'zh'], 'zh-Hant', 'zh'],
+    [['en', 'zh'], 'zh-HK', 'zh'],
+    [['en', 'zh'], 'zh-MO', 'zh'],
+    [['en', 'zh'], 'zh-CN', 'zh'],
+    [['en', 'pa'], 'pa-Arab', 'pa'],
+    [['en', 'uz'], 'uz-Cyrl', 'uz'],
+    [['en', 'bs'], 'bs-Cyrl', 'bs'],
+    [['en', 'az'], 'az-IR', 'az'],
+    [['en', 'ha'], 'ha-SD', 'ha'],
+  ]
+  for (const [available, requested, expected] of cases) {
+    expect(BestFitMatcher(available, [requested], () => 'en-US')).toEqual({
+      locale: expected,
+    })
+    expect(FilterLocales(available, [requested], 'best fit')).toEqual([
+      requested,
+    ])
+  }
+})
+
+test('GH #8512: prefers closer script match over prefix fallback when available', () => {
+  expect(
+    BestFitMatcher(['en', 'zh', 'zh-Hant'], ['zh-TW'], () => 'en-US')
+  ).toEqual({
+    locale: 'zh-Hant',
+  })
+  expect(
+    BestFitMatcher(['en', 'zh', 'zh-Hant'], ['zh-HK'], () => 'en-US')
+  ).toEqual({
+    locale: 'zh-Hant',
+  })
+})
+
+test('GH #8512: preserves Unicode extension on prefix fallback', () => {
+  expect(
+    BestFitMatcher(['en', 'zh'], ['zh-TW-u-nu-hanidec'], () => 'en-US')
+  ).toEqual({
+    locale: 'zh',
+    extension: '-u-nu-hanidec',
+  })
+  expect(
+    BestFitMatcher(
+      ['en', 'zh'],
+      ['zh-TW-u-nu-hanidec', 'zh-TW-u-nu-latn'],
+      () => 'en-US'
+    )
+  ).toEqual({
+    locale: 'zh',
+    extension: '-u-nu-hanidec',
+  })
+})
+
+test('GH #8512: keeps pseudolocales isolated on prefix fallback', () => {
+  expect(BestFitMatcher(['en', 'zh'], ['en-XA'], () => 'zh')).toEqual({
+    locale: 'zh',
+  })
+  expect(BestFitMatcher(['en', 'zh'], ['zh-TW-psaccent'], () => 'en')).toEqual({
+    locale: 'en',
+  })
+  expect(
+    BestFitMatcher(['en', 'zh'], ['zh-TW-x-psaccent'], () => 'en')
+  ).toEqual({
+    locale: 'zh',
   })
 })

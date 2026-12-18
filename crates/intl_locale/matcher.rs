@@ -277,6 +277,18 @@ pub fn best_fit(available: &[String], requested: &[String]) -> Result<Option<Str
     Ok(best_fit_requested(available, requested)?.map(|(_, locale)| locale))
 }
 
+fn prefix_fallback(available: &[String], requested: &[String]) -> Option<(usize, String)> {
+    for (index, tag) in requested.iter().enumerate() {
+        let base = without_unicode_extension(tag);
+        if raw_key(&base).is_some() {
+            if let Some(matched) = find_available_prefix(available, &base) {
+                return Some((index, matched.to_owned()));
+            }
+        }
+    }
+    None
+}
+
 /// Return the winning request index as well as its data locale. ResolveLocale
 /// (ECMA-402 §9.2.7 steps 1–2 and 8) uses that request's Unicode extensions.
 /// https://tc39.es/ecma402/#sec-resolvelocale
@@ -294,7 +306,8 @@ pub fn best_fit_requested(
         return Ok(Some(result));
     }
     let matcher = shared_matcher(available)?;
-    match_requested(&matcher.distance, requested)
+    Ok(match_requested(&matcher.distance, requested)?
+        .or_else(|| prefix_fallback(available, requested)))
 }
 
 fn shared_matcher(available: &[String]) -> Result<Arc<PreparedMatcher>, LocaleError> {
@@ -475,6 +488,7 @@ impl AvailableLocales {
                 return Ok(Some((0, self.locales[*index].clone())));
             }
         }
-        match_requested(&matcher.distance, requested)
+        Ok(match_requested(&matcher.distance, requested)?
+            .or_else(|| prefix_fallback(&self.locales, requested)))
     }
 }

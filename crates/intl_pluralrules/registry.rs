@@ -162,9 +162,6 @@ impl Registry {
                 .available
                 .best_fit(requested)
                 .map_err(|_| Error::InvalidOption("locales"))?
-                .or_else(|| {
-                    formatjs_intl_locale::matcher::lookup(inner.available.as_slice(), requested)
-                })
         };
         matched
             .or_else(|| formatjs_intl_locale::matcher::host_default(inner.available.as_slice()))

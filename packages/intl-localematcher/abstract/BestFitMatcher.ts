@@ -1,6 +1,8 @@
+import {BestAvailableLocale} from '#packages/intl-localematcher/abstract/BestAvailableLocale.js'
 import {setDataProperty} from '#packages/intl-localematcher/abstract/intrinsics.js'
 import type {LookupMatcherResult} from '#packages/intl-localematcher/abstract/types.js'
 import {
+  canUseBestFitPrefixFallback,
   splitUnicodeExtension,
   findBestMatch,
 } from '#packages/intl-localematcher/abstract/utils.js'
@@ -44,6 +46,26 @@ export function BestFitMatcher(
     extension = splitUnicodeExtension(
       noExtensionLocaleMap[result.matchedDesiredLocale]
     ).extension
+  }
+
+  if (!foundLocale) {
+    // Keep ordinary prefix matches when distance matching rejects the request,
+    // matching FilterLocales while keeping ICU pseudolocales isolated.
+    for (let index = 0; index < noExtensionLocales.length; index++) {
+      const noExtensionLocale = noExtensionLocales[index]
+      if (!canUseBestFitPrefixFallback(noExtensionLocale)) continue
+      const availableLocale = BestAvailableLocale(
+        availableLocales,
+        noExtensionLocale
+      )
+      if (availableLocale) {
+        foundLocale = availableLocale
+        extension = splitUnicodeExtension(
+          noExtensionLocaleMap[noExtensionLocale]
+        ).extension
+        break
+      }
+    }
   }
 
   if (!foundLocale) {
