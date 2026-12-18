@@ -25,7 +25,7 @@ import {
 import {defineProperty} from '#packages/ecma402-abstract/utils.js'
 import {currencyDigitsData} from '@formatjs_generated/cldr.number/currency-digits.js'
 import {cardinalRules} from '@formatjs_generated/cldr.number/cardinal-rules.js'
-import {match} from '@formatjs/intl-localematcher'
+import {ResolveLocale} from '@formatjs/intl-localematcher'
 import {FormatNumericToString} from '#packages/ecma402-abstract/NumberFormat/FormatNumericToString.js'
 import {SetNumberFormatDigitOptions} from '#packages/ecma402-abstract/NumberFormat/SetNumberFormatDigitOptions.js'
 import type {NumberFormatDigitInternalSlots} from '#packages/ecma402-abstract/types/number.js'
@@ -142,7 +142,16 @@ function initializeNumberFormat(
     }
     rule ??=
       cardinalRules[dataLocale] ??
-      cardinalRules[match([dataLocale], cardinalLocales, 'en')]
+      cardinalRules[
+        ResolveLocale(
+          cardinalLocales,
+          [dataLocale],
+          {localeMatcher: 'best fit'},
+          [],
+          undefined,
+          () => 'en'
+        ).locale
+      ]
     return rule(formatted, false)
   }
   return numberFormat

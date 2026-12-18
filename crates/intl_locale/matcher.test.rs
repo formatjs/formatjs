@@ -223,16 +223,38 @@ fn native_matcher_agrees_with_icu4j_grid() {
             actual,
             "{line}"
         );
-        assert_eq!(
-            actual
-                .as_ref()
-                .map(|(index, _)| *index as isize)
-                .unwrap_or(-1),
-            expected,
-            "{line}"
-        );
-        if let Some((_, locale)) = actual {
-            assert_eq!(locale, fields[3], "{line}");
+        let prefix_fallback = if expected == -1 {
+            requested.iter().enumerate().find_map(|(index, tag)| {
+                let is_ordinary = !tag.starts_with("und")
+                    && !tag.contains("-Zzzz")
+                    && !tag.contains("-ZZ")
+                    && !tag.split('-').any(|p| matches!(p, "XA" | "XB" | "XC"))
+                    && !tag
+                        .split('-')
+                        .skip(1)
+                        .take_while(|p| p.len() != 1)
+                        .any(|p| matches!(p, "psaccent" | "psbidi" | "pscrack"));
+                is_ordinary
+                    .then(|| lookup(&available, std::slice::from_ref(tag)).map(|m| (index, m)))
+                    .flatten()
+            })
+        } else {
+            None
+        };
+        if let Some((fallback_index, fallback_locale)) = prefix_fallback {
+            assert_eq!(actual, Some((fallback_index, fallback_locale)), "{line}");
+        } else {
+            assert_eq!(
+                actual
+                    .as_ref()
+                    .map(|(index, _)| *index as isize)
+                    .unwrap_or(-1),
+                expected,
+                "{line}"
+            );
+            if let Some((_, locale)) = actual {
+                assert_eq!(locale, fields[3], "{line}");
+            }
         }
         checked += 1;
     }
@@ -251,5 +273,71 @@ fn owned_matching_refreshes_after_registration_and_keeps_request_index() {
     assert_eq!(
         available.best_fit_requested(&requested).unwrap(),
         Some((1, "en-GB".into()))
+    );
+}
+
+#[test]
+fn best_fit_falls_back_to_ordinary_prefix_and_agrees_with_filter() {
+    for (available, requested, expected) in [
+        (vec!["en", "zh"], "zh-TW", "zh"),
+        (vec!["en", "zh"], "zh-Hant", "zh"),
+        (vec!["en", "zh"], "zh-HK", "zh"),
+        (vec!["en", "zh"], "zh-MO", "zh"),
+        (vec!["en", "zh"], "zh-CN", "zh"),
+        (vec!["en", "pa"], "pa-Arab", "pa"),
+        (vec!["en", "uz"], "uz-Cyrl", "uz"),
+        (vec!["en", "bs"], "bs-Cyrl", "bs"),
+        (vec!["en", "az"], "az-IR", "az"),
+        (vec!["en", "ha"], "ha-SD", "ha"),
+    ] {
+        let available = tags(&available);
+        let req = tags(&[requested]);
+        let owned = AvailableLocales::new(available.clone());
+        assert_eq!(
+            best_fit(&available, &req).unwrap().as_deref(),
+            Some(expected),
+            "{available:?} / {requested}"
+        );
+        assert_eq!(
+            owned.best_fit(&req).unwrap().as_deref(),
+            Some(expected),
+            "{available:?} / {requested}"
+        );
+        assert_eq!(filter(&available, &req, false).unwrap(), req);
+    }
+
+    // Closer script match still beats prefix fallback when available.
+    let zh_both = tags(&["en", "zh", "zh-Hant"]);
+    assert_eq!(
+        best_fit(&zh_both, &tags(&["zh-TW"])).unwrap().as_deref(),
+        Some("zh-Hant")
+    );
+    assert_eq!(
+        AvailableLocales::new(zh_both)
+            .best_fit(&tags(&["zh-TW"]))
+            .unwrap()
+            .as_deref(),
+        Some("zh-Hant")
+    );
+
+    // Unicode extension index preservation on prefix fallback.
+    let en_zh = tags(&["en", "zh"]);
+    assert_eq!(
+        formatjs_intl_locale::matcher::best_fit_requested(
+            &en_zh,
+            &tags(&["zz-ZZ", "zh-TW-u-nu-hanidec"])
+        )
+        .unwrap(),
+        Some((1, "zh".into()))
+    );
+
+    // Pseudolocale isolation preserved on prefix fallback.
+    assert_eq!(best_fit(&en_zh, &tags(&["en-XA"])).unwrap(), None);
+    assert_eq!(best_fit(&en_zh, &tags(&["zh-TW-psaccent"])).unwrap(), None);
+    assert_eq!(
+        best_fit(&en_zh, &tags(&["zh-TW-x-psaccent"]))
+            .unwrap()
+            .as_deref(),
+        Some("zh")
     );
 }

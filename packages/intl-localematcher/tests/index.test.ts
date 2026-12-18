@@ -2,6 +2,7 @@ import {
   match,
   FilterLocales,
   LookupSupportedLocales,
+  ResolveLocale,
 } from '#packages/intl-localematcher/index.js'
 import {expect, test, vi} from 'vitest'
 
@@ -352,4 +353,19 @@ test.each(['0', '1'])('internal arrays ignore inherited setter %s', key => {
   }
   expect(error).toBeUndefined()
   expect(actual).toBe('de')
+})
+
+test('match stays ICU4J-conformant while ResolveLocale uses ECMA-402 prefix fallback', () => {
+  expect(match(['zh-TW'], ['en', 'zh'], 'en')).toBe('en')
+  expect(match(['zh-TW'], ['en', 'zh'], 'en', {algorithm: 'lookup'})).toBe('zh')
+  expect(
+    ResolveLocale(
+      ['en', 'zh'],
+      ['zh-TW'],
+      {localeMatcher: 'best fit'},
+      [],
+      undefined,
+      () => 'en'
+    ).locale
+  ).toBe('zh')
 })

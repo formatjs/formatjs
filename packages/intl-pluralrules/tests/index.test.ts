@@ -17,8 +17,9 @@ import scn from '#packages/intl-pluralrules/tests/locale-data/scn.js'
 import vec from '#packages/intl-pluralrules/tests/locale-data/vec.js'
 import bs from '#packages/intl-pluralrules/tests/locale-data/bs.js'
 import lv from '#packages/intl-pluralrules/tests/locale-data/lv.js'
+import zh from '#packages/intl-pluralrules/tests/locale-data/zh.js'
 PluralRules.__addLocaleData(en, fr, ca, es, itData, lld, pt, ptPT, scn, vec)
-PluralRules.__addLocaleData(bs, lv, isData)
+PluralRules.__addLocaleData(bs, lv, isData, zh)
 
 describe('PluralRules', function () {
   it.each([
@@ -740,5 +741,19 @@ describe('Keep trailing zeros', () => {
         trailingZeroDisplay: 'stripToMinimum',
       }).selectRange('1', '1.0')
     ).toBe('one')
+  })
+  it('GH #8512: best fit resolves script/region variants to the language data file and agrees with supportedLocalesOf', () => {
+    const zhTags = ['zh-TW', 'zh-Hant', 'zh-HK', 'zh-MO', 'zh-CN']
+    expect(PluralRules.supportedLocalesOf(zhTags)).toEqual(zhTags)
+    for (const tag of zhTags) {
+      const rules = new PluralRules(tag)
+      expect(rules.resolvedOptions().locale).toBe('zh')
+      expect(rules.select(1)).toBe('other')
+    }
+    expect(PluralRules.supportedLocalesOf(['bs-Cyrl'])).toEqual(['bs-Cyrl'])
+    const bsCyrl = new PluralRules('bs-Cyrl')
+    expect(bsCyrl.resolvedOptions().locale).toBe('bs')
+    expect(bsCyrl.select(21)).toBe('one')
+    expect(bsCyrl.select(2)).toBe('few')
   })
 })

@@ -1,4 +1,4 @@
-{"oracle":"icu4c","version":"79.1","cldr":"49","cases":38136,"fixtureSHA256":"2e0c383ea9c5c82627787c0c07f78aedb1cfd7d3d78ca14381165e096706ab50","differences":2640}
+{"oracle":"icu4c","version":"79.1","cldr":"49","cases":38136,"fixtureSHA256":"2e0c383ea9c5c82627787c0c07f78aedb1cfd7d3d78ca14381165e096706ab50","differences":2616}
 {"locale":"en","options":{},"start":"-1","end":"1","expected":{"text":"-1 – 1"},"actual":{"ts":{"text":"-1–1"},"rust":{"text":"-1–1"}}}
 {"locale":"en","options":{},"start":"-0","end":"0","expected":{"text":"-0 – 0"},"actual":{"ts":{"text":"-0–0"},"rust":{"text":"-0–0"}}}
 {"locale":"en","options":{"style":"percent"},"start":"-2","end":"-1","expected":{"text":"-200–100%"},"actual":{"ts":{"text":"-200% – -100%"},"rust":{"text":"-200% – -100%"}}}
@@ -2501,30 +2501,6 @@
 {"locale":"cop","options":{"style":"unit","unit":"meter","unitDisplay":"long"},"start":"-1.25","expected":{"text":"-1.25 meters"},"actual":{"ts":{"text":"-1.25 m"},"rust":{"text":"-1.25 m"}}}
 {"locale":"cop","options":{"style":"unit","unit":"meter","unitDisplay":"long"},"start":"12345.678","expected":{"text":"12345.678 meters"},"actual":{"ts":{"text":"12,345.678 m"},"rust":{"text":"12,345.678 m"}}}
 {"locale":"cop","options":{"style":"unit","unit":"meter","unitDisplay":"long"},"start":"999999.5","expected":{"text":"999999.5 meters"},"actual":{"ts":{"text":"999,999.5 m"},"rust":{"text":"999,999.5 m"}}}
-{"locale":"ff-Adlm","options":{"style":"unit","unit":"meter","unitDisplay":"long"},"start":"0","expected":{"text":"𞥐 𞤥𞤫𞥅𞤼𞤮𞤤"},"actual":{"ts":{"text":"𞥐 𞤥𞤫𞥅𞤼𞤭"},"rust":{"text":"𞥐 𞤥𞤫𞥅𞤼𞤭"}}}
-{"locale":"ff-Adlm","options":{"style":"unit","unit":"meter","unitDisplay":"long"},"start":"-1.25","expected":{"text":"-𞥑.𞥒𞥕 𞤥𞤫𞥅𞤼𞤮𞤤"},"actual":{"ts":{"text":"-𞥑.𞥒𞥕 𞤥𞤫𞥅𞤼𞤭"},"rust":{"text":"-𞥑.𞥒𞥕 𞤥𞤫𞥅𞤼𞤭"}}}
-{"locale":"ff-Adlm-BF","options":{"style":"unit","unit":"meter","unitDisplay":"long"},"start":"0","expected":{"text":"𞥐 𞤥𞤫𞥅𞤼𞤮𞤤"},"actual":{"ts":{"text":"𞥐 𞤥𞤫𞥅𞤼𞤭"},"rust":{"text":"𞥐 𞤥𞤫𞥅𞤼𞤭"}}}
-{"locale":"ff-Adlm-BF","options":{"style":"unit","unit":"meter","unitDisplay":"long"},"start":"-1.25","expected":{"text":"-𞥑.𞥒𞥕 𞤥𞤫𞥅𞤼𞤮𞤤"},"actual":{"ts":{"text":"-𞥑.𞥒𞥕 𞤥𞤫𞥅𞤼𞤭"},"rust":{"text":"-𞥑.𞥒𞥕 𞤥𞤫𞥅𞤼𞤭"}}}
-{"locale":"ff-Adlm-CM","options":{"style":"unit","unit":"meter","unitDisplay":"long"},"start":"0","expected":{"text":"𞥐 𞤥𞤫𞥅𞤼𞤮𞤤"},"actual":{"ts":{"text":"𞥐 𞤥𞤫𞥅𞤼𞤭"},"rust":{"text":"𞥐 𞤥𞤫𞥅𞤼𞤭"}}}
-{"locale":"ff-Adlm-CM","options":{"style":"unit","unit":"meter","unitDisplay":"long"},"start":"-1.25","expected":{"text":"-𞥑.𞥒𞥕 𞤥𞤫𞥅𞤼𞤮𞤤"},"actual":{"ts":{"text":"-𞥑.𞥒𞥕 𞤥𞤫𞥅𞤼𞤭"},"rust":{"text":"-𞥑.𞥒𞥕 𞤥𞤫𞥅𞤼𞤭"}}}
-{"locale":"ff-Adlm-GH","options":{"style":"unit","unit":"meter","unitDisplay":"long"},"start":"0","expected":{"text":"𞥐 𞤥𞤫𞥅𞤼𞤮𞤤"},"actual":{"ts":{"text":"𞥐 𞤥𞤫𞥅𞤼𞤭"},"rust":{"text":"𞥐 𞤥𞤫𞥅𞤼𞤭"}}}
-{"locale":"ff-Adlm-GH","options":{"style":"unit","unit":"meter","unitDisplay":"long"},"start":"-1.25","expected":{"text":"-𞥑.𞥒𞥕 𞤥𞤫𞥅𞤼𞤮𞤤"},"actual":{"ts":{"text":"-𞥑.𞥒𞥕 𞤥𞤫𞥅𞤼𞤭"},"rust":{"text":"-𞥑.𞥒𞥕 𞤥𞤫𞥅𞤼𞤭"}}}
-{"locale":"ff-Adlm-GM","options":{"style":"unit","unit":"meter","unitDisplay":"long"},"start":"0","expected":{"text":"𞥐 𞤥𞤫𞥅𞤼𞤮𞤤"},"actual":{"ts":{"text":"𞥐 𞤥𞤫𞥅𞤼𞤭"},"rust":{"text":"𞥐 𞤥𞤫𞥅𞤼𞤭"}}}
-{"locale":"ff-Adlm-GM","options":{"style":"unit","unit":"meter","unitDisplay":"long"},"start":"-1.25","expected":{"text":"-𞥑.𞥒𞥕 𞤥𞤫𞥅𞤼𞤮𞤤"},"actual":{"ts":{"text":"-𞥑.𞥒𞥕 𞤥𞤫𞥅𞤼𞤭"},"rust":{"text":"-𞥑.𞥒𞥕 𞤥𞤫𞥅𞤼𞤭"}}}
-{"locale":"ff-Adlm-GW","options":{"style":"unit","unit":"meter","unitDisplay":"long"},"start":"0","expected":{"text":"𞥐 𞤥𞤫𞥅𞤼𞤮𞤤"},"actual":{"ts":{"text":"𞥐 𞤥𞤫𞥅𞤼𞤭"},"rust":{"text":"𞥐 𞤥𞤫𞥅𞤼𞤭"}}}
-{"locale":"ff-Adlm-GW","options":{"style":"unit","unit":"meter","unitDisplay":"long"},"start":"-1.25","expected":{"text":"-𞥑.𞥒𞥕 𞤥𞤫𞥅𞤼𞤮𞤤"},"actual":{"ts":{"text":"-𞥑.𞥒𞥕 𞤥𞤫𞥅𞤼𞤭"},"rust":{"text":"-𞥑.𞥒𞥕 𞤥𞤫𞥅𞤼𞤭"}}}
-{"locale":"ff-Adlm-LR","options":{"style":"unit","unit":"meter","unitDisplay":"long"},"start":"0","expected":{"text":"𞥐 𞤥𞤫𞥅𞤼𞤮𞤤"},"actual":{"ts":{"text":"𞥐 𞤥𞤫𞥅𞤼𞤭"},"rust":{"text":"𞥐 𞤥𞤫𞥅𞤼𞤭"}}}
-{"locale":"ff-Adlm-LR","options":{"style":"unit","unit":"meter","unitDisplay":"long"},"start":"-1.25","expected":{"text":"-𞥑.𞥒𞥕 𞤥𞤫𞥅𞤼𞤮𞤤"},"actual":{"ts":{"text":"-𞥑.𞥒𞥕 𞤥𞤫𞥅𞤼𞤭"},"rust":{"text":"-𞥑.𞥒𞥕 𞤥𞤫𞥅𞤼𞤭"}}}
-{"locale":"ff-Adlm-MR","options":{"style":"unit","unit":"meter","unitDisplay":"long"},"start":"0","expected":{"text":"𞥐 𞤥𞤫𞥅𞤼𞤮𞤤"},"actual":{"ts":{"text":"𞥐 𞤥𞤫𞥅𞤼𞤭"},"rust":{"text":"𞥐 𞤥𞤫𞥅𞤼𞤭"}}}
-{"locale":"ff-Adlm-MR","options":{"style":"unit","unit":"meter","unitDisplay":"long"},"start":"-1.25","expected":{"text":"-𞥑.𞥒𞥕 𞤥𞤫𞥅𞤼𞤮𞤤"},"actual":{"ts":{"text":"-𞥑.𞥒𞥕 𞤥𞤫𞥅𞤼𞤭"},"rust":{"text":"-𞥑.𞥒𞥕 𞤥𞤫𞥅𞤼𞤭"}}}
-{"locale":"ff-Adlm-NE","options":{"style":"unit","unit":"meter","unitDisplay":"long"},"start":"0","expected":{"text":"𞥐 𞤥𞤫𞥅𞤼𞤮𞤤"},"actual":{"ts":{"text":"𞥐 𞤥𞤫𞥅𞤼𞤭"},"rust":{"text":"𞥐 𞤥𞤫𞥅𞤼𞤭"}}}
-{"locale":"ff-Adlm-NE","options":{"style":"unit","unit":"meter","unitDisplay":"long"},"start":"-1.25","expected":{"text":"-𞥑.𞥒𞥕 𞤥𞤫𞥅𞤼𞤮𞤤"},"actual":{"ts":{"text":"-𞥑.𞥒𞥕 𞤥𞤫𞥅𞤼𞤭"},"rust":{"text":"-𞥑.𞥒𞥕 𞤥𞤫𞥅𞤼𞤭"}}}
-{"locale":"ff-Adlm-NG","options":{"style":"unit","unit":"meter","unitDisplay":"long"},"start":"0","expected":{"text":"𞥐 𞤥𞤫𞥅𞤼𞤮𞤤"},"actual":{"ts":{"text":"𞥐 𞤥𞤫𞥅𞤼𞤭"},"rust":{"text":"𞥐 𞤥𞤫𞥅𞤼𞤭"}}}
-{"locale":"ff-Adlm-NG","options":{"style":"unit","unit":"meter","unitDisplay":"long"},"start":"-1.25","expected":{"text":"-𞥑.𞥒𞥕 𞤥𞤫𞥅𞤼𞤮𞤤"},"actual":{"ts":{"text":"-𞥑.𞥒𞥕 𞤥𞤫𞥅𞤼𞤭"},"rust":{"text":"-𞥑.𞥒𞥕 𞤥𞤫𞥅𞤼𞤭"}}}
-{"locale":"ff-Adlm-SL","options":{"style":"unit","unit":"meter","unitDisplay":"long"},"start":"0","expected":{"text":"𞥐 𞤥𞤫𞥅𞤼𞤮𞤤"},"actual":{"ts":{"text":"𞥐 𞤥𞤫𞥅𞤼𞤭"},"rust":{"text":"𞥐 𞤥𞤫𞥅𞤼𞤭"}}}
-{"locale":"ff-Adlm-SL","options":{"style":"unit","unit":"meter","unitDisplay":"long"},"start":"-1.25","expected":{"text":"-𞥑.𞥒𞥕 𞤥𞤫𞥅𞤼𞤮𞤤"},"actual":{"ts":{"text":"-𞥑.𞥒𞥕 𞤥𞤫𞥅𞤼𞤭"},"rust":{"text":"-𞥑.𞥒𞥕 𞤥𞤫𞥅𞤼𞤭"}}}
-{"locale":"ff-Adlm-SN","options":{"style":"unit","unit":"meter","unitDisplay":"long"},"start":"0","expected":{"text":"𞥐 𞤥𞤫𞥅𞤼𞤮𞤤"},"actual":{"ts":{"text":"𞥐 𞤥𞤫𞥅𞤼𞤭"},"rust":{"text":"𞥐 𞤥𞤫𞥅𞤼𞤭"}}}
-{"locale":"ff-Adlm-SN","options":{"style":"unit","unit":"meter","unitDisplay":"long"},"start":"-1.25","expected":{"text":"-𞥑.𞥒𞥕 𞤥𞤫𞥅𞤼𞤮𞤤"},"actual":{"ts":{"text":"-𞥑.𞥒𞥕 𞤥𞤫𞥅𞤼𞤭"},"rust":{"text":"-𞥑.𞥒𞥕 𞤥𞤫𞥅𞤼𞤭"}}}
 {"locale":"kbd","options":{},"start":"-1.25","expected":{"text":"-1.25"},"actual":{"ts":{"text":"-1,25"},"rust":{"text":"-1,25"}}}
 {"locale":"kbd","options":{},"start":"12345.678","expected":{"text":"12345.678"},"actual":{"ts":{"text":"12 345,678"},"rust":{"text":"12 345,678"}}}
 {"locale":"kbd","options":{},"start":"999999.5","expected":{"text":"999999.5"},"actual":{"ts":{"text":"999 999,5"},"rust":{"text":"999 999,5"}}}

@@ -2,7 +2,7 @@ import {mkdirSync, readFileSync, readdirSync, writeFileSync} from 'node:fs'
 import {basename, join} from 'node:path'
 import minimist from 'minimist'
 import {getCanonicalLocales} from '@formatjs/intl-getcanonicallocales'
-import {match} from '@formatjs/intl-localematcher'
+import {ResolveLocale} from '@formatjs/intl-localematcher'
 import {defaultContent} from '@formatjs_generated/cldr.supported-locales/default-content.js'
 import type {RawNumberLocaleData} from '#packages/ecma402-abstract/types/number.js'
 
@@ -39,7 +39,14 @@ function main(args: Args) {
     if (!raw.data?.numbers)
       throw new Error('Missing NumberFormat data for ' + raw.locale)
     const locale = getCanonicalLocales(raw.locale)[0]
-    const selected = match([locale], available, 'en')
+    const selected = ResolveLocale(
+      available,
+      [locale],
+      {localeMatcher: 'best fit'},
+      [],
+      undefined,
+      () => 'en'
+    ).locale
     const plurals = pluralData.get(selected)
     if (!plurals)
       throw new Error(`Missing plural pack ${selected} for ${locale}`)
