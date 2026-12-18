@@ -2,7 +2,7 @@ import {mkdirSync, readFileSync, readdirSync, writeFileSync} from 'node:fs'
 import {basename, join} from 'node:path'
 import minimist from 'minimist'
 import {getCanonicalLocales} from '@formatjs/intl-getcanonicallocales'
-import {match} from '@formatjs/intl-localematcher'
+import {ResolveLocale} from '@formatjs/intl-localematcher'
 
 interface Args extends minimist.ParsedArgs {
   outDir: string
@@ -38,7 +38,17 @@ function main(args: Args) {
     const raw = JSON.parse(readFileSync(file, 'utf8')) as DatePack
     const locale = getCanonicalLocales(raw.locale)[0]
     const number =
-      numbers.get(locale) || numbers.get(match([locale], available, 'en'))
+      numbers.get(locale) ||
+      numbers.get(
+        ResolveLocale(
+          available,
+          [locale],
+          {localeMatcher: 'best fit'},
+          [],
+          undefined,
+          () => 'en'
+        ).locale
+      )
     if (!number) throw new Error('Missing number pack: ' + locale)
     writeFileSync(
       join(args.outDir, basename(file)),

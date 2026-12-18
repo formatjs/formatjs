@@ -2,7 +2,7 @@ import {mkdirSync, readFileSync, readdirSync, writeFileSync} from 'node:fs'
 import {basename, join} from 'node:path'
 import minimist from 'minimist'
 import {getCanonicalLocales} from '@formatjs/intl-getcanonicallocales'
-import {match} from '@formatjs/intl-localematcher'
+import {ResolveLocale} from '@formatjs/intl-localematcher'
 import {defaultContent} from '@formatjs_generated/cldr.supported-locales/default-content.js'
 import type {RelativeTimeLocaleData} from '#packages/ecma402-abstract/types/relative-time.js'
 interface Args extends minimist.ParsedArgs {
@@ -43,9 +43,29 @@ function main(args: Args) {
     const raw = JSON.parse(readFileSync(file, 'utf8')) as RelativeTimeLocaleData
     const locale = getCanonicalLocales(raw.locale)[0]
     const number =
-      numbers.get(locale) || numbers.get(match([locale], numberLocales, 'en'))
+      numbers.get(locale) ||
+      numbers.get(
+        ResolveLocale(
+          numberLocales,
+          [locale],
+          {localeMatcher: 'best fit'},
+          [],
+          undefined,
+          () => 'en'
+        ).locale
+      )
     const plural =
-      plurals.get(locale) || plurals.get(match([locale], pluralLocales, 'en'))
+      plurals.get(locale) ||
+      plurals.get(
+        ResolveLocale(
+          pluralLocales,
+          [locale],
+          {localeMatcher: 'best fit'},
+          [],
+          undefined,
+          () => 'en'
+        ).locale
+      )
     if (!number || !plural)
       throw new Error('Missing internal formatter pack: ' + locale)
     writeFileSync(
