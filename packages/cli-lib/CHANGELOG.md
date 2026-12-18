@@ -3,6 +3,29 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [10.7.0](https://github.com/formatjs/formatjs/compare/@formatjs/cli-lib@10.6.8...@formatjs/cli-lib@10.7.0) (2026-12-18)
+
+
+### Features
+
+* **@formatjs/cli-lib:** route template extractors through native Rust binding ([#8505](https://github.com/formatjs/formatjs/issues/8505)) ([3e02b66](https://github.com/formatjs/formatjs/commit/3e02b662a50139aca2c5cf1e980e4f854d881ef0))
+* **@formatjs/cli-lib:** wire verify, compileFolder, and extract native bindings ([#8504](https://github.com/formatjs/formatjs/issues/8504)) ([50f7c7e](https://github.com/formatjs/formatjs/commit/50f7c7e8bddcd37673ef61b932b4a4676f2de3d0))
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * optionalDependencies
+    * @formatjs/cli-native-darwin-arm64 bumped to 1.1.47
+    * @formatjs/cli-native-darwin-x64 bumped to 1.1.15
+    * @formatjs/cli-native-freebsd-x64 bumped to 1.1.8
+    * @formatjs/cli-native-linux-arm64 bumped to 1.2.47
+    * @formatjs/cli-native-linux-arm64-musl bumped to 1.0.45
+    * @formatjs/cli-native-linux-x64 bumped to 1.1.47
+    * @formatjs/cli-native-linux-x64-musl bumped to 1.0.45
+    * @formatjs/cli-native-win32-arm64 bumped to 1.1.15
+    * @formatjs/cli-native-win32-x64 bumped to 1.1.48
+
 ## [10.6.8](https://github.com/formatjs/formatjs/compare/@formatjs/cli-lib@10.6.7...@formatjs/cli-lib@10.6.8) (2026-12-16)
 
 

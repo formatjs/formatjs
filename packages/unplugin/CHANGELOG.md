@@ -3,6 +3,20 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [2.1.5](https://github.com/formatjs/formatjs/compare/@formatjs/unplugin@2.1.4...@formatjs/unplugin@2.1.5) (2026-12-18)
+
+
+### Performance Improvements
+
+* **@formatjs/unplugin:** add default transform filter.code regex ([#8518](https://github.com/formatjs/formatjs/issues/8518)) ([7e64fae](https://github.com/formatjs/formatjs/commit/7e64faed20c769bd57c84cb7fd40071ff70b53f8))
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @formatjs/cli-lib bumped to 10.7.0
+
 ## [2.1.4](https://github.com/formatjs/formatjs/compare/@formatjs/unplugin@2.1.3...@formatjs/unplugin@2.1.4) (2026-12-16)
 
 

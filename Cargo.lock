@@ -571,7 +571,7 @@ version = "0.2.0"
 
 [[package]]
 name = "formatjs_cli"
-version = "1.15.1"
+version = "1.16.0"
 dependencies = [
  "anyhow",
  "base64",

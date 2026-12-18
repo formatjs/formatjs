@@ -3,6 +3,13 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [10.2.2](https://github.com/formatjs/formatjs/compare/@formatjs/intl-numberformat@10.2.1...@formatjs/intl-numberformat@10.2.2) (2026-12-18)
+
+
+### Bug Fixes
+
+* build .iife.js bundles as IIFEs ([#8499](https://github.com/formatjs/formatjs/issues/8499)) ([0886180](https://github.com/formatjs/formatjs/commit/0886180fe6e6790371086b6f1ee565cd8f10cc84))
+
 ## [10.2.1](https://github.com/formatjs/formatjs/compare/@formatjs/intl-numberformat@10.2.0...@formatjs/intl-numberformat@10.2.1) (2026-12-04)
 
 

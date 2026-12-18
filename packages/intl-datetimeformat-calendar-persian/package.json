@@ -1,6 +1,6 @@
 {
   "name": "@formatjs/intl-datetimeformat-calendar-persian",
-  "version": "1.1.10",
+  "version": "1.1.11",
   "description": "persian calendar data for the Intl.DateTimeFormat polyfill",
   "license": "MIT",
   "repository": "formatjs/formatjs.git",

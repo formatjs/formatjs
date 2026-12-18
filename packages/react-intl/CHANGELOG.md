@@ -3,6 +3,21 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [12.2.4](https://github.com/formatjs/formatjs/compare/react-intl@12.2.3...react-intl@12.2.4) (2026-12-18)
+
+
+### Bug Fixes
+
+* build .iife.js bundles as IIFEs ([#8499](https://github.com/formatjs/formatjs/issues/8499)) ([0886180](https://github.com/formatjs/formatjs/commit/0886180fe6e6790371086b6f1ee565cd8f10cc84))
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @formatjs/intl bumped to 6.2.2
+    * intl-messageformat bumped to 12.2.2
+
 ## [12.2.3](https://github.com/formatjs/formatjs/compare/react-intl@12.2.2...react-intl@12.2.3) (2026-12-01)
 
 

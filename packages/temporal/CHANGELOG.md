@@ -1,5 +1,7 @@
 # Changelog
 
+## [2.0.3](https://github.com/formatjs/formatjs/compare/@formatjs/temporal@2.0.2...@formatjs/temporal@2.0.3) (2026-12-18)
+
 ## [2.0.2](https://github.com/formatjs/formatjs/compare/@formatjs/temporal@2.0.1...@formatjs/temporal@2.0.2) (2026-11-26)
 
 

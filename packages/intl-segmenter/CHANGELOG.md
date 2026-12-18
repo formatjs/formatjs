@@ -3,6 +3,13 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [12.3.6](https://github.com/formatjs/formatjs/compare/@formatjs/intl-segmenter@12.3.5...@formatjs/intl-segmenter@12.3.6) (2026-12-18)
+
+
+### Bug Fixes
+
+* build .iife.js bundles as IIFEs ([#8499](https://github.com/formatjs/formatjs/issues/8499)) ([0886180](https://github.com/formatjs/formatjs/commit/0886180fe6e6790371086b6f1ee565cd8f10cc84))
+
 ## [12.3.5](https://github.com/formatjs/formatjs/compare/@formatjs/intl-segmenter@12.3.4...@formatjs/intl-segmenter@12.3.5) (2026-12-04)
 
 

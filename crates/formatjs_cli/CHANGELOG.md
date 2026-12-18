@@ -1,5 +1,18 @@
 # Changelog
 
+## [1.16.0](https://github.com/formatjs/formatjs/compare/formatjs_cli_v1.15.1...formatjs_cli_v1.16.0) (2026-12-18)
+
+
+### Features
+
+* **@formatjs/cli-lib:** wire verify, compileFolder, and extract native bindings ([#8504](https://github.com/formatjs/formatjs/issues/8504)) ([50f7c7e](https://github.com/formatjs/formatjs/commit/50f7c7e8bddcd37673ef61b932b4a4676f2de3d0))
+* **formatjs_cli:** add native Rust extractors for vue, svelte, hbs, gts/gjs ([#8503](https://github.com/formatjs/formatjs/issues/8503)) ([e485d19](https://github.com/formatjs/formatjs/commit/e485d1913ca7c509b309a81d0e48d86747e32c32))
+
+
+### Bug Fixes
+
+* **deps:** update ruff to v0.17.7 ([#8507](https://github.com/formatjs/formatjs/issues/8507)) ([912d477](https://github.com/formatjs/formatjs/commit/912d47763c26bdb9ffd99627458e6531edb2a59d))
+
 ## [1.15.1](https://github.com/formatjs/formatjs/compare/formatjs_cli_v1.15.0...formatjs_cli_v1.15.1) (2026-12-16)
 
 
