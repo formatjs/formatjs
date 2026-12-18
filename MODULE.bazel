@@ -585,9 +585,9 @@ use_repo(browsers, "web_browser_node")
 http_archive(
     name = "editor_chromium",
     build_file_content = 'filegroup(name = "files", srcs = glob(["**"]), visibility = ["//visibility:public"])',
-    sha256 = "77a6442fd3c8acd3bef9e1067fc26f5ef464277d22f0e8cb58dc3e4077a3e458",
+    sha256 = "0809928b7d89fff5fbb0f135afd93b950be8d4260631eda83f9ab7bda23e5e2b",
     strip_prefix = "chrome-headless-shell-linux64",
-    urls = ["https://storage.googleapis.com/chrome-for-testing-public/159.0.8154.6/linux64/chrome-headless-shell-linux64.zip"],
+    urls = ["https://storage.googleapis.com/chrome-for-testing-public/160.0.8195.19/linux64/chrome-headless-shell-linux64.zip"],
 )
 
 # Header generation runs as a host Rust tool; published SDKs contain its output.

@@ -19,7 +19,7 @@ pinned static Bash plus declared, checksum-pinned utilities. VRT comparison and
 capture remain artifact-producing build actions.
 
 Upgrades align Playwright npm packages, the `:playwright` version, and the Chromium
-archive in `MODULE.bazel`. Playwright 1.65.1 uses Chromium 159.0.8154.6; the runner
+archive in `MODULE.bazel`. Playwright 1.66.0 uses Chromium 160.0.8195.19; the runner
 checks the actual browser version. Re-run CI and review intentional screenshot changes.
 
 ```sh
