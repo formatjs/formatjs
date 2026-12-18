@@ -32,6 +32,16 @@ export interface Options {
 
 const DEFAULT_ID_INTERPOLATION_PATTERN = '[sha512:contenthash:base64:6]'
 
+export const DEFAULT_COMPONENT_NAMES: readonly string[] = ['FormattedMessage']
+
+export const DEFAULT_FUNCTION_NAMES: readonly string[] = [
+  'formatMessage',
+  '$t',
+  '$formatMessage',
+  'defineMessage',
+  'defineMessages',
+]
+
 interface MessageDescriptor {
   id?: string
   defaultMessage?: string
@@ -98,15 +108,11 @@ export function transform(
   } = options
 
   const componentNames = new Set([
-    'FormattedMessage',
+    ...DEFAULT_COMPONENT_NAMES,
     ...additionalComponentNames,
   ])
   const functionNames = new Set([
-    'formatMessage',
-    '$t',
-    '$formatMessage',
-    'defineMessage',
-    'defineMessages',
+    ...DEFAULT_FUNCTION_NAMES,
     ...additionalFunctionNames,
   ])
   // Compiled JSX runtime functions: _jsx(Component, props), React.createElement(Component, props)
