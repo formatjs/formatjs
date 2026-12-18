@@ -51,7 +51,7 @@ generate_package_json(
         "//:node_modules/@formatjs/cli-native-win32-x64",
     ],
     repository = "formatjs/formatjs.git",
-    version = "6.23.8",  # x-release-please-version
+    version = "6.24.0",  # x-release-please-version
     deps = [
         "//:node_modules/@emnapi/core",
         "//:node_modules/@emnapi/runtime",

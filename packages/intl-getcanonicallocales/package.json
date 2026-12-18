@@ -1,6 +1,6 @@
 {
   "name": "@formatjs/intl-getcanonicallocales",
-  "version": "4.0.1",
+  "version": "4.0.2",
   "description": "Intl.getCanonicalLocales polyfill",
   "keywords": [
     "ecma402",

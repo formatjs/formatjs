@@ -3,6 +3,21 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [5.6.1](https://github.com/formatjs/formatjs/compare/@formatjs/intl-locale@5.6.0...@formatjs/intl-locale@5.6.1) (2026-12-18)
+
+
+### Bug Fixes
+
+* build .iife.js bundles as IIFEs ([#8499](https://github.com/formatjs/formatjs/issues/8499)) ([0886180](https://github.com/formatjs/formatjs/commit/0886180fe6e6790371086b6f1ee565cd8f10cc84))
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @formatjs/intl-getcanonicallocales bumped to 4.0.2
+    * @formatjs/intl-supportedvaluesof bumped to 3.2.1
+
 ## [5.6.0](https://github.com/formatjs/formatjs/compare/@formatjs/intl-locale@5.5.3...@formatjs/intl-locale@5.6.0) (2026-12-12)
 
 

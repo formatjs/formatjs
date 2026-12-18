@@ -1,5 +1,14 @@
 # Changelog
 
+## [1.1.11](https://github.com/formatjs/formatjs/compare/@formatjs/intl-datetimeformat-calendar-ethioaa@1.1.10...@formatjs/intl-datetimeformat-calendar-ethioaa@1.1.11) (2026-12-18)
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * peerDependencies
+    * @formatjs/intl-datetimeformat bumped to 8.2.4
+
 ## [1.1.10](https://github.com/formatjs/formatjs/compare/@formatjs/intl-datetimeformat-calendar-ethioaa@1.1.9...@formatjs/intl-datetimeformat-calendar-ethioaa@1.1.10) (2026-11-26)
 
 
