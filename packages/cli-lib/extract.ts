@@ -1,4 +1,3 @@
-import {outputFile} from 'fs-extra/esm'
 import {
   debug,
   getStdinAsString,
@@ -6,7 +5,7 @@ import {
   writeStdout,
 } from '#packages/cli-lib/console_utils.js'
 import * as stringifyNs from 'json-stable-stringify'
-import {extname} from 'path'
+import {dirname, extname} from 'path'
 import {availableParallelism} from 'os'
 
 import {isBuiltinFormatter} from '#packages/cli-lib/compile.js'
@@ -23,7 +22,7 @@ import {
   type ExtractTransformOptions,
   type MessageDescriptor,
 } from '#packages/cli-lib/types.js'
-import {readFile} from 'fs/promises'
+import {mkdir, readFile, writeFile} from 'node:fs/promises'
 
 const stringify = (stringifyNs as any).default || stringifyNs
 const DEFAULT_ID_INTERPOLATION_PATTERN = '[sha1:contenthash:base64:6]'
@@ -450,7 +449,8 @@ export default async function extractAndWrite(
   const serializedResult = (await extract(files, opts)) + '\n'
   if (outFile) {
     debug('Writing output file:', outFile)
-    return outputFile(outFile, serializedResult)
+    await mkdir(dirname(outFile), {recursive: true})
+    return writeFile(outFile, serializedResult)
   }
   await writeStdout(serializedResult)
 }

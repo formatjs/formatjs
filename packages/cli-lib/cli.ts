@@ -1,7 +1,6 @@
 import {Option, program} from 'commander'
 import glob from 'fast-glob'
 const globSync = glob.sync
-import loudRejection from 'loud-rejection'
 import compile, {
   type CompileCLIOpts,
   type Opts,
@@ -16,8 +15,6 @@ import {readFileSync} from 'fs'
 const KNOWN_COMMANDS = ['extract']
 
 async function main(argv: string[]): Promise<void> {
-  loudRejection()
-
   program
     // TODO: fix this
     .version('5.0.6', '-v, --version')

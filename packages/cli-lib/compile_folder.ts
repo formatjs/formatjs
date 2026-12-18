@@ -1,4 +1,4 @@
-import {outputFile} from 'fs-extra/esm'
+import {mkdir, writeFile} from 'node:fs/promises'
 import {basename, join} from 'path'
 import {
   type Opts,
@@ -28,7 +28,8 @@ export default async function compileFolder(
   const results = await Promise.all(files.map(f => compile([f], opts)))
   const outFiles = files.map(f => join(outFolder, basename(f)))
 
+  await mkdir(outFolder, {recursive: true})
   return Promise.all(
-    outFiles.map((outFile, i) => outputFile(outFile, results[i] + '\n'))
+    outFiles.map((outFile, i) => writeFile(outFile, results[i] + '\n'))
   )
 }

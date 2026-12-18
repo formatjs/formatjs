@@ -35,14 +35,10 @@
     "@bazel/runfiles": "6",
     "@emnapi/core": "2.0.0-beta.6",
     "@emnapi/runtime": "2.0.0-beta.6",
-    "@formatjs/icu-messageformat-parser": "workspace:*",
-    "@types/fs-extra": "11",
     "@types/node": "22 || 24 || 26",
     "commander": "15",
     "fast-glob": "3",
-    "fs-extra": "11",
-    "json-stable-stringify": "1",
-    "loud-rejection": "2"
+    "json-stable-stringify": "1"
   },
   "optionalDependencies": {
     "@formatjs/cli-native-darwin-arm64": "workspace:*",
