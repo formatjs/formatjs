@@ -1,5 +1,10 @@
 import {CanonicalizeLocaleList} from '#packages/intl-localematcher/abstract/CanonicalizeLocaleList.js'
 import {ResolveLocale} from '#packages/intl-localematcher/abstract/ResolveLocale.js'
+import {setDataProperty} from '#packages/intl-localematcher/abstract/intrinsics.js'
+import {
+  findBestMatch,
+  splitUnicodeExtension,
+} from '#packages/intl-localematcher/abstract/utils.js'
 
 export interface Opts {
   algorithm: 'lookup' | 'best fit'
@@ -11,16 +16,39 @@ export function match(
   defaultLocale: string,
   opts?: Opts
 ): string {
-  return ResolveLocale(
-    availableLocales,
-    CanonicalizeLocaleList(requestedLocales),
-    {
-      localeMatcher: opts?.algorithm || 'best fit',
-    },
-    [],
-    undefined,
-    () => defaultLocale
-  ).locale
+  const canonicalizedRequested = CanonicalizeLocaleList(requestedLocales)
+  if (opts?.algorithm === 'lookup') {
+    return ResolveLocale(
+      availableLocales,
+      canonicalizedRequested,
+      {
+        localeMatcher: 'lookup',
+      },
+      [],
+      undefined,
+      () => defaultLocale
+    ).locale
+  }
+
+  // Keep public match() strictly ICU4J LocaleMatcher-conformant (no ECMA-402
+  // BestFitMatcher prefix fallback).
+  const noExtensionLocales: string[] = []
+  for (let index = 0; index < canonicalizedRequested.length; index++) {
+    setDataProperty(
+      noExtensionLocales,
+      `${index}`,
+      splitUnicodeExtension(canonicalizedRequested[index]).locale
+    )
+  }
+  return (
+    findBestMatch(
+      noExtensionLocales,
+      availableLocales,
+      undefined,
+      defaultLocale,
+      false
+    ).matchedSupportedLocale ?? defaultLocale
+  )
 }
 
 export {

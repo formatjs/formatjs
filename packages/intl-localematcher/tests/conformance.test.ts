@@ -1,9 +1,5 @@
-import {BestAvailableLocale} from '#packages/intl-localematcher/abstract/BestAvailableLocale.js'
 import {match} from '#packages/intl-localematcher/index.js'
-import {
-  canUseBestFitPrefixFallback,
-  findBestMatch,
-} from '#packages/intl-localematcher/abstract/utils.js'
+import {findBestMatch} from '#packages/intl-localematcher/abstract/utils.js'
 import {readFileSync} from 'fs'
 import {join, dirname} from 'path'
 import {describe, expect, test} from 'vitest'
@@ -61,6 +57,7 @@ test('ICU4J differential grid', () => {
       line.split('\t')
     const requested = desired.split(',')
     const supported = available.split(',')
+    expect(match(requested, supported, fallback), line).toBe(expected)
     const result = findBestMatch(
       requested,
       supported,
@@ -68,22 +65,8 @@ test('ICU4J differential grid', () => {
       fallback,
       false
     )
-    expect(result.matchedSupportedLocale ?? fallback, line).toBe(expected)
     expect(requested.indexOf(result.matchedDesiredLocale || ''), line).toBe(
       +desiredIndex
-    )
-    const prefixFallback =
-      desiredIndex === '-1'
-        ? requested
-            .map(tag =>
-              canUseBestFitPrefixFallback(tag)
-                ? BestAvailableLocale(supported, tag)
-                : undefined
-            )
-            .find(Boolean)
-        : undefined
-    expect(match(requested, supported, fallback), line).toBe(
-      prefixFallback ?? expected
     )
   }
 })
