@@ -36,6 +36,18 @@ export const message = <FormattedMessage id="hello" defaultMessage="Hello world"
   const extracted = JSON.parse(runCli('extract', 'messages.tsx', '--throws'))
   assert.deepEqual(extracted, {hello: {defaultMessage: 'Hello world'}})
 
+  const extractedWithLocation = JSON.parse(
+    runCli('extract', 'messages.tsx', '--extract-source-location', '--throws')
+  )
+  assert.equal(extractedWithLocation.hello.defaultMessage, 'Hello world')
+  assert.equal(extractedWithLocation.hello.line, 2)
+  assert.equal(extractedWithLocation.hello.col, 23)
+
+  const extractedSimple = JSON.parse(
+    runCli('extract', 'messages.tsx', '--format', 'simple', '--throws')
+  )
+  assert.deepEqual(extractedSimple, {hello: 'Hello world'})
+
   writeFileSync(join(cwd, 'messages.json'), JSON.stringify(extracted))
   assert.deepEqual(JSON.parse(runCli('compile', '*.json')), {
     hello: 'Hello world',

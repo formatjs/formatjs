@@ -97,7 +97,17 @@ fn test_is_supported_file() {
     }
     let unsupported = directory.path().join("message.txt");
     write_source(&unsupported).unwrap();
-    assert!(extracted_files(&[unsupported], &[], true, true).is_err());
+    // Glob patterns skip unsupported extensions, while explicit literal paths default to TSX.
+    let glob_pattern = directory.path().join("*.txt");
+    assert!(
+        extracted_files(&[glob_pattern], &[], true, true)
+            .unwrap()
+            .is_empty()
+    );
+    assert_eq!(
+        extracted_files(&[unsupported.clone()], &[], true, true).unwrap(),
+        vec![unsupported.to_string_lossy().into_owned()]
+    );
 }
 
 #[test]
@@ -537,19 +547,35 @@ fn test_resolve_files_missing_literal_throws() {
 }
 
 #[test]
-fn test_resolve_files_unsupported_literal_throws() {
+fn test_resolve_files_unknown_extension_literal_defaults_to_tsx() {
     let temp_dir = tempfile::tempdir().unwrap();
-    let unsupported_file = temp_dir.path().join("messages.txt");
-    write_source(&unsupported_file).unwrap();
-    let error = extracted_files(&[unsupported_file.clone()], &[], true, true).unwrap_err();
-
-    assert_eq!(
-        error.to_string(),
-        format!(
-            "Unsupported input file type: {}",
-            unsupported_file.display()
+    let custom_file = temp_dir.path().join("messages.custom");
+    std::fs::write(
+        &custom_file,
+        r#"const C = () => <FormattedMessage id="custom" defaultMessage="From custom ext" />;"#,
+    )
+    .unwrap();
+    let catalog: serde_json::Value = serde_json::from_str(
+        &extract_to_string(
+            &[custom_file],
+            None,
+            None,
+            "[content]",
+            false,
+            &[],
+            &[],
+            &[],
+            true,
+            None,
+            false,
+            false,
+            true,
         )
-    );
+        .unwrap(),
+    )
+    .unwrap();
+
+    assert_eq!(catalog["custom"]["defaultMessage"], "From custom ext");
 }
 
 #[cfg(unix)]
@@ -2202,4 +2228,182 @@ fn virtual_sources(
         false,
     )
     .unwrap()
+}
+
+#[test]
+fn test_extract_to_string_source_location_utf16_with_surrogate_pairs() {
+    let temp_dir = tempfile::tempdir().unwrap();
+    let test_file = temp_dir.path().join("emoji.tsx");
+    let source = "// 😀 café\nconst m = defineMessage({ id: 'hi', defaultMessage: 'Hello 😀' });\n";
+    fs::write(&test_file, source).unwrap();
+
+    let output = extract_to_string(
+        &[test_file.clone()],
+        None,
+        None,
+        "[sha512:contenthash:base64:6]",
+        true,
+        &[],
+        &[],
+        &[],
+        true,
+        None,
+        false,
+        false,
+        true,
+    )
+    .unwrap();
+
+    let json: serde_json::Value = serde_json::from_str(&output).unwrap();
+    let msg = &json["hi"];
+    assert_eq!(msg["defaultMessage"], "Hello 😀");
+    assert_eq!(msg["file"], test_file.to_string_lossy().as_ref());
+
+    // Line 1: "// 😀 café\n" -> 3 + 2 (😀 UTF-16) + 1 + 4 (café) + 1 (\n) = 11 UTF-16 code units
+    // Line 2: "const m = " -> 10 UTF-16 code units; "defineMessage(...)" starts at UTF-16 offset 21
+    let expr = "defineMessage({ id: 'hi', defaultMessage: 'Hello 😀' })";
+    let expected_start: usize = source[..source.find(expr).unwrap()].encode_utf16().count();
+    let expected_end = expected_start + expr.encode_utf16().count();
+    assert_eq!(msg["start"].as_u64().unwrap() as usize, expected_start);
+    assert_eq!(msg["end"].as_u64().unwrap() as usize, expected_end);
+    assert_eq!(msg["line"], 2);
+    assert_eq!(msg["col"], 10);
+}
+
+#[test]
+fn test_extract_to_string_attaches_pragma_meta() {
+    let temp_dir = tempfile::tempdir().unwrap();
+    let test_file = temp_dir.path().join("pragma.tsx");
+    let source = "// @intl-meta project:web team:i18n\nimport {defineMessage} from 'react-intl';\ndefineMessage({id: 'greeting', defaultMessage: 'Hello'});\n";
+    fs::write(&test_file, source).unwrap();
+
+    let output = extract_to_string(
+        &[test_file],
+        None,
+        None,
+        "[sha512:contenthash:base64:6]",
+        false,
+        &[],
+        &[],
+        &[],
+        true,
+        Some("@intl-meta"),
+        false,
+        false,
+        true,
+    )
+    .unwrap();
+
+    let json: serde_json::Value = serde_json::from_str(&output).unwrap();
+    assert_eq!(json["greeting"]["meta"]["project"], "web");
+    assert_eq!(json["greeting"]["meta"]["team"], "i18n");
+}
+
+#[test]
+fn test_extract_to_string_unknown_extension_defaults_to_tsx() {
+    let temp_dir = tempfile::tempdir().unwrap();
+    let test_file = temp_dir.path().join("component.custom");
+    let source = "import {FormattedMessage} from 'react-intl';\nexport const C = () => <FormattedMessage id=\"custom.ext\" defaultMessage=\"Custom\" />;\n";
+    fs::write(&test_file, source).unwrap();
+
+    let output = extract_to_string(
+        &[test_file],
+        None,
+        None,
+        "[sha512:contenthash:base64:6]",
+        false,
+        &[],
+        &[],
+        &[],
+        true,
+        None,
+        false,
+        false,
+        true,
+    )
+    .unwrap();
+
+    let json: serde_json::Value = serde_json::from_str(&output).unwrap();
+    assert_eq!(json["custom.ext"]["defaultMessage"], "Custom");
+}
+
+#[test]
+fn test_extract_sources_to_string_stdin_fast_path() {
+    let output = extract_sources_to_string(
+        &[ExtractSourceInput {
+            filename: "dummy.tsx".into(),
+            source: "// @meta app:cli\ndefineMessage({ id: 'stdin.msg', defaultMessage: 'From stdin 😀', description: 'desc' });\n".into(),
+        }],
+        Some(Formatter::Simple),
+        "[sha512:contenthash:base64:6]",
+        true,
+        &[],
+        &[],
+        true,
+        Some("@meta"),
+        false,
+        false,
+    )
+    .unwrap();
+
+    let json: serde_json::Value = serde_json::from_str(&output).unwrap();
+    assert_eq!(json["stdin.msg"], "From stdin 😀");
+}
+
+#[test]
+fn test_format_extracted_messages_all_builtin_formatters() {
+    use formatjs_cli::extractor::MessageDescriptor;
+    use std::collections::BTreeMap;
+
+    let mut messages = BTreeMap::new();
+    messages.insert(
+        "b.msg".to_string(),
+        MessageDescriptor {
+            id: Some("b.msg".to_string()),
+            default_message: Some("Second".to_string()),
+            description: Some(serde_json::Value::String("Second desc".to_string())),
+            ..Default::default()
+        },
+    );
+    messages.insert(
+        "a.msg".to_string(),
+        MessageDescriptor {
+            id: Some("a.msg".to_string()),
+            default_message: Some("First".to_string()),
+            description: Some(serde_json::Value::String("First desc".to_string())),
+            ..Default::default()
+        },
+    );
+
+    // Default strips redundant id field and sorts keys
+    let default_out = format_extracted_messages(&messages, Some(Formatter::Default)).unwrap();
+    let default_json: serde_json::Value = serde_json::from_str(&default_out).unwrap();
+    assert!(default_json["a.msg"].get("id").is_none());
+    assert_eq!(default_json["a.msg"]["defaultMessage"], "First");
+    let keys: Vec<&String> = default_json.as_object().unwrap().keys().collect();
+    assert_eq!(keys, vec!["a.msg", "b.msg"]);
+
+    // Simple
+    let simple_out = format_extracted_messages(&messages, Some(Formatter::Simple)).unwrap();
+    let simple_json: serde_json::Value = serde_json::from_str(&simple_out).unwrap();
+    assert_eq!(simple_json["a.msg"], "First");
+
+    // Smartling preserves "smartling" as first key
+    let smartling_out = format_extracted_messages(&messages, Some(Formatter::Smartling)).unwrap();
+    let smartling_json: serde_json::Value = serde_json::from_str(&smartling_out).unwrap();
+    let smartling_keys: Vec<&String> = smartling_json.as_object().unwrap().keys().collect();
+    assert_eq!(smartling_keys[0], "smartling");
+    assert_eq!(smartling_json["a.msg"]["message"], "First");
+
+    // Crowdin, Lokalise, Transifex
+    for formatter in [
+        Formatter::Crowdin,
+        Formatter::Lokalise,
+        Formatter::Transifex,
+    ] {
+        let out = format_extracted_messages(&messages, Some(formatter)).unwrap();
+        let parsed: serde_json::Value = serde_json::from_str(&out).unwrap();
+        assert!(parsed.get("a.msg").is_some());
+        assert!(parsed.get("b.msg").is_some());
+    }
 }

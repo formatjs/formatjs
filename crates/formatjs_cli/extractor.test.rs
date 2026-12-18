@@ -66,6 +66,8 @@ fn extract_from_fixture(
         .files[0]
             .meta
             .clone()
+            .into_iter()
+            .collect()
     } else {
         HashMap::new()
     };
@@ -1084,6 +1086,7 @@ fn test_fixture_optional_chaining() {
             file: None,
             start: None,
             end: None,
+            ..Default::default()
         },
         MessageDescriptor {
             id: None,
@@ -1094,6 +1097,7 @@ fn test_fixture_optional_chaining() {
             file: None,
             start: None,
             end: None,
+            ..Default::default()
         },
         MessageDescriptor {
             id: None,
@@ -1104,6 +1108,7 @@ fn test_fixture_optional_chaining() {
             file: None,
             start: None,
             end: None,
+            ..Default::default()
         },
         MessageDescriptor {
             id: None,
@@ -1114,6 +1119,7 @@ fn test_fixture_optional_chaining() {
             file: None,
             start: None,
             end: None,
+            ..Default::default()
         },
         MessageDescriptor {
             id: None,
@@ -1122,6 +1128,7 @@ fn test_fixture_optional_chaining() {
             file: None,
             start: None,
             end: None,
+            ..Default::default()
         },
         MessageDescriptor {
             id: None,
@@ -1132,6 +1139,7 @@ fn test_fixture_optional_chaining() {
             file: None,
             start: None,
             end: None,
+            ..Default::default()
         },
     ];
 
@@ -1166,6 +1174,7 @@ fn test_fixture_no_import() {
             file: None,
             start: None,
             end: None,
+            ..Default::default()
         },
         MessageDescriptor {
             id: None,
@@ -1174,6 +1183,7 @@ fn test_fixture_no_import() {
             file: None,
             start: None,
             end: None,
+            ..Default::default()
         },
         MessageDescriptor {
             id: None,
@@ -1182,6 +1192,7 @@ fn test_fixture_no_import() {
             file: None,
             start: None,
             end: None,
+            ..Default::default()
         },
         MessageDescriptor {
             id: None,
@@ -1190,6 +1201,7 @@ fn test_fixture_no_import() {
             file: None,
             start: None,
             end: None,
+            ..Default::default()
         },
         MessageDescriptor {
             id: None,
@@ -1198,6 +1210,7 @@ fn test_fixture_no_import() {
             file: None,
             start: None,
             end: None,
+            ..Default::default()
         },
         MessageDescriptor {
             id: None,
@@ -1206,6 +1219,7 @@ fn test_fixture_no_import() {
             file: None,
             start: None,
             end: None,
+            ..Default::default()
         },
     ];
 
@@ -1645,4 +1659,6 @@ fn pragma_metadata(source: &str, pragma: &str) -> HashMap<String, String> {
     .files[0]
         .meta
         .clone()
+        .into_iter()
+        .collect()
 }

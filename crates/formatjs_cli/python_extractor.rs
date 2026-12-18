@@ -198,6 +198,7 @@ impl PythonMessageExtractor<'_> {
             file,
             start,
             end,
+            ..Default::default()
         })
     }
 

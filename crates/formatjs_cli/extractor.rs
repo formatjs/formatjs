@@ -1,4 +1,4 @@
-use anyhow::{Context, Result};
+use anyhow::Result;
 use formatjs_icu_messageformat_parser::{
     Parser as IcuParser, ParserOptions, print_ast, try_hoist_selectors,
 };
@@ -10,11 +10,11 @@ use oxc_parser::{Parser, ParserReturn};
 use oxc_span::SourceType;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
-use std::collections::HashMap;
+use std::collections::{BTreeMap, HashMap};
 use std::path::Path;
 
 /// Message descriptor extracted from source code
-#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+#[derive(Debug, Clone, Default, Serialize, Deserialize, PartialEq)]
 #[serde(rename_all = "camelCase")]
 pub struct MessageDescriptor {
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -29,6 +29,12 @@ pub struct MessageDescriptor {
     pub start: Option<u32>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub end: Option<u32>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub line: Option<u32>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub col: Option<u32>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub meta: Option<BTreeMap<String, String>>,
 }
 
 pub struct MessageExtraction {
@@ -63,12 +69,95 @@ pub(crate) fn normalize_whitespace(s: &str) -> String {
 
 /// Convert byte offset to (line, UTF-16 column) - both 1-indexed.
 fn get_line_col(source: &str, source_rope: &Rope, offset: u32) -> (usize, usize) {
-    let mut offset = (offset as usize).min(source.len());
+    let offset = clamp_to_char_boundary(source, offset as usize);
+    let (line, col) = get_line_column(source_rope, offset as u32, source);
+    (line as usize + 1, col as usize + 1)
+}
+
+fn clamp_to_char_boundary(source: &str, mut offset: usize) -> usize {
+    offset = offset.min(source.len());
     while !source.is_char_boundary(offset) {
         offset -= 1;
     }
-    let (line, col) = get_line_column(source_rope, offset as u32, source);
-    (line as usize + 1, col as usize + 1)
+    offset
+}
+
+struct Utf16LineCursor<'a> {
+    source: &'a str,
+    byte_offset: usize,
+    utf16_offset: u32,
+    line: u32,
+    col_utf16: u32,
+}
+
+impl<'a> Utf16LineCursor<'a> {
+    fn new(source: &'a str) -> Self {
+        Self {
+            source,
+            byte_offset: 0,
+            utf16_offset: 0,
+            line: 1,
+            col_utf16: 0,
+        }
+    }
+
+    fn advance_to(&mut self, target_byte: usize) {
+        if target_byte < self.byte_offset {
+            self.byte_offset = 0;
+            self.utf16_offset = 0;
+            self.line = 1;
+            self.col_utf16 = 0;
+        }
+        for ch in self.source[self.byte_offset..target_byte].chars() {
+            let utf16_len = ch.len_utf16() as u32;
+            self.utf16_offset += utf16_len;
+            if ch == '\n' {
+                self.line += 1;
+                self.col_utf16 = 0;
+            } else {
+                self.col_utf16 += utf16_len;
+            }
+        }
+        self.byte_offset = target_byte;
+    }
+}
+
+/// Convert UTF-8 byte `start`/`end` offsets on extracted messages to UTF-16
+/// code-unit offsets and populate `line`/`col` matching the JS CLI.
+pub(crate) fn populate_source_locations(messages: &mut [MessageDescriptor], source: &str) {
+    let mut cursor = Utf16LineCursor::new(source);
+    for msg in messages {
+        let byte_start = msg
+            .start
+            .map(|offset| clamp_to_char_boundary(source, offset as usize));
+        let byte_end = msg
+            .end
+            .map(|offset| clamp_to_char_boundary(source, offset as usize));
+
+        let (utf16_start, line, col) = match byte_start {
+            Some(byte_offset) => {
+                cursor.advance_to(byte_offset);
+                let start = cursor.utf16_offset;
+                let (line, col) = if start == 0 {
+                    (1, 1)
+                } else {
+                    (cursor.line, cursor.col_utf16)
+                };
+                (Some(start), line, col)
+            }
+            None => (None, 1, 1),
+        };
+
+        let utf16_end = byte_end.map(|byte_offset| {
+            cursor.advance_to(byte_offset);
+            cursor.utf16_offset
+        });
+
+        msg.start = utf16_start;
+        msg.end = utf16_end;
+        msg.line = Some(line);
+        msg.col = Some(col);
+    }
 }
 
 /// Extract messages from a single source file
@@ -265,19 +354,20 @@ pub(crate) fn flatten_message_descriptors(
         .collect()
 }
 
-/// Determine oxc SourceType from file extension
+/// Determine oxc SourceType from file extension.
+/// Unknown or missing extensions default to TSX.
 pub fn determine_source_type(path: &Path) -> Result<SourceType> {
     let ext = path
         .extension()
         .and_then(|e| e.to_str())
-        .context("File has no extension")?;
+        .map(|e| e.to_ascii_lowercase());
 
-    let source_type: SourceType = match ext {
-        "tsx" => SourceType::default().with_jsx(true).with_typescript(true),
-        "jsx" => SourceType::default().with_jsx(true),
-        "ts" | "mts" | "cts" => SourceType::default().with_typescript(true),
-        "js" | "mjs" | "cjs" => SourceType::default().with_jsx(true),
-        _ => anyhow::bail!("Unsupported file extension: {}", ext),
+    let source_type: SourceType = match ext.as_deref() {
+        Some("tsx") => SourceType::default().with_jsx(true).with_typescript(true),
+        Some("jsx") => SourceType::default().with_jsx(true),
+        Some("ts" | "mts" | "cts") => SourceType::default().with_typescript(true),
+        Some("js" | "mjs" | "cjs") => SourceType::default().with_jsx(true),
+        _ => SourceType::default().with_jsx(true).with_typescript(true),
     };
 
     Ok(source_type)
@@ -473,14 +563,7 @@ impl<'a> MessageExtractor<'a> {
             return;
         }
 
-        let mut descriptor = MessageDescriptor {
-            id: None,
-            default_message: None,
-            description: None,
-            file: None,
-            start: None,
-            end: None,
-        };
+        let mut descriptor = MessageDescriptor::default();
         let mut extraction_error = false;
 
         // Extract source location if requested
@@ -633,14 +716,7 @@ impl<'a> MessageExtractor<'a> {
         span_start: u32,
         span_end: u32,
     ) -> Option<MessageDescriptor> {
-        let mut descriptor = MessageDescriptor {
-            id: None,
-            default_message: None,
-            description: None,
-            file: None,
-            start: None,
-            end: None,
-        };
+        let mut descriptor = MessageDescriptor::default();
         let mut extraction_error = false;
 
         if self.extract_source_location {
