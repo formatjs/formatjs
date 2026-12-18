@@ -50,6 +50,41 @@ pub struct ExtractSourceInput {
     pub source: String,
 }
 
+#[napi(object)]
+#[derive(Default)]
+pub struct VerifyOptions {
+    pub source_locale: Option<String>,
+    pub ignore: Option<Vec<String>>,
+    pub missing_keys: Option<bool>,
+    pub extra_keys: Option<bool>,
+    pub structural_equality: Option<bool>,
+    pub follow_links: Option<bool>,
+    pub message_syntax: Option<String>,
+}
+
+#[napi]
+pub fn verify(translation_files: Vec<String>, opts: Option<VerifyOptions>) -> napi::Result<String> {
+    let opts = opts.unwrap_or_default();
+    let files = translation_files
+        .into_iter()
+        .map(PathBuf::from)
+        .collect::<Vec<_>>();
+    let ignore = opts.ignore.unwrap_or_default();
+    let syntax = parse_message_syntax(opts.message_syntax)?;
+    let report = cli_verify::verify_files_with_syntax(
+        &files,
+        opts.source_locale.as_deref(),
+        &ignore,
+        opts.missing_keys.unwrap_or(false),
+        opts.extra_keys.unwrap_or(false),
+        opts.structural_equality.unwrap_or(false),
+        opts.follow_links.unwrap_or(true),
+        syntax,
+    )
+    .map_err(|error| Error::from_reason(format!("{error:#}")))?;
+    serde_json::to_string(&report).map_err(to_napi_error)
+}
+
 #[napi]
 pub fn verify_icu(
     catalogs_json: String,
@@ -418,6 +453,18 @@ impl Default for CompileOptions {
             ignore_tag: None,
             follow_links: None,
         }
+    }
+}
+
+fn parse_message_syntax(message_syntax: Option<String>) -> napi::Result<cli_verify::MessageSyntax> {
+    match message_syntax.as_deref().unwrap_or("icu") {
+        "icu" => Ok(cli_verify::MessageSyntax::Icu),
+        "java-printf" => Ok(cli_verify::MessageSyntax::JavaPrintf),
+        "apple-printf" => Ok(cli_verify::MessageSyntax::ApplePrintf),
+        "android" => Ok(cli_verify::MessageSyntax::Android),
+        other => Err(Error::from_reason(format!(
+            "Unknown message syntax '{other}'. Available syntaxes: icu, java-printf, apple-printf, android"
+        ))),
     }
 }
 

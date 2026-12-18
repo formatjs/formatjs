@@ -72,6 +72,51 @@ export const message = <FormattedMessage id="hello" defaultMessage="Hello world"
     'en',
     '--structural-equality'
   )
+
+  mkdirSync(join(cwd, 'lang'))
+  writeFileSync(
+    join(cwd, 'lang/en.json'),
+    JSON.stringify({hello: 'Hello {name}'})
+  )
+  writeFileSync(
+    join(cwd, 'lang/fr.json'),
+    JSON.stringify({hello: 'Bonjour {name}'})
+  )
+  writeFileSync(join(cwd, 'lang/es.json'), JSON.stringify({}))
+  runCli(
+    'verify',
+    'lang/*.json',
+    '--source-locale',
+    'en',
+    '--ignore',
+    'lang/es.json',
+    '--missing-keys',
+    '--extra-keys',
+    '--structural-equality'
+  )
+
+  writeFileSync(
+    join(cwd, 'Localizable.xcstrings'),
+    JSON.stringify({
+      sourceLanguage: 'en',
+      version: '1.0',
+      strings: {
+        hello: {
+          localizations: {
+            en: {stringUnit: {state: 'translated', value: 'Hello %@'}},
+            fr: {stringUnit: {state: 'translated', value: 'Bonjour %1$@'}},
+          },
+        },
+      },
+    })
+  )
+  runCli(
+    'verify',
+    'Localizable.xcstrings',
+    '--message-syntax',
+    'apple-printf',
+    '--structural-equality'
+  )
 } finally {
   rmSync(cwd, {force: true, recursive: true})
 }

@@ -1,6 +1,12 @@
 import {describe, expect, it, vi} from 'vitest'
 import {Runfiles} from '@bazel/runfiles'
-import {mkdtempSync, readFileSync, rmSync, writeFileSync} from 'node:fs'
+import {
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs'
 import {tmpdir} from 'node:os'
 import {join} from 'node:path'
 
@@ -13,7 +19,7 @@ import {
   formatMessagesWithNative,
   getInstalledNativePackageCandidates,
   getNativePackageCandidates,
-  verifyIcuWithNative,
+  verifyWithNative,
 } from '#packages/cli-lib/native.js'
 
 describe('native package selection', () => {
@@ -92,10 +98,35 @@ describe('native runfiles loading', () => {
   })
 })
 
+function verifyIcuCatalogs(
+  catalogs: Record<string, unknown>,
+  sourceLocale: string,
+  missingKeys: boolean,
+  extraKeys: boolean,
+  structuralEquality: boolean
+) {
+  const directory = mkdtempSync(join(tmpdir(), 'formatjs-verify-icu-'))
+  try {
+    const filePaths = Object.entries(catalogs).map(([locale, content]) => {
+      const fullPath = join(directory, `${locale}.json`)
+      writeFileSync(fullPath, JSON.stringify(content))
+      return fullPath
+    })
+    return verifyWithNative(filePaths, {
+      sourceLocale,
+      missingKeys,
+      extraKeys,
+      structuralEquality,
+    })
+  } finally {
+    rmSync(directory, {recursive: true, force: true})
+  }
+}
+
 describe('native ICU verification', () => {
   it('passes valid catalogs with no issues', () => {
     expect(
-      verifyIcuWithNative(
+      verifyIcuCatalogs(
         {
           en: {greeting: 'Hello {name}', nested: {count: '{n, number}'}},
           fr: {greeting: 'Bonjour {name}', nested: {count: '{n, number}'}},
@@ -109,11 +140,12 @@ describe('native ICU verification', () => {
       missingKeys: {},
       extraKeys: {},
       structuralErrors: {},
+      issues: [],
     })
   })
 
   it('reports missing keys, extra keys, and structural errors', () => {
-    const report = verifyIcuWithNative(
+    const report = verifyIcuCatalogs(
       {
         en: {
           greeting: 'Hello {name}',
@@ -147,8 +179,129 @@ describe('native ICU verification', () => {
 
   it('throws when source locale is missing without exiting Node', () => {
     expect(() =>
-      verifyIcuWithNative({fr: {greeting: 'Bonjour'}}, 'en', true, false, false)
+      verifyIcuCatalogs({fr: {greeting: 'Bonjour'}}, 'en', true, false, false)
     ).toThrow(/Missing source en\.json file/)
+  })
+})
+
+describe('native file-based verify', () => {
+  it('globs, ignores, and verifies ICU and Java printf JSON files in Rust', () => {
+    const directory = mkdtempSync(join(tmpdir(), 'formatjs-verify-native-'))
+    try {
+      writeFileSync(
+        join(directory, 'en.json'),
+        JSON.stringify({greeting: 'Hello {name}', printf: '%s %d'})
+      )
+      writeFileSync(
+        join(directory, 'fr.json'),
+        JSON.stringify({greeting: 'Bonjour {name}', printf: '%1$d'})
+      )
+      writeFileSync(join(directory, 'es.json'), JSON.stringify({}))
+
+      const icuReport = verifyWithNative([join(directory, '*.json')], {
+        sourceLocale: 'en',
+        ignore: [join(directory, 'es.json')],
+        missingKeys: true,
+        extraKeys: true,
+        structuralEquality: true,
+        messageSyntax: 'icu',
+      })
+      expect(icuReport).toEqual({
+        missingKeys: {},
+        extraKeys: {},
+        structuralErrors: {},
+        issues: [],
+      })
+
+      const javaPrintfReport = verifyWithNative([join(directory, '*.json')], {
+        sourceLocale: 'en',
+        ignore: [join(directory, 'es.json')],
+        structuralEquality: true,
+        messageSyntax: 'java-printf',
+      })
+      expect(javaPrintfReport.issues).toEqual([
+        expect.objectContaining({
+          locale: 'fr',
+          messageId: 'printf',
+        }),
+      ])
+    } finally {
+      rmSync(directory, {recursive: true, force: true})
+    }
+  })
+
+  it('verifies xcstrings and Android resources directly from file globs', () => {
+    const directory = mkdtempSync(join(tmpdir(), 'formatjs-verify-mobile-'))
+    try {
+      const xcstringsPath = join(directory, 'Localizable.xcstrings')
+      writeFileSync(
+        xcstringsPath,
+        JSON.stringify({
+          sourceLanguage: 'en',
+          version: '1.0',
+          strings: {
+            greeting: {
+              localizations: {
+                en: {stringUnit: {state: 'translated', value: 'Hello %@'}},
+                fr: {stringUnit: {state: 'translated', value: 'Bonjour %1$@'}},
+              },
+            },
+          },
+        })
+      )
+      expect(
+        verifyWithNative([xcstringsPath], {
+          messageSyntax: 'apple-printf',
+          structuralEquality: true,
+        })
+      ).toEqual({
+        missingKeys: {},
+        extraKeys: {},
+        structuralErrors: {},
+        issues: [],
+      })
+
+      mkdirSync(join(directory, 'values'))
+      mkdirSync(join(directory, 'values-fr'))
+      writeFileSync(
+        join(directory, 'values/strings.xml'),
+        '<resources><string name="hello">Hello %1$s</string></resources>'
+      )
+      writeFileSync(
+        join(directory, 'values-fr/strings.xml'),
+        '<resources><string name="hello">Bonjour %1$d</string></resources>'
+      )
+      const androidReport = verifyWithNative(
+        [join(directory, 'values*/strings.xml')],
+        {
+          sourceLocale: 'en',
+          messageSyntax: 'android',
+          structuralEquality: true,
+        }
+      )
+      expect(androidReport.issues).toEqual([
+        expect.objectContaining({
+          locale: 'fr',
+          messageId: expect.stringContaining('string/hello'),
+        }),
+      ])
+    } finally {
+      rmSync(directory, {recursive: true, force: true})
+    }
+  })
+
+  it('throws when no files match without exiting Node', () => {
+    const directory = mkdtempSync(join(tmpdir(), 'formatjs-verify-empty-'))
+    try {
+      expect(() =>
+        verifyWithNative([join(directory, '*.json')], {
+          sourceLocale: 'en',
+          missingKeys: true,
+        })
+      ).toThrow(/No input file found/)
+    } finally {
+      rmSync(directory, {recursive: true, force: true})
+    }
   })
 })
 

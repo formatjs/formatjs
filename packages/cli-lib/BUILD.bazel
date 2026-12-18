@@ -90,7 +90,6 @@ formatjs_library(
         "native.ts",
         "static-evaluation.ts",
         "types.ts",
-        "verify/checkJavaPrintfStructure.ts",
         "verify/index.ts",
     ],
     author = "Linjie Ding <linjie@airtable.com>",

@@ -88,6 +88,23 @@ export interface NativeExtractSourcesResult {
   warnings?: string[]
 }
 
+export interface NativeVerifyOptions {
+  sourceLocale?: string
+  ignore?: string[]
+  missingKeys?: boolean
+  extraKeys?: boolean
+  structuralEquality?: boolean
+  followLinks?: boolean
+  messageSyntax?: 'icu' | 'java-printf' | 'apple-printf' | 'android'
+}
+
+export interface NativeVerifyReport {
+  missingKeys: Record<string, string[]>
+  extraKeys: Record<string, string[]>
+  structuralErrors: Record<string, NativeIcuStructuralError[]>
+  issues: NativeVerificationIssue[]
+}
+
 export interface NativeBinding {
   evaluateStrings(
     source: string,
@@ -121,6 +138,7 @@ export interface NativeBinding {
     descriptionJson?: string,
     filename?: string
   ): string
+  verify(translationFiles: string[], opts?: NativeVerifyOptions): string
   verifyIcu(
     catalogsJson: string,
     sourceLocale: string,
@@ -197,6 +215,14 @@ function loadWasi(): NativeBinding {
     return '/' + absolute.slice(root.length).split(sep).join('/')
   }
 
+  const toWasiIgnorePattern = (pattern: string): string => {
+    const normalized = pattern.split(sep).join('/')
+    if (normalized.startsWith('**/') || normalized === '**') {
+      return normalized
+    }
+    return toWasiPath(pattern)
+  }
+
   return {
     ...binding,
     compile(files, options) {
@@ -212,8 +238,22 @@ function loadWasi(): NativeBinding {
     extract(files, options) {
       return binding.extract(
         files.map(toWasiPath),
-        options?.inFile
-          ? {...options, inFile: toWasiPath(options.inFile)}
+        options
+          ? {
+              ...options,
+              ...(options.inFile ? {inFile: toWasiPath(options.inFile)} : {}),
+              ...(options.ignore
+                ? {ignore: options.ignore.map(toWasiIgnorePattern)}
+                : {}),
+            }
+          : options
+      )
+    },
+    verify(files, options) {
+      return binding.verify(
+        files.map(toWasiPath),
+        options?.ignore
+          ? {...options, ignore: options.ignore.map(toWasiIgnorePattern)}
           : options
       )
     },
@@ -387,101 +427,31 @@ export interface NativeIcuStructuralError {
   error: string
 }
 
-export interface NativeIcuVerificationReport {
-  missingKeys: Record<string, string[]>
-  extraKeys: Record<string, string[]>
-  structuralErrors: Record<string, NativeIcuStructuralError[]>
-}
-
-export function verifyIcuWithNative(
-  catalogs: Record<string, unknown>,
-  sourceLocale: string,
-  missingKeys: boolean,
-  extraKeys: boolean,
-  structuralEquality: boolean
-): NativeIcuVerificationReport {
-  const native = loadNative()
-  if (typeof native.verifyIcu !== 'function') {
-    throw new Error(
-      'Installed FormatJS native package does not support ICU verification; update @formatjs/cli and its native package.'
-    )
-  }
-  return JSON.parse(
-    native.verifyIcu(
-      JSON.stringify(catalogs),
-      sourceLocale,
-      missingKeys,
-      extraKeys,
-      structuralEquality
-    )
-  )
-}
-
 export interface NativeVerificationIssue {
   locale: string
   messageId: string
   error: string
 }
 
-export function verifyJavaPrintfWithNative(
-  catalogs: Record<string, unknown>,
-  sourceLocale: string
-): NativeVerificationIssue[] {
+export function verifyWithNative(
+  translationFiles: string[],
+  opts: NativeVerifyOptions = {}
+): NativeVerifyReport {
   const native = loadNative()
-  if (typeof native.verifyJavaPrintf !== 'function') {
+  if (typeof native.verify !== 'function') {
     throw new Error(
-      'Installed FormatJS native package does not support Java printf verification; update @formatjs/cli and its native package.'
+      'Installed FormatJS native package does not support file-based verification; update @formatjs/cli and its native package.'
     )
   }
   return JSON.parse(
-    native.verifyJavaPrintf(JSON.stringify(catalogs), sourceLocale)
-  )
-}
-
-export function verifyAppleResourcesWithNative(
-  resources: {filename: string; content: Buffer}[],
-  sourceLocale: string | undefined,
-  missingKeys: boolean,
-  extraKeys: boolean,
-  structuralEquality: boolean
-): NativeVerificationIssue[] {
-  const native = loadNative()
-  if (typeof native.verifyAppleResources !== 'function') {
-    throw new Error(
-      'Installed FormatJS native package does not support Apple resource verification; update @formatjs/cli and its native package.'
-    )
-  }
-  return JSON.parse(
-    native.verifyAppleResources(
-      resources,
-      sourceLocale,
-      missingKeys,
-      extraKeys,
-      structuralEquality
-    )
-  )
-}
-
-export function verifyAndroidResourcesWithNative(
-  resources: {filename: string; content: Buffer}[],
-  sourceLocale: string | undefined,
-  missingKeys: boolean,
-  extraKeys: boolean,
-  structuralEquality: boolean
-): NativeVerificationIssue[] {
-  const native = loadNative()
-  if (typeof native.verifyAndroidResources !== 'function') {
-    throw new Error(
-      'Installed FormatJS native package does not support Android resource verification; update @formatjs/cli and its native package.'
-    )
-  }
-  return JSON.parse(
-    native.verifyAndroidResources(
-      resources,
-      sourceLocale,
-      missingKeys,
-      extraKeys,
-      structuralEquality
-    )
+    native.verify(translationFiles, {
+      sourceLocale: opts.sourceLocale,
+      ignore: opts.ignore,
+      missingKeys: opts.missingKeys,
+      extraKeys: opts.extraKeys,
+      structuralEquality: opts.structuralEquality,
+      followLinks: opts.followLinks,
+      messageSyntax: opts.messageSyntax,
+    })
   )
 }

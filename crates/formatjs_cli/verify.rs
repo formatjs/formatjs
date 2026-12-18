@@ -57,6 +57,24 @@ pub fn verify_icu_catalogs(
     Ok(report)
 }
 
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct VerifyReport {
+    pub missing_keys: BTreeMap<String, Vec<String>>,
+    pub extra_keys: BTreeMap<String, Vec<String>>,
+    pub structural_errors: BTreeMap<String, Vec<IcuStructuralError>>,
+    pub issues: Vec<crate::printf_validation::VerificationIssue>,
+}
+
+impl VerifyReport {
+    pub fn is_empty(&self) -> bool {
+        self.missing_keys.is_empty()
+            && self.extra_keys.is_empty()
+            && self.structural_errors.is_empty()
+            && self.issues.is_empty()
+    }
+}
+
 #[derive(Clone, Copy, Debug, Default)]
 pub enum MessageSyntax {
     #[default]
@@ -64,6 +82,162 @@ pub enum MessageSyntax {
     JavaPrintf,
     ApplePrintf,
     Android,
+}
+
+fn expand_translation_files(
+    translation_files: &[PathBuf],
+    ignore: &[String],
+    follow_links: bool,
+) -> Result<Vec<PathBuf>> {
+    let mut expanded_files = Vec::new();
+    for pattern in translation_files {
+        if pattern.is_file() {
+            if !should_ignore(pattern, ignore) {
+                expanded_files.push(pattern.clone());
+            }
+            continue;
+        }
+
+        let pattern_str = pattern
+            .to_str()
+            .context("Pattern path contains invalid UTF-8")?;
+
+        let base_dir = crate::extract::extract_base_dir(pattern_str);
+        if base_dir.exists() {
+            for entry in WalkDir::new(&base_dir)
+                .follow_links(follow_links)
+                .into_iter()
+                .filter_map(|e| e.ok())
+            {
+                if entry.path().is_file()
+                    && crate::extract::glob_match_path(pattern_str, entry.path())
+                    && !should_ignore(entry.path(), ignore)
+                {
+                    expanded_files.push(entry.path().to_path_buf());
+                }
+            }
+        }
+    }
+    Ok(expanded_files)
+}
+
+fn load_json_locales(expanded_files: &[PathBuf]) -> Result<HashMap<String, Value>> {
+    let files_to_load: Vec<_> = expanded_files
+        .iter()
+        .enumerate()
+        .map(|(index, file)| Ok((index, file.clone(), extract_locale_from_path(file)?)))
+        .collect::<Result<_>>()?;
+
+    let mut loaded_files: Vec<_> = files_to_load
+        .par_iter()
+        .map(|(index, file, locale)| {
+            let result = (|| -> Result<_> {
+                let content = std::fs::read_to_string(file)
+                    .with_context(|| format!("Failed to read file: {}", file.display()))?;
+
+                serde_json::from_str(&content)
+                    .with_context(|| format!("Failed to parse JSON in file: {}", file.display()))
+            })();
+
+            (*index, locale.clone(), result)
+        })
+        .collect();
+    loaded_files.sort_by_key(|(index, _, _)| *index);
+
+    let mut locales: HashMap<String, Value> = HashMap::new();
+    for (_, locale, result) in loaded_files {
+        locales.insert(locale, result?);
+    }
+    Ok(locales)
+}
+
+/// Library-friendly entry point for `verify` that expands globs, reads files,
+/// and returns a structured [`VerifyReport`] without printing or calling
+/// `std::process::exit`.
+#[allow(clippy::too_many_arguments)]
+pub fn verify_files_with_syntax(
+    translation_files: &[PathBuf],
+    source_locale: Option<&str>,
+    ignore: &[String],
+    missing_keys: bool,
+    extra_keys: bool,
+    structural_equality: bool,
+    follow_links: bool,
+    message_syntax: MessageSyntax,
+) -> Result<VerifyReport> {
+    let expanded_files = expand_translation_files(translation_files, ignore, follow_links)?;
+
+    if matches!(
+        message_syntax,
+        MessageSyntax::ApplePrintf | MessageSyntax::Android
+    ) {
+        let mut catalogs = BTreeMap::new();
+        for file in &expanded_files {
+            catalogs.insert(
+                file.clone(),
+                std::fs::read(file)
+                    .with_context(|| format!("Failed to read file: {}", file.display()))?,
+            );
+        }
+        let issues = if matches!(message_syntax, MessageSyntax::Android) {
+            crate::android_resources::verify_resources(
+                &catalogs,
+                source_locale.context("--source-locale is required for Android verification")?,
+                crate::android_resources::VerificationOptions {
+                    missing_keys,
+                    extra_keys,
+                    structural_equality,
+                },
+            )?
+        } else {
+            crate::apple_resources::verify_resources(
+                &catalogs,
+                source_locale,
+                crate::apple_resources::VerificationOptions {
+                    missing_keys,
+                    extra_keys,
+                    structural_equality,
+                },
+            )?
+        };
+        return Ok(VerifyReport {
+            issues,
+            ..Default::default()
+        });
+    }
+
+    if expanded_files.is_empty() {
+        let patterns: Vec<_> = translation_files
+            .iter()
+            .map(|p| p.display().to_string())
+            .collect();
+        anyhow::bail!("No input file found with pattern {}", patterns.join(","));
+    }
+
+    let source_locale = source_locale.context("--source-locale is required for verify command")?;
+    let locales = load_json_locales(&expanded_files)?;
+
+    let check_icu_structural = structural_equality && matches!(message_syntax, MessageSyntax::Icu);
+    let icu_report = verify_icu_catalogs(
+        &locales,
+        source_locale,
+        missing_keys,
+        extra_keys,
+        check_icu_structural,
+    )?;
+
+    let issues = if structural_equality && matches!(message_syntax, MessageSyntax::JavaPrintf) {
+        crate::java_printf::verify_catalogs(&locales, source_locale)?
+    } else {
+        Vec::new()
+    };
+
+    Ok(VerifyReport {
+        missing_keys: icu_report.missing_keys,
+        extra_keys: icu_report.extra_keys,
+        structural_errors: icu_report.structural_errors,
+        issues,
+    })
 }
 
 /// Run a series of checks on translation files to validate correctness and consistency.
@@ -147,73 +321,25 @@ pub fn verify_with_syntax(
     follow_links: bool,
     message_syntax: MessageSyntax,
 ) -> Result<()> {
-    // Ensure source locale is provided
-
-    // Expand glob patterns to actual file paths
-    let mut expanded_files = Vec::new();
-    for pattern in translation_files {
-        let pattern_str = pattern
-            .to_str()
-            .context("Pattern path contains invalid UTF-8")?;
-
-        let base_dir = crate::extract::extract_base_dir(pattern_str);
-        if base_dir.exists() {
-            for entry in WalkDir::new(&base_dir)
-                .follow_links(follow_links)
-                .into_iter()
-                .filter_map(|e| e.ok())
-            {
-                if entry.path().is_file() {
-                    let path_str = entry.path().to_string_lossy();
-                    if fast_glob::glob_match(pattern_str, path_str.as_ref()) {
-                        expanded_files.push(entry.path().to_path_buf());
-                    }
-                }
-            }
-        }
-    }
-
     if matches!(
         message_syntax,
         MessageSyntax::ApplePrintf | MessageSyntax::Android
     ) {
-        let mut catalogs = std::collections::BTreeMap::new();
-        for file in expanded_files
-            .iter()
-            .filter(|file| !should_ignore(file, ignore))
-        {
-            catalogs.insert(
-                file.clone(),
-                std::fs::read(file)
-                    .with_context(|| format!("Failed to read file: {}", file.display()))?,
-            );
-        }
-        let issues = if matches!(message_syntax, MessageSyntax::Android) {
-            crate::android_resources::verify_resources(
-                &catalogs,
-                source_locale.context("--source-locale is required for Android verification")?,
-                crate::android_resources::VerificationOptions {
-                    missing_keys,
-                    extra_keys,
-                    structural_equality,
-                },
-            )?
-        } else {
-            crate::apple_resources::verify_resources(
-                &catalogs,
-                source_locale,
-                crate::apple_resources::VerificationOptions {
-                    missing_keys,
-                    extra_keys,
-                    structural_equality,
-                },
-            )?
-        };
-        for issue in &issues {
+        let report = verify_files_with_syntax(
+            translation_files,
+            source_locale,
+            ignore,
+            missing_keys,
+            extra_keys,
+            structural_equality,
+            follow_links,
+            message_syntax,
+        )?;
+        for issue in &report.issues {
             eprintln!("{}: {}: {}", issue.locale, issue.message_id, issue.error);
         }
         anyhow::ensure!(
-            issues.is_empty(),
+            report.issues.is_empty(),
             "{} resource verification failed",
             if matches!(message_syntax, MessageSyntax::Android) {
                 "Android"
@@ -226,35 +352,8 @@ pub fn verify_with_syntax(
     let source_locale = source_locale.context("--source-locale is required for verify command")?;
 
     // Load all translation files
-    let mut locales: HashMap<String, Value> = HashMap::new();
-
-    let files_to_load: Vec<_> = expanded_files
-        .iter()
-        .enumerate()
-        .filter(|(_, file)| !should_ignore(file, ignore))
-        .map(|(index, file)| Ok((index, file.clone(), extract_locale_from_path(file)?)))
-        .collect::<Result<_>>()?;
-
-    let mut loaded_files: Vec<_> = files_to_load
-        .par_iter()
-        .map(|(index, file, locale)| {
-            let result = (|| -> Result<_> {
-                let content = std::fs::read_to_string(file)
-                    .with_context(|| format!("Failed to read file: {}", file.display()))?;
-
-                serde_json::from_str(&content)
-                    .with_context(|| format!("Failed to parse JSON in file: {}", file.display()))
-            })();
-
-            (*index, locale.clone(), result)
-        })
-        .collect();
-    loaded_files.sort_by_key(|(index, _, _)| *index);
-
-    for (_, locale, result) in loaded_files {
-        let json = result?;
-        locales.insert(locale, json);
-    }
+    let expanded_files = expand_translation_files(translation_files, ignore, follow_links)?;
+    let locales = load_json_locales(&expanded_files)?;
 
     // Verify source locale exists
     if !locales.contains_key(source_locale) {
@@ -321,10 +420,9 @@ fn extract_locale_from_path(path: &Path) -> Result<String> {
 
 /// Check if a file should be ignored based on ignore patterns
 fn should_ignore(file: &Path, ignore_patterns: &[String]) -> bool {
-    let file_str = file.to_string_lossy();
     ignore_patterns
         .iter()
-        .any(|pattern| fast_glob::glob_match(pattern, file_str.as_ref()))
+        .any(|pattern| crate::extract::glob_match_path(pattern, file))
 }
 
 /// Extract all keys from a JSON value recursively with dot notation
