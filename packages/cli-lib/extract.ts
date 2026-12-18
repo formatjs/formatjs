@@ -5,17 +5,19 @@ import {
   writeStdout,
 } from '#packages/cli-lib/console_utils.js'
 import * as stringifyNs from 'json-stable-stringify'
-import {dirname, extname} from 'path'
+import {dirname} from 'path'
 import {availableParallelism} from 'os'
 
 import {isBuiltinFormatter} from '#packages/cli-lib/compile.js'
 import {
   type Formatter,
-  resolveBuiltinFormatter,
+  resolveCustomFormatter,
 } from '#packages/cli-lib/formatters/index.js'
 import {
+  extractSourcesToStringWithNative,
   extractSourcesWithNative,
   extractWithNative,
+  formatMessagesWithNative,
   type NativeMessageDescriptor,
 } from '#packages/cli-lib/native.js'
 import {
@@ -103,54 +105,11 @@ export type ExtractOpts = ExtractTransformOptions & {
   signal?: AbortSignal
 }
 
-function byteOffsetToStringOffset(text: string, offset: number): number {
-  return Buffer.from(text).subarray(0, offset).toString().length
-}
-
-function calculateLineColFromOffset(
-  text: string,
-  start?: number
-): Pick<ExtractedMessageDescriptor, 'line' | 'col'> {
-  if (!start) {
-    return {line: 1, col: 1}
-  }
-  const chunk = text.slice(0, start)
-  const lines = chunk.split('\n')
-  const lastLine = lines[lines.length - 1]
-  return {line: lines.length, col: lastLine.length}
-}
-
-const NATIVE_EXTRACT_EXTENSIONS = new Set([
-  '.cjs',
-  '.cts',
-  '.gjs',
-  '.gts',
-  '.hbs',
-  '.js',
-  '.jsx',
-  '.mjs',
-  '.mts',
-  '.py',
-  '.rs',
-  '.svelte',
-  '.ts',
-  '.tsx',
-  '.vue',
-])
-
-function nativeScriptFilename(filename: string): string {
-  const extension = extname(filename).toLowerCase()
-  if (NATIVE_EXTRACT_EXTENSIONS.has(extension)) {
-    return filename
-  }
-  return `${filename}.tsx`
-}
-
 function applyOverrideId(
   message: NativeMessageDescriptor,
   filename: string,
   overrideIdFn: ExtractTransformOptions['overrideIdFn']
-): MessageDescriptor {
+): ExtractedMessageDescriptor {
   const id =
     typeof overrideIdFn === 'function'
       ? overrideIdFn(
@@ -175,14 +134,14 @@ async function processFile(source: string, fn: string, opts: ExtractOpts) {
 
   const collectMessages = (
     filePath: string,
-    extracted: MessageDescriptor[]
+    extracted: ExtractedMessageDescriptor[]
   ) => {
     messages = messages.concat(extracted)
     opts.onMsgExtracted?.(filePath, extracted)
   }
   debug('Processing %s using native extractor', fn)
   const result = extractSourcesWithNative(
-    [{filename: nativeScriptFilename(fn), source}],
+    [{filename: fn, source}],
     {
       additionalComponentNames: [
         '$formatMessage',
@@ -206,28 +165,9 @@ async function processFile(source: string, fn: string, opts: ExtractOpts) {
     for (const error of file.errors || []) {
       opts.onMsgError?.(fn, new Error(error))
     }
-    let extracted = file.messages.map(message =>
+    const extracted = file.messages.map(message =>
       applyOverrideId(message, fn, opts.overrideIdFn)
     )
-    if (opts.extractSourceLocation) {
-      extracted = extracted.map(message => {
-        const start =
-          message.start === undefined
-            ? undefined
-            : byteOffsetToStringOffset(source, message.start)
-        const end =
-          message.end === undefined
-            ? undefined
-            : byteOffsetToStringOffset(source, message.end)
-        return {
-          ...message,
-          file: fn,
-          start,
-          end,
-          ...calculateLineColFromOffset(source, start),
-        }
-      })
-    }
     collectMessages(fn, extracted)
   }
   debug('Done extracting %s messages: %s', fn, messages)
@@ -274,13 +214,8 @@ async function mapWithConcurrencyLimit<T, R>(
 }
 
 function canUseNativeExtractFastPath(
-  files: readonly string[],
-  readFromStdin: boolean | undefined,
   opts: Omit<ExtractOpts, 'throws' | 'readFromStdin' | 'signal'>
 ): boolean {
-  if (readFromStdin || files.length === 0) {
-    return false
-  }
   if (opts.format && !isBuiltinFormatter(opts.format)) {
     return false
   }
@@ -288,15 +223,11 @@ function canUseNativeExtractFastPath(
     typeof opts.overrideIdFn === 'function' ||
     opts.onMsgExtracted ||
     opts.onMetaExtracted ||
-    opts.onMsgError ||
-    opts.extractSourceLocation ||
-    opts.pragma
+    opts.onMsgError
   ) {
     return false
   }
-  return files.every(file =>
-    NATIVE_EXTRACT_EXTENSIONS.has(extname(file).toLowerCase())
-  )
+  return true
 }
 
 /**
@@ -315,23 +246,37 @@ export async function extract(
   // Message errors may be skipped; input read failures are always fatal.
   const shouldThrow = throws === true
 
-  if (canUseNativeExtractFastPath(files, readFromStdin, opts)) {
+  if (canUseNativeExtractFastPath(opts)) {
     const idInterpolationPattern =
       typeof opts.overrideIdFn === 'string'
         ? opts.overrideIdFn
         : opts.idInterpolationPattern || DEFAULT_ID_INTERPOLATION_PATTERN
-    return extractWithNative([...files], {
+    const nativeOpts = {
       additionalComponentNames: [
         '$formatMessage',
         ...(opts.additionalComponentNames || []),
       ],
       additionalFunctionNames: opts.additionalFunctionNames,
+      extractSourceLocation: opts.extractSourceLocation,
       flatten: opts.flatten,
       format: typeof opts.format === 'string' ? opts.format : undefined,
       idInterpolationPattern,
+      pragma: opts.pragma,
       preserveWhitespace: opts.preserveWhitespace,
       throws: shouldThrow,
-    })
+    }
+    if (readFromStdin) {
+      debug('Reading input from stdin')
+      if (process.stdin.isTTY) {
+        warn('Reading source file from TTY.')
+      }
+      const source = await getStdinAsString()
+      return extractSourcesToStringWithNative(
+        [{filename: 'dummy.ts', source}],
+        nativeOpts
+      )
+    }
+    return extractWithNative([...files], nativeOpts)
   }
   // Pass throws option to transformer for per-message error handling
   const optsWithThrows = {
@@ -374,9 +319,6 @@ export async function extract(
     )
   }
 
-  const formatter: Formatter<unknown> = await resolveBuiltinFormatter(
-    opts.format
-  )
   const extractionResults = rawResults.filter((r): r is ExtractionResult => !!r)
 
   const extractedMessages = new Map<string, MessageDescriptor>()
@@ -424,6 +366,13 @@ ${JSON.stringify(message, undefined, 2)}`
     // so we don't need to apply it again here. The messages are already flattened.
     results[id] = msg
   }
+  if (!opts.format || isBuiltinFormatter(opts.format)) {
+    return formatMessagesWithNative(
+      results,
+      typeof opts.format === 'string' ? opts.format : undefined
+    )
+  }
+  const formatter = await resolveCustomFormatter(opts.format)
   if (typeof formatter.serialize === 'function') {
     return formatter.serialize(formatter.format(results as any))
   }

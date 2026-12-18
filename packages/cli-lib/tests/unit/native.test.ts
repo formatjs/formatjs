@@ -8,7 +8,9 @@ import compileFolder from '#packages/cli-lib/compile_folder.js'
 import {extract} from '#packages/cli-lib/extract.js'
 import {
   compileFolderWithNative,
+  extractSourcesToStringWithNative,
   extractWithNative,
+  formatMessagesWithNative,
   getInstalledNativePackageCandidates,
   getNativePackageCandidates,
   verifyIcuWithNative,
@@ -234,6 +236,116 @@ export const App = () => <FormattedMessage id="hello" defaultMessage="Hello worl
       expect(defaultResult).toEqual({
         hello: {defaultMessage: 'Hello world', description: 'Greeting'},
       })
+    } finally {
+      rmSync(directory, {recursive: true, force: true})
+    }
+  })
+
+  it('computes UTF-16 source locations with surrogate pairs on the native fast path', async () => {
+    const directory = mkdtempSync(join(tmpdir(), 'formatjs-extract-loc-'))
+    try {
+      const filePath = join(directory, 'emoji.tsx')
+      const source = `// 😀 café\nconst m = defineMessage({id: 'hi', defaultMessage: 'Hello 😀'})\n`
+      writeFileSync(filePath, source)
+
+      const result = JSON.parse(
+        await extract([filePath], {
+          extractSourceLocation: true,
+          throws: true,
+        })
+      )
+      const expr = `defineMessage({id: 'hi', defaultMessage: 'Hello 😀'})`
+      const expectedStart = source.indexOf(expr)
+      const expectedEnd = expectedStart + expr.length
+
+      expect(result.hi).toEqual({
+        defaultMessage: 'Hello 😀',
+        file: filePath,
+        start: expectedStart,
+        end: expectedEnd,
+        line: 2,
+        col: 10,
+      })
+    } finally {
+      rmSync(directory, {recursive: true, force: true})
+    }
+  })
+
+  it('attaches pragma metadata and handles unknown extensions on the native fast path', async () => {
+    const directory = mkdtempSync(join(tmpdir(), 'formatjs-extract-pragma-'))
+    try {
+      const filePath = join(directory, 'component.custom')
+      writeFileSync(
+        filePath,
+        `// @intl-meta project:web team:i18n\nimport {FormattedMessage} from 'react-intl'\nexport const C = () => <FormattedMessage id="custom.ext" defaultMessage="Custom" />\n`
+      )
+
+      const result = JSON.parse(
+        await extract([filePath], {
+          pragma: '@intl-meta',
+          throws: true,
+        })
+      )
+      expect(result).toEqual({
+        'custom.ext': {
+          defaultMessage: 'Custom',
+          meta: {project: 'web', team: 'i18n'},
+        },
+      })
+    } finally {
+      rmSync(directory, {recursive: true, force: true})
+    }
+  })
+
+  it('formats in-memory sources and JS-callback fallback messages through native helpers', async () => {
+    const stdinResult = JSON.parse(
+      extractSourcesToStringWithNative(
+        [
+          {
+            filename: 'dummy.tsx',
+            source: `defineMessage({id: 'stdin.id', defaultMessage: 'From stdin', description: 'desc'})`,
+          },
+        ],
+        {format: 'simple', throws: true}
+      )
+    )
+    expect(stdinResult).toEqual({'stdin.id': 'From stdin'})
+
+    const formattedSmartling = JSON.parse(
+      formatMessagesWithNative(
+        {
+          'b.id': {defaultMessage: 'Second', description: 'Second desc'},
+          'a.id': {defaultMessage: 'First', description: 'First desc'},
+        },
+        'smartling'
+      )
+    )
+    expect(Object.keys(formattedSmartling)[0]).toBe('smartling')
+    expect(formattedSmartling['a.id']).toEqual({
+      message: 'First',
+      description: 'First desc',
+    })
+
+    const directory = mkdtempSync(join(tmpdir(), 'formatjs-extract-cb-'))
+    try {
+      const filePath = join(directory, 'cb.tsx')
+      writeFileSync(
+        filePath,
+        `defineMessage({defaultMessage: 'Callback msg', description: 'desc'})`
+      )
+      const seen: string[] = []
+      const fallbackResult = JSON.parse(
+        await extract([filePath], {
+          format: 'simple',
+          overrideIdFn: () => 'custom.override',
+          onMsgExtracted: (_file, msgs) => {
+            seen.push(...msgs.map(m => m.id))
+          },
+          throws: true,
+        })
+      )
+      expect(seen).toEqual(['custom.override'])
+      expect(fallbackResult).toEqual({'custom.override': 'Callback msg'})
     } finally {
       rmSync(directory, {recursive: true, force: true})
     }

@@ -343,6 +343,49 @@ pub fn extract_sources(
 }
 
 #[napi]
+pub fn extract_sources_to_string(
+    sources: Vec<ExtractSourceInput>,
+    opts: Option<ExtractOptions>,
+) -> napi::Result<String> {
+    let opts = opts.unwrap_or_default();
+    let additional_component_names = opts.additional_component_names.unwrap_or_default();
+    let additional_function_names = opts.additional_function_names.unwrap_or_default();
+    let sources = sources
+        .into_iter()
+        .map(|source| cli_extract::ExtractSourceInput {
+            filename: source.filename,
+            source: source.source,
+        })
+        .collect::<Vec<_>>();
+    let id_interpolation_pattern = opts
+        .id_interpolation_pattern
+        .as_deref()
+        .unwrap_or("[sha1:contenthash:base64:6]");
+
+    cli_extract::extract_sources_to_string(
+        &sources,
+        parse_formatter(opts.format)?,
+        id_interpolation_pattern,
+        opts.extract_source_location.unwrap_or(false),
+        &additional_component_names,
+        &additional_function_names,
+        opts.throws.unwrap_or(false),
+        opts.pragma.as_deref(),
+        opts.preserve_whitespace.unwrap_or(false),
+        opts.flatten.unwrap_or(false),
+    )
+    .map_err(to_napi_error)
+}
+
+#[napi]
+pub fn format_messages(messages_json: String, format: Option<String>) -> napi::Result<String> {
+    let messages: BTreeMap<String, formatjs_cli::extractor::MessageDescriptor> =
+        serde_json::from_str(&messages_json).map_err(to_napi_error)?;
+    cli_extract::format_extracted_messages(&messages, parse_formatter(format)?)
+        .map_err(to_napi_error)
+}
+
+#[napi]
 pub fn generate_id(
     pattern: String,
     default_message: Option<String>,

@@ -83,6 +83,7 @@ fn test_crowdin_format_basic() {
             file: None,
             start: None,
             end: None,
+            ..Default::default()
         },
     );
 
@@ -120,6 +121,7 @@ fn test_crowdin_format_without_description() {
             file: None,
             start: None,
             end: None,
+            ..Default::default()
         },
     );
 
@@ -147,6 +149,7 @@ fn test_crowdin_format_multiple_messages() {
             file: None,
             start: None,
             end: None,
+            ..Default::default()
         },
     );
     messages.insert(
@@ -158,6 +161,7 @@ fn test_crowdin_format_multiple_messages() {
             file: None,
             start: None,
             end: None,
+            ..Default::default()
         },
     );
 
@@ -198,6 +202,7 @@ fn test_crowdin_format_icu_plural() {
             file: None,
             start: None,
             end: None,
+            ..Default::default()
         },
     );
 
@@ -228,6 +233,7 @@ fn test_crowdin_format_icu_select() {
             file: None,
             start: None,
             end: None,
+            ..Default::default()
         },
     );
 
@@ -255,6 +261,7 @@ fn test_crowdin_format_with_object_description() {
             file: None,
             start: None,
             end: None,
+            ..Default::default()
         },
     );
 
@@ -294,6 +301,7 @@ fn test_crowdin_format_without_default_message() {
             file: None,
             start: None,
             end: None,
+            ..Default::default()
         },
     );
 
@@ -326,6 +334,7 @@ fn test_crowdin_format_compile_roundtrip() {
             file: None,
             start: None,
             end: None,
+            ..Default::default()
         },
     );
     messages.insert(
@@ -337,6 +346,7 @@ fn test_crowdin_format_compile_roundtrip() {
             file: None,
             start: None,
             end: None,
+            ..Default::default()
         },
     );
 
@@ -367,6 +377,7 @@ fn test_crowdin_format_json_structure() {
             file: None,
             start: None,
             end: None,
+            ..Default::default()
         },
     );
 

@@ -71,6 +71,9 @@ export interface NativeMessageDescriptor {
   file?: string
   start?: number
   end?: number
+  line?: number
+  col?: number
+  meta?: Record<string, string>
 }
 
 export interface NativeExtractSourceResult {
@@ -107,6 +110,11 @@ export interface NativeBinding {
     opts?: NativeExtractOptions,
     generateIds?: boolean
   ): string
+  extractSourcesToString(
+    sources: NativeExtractSourceInput[],
+    opts?: NativeExtractOptions
+  ): string
+  formatMessages(messagesJson: string, format?: string): string
   generateId(
     pattern: string,
     defaultMessage?: string,
@@ -356,6 +364,22 @@ export function extractSourcesWithNative(
 ): NativeExtractSourcesResult {
   const native = loadNative()
   return JSON.parse(native.extractSources(sources, opts, generateIds))
+}
+
+export function extractSourcesToStringWithNative(
+  sources: NativeExtractSourceInput[],
+  opts: NativeExtractOptions = {}
+): string {
+  const native = loadNative()
+  return native.extractSourcesToString(sources, opts)
+}
+
+export function formatMessagesWithNative(
+  messages: Record<string, unknown>,
+  format?: string
+): string {
+  const native = loadNative()
+  return native.formatMessages(JSON.stringify(messages), format)
 }
 
 export interface NativeIcuStructuralError {

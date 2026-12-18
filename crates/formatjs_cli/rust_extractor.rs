@@ -109,6 +109,7 @@ impl RustMessageExtractor<'_> {
                 .then(|| self.file_path.to_string_lossy().into_owned()),
             start,
             end,
+            ..Default::default()
         })
     }
 

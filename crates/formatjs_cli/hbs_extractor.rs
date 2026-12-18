@@ -297,6 +297,7 @@ impl<'a> HbsParser<'a> {
             file,
             start: loc_start,
             end: loc_end,
+            ..Default::default()
         });
     }
 

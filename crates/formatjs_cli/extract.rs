@@ -9,7 +9,7 @@ use walkdir::WalkDir;
 
 use crate::extractor::{
     MessageDescriptor, determine_source_type, extract_messages_from_source,
-    extract_messages_from_source_with_diagnostics,
+    extract_messages_from_source_with_diagnostics, populate_source_locations,
 };
 use crate::formatters::Formatter;
 use crate::gts_extractor::{
@@ -44,8 +44,8 @@ pub struct ExtractSourceInput {
 pub struct ExtractSourceResult {
     pub filename: String,
     pub messages: Vec<MessageDescriptor>,
-    #[serde(skip_serializing_if = "HashMap::is_empty")]
-    pub meta: HashMap<String, String>,
+    #[serde(skip_serializing_if = "BTreeMap::is_empty")]
+    pub meta: BTreeMap<String, String>,
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub errors: Vec<String>,
 }
@@ -81,7 +81,11 @@ pub fn extract_sources(
             let meta = pragma
                 .map(|pragma| extract_pragma(&input.source, pragma))
                 .unwrap_or_default();
-            let result = match path.extension().and_then(|extension| extension.to_str()) {
+            let ext = path
+                .extension()
+                .and_then(|extension| extension.to_str())
+                .map(|extension| extension.to_ascii_lowercase());
+            let result = match ext.as_deref() {
                 Some("rs") => extract_messages_from_rust_source_with_diagnostics(
                     &input.source,
                     path,
@@ -106,7 +110,7 @@ pub fn extract_sources(
                     extract_source_location,
                     &component_names,
                     &function_names,
-                    meta.clone(),
+                    HashMap::new(),
                     preserve_whitespace,
                     flatten,
                     throws,
@@ -118,7 +122,7 @@ pub fn extract_sources(
                     extract_source_location,
                     &component_names,
                     &function_names,
-                    meta.clone(),
+                    HashMap::new(),
                     preserve_whitespace,
                     flatten,
                     throws,
@@ -139,7 +143,7 @@ pub fn extract_sources(
                     extract_source_location,
                     &component_names,
                     &function_names,
-                    meta.clone(),
+                    HashMap::new(),
                     preserve_whitespace,
                     flatten,
                     throws,
@@ -152,7 +156,7 @@ pub fn extract_sources(
                     extract_source_location,
                     &component_names,
                     &function_names,
-                    meta.clone(),
+                    HashMap::new(),
                     preserve_whitespace,
                     flatten,
                     throws,
@@ -166,7 +170,7 @@ pub fn extract_sources(
                         extract_source_location,
                         &component_names,
                         &function_names,
-                        meta.clone(),
+                        HashMap::new(),
                         preserve_whitespace,
                         flatten,
                         throws,
@@ -177,6 +181,9 @@ pub fn extract_sources(
 
             match result {
                 Ok((mut messages, errors)) => {
+                    if extract_source_location {
+                        populate_source_locations(&mut messages, &input.source);
+                    }
                     if let Some(id_generator) = &id_generator {
                         for message in &mut messages {
                             if message.id.is_none() {
@@ -210,6 +217,91 @@ pub fn extract_sources(
         files,
         warnings: Vec::new(),
     })
+}
+
+/// Format deduplicated extracted messages using a built-in formatter (defaults to `Formatter::Default`).
+pub fn format_extracted_messages(
+    messages: &BTreeMap<String, MessageDescriptor>,
+    format: Option<Formatter>,
+) -> Result<String> {
+    let formatter = format.unwrap_or(Formatter::Default);
+    let vendor_json = formatter.format_to_vendor_json(messages);
+    Ok(serde_json::to_string_pretty(&vendor_json)?)
+}
+
+/// Extract, deduplicate, and format messages from in-memory source inputs (e.g. stdin).
+#[allow(clippy::too_many_arguments)]
+pub fn extract_sources_to_string(
+    sources: &[ExtractSourceInput],
+    format: Option<Formatter>,
+    id_interpolation_pattern: &str,
+    extract_source_location: bool,
+    additional_component_names: &[String],
+    additional_function_names: &[String],
+    throws: bool,
+    pragma: Option<&str>,
+    preserve_whitespace: bool,
+    flatten: bool,
+) -> Result<String> {
+    let result = extract_sources(
+        sources,
+        Some(id_interpolation_pattern),
+        extract_source_location,
+        additional_component_names,
+        additional_function_names,
+        throws,
+        pragma,
+        preserve_whitespace,
+        flatten,
+    )?;
+
+    let mut all_messages: BTreeMap<String, MessageDescriptor> = BTreeMap::new();
+    let mut errors = Vec::new();
+
+    for file in result.files {
+        for error in file.errors {
+            if throws {
+                anyhow::bail!(error);
+            }
+            eprintln!("{error}");
+            errors.push(error);
+        }
+        let file_meta = (!file.meta.is_empty()).then_some(file.meta);
+        for mut msg in file.messages {
+            if let Some(ref meta) = file_meta {
+                msg.meta = Some(meta.clone());
+            }
+            let Some(id) = msg.id.clone().filter(|id| !id.is_empty()) else {
+                let message = format!(
+                    "[FormatJS CLI] Missing message id for message:\n{}",
+                    serde_json::to_string_pretty(&msg)?
+                );
+                if throws {
+                    anyhow::bail!(message);
+                }
+                eprintln!("{message}");
+                continue;
+            };
+            if let Some(existing) = all_messages.get(&id) {
+                if existing.default_message != msg.default_message
+                    || existing.description != msg.description
+                {
+                    let warning = format!("Duplicate message id: \"{}\"", id);
+                    if throws {
+                        anyhow::bail!(warning);
+                    }
+                    eprintln!("{warning}");
+                }
+            }
+            all_messages.insert(id, msg);
+        }
+    }
+
+    if !errors.is_empty() && throws {
+        anyhow::bail!("Extraction completed with {} errors", errors.len());
+    }
+
+    format_extracted_messages(&all_messages, format)
 }
 
 /// Extract messages from JavaScript, TypeScript, Rust, and Python source files.
@@ -343,7 +435,9 @@ pub fn extract_to_string(
 
                     // Check for duplicate IDs with different messages
                     if let Some(existing) = all_messages.get(&id) {
-                        if existing.default_message != msg.default_message {
+                        if existing.default_message != msg.default_message
+                            || existing.description != msg.description
+                        {
                             let warning = format!("Duplicate message id: \"{}\"", id);
                             if throws {
                                 anyhow::bail!(warning);
@@ -368,26 +462,8 @@ pub fn extract_to_string(
         }
     }
 
-    // Step 3: Apply formatter if specified
-    let output = if let Some(formatter) = format {
-        // Apply formatter to convert MessageDescriptor to vendor-specific format
-        // This outputs the vendor format directly (e.g., for crowdin: {id: {message, description}})
-        let vendor_json = formatter.format_to_vendor_json(&all_messages);
-
-        // Convert to JSON output
-        serde_json::to_string_pretty(&vendor_json)?
-    } else {
-        // Default format: MessageDescriptor objects without the 'id' field (matches TypeScript CLI)
-        // TypeScript CLI does: for (const {id, ...msg} of messages) { results[id] = msg }
-        let mut output_map = serde_json::Map::new();
-        for (id, mut msg) in all_messages {
-            // Remove the 'id' field from the message descriptor before serialization
-            msg.id = None;
-            let msg_json = serde_json::to_value(msg)?;
-            output_map.insert(id, msg_json);
-        }
-        serde_json::to_string_pretty(&output_map)?
-    };
+    // Step 3: Apply formatter (defaults to Formatter::Default)
+    let output = format_extracted_messages(&all_messages, format)?;
 
     if !errors.is_empty() && throws {
         anyhow::bail!("Extraction completed with {} errors", errors.len());
@@ -455,19 +531,9 @@ fn resolve_files_from_globs(
 
         match fs::metadata(glob_path) {
             Ok(metadata) if metadata.is_file() => {
-                if should_ignore(glob_path, ignore) {
-                    continue;
-                }
-                if is_supported_file(glob_path) {
+                if !should_ignore(glob_path, ignore) {
                     files.push(glob_path.to_path_buf());
-                    continue;
                 }
-
-                let message = format!("Unsupported input file type: {}", glob_path.display());
-                if throws {
-                    anyhow::bail!(message);
-                }
-                eprintln!("{message}");
                 continue;
             }
             Ok(_) if !is_glob => {
@@ -568,7 +634,7 @@ fn should_ignore(path: &Path, patterns: &[String]) -> bool {
 fn is_supported_file(path: &Path) -> bool {
     if let Some(ext) = path.extension() {
         matches!(
-            ext.to_string_lossy().as_ref(),
+            ext.to_string_lossy().to_ascii_lowercase().as_str(),
             "ts" | "tsx"
                 | "mts"
                 | "cts"
@@ -627,114 +693,116 @@ fn extract_from_file(
     let pragma_meta = if let Some(pragma_str) = pragma {
         extract_pragma(&source_text, pragma_str)
     } else {
-        HashMap::new()
+        BTreeMap::new()
     };
 
-    match path.extension().and_then(|extension| extension.to_str()) {
-        Some("rs") => {
-            return extract_messages_from_rust_source(
+    let ext = path
+        .extension()
+        .and_then(|extension| extension.to_str())
+        .map(|extension| extension.to_ascii_lowercase());
+
+    let mut messages = match ext.as_deref() {
+        Some("rs") => extract_messages_from_rust_source(
+            &source_text,
+            path,
+            extract_source_location,
+            preserve_whitespace,
+            flatten,
+            throws,
+        )?,
+        Some("py") => extract_messages_from_python_source(
+            &source_text,
+            path,
+            extract_source_location,
+            preserve_whitespace,
+            flatten,
+            throws,
+        )?,
+        Some("vue") => extract_messages_from_vue_source(
+            &source_text,
+            path,
+            extract_source_location,
+            component_names,
+            function_names,
+            HashMap::new(),
+            preserve_whitespace,
+            flatten,
+            throws,
+        )?,
+        Some("svelte") => extract_messages_from_svelte_source(
+            &source_text,
+            path,
+            extract_source_location,
+            component_names,
+            function_names,
+            HashMap::new(),
+            preserve_whitespace,
+            flatten,
+            throws,
+        )?,
+        Some("hbs") => extract_messages_from_hbs_source(
+            &source_text,
+            path,
+            extract_source_location,
+            preserve_whitespace,
+            flatten,
+        )?,
+        Some("gts") => extract_messages_from_gts_source(
+            &source_text,
+            path,
+            true,
+            extract_source_location,
+            component_names,
+            function_names,
+            HashMap::new(),
+            preserve_whitespace,
+            flatten,
+            throws,
+        )?,
+        Some("gjs") => extract_messages_from_gts_source(
+            &source_text,
+            path,
+            false,
+            extract_source_location,
+            component_names,
+            function_names,
+            HashMap::new(),
+            preserve_whitespace,
+            flatten,
+            throws,
+        )?,
+        _ => {
+            let source_type = determine_source_type(path)?;
+            extract_messages_from_source(
                 &source_text,
                 path,
-                extract_source_location,
-                preserve_whitespace,
-                flatten,
-                throws,
-            );
-        }
-        Some("py") => {
-            return extract_messages_from_python_source(
-                &source_text,
-                path,
-                extract_source_location,
-                preserve_whitespace,
-                flatten,
-                throws,
-            );
-        }
-        Some("vue") => {
-            return extract_messages_from_vue_source(
-                &source_text,
-                path,
+                source_type,
                 extract_source_location,
                 component_names,
                 function_names,
-                pragma_meta,
+                HashMap::new(),
                 preserve_whitespace,
                 flatten,
                 throws,
-            );
+            )?
         }
-        Some("svelte") => {
-            return extract_messages_from_svelte_source(
-                &source_text,
-                path,
-                extract_source_location,
-                component_names,
-                function_names,
-                pragma_meta,
-                preserve_whitespace,
-                flatten,
-                throws,
-            );
+    };
+
+    if extract_source_location {
+        populate_source_locations(&mut messages, &source_text);
+    }
+    if !pragma_meta.is_empty() {
+        for msg in &mut messages {
+            msg.meta = Some(pragma_meta.clone());
         }
-        Some("hbs") => {
-            return extract_messages_from_hbs_source(
-                &source_text,
-                path,
-                extract_source_location,
-                preserve_whitespace,
-                flatten,
-            );
-        }
-        Some("gts") => {
-            return extract_messages_from_gts_source(
-                &source_text,
-                path,
-                true,
-                extract_source_location,
-                component_names,
-                function_names,
-                pragma_meta,
-                preserve_whitespace,
-                flatten,
-                throws,
-            );
-        }
-        Some("gjs") => {
-            return extract_messages_from_gts_source(
-                &source_text,
-                path,
-                false,
-                extract_source_location,
-                component_names,
-                function_names,
-                pragma_meta,
-                preserve_whitespace,
-                flatten,
-                throws,
-            );
-        }
-        _ => {}
     }
 
-    let source_type = determine_source_type(path)?;
-    extract_messages_from_source(
-        &source_text,
-        path,
-        source_type,
-        extract_source_location,
-        component_names,
-        function_names,
-        pragma_meta,
-        preserve_whitespace,
-        flatten,
-        throws,
-    )
+    Ok(messages)
 }
 
 /// Parse pragma metadata from source comments
-fn extract_pragma(source: &str, pragma: &str) -> HashMap<String, String> {
-    let mut meta = HashMap::new();
+fn extract_pragma(source: &str, pragma: &str) -> BTreeMap<String, String> {
+    let mut meta = BTreeMap::new();
     let pragma_pattern = format!("// {}", pragma);
 
     for line in source.lines() {
