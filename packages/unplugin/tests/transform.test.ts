@@ -841,6 +841,91 @@ describe('@formatjs/unplugin factory', () => {
     expect(plugin.transformInclude).toBeUndefined()
   })
 
+  test('default transform filter.code matches built-in FormatJS identifiers and rejects non-matching files', async () => {
+    const {unpluginFactory} = await import('../index.js')
+    const plugin = getPlugin(unpluginFactory)
+    const codeInclude: RegExp = plugin.transform.filter.code.include
+
+    expect(codeInclude).toBeInstanceOf(RegExp)
+    expect(codeInclude.test('<FormattedMessage defaultMessage="Hi" />')).toBe(
+      true
+    )
+    expect(codeInclude.test('intl.formatMessage({defaultMessage: "Hi"})')).toBe(
+      true
+    )
+    expect(codeInclude.test('intl.$t({defaultMessage: "Hi"})')).toBe(true)
+    expect(
+      codeInclude.test('intl.$formatMessage({defaultMessage: "Hi"})')
+    ).toBe(true)
+    expect(codeInclude.test('defineMessage({defaultMessage: "Hi"})')).toBe(true)
+    expect(
+      codeInclude.test('defineMessages({greeting: {defaultMessage: "Hi"}})')
+    ).toBe(true)
+
+    expect(
+      codeInclude.test('export const add = (a: number, b: number) => a + b')
+    ).toBe(false)
+    expect(
+      codeInclude.test(
+        'import React from "react"; export default () => <div />'
+      )
+    ).toBe(false)
+    // `$t` must be escaped so `t` alone does not match
+    expect(codeInclude.test('const t = 1')).toBe(false)
+  })
+
+  test('default transform filter.code includes escaped additionalComponentNames and additionalFunctionNames', async () => {
+    const {unpluginFactory} = await import('../index.js')
+    const plugin = getPlugin(unpluginFactory, {
+      additionalComponentNames: ['CustomMessage', 'FormattedMessage'],
+      additionalFunctionNames: ['$customFn', 'i18n.t', '$customFn'],
+    })
+    const codeInclude: RegExp = plugin.transform.filter.code.include
+
+    expect(codeInclude.test('<CustomMessage defaultMessage="Hi" />')).toBe(true)
+    expect(codeInclude.test('$customFn({defaultMessage: "Hi"})')).toBe(true)
+    expect(codeInclude.test('i18n.t({defaultMessage: "Hi"})')).toBe(true)
+    // Escaped metacharacters should not match unescaped equivalents
+    expect(codeInclude.test('customFn({defaultMessage: "Hi"})')).toBe(false)
+    expect(codeInclude.test('i18nxt({defaultMessage: "Hi"})')).toBe(false)
+    // Duplicates are removed
+    expect(codeInclude.source.match(/\$customFn/g)?.length).toBe(1)
+    expect(codeInclude.source.match(/FormattedMessage/g)?.length).toBe(1)
+  })
+
+  test('partial custom filter fills in missing default id or code filter', async () => {
+    const {unpluginFactory} = await import('../index.js')
+
+    const idOnlyFilter = {
+      id: /\/custom\/.*\.tsx?$/,
+    }
+    const idOnlyPlugin = getPlugin(unpluginFactory, {
+      filter: idOnlyFilter,
+      additionalFunctionNames: ['$myTranslate'],
+    })
+    expect(idOnlyPlugin.transform.filter.id).toBe(idOnlyFilter.id)
+    expect(idOnlyPlugin.transform.filter.code.include).toBeInstanceOf(RegExp)
+    expect(
+      idOnlyPlugin.transform.filter.code.include.test('$myTranslate({})')
+    ).toBe(true)
+
+    const codeOnlyFilter = {
+      code: /MyCustomMarker/,
+    }
+    const codeOnlyPlugin = getPlugin(unpluginFactory, {
+      filter: codeOnlyFilter,
+    })
+    expect(codeOnlyPlugin.transform.filter.code).toBe(codeOnlyFilter.code)
+    expect(
+      codeOnlyPlugin.transform.filter.id.include.test('/src/App.tsx')
+    ).toBe(true)
+    expect(
+      codeOnlyPlugin.transform.filter.id.exclude.test(
+        '/node_modules/pkg/index.js'
+      )
+    ).toBe(true)
+  })
+
   test('transform processes formatjs descriptors', async () => {
     const {unpluginFactory} = await import('../index.js')
     const plugin = getPlugin(unpluginFactory)
