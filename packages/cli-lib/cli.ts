@@ -1,6 +1,4 @@
 import {Option, program} from 'commander'
-import glob from 'fast-glob'
-const globSync = glob.sync
 import compile, {
   type CompileCLIOpts,
   type Opts,
@@ -9,8 +7,8 @@ import compileFolder from '#packages/cli-lib/compile_folder.js'
 import {debug} from '#packages/cli-lib/console_utils.js'
 import extract, {type ExtractCLIOptions} from '#packages/cli-lib/extract.js'
 import {verify, type VerifyOpts} from '#packages/cli-lib/verify/index.js'
-import {resolve} from 'path'
-import {readFileSync} from 'fs'
+import {join, resolve} from 'path'
+import {readdirSync, readFileSync, statSync} from 'fs'
 
 const KNOWN_COMMANDS = ['extract']
 
@@ -129,15 +127,7 @@ sentences are not translator-friendly.`
     .action(async (filePatterns: string[], cmdObj: ExtractCLIOptions) => {
       debug('File pattern:', filePatterns)
       debug('Options:', cmdObj)
-      const files: string[] = []
-      if (filePatterns.length) {
-        files.push(
-          ...globSync(filePatterns, {
-            ignore: cmdObj.ignore,
-            followSymbolicLinks: cmdObj.followLinks ?? true,
-          })
-        )
-      }
+      const files: string[] = [...filePatterns]
 
       if (cmdObj.inFile) {
         debug('Reading inFile:', cmdObj.inFile)
@@ -160,6 +150,8 @@ sentences are not translator-friendly.`
         removeDefaultMessage: cmdObj.removeDefaultMessage,
         additionalComponentNames: cmdObj.additionalComponentNames,
         additionalFunctionNames: cmdObj.additionalFunctionNames,
+        ignore: cmdObj.ignore,
+        followLinks: cmdObj.followLinks ?? true,
         throws: cmdObj.throws,
         pragma: cmdObj.pragma,
         format: cmdObj.format,
@@ -240,8 +232,22 @@ sentences are not translator-friendly.`
     .action(async (folder: string, outFolder: string, opts?: Opts) => {
       debug('Folder:', folder)
       debug('Options:', opts)
-      // fast-glob expect `/` in Windows as well
-      const files = globSync(`${folder}/*.json`)
+      let files: string[] = []
+      try {
+        files = readdirSync(folder)
+          .filter(name => name.endsWith('.json'))
+          .map(name => join(folder, name))
+          .filter(file => {
+            try {
+              return statSync(file).isFile()
+            } catch {
+              return false
+            }
+          })
+          .sort()
+      } catch {
+        files = []
+      }
       if (!files.length) {
         throw new Error(`No JSON file found in ${folder}`)
       }
@@ -291,15 +297,7 @@ sentences are not translator-friendly.`
     .action(async (filePatterns: string[], opts: VerifyOpts) => {
       debug('File pattern:', filePatterns)
       debug('Options:', opts)
-      const files = globSync(filePatterns, {
-        ignore: opts.ignore,
-        followSymbolicLinks: opts.followLinks ?? true,
-      })
-      if (!files.length) {
-        throw new Error(`No input file found with pattern ${filePatterns}`)
-      }
-      debug('Files to verify:', files)
-      await verify(files, opts)
+      await verify(filePatterns, opts)
     })
 
   if (argv.length < 3) {

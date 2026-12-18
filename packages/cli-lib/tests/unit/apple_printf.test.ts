@@ -1,5 +1,35 @@
+import {mkdirSync, mkdtempSync, rmSync, writeFileSync} from 'node:fs'
+import {tmpdir} from 'node:os'
+import {dirname, join} from 'node:path'
 import {expect, test} from 'vitest'
-import {verifyAppleResourcesWithNative} from '#packages/cli-lib/native.js'
+import {verifyWithNative} from '#packages/cli-lib/native.js'
+
+function verifyAppleResources(
+  resources: {filename: string; content: Buffer}[],
+  sourceLocale: string | undefined,
+  missingKeys: boolean,
+  extraKeys: boolean,
+  structuralEquality: boolean
+) {
+  const directory = mkdtempSync(join(tmpdir(), 'formatjs-apple-printf-'))
+  try {
+    const filePaths = resources.map(({filename, content}) => {
+      const fullPath = join(directory, filename)
+      mkdirSync(dirname(fullPath), {recursive: true})
+      writeFileSync(fullPath, content)
+      return fullPath
+    })
+    return verifyWithNative(filePaths, {
+      sourceLocale,
+      missingKeys,
+      extraKeys,
+      structuralEquality,
+      messageSyntax: 'apple-printf',
+    }).issues
+  } finally {
+    rmSync(directory, {recursive: true, force: true})
+  }
+}
 
 function verifyCatalogs(
   catalogs: Record<string, unknown>,
@@ -7,7 +37,7 @@ function verifyCatalogs(
   missingKeys: boolean,
   structuralEquality: boolean
 ) {
-  return verifyAppleResourcesWithNative(
+  return verifyAppleResources(
     Object.entries(catalogs).map(([filename, content]) => ({
       filename,
       content: Buffer.from(JSON.stringify(content)),
@@ -44,7 +74,7 @@ test('xcstrings native binding infers source and preserves Foundation argument t
     verifyCatalogs(catalog('%@', '%s'), 'en', false, true)[0]
   ).toMatchObject({
     locale: 'fr',
-    messageId: 'Localizable.xcstrings: message',
+    messageId: expect.stringMatching(/Localizable\.xcstrings: message$/),
     error: expect.stringContaining('Incompatible argument 1'),
   })
 })
@@ -71,14 +101,14 @@ test('native resource binding preserves UTF-16 bytes and reports argument mismat
     content: Buffer.from('\uFEFF"purpose"="Bonjour %1$@";', 'utf16le'),
   }
   expect(
-    verifyAppleResourcesWithNative([source, target], 'en', true, true, true)
+    verifyAppleResources([source, target], 'en', true, true, true)
   ).toEqual([])
   target.content = Buffer.from('"purpose"="Wrong %s";')
   expect(
-    verifyAppleResourcesWithNative([source, target], 'en', true, true, true)[0]
+    verifyAppleResources([source, target], 'en', true, true, true)[0]
   ).toMatchObject({
     locale: 'fr',
-    messageId: 'InfoPlist: purpose',
+    messageId: expect.stringMatching(/InfoPlist: purpose$/),
     error: expect.stringContaining('Incompatible argument 1'),
   })
 })

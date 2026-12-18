@@ -513,6 +513,22 @@ pub fn extract_base_dir(pattern: &str) -> PathBuf {
     }
 }
 
+/// Match a file path against a glob pattern, handling the leading `./` that
+/// `WalkDir::new(".")` prepends for relative patterns.
+pub(crate) fn glob_match_path(pattern: &str, path: &Path) -> bool {
+    let path_str = path.to_string_lossy();
+    if fast_glob::glob_match(pattern, path_str.as_ref()) {
+        return true;
+    }
+    if let Some(stripped) = path_str
+        .strip_prefix("./")
+        .or_else(|| path_str.strip_prefix(".\\"))
+    {
+        return fast_glob::glob_match(pattern, stripped);
+    }
+    false
+}
+
 /// Resolve files from glob patterns, excluding ignore patterns.
 /// Uses `walkdir` for filesystem traversal and `fast_glob::glob_match` for pattern matching.
 fn resolve_files_from_globs(
@@ -600,10 +616,8 @@ fn resolve_files_from_globs(
                 continue;
             }
 
-            let path_str = path.to_string_lossy();
-
             // Match against the glob pattern
-            if !fast_glob::glob_match(glob_str, path_str.as_ref()) {
+            if !glob_match_path(glob_str, path) {
                 continue;
             }
 
@@ -624,10 +638,7 @@ fn resolve_files_from_globs(
 
 /// Check if a path should be ignored
 fn should_ignore(path: &Path, patterns: &[String]) -> bool {
-    let path_str = path.to_string_lossy();
-    patterns
-        .iter()
-        .any(|p| fast_glob::glob_match(p, path_str.as_ref()))
+    patterns.iter().any(|p| glob_match_path(p, path))
 }
 
 /// Check if file has supported extension

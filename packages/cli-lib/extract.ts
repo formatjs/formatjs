@@ -1,3 +1,4 @@
+import glob from 'fast-glob'
 import {
   debug,
   getStdinAsString,
@@ -26,6 +27,7 @@ import {
 } from '#packages/cli-lib/types.js'
 import {mkdir, readFile, writeFile} from 'node:fs/promises'
 
+const globSync = glob.sync
 const stringify = (stringifyNs as any).default || stringifyNs
 const DEFAULT_ID_INTERPOLATION_PATTERN = '[sha1:contenthash:base64:6]'
 export interface ExtractionResult<M = Record<string, string>> {
@@ -66,15 +68,6 @@ export type ExtractCLIOptions = Omit<
    * Input File
    */
   inFile?: string
-  /**
-   * Ignore file glob pattern
-   */
-  ignore?: string[]
-  /**
-   * Whether to follow symbolic links when traversing directories.
-   * Defaults to true for compatibility with pnpm symlinked node_modules.
-   */
-  followLinks?: boolean
 }
 
 export type ExtractOpts = ExtractTransformOptions & {
@@ -99,6 +92,15 @@ export type ExtractOpts = ExtractTransformOptions & {
    * Whether to hoist selectors & flatten sentences
    */
   flatten?: boolean
+  /**
+   * Ignore file glob pattern
+   */
+  ignore?: string[]
+  /**
+   * Whether to follow symbolic links when traversing directories.
+   * Defaults to true for compatibility with pnpm symlinked node_modules.
+   */
+  followLinks?: boolean
   /**
    * An AbortSignal to cancel the extraction
    */
@@ -213,6 +215,8 @@ async function mapWithConcurrencyLimit<T, R>(
   return results
 }
 
+const hasGlobPattern = (file: string) => /[*?[{]/.test(file)
+
 function canUseNativeExtractFastPath(
   opts: Omit<ExtractOpts, 'throws' | 'readFromStdin' | 'signal'>
 ): boolean {
@@ -259,8 +263,10 @@ export async function extract(
       additionalFunctionNames: opts.additionalFunctionNames,
       extractSourceLocation: opts.extractSourceLocation,
       flatten: opts.flatten,
+      followLinks: opts.followLinks,
       format: typeof opts.format === 'string' ? opts.format : undefined,
       idInterpolationPattern,
+      ignore: opts.ignore,
       pragma: opts.pragma,
       preserveWhitespace: opts.preserveWhitespace,
       throws: shouldThrow,
@@ -308,8 +314,15 @@ export async function extract(
     const source = await getStdinAsString()
     rawResults = [await processSource(source, 'dummy.ts')]
   } else {
+    const resolvedFiles =
+      files.some(hasGlobPattern) || opts.ignore?.length
+        ? globSync([...files], {
+            ignore: opts.ignore,
+            followSymbolicLinks: opts.followLinks ?? true,
+          })
+        : files
     rawResults = await mapWithConcurrencyLimit(
-      files,
+      resolvedFiles,
       fileReadConcurrency(),
       async filename => {
         debug('Extracting file:', filename)
