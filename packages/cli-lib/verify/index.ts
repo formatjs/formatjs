@@ -6,7 +6,6 @@ import {
 } from '#packages/cli-lib/native.js'
 import {debug, writeStderr} from '#packages/cli-lib/console_utils.js'
 import {checkJavaPrintfStructure} from '#packages/cli-lib/verify/checkJavaPrintfStructure.js'
-import {readJSON} from 'fs-extra/esm'
 import {readFile} from 'node:fs/promises'
 export interface VerifyOpts {
   sourceLocale?: string
@@ -63,7 +62,10 @@ export async function verify(
 
   const translationFilesContents = (
     await Promise.all(
-      files.map(async fn => [basename(fn, '.json'), await readJSON(fn)])
+      files.map(async fn => [
+        basename(fn, '.json'),
+        JSON.parse(await readFile(fn, 'utf8')),
+      ])
     )
   ).reduce<Record<string, object>>((all, [locale, content]) => {
     all[locale] = content

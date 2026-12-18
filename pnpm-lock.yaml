@@ -592,9 +592,6 @@ importers:
       lodash-es:
         specifier: ^4.17.22
         version: 4.18.1
-      loud-rejection:
-        specifier: ^2
-        version: 2.2.0
       lucide-react:
         specifier: ^1.0.0
         version: 1.90.0(@types/react@19.3.3)(react@19.3.1)
@@ -821,12 +818,6 @@ importers:
       '@emnapi/runtime':
         specifier: 2.0.0-beta.6
         version: 2.0.0-beta.6
-      '@formatjs/icu-messageformat-parser':
-        specifier: workspace:*
-        version: link:../icu-messageformat-parser
-      '@types/fs-extra':
-        specifier: '11'
-        version: 11.0.4
       '@types/node':
         specifier: 22 || 24 || 26
         version: 24.13.3
@@ -836,15 +827,9 @@ importers:
       fast-glob:
         specifier: '3'
         version: 3.3.3
-      fs-extra:
-        specifier: '11'
-        version: 11.4.1
       json-stable-stringify:
         specifier: '1'
         version: 1.3.0
-      loud-rejection:
-        specifier: '2'
-        version: 2.2.0
     optionalDependencies:
       '@formatjs/cli-native-darwin-arm64':
         specifier: workspace:*
@@ -4549,10 +4534,6 @@ packages:
     resolution: {integrity: sha512-COROpnaoap1E2F000S62r6A60uHZnmlvomhfyT2DlTcrY1OrBKn2UhH7qn5wTC9zMvD0AY7csdPSNwKP+7WiQw==}
     engines: {node: '>= 0.4'}
 
-  array-find-index@1.0.2:
-    resolution: {integrity: sha512-M1HQyIXcBGtVywBt8WVdim+lrNaK7VHp99Qt5pSNziXznKHViIBbXWtfRTpEFpF/c4FdfxNAsCCwPp5phBYJtw==}
-    engines: {node: '>=0.10.0'}
-
   array-union@2.1.0:
     resolution: {integrity: sha512-HGyxoOTYUyCM6stUe6EJgnd4EoewAI7zMdfqO+kGjnlZmBDz/cR5pf8r/cR4Wq60sL/p0IkcjUEEPwS3GFrIyw==}
     engines: {node: '>=8'}
@@ -5025,10 +5006,6 @@ packages:
 
   csstype@3.2.4:
     resolution: {integrity: sha512-PoKaoPzQapnEoqUSnHx1u6W6ku8CVEgKsnpmmzU3m1nwkidpPBQ8V/Zq2+bWNrsOKoKLwTGdbx6xF7BXP1zLVQ==}
-
-  currently-unhandled@0.4.1:
-    resolution: {integrity: sha512-/fITjgjGU50vjQ4FH6eUoYu+iUoUKIXws2hL15JJpIR+BbTxaXQsMuuyjtNh2WqsSBS5nsaZHFsFecyw5CCAng==}
-    engines: {node: '>=0.10.0'}
 
   debug@2.6.9:
     resolution: {integrity: sha512-bC7ElrdJaJnPbAP+1EotYvqZsb3ecl5wi6Bfi6BJTUcNowp6cvspg0jXznRTKDjm/E7AdgFBVeAPVMNcKGsHMA==}
@@ -6322,10 +6299,6 @@ packages:
   loose-envify@1.4.0:
     resolution: {integrity: sha512-lyuxPGr/Wfhrlem2CL/UcnUc1zcqKAImBDzukY7Y5F/yQiNdko6+fRLevlw1HgMySw7f611UIY408EtxRSoK3Q==}
     hasBin: true
-
-  loud-rejection@2.2.0:
-    resolution: {integrity: sha512-S0FayMXku80toa5sZ6Ro4C+s+EtFDCsyJNG/AzFMfX3AxD5Si4dZsgzm/kKnbOxHl5Cv8jBlno8+3XYIh2pNjQ==}
-    engines: {node: '>=8'}
 
   lru-cache@11.5.2:
     resolution: {integrity: sha512-4pfM1Ff0x50o0tQwb5ucw/RzNyD0/YJME6IVcStalZuMWxdt3sR3huStTtxz4PUmvZfRguvDejasvQ2kifR11g==}
@@ -11312,8 +11285,6 @@ snapshots:
 
   aria-query@5.3.2: {}
 
-  array-find-index@1.0.2: {}
-
   array-union@2.1.0: {}
 
   arraybuffer.slice@0.0.7: {}
@@ -11755,10 +11726,6 @@ snapshots:
   css.escape@1.5.1: {}
 
   csstype@3.2.4: {}
-
-  currently-unhandled@0.4.1:
-    dependencies:
-      array-find-index: 1.0.2
 
   debug@2.6.9(supports-color@8.1.1):
     dependencies:
@@ -13309,11 +13276,6 @@ snapshots:
   loose-envify@1.4.0:
     dependencies:
       js-tokens: 4.0.0
-
-  loud-rejection@2.2.0:
-    dependencies:
-      currently-unhandled: 0.4.1
-      signal-exit: 3.0.7
 
   lru-cache@11.5.2: {}
 

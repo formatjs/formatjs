@@ -27,7 +27,6 @@ formatjs_test(
         "//:node_modules/@bazel/runfiles",
         "//:node_modules/@emnapi/core",
         "//:node_modules/@emnapi/runtime",
-        "//:node_modules/@formatjs/icu-messageformat-parser",
         "//packages/cli:pkg",
         "//packages/cli-lib:pkg",
     ],

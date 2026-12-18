@@ -1,8 +1,7 @@
-import {outputFile} from 'fs-extra/esm'
-import {readFile} from 'fs/promises'
+import {mkdir, readFile, writeFile} from 'node:fs/promises'
 import glob from 'fast-glob'
 import * as stringifyNs from 'json-stable-stringify'
-import {resolve} from 'path'
+import {dirname, resolve} from 'path'
 import {pathToFileURL} from 'url'
 import {debug, warn, writeStdout} from '#packages/cli-lib/console_utils.js'
 import {type Formatter} from '#packages/cli-lib/formatters/index.js'
@@ -205,7 +204,8 @@ export default async function compileAndWrite(
   const serializedResult = (await compile(inputFiles, opts)) + '\n'
   if (outFile) {
     debug('Writing output file:', outFile)
-    return outputFile(outFile, serializedResult)
+    await mkdir(dirname(outFile), {recursive: true})
+    return writeFile(outFile, serializedResult)
   }
   await writeStdout(serializedResult)
 }
