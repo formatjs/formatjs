@@ -71,7 +71,7 @@ WASI バインディングを別途インストールしてください。
 <Admonition type="tip" title="抽出が 20 倍高速">
 高性能なネイティブ Rust CLI を提供しています。リポジトリに含まれる抽出のベンチマークでは、Node.js 版より **20.90 倍高速**です。CI/CD パイプラインや、Node.js 固有の CLI 機能を必要としない大規模な JavaScript/TypeScript のコードベースで役立ちます。
 
-Cargo から `cargo install formatjs_cli` でインストールするか、[GitHub Releases](https://github.com/formatjs/formatjs/releases) からビルド済みのバイナリをダウンロードしてください。ソースからビルドするには Rust 1.98 以降が必要です。
+Cargo から `cargo install formatjs_cli` でインストールするか、[GitHub Releases](https://github.com/formatjs/formatjs/releases) からビルド済みのバイナリをダウンロードしてください。ソースからビルドするには Rust 1.100 以降が必要です。
 
 </Admonition>
 
@@ -572,6 +572,8 @@ formatjs lint --list-rules
 | -------------------------------- | ------------------------------------------------------------------------------------------------------ |
 | `--preset <recommended\|strict>` | `--config` を省略した場合に使用する組み込みのルールプリセット（デフォルト: `recommended`）。           |
 | `--config <PATH>`                | JSON 形式の lint 設定ファイルへのパス（`rules`、`settings.formatjs`、`ignorePatterns`、`overrides`）。 |
+| `--tsconfig <PATH>`              | 型対応 lint に使用する `tsconfig.json` の明示的なパス（未指定時は自動検出）。                          |
+| `--no-type-aware`                | `tsrs` による型対応 lint を無効にし、構文チェックのみを実行します。                                    |
 | `--fix`                          | 利用可能な自動修正をその場で適用します（問題がなくなるまで最大 10 回繰り返し実行）。                   |
 | `--format <text\|json>`          | 診断の出力形式（デフォルト: `text`）。                                                                 |
 | `--ignore <GLOB>`                | 除外する glob パターン（複数回指定可能）。                                                             |
@@ -579,6 +581,17 @@ formatjs lint --list-rules
 | `--additional-function-names`    | `formatMessage`、`$formatMessage`、`$t` に加えて lint する関数名（カンマ区切り）。                     |
 | `--ignore-tag`                   | ICU メッセージの解析時に、HTML/XML タグを文字列リテラルとして扱います。                                |
 | `--list-rules`                   | サポートされている全 26 件のルール名を出力して終了します（`--format` に従います）。                    |
+
+### 型対応 lint
+
+`formatjs lint` では、Rust 内の `tsrs` を用いた型対応 lint が**デフォルトで有効**です（Node.js や `tsc` サブプロセスは不要です）。入力ファイルから上位ディレクトリへ自動で最寄りの `tsconfig.json` を探索するか、`--tsconfig <PATH>` で指定されたパスを使用します。`tsconfig.json` が見つからない場合、または `--no-type-aware` が指定された場合は、構文チェックのみに自動でフォールバックします。
+
+解決された TypeScript の型情報を活用するルール:
+
+- **`enforce-message-types`**: ICU プレースホルダーに渡される値式が、期待されるランタイム型（`number`、`Date`、`string` など）と一致するか検証します。
+- **`enforce-placeholders`**: 型付きの `values` オブジェクトやスプレッドを解決し、必須の ICU プレースホルダーが渡されているか検証します。
+- **`no-literal-string-in-jsx`**: TypeScript 上で空でない文字列リテラル型に解決される式を検出します。
+- **`no-literal-string-in-object`**: TypeScript 上で空でない文字列リテラル型に解決されるオブジェクトプロパティ値を検出します。
 
 ### 設定ファイル
 

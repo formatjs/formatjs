@@ -67,7 +67,7 @@ Vite 插件也使用这些绑定来求值非字面量消息字段。在没有 Ox
 <Admonition type="tip" title="快 20 倍的提取速度">
 我们提供了高性能的原生 Rust CLI，在仓库内置的提取基准测试中比 Node.js 版本**快 20.90 倍**。它非常适合不需要 Node.js 专属 CLI 特性的 CI/CD 流水线以及大型 JavaScript/TypeScript 代码库。
 
-可通过 Cargo 使用 `cargo install formatjs_cli` 安装，或从 [GitHub Releases](https://github.com/formatjs/formatjs/releases) 下载预构建二进制文件。从源码构建需要 Rust 1.98 或更高版本。
+可通过 Cargo 使用 `cargo install formatjs_cli` 安装，或从 [GitHub Releases](https://github.com/formatjs/formatjs/releases) 下载预构建二进制文件。从源码构建需要 Rust 1.100 或更高版本。
 
 </Admonition>
 
@@ -552,6 +552,8 @@ formatjs lint --list-rules
 | -------------------------------- | ---------------------------------------------------------------------------------------- |
 | `--preset <recommended\|strict>` | 省略 `--config` 时使用的内置规则预设（默认值：`recommended`）。                          |
 | `--config <PATH>`                | JSON 检查配置文件的路径（`rules`、`settings.formatjs`、`ignorePatterns`、`overrides`）。 |
+| `--tsconfig <PATH>`              | 用于类型感知检查的 `tsconfig.json` 显式路径（未指定时自动发现）。                        |
+| `--no-type-aware`                | 禁用基于 `tsrs` 的类型感知检查，仅运行语法检查。                                         |
 | `--fix`                          | 原地应用可用的自动修复（最多迭代运行 10 轮直至无问题）。                                 |
 | `--format <text\|json>`          | 诊断信息的输出格式（默认值：`text`）。                                                   |
 | `--ignore <GLOB>`                | 要排除的 Glob 模式（可重复指定）。                                                       |
@@ -559,6 +561,17 @@ formatjs lint --list-rules
 | `--additional-function-names`    | 除 `formatMessage`、`$formatMessage` 和 `$t` 外需要检查的逗号分隔函数名称列表。          |
 | `--ignore-tag`                   | 解析 ICU 消息时将 HTML/XML 标签视为字符串字面量。                                        |
 | `--list-rules`                   | 打印全部 26 条受支持的规则名称（遵循 `--format`）并退出。                                |
+
+### 类型感知检查
+
+`formatjs lint` **默认开启**类型感知检查，直接在 Rust 中通过 `tsrs` 运行（无需 Node.js 或 `tsc` 子进程）。检查文件时，`formatjs lint` 会自动从输入文件向上查找最近的 `tsconfig.json`，或使用 `--tsconfig <PATH>` 指定的路径。若未找到 `tsconfig.json`，或传入了 `--no-type-aware`，检查器会优雅回退到仅语法检查模式。
+
+在类型信息可用时受益的规则：
+
+- **`enforce-message-types`**：验证传入 ICU 占位符的值表达式是否与预期运行时类型（如 `number`、`Date` 或 `string`）匹配。
+- **`enforce-placeholders`**：解析带类型的 `values` 对象及展开属性，确认所有必需的 ICU 占位符均已提供。
+- **`no-literal-string-in-jsx`**：标记解析后 TypeScript 类型为非空字符串字面量的表达式。
+- **`no-literal-string-in-object`**：标记解析后 TypeScript 类型为非空字符串字面量的对象属性值。
 
 ### 配置文件
 

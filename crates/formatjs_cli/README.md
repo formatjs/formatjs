@@ -50,6 +50,7 @@ RAYON_NUM_THREADS=4 formatjs extract "src/**/*.tsx" --out-file messages.json
 - **Extract**: Extract messages from JavaScript and TypeScript source files
 - **Compile**: Compile messages for production use with optional minification
 - **Verify**: Validate message files and check for missing/extra keys
+- **Lint**: Lint JavaScript and TypeScript source files across all 26 FormatJS rules with default-on `tsrs` type-aware analysis and autofix
 - **Compile-Folder**: Batch compile all translation files in a folder
 
 ## Quick Start
@@ -342,6 +343,30 @@ formatjs verify "lang/*.json" \
 - `--missing-keys` - Check for missing keys in target locales
 - `--extra-keys` - Check for extra keys not in source locale
 - `--structural-equality` - Check structural equality of messages
+
+### Lint Command
+
+Lint JavaScript and TypeScript source files across all 26 FormatJS rules with
+default-on native Rust type-aware linting via `tsrs`:
+
+```bash
+formatjs lint "src/**/*.{ts,tsx}"
+formatjs lint "src/**/*.{ts,tsx}" --preset strict --fix
+formatjs lint "src/**/*.{ts,tsx}" --tsconfig tsconfig.app.json
+formatjs lint "src/**/*.{ts,tsx}" --no-type-aware
+```
+
+**Options:**
+
+- `[FILES]...` - JavaScript/TypeScript file paths, directories, or glob patterns
+- `--preset <recommended|strict>` - Built-in rule preset when `--config` is omitted (default: `recommended`)
+- `--config <PATH>` - ESLint / `.oxlintrc.json`-compatible JSON lint config
+- `--tsconfig <PATH>` - Explicit path to `tsconfig.json` for type-aware linting (otherwise auto-discovered)
+- `--no-type-aware` - Disable `tsrs` type-aware linting and run syntactic checks only
+- `--fix` - Apply available autofixes in place
+- `--format <text|json>` - Output format (default: `text`)
+- `--ignore <GLOB>` - Glob patterns to exclude (repeatable)
+- `--list-rules` - Print all 26 supported rule names and exit
 
 ## Compatibility Notes
 

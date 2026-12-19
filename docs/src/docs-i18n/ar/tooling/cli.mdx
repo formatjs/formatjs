@@ -76,7 +76,7 @@ pnpm add -D @formatjs/cli
 <Admonition type="tip" title="استخراج أسرع بـ 20 ضعفاً">
 نوفّر أداة CLI أصلية عالية الأداء مكتوبة بلغة Rust تبلغ سرعتها **20.90 ضعفاً** مقارنة بنسخة Node.js في اختبار أداء الاستخراج المضمّن في المستودع. وهي مفيدة لمسارات CI/CD وقواعد شيفرة JavaScript/TypeScript الكبيرة التي لا تحتاج إلى ميزات CLI الخاصة بـ Node.js.
 
-ثبّتها من Cargo عبر `cargo install formatjs_cli`، أو نزّل ملفاً ثنائياً جاهزاً من [إصدارات GitHub](https://github.com/formatjs/formatjs/releases). ويتطلب البناء من المصدر Rust 1.98 أو أحدث.
+ثبّتها من Cargo عبر `cargo install formatjs_cli`، أو نزّل ملفاً ثنائياً جاهزاً من [إصدارات GitHub](https://github.com/formatjs/formatjs/releases). ويتطلب البناء من المصدر Rust 1.100 أو أحدث.
 
 </Admonition>
 
@@ -625,6 +625,8 @@ formatjs lint --list-rules
 | -------------------------------- | ---------------------------------------------------------------------------------------------- |
 | `--preset <recommended\|strict>` | مجموعة القواعد المدمجة المستخدمة عند حذف `--config` (الافتراضي: `recommended`).                |
 | `--config <PATH>`                | مسار ملف إعداد الفحص بصيغة JSON (`rules` و`settings.formatjs` و`ignorePatterns` و`overrides`). |
+| `--tsconfig <PATH>`              | مسار صريح إلى `tsconfig.json` للفحص المراعي للأنواع (يُكتشف تلقائياً بخلاف ذلك).                 |
+| `--no-type-aware`                | تعطيل الفحص المراعي للأنواع عبر `tsrs` وتشغيل الفحوصات النحوية فقط.                            |
 | `--fix`                          | تطبيق الإصلاحات التلقائية المتاحة في موضعها (يعمل تكرارياً حتى 10 تمريرات حتى يخلو من الأخطاء). |
 | `--format <text\|json>`          | صيغة مخرجات التشخيصات (الافتراضي: `text`).                                                     |
 | `--ignore <GLOB>`                | نمط glob للاستبعاد (قابل للتكرار).                                                             |
@@ -632,6 +634,17 @@ formatjs lint --list-rules
 | `--additional-function-names`    | أسماء دوال مفصولة بفواصل لفحصها بالإضافة إلى `formatMessage` و`$formatMessage` و`$t`.          |
 | `--ignore-tag`                   | معاملة وسوم HTML/XML كسلاسل نصية حرفية عند تحليل رسائل ICU.                                    |
 | `--list-rules`                   | طباعة جميع أسماء القواعد الـ 26 المدعومة (يحترم `--format`) والخروج.                           |
+
+### الفحص المراعي للأنواع
+
+الفحص المراعي للأنواع **مفعّل افتراضياً** في `formatjs lint` باستخدام `tsrs` مباشرةً داخل Rust (دون الحاجة إلى Node.js أو عملية `tsc` فرعية). يبحث `formatjs lint` تلقائياً عن أقرب ملف `tsconfig.json` صعوداً من الملفات المدخلة، أو يستخدم المسار الممرّر إلى `--tsconfig <PATH>`. وإذا لم يُعثر على `tsconfig.json` — أو عند تمرير `--no-type-aware` — يعود الفاحص بسلاسة إلى الفحوصات النحوية فقط.
+
+القواعد التي تستفيد من أنواع TypeScript عند توفرها:
+
+- **`enforce-message-types`**: تتحقق من تطابق أنواع القيم الممررة لعناصر ICU النائبة مع الأنواع المتوقعة (مثل `number` أو `Date` أو `string`).
+- **`enforce-placeholders`**: تحلّل كائنات `values` ذات الأنواع وعوامل النشر للتحقق من توفير العناصر النائبة المطلوبة.
+- **`no-literal-string-in-jsx`**: تُبلغ عن التعبيرات التي يكون نوعها النصي في TypeScript سلسلة نصية حرفية غير فارغة.
+- **`no-literal-string-in-object`**: تُبلغ عن قيم خصائص الكائنات التي يكون نوعها في TypeScript سلسلة نصية حرفية غير فارغة.
 
 ### ملف الإعداد
 

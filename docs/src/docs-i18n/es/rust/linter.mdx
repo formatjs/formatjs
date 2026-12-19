@@ -12,7 +12,7 @@ integrar directamente en herramientas de Rust personalizadas o en linters basado
 
 ## Instalación
 
-Añade `formatjs_linter` a tu `Cargo.toml`:
+Añade `formatjs_linter` a tu `Cargo.toml` (requiere Rust 1.100 o posterior):
 
 ```toml
 [dependencies]
@@ -80,6 +80,30 @@ fn lint_existing_ast(source: &str, config: &LintConfig) {
     println!("Raw diagnostics before directives: {}", raw_diagnostics.len());
 }
 ```
+
+## Análisis con información de tipos
+
+Carga un proyecto TypeScript una sola vez con `TypeProject::discover` (descubre automáticamente el `tsconfig.json` más cercano) o `TypeProject::from_tsconfig` y pasa un `FileTypeContext` por archivo a `lint_source_with_types`, `lint_program_with_types` o `FormatJsVisitor::new_with_types`:
+
+```rust
+use formatjs_linter::{LintConfig, TypeProject, lint_source_with_types};
+use oxc_span::SourceType;
+use std::path::Path;
+
+fn lint_file_type_aware(path: &Path, source: &str) -> anyhow::Result<()> {
+    let config = LintConfig::recommended();
+    let project = TypeProject::discover(path.parent().unwrap_or(Path::new(".")))?;
+    let mut type_ctx = project.as_ref().and_then(|p| p.for_file(path, source));
+
+    // Gracefully falls back to syntactic-only linting when type_ctx is None
+    let diagnostics =
+        lint_source_with_types(source, SourceType::tsx(), &config, type_ctx.as_mut());
+    println!("{}: {} diagnostic(s)", path.display(), diagnostics.len());
+    Ok(())
+}
+```
+
+Cuando se proporciona un `FileTypeContext`, `enforce-message-types`, `enforce-placeholders`, `no-literal-string-in-jsx` y `no-literal-string-in-object` utilizan la resolución de tipos de `tsrs`; pasar `None` (o usar `lint_source` / `lint_program` en fragmentos aislados) ejecuta solo comprobaciones sintácticas.
 
 ## Configuración
 
