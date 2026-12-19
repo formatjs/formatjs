@@ -17,7 +17,34 @@
  * - Supports exponent parameter (defaults to 0) for c/e operands
  */
 
-import ts from '@typescript/typescript6'
+import {
+  NodeFlags,
+  SyntaxKind,
+  TokenFlags,
+  type BinaryOperatorSyntaxKind,
+  type Expression,
+  type Statement,
+} from 'typescript/ast'
+import * as f from 'typescript/ast/factory'
+import {API} from 'typescript/sync'
+
+function binary(
+  left: Expression,
+  op: BinaryOperatorSyntaxKind,
+  right: Expression
+): Expression {
+  return f.createBinaryExpression(
+    undefined,
+    left,
+    undefined,
+    f.createToken(op),
+    right
+  )
+}
+
+function num(value: number): Expression {
+  return f.createNumericLiteral(String(value), TokenFlags.None)
+}
 
 /**
  * CLDR data structure from cldr-core package
@@ -35,45 +62,43 @@ export type PluralCategory = 'zero' | 'one' | 'two' | 'few' | 'many' | 'other'
 /**
  * Implementation: Parses a CLDR operand (n, i, v, etc.) with optional modulo into a TypeScript expression
  */
-function parseOperand(operandStr: string, modulo?: string): ts.Expression {
+function parseOperand(operandStr: string, modulo?: string): Expression {
   const name = operandStr.trim()
-  const operand = ts.factory.createIdentifier(name)
+  const operand = f.createIdentifier(name)
 
   if (modulo) {
     // Extract the divisor from "% 100" format
     const divisor = parseInt(modulo.replace('%', '').trim(), 10)
     if ('nift'.includes(name)) {
       const fraction = name === 'f' || name === 't'
-      const args: ts.Expression[] = [
-        ts.factory.createIdentifier(
-          fraction ? 'fractionStart' : 'integerStart'
-        ),
+      const args: Expression[] = [
+        f.createIdentifier(fraction ? 'fractionStart' : 'integerStart'),
         name === 't'
-          ? ts.factory.createBinaryExpression(
-              ts.factory.createIdentifier('fractionStart'),
-              ts.SyntaxKind.PlusToken,
-              ts.factory.createIdentifier('w')
+          ? binary(
+              f.createIdentifier('fractionStart'),
+              SyntaxKind.PlusToken,
+              f.createIdentifier('w')
             )
           : fraction
-            ? ts.factory.createPropertyAccessExpression(
-                ts.factory.createIdentifier('numStr'),
-                'length'
+            ? f.createPropertyAccessExpression(
+                f.createIdentifier('numStr'),
+                undefined,
+                f.createIdentifier('length'),
+                NodeFlags.None
               )
-            : ts.factory.createIdentifier('integerEnd'),
-        ts.factory.createNumericLiteral(divisor),
+            : f.createIdentifier('integerEnd'),
+        num(divisor),
       ]
-      return ts.factory.createCallExpression(
-        ts.factory.createIdentifier('modDigits'),
+      return f.createCallExpression(
+        f.createIdentifier('modDigits'),
         undefined,
-        args
+        undefined,
+        args,
+        NodeFlags.None
       )
     }
-    return ts.factory.createParenthesizedExpression(
-      ts.factory.createBinaryExpression(
-        operand,
-        ts.SyntaxKind.PercentToken,
-        ts.factory.createNumericLiteral(divisor)
-      )
+    return f.createParenthesizedExpression(
+      binary(operand, SyntaxKind.PercentToken, num(divisor))
     )
   }
 
@@ -87,58 +112,42 @@ function parseOperand(operandStr: string, modulo?: string): ts.Expression {
  * @param isEquals - true for '=', false for '!='
  */
 function parseValuePart(
-  operand: ts.Expression,
+  operand: Expression,
   valuePart: string,
   isEquals: boolean
-): ts.Expression {
+): Expression {
   valuePart = valuePart.trim()
 
   if (valuePart.includes('..')) {
     // Range: "3..10" → (n >= 3 && n <= 10)
     const [start, end] = valuePart.split('..').map(s => parseInt(s.trim(), 10))
-    const rangeExpr = ts.factory.createBinaryExpression(
-      ts.factory.createBinaryExpression(
-        operand,
-        ts.SyntaxKind.GreaterThanEqualsToken,
-        ts.factory.createNumericLiteral(start)
-      ),
-      ts.SyntaxKind.AmpersandAmpersandToken,
-      ts.factory.createBinaryExpression(
-        operand,
-        ts.SyntaxKind.LessThanEqualsToken,
-        ts.factory.createNumericLiteral(end)
-      )
+    const rangeExpr = binary(
+      binary(operand, SyntaxKind.GreaterThanEqualsToken, num(start)),
+      SyntaxKind.AmpersandAmpersandToken,
+      binary(operand, SyntaxKind.LessThanEqualsToken, num(end))
     )
 
     if (isEquals) {
-      return ts.factory.createParenthesizedExpression(rangeExpr)
+      return f.createParenthesizedExpression(rangeExpr)
     } else {
       // Negate: !(n >= 3 && n <= 10) → (n < 3 || n > 10)
-      return ts.factory.createParenthesizedExpression(
-        ts.factory.createBinaryExpression(
-          ts.factory.createBinaryExpression(
-            operand,
-            ts.SyntaxKind.LessThanToken,
-            ts.factory.createNumericLiteral(start)
-          ),
-          ts.SyntaxKind.BarBarToken,
-          ts.factory.createBinaryExpression(
-            operand,
-            ts.SyntaxKind.GreaterThanToken,
-            ts.factory.createNumericLiteral(end)
-          )
+      return f.createParenthesizedExpression(
+        binary(
+          binary(operand, SyntaxKind.LessThanToken, num(start)),
+          SyntaxKind.BarBarToken,
+          binary(operand, SyntaxKind.GreaterThanToken, num(end))
         )
       )
     }
   } else {
     // Single value: "1" → n === 1
     const value = parseInt(valuePart, 10)
-    return ts.factory.createBinaryExpression(
+    return binary(
       operand,
       isEquals
-        ? ts.SyntaxKind.EqualsEqualsEqualsToken
-        : ts.SyntaxKind.ExclamationEqualsEqualsToken,
-      ts.factory.createNumericLiteral(value)
+        ? SyntaxKind.EqualsEqualsEqualsToken
+        : SyntaxKind.ExclamationEqualsEqualsToken,
+      num(value)
     )
   }
 }
@@ -150,7 +159,7 @@ function parseValuePart(
  * - "n % 10 = 3..4,9" → ((n % 10) >= 3 && (n % 10) <= 4) || (n % 10) === 9
  * - "n % 100 != 12..14" → ((n % 100) < 12 || (n % 100) > 14)
  */
-function parseComparison(comparisonStr: string): ts.Expression {
+function parseComparison(comparisonStr: string): Expression {
   // Pattern: "operand [% divisor] [!]= value[,value]..."
   const pattern = /([nivwftce])\s*(%\s*\d+)?\s*(!=|=)\s*([\d.,]+)/
   const match = comparisonStr.match(pattern)
@@ -166,7 +175,7 @@ function parseComparison(comparisonStr: string): ts.Expression {
   // Split values by comma
   const valueParts = values.split(',').map(v => v.trim())
 
-  let comparison: ts.Expression
+  let comparison: Expression
   if (valueParts.length === 1) {
     // Single value or range
     comparison = parseValuePart(operand, valueParts[0], isEquals)
@@ -178,12 +187,12 @@ function parseComparison(comparisonStr: string): ts.Expression {
 
     // Combine with OR for '=', AND for '!='
     comparison = expressions.reduce((acc, expr) =>
-      ts.factory.createParenthesizedExpression(
-        ts.factory.createBinaryExpression(
+      f.createParenthesizedExpression(
+        binary(
           acc,
           isEquals
-            ? ts.SyntaxKind.BarBarToken
-            : ts.SyntaxKind.AmpersandAmpersandToken,
+            ? SyntaxKind.BarBarToken
+            : SyntaxKind.AmpersandAmpersandToken,
           expr
         )
       )
@@ -193,22 +202,20 @@ function parseComparison(comparisonStr: string): ts.Expression {
     // CLDR '=' tests membership in integer values/ranges. Fractional n cannot
     // satisfy it; '!=' is its complement. Visible zero fractions remain integers.
     // https://unicode.org/reports/tr35/tr35-numbers.html#Plural_rules_syntax
-    const fractional = ts.factory.createBinaryExpression(
-      ts.factory.createIdentifier('w'),
-      ts.SyntaxKind.ExclamationEqualsEqualsToken,
-      ts.factory.createNumericLiteral(0)
+    const fractional = binary(
+      f.createIdentifier('w'),
+      SyntaxKind.ExclamationEqualsEqualsToken,
+      num(0)
     )
-    comparison = ts.factory.createParenthesizedExpression(
-      ts.factory.createBinaryExpression(
+    comparison = f.createParenthesizedExpression(
+      binary(
         isEquals
-          ? ts.factory.createPrefixUnaryExpression(
-              ts.SyntaxKind.ExclamationToken,
+          ? f.createPrefixUnaryExpression(
+              SyntaxKind.ExclamationToken,
               fractional
             )
           : fractional,
-        isEquals
-          ? ts.SyntaxKind.AmpersandAmpersandToken
-          : ts.SyntaxKind.BarBarToken,
+        isEquals ? SyntaxKind.AmpersandAmpersandToken : SyntaxKind.BarBarToken,
         comparison
       )
     )
@@ -219,13 +226,13 @@ function parseComparison(comparisonStr: string): ts.Expression {
 /**
  * Parses a CLDR condition string into a TypeScript expression
  */
-function parseCondition(condition: string): ts.Expression {
+function parseCondition(condition: string): Expression {
   // Remove sample integers/decimals (everything after @)
   condition = condition.split('@')[0].trim()
 
   if (!condition) {
     // Empty condition → true
-    return ts.factory.createTrue()
+    return f.createKeywordExpression(SyntaxKind.TrueKeyword)
   }
 
   // Split by 'or' first (lower precedence)
@@ -239,11 +246,7 @@ function parseCondition(condition: string): ts.Expression {
       if (andParts.length > 1) {
         const andExpressions = andParts.map(parseComparison)
         return andExpressions.reduce((acc, expr) =>
-          ts.factory.createBinaryExpression(
-            acc,
-            ts.SyntaxKind.AmpersandAmpersandToken,
-            expr
-          )
+          binary(acc, SyntaxKind.AmpersandAmpersandToken, expr)
         )
       } else {
         return parseComparison(andParts[0])
@@ -251,7 +254,7 @@ function parseCondition(condition: string): ts.Expression {
     })
 
     return expressions.reduce((acc, expr) =>
-      ts.factory.createBinaryExpression(acc, ts.SyntaxKind.BarBarToken, expr)
+      binary(acc, SyntaxKind.BarBarToken, expr)
     )
   } else {
     // No OR, check for AND
@@ -260,11 +263,7 @@ function parseCondition(condition: string): ts.Expression {
     if (andParts.length > 1) {
       const expressions = andParts.map(parseComparison)
       return expressions.reduce((acc, expr) =>
-        ts.factory.createBinaryExpression(
-          acc,
-          ts.SyntaxKind.AmpersandAmpersandToken,
-          expr
-        )
+        binary(acc, SyntaxKind.AmpersandAmpersandToken, expr)
       )
     } else {
       // Single comparison
@@ -420,7 +419,7 @@ export class PluralRulesCompiler {
    * @returns JavaScript function code as a string
    */
   compile(): string {
-    const statements: ts.Statement[] = []
+    const statements: Statement[] = []
 
     // Implementation: Only generate code for operands actually used in the rules
     // This reduces generated code size and improves performance
@@ -432,34 +431,30 @@ export class PluralRulesCompiler {
     ].some(condition => /\b[nift]\s*%/.test(condition.split('@')[0]))
     if (preciseModulo)
       statements.push(
-        ts.factory.createExpressionStatement(
-          ts.factory.createIdentifier('__MOD_DIGITS__')
-        )
+        f.createExpressionStatement(f.createIdentifier('__MOD_DIGITS__'))
       )
 
     if (operands.length > 0) {
       statements.push(
-        ts.factory.createExpressionStatement(
-          ts.factory.createIdentifier('__DECIMAL_SETUP__')
-        )
+        f.createExpressionStatement(f.createIdentifier('__DECIMAL_SETUP__'))
       )
     }
 
     for (const [name] of operands) {
       statements.push(
-        ts.factory.createVariableStatement(
+        f.createVariableStatement(
           undefined,
-          ts.factory.createVariableDeclarationList(
+          f.createVariableDeclarationList(
             [
-              ts.factory.createVariableDeclaration(
-                name,
+              f.createVariableDeclaration(
+                f.createIdentifier(name),
                 undefined,
                 undefined,
                 // Parse the expression string into an AST node
-                ts.factory.createIdentifier(`__EXPR_${name}__`)
+                f.createIdentifier(`__EXPR_${name}__`)
               ),
             ],
-            ts.NodeFlags.Const
+            NodeFlags.Const
           )
         )
       )
@@ -472,65 +467,63 @@ export class PluralRulesCompiler {
     // Only generate if/else when at least one branch has rules
     if (ordinalBlock.length > 0 || cardinalBlock.length > 0) {
       statements.push(
-        ts.factory.createIfStatement(
-          ts.factory.createIdentifier('isOrdinal'),
-          ts.factory.createBlock(ordinalBlock, true),
-          ts.factory.createBlock(cardinalBlock, true)
+        f.createIfStatement(
+          f.createIdentifier('isOrdinal'),
+          f.createBlock(ordinalBlock, true),
+          f.createBlock(cardinalBlock, true)
         )
       )
     }
 
     // return 'other';
     statements.push(
-      ts.factory.createReturnStatement(ts.factory.createStringLiteral('other'))
+      f.createReturnStatement(f.createStringLiteral('other', TokenFlags.None))
     )
 
     // Create function declaration
-    const func = ts.factory.createFunctionDeclaration(
+    const func = f.createFunctionDeclaration(
       undefined,
       undefined,
-      'pluralRule',
+      f.createIdentifier('pluralRule'),
       undefined,
       [
-        ts.factory.createParameterDeclaration(
+        f.createParameterDeclaration(
           undefined,
           undefined,
-          'num',
-          undefined,
-          undefined,
-          undefined
-        ),
-        ts.factory.createParameterDeclaration(
-          undefined,
-          undefined,
-          'isOrdinal',
+          f.createIdentifier('num'),
           undefined,
           undefined,
           undefined
         ),
-        ts.factory.createParameterDeclaration(
+        f.createParameterDeclaration(
           undefined,
           undefined,
-          'exponent',
+          f.createIdentifier('isOrdinal'),
           undefined,
           undefined,
-          ts.factory.createNumericLiteral(0)
+          undefined
+        ),
+        f.createParameterDeclaration(
+          undefined,
+          undefined,
+          f.createIdentifier('exponent'),
+          undefined,
+          undefined,
+          num(0)
         ),
       ],
       undefined,
-      ts.factory.createBlock(statements, true)
+      f.createBlock(statements, true)
     )
 
     // Print to JavaScript source code
-    const printer = ts.createPrinter({newLine: ts.NewLineKind.LineFeed})
-    const sourceFile = ts.createSourceFile(
-      'temp.js',
-      '',
-      ts.ScriptTarget.ES2015,
-      false,
-      ts.ScriptKind.JS
-    )
-    let code = printer.printNode(ts.EmitHint.Unspecified, func, sourceFile)
+    const api = new API()
+    let code: string
+    try {
+      code = api.printer.printNode(func)
+    } finally {
+      api.close()
+    }
     // ECMA-402 §17.5.1 receives a private decimal string. Indexed reads
     // implement LDML operands without invoking user code or updating RegExp statics.
     // https://tc39.es/ecma402/#sec-pluralruleselect
@@ -587,8 +580,8 @@ export class PluralRulesCompiler {
   /**
    * Builds statements for the given rules
    */
-  private buildRulesBlock(rules: Map<PluralCategory, string>): ts.Statement[] {
-    const statements: ts.Statement[] = []
+  private buildRulesBlock(rules: Map<PluralCategory, string>): Statement[] {
+    const statements: Statement[] = []
 
     // CLDR rules can overlap. Evaluate in semantic order, not alphabetically.
     // https://github.com/unicode-org/cldr/blob/acd6d88ae493633240e19a87a721076a8a75c310/docs/ldml/tr35-numbers.md#L1300-L1306
@@ -600,10 +593,10 @@ export class PluralRulesCompiler {
         try {
           const conditionExpr = parseCondition(condition)
           statements.push(
-            ts.factory.createIfStatement(
+            f.createIfStatement(
               conditionExpr,
-              ts.factory.createReturnStatement(
-                ts.factory.createStringLiteral(category)
+              f.createReturnStatement(
+                f.createStringLiteral(category, TokenFlags.None)
               )
             )
           )

@@ -21,7 +21,6 @@ formatjs_library(
         "interpolate-name.ts",
         "normalize-whitespace.ts",
         "transform.ts",
-        "ts-jest-integration.ts",
         "types.ts",
     ],
     author = "Long Ho <holevietlong@gmail.com>",
@@ -32,7 +31,6 @@ formatjs_library(
     },
     entry_points = [
         "index.ts",
-        "ts-jest-integration.ts",
     ],
     homepage = "https://github.com/formatjs/formatjs#readme",
     keywords = [
@@ -46,17 +44,9 @@ formatjs_library(
     license = "MIT",
     main = "index.js",
     package_dependency_version_overrides = {
-        "typescript": "^5.6 || 6 || 7",
+        "typescript": "^7.1.0",
     },
-    package_peer_deps = [
-        "//:node_modules/ts-jest",
-    ],
     package_types = "index.d.ts",
-    peer_dependencies_meta = {
-        "ts-jest": {
-            "optional": True,
-        },
-    },
     repository = "formatjs/formatjs.git",
     tsconfig_types = ["node"],
     type = "module",
@@ -64,14 +54,11 @@ formatjs_library(
     visibility = ["//visibility:public"],
     exports = {
         ".": "./index.js",
-        "./ts-jest-integration.js": "./ts-jest-integration.js",
     },
     deps = [
         "//:node_modules/@formatjs/icu-messageformat-parser",
-        "//:node_modules/@types/babel__core",  # keep: transitive type dep required by ts-jest
         "//:node_modules/@types/node",
         "//:node_modules/json-stable-stringify",
-        "//:node_modules/ts-jest",
         "//:node_modules/typescript",
     ],
 )

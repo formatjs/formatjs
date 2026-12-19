@@ -40,7 +40,9 @@ const formatters: Formatters = {
       new Intl.NumberFormat(locales, options as Intl.NumberFormatOptions)
   ),
   getDateTimeFormat: memoize(Intl.DateTimeFormat),
-  getPluralRules: memoize(Intl.PluralRules),
+  getPluralRules: memoize(
+    (locales, options) => new Intl.PluralRules(locales, options)
+  ),
 }
 
 async function run() {

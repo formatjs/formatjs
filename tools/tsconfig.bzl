@@ -19,6 +19,7 @@ BASE_TSCONFIG = {
             "ES2021.intl",
             "ES2021.String",
             "ES2022.Intl",
+            "ESNext.Disposable",
             "ESNext.Intl",
             "ESNext.Temporal",
         ],

@@ -3,7 +3,15 @@ import {readFileSync} from 'node:fs'
 import {join} from 'node:path'
 import {gzipSync} from 'node:zlib'
 import {build, type Plugin} from 'esbuild'
-import ts from 'typescript'
+import {
+  isCallExpression,
+  isFunctionDeclaration,
+  isIdentifier,
+  isVariableDeclaration,
+  ScriptKind,
+  type Node,
+} from 'typescript/ast'
+import {API} from 'typescript/sync'
 import {runfiles} from '@bazel/runfiles'
 
 const directory = runfiles.resolve(process.argv[2])
@@ -38,62 +46,68 @@ function diagnostic(variant: Variant, changed: {nodes: number}): Plugin {
       context.onLoad({filter: /\.js$/}, args => {
         const source = readFileSync(args.path, 'utf8')
         if (source !== published) return
-        const parsed = ts.createSourceFile(
-          index,
-          source,
-          ts.ScriptTarget.Latest,
-          true,
-          ts.ScriptKind.JS
-        )
+        const api = new API()
         const edits: {start: number; end: number; text: string}[] = []
         const found = new Set<string>()
-        function visit(node: ts.Node): void {
-          if (
-            variant.native &&
-            ts.isCallExpression(node) &&
-            ts.isIdentifier(node.expression) &&
-            node.expression.text === 'nativeTemporal'
-          ) {
-            edits.push({
-              start: node.getStart(parsed),
-              end: node.end,
-              text: 'undefined',
-            })
-            found.add('nativeTemporal')
-            return
+        try {
+          const retained = api.createSourceFile(index, source, {
+            scriptKind: ScriptKind.JS,
+          })
+          try {
+            const parsed = retained.sourceFile
+            function visit(node: Node): void {
+              if (
+                variant.native &&
+                isCallExpression(node) &&
+                isIdentifier(node.expression) &&
+                node.expression.text === 'nativeTemporal'
+              ) {
+                edits.push({
+                  start: node.getStart(parsed),
+                  end: node.end,
+                  text: 'undefined',
+                })
+                found.add('nativeTemporal')
+                return
+              }
+              if (
+                isFunctionDeclaration(node) &&
+                node.name &&
+                node.body &&
+                Object.hasOwn(bodies, node.name.text)
+              ) {
+                edits.push({
+                  start: node.body.getStart(parsed),
+                  end: node.body.end,
+                  text: bodies[node.name.text],
+                })
+                found.add(node.name.text)
+                return
+              }
+              if (
+                isVariableDeclaration(node) &&
+                isIdentifier(node.name) &&
+                node.initializer &&
+                variant.variables &&
+                Object.hasOwn(variant.variables, node.name.text)
+              ) {
+                edits.push({
+                  start: node.initializer.getStart(parsed),
+                  end: node.initializer.end,
+                  text: variant.variables[node.name.text],
+                })
+                found.add(node.name.text)
+                return
+              }
+              node.forEachChild(visit)
+            }
+            visit(parsed)
+          } finally {
+            retained.dispose()
           }
-          if (
-            ts.isFunctionDeclaration(node) &&
-            node.name &&
-            node.body &&
-            Object.hasOwn(bodies, node.name.text)
-          ) {
-            edits.push({
-              start: node.body.getStart(parsed),
-              end: node.body.end,
-              text: bodies[node.name.text],
-            })
-            found.add(node.name.text)
-            return
-          }
-          if (
-            ts.isVariableDeclaration(node) &&
-            ts.isIdentifier(node.name) &&
-            node.initializer &&
-            variant.variables &&
-            Object.hasOwn(variant.variables, node.name.text)
-          ) {
-            edits.push({
-              start: node.initializer.getStart(parsed),
-              end: node.initializer.end,
-              text: variant.variables[node.name.text],
-            })
-            found.add(node.name.text)
-            return
-          }
-          ts.forEachChild(node, visit)
+        } finally {
+          api.close()
         }
-        visit(parsed)
         for (const name of [
           ...Object.keys(bodies),
           ...Object.keys(variant.variables ?? {}),

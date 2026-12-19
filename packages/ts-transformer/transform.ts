@@ -5,7 +5,48 @@ import {
 import {hoistSelectors} from '@formatjs/icu-messageformat-parser/manipulator.js'
 import {printAST} from '@formatjs/icu-messageformat-parser/printer.js'
 import * as stringifyNs from 'json-stable-stringify'
-import * as typescript from 'typescript'
+import {
+  isAsExpression,
+  isBinaryExpression,
+  isCallExpression,
+  isExpressionWithTypeArguments,
+  isIdentifier,
+  isJsxAttribute,
+  isJsxExpression,
+  isJsxOpeningElement,
+  isJsxSelfClosingElement,
+  isNoSubstitutionTemplateLiteral,
+  isNonNullExpression,
+  isNumericLiteral,
+  isObjectLiteralExpression,
+  isPropertyAccessExpression,
+  isPropertyAssignment,
+  isSatisfiesExpression,
+  isStringLiteral,
+  isTaggedTemplateExpression,
+  isTypeAssertion,
+  SyntaxKind,
+  TokenFlags,
+  visitEachChild,
+  type ArrayLiteralExpression,
+  type BinaryExpression,
+  type CallExpression,
+  type Expression,
+  type JsxAttribute,
+  type JsxAttributeLike,
+  type JsxAttributes,
+  type JsxExpression,
+  type JsxOpeningElement,
+  type JsxSelfClosingElement,
+  type Node,
+  type NodeArray,
+  type ObjectLiteralElementLike,
+  type ObjectLiteralExpression,
+  type PropertyAssignment,
+  type SourceFile,
+} from 'typescript/ast'
+import * as f from 'typescript/ast/factory'
+import {API, type ScriptKind} from 'typescript/sync'
 import {debug} from '#packages/ts-transformer/console_utils.js'
 import {interpolateName} from '#packages/ts-transformer/interpolate-name.js'
 import {normalizeMessageWhitespace} from '#packages/ts-transformer/normalize-whitespace.js'
@@ -31,20 +72,17 @@ const MESSAGE_DESC_KEYS: Array<keyof MessageDescriptor> = [
   'description',
 ]
 
-type TypeScript = Omit<typeof typescript, 'default'>
-
 function primitiveToTSNode(
-  factory: typescript.NodeFactory,
   v: string | number | boolean
-) {
+): Expression | undefined {
   return typeof v === 'string'
-    ? factory.createStringLiteral(v)
+    ? f.createStringLiteral(v, TokenFlags.None)
     : typeof v === 'number'
-      ? factory.createNumericLiteral(v + '')
+      ? f.createNumericLiteral(v + '', TokenFlags.None)
       : typeof v === 'boolean'
-        ? v
-          ? factory.createTrue()
-          : factory.createFalse()
+        ? f.createKeywordExpression(
+            v ? SyntaxKind.TrueKeyword : SyntaxKind.FalseKeyword
+          )
         : undefined
 }
 
@@ -57,65 +95,60 @@ function isValidIdentifier(k: string): boolean {
   }
 }
 
-function objToTSNode(factory: typescript.NodeFactory, obj: object) {
+function objToTSNode(obj: object): Expression {
   if (typeof obj === 'object' && !obj) {
-    return factory.createNull()
+    return f.createKeywordExpression(SyntaxKind.NullKeyword)
   }
-  const props: typescript.PropertyAssignment[] = Object.entries(obj)
+  const props: PropertyAssignment[] = Object.entries(obj)
     .filter(([_, v]) => typeof v !== 'undefined')
     .map(([k, v]) =>
-      factory.createPropertyAssignment(
-        isValidIdentifier(k) ? k : factory.createStringLiteral(k),
-        primitiveToTSNode(factory, v) ||
+      f.createPropertyAssignment(
+        undefined,
+        isValidIdentifier(k)
+          ? f.createIdentifier(k)
+          : f.createStringLiteral(k, TokenFlags.None),
+        undefined,
+        undefined,
+        primitiveToTSNode(v) ||
           (Array.isArray(v)
-            ? factory.createArrayLiteralExpression(
-                v
-                  .filter(n => typeof n !== 'undefined')
-                  .map(n => objToTSNode(factory, n))
+            ? f.createArrayLiteralExpression(
+                v.filter(n => typeof n !== 'undefined').map(n => objToTSNode(n))
               )
-            : objToTSNode(factory, v))
+            : objToTSNode(v))
       )
     )
-  return factory.createObjectLiteralExpression(props)
+  return f.createObjectLiteralExpression(props)
 }
 
 function messageASTToTSNode(
-  factory: typescript.NodeFactory,
   ast: MessageFormatElement[]
-) {
-  return factory.createArrayLiteralExpression(
-    ast.map(el => objToTSNode(factory, el))
-  )
+): ArrayLiteralExpression {
+  return f.createArrayLiteralExpression(ast.map(el => objToTSNode(el)))
 }
 
-function literalToObj(ts: TypeScript, n: typescript.Node) {
-  if (ts.isNumericLiteral(n)) {
+function literalToObj(n: Node): string | number | boolean | undefined {
+  if (isNumericLiteral(n)) {
     return +n.text
   }
-  if (ts.isStringLiteral(n)) {
+  if (isStringLiteral(n)) {
     return n.text
   }
-  if (n.kind === ts.SyntaxKind.TrueKeyword) {
+  if (n.kind === SyntaxKind.TrueKeyword) {
     return true
   }
-  if (n.kind === ts.SyntaxKind.FalseKeyword) {
+  if (n.kind === SyntaxKind.FalseKeyword) {
     return false
   }
+  return undefined
 }
 
-function objectLiteralExpressionToObj(
-  ts: TypeScript,
-  obj: typescript.ObjectLiteralExpression
-): object {
+function objectLiteralExpressionToObj(obj: ObjectLiteralExpression): object {
   return obj.properties.reduce((all: Record<string, any>, prop) => {
-    if (ts.isPropertyAssignment(prop) && prop.name) {
-      if (ts.isIdentifier(prop.name)) {
-        all[prop.name.escapedText.toString()] = literalToObj(
-          ts,
-          prop.initializer
-        )
-      } else if (ts.isStringLiteral(prop.name)) {
-        all[prop.name.text] = literalToObj(ts, prop.initializer)
+    if (isPropertyAssignment(prop) && prop.name) {
+      if (isIdentifier(prop.name)) {
+        all[prop.name.text] = literalToObj(prop.initializer)
+      } else if (isStringLiteral(prop.name)) {
+        all[prop.name.text] = literalToObj(prop.initializer)
       }
     }
     return all
@@ -162,9 +195,6 @@ export interface Opts {
   /**
    * Callback function that gets called everytime we encountered something
    * that looks like a MessageDescriptor
-   *
-   * @type {Extractor}
-   * @memberof Opts
    */
   onMsgExtracted?: Extractor
   /**
@@ -175,9 +205,6 @@ export interface Opts {
   /**
    * webpack-style name interpolation.
    * Can also be a string like '[sha512:contenthash:hex:6]'
-   *
-   * @type {(InterpolateNameFn | string)}
-   * @memberof Opts
    */
   overrideIdFn?: InterpolateNameFn | string
   /**
@@ -205,29 +232,38 @@ export interface Opts {
   onMsgError?: (filePath: string, error: Error) => void
 }
 
-const DEFAULT_OPTS: Omit<Opts, 'program'> = {
+export interface TransformOpts extends Opts {
+  /**
+   * Virtual or real file path used for ID interpolation, error messages, and
+   * inferring `scriptKind` (e.g., `.tsx` vs `.ts`). Defaults to `'file.tsx'`.
+   */
+  fileName?: string
+  /**
+   * Explicit TypeScript `ScriptKind`. Inferred from `fileName` when omitted.
+   */
+  scriptKind?: ScriptKind
+  /**
+   * Optional reusable `typescript/sync` `API` instance. When omitted, a
+   * temporary `API` instance is created and closed around the transform.
+   */
+  api?: API
+}
+
+const DEFAULT_OPTS: Opts = {
   onMsgExtracted: () => undefined,
   onMetaExtracted: () => undefined,
 }
 
-function isMultipleMessageDecl(
-  ts: TypeScript,
-  node: typescript.CallExpression
-) {
+function isMultipleMessageDecl(node: CallExpression): boolean {
   return (
-    ts.isIdentifier(node.expression) &&
-    node.expression.text === 'defineMessages'
+    isIdentifier(node.expression) && node.expression.text === 'defineMessages'
   )
 }
 
 function isSingularMessageDecl(
-  ts: TypeScript,
-  node:
-    | typescript.CallExpression
-    | typescript.JsxOpeningElement
-    | typescript.JsxSelfClosingElement,
+  node: CallExpression | JsxOpeningElement | JsxSelfClosingElement,
   additionalComponentNames: string[]
-) {
+): boolean {
   const compNames = new Set([
     'FormattedMessage',
     'defineMessage',
@@ -237,48 +273,41 @@ function isSingularMessageDecl(
     ...additionalComponentNames,
   ])
   let fnName = ''
-  if (ts.isCallExpression(node) && ts.isIdentifier(node.expression)) {
+  if (isCallExpression(node) && isIdentifier(node.expression)) {
     fnName = node.expression.text
-  } else if (ts.isJsxOpeningElement(node) && ts.isIdentifier(node.tagName)) {
+  } else if (isJsxOpeningElement(node) && isIdentifier(node.tagName)) {
     fnName = node.tagName.text
-  } else if (
-    ts.isJsxSelfClosingElement(node) &&
-    ts.isIdentifier(node.tagName)
-  ) {
+  } else if (isJsxSelfClosingElement(node) && isIdentifier(node.tagName)) {
     fnName = node.tagName.text
   }
   return compNames.has(fnName)
 }
 
 function evaluateStringConcat(
-  ts: TypeScript,
-  node: typescript.BinaryExpression
+  node: BinaryExpression
 ): [result: string, isStaticallyEvaluatable: boolean] {
-  const right = unwrapTransparentTypeScriptExpression(ts, node.right)
-  const left = unwrapTransparentTypeScriptExpression(ts, node.left)
-  if (!ts.isStringLiteral(right)) {
+  const right = unwrapTransparentTypeScriptExpression(node.right)
+  const left = unwrapTransparentTypeScriptExpression(node.left)
+  if (!isStringLiteral(right)) {
     return ['', false]
   }
-  if (ts.isStringLiteral(left)) {
+  if (isStringLiteral(left)) {
     return [left.text + right.text, true]
   }
-  if (ts.isBinaryExpression(left)) {
-    const [result, isStatic] = evaluateStringConcat(ts, left)
+  if (isBinaryExpression(left)) {
+    const [result, isStatic] = evaluateStringConcat(left)
     return [result + right.text, isStatic]
   }
   return ['', false]
 }
 
-function unwrapTransparentTypeScriptExpression(
-  ts: TypeScript,
-  node: typescript.Expression
-): typescript.Expression {
+function unwrapTransparentTypeScriptExpression(node: Expression): Expression {
   let current = node
   while (
-    ts.isAsExpression(current) ||
-    ts.isSatisfiesExpression(current) ||
-    ts.isNonNullExpression(current) ||
-    ts.isTypeAssertionExpression(current)
+    isAsExpression(current) ||
+    isSatisfiesExpression(current) ||
+    isNonNullExpression(current) ||
+    isTypeAssertion(current)
   ) {
     current = current.expression
   }
@@ -286,19 +315,17 @@ function unwrapTransparentTypeScriptExpression(
 }
 
 function unwrapObjectLiteralExpression(
-  ts: TypeScript,
-  node: typescript.Expression
-): typescript.ObjectLiteralExpression | undefined {
-  const expression = unwrapTransparentTypeScriptExpression(ts, node)
-  return ts.isObjectLiteralExpression(expression) ? expression : undefined
+  node: Expression | undefined
+): ObjectLiteralExpression | undefined {
+  if (!node) {
+    return undefined
+  }
+  const expression = unwrapTransparentTypeScriptExpression(node)
+  return isObjectLiteralExpression(expression) ? expression : undefined
 }
 
 function extractMessageDescriptor(
-  ts: TypeScript,
-  node:
-    | typescript.ObjectLiteralExpression
-    | typescript.JsxOpeningElement
-    | typescript.JsxSelfClosingElement,
+  node: ObjectLiteralExpression | JsxOpeningElement | JsxSelfClosingElement,
   {
     overrideIdFn,
     extractSourceLocation,
@@ -307,16 +334,14 @@ function extractMessageDescriptor(
     throws = true,
     onMsgError,
   }: Opts,
-  sf: typescript.SourceFile
+  sf: SourceFile
 ): MessageDescriptor | undefined {
   let extractionError: Error | null = null
 
-  // Helper to handle errors based on throws option
-  function handleError(errorMsg: string, errorNode?: typescript.Node): void {
+  function handleError(errorMsg: string, errorNode?: Node): void {
     let locationMsg = errorMsg
     if (errorNode) {
-      const {line, character} = ts.getLineAndCharacterOfPosition(
-        sf,
+      const {line, character} = sf.getLineAndCharacterOfPosition(
         errorNode.getStart(sf)
       )
       locationMsg = `${sf.fileName}:${line + 1}:${character + 1} ${errorMsg}`
@@ -330,13 +355,14 @@ function extractMessageDescriptor(
       onMsgError(sf.fileName, error)
     }
   }
+
   let properties:
-    | typescript.NodeArray<typescript.ObjectLiteralElement>
-    | typescript.NodeArray<typescript.JsxAttributeLike>
+    | NodeArray<ObjectLiteralElementLike>
+    | NodeArray<JsxAttributeLike>
     | undefined = undefined
-  if (ts.isObjectLiteralExpression(node)) {
+  if (isObjectLiteralExpression(node)) {
     properties = node.properties
-  } else if (ts.isJsxOpeningElement(node) || ts.isJsxSelfClosingElement(node)) {
+  } else if (isJsxOpeningElement(node) || isJsxSelfClosingElement(node)) {
     properties = node.attributes.properties
   }
   const msg: MessageDescriptor = {id: ''}
@@ -345,21 +371,18 @@ function extractMessageDescriptor(
   }
 
   properties.forEach(prop => {
-    const {name} = prop
-    const initializer:
-      | typescript.Expression
-      | typescript.JsxExpression
-      | undefined =
-      ts.isPropertyAssignment(prop) || ts.isJsxAttribute(prop)
+    const name = 'name' in prop ? prop.name : undefined
+    const initializer: Expression | JsxExpression | undefined =
+      isPropertyAssignment(prop) || isJsxAttribute(prop)
         ? prop.initializer
         : undefined
 
-    if (name && ts.isIdentifier(name) && initializer) {
-      const value = ts.isPropertyAssignment(prop)
-        ? unwrapTransparentTypeScriptExpression(ts, prop.initializer)
+    if (name && isIdentifier(name) && initializer) {
+      const value = isPropertyAssignment(prop)
+        ? unwrapTransparentTypeScriptExpression(prop.initializer)
         : initializer
       // {id: 'id'}
-      if (ts.isStringLiteral(value)) {
+      if (isStringLiteral(value)) {
         switch (name.text) {
           case 'id':
             msg.id = value.text
@@ -373,7 +396,7 @@ function extractMessageDescriptor(
         }
       }
       // {id: `id`}
-      else if (ts.isNoSubstitutionTemplateLiteral(value)) {
+      else if (isNoSubstitutionTemplateLiteral(value)) {
         switch (name.text) {
           case 'id':
             msg.id = value.text
@@ -388,18 +411,17 @@ function extractMessageDescriptor(
       }
       // {id: dedent`id`}
       // GH #5069: Only check for substitutions on message-related props
-      else if (ts.isTaggedTemplateExpression(value)) {
+      else if (isTaggedTemplateExpression(value)) {
         const isMessageProp =
           name.text === 'id' ||
           name.text === 'defaultMessage' ||
           name.text === 'description'
         if (!isMessageProp) {
-          // Skip non-message props (like tagName, values, etc.)
           return
         }
 
         const {template} = value
-        if (!ts.isNoSubstitutionTemplateLiteral(template)) {
+        if (!isNoSubstitutionTemplateLiteral(template)) {
           handleError(
             '[FormatJS] Tagged template expression must be no substitution',
             prop
@@ -418,13 +440,12 @@ function extractMessageDescriptor(
             msg.description = template.text
             break
         }
-      } else if (ts.isJsxExpression(value) && value.expression) {
+      } else if (isJsxExpression(value) && value.expression) {
         const expression = unwrapTransparentTypeScriptExpression(
-          ts,
           value.expression
         )
         // <FormattedMessage foo={'barbaz'} />
-        if (ts.isStringLiteral(expression)) {
+        if (isStringLiteral(expression)) {
           switch (name.text) {
             case 'id':
               msg.id = expression.text
@@ -439,13 +460,13 @@ function extractMessageDescriptor(
         }
         // description={{custom: 1}}
         else if (
-          ts.isObjectLiteralExpression(expression) &&
+          isObjectLiteralExpression(expression) &&
           name.text === 'description'
         ) {
-          msg.description = objectLiteralExpressionToObj(ts, expression)
+          msg.description = objectLiteralExpressionToObj(expression)
         }
         // <FormattedMessage foo={`bar`} />
-        else if (ts.isNoSubstitutionTemplateLiteral(expression)) {
+        else if (isNoSubstitutionTemplateLiteral(expression)) {
           switch (name.text) {
             case 'id':
               msg.id = expression.text
@@ -460,18 +481,17 @@ function extractMessageDescriptor(
         }
         // <FormattedMessage foo={dedent`dedent Hello World!`} />
         // GH #5069: Only check for substitutions on message-related props
-        else if (ts.isTaggedTemplateExpression(expression)) {
+        else if (isTaggedTemplateExpression(expression)) {
           const isMessageProp =
             name.text === 'id' ||
             name.text === 'defaultMessage' ||
             name.text === 'description'
           if (!isMessageProp) {
-            // Skip non-message props (like tagName, values, etc.)
             return
           }
 
           const {template} = expression
-          if (!ts.isNoSubstitutionTemplateLiteral(template)) {
+          if (!isNoSubstitutionTemplateLiteral(template)) {
             handleError(
               '[FormatJS] Tagged template expression must be no substitution',
               prop
@@ -491,8 +511,8 @@ function extractMessageDescriptor(
           }
         }
         // <FormattedMessage foo={'bar' + 'baz'} />
-        else if (ts.isBinaryExpression(expression)) {
-          const [result, isStatic] = evaluateStringConcat(ts, expression)
+        else if (isBinaryExpression(expression)) {
+          const [result, isStatic] = evaluateStringConcat(expression)
           if (isStatic) {
             switch (name.text) {
               case 'id':
@@ -509,7 +529,6 @@ function extractMessageDescriptor(
             MESSAGE_DESC_KEYS.includes(name.text as keyof MessageDescriptor) &&
             name.text !== 'description'
           ) {
-            // Non-static expression for defaultMessage or id
             handleError(
               `[FormatJS] \`${name.text}\` must be a string literal or statically evaluable expression to be extracted.`,
               prop
@@ -530,8 +549,8 @@ function extractMessageDescriptor(
         }
       }
       // {defaultMessage: 'asd' + bar'}
-      else if (ts.isBinaryExpression(value)) {
-        const [result, isStatic] = evaluateStringConcat(ts, value)
+      else if (isBinaryExpression(value)) {
+        const [result, isStatic] = evaluateStringConcat(value)
         if (isStatic) {
           switch (name.text) {
             case 'id':
@@ -548,7 +567,6 @@ function extractMessageDescriptor(
           MESSAGE_DESC_KEYS.includes(name.text as keyof MessageDescriptor) &&
           name.text !== 'description'
         ) {
-          // Non-static expression for defaultMessage or id
           handleError(
             `[FormatJS] \`${name.text}\` must be a string literal or statically evaluable expression to be extracted.`,
             prop
@@ -558,10 +576,10 @@ function extractMessageDescriptor(
       }
       // description: {custom: 1}
       else if (
-        ts.isObjectLiteralExpression(value) &&
+        isObjectLiteralExpression(value) &&
         name.text === 'description'
       ) {
-        msg.description = objectLiteralExpressionToObj(ts, value)
+        msg.description = objectLiteralExpressionToObj(value)
       }
       // Non-static value for defaultMessage or id
       else if (
@@ -576,11 +594,10 @@ function extractMessageDescriptor(
       }
     }
   })
-  // If we had an extraction error (and throws is false), skip this message
+
   if (extractionError) {
     return
   }
-  // We extracted nothing
   if (!msg.defaultMessage && !msg.id) {
     return
   }
@@ -644,14 +661,11 @@ function extractMessageDescriptor(
 
 /**
  * Check if node is `foo.bar.formatMessage` node
- * @param node
- * @param sf
  */
 function isMemberMethodFormatMessageCall(
-  ts: TypeScript,
-  node: typescript.CallExpression,
+  node: CallExpression,
   additionalFunctionNames: string[]
-) {
+): boolean {
   const fnNames = new Set([
     'formatMessage',
     '$formatMessage',
@@ -660,52 +674,42 @@ function isMemberMethodFormatMessageCall(
   const method = node.expression
 
   // Handle foo.formatMessage()
-  if (ts.isPropertyAccessExpression(method)) {
+  if (isPropertyAccessExpression(method)) {
     return fnNames.has(method.name.text)
   }
 
   // GH #4471: Handle foo.formatMessage<T>?.() - when both generics and optional chaining are used
-  // TypeScript represents this as ExpressionWithTypeArguments containing a PropertyAccessExpression
-  if (
-    ts.isExpressionWithTypeArguments &&
-    ts.isExpressionWithTypeArguments(method)
-  ) {
+  if (isExpressionWithTypeArguments(method)) {
     const expr = method.expression
-    if (ts.isPropertyAccessExpression(expr)) {
+    if (isPropertyAccessExpression(expr)) {
       return fnNames.has(expr.name.text)
     }
   }
 
   // Handle formatMessage()
-  return ts.isIdentifier(method) && fnNames.has(method.text)
+  return isIdentifier(method) && fnNames.has(method.text)
 }
 
 function extractMessageFromJsxComponent(
-  ts: TypeScript,
-  factory: typescript.NodeFactory,
-  node: typescript.JsxSelfClosingElement,
+  node: JsxSelfClosingElement,
   opts: Opts,
-  sf: typescript.SourceFile
-): typescript.VisitResult<typescript.JsxSelfClosingElement>
+  sf: SourceFile
+): JsxSelfClosingElement
 function extractMessageFromJsxComponent(
-  ts: TypeScript,
-  factory: typescript.NodeFactory,
-  node: typescript.JsxOpeningElement,
+  node: JsxOpeningElement,
   opts: Opts,
-  sf: typescript.SourceFile
-): typescript.VisitResult<typescript.JsxOpeningElement>
+  sf: SourceFile
+): JsxOpeningElement
 function extractMessageFromJsxComponent(
-  ts: TypeScript,
-  factory: typescript.NodeFactory,
-  node: typescript.JsxOpeningElement | typescript.JsxSelfClosingElement,
+  node: JsxOpeningElement | JsxSelfClosingElement,
   opts: Opts,
-  sf: typescript.SourceFile
-): typescript.VisitResult<typeof node> {
+  sf: SourceFile
+): JsxOpeningElement | JsxSelfClosingElement {
   const {onMsgExtracted} = opts
-  if (!isSingularMessageDecl(ts, node, opts.additionalComponentNames || [])) {
+  if (!isSingularMessageDecl(node, opts.additionalComponentNames || [])) {
     return node
   }
-  const msg = extractMessageDescriptor(ts, node, opts, sf)
+  const msg = extractMessageDescriptor(node, opts, sf)
   if (!msg) {
     return node
   }
@@ -714,8 +718,6 @@ function extractMessageFromJsxComponent(
   }
 
   const newProps = generateNewProperties(
-    ts,
-    factory,
     node.attributes,
     {
       defaultMessage: opts.removeDefaultMessage
@@ -726,96 +728,99 @@ function extractMessageFromJsxComponent(
     opts.ast
   )
 
-  if (ts.isJsxOpeningElement(node)) {
-    return factory.updateJsxOpeningElement(
+  if (isJsxOpeningElement(node)) {
+    return f.updateJsxOpeningElement(
       node,
       node.tagName,
       node.typeArguments,
-      factory.createJsxAttributes(newProps)
+      f.createJsxAttributes(newProps)
     )
   }
 
-  return factory.updateJsxSelfClosingElement(
+  return f.updateJsxSelfClosingElement(
     node,
     node.tagName,
     node.typeArguments,
-    factory.createJsxAttributes(newProps)
+    f.createJsxAttributes(newProps)
   )
 }
 
 function setAttributesInObject(
-  ts: TypeScript,
-  factory: typescript.NodeFactory,
-  node: typescript.ObjectLiteralExpression,
+  node: ObjectLiteralExpression,
   msg: MessageDescriptor,
   ast?: boolean
-) {
-  const newProps = [
-    factory.createPropertyAssignment('id', factory.createStringLiteral(msg.id)),
-    ...(msg.defaultMessage
-      ? [
-          factory.createPropertyAssignment(
-            'defaultMessage',
-            ast
-              ? messageASTToTSNode(factory, parse(msg.defaultMessage))
-              : factory.createStringLiteral(msg.defaultMessage)
-          ),
-        ]
-      : []),
-  ]
-
-  for (const prop of node.properties) {
-    if (
-      ts.isPropertyAssignment(prop) &&
-      ts.isIdentifier(prop.name) &&
-      MESSAGE_DESC_KEYS.includes(prop.name.text as keyof MessageDescriptor)
-    ) {
-      continue
-    }
-    if (ts.isPropertyAssignment(prop)) {
-      newProps.push(prop)
-    }
-  }
-  return factory.createObjectLiteralExpression(
-    factory.createNodeArray(newProps)
-  )
-}
-
-function generateNewProperties(
-  ts: TypeScript,
-  factory: typescript.NodeFactory,
-  node: typescript.JsxAttributes,
-  msg: MessageDescriptor,
-  ast?: boolean
-) {
-  const newProps = [
-    factory.createJsxAttribute(
-      factory.createIdentifier('id'),
-      factory.createStringLiteral(msg.id)
+): ObjectLiteralExpression {
+  const newProps: PropertyAssignment[] = [
+    f.createPropertyAssignment(
+      undefined,
+      f.createIdentifier('id'),
+      undefined,
+      undefined,
+      f.createStringLiteral(msg.id, TokenFlags.None)
     ),
     ...(msg.defaultMessage
       ? [
-          factory.createJsxAttribute(
-            factory.createIdentifier('defaultMessage'),
+          f.createPropertyAssignment(
+            undefined,
+            f.createIdentifier('defaultMessage'),
+            undefined,
+            undefined,
             ast
-              ? factory.createJsxExpression(
+              ? messageASTToTSNode(parse(msg.defaultMessage))
+              : f.createStringLiteral(msg.defaultMessage, TokenFlags.None)
+          ),
+        ]
+      : []),
+  ]
+
+  for (const prop of node.properties) {
+    if (
+      isPropertyAssignment(prop) &&
+      isIdentifier(prop.name) &&
+      MESSAGE_DESC_KEYS.includes(prop.name.text as keyof MessageDescriptor)
+    ) {
+      continue
+    }
+    if (isPropertyAssignment(prop)) {
+      newProps.push(prop)
+    }
+  }
+  return f.createObjectLiteralExpression(newProps)
+}
+
+function generateNewProperties(
+  node: JsxAttributes,
+  msg: MessageDescriptor,
+  ast?: boolean
+): JsxAttribute[] {
+  const newProps: JsxAttribute[] = [
+    f.createJsxAttribute(
+      f.createIdentifier('id'),
+      f.createStringLiteral(msg.id, TokenFlags.None)
+    ),
+    ...(msg.defaultMessage
+      ? [
+          f.createJsxAttribute(
+            f.createIdentifier('defaultMessage'),
+            ast
+              ? f.createJsxExpression(
                   undefined,
-                  messageASTToTSNode(factory, parse(msg.defaultMessage))
+                  messageASTToTSNode(parse(msg.defaultMessage))
                 )
-              : factory.createStringLiteral(msg.defaultMessage)
+              : f.createStringLiteral(msg.defaultMessage, TokenFlags.None)
           ),
         ]
       : []),
   ]
   for (const prop of node.properties) {
     if (
-      ts.isJsxAttribute(prop) &&
-      ts.isIdentifier(prop.name) &&
+      isJsxAttribute(prop) &&
+      isIdentifier(prop.name) &&
       MESSAGE_DESC_KEYS.includes(prop.name.text as keyof MessageDescriptor)
     ) {
       continue
     }
-    if (ts.isJsxAttribute(prop)) {
+    if (isJsxAttribute(prop)) {
       newProps.push(prop)
     }
   }
@@ -823,28 +828,23 @@ function generateNewProperties(
 }
 
 function extractMessagesFromCallExpression(
-  ts: TypeScript,
-  factory: typescript.NodeFactory,
-  node: typescript.CallExpression,
+  node: CallExpression,
   opts: Opts,
-  sf: typescript.SourceFile
-): typescript.VisitResult<typescript.CallExpression> {
+  sf: SourceFile
+): CallExpression {
   const {onMsgExtracted, additionalFunctionNames} = opts
-  if (isMultipleMessageDecl(ts, node)) {
+  if (isMultipleMessageDecl(node)) {
     const [arg, ...restArgs] = node.arguments
-    const descriptorsObj = unwrapObjectLiteralExpression(ts, arg)
+    const descriptorsObj = unwrapObjectLiteralExpression(arg)
     if (descriptorsObj) {
       const properties = descriptorsObj.properties
       const msgs = properties
-        .filter<typescript.PropertyAssignment>(
-          (prop): prop is typescript.PropertyAssignment =>
-            ts.isPropertyAssignment(prop)
+        .filter((prop): prop is PropertyAssignment =>
+          isPropertyAssignment(prop)
         )
         .map(prop => {
-          const descriptor = unwrapObjectLiteralExpression(ts, prop.initializer)
-          return (
-            descriptor && extractMessageDescriptor(ts, descriptor, opts, sf)
-          )
+          const descriptor = unwrapObjectLiteralExpression(prop.initializer)
+          return descriptor && extractMessageDescriptor(descriptor, opts, sf)
         })
         .filter((msg): msg is MessageDescriptor => !!msg)
       if (!msgs.length) {
@@ -855,49 +855,49 @@ function extractMessagesFromCallExpression(
         onMsgExtracted(sf.fileName, msgs)
       }
 
-      const clonedProperties = factory.createNodeArray(
-        properties.map((prop, i) => {
-          if (
-            !ts.isPropertyAssignment(prop) ||
-            !ts.isObjectLiteralExpression(prop.initializer)
-          ) {
-            return prop
-          }
+      const clonedProperties = properties.map((prop, i) => {
+        if (
+          !isPropertyAssignment(prop) ||
+          !isObjectLiteralExpression(prop.initializer)
+        ) {
+          return prop
+        }
 
-          return factory.createPropertyAssignment(
-            prop.name,
-            setAttributesInObject(
-              ts,
-              factory,
-              prop.initializer,
-              {
-                defaultMessage: opts.removeDefaultMessage
-                  ? undefined
-                  : msgs[i].defaultMessage,
-                id: msgs[i] ? msgs[i].id : '',
-              },
-              opts.ast
-            )
+        return f.createPropertyAssignment(
+          undefined,
+          prop.name,
+          undefined,
+          undefined,
+          setAttributesInObject(
+            prop.initializer,
+            {
+              defaultMessage: opts.removeDefaultMessage
+                ? undefined
+                : msgs[i].defaultMessage,
+              id: msgs[i] ? msgs[i].id : '',
+            },
+            opts.ast
           )
-        })
-      )
+        )
+      })
       const clonedDescriptorsObj =
-        factory.createObjectLiteralExpression(clonedProperties)
-      return factory.updateCallExpression(
+        f.createObjectLiteralExpression(clonedProperties)
+      return f.updateCallExpression(
         node,
         node.expression,
+        node.questionDotToken,
         node.typeArguments,
         [clonedDescriptorsObj, ...restArgs]
       )
     }
   } else if (
-    isSingularMessageDecl(ts, node, opts.additionalComponentNames || []) ||
-    isMemberMethodFormatMessageCall(ts, node, additionalFunctionNames || [])
+    isSingularMessageDecl(node, opts.additionalComponentNames || []) ||
+    isMemberMethodFormatMessageCall(node, additionalFunctionNames || [])
   ) {
     const [descriptorsObj, ...restArgs] = node.arguments
-    const descriptor = unwrapObjectLiteralExpression(ts, descriptorsObj)
+    const descriptor = unwrapObjectLiteralExpression(descriptorsObj)
     if (descriptor) {
-      const msg = extractMessageDescriptor(ts, descriptor, opts, sf)
+      const msg = extractMessageDescriptor(descriptor, opts, sf)
       if (!msg) {
         return node
       }
@@ -906,14 +906,13 @@ function extractMessagesFromCallExpression(
         onMsgExtracted(sf.fileName, [msg])
       }
 
-      return factory.updateCallExpression(
+      return f.updateCallExpression(
         node,
         node.expression,
+        node.questionDotToken,
         node.typeArguments,
         [
           setAttributesInObject(
-            ts,
-            factory,
             descriptor,
             {
               defaultMessage: opts.removeDefaultMessage
@@ -933,67 +932,70 @@ function extractMessagesFromCallExpression(
 
 const PRAGMA_REGEX = /^\/\/ @([^\s]*) (.*)$/m
 
-function getVisitor(
-  ts: TypeScript,
-  ctx: typescript.TransformationContext,
-  sf: typescript.SourceFile,
-  opts: Opts
-) {
-  const visitor: typescript.Visitor = (
-    node: typescript.Node
-  ): typescript.Node => {
-    const newNode = ts.isCallExpression(node)
-      ? extractMessagesFromCallExpression(ts, ctx.factory, node, opts, sf)
-      : ts.isJsxOpeningElement(node) || ts.isJsxSelfClosingElement(node)
-        ? extractMessageFromJsxComponent(
-            ts,
-            ctx.factory,
-            node as typescript.JsxOpeningElement,
-            opts,
-            sf
-          )
-        : node
-    return ts.visitEachChild(newNode as typescript.Node, visitor, ctx)
-  }
-  return visitor
+function visitNode(node: Node, sf: SourceFile, opts: Opts): Node {
+  const newNode = isCallExpression(node)
+    ? extractMessagesFromCallExpression(node, opts, sf)
+    : isJsxOpeningElement(node) || isJsxSelfClosingElement(node)
+      ? extractMessageFromJsxComponent(node as JsxOpeningElement, opts, sf)
+      : node
+  return visitEachChild(newNode, child => visitNode(child, sf, opts))
 }
 
-export function transformWithTs(
-  ts: TypeScript,
-  opts: Opts
-): typescript.TransformerFactory<typescript.SourceFile> {
-  opts = {...DEFAULT_OPTS, ...opts}
-  debug('Transforming options', opts)
-  const transformFn: typescript.TransformerFactory<
-    typescript.SourceFile
-  > = ctx => {
-    return sf => {
-      const pragmaResult = PRAGMA_REGEX.exec(sf.text)
-      if (pragmaResult) {
-        debug('Pragma found', pragmaResult)
-        const [, pragma, kvString] = pragmaResult
-        if (pragma === opts.pragma) {
-          const kvs = kvString.split(' ')
-          const result: Record<string, string> = {}
-          for (const kv of kvs) {
-            const [k, v] = kv.split(':')
-            result[k] = v
-          }
-          debug('Pragma extracted', result)
-          if (typeof opts.onMetaExtracted === 'function') {
-            opts.onMetaExtracted(sf.fileName, result)
-          }
-        }
+/**
+ * Transform an already-parsed TypeScript 7 `SourceFile` AST in place (returning
+ * the transformed `SourceFile`).
+ */
+export function transformSourceFile(
+  sf: SourceFile,
+  opts: Opts = {}
+): SourceFile {
+  const mergedOpts: Opts = {...DEFAULT_OPTS, ...opts}
+  debug('Transforming options', mergedOpts)
+  const pragmaResult = PRAGMA_REGEX.exec(sf.text)
+  if (pragmaResult) {
+    debug('Pragma found', pragmaResult)
+    const [, pragma, kvString] = pragmaResult
+    if (pragma === mergedOpts.pragma) {
+      const kvs = kvString.split(' ')
+      const result: Record<string, string> = {}
+      for (const kv of kvs) {
+        const [k, v] = kv.split(':')
+        result[k] = v
       }
-      return ts.visitEachChild(sf, getVisitor(ts, ctx, sf, opts), ctx)
+      debug('Pragma extracted', result)
+      if (typeof mergedOpts.onMetaExtracted === 'function') {
+        mergedOpts.onMetaExtracted(sf.fileName, result)
+      }
     }
   }
-
-  return transformFn
+  return visitEachChild(sf, child => visitNode(child, sf, mergedOpts))
 }
 
+/**
+ * Transform TypeScript/TSX/JS/JSX source text using TypeScript 7's
+ * `typescript/ast` + `typescript/sync` APIs and return the transformed source.
+ */
 export function transform(
-  opts: Opts
-): typescript.TransformerFactory<typescript.SourceFile> {
-  return transformWithTs(typescript, opts)
+  sourceText: string,
+  opts: TransformOpts = {}
+): string {
+  const {fileName = 'file.tsx', scriptKind, api: providedApi, ...rest} = opts
+  const api = providedApi ?? new API()
+  try {
+    const retained = api.createSourceFile(
+      fileName,
+      sourceText,
+      scriptKind !== undefined ? {scriptKind} : undefined
+    )
+    try {
+      const transformed = transformSourceFile(retained.sourceFile, rest)
+      return api.printer.printFile(transformed)
+    } finally {
+      retained.dispose()
+    }
+  } finally {
+    if (!providedApi) {
+      api.close()
+    }
+  }
 }

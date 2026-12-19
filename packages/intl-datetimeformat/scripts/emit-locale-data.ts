@@ -2,7 +2,15 @@ import {basename, join} from 'node:path'
 import {readFileSync} from 'node:fs'
 import {outputFileSync} from 'fs-extra/esm'
 import minimist from 'minimist'
-import ts from 'typescript'
+import {
+  NodeFlags,
+  ScriptKind,
+  SyntaxKind,
+  TokenFlags,
+  type Expression,
+} from 'typescript/ast'
+import * as f from 'typescript/ast/factory'
+import {API} from 'typescript/sync'
 
 interface Args extends minimist.ParsedArgs {
   input: string | string[]
@@ -16,101 +24,154 @@ function main(args: Args) {
   if (!inputs.length || !args.outDir || !args.method || !args.queue) {
     throw new Error('--input, --outDir, --method, and --queue are required')
   }
-  const f = ts.factory
-  const printer = ts.createPrinter({newLine: ts.NewLineKind.LineFeed})
-  const source = ts.createSourceFile(
-    'locale.js',
-    '',
-    ts.ScriptTarget.ESNext,
-    false,
-    ts.ScriptKind.JS
-  )
-  const dateTimeFormat = f.createPropertyAccessExpression(
-    f.createIdentifier('Intl'),
-    'DateTimeFormat'
-  )
-  const method = f.createElementAccessExpression(
-    dateTimeFormat,
-    f.createStringLiteral(args.method)
-  )
-  const queue = f.createElementAccessExpression(
-    f.createIdentifier('globalThis'),
-    f.createStringLiteral(args.queue)
-  )
-  const data = f.createIdentifier('data')
-  const call = (expression: ts.Expression, values: ts.Expression[]) =>
-    f.createCallExpression(expression, undefined, values)
-  const registration = f.createIfStatement(
-    f.createBinaryExpression(
-      dateTimeFormat,
-      ts.SyntaxKind.AmpersandAmpersandToken,
-      f.createBinaryExpression(
-        f.createTypeOfExpression(method),
-        ts.SyntaxKind.EqualsEqualsEqualsToken,
-        f.createStringLiteral('function')
+  const api = new API()
+  try {
+    const retained = api.createSourceFile('locale.js', '', {
+      scriptKind: ScriptKind.JS,
+    })
+    try {
+      const source = retained.sourceFile
+      const dateTimeFormat = f.createPropertyAccessExpression(
+        f.createIdentifier('Intl'),
+        undefined,
+        f.createIdentifier('DateTimeFormat'),
+        NodeFlags.None
       )
-    ),
-    f.createBlock([f.createExpressionStatement(call(method, [data]))], true),
-    f.createBlock(
-      [
-        f.createExpressionStatement(
-          call(
-            f.createPropertyAccessExpression(
-              f.createParenthesizedExpression(
-                f.createBinaryExpression(
-                  queue,
-                  ts.SyntaxKind.EqualsToken,
-                  f.createBinaryExpression(
-                    queue,
-                    ts.SyntaxKind.BarBarToken,
-                    f.createArrayLiteralExpression()
-                  )
-                )
-              ),
-              'push'
-            ),
-            [data]
+      const method = f.createElementAccessExpression(
+        dateTimeFormat,
+        undefined,
+        f.createStringLiteral(args.method, TokenFlags.None),
+        NodeFlags.None
+      )
+      const queue = f.createElementAccessExpression(
+        f.createIdentifier('globalThis'),
+        undefined,
+        f.createStringLiteral(args.queue, TokenFlags.None),
+        NodeFlags.None
+      )
+      const data = f.createIdentifier('data')
+      const call = (expression: Expression, values: Expression[]) =>
+        f.createCallExpression(
+          expression,
+          undefined,
+          undefined,
+          values,
+          NodeFlags.None
+        )
+      const registration = f.createIfStatement(
+        f.createBinaryExpression(
+          undefined,
+          dateTimeFormat,
+          undefined,
+          f.createToken(SyntaxKind.AmpersandAmpersandToken),
+          f.createBinaryExpression(
+            undefined,
+            f.createTypeOfExpression(method),
+            undefined,
+            f.createToken(SyntaxKind.EqualsEqualsEqualsToken),
+            f.createStringLiteral('function', TokenFlags.None)
           )
         ),
-      ],
-      true
-    )
-  )
-  const receiver = f.createParenthesizedExpression(
-    f.createFunctionExpression(
-      undefined,
-      undefined,
-      undefined,
-      undefined,
-      [f.createParameterDeclaration(undefined, undefined, 'data')],
-      undefined,
-      f.createBlock([registration], true)
-    )
-  )
-  const declaration = printer.printFile(
-    f.updateSourceFile(source, [
-      f.createExportDeclaration(undefined, false, f.createNamedExports([])),
-    ])
-  )
-  for (const input of inputs) {
-    const payload: unknown = JSON.parse(readFileSync(input, 'utf8'))
-    const parsed = call(
-      f.createPropertyAccessExpression(f.createIdentifier('JSON'), 'parse'),
-      [f.createStringLiteral(JSON.stringify(payload))]
-    )
-    const statement = f.createExpressionStatement(call(receiver, [parsed]))
-    ts.addSyntheticLeadingComment(
-      statement,
-      ts.SyntaxKind.MultiLineCommentTrivia,
-      ' @generated ',
-      true
-    )
-    const locale = basename(input, '.json')
-    outputFileSync(
-      join(args.outDir, locale + '.js'),
-      printer.printFile(f.updateSourceFile(source, [statement]))
-    )
-    outputFileSync(join(args.outDir, locale + '.d.ts'), declaration)
+        f.createBlock(
+          [f.createExpressionStatement(call(method, [data]))],
+          true
+        ),
+        f.createBlock(
+          [
+            f.createExpressionStatement(
+              call(
+                f.createPropertyAccessExpression(
+                  f.createParenthesizedExpression(
+                    f.createBinaryExpression(
+                      undefined,
+                      queue,
+                      undefined,
+                      f.createToken(SyntaxKind.EqualsToken),
+                      f.createBinaryExpression(
+                        undefined,
+                        queue,
+                        undefined,
+                        f.createToken(SyntaxKind.BarBarToken),
+                        f.createArrayLiteralExpression([])
+                      )
+                    )
+                  ),
+                  undefined,
+                  f.createIdentifier('push'),
+                  NodeFlags.None
+                ),
+                [data]
+              )
+            ),
+          ],
+          true
+        )
+      )
+      const receiver = f.createParenthesizedExpression(
+        f.createFunctionExpression(
+          undefined,
+          undefined,
+          undefined,
+          undefined,
+          [
+            f.createParameterDeclaration(
+              undefined,
+              undefined,
+              f.createIdentifier('data')
+            ),
+          ],
+          undefined,
+          f.createBlock([registration], true)
+        )
+      )
+      const declaration = api.printer.printFile(
+        f.updateSourceFile(
+          source,
+          [
+            f.createExportDeclaration(
+              undefined,
+              false,
+              f.createNamedExports([])
+            ),
+          ],
+          source.endOfFile
+        )
+      )
+      for (const input of inputs) {
+        const payload: unknown = JSON.parse(readFileSync(input, 'utf8'))
+        const parsed = call(
+          f.createPropertyAccessExpression(
+            f.createIdentifier('JSON'),
+            undefined,
+            f.createIdentifier('parse'),
+            NodeFlags.None
+          ),
+          [f.createStringLiteral(JSON.stringify(payload), TokenFlags.None)]
+        )
+        const statement = f.createExpressionStatement(call(receiver, [parsed]))
+        const emitContext = api.printer.createEmitContext()
+        emitContext.addSyntheticLeadingComment(
+          statement,
+          SyntaxKind.MultiLineCommentTrivia,
+          ' @generated ',
+          true,
+          false
+        )
+        const locale = basename(input, '.json')
+        outputFileSync(
+          join(args.outDir, locale + '.js'),
+          api.printer.printFile(
+            f.updateSourceFile(source, [statement], source.endOfFile),
+            {emitContext}
+          )
+        )
+        outputFileSync(join(args.outDir, locale + '.d.ts'), declaration)
+      }
+    } finally {
+      retained.dispose()
+    }
+  } finally {
+    api.close()
   }
 }
 
