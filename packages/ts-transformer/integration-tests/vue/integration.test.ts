@@ -1,14 +1,14 @@
-import {transform} from '@formatjs/ts-transformer'
 import {readFileSync} from 'fs'
 import {join} from 'path'
 import {VueLoaderPlugin} from 'vue-loader'
 import webpack from 'webpack'
 import {expect, test} from 'vitest'
+
 test('tranpilation', async function () {
   return new Promise(resolve => {
     webpack(
       {
-        entry: require.resolve('./fixtures/main.ts'),
+        entry: join(import.meta.dirname, 'fixtures/main.ts'),
         output: {
           path: import.meta.dirname,
           filename: 'out.js',
@@ -20,28 +20,12 @@ test('tranpilation', async function () {
               loader: 'vue-loader',
             },
             {
-              test: /\.[t|j]s$/u,
+              test: /\.[tj]s$/u,
               use: [
                 {
-                  loader: 'ts-loader',
+                  loader: join(import.meta.dirname, 'ts7-loader.mjs'),
                   options: {
-                    compiler: '@typescript/typescript6',
-                    appendTsSuffixTo: [/\.vue$/u],
-                    getCustomTransformers() {
-                      return {
-                        before: [
-                          transform({
-                            overrideIdFn: '[sha512:contenthash:base64:6]',
-                          }),
-                        ],
-                      }
-                    },
-                    transpileOnly: true,
-                    compilerOptions: {
-                      module: 'NodeNext',
-                      moduleResolution: 'NodeNext',
-                      isolatedDeclarations: false,
-                    },
+                    overrideIdFn: '[sha512:contenthash:base64:6]',
                   },
                 },
               ],

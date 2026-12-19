@@ -4,12 +4,17 @@ import {
   type Opts,
   type MessageDescriptor,
 } from '#packages/ts-transformer/index.js'
-import * as ts from 'typescript'
+import {API, JsxEmit, ScriptTarget} from 'typescript/sync'
 import {readFile as readFileAsync} from 'fs'
 import {promisify} from 'util'
-import {describe, it, expect} from 'vitest'
+import {afterAll, describe, it, expect} from 'vitest'
 
 const readFile = promisify(readFileAsync)
+const tsApi = new API()
+
+afterAll(() => {
+  tsApi.close()
+})
 
 const FIXTURES_DIR = join(import.meta.dirname, 'fixtures')
 
@@ -796,27 +801,26 @@ async function compile(filePath: string, options?: Partial<Opts>) {
   let msgs: MessageDescriptor[] = []
   let meta: Record<string, string> = {}
   const input = await readFile(filePath, 'utf8')
-  const output = ts.transpileModule(input, {
+  const transformed = transform(input, {
+    fileName: filePath,
+    api: tsApi,
+    overrideIdFn: '[hash:base64:10]',
+    onMsgExtracted: (_, extractedMsgs) => {
+      msgs = msgs.concat(extractedMsgs)
+    },
+    onMetaExtracted: (_, m) => {
+      meta = m
+    },
+    ...options,
+  })
+  const output = tsApi.transpileModule(transformed, {
     compilerOptions: {
-      target: ts.ScriptTarget.ESNext,
+      target: ScriptTarget.ESNext,
       allowJs: true,
+      jsx: JsxEmit.Preserve,
     },
     fileName: filePath,
     reportDiagnostics: true,
-    transformers: {
-      before: [
-        transform({
-          overrideIdFn: '[hash:base64:10]',
-          onMsgExtracted: (_, extractedMsgs) => {
-            msgs = msgs.concat(extractedMsgs)
-          },
-          onMetaExtracted: (_, m) => {
-            meta = m
-          },
-          ...options,
-        }),
-      ],
-    },
   })
   return {
     msgs,

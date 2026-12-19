@@ -362,8 +362,8 @@ generate_package_file(
     data = [
         "//:node_modules/@formatjs/intl-getcanonicallocales",
         "//:node_modules/@formatjs_generated/cldr.supported-locales",
-        "//:node_modules/@typescript/typescript6",
         "//:node_modules/cldr-core",
+        "//:node_modules/typescript",
     ],
     tags = ["cldr"],
     tool = "//packages/intl-numberformat/scripts:cardinal-rules",

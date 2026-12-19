@@ -23,5 +23,5 @@
     "types": ["react", "react-dom"],
     "typeRoots": ["node_modules/@types"]
   },
-  "include": ["src"]
+  "files": ["src/index.tsx"]
 }

@@ -20,7 +20,7 @@ across the monorepo.
 | `aspect_rules_js`       | 3.0.3         | JS/Node.js rules, npm lock translation         |
 | `rules_nodejs`          | 6.7.4         | Hermetic Node.js toolchain                     |
 | `rules_cc`              | 0.2.27        | C/C++ rules and toolchain setup                |
-| `aspect_rules_ts`       | 3.9.1         | `ts_project`, native TypeScript 7 integration  |
+| `aspect_rules_ts`       | 3.10.1        | `ts_project`, native TypeScript 7 integration  |
 | `bazel_lib`             | 3.7.1         | Copy, directory, and source-write helper rules |
 | `rules_multirun`        | 0.13.0        | Multi-target run orchestration                 |
 | `buildifier_prebuilt`   | 8.5.1.2       | Starlark formatting                            |
@@ -53,14 +53,12 @@ across the monorepo.
 - LLVM's musl source uses a checksum-verified Buildroot mirror plus the
   upstream release URL so temporary upstream outages do not break Linux builds.
 - Bazel's pnpm extension is pinned to **pnpm 10.4.1** for repository rules.
-- `rules_ts` reads TypeScript 7.1.2 from root `package.json` and exposes its
-  native compiler as `@npm_typescript//:tsc`.
-- The root TypeScript package is patched so its stable Node.js import delegates
-  to Microsoft's `@typescript/typescript6` compatibility package. This keeps
-  classic compiler API users on root `//:node_modules/typescript` labels while
-  the `tsc` binary remains TypeScript 7.
-- A local `rules_ts` patch runs its option pre-validator with pinned TypeScript
-  6.0.3 while `ts_project` compiles with native TypeScript 7.
+- `rules_ts` (3.10.1) reads TypeScript 7.1.2 from root `package.json` and exposes
+  its native compiler as `@npm_typescript//:tsc` (with a small local patch adding
+  the 7.1.2 native binary integrities). Option validation runs directly via
+  `tsc --showConfig` with no TypeScript 6 compatibility shim.
+- Internal scripts and `@formatjs/ts-transformer` use TypeScript 7.1's native
+  `typescript/ast`, `typescript/ast/factory`, and `typescript/sync` APIs directly.
 - Go SDK is pinned to **1.24.12**.
 - Rust is pinned to **1.98.0**, edition **2024**, through `rules_rs`.
 - Python is pinned to **3.12.7** through `rules_python`.

@@ -121,13 +121,10 @@ Type checking is performed using the native [`tsc` from TypeScript 7](https://de
 - Type checking runs in parallel with code generation
 - Uses `no_emit = True` to skip generating files (only validates types)
 
-TypeScript 7 does not provide the classic Node.js compiler API. Packages that
-use that API still depend on `typescript`; the root TypeScript package is
-patched so that stable import delegates to Microsoft's
-`@typescript/typescript6` compatibility package.
-The repository patches `rules_ts` so its option pre-validator uses a pinned
-TypeScript 6 compatibility runtime while `ts_project` still compiles with
-native TypeScript 7.
+Packages and scripts that inspect or transform TypeScript ASTs (including
+`@formatjs/ts-transformer`) use TypeScript 7's native `typescript/ast`,
+`typescript/ast/factory`, and `typescript/sync` APIs directly, with no
+TypeScript 6 compatibility shim.
 
 #### Fast Transpilation with oxc-transform
 
