@@ -89,7 +89,7 @@ npm.npm_translate_lock(
     data = [
         "//:patches/@types__mdx.patch",
         "//:patches/@vue+compiler-sfc.patch",
-        "//:patches/typescript@7.0.2.patch",
+        "//:patches/typescript@7.1.2.patch",
         "//:patches/unicode-match-property-ecmascript@2.0.0.patch",
         "//:patches/unicode-match-property-value-ecmascript@2.2.1.patch",
     ],
@@ -127,7 +127,10 @@ bazel_dep(name = "aspect_rules_ts", version = "3.9.1")
 single_version_override(
     module_name = "aspect_rules_ts",
     patch_strip = 1,
-    patches = ["//:patches/aspect_rules_ts-3.9.1.patch"],
+    patches = [
+        "//:patches/aspect_rules_ts-3.9.1.patch",
+        "//:patches/aspect_rules_ts-3.9.1-ts7.1.2.patch",
+    ],
     version = "3.9.1",
 )
 

@@ -45,7 +45,7 @@ packageExtensions:
     dependencies:
       '@jest/transform': '*'
       '@jest/types': '*'
-  typescript@7.0.2:
+  typescript@7.1.2:
     dependencies:
       '@typescript/typescript6': 6.0.2
   vue-eslint-parser:
@@ -55,7 +55,7 @@ packageExtensions:
 patchedDependencies:
   '@types/mdx': patches/@types__mdx.patch
   '@vue/compiler-sfc': patches/@vue+compiler-sfc.patch
-  typescript@7.0.2: patches/typescript@7.0.2.patch
+  typescript@7.1.2: patches/typescript@7.1.2.patch
   unicode-match-property-value-ecmascript@2.2.1: patches/unicode-match-property-value-ecmascript@2.2.1.patch
   unicode-match-property-ecmascript@2.0.0: patches/unicode-match-property-ecmascript@2.0.0.patch
 

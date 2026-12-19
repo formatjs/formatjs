@@ -1,0 +1,28 @@
+diff --git a/lib/compat.cjs b/lib/compat.cjs
+new file mode 100644
+index 0000000..b32f62f
+--- /dev/null
++++ b/lib/compat.cjs
+@@ -0,0 +1 @@
++module.exports = require("@typescript/typescript6");
+diff --git a/lib/compat.d.cts b/lib/compat.d.cts
+new file mode 100644
+index 0000000..5e978de
+--- /dev/null
++++ b/lib/compat.d.cts
+@@ -0,0 +1,2 @@
++import ts = require("@typescript/typescript6");
++export = ts;
+diff --git a/package.json b/package.json
+index 0b091e2..ba481f8 100644
+--- a/package.json
++++ b/package.json
+@@ -41,7 +41,7 @@
+         "./schemas/tsconfig.schema.json": "./schemas/tsconfig.schema.json",
+         "./schemas/jsconfig.schema.json": "./schemas/jsconfig.schema.json",
+         "./schemas/contentmapper.schema.json": "./schemas/contentmapper.schema.json",
+-        ".": "./lib/version.cjs",
++        ".": "./lib/compat.cjs",
+         "./vscode": "./dist/vscode/extensionApi.js",
+         "./sync": "./dist/api/sync/api.js",
+         "./sync/transport": "./dist/api/sync/transport.js",

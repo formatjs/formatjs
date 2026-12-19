@@ -53,7 +53,7 @@ across the monorepo.
 - LLVM's musl source uses a checksum-verified Buildroot mirror plus the
   upstream release URL so temporary upstream outages do not break Linux builds.
 - Bazel's pnpm extension is pinned to **pnpm 10.4.1** for repository rules.
-- `rules_ts` reads TypeScript 7.0.2 from root `package.json` and exposes its
+- `rules_ts` reads TypeScript 7.1.2 from root `package.json` and exposes its
   native compiler as `@npm_typescript//:tsc`.
 - The root TypeScript package is patched so its stable Node.js import delegates
   to Microsoft's `@typescript/typescript6` compatibility package. This keeps
