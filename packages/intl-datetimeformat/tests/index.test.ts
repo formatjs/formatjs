@@ -20,19 +20,20 @@ import zhHans from '#packages/intl-datetimeformat/tests/locale-data/zh-Hans.json
 import {describe, expect, it, afterEach} from 'vitest'
 import {shouldPolyfill} from '#packages/intl-datetimeformat/should-polyfill.js'
 DateTimeFormat.__addCalendarData(...calendars)
-// @ts-ignore
 DateTimeFormat.__addLocaleData(
-  en,
-  enGB,
-  enCA,
-  frCA,
-  ja,
-  zhHans,
-  fa,
-  arEG,
-  bn,
-  my,
-  ne
+  ...([
+    en,
+    enGB,
+    enCA,
+    frCA,
+    ja,
+    zhHans,
+    fa,
+    arEG,
+    bn,
+    my,
+    ne,
+  ] as unknown as Parameters<typeof DateTimeFormat.__addLocaleData>)
 )
 DateTimeFormat.__addTZData(allData)
 const DEFAULT_TIMEZONE = DateTimeFormat.getDefaultTimeZone()
