@@ -60,7 +60,7 @@ across the monorepo.
 - Internal scripts and `@formatjs/ts-transformer` use TypeScript 7.1's native
   `typescript/ast`, `typescript/ast/factory`, and `typescript/sync` APIs directly.
 - Go SDK is pinned to **1.24.12**.
-- Rust is pinned to **1.98.0**, edition **2024**, through `rules_rs`.
+- Rust is pinned to **1.100.1**, edition **2024**, through `rules_rs`.
 - Python is pinned to **3.12.7** through `rules_python`.
 
 ## Remote Cache & RBE

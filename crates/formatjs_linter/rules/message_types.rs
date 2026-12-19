@@ -1,5 +1,6 @@
 use crate::diagnostic::LintDiagnostic;
 use crate::rules::LintContext;
+use crate::type_context::{PlaceholderExpectedType as ExpectedType, TypeCheckOutcome};
 use crate::util::{
     get_property_key_name, get_static_string, is_formatted_message_jsx, is_intl_format_message_call,
 };
@@ -48,16 +49,6 @@ impl PlaceholderKinds {
             _ => Err(()),
         }
     }
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-enum ExpectedType {
-    Any,
-    NumberOrBigInt,
-    NumberOnly,
-    DateOrNumber,
-    String,
-    TagFunction,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -337,6 +328,7 @@ fn check_message_and_values(
     default_msg_span: Span,
     ignore_tag: bool,
     values_present: bool,
+    values_expr: Option<&Expression<'_>>,
     values_obj: Option<&ObjectExpression<'_>>,
 ) {
     let severity = ctx.config.rules.enforce_message_types.severity;
@@ -382,81 +374,142 @@ fn check_message_and_values(
     }
 
     // Mirror `checkPlaceholders` from `eslint-plugin-formatjs/rules/enforce-message-types.ts`:
-    // check for missing placeholders when values is absent or a static object without spread.
-    // If a non-object dynamic values expression (e.g. an identifier) was passed, skip missing check.
+    // check for missing placeholders when values is absent, a static object without spread,
+    // or a dynamic/spread object whose closed property set is resolved via `tsrs`.
     let has_dynamic_values = values_present && values_obj.is_none();
     let has_spread = values_obj.is_some_and(|obj| {
         obj.properties
             .iter()
             .any(|p| matches!(p, ObjectPropertyKind::SpreadProperty(_)))
     });
-    if !has_dynamic_values && !has_spread && !expected_by_name.is_empty() {
-        let provided_keys: std::collections::BTreeSet<String> = values_obj
-            .map(|obj| {
-                obj.properties
-                    .iter()
-                    .filter_map(|p| match p {
-                        ObjectPropertyKind::ObjectProperty(prop) => {
-                            get_property_key_name(&prop.key, false)
-                        }
-                        ObjectPropertyKind::MethodProperty(m) => {
-                            get_property_key_name(&m.key, false)
-                        }
-                        ObjectPropertyKind::SpreadProperty(_) => None,
-                    })
-                    .collect()
-            })
-            .unwrap_or_default();
 
-        let missing: Vec<&str> = expected_by_name
-            .keys()
-            .filter(|k| !provided_keys.contains(k.as_str()))
-            .map(String::as_str)
-            .collect();
-        if !missing.is_empty() {
-            ctx.report(LintDiagnostic::new(
-                RULE,
-                severity,
-                format!(
-                    "Missing value(s) for the following placeholders: {}",
-                    missing.join(", ")
-                ),
-                default_msg_span,
-            ));
+    let resolved_values_props = if (has_dynamic_values || has_spread)
+        && let Some(expr) = values_expr
+        && let Some(tc) = ctx.type_ctx.as_mut()
+    {
+        tc.resolve_object_properties(expr.span())
+    } else {
+        None
+    };
+
+    if !expected_by_name.is_empty() {
+        let provided_keys: Option<std::collections::BTreeSet<String>> =
+            if !has_dynamic_values && !has_spread {
+                Some(
+                    values_obj
+                        .map(|obj| {
+                            obj.properties
+                                .iter()
+                                .filter_map(|p| match p {
+                                    ObjectPropertyKind::ObjectProperty(prop) => {
+                                        get_property_key_name(&prop.key, false)
+                                    }
+                                    ObjectPropertyKind::MethodProperty(m) => {
+                                        get_property_key_name(&m.key, false)
+                                    }
+                                    ObjectPropertyKind::SpreadProperty(_) => None,
+                                })
+                                .collect()
+                        })
+                        .unwrap_or_default(),
+                )
+            } else {
+                resolved_values_props
+                    .as_ref()
+                    .map(|props| props.iter().map(|p| p.name.clone()).collect())
+            };
+
+        if let Some(provided_keys) = provided_keys {
+            let missing: Vec<&str> = expected_by_name
+                .keys()
+                .filter(|k| !provided_keys.contains(k.as_str()))
+                .map(String::as_str)
+                .collect();
+            if !missing.is_empty() {
+                ctx.report(LintDiagnostic::new(
+                    RULE,
+                    severity,
+                    format!(
+                        "Missing value(s) for the following placeholders: {}",
+                        missing.join(", ")
+                    ),
+                    default_msg_span,
+                ));
+            }
         }
     }
 
-    let Some(values_obj) = values_obj else {
-        return;
-    };
+    let mut explicitly_checked_keys = std::collections::BTreeSet::new();
+    if let Some(values_obj) = values_obj {
+        for prop in &values_obj.properties {
+            match prop {
+                ObjectPropertyKind::ObjectProperty(p) => {
+                    let Some(key) = get_property_key_name(&p.key, false) else {
+                        continue;
+                    };
+                    explicitly_checked_keys.insert(key.clone());
+                    let Some(&expected) = expected_by_name.get(&key) else {
+                        continue;
+                    };
+                    let outcome = ctx
+                        .type_ctx
+                        .as_mut()
+                        .map(|tc| tc.check_placeholder_type(p.value.span(), expected, &key))
+                        .unwrap_or(TypeCheckOutcome::Indeterminate);
+                    match outcome {
+                        TypeCheckOutcome::Compatible => {}
+                        TypeCheckOutcome::Incompatible(msg) => {
+                            ctx.report(LintDiagnostic::new(RULE, severity, msg, p.value.span()));
+                        }
+                        TypeCheckOutcome::Indeterminate => {
+                            let inferred = infer_expression_type(&p.value);
+                            if let Some(msg) = check_type_compatibility(expected, inferred, &key) {
+                                ctx.report(LintDiagnostic::new(
+                                    RULE,
+                                    severity,
+                                    msg,
+                                    p.value.span(),
+                                ));
+                            }
+                        }
+                    }
+                }
+                ObjectPropertyKind::MethodProperty(m) => {
+                    let Some(key) = get_property_key_name(&m.key, false) else {
+                        continue;
+                    };
+                    explicitly_checked_keys.insert(key.clone());
+                    let Some(&expected) = expected_by_name.get(&key) else {
+                        continue;
+                    };
+                    if let Some(msg) =
+                        check_type_compatibility(expected, InferredType::Function, &key)
+                    {
+                        ctx.report(LintDiagnostic::new(RULE, severity, msg, m.span));
+                    }
+                }
+                ObjectPropertyKind::SpreadProperty(_) => {}
+            }
+        }
+    }
 
-    for prop in &values_obj.properties {
-        match prop {
-            ObjectPropertyKind::ObjectProperty(p) => {
-                let Some(key) = get_property_key_name(&p.key, false) else {
-                    continue;
-                };
-                let Some(&expected) = expected_by_name.get(&key) else {
-                    continue;
-                };
-                let inferred = infer_expression_type(&p.value);
-                if let Some(msg) = check_type_compatibility(expected, inferred, &key) {
-                    ctx.report(LintDiagnostic::new(RULE, severity, msg, p.value.span()));
-                }
+    if let Some(resolved_props) = resolved_values_props
+        && let Some(expr) = values_expr
+    {
+        let expr_span = expr.span();
+        for prop in &resolved_props {
+            if explicitly_checked_keys.contains(&prop.name) {
+                continue;
             }
-            ObjectPropertyKind::MethodProperty(m) => {
-                let Some(key) = get_property_key_name(&m.key, false) else {
-                    continue;
-                };
-                let Some(&expected) = expected_by_name.get(&key) else {
-                    continue;
-                };
-                if let Some(msg) = check_type_compatibility(expected, InferredType::Function, &key)
-                {
-                    ctx.report(LintDiagnostic::new(RULE, severity, msg, m.span));
-                }
+            let Some(&expected) = expected_by_name.get(&prop.name) else {
+                continue;
+            };
+            if let Some(tc) = ctx.type_ctx.as_mut()
+                && let TypeCheckOutcome::Incompatible(msg) =
+                    tc.check_resolved_property_type(prop, expected, &prop.name)
+            {
+                ctx.report(LintDiagnostic::new(RULE, severity, msg, expr_span));
             }
-            ObjectPropertyKind::SpreadProperty(_) => {}
         }
     }
 }
@@ -489,26 +542,33 @@ pub fn check_call_message_types(ctx: &mut LintContext<'_>, call: &CallExpression
     let Some(first_arg) = call.arguments.first().and_then(|a| a.as_expression()) else {
         return;
     };
-    let Expression::ObjectExpression(desc_obj) = unwrap_ts_and_parens(first_arg) else {
-        return;
-    };
 
-    let mut default_msg: Option<(String, Span)> = None;
-    for prop in &desc_obj.properties {
-        let ObjectPropertyKind::ObjectProperty(p) = prop else {
-            continue;
-        };
-        let Some(key) = get_property_key_name(&p.key, false) else {
-            continue;
-        };
-        if key == "defaultMessage" {
-            let val = unwrap_ts_and_parens(&p.value);
-            if let Some(s) = get_static_string(val) {
-                default_msg = Some((s, p.value.span()));
+    let default_msg: Option<(String, Span)> = match unwrap_ts_and_parens(first_arg) {
+        Expression::ObjectExpression(desc_obj) => {
+            let mut found = None;
+            for prop in &desc_obj.properties {
+                let ObjectPropertyKind::ObjectProperty(p) = prop else {
+                    continue;
+                };
+                let Some(key) = get_property_key_name(&p.key, false) else {
+                    continue;
+                };
+                if key == "defaultMessage" {
+                    let val = unwrap_ts_and_parens(&p.value);
+                    if let Some(s) = get_static_string(val) {
+                        found = Some((s, p.value.span()));
+                    }
+                    break;
+                }
             }
-            break;
+            found
         }
-    }
+        _ => ctx
+            .type_ctx
+            .as_mut()
+            .and_then(|tc| tc.resolve_static_default_message(first_arg.span()))
+            .map(|s| (s, first_arg.span())),
+    };
     let Some((default_msg, default_msg_span)) = default_msg else {
         return;
     };
@@ -536,6 +596,7 @@ pub fn check_call_message_types(ctx: &mut LintContext<'_>, call: &CallExpression
         default_msg_span,
         ignore_tag,
         values_present,
+        values_arg,
         values_obj,
     );
 }
@@ -550,6 +611,7 @@ pub fn check_jsx_message_types(ctx: &mut LintContext<'_>, opening: &JSXOpeningEl
 
     let mut default_msg: Option<(String, Span)> = None;
     let mut values_present = false;
+    let mut values_expr: Option<&Expression<'_>> = None;
     let mut values_obj: Option<&ObjectExpression<'_>> = None;
     let mut ignore_tag: Option<bool> = None;
 
@@ -582,9 +644,11 @@ pub fn check_jsx_message_types(ctx: &mut LintContext<'_>, opening: &JSXOpeningEl
                 values_present = true;
                 if let Some(JSXAttributeValue::ExpressionContainer(ec)) = &attr.value
                     && let Some(expr) = ec.expression.as_expression()
-                    && let Expression::ObjectExpression(obj) = unwrap_ts_and_parens(expr)
                 {
-                    values_obj = Some(obj.as_ref());
+                    values_expr = Some(expr);
+                    if let Expression::ObjectExpression(obj) = unwrap_ts_and_parens(expr) {
+                        values_obj = Some(obj.as_ref());
+                    }
                 }
             }
             "ignoreTag" => match &attr.value {
@@ -612,6 +676,7 @@ pub fn check_jsx_message_types(ctx: &mut LintContext<'_>, opening: &JSXOpeningEl
         default_msg_span,
         ignore_tag.unwrap_or(ctx.config.settings.ignore_tag),
         values_present,
+        values_expr,
         values_obj,
     );
 }

@@ -3,7 +3,8 @@ title: Linter (Rust)
 ---
 
 `formatjs_linter` is a native Rust linter for FormatJS and `react-intl` built on
-[OXC](https://oxc.rs) AST visitors. It implements all 26 rules from
+[OXC](https://oxc.rs) AST visitors and [`tsrs`](https://github.com/oxc-project/tsrs)
+for native TypeScript type-aware analysis. It implements all 26 rules from
 [`eslint-plugin-formatjs`](/docs/tooling/linter) with autofix support, inline
 disable directives, and ESLint / `.oxlintrc.json` configuration compatibility.
 
@@ -12,7 +13,7 @@ also be embedded directly into custom Rust tooling or OXC-based linters.
 
 ## Installation
 
-Add `formatjs_linter` to your `Cargo.toml`:
+Add `formatjs_linter` to your `Cargo.toml` (requires Rust 1.100 or newer):
 
 ```toml
 [dependencies]
@@ -80,6 +81,37 @@ fn lint_existing_ast(source: &str, config: &LintConfig) {
     println!("Raw diagnostics before directives: {}", raw_diagnostics.len());
 }
 ```
+
+## Type-aware linting
+
+Load a TypeScript project once with `TypeProject::discover` (auto-discovering
+the nearest `tsconfig.json`) or `TypeProject::from_tsconfig`, then pass a
+per-file `FileTypeContext` to `lint_source_with_types`,
+`lint_program_with_types`, or `FormatJsVisitor::new_with_types`:
+
+```rust
+use formatjs_linter::{LintConfig, TypeProject, lint_source_with_types};
+use oxc_span::SourceType;
+use std::path::Path;
+
+fn lint_file_type_aware(path: &Path, source: &str) -> anyhow::Result<()> {
+    let config = LintConfig::recommended();
+    let project = TypeProject::discover(path.parent().unwrap_or(Path::new(".")))?;
+    let mut type_ctx = project.as_ref().and_then(|p| p.for_file(path, source));
+
+    // Gracefully falls back to syntactic-only linting when type_ctx is None
+    let diagnostics =
+        lint_source_with_types(source, SourceType::tsx(), &config, type_ctx.as_mut());
+    println!("{}: {} diagnostic(s)", path.display(), diagnostics.len());
+    Ok(())
+}
+```
+
+When a `FileTypeContext` is provided, `enforce-message-types`,
+`enforce-placeholders`, `no-literal-string-in-jsx`, and
+`no-literal-string-in-object` use `tsrs` type resolution; passing `None` (or
+using `lint_source` / `lint_program` on standalone snippets) runs syntactic
+checks only.
 
 ## Configuration
 

@@ -1,6 +1,7 @@
 use anyhow::{Context, Result, bail};
 use formatjs_linter::{
-    ALL_RULE_NAMES, LintConfig, LintDiagnostic, Severity, apply_fixes, line_col, lint_source,
+    ALL_RULE_NAMES, LintConfig, LintDiagnostic, Severity, TypeProject, apply_fixes,
+    find_nearest_tsconfig, line_col, lint_source_with_types,
 };
 use rayon::prelude::*;
 use serde::{Deserialize, Serialize};
@@ -34,6 +35,8 @@ pub struct LintOptions {
     pub files: Vec<String>,
     pub preset: LintPreset,
     pub config: Option<PathBuf>,
+    pub tsconfig: Option<PathBuf>,
+    pub no_type_aware: bool,
     pub fix: bool,
     pub format: LintOutputFormat,
     pub ignore: Vec<String>,
@@ -109,10 +112,19 @@ pub fn lint_to_output(options: &LintOptions) -> Result<LintRunResult> {
     let config = build_lint_config(options)?;
     let config_root = resolve_config_root(options.config.as_deref());
     let files = resolve_lint_files(&options.files, &options.ignore)?;
+    let type_project = load_type_project(options, &files, &config_root)?;
 
     let per_file: Vec<(Vec<FormattedDiagnostic>, bool)> = files
         .par_iter()
-        .map(|path| lint_single_file(path, &config_root, &config, options.fix))
+        .map(|path| {
+            lint_single_file(
+                path,
+                &config_root,
+                &config,
+                type_project.as_ref(),
+                options.fix,
+            )
+        })
         .collect::<Result<Vec<_>>>()?;
 
     let mut diagnostics = Vec::new();
@@ -311,10 +323,44 @@ fn relative_to_root(path: &Path, root: &Path) -> String {
     rel.to_string_lossy().replace('\\', "/")
 }
 
+fn load_type_project(
+    options: &LintOptions,
+    files: &[PathBuf],
+    config_root: &Path,
+) -> Result<Option<TypeProject>> {
+    if options.no_type_aware {
+        return Ok(None);
+    }
+    if let Some(tsconfig) = &options.tsconfig {
+        return Ok(Some(TypeProject::from_tsconfig(tsconfig)?));
+    }
+    if files.is_empty() {
+        return Ok(None);
+    }
+    let start_dir = common_parent_dir(files).unwrap_or_else(|| config_root.to_path_buf());
+    let tsconfig = find_nearest_tsconfig(&start_dir).or_else(|| find_nearest_tsconfig(config_root));
+    Ok(tsconfig.and_then(|p| TypeProject::from_tsconfig(&p).ok()))
+}
+
+fn common_parent_dir(files: &[PathBuf]) -> Option<PathBuf> {
+    let first = files.first()?;
+    let mut common = first.parent().unwrap_or(first).to_path_buf();
+    for path in &files[1..] {
+        let dir = path.parent().unwrap_or(path);
+        while !dir.starts_with(&common) {
+            if !common.pop() {
+                return None;
+            }
+        }
+    }
+    Some(common)
+}
+
 fn lint_single_file(
     path: &Path,
     config_root: &Path,
     config: &LintConfig,
+    type_project: Option<&TypeProject>,
     fix: bool,
 ) -> Result<(Vec<FormattedDiagnostic>, bool)> {
     let rel_path = relative_to_root(path, config_root);
@@ -327,7 +373,8 @@ fn lint_single_file(
         .with_context(|| format!("Failed to read file {}", path.display()))?;
     let source_type = determine_source_type(path)?;
 
-    let mut diagnostics = lint_source(&source, source_type, &file_config);
+    let type_ctx = type_project.and_then(|proj| proj.for_file(path, &source));
+    let mut diagnostics = lint_source_with_types(&source, source_type, &file_config, type_ctx);
     let mut was_fixed = false;
 
     if fix {
@@ -338,7 +385,9 @@ fn lint_single_file(
             }
             source = updated;
             was_fixed = true;
-            diagnostics = lint_source(&source, source_type, &file_config);
+            // After an in-place autofix modifies source text, byte spans no longer match
+            // the pre-fix tsrs Program snapshot, so re-lint syntactically.
+            diagnostics = lint_source_with_types(&source, source_type, &file_config, None);
         }
         if was_fixed {
             fs::write(path, &source)
@@ -642,5 +691,140 @@ mod tests {
             updated.contains(r#"defineMessage<{ readonly "name": MessageValue }>("#),
             "updated:\n{updated}"
         );
+    }
+
+    #[test]
+    fn lint_type_aware_enabled_by_default_and_respects_no_type_aware_and_tsconfig() {
+        let dir = tempdir().unwrap();
+        let tsconfig_path = dir.path().join("tsconfig.json");
+        fs::write(
+            &tsconfig_path,
+            r#"{
+              "compilerOptions": {
+                "target": "ES2022",
+                "module": "ESNext",
+                "moduleResolution": "bundler",
+                "strict": true,
+                "noEmit": true
+              },
+              "include": ["**/*.ts"]
+            }"#,
+        )
+        .unwrap();
+        let config_path = dir.path().join(".formatjsrc.json");
+        fs::write(
+            &config_path,
+            r#"{
+              "rules": {
+                "formatjs/enforce-message-types": "error",
+                "formatjs/enforce-placeholders": "error"
+              }
+            }"#,
+        )
+        .unwrap();
+        let types_file = dir.path().join("types.ts");
+        fs::write(&types_file, "export const badCount: string = '42';\n").unwrap();
+        let app_file = dir.path().join("app.ts");
+        fs::write(
+            &app_file,
+            r#"import { badCount } from "./types";
+declare const intl: { formatMessage: (d: any, v?: any) => string };
+declare const vals: { extra: string };
+intl.formatMessage({ defaultMessage: "{count, number}" }, { count: badCount });
+intl.formatMessage({ defaultMessage: "Hello {name}" }, vals);
+"#,
+        )
+        .unwrap();
+
+        // 1. Default: type-aware ON via auto-discovered tsconfig.json
+        let default_res = lint_to_output(&LintOptions {
+            files: vec![app_file.to_string_lossy().into_owned()],
+            config: Some(config_path.clone()),
+            ..Default::default()
+        })
+        .unwrap();
+        assert_eq!(
+            default_res.error_count, 4,
+            "output:\n{}",
+            default_res.output
+        );
+        assert!(default_res.diagnostics.iter().any(
+            |d| d.rule == "formatjs/enforce-message-types" && d.message.contains("got string")
+        ));
+        assert!(
+            default_res
+                .diagnostics
+                .iter()
+                .any(|d| d.rule == "formatjs/enforce-placeholders" && d.message.contains("name"))
+        );
+
+        // 2. Explicit --tsconfig
+        let explicit_res = lint_to_output(&LintOptions {
+            files: vec![app_file.to_string_lossy().into_owned()],
+            config: Some(config_path.clone()),
+            tsconfig: Some(tsconfig_path),
+            ..Default::default()
+        })
+        .unwrap();
+        assert_eq!(
+            explicit_res.error_count, 4,
+            "output:\n{}",
+            explicit_res.output
+        );
+
+        // 3. Opt-out via --no-type-aware
+        let opt_out_res = lint_to_output(&LintOptions {
+            files: vec![app_file.to_string_lossy().into_owned()],
+            config: Some(config_path.clone()),
+            no_type_aware: true,
+            ..Default::default()
+        })
+        .unwrap();
+        assert_eq!(
+            opt_out_res.error_count, 0,
+            "output:\n{}",
+            opt_out_res.output
+        );
+
+        // 4. Explicit nonexistent --tsconfig returns an error
+        let missing_res = lint_to_output(&LintOptions {
+            files: vec![app_file.to_string_lossy().into_owned()],
+            config: Some(config_path),
+            tsconfig: Some(dir.path().join("does-not-exist.json")),
+            ..Default::default()
+        });
+        assert!(missing_res.is_err());
+    }
+
+    #[test]
+    fn lint_falls_back_gracefully_without_tsconfig() {
+        let dir = tempdir().unwrap();
+        let config_path = dir.path().join(".formatjsrc.json");
+        fs::write(
+            &config_path,
+            r#"{
+              "rules": {
+                "formatjs/enforce-message-types": "error"
+              }
+            }"#,
+        )
+        .unwrap();
+        let file = dir.path().join("standalone.ts");
+        fs::write(
+            &file,
+            r#"declare const intl: { formatMessage: (d: any, v?: any) => string };
+intl.formatMessage({ defaultMessage: "{count, number}" }, { count: "literal" });
+"#,
+        )
+        .unwrap();
+
+        let res = lint_to_output(&LintOptions {
+            files: vec![file.to_string_lossy().into_owned()],
+            config: Some(config_path),
+            ..Default::default()
+        })
+        .unwrap();
+        assert_eq!(res.error_count, 1, "output:\n{}", res.output);
+        assert!(res.diagnostics[0].message.contains("got string"));
     }
 }

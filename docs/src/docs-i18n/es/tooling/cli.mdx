@@ -76,7 +76,7 @@ WASI correspondiente de Oxc.
 <Admonition type="tip" title="Extracción 20 veces más rápida">
 Ofrecemos una CLI nativa de alto rendimiento en Rust que es **20,90 veces más rápida** que la versión de Node.js en la prueba de rendimiento de extracción incluida en el repositorio. Resulta útil para pipelines de CI/CD y para bases de código grandes de JavaScript/TypeScript que no necesitan funcionalidades de la CLI específicas de Node.js.
 
-Instálala desde Cargo con `cargo install formatjs_cli` o descarga un binario precompilado desde [GitHub Releases](https://github.com/formatjs/formatjs/releases). Compilarla desde el código fuente requiere Rust 1.98 o posterior.
+Instálala desde Cargo con `cargo install formatjs_cli` o descarga un binario precompilado desde [GitHub Releases](https://github.com/formatjs/formatjs/releases). Compilarla desde el código fuente requiere Rust 1.100 o posterior.
 
 </Admonition>
 
@@ -626,6 +626,8 @@ formatjs lint --list-rules
 | -------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
 | `--preset <recommended\|strict>` | Conjunto predefinido de reglas integrado que se usa cuando se omite `--config` (valor predeterminado: `recommended`).                    |
 | `--config <PATH>`                | Ruta a un archivo JSON de configuración del linter (`rules`, `settings.formatjs`, `ignorePatterns`, `overrides`).                        |
+| `--tsconfig <PATH>`              | Ruta explícita a `tsconfig.json` para el análisis con información de tipos (de lo contrario se descubre automáticamente).                |
+| `--no-type-aware`                | Desactiva el análisis con información de tipos de `tsrs` y ejecuta solo comprobaciones sintácticas.                                      |
 | `--fix`                          | Aplica en el propio archivo las correcciones automáticas disponibles (se repite hasta que no queden problemas o se alcancen 10 pasadas). |
 | `--format <text\|json>`          | Formato de salida de los diagnósticos (valor predeterminado: `text`).                                                                    |
 | `--ignore <GLOB>`                | Patrón glob que se excluirá (se puede repetir).                                                                                          |
@@ -633,6 +635,17 @@ formatjs lint --list-rules
 | `--additional-function-names`    | Nombres de funciones separados por comas que se analizarán además de `formatMessage`, `$formatMessage` y `$t`.                           |
 | `--ignore-tag`                   | Trata las etiquetas HTML/XML como literales de cadena al analizar los mensajes ICU.                                                      |
 | `--list-rules`                   | Imprime los nombres de las 26 reglas admitidas (respeta `--format`) y termina.                                                           |
+
+### Análisis con información de tipos
+
+El análisis con información de tipos está **activado por defecto** en `formatjs lint` mediante `tsrs` directamente en Rust (sin necesidad de Node.js ni de un subproceso `tsc`). Al analizar archivos, `formatjs lint` busca automáticamente el `tsconfig.json` más cercano hacia arriba desde los archivos de entrada o utiliza la ruta indicada en `--tsconfig <PATH>`. Si no se encuentra ningún `tsconfig.json` —o si se pasa `--no-type-aware`— el linter recurre sin errores a comprobaciones únicamente sintácticas.
+
+Reglas que aprovechan los tipos de TypeScript resueltos cuando están disponibles:
+
+- **`enforce-message-types`**: valida que las expresiones de valor pasadas a los marcadores de posición ICU coincidan con los tipos esperados (como `number`, `Date` o `string`).
+- **`enforce-placeholders`**: resuelve objetos `values` tipados y propagaciones (`...`) para comprobar que se proporcionan los marcadores de posición ICU requeridos.
+- **`no-literal-string-in-jsx`**: marca las expresiones cuyo tipo de TypeScript resuelto es un literal de cadena no vacío.
+- **`no-literal-string-in-object`**: marca los valores de propiedades de objetos cuyo tipo de TypeScript resuelto es un literal de cadena no vacío.
 
 ### Archivo de configuración
 

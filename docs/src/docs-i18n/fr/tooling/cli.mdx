@@ -76,7 +76,7 @@ WASI correspondante d'Oxc.
 <Admonition type="tip" title="Extraction 20 fois plus rapide">
 Nous fournissons une CLI Rust native haute performance qui est **20,90 fois plus rapide** que la version Node.js dans le benchmark d'extraction inclus dans le dépôt. Elle est utile pour les pipelines CI/CD et les grandes bases de code JavaScript/TypeScript qui n'ont pas besoin de fonctionnalités CLI spécifiques à Node.js.
 
-Installez-la depuis Cargo avec `cargo install formatjs_cli`, ou téléchargez un binaire précompilé depuis [GitHub Releases](https://github.com/formatjs/formatjs/releases). La compilation à partir des sources nécessite Rust 1.98 ou une version ultérieure.
+Installez-la depuis Cargo avec `cargo install formatjs_cli`, ou téléchargez un binaire précompilé depuis [GitHub Releases](https://github.com/formatjs/formatjs/releases). La compilation à partir des sources nécessite Rust 1.100 ou une version ultérieure.
 
 </Admonition>
 
@@ -627,6 +627,8 @@ formatjs lint --list-rules
 | -------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `--preset <recommended\|strict>` | Préréglage de règles intégré à utiliser lorsque `--config` est omis (par défaut : `recommended`).                                                  |
 | `--config <PATH>`                | Chemin vers un fichier de configuration JSON de lint (`rules`, `settings.formatjs`, `ignorePatterns`, `overrides`).                                |
+| `--tsconfig <PATH>`              | Chemin explicite vers `tsconfig.json` pour l'analyse sensible aux types (sinon découvert automatiquement).                                         |
+| `--no-type-aware`                | Désactive l'analyse sensible aux types via `tsrs` et n'exécute que les vérifications syntaxiques.                                                  |
 | `--fix`                          | Applique les corrections automatiques disponibles sur place (s'exécute de manière itérative jusqu'à 10 passes jusqu'à obtenir un résultat propre). |
 | `--format <text\|json>`          | Format de sortie pour les diagnostics (par défaut : `text`).                                                                                       |
 | `--ignore <GLOB>`                | Motif glob à exclure (répétable).                                                                                                                  |
@@ -634,6 +636,17 @@ formatjs lint --list-rules
 | `--additional-function-names`    | Noms de fonctions séparés par des virgules à vérifier en plus de `formatMessage`, `$formatMessage` et `$t`.                                        |
 | `--ignore-tag`                   | Traite les balises HTML/XML comme des littéraux de chaîne lors de l'analyse des messages ICU.                                                      |
 | `--list-rules`                   | Affiche les 26 noms de règles pris en charge (respecte `--format`) et quitte.                                                                      |
+
+### Analyse sensible aux types
+
+L'analyse sensible aux types est **activée par défaut** dans `formatjs lint` grâce à `tsrs` directement en Rust (sans Node.js ni sous-processus `tsc`). Lors de l'analyse, `formatjs lint` remonte automatiquement depuis les fichiers d'entrée pour découvrir le `tsconfig.json` le plus proche, ou utilise le chemin fourni via `--tsconfig <PATH>`. Si aucun `tsconfig.json` n'est trouvé — ou si `--no-type-aware` est passé — le linter bascule automatiquement vers les vérifications syntaxiques uniquement.
+
+Règles qui exploitent les types TypeScript résolus lorsqu'ils sont disponibles :
+
+- **`enforce-message-types`** : vérifie que les expressions de valeur passées aux espaces réservés ICU correspondent aux types attendus (tels que `number`, `Date` ou `string`).
+- **`enforce-placeholders`** : résout les objets `values` typés et les opérateurs spread pour vérifier que les espaces réservés ICU requis sont fournis.
+- **`no-literal-string-in-jsx`** : signale les expressions dont le type TypeScript résolu est un littéral de chaîne non vide.
+- **`no-literal-string-in-object`** : signale les valeurs de propriétés d'objet dont le type TypeScript résolu est un littéral de chaîne non vide.
 
 ### Fichier de configuration
 

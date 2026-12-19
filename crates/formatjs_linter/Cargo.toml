@@ -2,6 +2,7 @@
 name = "formatjs_linter"
 version = "0.3.1"
 edition = "2024"
+rust-version = "1.100"
 authors = ["Long Ho <long@formatjs.io>"]
 description = "Native Rust linter for FormatJS / react-intl built on OXC AST visitors"
 license = "MIT"
@@ -30,6 +31,14 @@ serde = { workspace = true, features = ["derive"] }
 serde_json = { workspace = true }
 sha1 = { workspace = true }
 sha2 = { workspace = true }
+tsrs_ast = { workspace = true }
+tsrs_astnav = { workspace = true }
+tsrs_checker = { workspace = true }
+tsrs_compiler = { workspace = true }
+tsrs_core = { workspace = true }
+tsrs_tsoptions = { workspace = true }
+tsrs_vfs = { workspace = true }
 
 [dev-dependencies]
 pretty_assertions = { workspace = true }
+tempfile = { workspace = true }

@@ -1,0 +1,11 @@
+diff --git a/src/bundled/bundled.rs b/src/bundled/bundled.rs
+--- a/src/bundled/bundled.rs
++++ b/src/bundled/bundled.rs
+@@ -39,6 +39,6 @@
+ 
+ // TestingLibPath returns the path to the source bundled libs directory.
+ // It's only valid to use where the source code is available.
+ pub fn testing_lib_path() -> String {
+-    tspath::normalize_slashes(concat!(env!("CARGO_MANIFEST_DIR"), "/libs"))
++    lib_path()
+ }

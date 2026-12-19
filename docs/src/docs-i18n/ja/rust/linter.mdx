@@ -9,7 +9,7 @@ title: Linter (Rust)
 
 ## インストール
 
-`Cargo.toml` に `formatjs_linter` を追加します。
+`Cargo.toml` に `formatjs_linter` を追加します（Rust 1.100 以降が必要です）。
 
 ```toml
 [dependencies]
@@ -76,6 +76,30 @@ fn lint_existing_ast(source: &str, config: &LintConfig) {
     println!("Raw diagnostics before directives: {}", raw_diagnostics.len());
 }
 ```
+
+## 型対応 lint
+
+`TypeProject::discover`（最寄りの `tsconfig.json` を自動検出）または `TypeProject::from_tsconfig` で TypeScript プロジェクトを一度読み込み、ファイルごとの `FileTypeContext` を `lint_source_with_types`、`lint_program_with_types`、または `FormatJsVisitor::new_with_types` に渡します。
+
+```rust
+use formatjs_linter::{LintConfig, TypeProject, lint_source_with_types};
+use oxc_span::SourceType;
+use std::path::Path;
+
+fn lint_file_type_aware(path: &Path, source: &str) -> anyhow::Result<()> {
+    let config = LintConfig::recommended();
+    let project = TypeProject::discover(path.parent().unwrap_or(Path::new(".")))?;
+    let mut type_ctx = project.as_ref().and_then(|p| p.for_file(path, source));
+
+    // Gracefully falls back to syntactic-only linting when type_ctx is None
+    let diagnostics =
+        lint_source_with_types(source, SourceType::tsx(), &config, type_ctx.as_mut());
+    println!("{}: {} diagnostic(s)", path.display(), diagnostics.len());
+    Ok(())
+}
+```
+
+`FileTypeContext` が渡されると、`enforce-message-types`、`enforce-placeholders`、`no-literal-string-in-jsx`、`no-literal-string-in-object` が `tsrs` の型解決を使用します。`None` を渡した場合（または単体スニペットで `lint_source` / `lint_program` を使用した場合）は構文チェックのみを実行します。
 
 ## 設定
 

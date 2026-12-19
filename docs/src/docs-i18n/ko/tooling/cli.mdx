@@ -76,7 +76,7 @@ WASI 바인딩을 별도로 설치하세요.
 <Admonition type="tip" title="20배 빠른 추출">
 저장소에 포함된 추출 벤치마크에서 Node.js 버전보다 **20.90배 빠른** 고성능 네이티브 Rust CLI를 제공합니다. CI/CD 파이프라인과 Node.js 전용 CLI 기능이 필요하지 않은 대규모 JavaScript/TypeScript 코드베이스에 유용합니다.
 
-`cargo install formatjs_cli`로 Cargo에서 설치하거나 [GitHub Releases](https://github.com/formatjs/formatjs/releases)에서 사전 빌드된 바이너리를 다운로드하세요. 소스에서 빌드하려면 Rust 1.98 이상이 필요합니다.
+`cargo install formatjs_cli`로 Cargo에서 설치하거나 [GitHub Releases](https://github.com/formatjs/formatjs/releases)에서 사전 빌드된 바이너리를 다운로드하세요. 소스에서 빌드하려면 Rust 1.100 이상이 필요합니다.
 
 </Admonition>
 
@@ -624,6 +624,8 @@ formatjs lint --list-rules
 | -------------------------------- | -------------------------------------------------------------------------------------------------- |
 | `--preset <recommended\|strict>` | `--config`를 생략했을 때 사용할 내장 규칙 프리셋입니다(기본값: `recommended`).                     |
 | `--config <PATH>`                | JSON lint 설정 파일(`rules`, `settings.formatjs`, `ignorePatterns`, `overrides`)의 경로입니다.     |
+| `--tsconfig <PATH>`              | 타입 기반 린팅에 사용할 `tsconfig.json`의 명시적 경로입니다(지정하지 않으면 자동 탐색).            |
+| `--no-type-aware`                | `tsrs` 타입 기반 린팅을 비활성화하고 구문 검사만 실행합니다.                                       |
 | `--fix`                          | 자동 수정이 가능한 문제를 원본 파일에서 직접 수정합니다(문제가 없어질 때까지 최대 10회 반복 실행). |
 | `--format <text\|json>`          | 진단의 출력 형식입니다(기본값: `text`).                                                            |
 | `--ignore <GLOB>`                | 제외할 glob 패턴입니다(반복 지정 가능).                                                            |
@@ -631,6 +633,17 @@ formatjs lint --list-rules
 | `--additional-function-names`    | `formatMessage`, `$formatMessage`, `$t` 외에 추가로 린트할 함수 이름(쉼표로 구분)입니다.           |
 | `--ignore-tag`                   | ICU 메시지를 파싱할 때 HTML/XML 태그를 문자열 리터럴로 취급합니다.                                 |
 | `--list-rules`                   | 지원되는 26개 규칙 이름을 모두 출력하고(`--format` 적용) 종료합니다.                               |
+
+### 타입 기반 린팅
+
+`formatjs lint`는 Rust에서 `tsrs`를 직접 실행하는 타입 기반 린팅이 **기본으로 활성화**되어 있습니다(Node.js나 `tsc` 하위 프로세스 불필요). 입력 파일에서 상위 디렉터리로 올라가 가장 가까운 `tsconfig.json`을 자동 탐색하거나 `--tsconfig <PATH>`로 지정한 경로를 사용합니다. `tsconfig.json`을 찾지 못하거나 `--no-type-aware`를 전달하면 구문 검사 전용 모드로 안전하게 폴백합니다.
+
+해석된 TypeScript 타입 정보를 활용하는 규칙:
+
+- **`enforce-message-types`**: ICU 플레이스홀더에 전달된 값 표현식이 예상 런타임 타입(`number`, `Date`, `string` 등)과 일치하는지 검증합니다.
+- **`enforce-placeholders`**: 타입이 지정된 `values` 객체와 스프레드를 해석해 필수 ICU 플레이스홀더가 제공되었는지 확인합니다.
+- **`no-literal-string-in-jsx`**: 해석된 TypeScript 타입이 비어 있지 않은 문자열 리터럴인 표현식을 보고합니다.
+- **`no-literal-string-in-object`**: 해석된 TypeScript 타입이 비어 있지 않은 문자열 리터럴인 객체 속성 값을 보고합니다.
 
 ### 설정 파일
 

@@ -76,7 +76,7 @@ WASI-Binding von Oxc separat.
 <Admonition type="tip" title="20-mal schnellere Extraktion">
 Wir bieten eine leistungsfähige native Rust-CLI an, die im Extraktionsbenchmark des Repositorys **20,90-mal schneller** ist als die Node.js-Version. Sie eignet sich für CI/CD-Pipelines und große JavaScript-/TypeScript-Codebasen, die keine Node.js-spezifischen CLI-Funktionen benötigen.
 
-Installieren Sie die CLI über Cargo mit `cargo install formatjs_cli` oder laden Sie eine vorkompilierte Binärdatei von [GitHub Releases](https://github.com/formatjs/formatjs/releases) herunter. Zum Erstellen aus dem Quelltext benötigen Sie Rust 1.98 oder neuer.
+Installieren Sie die CLI über Cargo mit `cargo install formatjs_cli` oder laden Sie eine vorkompilierte Binärdatei von [GitHub Releases](https://github.com/formatjs/formatjs/releases) herunter. Zum Erstellen aus dem Quelltext benötigen Sie Rust 1.100 oder neuer.
 
 </Admonition>
 
@@ -638,6 +638,8 @@ formatjs lint --list-rules
 | -------------------------------- | -------------------------------------------------------------------------------------------------------------------------------- |
 | `--preset <recommended\|strict>` | Integriertes Regel-Preset, wenn `--config` fehlt (Standard: `recommended`).                                                      |
 | `--config <PATH>`                | Pfad zu einer JSON-Konfigurationsdatei für den Linter (`rules`, `settings.formatjs`, `ignorePatterns`, `overrides`).             |
+| `--tsconfig <PATH>`              | Expliziter Pfad zu `tsconfig.json` für typbewusstes Linting (andernfalls automatisch ermittelt).                                 |
+| `--no-type-aware`                | Typbewusstes Linting mit `tsrs` deaktivieren und nur syntaktische Prüfungen ausführen.                                           |
 | `--fix`                          | Verfügbare automatische Korrekturen direkt in den Dateien anwenden (bis zu 10 Durchläufe, bis keine Probleme mehr vorliegen).    |
 | `--format <text\|json>`          | Ausgabeformat für Diagnosemeldungen (Standard: `text`).                                                                          |
 | `--ignore <GLOB>`                | Auszuschließendes Glob-Muster (mehrfach verwendbar).                                                                             |
@@ -645,6 +647,17 @@ formatjs lint --list-rules
 | `--additional-function-names`    | Durch Kommas getrennte Namen von Funktionen, die zusätzlich zu `formatMessage`, `$formatMessage` und `$t` geprüft werden sollen. |
 | `--ignore-tag`                   | HTML-/XML-Tags beim Parsen von ICU-Nachrichten als Zeichenkettenliterale behandeln.                                              |
 | `--list-rules`                   | Namen aller 26 unterstützten Regeln ausgeben (berücksichtigt `--format`) und das Programm beenden.                               |
+
+### Typbewusstes Linting
+
+Typbewusstes Linting ist in `formatjs lint` **standardmäßig aktiviert** und nutzt `tsrs` direkt in Rust (ohne Node.js oder `tsc`-Unterprozess). Beim Prüfen sucht `formatjs lint` automatisch von den Eingabedateien aufwärts nach der nächstgelegenen `tsconfig.json` oder verwendet den über `--tsconfig <PATH>` angegebenen Pfad. Wird keine `tsconfig.json` gefunden — oder wird `--no-type-aware` angegeben — fällt der Linter nahtlos auf rein syntaktische Prüfungen zurück.
+
+Regeln, die aufgelöste TypeScript-Typen nutzen, sofern verfügbar:
+
+- **`enforce-message-types`**: Prüft, ob die für ICU-Platzhalter übergebenen Wertausdrücke den erwarteten Laufzeittypen entsprechen (z. B. `number`, `Date` oder `string`).
+- **`enforce-placeholders`**: Löst typisierte `values`-Objekte und Spreads auf, um zu prüfen, ob alle erforderlichen ICU-Platzhalter übergeben werden.
+- **`no-literal-string-in-jsx`**: Meldet Ausdrücke, deren aufgelöster TypeScript-Typ ein nicht-leeres Zeichenkettenliteral ist.
+- **`no-literal-string-in-object`**: Meldet Objekt-Eigenschaftswerte, deren aufgelöster TypeScript-Typ ein nicht-leeres Zeichenkettenliteral ist.
 
 ### Konfigurationsdatei
 

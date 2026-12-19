@@ -77,7 +77,7 @@ correspondente do Oxc.
 <Admonition type="tip" title="Extração 20 vezes mais rápida">
 Oferecemos uma CLI nativa de alto desempenho em Rust que é **20,90 vezes mais rápida** que a versão Node.js no benchmark de extração incluído no repositório. Ela é útil para pipelines de CI/CD e grandes bases de código JavaScript/TypeScript que não precisam de recursos da CLI específicos do Node.js.
 
-Instale-a pelo Cargo com `cargo install formatjs_cli` ou baixe um binário pré-compilado em [GitHub Releases](https://github.com/formatjs/formatjs/releases). A compilação a partir do código-fonte exige Rust 1.98 ou posterior.
+Instale-a pelo Cargo com `cargo install formatjs_cli` ou baixe um binário pré-compilado em [GitHub Releases](https://github.com/formatjs/formatjs/releases). A compilação a partir do código-fonte exige Rust 1.100 ou posterior.
 
 </Admonition>
 
@@ -638,6 +638,8 @@ formatjs lint --list-rules
 | -------------------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
 | `--preset <recommended\|strict>` | Configuração predefinida de regras a usar quando `--config` é omitido (padrão: `recommended`).                                 |
 | `--config <PATH>`                | Caminho para um arquivo JSON de configuração de lint (`rules`, `settings.formatjs`, `ignorePatterns`, `overrides`).            |
+| `--tsconfig <PATH>`              | Caminho explícito para o `tsconfig.json` no linting ciente de tipos (caso contrário, descoberto automaticamente).              |
+| `--no-type-aware`                | Desativa o linting ciente de tipos via `tsrs` e executa apenas verificações sintáticas.                                        |
 | `--fix`                          | Aplica as correções automáticas disponíveis nos próprios arquivos (até 10 passagens sucessivas, até não haver mais problemas). |
 | `--format <text\|json>`          | Formato de saída dos diagnósticos (padrão: `text`).                                                                            |
 | `--ignore <GLOB>`                | Padrão glob a excluir (pode ser repetido).                                                                                     |
@@ -645,6 +647,17 @@ formatjs lint --list-rules
 | `--additional-function-names`    | Nomes de funções separados por vírgulas para verificar além de `formatMessage`, `$formatMessage` e `$t`.                       |
 | `--ignore-tag`                   | Trata tags HTML/XML como strings literais ao analisar mensagens ICU.                                                           |
 | `--list-rules`                   | Exibe os nomes das 26 regras disponíveis (respeita `--format`) e encerra a execução.                                           |
+
+### Linting ciente de tipos
+
+O linting ciente de tipos é **ativado por padrão** no `formatjs lint` usando `tsrs` diretamente em Rust (sem necessidade de Node.js ou subprocesso `tsc`). Ao verificar arquivos, o `formatjs lint` sobe automaticamente a partir dos arquivos de entrada para descobrir o `tsconfig.json` mais próximo, ou usa o caminho passado em `--tsconfig <PATH>`. Se nenhum `tsconfig.json` for encontrado — ou se `--no-type-aware` for passado — o linter recorre normalmente a verificações apenas sintáticas.
+
+Regras que usam tipos TypeScript resolvidos quando disponíveis:
+
+- **`enforce-message-types`**: valida se as expressões de valor passadas para espaços reservados ICU correspondem aos tipos esperados em tempo de execução (como `number`, `Date` ou `string`).
+- **`enforce-placeholders`**: resolve objetos `values` tipados e spreads para verificar se os espaços reservados ICU obrigatórios foram fornecidos.
+- **`no-literal-string-in-jsx`**: sinaliza expressões cujo tipo TypeScript resolvido é um literal de string não vazio.
+- **`no-literal-string-in-object`**: sinaliza valores de propriedades de objetos cujo tipo TypeScript resolvido é um literal de string não vazio.
 
 ### Arquivo de configuração
 

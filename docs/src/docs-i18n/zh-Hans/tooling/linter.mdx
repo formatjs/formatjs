@@ -3,9 +3,10 @@
 <Admonition type="tip" title="原生 Rust Linter">
   想要无需 Node.js 运行时、速度更快的 lint 检查？原生 Rust CLI 内置了 [`formatjs
   lint`](/docs/tooling/cli#代码检查)，它由
-  [`formatjs_linter`](/docs/rust/linter) crate（基于 OXC
-  构建）驱动。它实现了全部 26 条规则并支持自动修复，同时支持 ESLint /
-  `.oxlintrc.json` 配置文件。
+  [`formatjs_linter`](/docs/rust/linter) crate（基于 OXC 和 `tsrs`
+  构建）驱动。它实现了全部 26
+  条规则，默认开启类型感知检查并支持自动修复，同时支持 ESLint / `.oxlintrc.json`
+  配置文件。
 </Admonition>
 
 ## 用法

@@ -1,14 +1,16 @@
 use crate::config::AllowedAdjacency;
 use crate::diagnostic::LintDiagnostic;
 use crate::rules::LintContext;
-use crate::util::{MessageDescriptorNodeInfo, is_intl_format_message_call, patch_message_fix};
+use crate::util::{
+    MessageDescriptorNodeInfo, extract_values_info, is_intl_format_message_call, patch_message_fix,
+};
 use formatjs_icu_messageformat_parser::types::{PluralType, ValidPluralRule};
 use formatjs_icu_messageformat_parser::{
     MessageFormatElement, Parser as IcuParser, ParserOptions, PluralElement,
 };
 use once_cell::sync::Lazy;
 use oxc_ast::ast::{CallExpression, ChainElement, Expression};
-use oxc_span::Span;
+use oxc_span::{GetSpan, Span};
 use regex::Regex;
 use std::collections::HashSet;
 
@@ -112,15 +114,35 @@ fn check_enforce_placeholders(
         return;
     }
 
-    let (provided_keys, values_span): (&[String], Span) = match &info.values_info {
+    let (provided_keys, values_span): (Vec<String>, Span) = match &info.values_info {
         Some(values) => match &values.static_keys {
-            // Dynamic values expression or spread element: cannot evaluate statically.
-            None => return,
-            Some(keys) => (keys.as_slice(), values.span),
+            Some(keys) => (keys.clone(), values.span),
+            // Dynamic values expression or spread element: resolve closed property set via `tsrs`
+            // when type-aware checking is active.
+            None => {
+                let Some(resolved) = ctx
+                    .type_ctx
+                    .as_mut()
+                    .and_then(|tc| tc.resolve_object_properties(values.span))
+                else {
+                    return;
+                };
+                (resolved.into_iter().map(|p| p.name).collect(), values.span)
+            }
         },
-        None => (&[], target_span),
+        None => (Vec::new(), target_span),
     };
 
+    check_enforce_placeholders_with_keys(ctx, ast, target_span, &provided_keys, values_span);
+}
+
+fn check_enforce_placeholders_with_keys(
+    ctx: &mut LintContext<'_>,
+    ast: &[MessageFormatElement],
+    target_span: Span,
+    provided_keys: &[String],
+    values_span: Span,
+) {
     let mut placeholder_names = Vec::new();
     let mut placeholder_set = HashSet::new();
     collect_placeholder_names(ast, &mut placeholder_names, &mut placeholder_set);
@@ -165,6 +187,66 @@ fn check_enforce_placeholders(
             ));
         }
     }
+}
+
+/// Type-aware `enforce-placeholders` check for `intl.formatMessage(msgRef, values)` calls where
+/// `msgRef` is not an inline object literal (e.g. an imported `as const` message descriptor).
+pub fn check_typed_descriptor_placeholders(ctx: &mut LintContext<'_>, call: &CallExpression<'_>) {
+    if ctx.type_ctx.is_none() {
+        return;
+    }
+    if !is_intl_format_message_call(call, &ctx.config.settings) {
+        return;
+    }
+    let Some(first_arg) = call.arguments.first().and_then(|a| a.as_expression()) else {
+        return;
+    };
+    if matches!(
+        first_arg.without_parentheses(),
+        Expression::ObjectExpression(_)
+    ) {
+        return;
+    }
+    let Some(default_msg) = ctx
+        .type_ctx
+        .as_mut()
+        .and_then(|tc| tc.resolve_static_default_message(first_arg.span()))
+    else {
+        return;
+    };
+
+    let parse_opts = ParserOptions {
+        ignore_tag: ctx.config.settings.ignore_tag,
+        ..ParserOptions::default()
+    };
+    let Ok(ast) = IcuParser::new(&default_msg, parse_opts).parse() else {
+        return;
+    };
+
+    let target_span = first_arg.span();
+    let (provided_keys, values_span): (Vec<String>, Span) =
+        match call.arguments.get(1).and_then(|a| a.as_expression()) {
+            Some(values_expr) => {
+                let values_info = extract_values_info(values_expr);
+                if let Some(keys) = values_info.static_keys {
+                    (keys, values_info.span)
+                } else if let Some(resolved) = ctx
+                    .type_ctx
+                    .as_mut()
+                    .and_then(|tc| tc.resolve_object_properties(values_info.span))
+                {
+                    (
+                        resolved.into_iter().map(|p| p.name).collect(),
+                        values_info.span,
+                    )
+                } else {
+                    return;
+                }
+            }
+            None => (Vec::new(), target_span),
+        };
+
+    check_enforce_placeholders_with_keys(ctx, &ast, target_span, &provided_keys, values_span);
 }
 
 // ============================================================================
