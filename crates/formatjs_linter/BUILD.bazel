@@ -25,6 +25,7 @@ rust_library(
         "rules/message_types_gen.rs",
         "rules/mod.rs",
         "rules/plural_placeholder.rs",
+        "type_context.rs",
         "util.rs",
         "visitor.rs",
     ],
@@ -52,6 +53,13 @@ rust_library(
         "@crates//:serde_json",
         "@crates//:sha1",
         "@crates//:sha2",
+        "@crates//:tsrs_ast",
+        "@crates//:tsrs_astnav",
+        "@crates//:tsrs_checker",
+        "@crates//:tsrs_compiler",
+        "@crates//:tsrs_core",
+        "@crates//:tsrs_tsoptions",
+        "@crates//:tsrs_vfs",
     ],
 )
 
@@ -60,5 +68,6 @@ formatjs_rust_test(
     crate = ":formatjs_linter",
     deps = [
         "@crates//:pretty_assertions",
+        "@crates//:tempfile",
     ],
 )

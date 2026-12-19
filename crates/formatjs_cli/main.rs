@@ -321,6 +321,14 @@ enum Commands {
         #[arg(long, value_name = "PATH")]
         config: Option<PathBuf>,
 
+        /// Path to tsconfig.json for type-aware linting (auto-discovered by default)
+        #[arg(long, value_name = "PATH")]
+        tsconfig: Option<PathBuf>,
+
+        /// Disable type-aware linting and run syntactic checks only
+        #[arg(long)]
+        no_type_aware: bool,
+
         /// Apply available autofixes in place
         #[arg(long)]
         fix: bool,
@@ -453,6 +461,8 @@ fn main() -> Result<()> {
             files,
             preset,
             config,
+            tsconfig,
+            no_type_aware,
             fix,
             format,
             ignore,
@@ -465,6 +475,8 @@ fn main() -> Result<()> {
                 files: files.clone(),
                 preset: (*preset).into(),
                 config: config.clone(),
+                tsconfig: tsconfig.clone(),
+                no_type_aware: *no_type_aware,
                 fix: *fix,
                 format: (*format).into(),
                 ignore: ignore.clone(),

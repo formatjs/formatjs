@@ -175,7 +175,7 @@ fn jsx_member_expr_to_string(m: &JSXMemberExpression<'_>) -> String {
     format!("{obj}.{}", m.property.name)
 }
 
-fn extract_values_info(expr: &Expression<'_>) -> ValuesInfo {
+pub fn extract_values_info(expr: &Expression<'_>) -> ValuesInfo {
     let inner = expr.without_parentheses();
     match inner {
         Expression::ObjectExpression(obj) => {

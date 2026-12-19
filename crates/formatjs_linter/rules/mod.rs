@@ -6,6 +6,7 @@ pub mod plural_placeholder;
 
 use crate::config::LintConfig;
 use crate::diagnostic::LintDiagnostic;
+use crate::type_context::FileTypeContext;
 use crate::util::MessageDescriptorNodeInfo;
 use formatjs_icu_messageformat_parser::{MessageFormatElement, Parser as IcuParser, ParserOptions};
 
@@ -14,14 +15,24 @@ pub struct LintContext<'a> {
     pub source: &'a str,
     pub config: &'a LintConfig,
     pub diagnostics: Vec<LintDiagnostic>,
+    pub type_ctx: Option<FileTypeContext<'a>>,
 }
 
 impl<'a> LintContext<'a> {
     pub fn new(source: &'a str, config: &'a LintConfig) -> Self {
+        Self::new_with_types(source, config, None)
+    }
+
+    pub fn new_with_types(
+        source: &'a str,
+        config: &'a LintConfig,
+        type_ctx: Option<FileTypeContext<'a>>,
+    ) -> Self {
         Self {
             source,
             config,
             diagnostics: Vec::new(),
+            type_ctx,
         }
     }
 

@@ -211,7 +211,7 @@ toolchains = use_extension("@rules_rs//rs/toolchains:module_extension.bzl", "too
 toolchains.toolchain(
     name = "rs",
     edition = "2024",
-    version = "1.98.0",
+    version = "1.100.1",
 )
 use_repo(toolchains, "default_rust_toolchains", "rs")
 
@@ -283,6 +283,15 @@ crate.annotation(
     patch_args = ["-p1"],
     patches = ["//:patches/stacker-0.1.25-windows-x86_64.patch"],
     version = "0.1.25",
+)
+# tsrs_vfs::bundled::testing_lib_path embeds env!("CARGO_MANIFEST_DIR") in compiled output,
+# which triggers rules_rs's hermetic working-directory check.
+crate.annotation(
+    crate = "tsrs_vfs",
+    patch_args = ["-p1"],
+    patches = ["//:patches/tsrs_vfs-7.1.0-hermetic-testing-lib-path.patch"],
+    repositories = ["crates"],
+    version = "7.1.0",
 )
 use_repo(crate, "crates")
 

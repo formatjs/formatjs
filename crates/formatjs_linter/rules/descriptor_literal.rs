@@ -542,7 +542,13 @@ fn check_literal_expression(
             check_literal_expression(ctx, &l.left, severity, rule, message);
             check_literal_expression(ctx, &l.right, severity, rule, message);
         }
-        _ => {}
+        other => {
+            if let Some(tc) = ctx.type_ctx.as_mut()
+                && tc.is_non_empty_string_literal_type(other.span())
+            {
+                ctx.report(LintDiagnostic::new(rule, severity, message, other.span()));
+            }
+        }
     }
 }
 

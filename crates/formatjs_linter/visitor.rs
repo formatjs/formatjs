@@ -4,6 +4,7 @@ use crate::directives::DisableDirectives;
 use crate::rules::{
     LintContext, descriptor_literal, message_types, message_types_gen, plural_placeholder,
 };
+use crate::type_context::FileTypeContext;
 use crate::util::{extract_message_from_jsx_opening, extract_messages_from_call};
 use oxc::ast_visit::{Visit, walk};
 use oxc_allocator::Allocator;
@@ -34,8 +35,16 @@ pub struct FormatJsVisitor<'a> {
 
 impl<'a> FormatJsVisitor<'a> {
     pub fn new(source: &'a str, config: &'a LintConfig) -> Self {
+        Self::new_with_types(source, config, None)
+    }
+
+    pub fn new_with_types(
+        source: &'a str,
+        config: &'a LintConfig,
+        type_ctx: Option<FileTypeContext<'a>>,
+    ) -> Self {
         Self {
-            ctx: LintContext::new(source, config),
+            ctx: LintContext::new_with_types(source, config, type_ctx),
             jsx_expr_depth: 0,
             message_descriptor_spans: HashSet::new(),
             handled_message_type_calls: HashSet::new(),
@@ -80,6 +89,17 @@ impl<'a> Visit<'a> for FormatJsVisitor<'a> {
 
     fn visit_call_expression(&mut self, call: &CallExpression<'a>) {
         let messages = extract_messages_from_call(call, &self.ctx.config.settings);
+        if messages.is_empty()
+            && self
+                .ctx
+                .config
+                .rules
+                .enforce_placeholders
+                .severity
+                .is_enabled()
+        {
+            plural_placeholder::check_typed_descriptor_placeholders(&mut self.ctx, call);
+        }
         for info in &messages {
             self.message_descriptor_spans.insert(info.message_node_span);
             self.ctx.check_message_descriptor(info);
@@ -189,7 +209,17 @@ pub fn lint_program<'a>(
     source: &'a str,
     config: &'a LintConfig,
 ) -> Vec<LintDiagnostic> {
-    let mut visitor = FormatJsVisitor::new(source, config);
+    lint_program_with_types(program, source, config, None)
+}
+
+/// Lint an already-parsed `oxc_ast::ast::Program` with optional `tsrs` type-checking context.
+pub fn lint_program_with_types<'a>(
+    program: &Program<'a>,
+    source: &'a str,
+    config: &'a LintConfig,
+    type_ctx: Option<FileTypeContext<'a>>,
+) -> Vec<LintDiagnostic> {
+    let mut visitor = FormatJsVisitor::new_with_types(source, config, type_ctx);
     visitor.visit_program(program);
     let mut diagnostics = visitor.into_diagnostics();
     if !diagnostics.is_empty() && !program.comments.is_empty() {
@@ -205,7 +235,18 @@ pub fn lint_source(
     source_type: SourceType,
     config: &LintConfig,
 ) -> Vec<LintDiagnostic> {
+    lint_source_with_types(source, source_type, config, None)
+}
+
+/// Parse `source` with `oxc_parser` and run all enabled FormatJS lint rules with optional
+/// `tsrs` type-checking context.
+pub fn lint_source_with_types(
+    source: &str,
+    source_type: SourceType,
+    config: &LintConfig,
+    type_ctx: Option<FileTypeContext<'_>>,
+) -> Vec<LintDiagnostic> {
     let allocator = Allocator::default();
     let ret = Parser::new(&allocator, source, source_type).parse();
-    lint_program(&ret.program, source, config)
+    lint_program_with_types(&ret.program, source, config, type_ctx)
 }
