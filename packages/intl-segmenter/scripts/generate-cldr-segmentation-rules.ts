@@ -359,6 +359,28 @@ const transformCLDRVariablesRegex = (
   return jsCompatibleRegex
 }
 
+/**
+ * A locale that redefines a variable must also redefine the root variables
+ * built from it: el adds U+003B and U+037E to $STerm, and the SB8-SB11 rules
+ * only see $STerm through $SATerm = [$STerm $ATerm]. Returns those root
+ * variables, in root order, so they are evaluated again with the locale values.
+ */
+const dependentRootVariables = (
+  rootVariables: Array<Record<string, string>> = [],
+  localeVariables: Array<Record<string, string>>
+) => {
+  const redefined = new Set(localeVariables.flatMap(Object.keys))
+  return rootVariables.filter(variable =>
+    Object.entries(variable).some(([variableName, variableValue]) => {
+      const used = variableValue.match(/\$[A-Za-z0-9_]+/g) || []
+      if (redefined.has(variableName)) return false
+      if (!used.some(name => redefined.has(name))) return false
+      redefined.add(variableName)
+      return true
+    })
+  )
+}
+
 const replaceVariables = (variables: Record<string, string>, input: string) => {
   const findVarRegex = /\$[A-Za-z0-9_]+/gm
   return input.replaceAll(findVarRegex, match => {
@@ -393,7 +415,8 @@ const replaceVariables = (variables: Record<string, string>, input: string) => {
 const remapSegmentationJson = (
   segmentationFile: SegmentationsJson,
   regexReplacements: Record<string, string>,
-  contextVariables?: Record<SegmentationsJsonBreakType, Record<string, string>>
+  contextVariables?: Record<SegmentationsJsonBreakType, Record<string, string>>,
+  rootSegmentations?: SegmentationsJson['segments']['segmentations']
 ) => {
   const language = segmentationFile.segments.identity.language
   const segmentations = segmentationFile.segments.segmentations
@@ -422,7 +445,13 @@ const remapSegmentationJson = (
       'variables' in segmentationTypeValue &&
       segmentationTypeValue.variables
     ) {
-      for (const variable of segmentationTypeValue.variables) {
+      for (const variable of [
+        ...segmentationTypeValue.variables,
+        ...dependentRootVariables(
+          rootSegmentations?.[segmentationTypeName]?.variables,
+          segmentationTypeValue.variables
+        ),
+      ]) {
         for (const [variableName, variableValue] of Object.entries(variable)) {
           try {
             const key = `${language}.${segmentationTypeName}.${variableName}`
@@ -743,7 +772,8 @@ async function main({out, unicodeFiles}: Args) {
     const {language, segmentations} = remapSegmentationJson(
       segmentationsFile,
       regexReplacements,
-      rootContextVariables
+      rootContextVariables,
+      rootSegmentation.segments.segmentations
     )
     remappedLocaleSegmentations[language] = segmentations
   }

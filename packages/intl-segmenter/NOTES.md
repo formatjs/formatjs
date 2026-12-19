@@ -90,9 +90,7 @@ The unicode regexs have other syntax incompatibilities:
 - it seems multiple character classes in a row are treated as single class when performing set operations: `\p{..}\p{...}&[..]` in unicode is treated as `[...]&[...]` but regexpu `\v` treats it as `[...][...]&[...]`
 - The way rules are constructed, have issues with negated and normal transpiled character classes `[^(?:...)]` `[(?:..)]`.
 
-Even after accounting for all of those, there are issues left:
-
-`cldr-segments-full/segments/el/suppressions.json` has a rule `"$STerm": "[[$STerm] [\\u003B \\u037E]]"` which I currently do not know how to correctly process.
+Locale tailorings can redefine a root variable: `cldr-segments-full/segments/el/suppressions.json` has `"$STerm": "[[$STerm] [\\u003B \\u037E]]"`. The sentence rules use `$STerm` only through `$SATerm`, so the generator evaluates again, with the locale values, every root variable built from a redefined variable.
 
 ## isWordLike
 

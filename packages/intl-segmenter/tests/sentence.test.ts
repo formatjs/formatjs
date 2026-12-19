@@ -72,3 +72,13 @@ it('only applies abbreviation suppressions to whole words', () => {
     'Then left.',
   ])
 })
+
+it('ends Greek sentences at the Greek question mark', () => {
+  const segmenter = new Segmenter('el', {granularity: 'sentence'})
+  const split = (input: string) =>
+    Array.from(segmenter.segment(input)).map(part => part.segment)
+
+  // The el tailoring adds U+003B and U+037E to $STerm.
+  expect(split('Τι κάνεις; Καλά.')).toEqual(['Τι κάνεις; ', 'Καλά.'])
+  expect(split('Τι κάνεις\u037E Καλά.')).toEqual(['Τι κάνεις\u037E ', 'Καλά.'])
+})
