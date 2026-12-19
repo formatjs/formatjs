@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.4.1](https://github.com/formatjs/formatjs/compare/formatjs_linter_v0.4.0...formatjs_linter_v0.4.1) (2026-12-19)
+
+
+### Bug Fixes
+
+* **formatjs_linter:** eagerly initialize tsrs checker pool to prevent parallel deadlock ([#8530](https://github.com/formatjs/formatjs/issues/8530)) ([d693399](https://github.com/formatjs/formatjs/commit/d6933993f8e35afcb2d1b2fd9add2c7467872e14))
+
 ## [0.4.0](https://github.com/formatjs/formatjs/compare/formatjs_linter_v0.3.1...formatjs_linter_v0.4.0) (2026-12-19)
 
 
