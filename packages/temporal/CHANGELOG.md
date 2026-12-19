@@ -1,5 +1,12 @@
 # Changelog
 
+## [2.0.4](https://github.com/formatjs/formatjs/compare/@formatjs/temporal@2.0.3...@formatjs/temporal@2.0.4) (2026-12-19)
+
+
+### Bug Fixes
+
+* **@formatjs/intl-datetimeformat:** apply CLDR metazone DST overrides for permanent and negative DST time zones ([#8523](https://github.com/formatjs/formatjs/issues/8523)) ([3287fd0](https://github.com/formatjs/formatjs/commit/3287fd0c726ef27ee95625f9ef9b7e7739e43127))
+
 ## [2.0.3](https://github.com/formatjs/formatjs/compare/@formatjs/temporal@2.0.2...@formatjs/temporal@2.0.3) (2026-12-18)
 
 ## [2.0.2](https://github.com/formatjs/formatjs/compare/@formatjs/temporal@2.0.1...@formatjs/temporal@2.0.2) (2026-11-26)

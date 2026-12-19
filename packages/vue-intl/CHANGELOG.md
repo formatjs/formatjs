@@ -3,6 +3,15 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [8.1.10](https://github.com/formatjs/formatjs/compare/vue-intl@8.1.9...vue-intl@8.1.10) (2026-12-19)
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @formatjs/intl bumped to 6.2.3
+
 ## [8.1.9](https://github.com/formatjs/formatjs/compare/vue-intl@8.1.8...vue-intl@8.1.9) (2026-12-18)
 
 

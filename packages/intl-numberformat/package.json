@@ -1,6 +1,6 @@
 {
   "name": "@formatjs/intl-numberformat",
-  "version": "10.2.2",
+  "version": "11.0.0",
   "description": "Ponyfill for ES2020 Intl.NumberFormat",
   "keywords": [
     "Intl.NumberFormat",
