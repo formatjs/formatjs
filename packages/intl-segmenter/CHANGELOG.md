@@ -3,6 +3,13 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [12.3.7](https://github.com/formatjs/formatjs/compare/@formatjs/intl-segmenter@12.3.6...@formatjs/intl-segmenter@12.3.7) (2026-12-19)
+
+
+### Bug Fixes
+
+* **@formatjs/intl-segmenter:** apply the Greek sentence terminators ([#8522](https://github.com/formatjs/formatjs/issues/8522)) ([b43e041](https://github.com/formatjs/formatjs/commit/b43e04155d967af556114ffad670182144a2f38f))
+
 ## [12.3.6](https://github.com/formatjs/formatjs/compare/@formatjs/intl-segmenter@12.3.5...@formatjs/intl-segmenter@12.3.6) (2026-12-18)
 
 

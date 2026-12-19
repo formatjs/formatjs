@@ -1,5 +1,16 @@
 # Changelog
 
+## [3.0.0](https://github.com/formatjs/formatjs/compare/formatjs-hermes-intl_v2.3.3...formatjs-hermes-intl_v3.0.0) (2026-12-19)
+
+
+### ⚠ BREAKING CHANGES
+
+* **@formatjs/ts-transformer:** `@formatjs/ts-transformer` now uses TypeScript 7.1's `typescript/ast`, `typescript/ast/factory`, and `typescript/sync` APIs as a standalone source-to-source `transform(sourceText, opts)` / `transformSourceFile(sf, opts)` transform instead of the removed TS <= 6 `TransformerFactory` API. The `ts-jest-integration` subpath export, `ts-jest`, `ts-loader`, and the `@typescript/typescript6` compatibility shim have been removed across the repository.
+
+### Features
+
+* **@formatjs/ts-transformer:** upgrade to TypeScript 7.1.2 and drop TS 6 ([#8527](https://github.com/formatjs/formatjs/issues/8527)) ([3b8872a](https://github.com/formatjs/formatjs/commit/3b8872a225a462aa028bfa85f54e3d0f873f3273))
+
 ## [2.3.3](https://github.com/formatjs/formatjs/compare/formatjs-hermes-intl_v2.3.2...formatjs-hermes-intl_v2.3.3) (2026-12-12)
 
 
