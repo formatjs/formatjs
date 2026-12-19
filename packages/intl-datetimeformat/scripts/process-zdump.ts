@@ -3,9 +3,173 @@ import {outputFileSync} from 'fs-extra/esm'
 import stringify from 'json-stable-stringify'
 import minimist from 'minimist'
 import {promisify} from 'util'
+import metaZones from 'cldr-core/supplemental/metaZones.json' with {type: 'json'}
 import {pack} from './packer.ts'
 import {type UnpackedData, type ZoneData} from '../types.ts'
 import type {TimeZoneFutureRule} from '#packages/ecma402-abstract/types/date-time.js'
+
+export interface MetaZoneDstOverride {
+  from: number
+  to: number
+  stdOffset: number
+  dstOffset: number
+}
+
+function parseMetaZoneOffsetSeconds(value: string): number {
+  const match = /^([+-])(\d{2})(?::(\d{2})(?::(\d{2}))?)?$/.exec(value)
+  if (!match) {
+    throw new Error(`Invalid CLDR metazone offset: ${value}`)
+  }
+  const sign = match[1] === '-' ? -1 : 1
+  const hours = Number(match[2])
+  const minutes = match[3] ? Number(match[3]) : 0
+  const seconds = match[4] ? Number(match[4]) : 0
+  return sign * (hours * 3600 + minutes * 60 + seconds)
+}
+
+function parseMetaZoneTimestampSeconds(
+  value: string | undefined,
+  fallback: number
+): number {
+  if (!value) return fallback
+  const ms = Date.parse(`${value.replace(' ', 'T')}Z`)
+  if (!Number.isFinite(ms)) {
+    throw new Error(`Invalid CLDR metazone timestamp: ${value}`)
+  }
+  return ms / 1000
+}
+
+export function extractMetaZoneDstOverrides(
+  timezoneTree: Record<string, unknown> = metaZones.supplemental.metaZones
+    .metazoneInfo.timezone
+): Record<string, MetaZoneDstOverride[]> {
+  const result: Record<string, MetaZoneDstOverride[]> = {}
+  function walk(node: unknown, prefix: string[]): void {
+    if (Array.isArray(node)) {
+      const overrides: MetaZoneDstOverride[] = []
+      for (const entry of node) {
+        const uses = (entry as {usesMetazone?: Record<string, string>})
+          ?.usesMetazone
+        if (!uses?._stdOffset || !uses?._dstOffset) continue
+        overrides.push({
+          from: parseMetaZoneTimestampSeconds(uses._from, -Infinity),
+          to: parseMetaZoneTimestampSeconds(uses._to, Infinity),
+          stdOffset: parseMetaZoneOffsetSeconds(uses._stdOffset),
+          dstOffset: parseMetaZoneOffsetSeconds(uses._dstOffset),
+        })
+      }
+      if (overrides.length > 0) {
+        overrides.sort((a, b) => a.from - b.from)
+        result[prefix.join('/')] = overrides
+      }
+      return
+    }
+    if (node && typeof node === 'object') {
+      for (const [key, value] of Object.entries(node)) {
+        walk(value, [...prefix, key])
+      }
+    }
+  }
+  walk(timezoneTree, [])
+  return result
+}
+
+export function resolveMetaZoneDst(
+  overrides: readonly MetaZoneDstOverride[] | undefined,
+  epochSeconds: number,
+  totalOffsetSeconds: number,
+  tzifDst: number
+): number {
+  if (!overrides) return tzifDst
+  for (const override of overrides) {
+    if (epochSeconds >= override.from && epochSeconds < override.to) {
+      // Check _dstOffset first to match ICU4C/ICU4J/ICU4X.
+      if (totalOffsetSeconds === override.dstOffset) return 1
+      if (totalOffsetSeconds === override.stdOffset) return 0
+      return tzifDst
+    }
+  }
+  return tzifDst
+}
+
+export function applyMetaZoneOverrides(
+  transitions: [number | null, string, number, number][],
+  future: TimeZoneFutureRule | undefined,
+  overrides: readonly MetaZoneDstOverride[] | undefined
+): {
+  transitions: [number | null, string, number, number][]
+  future: TimeZoneFutureRule | undefined
+} {
+  let adjustedTransitions = transitions
+  if (overrides && overrides.length > 0) {
+    const boundarySet = new Set<number>()
+    for (const override of overrides) {
+      if (Number.isFinite(override.from)) boundarySet.add(override.from)
+      if (Number.isFinite(override.to)) boundarySet.add(override.to)
+    }
+    const boundaries = [...boundarySet].sort((a, b) => a - b)
+
+    adjustedTransitions = []
+    for (let i = 0; i < transitions.length; i++) {
+      const [timestamp, abbreviation, offset, tzifDst] = transitions[i]
+      const startSec = timestamp ?? -Infinity
+      const endSec =
+        i + 1 < transitions.length ? (transitions[i + 1][0] ?? Infinity) : Infinity
+      let currentDst = resolveMetaZoneDst(overrides, startSec, offset, tzifDst)
+      adjustedTransitions.push([timestamp, abbreviation, offset, currentDst])
+      for (const boundary of boundaries) {
+        if (boundary <= startSec) continue
+        if (boundary >= endSec) break
+        const nextDst = resolveMetaZoneDst(overrides, boundary, offset, tzifDst)
+        if (nextDst !== currentDst) {
+          adjustedTransitions.push([boundary, abbreviation, offset, nextDst])
+          currentDst = nextDst
+        }
+      }
+    }
+  }
+
+  let adjustedFuture = future
+  if (adjustedFuture) {
+    if (
+      adjustedFuture.daylightOffset === undefined ||
+      !adjustedFuture.start ||
+      !adjustedFuture.end
+    ) {
+      // Omit redundant fixed-offset future rules so the terminal transition
+      // preserves both the UTC offset and CLDR-resolved DST designation.
+      const last = adjustedTransitions[adjustedTransitions.length - 1]
+      if (last && last[2] === adjustedFuture.standardOffset) {
+        adjustedFuture = undefined
+      }
+    } else if (overrides && overrides.length > 0) {
+      const stdDst = resolveMetaZoneDst(
+        overrides,
+        Number.MAX_SAFE_INTEGER,
+        adjustedFuture.standardOffset,
+        0
+      )
+      const dstDst = resolveMetaZoneDst(
+        overrides,
+        Number.MAX_SAFE_INTEGER,
+        adjustedFuture.daylightOffset,
+        1
+      )
+      if (stdDst === 1 && dstDst === 0) {
+        // Flip TZif negative-DST rules (e.g. Europe/Dublin) so inDST matches
+        // CLDR's _stdOffset/_dstOffset while preserving exact UTC transition instants.
+        adjustedFuture = {
+          standardOffset: adjustedFuture.daylightOffset,
+          daylightOffset: adjustedFuture.standardOffset,
+          start: adjustedFuture.end,
+          end: adjustedFuture.start,
+        }
+      }
+    }
+  }
+
+  return {transitions: adjustedTransitions, future: adjustedFuture}
+}
 
 const readFile = promisify(_readFile)
 interface Args extends minimist.ParsedArgs {
@@ -403,6 +567,7 @@ async function main(args: Args) {
     offsets,
   }
 
+  const metaZoneOverrides = extractMetaZoneDstOverrides()
   const contents = await Promise.all(
     inputs.map((input: string) => readFile(input, 'utf8'))
   )
@@ -414,7 +579,12 @@ async function main(args: Args) {
       future?: TimeZoneFutureRule
     }
     if (golden && !GOLDEN_TIMEZONES.has(zone.name)) continue
-    zones[zone.name] = zone.transitions.map(
+    const adjusted = applyMetaZoneOverrides(
+      zone.transitions,
+      zone.future,
+      metaZoneOverrides[zone.name]
+    )
+    zones[zone.name] = adjusted.transitions.map(
       ([timestamp, abbreviation, offset, dst]) => {
         let abbreviationIndex = abbrvs.indexOf(abbreviation)
         if (abbreviationIndex < 0)
@@ -424,7 +594,7 @@ async function main(args: Args) {
         return [timestamp ?? '', abbreviationIndex, offsetIndex, dst]
       }
     )
-    if (zone.future) (data.future ??= {})[zone.name] = zone.future
+    if (adjusted.future) (data.future ??= {})[zone.name] = adjusted.future
   }
   processZone(SPECIAL_CASES.join('\n'), data, golden)
 

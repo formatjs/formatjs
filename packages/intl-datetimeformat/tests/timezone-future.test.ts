@@ -20,8 +20,16 @@ it.each([
   ['Australia/Lord_Howe', '2500-01-15T12:00:00Z', 39600, true],
   ['Australia/Lord_Howe', '2500-07-15T12:00:00Z', 37800, false],
   ['Asia/Kolkata', '2500-07-15T12:00:00Z', 19800, false],
-  ['Europe/Dublin', '2500-01-15T12:00:00Z', 0, true],
-  ['Europe/Dublin', '2500-07-15T12:00:00Z', 3600, false],
+  ['Europe/Dublin', '2500-01-15T12:00:00Z', 0, false],
+  ['Europe/Dublin', '2500-07-15T12:00:00Z', 3600, true],
+  ['America/Vancouver', '2500-01-15T12:00:00Z', -25200, true],
+  ['America/Edmonton', '2500-01-15T12:00:00Z', -21600, true],
+  ['America/Winnipeg', '2500-01-15T12:00:00Z', -18000, true],
+  ['America/Inuvik', '2500-01-15T12:00:00Z', -21600, true],
+  ['America/Punta_Arenas', '2500-07-15T12:00:00Z', -10800, true],
+  ['America/Coyhaique', '2500-07-15T12:00:00Z', -10800, true],
+  ['Africa/Windhoek', '2500-07-15T12:00:00Z', 7200, false],
+  ['America/Whitehorse', '2500-01-15T12:00:00Z', -25200, false],
 ] as const)(
   'retains generated future rules for %s at %s',
   (zone, instant, offset, daylight) => {

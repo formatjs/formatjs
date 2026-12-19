@@ -313,3 +313,170 @@ fn format_matches_format_to_parts_across_zones_and_numbering_systems() {
         }
     }
 }
+
+#[test]
+fn cldr_metazone_dst_overrides_for_permanent_and_negative_dst_timezones() {
+    use formatjs_intl_datetimeformat::{
+        DateTimeValue,
+        fields::{Components, ZoneWidth},
+        registry::ResolutionOptions,
+        render::PartKind,
+        selection::Options,
+    };
+
+    let runtime = Runtime::with_compiled_data();
+    let tz_name = |locale: &str, tz: &str, width: ZoneWidth, ms: f64| -> String {
+        let c = runtime.begin();
+        let r = c
+            .resolve(&[locale.into()], &ResolutionOptions::default())
+            .unwrap();
+        let z = c.time_zone(Some(tz)).unwrap();
+        let cfg = c
+            .capture(
+                r,
+                Components {
+                    time_zone_name: Some(width),
+                    ..Components::default()
+                },
+            )
+            .unwrap()
+            .select(&Options::default())
+            .unwrap();
+        c.finish(cfg, z)
+            .format_to_parts(&DateTimeValue::Number(ms))
+            .unwrap()
+            .into_iter()
+            .find(|p| p.kind == PartKind::TimeZoneName)
+            .unwrap()
+            .value
+    };
+
+    let canadian_dates = [
+        (1_768_500_000_000.0, false), // 2026-01-15T18:00:00Z
+        (1_784_138_400_000.0, true),  // 2026-07-15T18:00:00Z
+        (1_793_642_400_000.0, true),  // 2026-11-02T18:00:00Z
+        (1_797_616_800_000.0, true),  // 2026-12-18T18:00:00Z
+        (1_800_036_000_000.0, true),  // 2027-01-15T18:00:00Z
+        (1_815_674_400_000.0, true),  // 2027-07-15T18:00:00Z
+    ];
+
+    let canadian_zones = [
+        (
+            "America/Vancouver",
+            ["PST", "PDT"],
+            ["Pacific Standard Time", "Pacific Daylight Time"],
+            ["HNP", "HAP"],
+            ["heure normale du Pacifique", "heure avancée du Pacifique"],
+        ),
+        (
+            "Canada/Pacific",
+            ["PST", "PDT"],
+            ["Pacific Standard Time", "Pacific Daylight Time"],
+            ["HNP", "HAP"],
+            ["heure normale du Pacifique", "heure avancée du Pacifique"],
+        ),
+        (
+            "America/Edmonton",
+            ["MST", "MDT"],
+            ["Mountain Standard Time", "Mountain Daylight Time"],
+            ["HNR", "HAR"],
+            ["heure normale des Rocheuses", "heure avancée des Rocheuses"],
+        ),
+        (
+            "Canada/Mountain",
+            ["MST", "MDT"],
+            ["Mountain Standard Time", "Mountain Daylight Time"],
+            ["HNR", "HAR"],
+            ["heure normale des Rocheuses", "heure avancée des Rocheuses"],
+        ),
+        (
+            "America/Inuvik",
+            ["MST", "MDT"],
+            ["Mountain Standard Time", "Mountain Daylight Time"],
+            ["HNR", "HAR"],
+            ["heure normale des Rocheuses", "heure avancée des Rocheuses"],
+        ),
+        (
+            "America/Winnipeg",
+            ["CST", "CDT"],
+            ["Central Standard Time", "Central Daylight Time"],
+            ["HNC", "HAC"],
+            ["heure normale du Centre", "heure avancée du Centre"],
+        ),
+        (
+            "Canada/Central",
+            ["CST", "CDT"],
+            ["Central Standard Time", "Central Daylight Time"],
+            ["HNC", "HAC"],
+            ["heure normale du Centre", "heure avancée du Centre"],
+        ),
+    ];
+
+    for (zone, en_short, en_long, fr_short, fr_long) in canadian_zones {
+        for (ms, is_dst) in canadian_dates {
+            let idx = usize::from(is_dst);
+            assert_eq!(tz_name("en-US", zone, ZoneWidth::Short, ms), en_short[idx]);
+            assert_eq!(tz_name("en-US", zone, ZoneWidth::Long, ms), en_long[idx]);
+            assert_eq!(tz_name("fr-CA", zone, ZoneWidth::Short, ms), fr_short[idx]);
+            assert_eq!(tz_name("fr-CA", zone, ZoneWidth::Long, ms), fr_long[idx]);
+        }
+    }
+
+    for zone in ["America/Punta_Arenas", "America/Coyhaique"] {
+        for ms in [
+            1_768_500_000_000.0,
+            1_784_138_400_000.0,
+            1_797_616_800_000.0,
+            1_815_674_400_000.0,
+        ] {
+            assert_eq!(
+                tz_name("en-US", zone, ZoneWidth::Long, ms),
+                "Chile Summer Time"
+            );
+        }
+    }
+
+    for zone in ["Europe/Dublin", "Eire"] {
+        assert_eq!(
+            tz_name("en-US", zone, ZoneWidth::Short, 1_768_478_400_000.0),
+            "GMT+0"
+        );
+        assert_eq!(
+            tz_name("en-US", zone, ZoneWidth::Long, 1_768_478_400_000.0),
+            "Greenwich Mean Time"
+        );
+        assert_eq!(
+            tz_name("en-US", zone, ZoneWidth::Short, 1_784_116_800_000.0),
+            "GMT+1"
+        );
+        assert_eq!(
+            tz_name("en-US", zone, ZoneWidth::Long, 1_784_116_800_000.0),
+            "Irish Standard Time"
+        );
+    }
+
+    for zone in ["America/Whitehorse", "America/Dawson"] {
+        for ms in [1_768_500_000_000.0, 1_797_616_800_000.0] {
+            assert_eq!(tz_name("en-US", zone, ZoneWidth::Short, ms), "GMT-7");
+            assert_eq!(tz_name("en-US", zone, ZoneWidth::Long, ms), "Yukon Time");
+        }
+    }
+
+    // Bounded override (Africa/Windhoek) ends at 2017-10-23T22:00:00Z.
+    let registry = TimeZoneRegistry::with_compiled_data();
+    let windhoek = registry.resolve("Africa/Windhoek").unwrap();
+    assert_eq!(
+        registry.offset_at(&windhoek, 1_508_795_999_000_000_000i128),
+        TimeZoneOffset {
+            seconds: 7_200,
+            in_dst: true,
+        }
+    );
+    assert_eq!(
+        registry.offset_at(&windhoek, 1_508_796_000_000_000_000i128),
+        TimeZoneOffset {
+            seconds: 7_200,
+            in_dst: false,
+        }
+    );
+}
