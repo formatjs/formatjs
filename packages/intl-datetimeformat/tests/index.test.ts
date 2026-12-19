@@ -21,7 +21,19 @@ import {describe, expect, it, afterEach} from 'vitest'
 import {shouldPolyfill} from '#packages/intl-datetimeformat/should-polyfill.js'
 DateTimeFormat.__addCalendarData(...calendars)
 // @ts-ignore
-DateTimeFormat.__addLocaleData(en, enGB, enCA, frCA, ja, zhHans, fa, arEG, bn, my, ne)
+DateTimeFormat.__addLocaleData(
+  en,
+  enGB,
+  enCA,
+  frCA,
+  ja,
+  zhHans,
+  fa,
+  arEG,
+  bn,
+  my,
+  ne
+)
 DateTimeFormat.__addTZData(allData)
 const DEFAULT_TIMEZONE = DateTimeFormat.getDefaultTimeZone()
 
@@ -2333,15 +2345,17 @@ it('uses CLDR metazone DST overrides for permanent-DST and negative-DST timeZone
   for (const [zone, enShort, enLong, frShort, frLong] of canadianZones) {
     for (const [iso, isDst] of canadianDates) {
       const idx = isDst ? 1 : 0
-      expect(tzName('en-US', zone, 'short', iso), `${zone} en short ${iso}`).toBe(
-        enShort[idx]
-      )
+      expect(
+        tzName('en-US', zone, 'short', iso),
+        `${zone} en short ${iso}`
+      ).toBe(enShort[idx])
       expect(tzName('en-US', zone, 'long', iso), `${zone} en long ${iso}`).toBe(
         enLong[idx]
       )
-      expect(tzName('fr-CA', zone, 'short', iso), `${zone} fr short ${iso}`).toBe(
-        frShort[idx]
-      )
+      expect(
+        tzName('fr-CA', zone, 'short', iso),
+        `${zone} fr short ${iso}`
+      ).toBe(frShort[idx])
       expect(tzName('fr-CA', zone, 'long', iso), `${zone} fr long ${iso}`).toBe(
         frLong[idx]
       )

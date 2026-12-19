@@ -114,7 +114,9 @@ export function applyMetaZoneOverrides(
       const [timestamp, abbreviation, offset, tzifDst] = transitions[i]
       const startSec = timestamp ?? -Infinity
       const endSec =
-        i + 1 < transitions.length ? (transitions[i + 1][0] ?? Infinity) : Infinity
+        i + 1 < transitions.length
+          ? (transitions[i + 1][0] ?? Infinity)
+          : Infinity
       let currentDst = resolveMetaZoneDst(overrides, startSec, offset, tzifDst)
       adjustedTransitions.push([timestamp, abbreviation, offset, currentDst])
       for (const boundary of boundaries) {

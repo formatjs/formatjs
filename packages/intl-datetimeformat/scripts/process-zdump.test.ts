@@ -51,7 +51,9 @@ it('extracts CLDR metazone stdOffset/dstOffset overrides for permanent and negat
 })
 
 it('checks dstOffset before stdOffset when resolving metazone DST overrides', () => {
-  const same = [{from: -Infinity, to: Infinity, stdOffset: 3600, dstOffset: 3600}]
+  const same = [
+    {from: -Infinity, to: Infinity, stdOffset: 3600, dstOffset: 3600},
+  ]
   expect(resolveMetaZoneDst(same, 0, 3600, 0)).toBe(1)
   expect(resolveMetaZoneDst(same, 0, 7200, 0)).toBe(0)
 })
