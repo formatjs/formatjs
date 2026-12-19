@@ -12,6 +12,7 @@ import enCA from '#packages/intl-datetimeformat/tests/locale-data/en-CA.json' wi
 import enGB from '#packages/intl-datetimeformat/tests/locale-data/en-GB.json' with {type: 'json'}
 import en from '#packages/intl-datetimeformat/tests/locale-data/en.json' with {type: 'json'}
 import fa from '#packages/intl-datetimeformat/tests/locale-data/fa.json' with {type: 'json'}
+import frCA from '#packages/intl-datetimeformat/tests/locale-data/fr-CA.json' with {type: 'json'}
 import ja from '#packages/intl-datetimeformat/tests/locale-data/ja.json' with {type: 'json'}
 import my from '#packages/intl-datetimeformat/tests/locale-data/my.json' with {type: 'json'}
 import ne from '#packages/intl-datetimeformat/tests/locale-data/ne.json' with {type: 'json'}
@@ -19,8 +20,21 @@ import zhHans from '#packages/intl-datetimeformat/tests/locale-data/zh-Hans.json
 import {describe, expect, it, afterEach} from 'vitest'
 import {shouldPolyfill} from '#packages/intl-datetimeformat/should-polyfill.js'
 DateTimeFormat.__addCalendarData(...calendars)
-// @ts-ignore
-DateTimeFormat.__addLocaleData(en, enGB, enCA, ja, zhHans, fa, arEG, bn, my, ne)
+DateTimeFormat.__addLocaleData(
+  ...([
+    en,
+    enGB,
+    enCA,
+    frCA,
+    ja,
+    zhHans,
+    fa,
+    arEG,
+    bn,
+    my,
+    ne,
+  ] as unknown as Parameters<typeof DateTimeFormat.__addLocaleData>)
+)
 DateTimeFormat.__addTZData(allData)
 const DEFAULT_TIMEZONE = DateTimeFormat.getDefaultTimeZone()
 
@@ -2255,4 +2269,132 @@ it('constructs private format records without mutable Object.assign', () => {
     Object.defineProperty(Object, 'assign', original)
   }
   expect(actual).toBe('1970')
+})
+
+it('uses CLDR metazone DST overrides for permanent-DST and negative-DST timeZoneName, GH #8521', () => {
+  const tzName = (
+    locale: string,
+    timeZone: string,
+    timeZoneName: 'short' | 'long',
+    iso: string
+  ) =>
+    new DateTimeFormat(locale, {timeZone, timeZoneName})
+      .formatToParts(new Date(iso))
+      .find(part => part.type === 'timeZoneName')?.value
+
+  const canadianDates = [
+    ['2026-01-15T18:00:00Z', false],
+    ['2026-07-15T18:00:00Z', true],
+    ['2026-11-02T18:00:00Z', true],
+    ['2026-12-18T18:00:00Z', true],
+    ['2027-01-15T18:00:00Z', true],
+    ['2027-07-15T18:00:00Z', true],
+  ] as const
+
+  const canadianZones = [
+    [
+      'America/Vancouver',
+      ['PST', 'PDT'],
+      ['Pacific Standard Time', 'Pacific Daylight Time'],
+      ['HNP', 'HAP'],
+      ['heure normale du Pacifique', 'heure avancée du Pacifique'],
+    ],
+    [
+      'Canada/Pacific',
+      ['PST', 'PDT'],
+      ['Pacific Standard Time', 'Pacific Daylight Time'],
+      ['HNP', 'HAP'],
+      ['heure normale du Pacifique', 'heure avancée du Pacifique'],
+    ],
+    [
+      'America/Edmonton',
+      ['MST', 'MDT'],
+      ['Mountain Standard Time', 'Mountain Daylight Time'],
+      ['HNR', 'HAR'],
+      ['heure normale des Rocheuses', 'heure avancée des Rocheuses'],
+    ],
+    [
+      'Canada/Mountain',
+      ['MST', 'MDT'],
+      ['Mountain Standard Time', 'Mountain Daylight Time'],
+      ['HNR', 'HAR'],
+      ['heure normale des Rocheuses', 'heure avancée des Rocheuses'],
+    ],
+    [
+      'America/Inuvik',
+      ['MST', 'MDT'],
+      ['Mountain Standard Time', 'Mountain Daylight Time'],
+      ['HNR', 'HAR'],
+      ['heure normale des Rocheuses', 'heure avancée des Rocheuses'],
+    ],
+    [
+      'America/Winnipeg',
+      ['CST', 'CDT'],
+      ['Central Standard Time', 'Central Daylight Time'],
+      ['HNC', 'HAC'],
+      ['heure normale du Centre', 'heure avancée du Centre'],
+    ],
+    [
+      'Canada/Central',
+      ['CST', 'CDT'],
+      ['Central Standard Time', 'Central Daylight Time'],
+      ['HNC', 'HAC'],
+      ['heure normale du Centre', 'heure avancée du Centre'],
+    ],
+  ] as const
+
+  for (const [zone, enShort, enLong, frShort, frLong] of canadianZones) {
+    for (const [iso, isDst] of canadianDates) {
+      const idx = isDst ? 1 : 0
+      expect(
+        tzName('en-US', zone, 'short', iso),
+        `${zone} en short ${iso}`
+      ).toBe(enShort[idx])
+      expect(tzName('en-US', zone, 'long', iso), `${zone} en long ${iso}`).toBe(
+        enLong[idx]
+      )
+      expect(
+        tzName('fr-CA', zone, 'short', iso),
+        `${zone} fr short ${iso}`
+      ).toBe(frShort[idx])
+      expect(tzName('fr-CA', zone, 'long', iso), `${zone} fr long ${iso}`).toBe(
+        frLong[idx]
+      )
+    }
+  }
+
+  for (const zone of ['America/Punta_Arenas', 'America/Coyhaique']) {
+    for (const iso of [
+      '2026-01-15T18:00:00Z',
+      '2026-07-15T18:00:00Z',
+      '2026-12-18T18:00:00Z',
+      '2027-07-15T18:00:00Z',
+    ]) {
+      expect(tzName('en-US', zone, 'long', iso), `${zone} ${iso}`).toBe(
+        'Chile Summer Time'
+      )
+    }
+  }
+
+  for (const zone of ['Europe/Dublin', 'Eire']) {
+    expect(tzName('en-US', zone, 'short', '2026-01-15T12:00:00Z')).toBe('GMT+0')
+    expect(tzName('en-US', zone, 'long', '2026-01-15T12:00:00Z')).toBe(
+      'Greenwich Mean Time'
+    )
+    expect(tzName('en-US', zone, 'short', '2026-07-15T12:00:00Z')).toBe('GMT+1')
+    expect(tzName('en-US', zone, 'long', '2026-07-15T12:00:00Z')).toBe(
+      'Irish Standard Time'
+    )
+  }
+
+  for (const zone of ['America/Whitehorse', 'America/Dawson']) {
+    for (const iso of ['2026-01-15T18:00:00Z', '2026-12-18T18:00:00Z']) {
+      expect(tzName('en-US', zone, 'short', iso), `${zone} short ${iso}`).toBe(
+        'GMT-7'
+      )
+      expect(tzName('en-US', zone, 'long', iso), `${zone} long ${iso}`).toBe(
+        'Yukon Time'
+      )
+    }
+  }
 })

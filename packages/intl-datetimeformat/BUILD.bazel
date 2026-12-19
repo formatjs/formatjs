@@ -36,6 +36,7 @@ TEST_LOCALES = [
     "en-GB",
     "en-CA",
     "fr",
+    "fr-CA",
     "ja",
     "ko",
     "my",
@@ -216,6 +217,7 @@ formatjs_test(
         ":tests-locale-data-en-GB",  # keep: generated locale data imported by tests
         ":tests-locale-data-fa",  # keep: generated locale data imported by tests
         ":tests-locale-data-fi",  # keep: generated locale data imported by tests
+        ":tests-locale-data-fr-CA",  # keep: generated locale data imported by tests
         ":tests-locale-data-ja",  # keep: generated locale data imported by tests
         ":tests-locale-data-ko",  # keep: generated locale data imported by tests
         ":tests-locale-data-my",  # keep: generated locale data imported by tests
@@ -776,6 +778,7 @@ formatjs_test(
         "//:node_modules/@types/minimist",
         "//:node_modules/@types/node",
         "//:node_modules/cldr-bcp47",
+        "//:node_modules/cldr-core",
         "//:node_modules/fs-extra",
         "//:node_modules/json-stable-stringify",
         "//:node_modules/minimist",

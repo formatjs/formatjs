@@ -60,7 +60,7 @@ it('reconstructs every finite IANA offset event, final cutoff and future rule', 
     }
   }
   expect(names).toHaveLength(457)
-  expect(rows).toBe(19793)
+  expect(rows).toBe(19794)
   expect(() => unpackCompactTimeZone('__proto__')).toThrow(RangeError)
 }, 60000)
 
