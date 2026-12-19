@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.4.0](https://github.com/formatjs/formatjs/compare/formatjs_linter_v0.3.1...formatjs_linter_v0.4.0) (2026-12-19)
+
+
+### Features
+
+* **formatjs_linter:** add default-on type-aware linting via tsrs ([#8528](https://github.com/formatjs/formatjs/issues/8528)) ([8ed8da8](https://github.com/formatjs/formatjs/commit/8ed8da808612c5e324b7996da628cef76a20f771))
+
 ## [0.3.1](https://github.com/formatjs/formatjs/compare/formatjs_linter_v0.3.0...formatjs_linter_v0.3.1) (2026-12-16)
 
 

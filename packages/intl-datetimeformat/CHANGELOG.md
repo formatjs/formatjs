@@ -3,6 +3,22 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [9.0.0](https://github.com/formatjs/formatjs/compare/@formatjs/intl-datetimeformat@8.2.4...@formatjs/intl-datetimeformat@9.0.0) (2026-12-19)
+
+
+### ⚠ BREAKING CHANGES
+
+* **@formatjs/ts-transformer:** `@formatjs/ts-transformer` now uses TypeScript 7.1's `typescript/ast`, `typescript/ast/factory`, and `typescript/sync` APIs as a standalone source-to-source `transform(sourceText, opts)` / `transformSourceFile(sf, opts)` transform instead of the removed TS <= 6 `TransformerFactory` API. The `ts-jest-integration` subpath export, `ts-jest`, `ts-loader`, and the `@typescript/typescript6` compatibility shim have been removed across the repository.
+
+### Features
+
+* **@formatjs/ts-transformer:** upgrade to TypeScript 7.1.2 and drop TS 6 ([#8527](https://github.com/formatjs/formatjs/issues/8527)) ([3b8872a](https://github.com/formatjs/formatjs/commit/3b8872a225a462aa028bfa85f54e3d0f873f3273))
+
+
+### Bug Fixes
+
+* **@formatjs/intl-datetimeformat:** apply CLDR metazone DST overrides for permanent and negative DST time zones ([#8523](https://github.com/formatjs/formatjs/issues/8523)) ([3287fd0](https://github.com/formatjs/formatjs/commit/3287fd0c726ef27ee95625f9ef9b7e7739e43127))
+
 ## [8.2.4](https://github.com/formatjs/formatjs/compare/@formatjs/intl-datetimeformat@8.2.3...@formatjs/intl-datetimeformat@8.2.4) (2026-12-18)
 
 

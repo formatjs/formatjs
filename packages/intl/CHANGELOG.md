@@ -3,6 +3,15 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [6.2.3](https://github.com/formatjs/formatjs/compare/@formatjs/intl@6.2.2...@formatjs/intl@6.2.3) (2026-12-19)
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * intl-messageformat bumped to 13.0.0
+
 ## [6.2.2](https://github.com/formatjs/formatjs/compare/@formatjs/intl@6.2.1...@formatjs/intl@6.2.2) (2026-12-18)
 
 
