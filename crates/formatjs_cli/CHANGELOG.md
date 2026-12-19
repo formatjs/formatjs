@@ -1,5 +1,19 @@
 # Changelog
 
+## [1.17.1](https://github.com/formatjs/formatjs/compare/formatjs_cli_v1.17.0...formatjs_cli_v1.17.1) (2026-12-19)
+
+
+### Bug Fixes
+
+* **formatjs_linter:** eagerly initialize tsrs checker pool to prevent parallel deadlock ([#8530](https://github.com/formatjs/formatjs/issues/8530)) ([d693399](https://github.com/formatjs/formatjs/commit/d6933993f8e35afcb2d1b2fd9add2c7467872e14))
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * formatjs_linter bumped from 0.4.0 to 0.4.1
+
 ## [1.17.0](https://github.com/formatjs/formatjs/compare/formatjs_cli_v1.16.0...formatjs_cli_v1.17.0) (2026-12-19)
 
 
