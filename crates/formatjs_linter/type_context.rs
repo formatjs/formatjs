@@ -212,6 +212,14 @@ impl TypeProject {
             )
         })?;
 
+        // Eagerly initialize the checker pool before sharing `TypeProject` across parallel worker
+        // threads. `CheckerPoolImpl::create_checkers` initializes a `OnceLock` while dispatching
+        // work to `tsrs_compiler::worker_pool()` (a separate Rayon pool). If that lazy init runs
+        // inside another Rayon pool (e.g. `files.par_iter()`), Rayon's cross-pool `in_worker_cross`
+        // lets the initializing thread steal a sibling file task and re-enter the same `OnceLock`,
+        // causing a self-deadlock.
+        drop(program.get_type_checker(&ctx));
+
         Ok(Self {
             program,
             _regions: regions,

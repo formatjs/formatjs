@@ -827,4 +827,81 @@ intl.formatMessage({ defaultMessage: "{count, number}" }, { count: "literal" });
         assert_eq!(res.error_count, 1, "output:\n{}", res.output);
         assert!(res.diagnostics[0].message.contains("got string"));
     }
+
+    #[test]
+    fn lint_type_aware_many_files_in_parallel_does_not_deadlock() {
+        let dir = tempdir().unwrap();
+        let tsconfig_path = dir.path().join("tsconfig.json");
+        fs::write(
+            &tsconfig_path,
+            r#"{
+              "compilerOptions": {
+                "target": "ES2022",
+                "module": "ESNext",
+                "moduleResolution": "bundler",
+                "strict": true,
+                "noEmit": true
+              },
+              "include": ["**/*.ts"]
+            }"#,
+        )
+        .unwrap();
+        let config_path = dir.path().join(".formatjsrc.json");
+        fs::write(
+            &config_path,
+            r#"{
+              "rules": {
+                "formatjs/enforce-message-types": "error"
+              }
+            }"#,
+        )
+        .unwrap();
+        let types_file = dir.path().join("shared_types.ts");
+        fs::write(
+            &types_file,
+            "export const badCount: string = '42';\nexport const goodCount: number = 42;\n",
+        )
+        .unwrap();
+
+        let mut files = Vec::new();
+        for i in 0..32 {
+            let file = dir.path().join(format!("file_{i:02}.ts"));
+            let val = if i % 2 == 0 { "badCount" } else { "goodCount" };
+            fs::write(
+                &file,
+                format!(
+                    r#"import {{ badCount, goodCount }} from "./shared_types";
+declare const intl: {{ formatMessage: (d: any, v?: any) => string }};
+intl.formatMessage({{ defaultMessage: "Count: {{count, number}}" }}, {{ count: {val} }});
+"#
+                ),
+            )
+            .unwrap();
+            files.push(file.to_string_lossy().into_owned());
+        }
+
+        let opts = LintOptions {
+            files,
+            config: Some(config_path),
+            tsconfig: Some(tsconfig_path),
+            ..Default::default()
+        };
+
+        // Run on the global Rayon pool (default parallelism).
+        let res = lint_to_output(&opts).unwrap();
+        assert_eq!(res.error_count, 16, "output:\n{}", res.output);
+        assert!(res.diagnostics.iter().all(|d| {
+            d.rule == "formatjs/enforce-message-types" && d.message.contains("got string")
+        }));
+
+        // Also verify under a single-threaded Rayon pool (equivalent to RAYON_NUM_THREADS=1).
+        let single_thread_pool = rayon::ThreadPoolBuilder::new()
+            .num_threads(1)
+            .build()
+            .unwrap();
+        let single_res = single_thread_pool
+            .install(|| lint_to_output(&opts))
+            .unwrap();
+        assert_eq!(single_res.error_count, 16, "output:\n{}", single_res.output);
+    }
 }
