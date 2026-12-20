@@ -9,6 +9,10 @@ type Metadata = {
 
 const metadata = (docsMetadata as any).default as Record<string, Metadata>
 
+const OG_IMAGE_URL = 'https://formatjs.github.io/img/og-card.png'
+const OG_IMAGE_ALT =
+  'FormatJS - Internationalize your web apps on the client & server'
+
 export function Head(): React.ReactNode {
   const pageContext = usePageContext()
   const path = (pageContext.routeParams as {path?: string})?.path || ''
@@ -22,7 +26,7 @@ export function Head(): React.ReactNode {
 
   const fullTitle = `${docMeta.title} | FormatJS`
   const description = docMeta.description
-  const url = `https://formatjs.io/docs/${path}`
+  const url = `https://formatjs.github.io/docs/${path}`
 
   return (
     <>
@@ -32,9 +36,14 @@ export function Head(): React.ReactNode {
       <meta property="og:description" content={description} />
       <meta property="og:type" content="article" />
       <meta property="og:url" content={url} />
-      <meta name="twitter:card" content="summary" />
+      <meta property="og:image" content={OG_IMAGE_URL} />
+      <meta property="og:image:width" content="1200" />
+      <meta property="og:image:height" content="630" />
+      <meta property="og:image:alt" content={OG_IMAGE_ALT} />
+      <meta name="twitter:card" content="summary_large_image" />
       <meta name="twitter:title" content={fullTitle} />
       <meta name="twitter:description" content={description} />
+      <meta name="twitter:image" content={OG_IMAGE_URL} />
       <link rel="canonical" href={url} />
     </>
   )

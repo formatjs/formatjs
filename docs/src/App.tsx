@@ -59,6 +59,9 @@ function AppContent({
   React.useEffect(() => {
     if (pathname === '/') {
       document.title = intl.formatMessage(messages.homeTitle)
+      document
+        .querySelector('link[rel="canonical"]')
+        ?.setAttribute('href', 'https://formatjs.github.io/')
       return
     }
 
@@ -86,7 +89,7 @@ function AppContent({
 
     document
       .querySelector('link[rel="canonical"]')
-      ?.setAttribute('href', `https://formatjs.io/docs/${path}`)
+      ?.setAttribute('href', `https://formatjs.github.io/docs/${path}`)
   }, [pathname, intl])
 
   return (
