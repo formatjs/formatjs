@@ -139,7 +139,11 @@ formatjs_library(
         "//:node_modules/@formatjs/cli-native-win32-x64",
     ],
     package_types = "index.d.ts",
-    repository = "formatjs/formatjs.git",
+    repository = {
+        "type": "git",
+        "url": "https://github.com/formatjs/formatjs.git",
+        "directory": "packages/cli-lib",
+    },
     tsconfig = packages_tsconfig(ESNEXT_TSCONFIG),
     tsconfig_types = ["node"],
     type = "module",

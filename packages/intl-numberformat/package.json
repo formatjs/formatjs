@@ -16,7 +16,11 @@
     "Linjie Ding <linjie@airtable.com>",
     "Long Ho <holevietlong@gmail.com>"
   ],
-  "repository": "formatjs/formatjs.git",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/formatjs/formatjs.git",
+    "directory": "packages/intl-numberformat"
+  },
   "type": "module",
   "sideEffects": [
     "./polyfill.js",

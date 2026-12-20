@@ -16,7 +16,11 @@
   "bugs": "https://github.com/formatjs/formatjs/issues",
   "license": "MIT",
   "author": "Long Ho <holevietlong@gmail.com>",
-  "repository": "formatjs/formatjs.git",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/formatjs/formatjs.git",
+    "directory": "packages/intl-getcanonicallocales"
+  },
   "type": "module",
   "sideEffects": [
     "./polyfill.js",

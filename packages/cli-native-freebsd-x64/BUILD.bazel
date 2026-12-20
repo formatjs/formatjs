@@ -22,7 +22,11 @@ generate_package_json(
     os = [
         "freebsd",
     ],
-    repository = "formatjs/formatjs.git",
+    repository = {
+        "type": "git",
+        "url": "https://github.com/formatjs/formatjs.git",
+        "directory": "packages/cli-native-freebsd-x64",
+    },
     version = "1.1.12",  # x-release-please-version
     exports = {
         ".": "./formatjs_cli_napi.node",
