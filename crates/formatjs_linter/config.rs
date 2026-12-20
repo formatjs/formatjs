@@ -167,12 +167,20 @@ pub struct PropPatterns {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Default)]
+pub struct ValuePatterns {
+    #[serde(default)]
+    pub exclude: Vec<String>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Default)]
 #[serde(rename_all = "camelCase")]
 pub struct NoLiteralStringInJsxOptions {
     #[serde(default)]
     pub props: PropPatterns,
     #[serde(default)]
     pub children: IncludeExcludePatterns,
+    #[serde(default)]
+    pub values: ValuePatterns,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Default)]
@@ -300,6 +308,7 @@ impl LintConfig {
                     exclude: Vec::new(),
                 },
                 children: IncludeExcludePatterns::default(),
+                values: ValuePatterns::default(),
             },
         );
         cfg.rules.blocklist_elements = RuleEntry::with(
@@ -343,6 +352,7 @@ impl LintConfig {
                     exclude: Vec::new(),
                 },
                 children: IncludeExcludePatterns::default(),
+                values: ValuePatterns::default(),
             },
         );
         cfg.rules.no_literal_number_symbol = RuleEntry::error();

@@ -715,6 +715,27 @@ The default prop checks are:
 }
 ```
 
+#### Excluding literal values by regex (`formatjs lint` / `formatjs_linter`)
+
+In the native Rust linter ([`formatjs lint`](/docs/tooling/cli#linting) / [`formatjs_linter`](/docs/rust/linter)), you can also pass `values.exclude` with regular expression patterns to ignore specific literal string values (such as punctuation-only separators or non-breaking spaces) across JSX text, string literals, static template literals, JSX attributes, and type-resolved string literal constants:
+
+```json
+{
+  "rules": {
+    "formatjs/no-literal-string-in-jsx": [
+      "error",
+      {
+        "values": {
+          "exclude": ["^[^\\p{L}]+$"]
+        }
+      }
+    ]
+  }
+}
+```
+
+By default, `values.exclude` is empty (`[]`), so no literal values are excluded unless configured.
+
 ### `no-literal-string-in-object`
 
 This prevents untranslated strings in chosen object properties.

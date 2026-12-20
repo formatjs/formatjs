@@ -136,6 +136,12 @@ fn lint_with_config(raw_json: &str, rel_path: &str, source: &str) -> anyhow::Res
 }
 ```
 
+For `formatjs/no-literal-string-in-jsx`, `formatjs_linter` also supports an
+optional `values.exclude` list of regular expression patterns to skip matching
+literal values (for example `["^[^\\p{L}]+$"]` for punctuation-only separators)
+across JSX text, string literals, static template literals, JSX props, and
+`tsrs`-resolved string literal constants. By default `values.exclude` is empty.
+
 ## Inline disable directives
 
 `lint_source` and `lint_program` honor inline suppression comments in JS, TS,
