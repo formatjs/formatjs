@@ -125,7 +125,6 @@ component_visual_test(
     matching = ":vrt_matching",
     playwright = ":playwright",
     shell = ":editor_shell",
-    tags = ["manual"],
     target_platform = "//platforms:linux_x86_64_gnu",
 )
 
@@ -137,7 +136,6 @@ visual_test(
     matching = ":vrt_matching",
     playwright = ":playwright",
     server = ":editor_server",
-    tags = ["manual"],
     target_platform = "//platforms:linux_x86_64_gnu",
     tests = ":e2e_visual_specs",
 )
@@ -147,7 +145,6 @@ web_e2e_test(
     browser = ":browser",
     playwright = ":playwright",
     server = ":editor_server",
-    tags = ["manual"],
     target_platform = "//platforms:linux_x86_64_gnu",
     tests = ":e2e_specs",
 )
@@ -157,7 +154,6 @@ component_browser_test(
     browser = ":browser",
     playwright = ":playwright",
     shell = ":editor_shell",
-    tags = ["manual"],
     target_platform = "//platforms:linux_x86_64_gnu",
     tests = ":component_specs",
 )
@@ -170,7 +166,6 @@ test_suite(
 
 test_suite(
     name = "browser_tests",
-    tags = ["manual"],
     tests = [
         ":component_test",
         ":e2e_test",
