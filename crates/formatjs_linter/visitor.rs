@@ -2,8 +2,9 @@ use crate::config::LintConfig;
 use crate::diagnostic::LintDiagnostic;
 use crate::directives::DisableDirectives;
 use crate::rules::{
-    LintContext, descriptor_literal, hardcoded_locale, message_concat, message_types,
-    message_types_gen, native_locale_format, plural_placeholder, unlocalized_sort,
+    LintContext, descriptor_literal, hardcoded_currency, hardcoded_locale, manual_plural,
+    message_concat, message_types, message_types_gen, native_locale_format, plural_placeholder,
+    unlocalized_sort,
 };
 use crate::type_context::FileTypeContext;
 use crate::util::{
@@ -13,9 +14,10 @@ use crate::util::{
 use oxc::ast_visit::{Visit, walk};
 use oxc_allocator::Allocator;
 use oxc_ast::ast::{
-    BindingPattern, CallExpression, Expression, JSXAttribute, JSXAttributeItem, JSXAttributeName,
-    JSXAttributeValue, JSXChild, JSXElement, JSXFragment, JSXOpeningElement, NewExpression,
-    ObjectExpression, Program, VariableDeclarator,
+    BinaryExpression, BindingPattern, CallExpression, ConditionalExpression, Expression,
+    JSXAttribute, JSXAttributeItem, JSXAttributeName, JSXAttributeValue, JSXChild, JSXElement,
+    JSXFragment, JSXOpeningElement, NewExpression, ObjectExpression, Program,
+    TaggedTemplateExpression, TemplateLiteral, VariableDeclarator,
 };
 use oxc_parser::Parser;
 use oxc_span::{GetSpan, SourceType, Span};
@@ -42,6 +44,12 @@ pub struct FormatJsVisitor<'a> {
     /// CallExpression spans already handled by TypeScript `enforce-message-types`
     /// contract verification/generation.
     handled_message_type_calls: HashSet<Span>,
+    /// Stack of enclosing `TemplateLiteral` expression spans (used by `no-manual-plural` to
+    /// detect when a ternary sits alongside the same count expression in a template literal).
+    template_expr_spans_stack: Vec<Vec<Span>>,
+    /// True only when visiting the immediate `quasi` of a `TaggedTemplateExpression` so
+    /// DSL tagged templates (e.g. `sql`, `gql`) are not flagged by `no-hardcoded-currency`.
+    in_tagged_template_quasi: bool,
 }
 
 impl<'a> FormatJsVisitor<'a> {
@@ -61,6 +69,8 @@ impl<'a> FormatJsVisitor<'a> {
             format_message_var_symbols: HashSet::new(),
             message_descriptor_spans: HashSet::new(),
             handled_message_type_calls: HashSet::new(),
+            template_expr_spans_stack: Vec::new(),
+            in_tagged_template_quasi: false,
         }
     }
 
@@ -351,6 +361,19 @@ impl<'a> Visit<'a> for FormatJsVisitor<'a> {
         {
             descriptor_literal::check_no_literal_string_in_jsx(&mut self.ctx, el);
         }
+        if self
+            .ctx
+            .config
+            .rules
+            .no_hardcoded_currency
+            .severity
+            .is_enabled()
+        {
+            hardcoded_currency::check_no_hardcoded_currency_jsx_children(
+                &mut self.ctx,
+                &el.children,
+            );
+        }
         self.jsx_parent_tag_stack
             .push(Some(el.opening_element.name.span()));
         walk::walk_jsx_element(self, el);
@@ -358,9 +381,89 @@ impl<'a> Visit<'a> for FormatJsVisitor<'a> {
     }
 
     fn visit_jsx_fragment(&mut self, frag: &JSXFragment<'a>) {
+        if self
+            .ctx
+            .config
+            .rules
+            .no_hardcoded_currency
+            .severity
+            .is_enabled()
+        {
+            hardcoded_currency::check_no_hardcoded_currency_jsx_children(
+                &mut self.ctx,
+                &frag.children,
+            );
+        }
         self.jsx_parent_tag_stack.push(None);
         walk::walk_jsx_fragment(self, frag);
         self.jsx_parent_tag_stack.pop();
+    }
+
+    fn visit_conditional_expression(&mut self, cond: &ConditionalExpression<'a>) {
+        if self.ctx.config.rules.no_manual_plural.severity.is_enabled() {
+            let siblings = self.template_expr_spans_stack.last().map(|v| v.as_slice());
+            manual_plural::check_no_manual_plural(&mut self.ctx, cond, siblings);
+        }
+        walk::walk_conditional_expression(self, cond);
+    }
+
+    fn visit_binary_expression(&mut self, bin: &BinaryExpression<'a>) {
+        if self
+            .ctx
+            .config
+            .rules
+            .no_hardcoded_currency
+            .severity
+            .is_enabled()
+        {
+            hardcoded_currency::check_no_hardcoded_currency_binary(&mut self.ctx, bin);
+        }
+        walk::walk_binary_expression(self, bin);
+    }
+
+    fn visit_tagged_template_expression(&mut self, tagged: &TaggedTemplateExpression<'a>) {
+        self.visit_expression(&tagged.tag);
+        if let Some(type_args) = &tagged.type_arguments {
+            self.visit_ts_type_parameter_instantiation(type_args);
+        }
+        let prev = self.in_tagged_template_quasi;
+        self.in_tagged_template_quasi = true;
+        self.visit_template_literal(&tagged.quasi);
+        self.in_tagged_template_quasi = prev;
+    }
+
+    fn visit_template_literal(&mut self, tpl: &TemplateLiteral<'a>) {
+        let is_tagged = self.in_tagged_template_quasi;
+        self.in_tagged_template_quasi = false;
+
+        if !is_tagged
+            && self
+                .ctx
+                .config
+                .rules
+                .no_hardcoded_currency
+                .severity
+                .is_enabled()
+        {
+            hardcoded_currency::check_no_hardcoded_currency_template(&mut self.ctx, tpl);
+        }
+
+        let track_siblings = self.ctx.config.rules.no_manual_plural.severity.is_enabled()
+            && !tpl.expressions.is_empty();
+        if track_siblings {
+            let spans = tpl
+                .expressions
+                .iter()
+                .map(|e| e.without_parentheses().span())
+                .collect();
+            self.template_expr_spans_stack.push(spans);
+            walk::walk_template_literal(self, tpl);
+            self.template_expr_spans_stack.pop();
+        } else {
+            walk::walk_template_literal(self, tpl);
+        }
+
+        self.in_tagged_template_quasi = is_tagged;
     }
 
     fn visit_jsx_attribute(&mut self, attr: &JSXAttribute<'a>) {

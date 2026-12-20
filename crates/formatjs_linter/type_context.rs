@@ -835,6 +835,28 @@ impl FileTypeContext<'_> {
         let ty = self.checker.get_type_at_location(node);
         is_string_array_type(&mut self.checker, ty, 0)
     }
+
+    /// Returns `true` if TypeScript confirms that all non-nullish members of the expression at
+    /// `span` are `number` (including numeric literal unions, boxed `Number`, and type parameters
+    /// constrained to `number`), excluding enums (`Enum` / `EnumLiteral`), `bigint`, `boolean`,
+    /// `string`, `any`, `unknown`, and object types.
+    pub fn is_number_type(&mut self, span: Span) -> bool {
+        let Some(ty) = self.get_value_type_at_span(span) else {
+            return false;
+        };
+        is_numeric_ts_type(&mut self.checker, ty, false, 0)
+    }
+
+    /// Returns `true` if TypeScript confirms that all non-nullish members of the expression at
+    /// `span` are numeric (`number`, `bigint`, numeric literal unions, boxed `Number`, or type
+    /// parameters constrained to numeric types), excluding enums (`Enum` / `EnumLiteral`),
+    /// `string`, `boolean`, `any`, `unknown`, and object types.
+    pub fn is_numeric_type(&mut self, span: Span) -> bool {
+        let Some(ty) = self.get_value_type_at_span(span) else {
+            return false;
+        };
+        is_numeric_ts_type(&mut self.checker, ty, true, 0)
+    }
 }
 
 fn symbol_identity(sym: P<Symbol>) -> usize {
@@ -2043,6 +2065,50 @@ fn is_string_array_type(checker: &mut Checker, ty: P<Type>, depth: u8) -> bool {
             && elem_types
                 .iter()
                 .all(|&elem| is_strict_string_element_type(checker, elem));
+    }
+    false
+}
+
+fn is_numeric_ts_type(checker: &mut Checker, ty: P<Type>, allow_bigint: bool, depth: u8) -> bool {
+    if depth > 4 {
+        return false;
+    }
+    let ty = resolve_type_parameter(checker, ty);
+    let flags = ty.flags();
+    if flags.intersects(
+        TypeFlags::AnyOrUnknown
+            | TypeFlags::Never
+            | TypeFlags::TypeParameter
+            | TypeFlags::IndexedAccess
+            | TypeFlags::Conditional
+            | TypeFlags::Substitution
+            | TypeFlags::Enum
+            | TypeFlags::EnumLiteral,
+    ) {
+        return false;
+    }
+    if ty.is_union() {
+        let mut has_numeric = false;
+        for &member in ty.types() {
+            let m = resolve_type_parameter(checker, member);
+            if m.flags()
+                .intersects(TypeFlags::Null | TypeFlags::Undefined | TypeFlags::Void)
+            {
+                continue;
+            }
+            if is_numeric_ts_type(checker, m, allow_bigint, depth + 1) {
+                has_numeric = true;
+            } else {
+                return false;
+            }
+        }
+        return has_numeric;
+    }
+    if flags.intersects(TypeFlags::Number | TypeFlags::NumberLiteral) || is_boxed_number_type(ty) {
+        return true;
+    }
+    if allow_bigint && flags.intersects(TypeFlags::BigInt | TypeFlags::BigIntLiteral) {
+        return true;
     }
     false
 }
@@ -4144,6 +4210,237 @@ intl.formatMessage(messages.richLink, { link: goodLinkVal });
                     .contains("tag placeholder \"link\" must be a function"))
                 .count(),
             2
+        );
+    }
+
+    #[test]
+    fn no_manual_plural_checks_number_comparisons_and_guards_false_positives() {
+        let (dir, project) = create_ts_project(&[
+            (
+                "types.ts",
+                r#"
+export enum StatusCode {
+  Inactive = 0,
+  Active = 1,
+  Pending = 2,
+}
+export const importedCount: number = 3;
+"#,
+            ),
+            (
+                "app.tsx",
+                r#"
+import { StatusCode, importedCount } from "./types";
+
+declare const count: number;
+declare const n: number;
+declare const items: string[];
+declare const maybeCount: number | undefined;
+declare const literalNumUnion: 0 | 1 | 2;
+declare const flag: boolean;
+declare const strVal: string;
+declare const status: StatusCode;
+declare const anyVal: any;
+declare const unknownVal: unknown;
+declare const mixedVal: number | string;
+declare const bigVal: bigint;
+declare function getLabel(): string;
+
+function genericCount<T extends number>(x: T) {
+  return x === 1 ? "item" : "items";
+}
+
+// Positive cases (14 diagnostics total including genericCount above):
+const p1 = count === 1 ? "item" : "items";
+const p2 = count !== 1 ? "files" : "file";
+const p3 = count > 1 ? `${count} items` : `${count} item`;
+const p4 = `${count} item${count === 1 ? "" : "s"}`;
+const p5 = `Found ${n} ${n === 1 ? "result" : "results"}`;
+const p6 = count == 1 ? "entry" : "entries";
+const p7 = count != 1 ? "categories" : "category";
+const p8 = count <= 1 ? "person" : "people";
+const p9 = count < 2 ? "1 box" : `${count} boxes`;
+const p10 = 1 === importedCount ? "child" : "children";
+const p11 = items.length === 1 ? "" : "es";
+const p12 = maybeCount === 0 ? "No items" : `${maybeCount} items`;
+const p13 = `There ${literalNumUnion === 1 ? "is" : "are"} ${literalNumUnion} items`;
+
+// Negative cases: non-number tested expressions (must produce 0 diagnostics):
+const n1 = (flag as boolean) == (1 as any) ? "item" : "items";
+const n2 = (strVal as any) === 1 ? "item" : "items";
+const n3 = status === 1 ? "item" : "items";
+const n4 = anyVal === 1 ? "item" : "items";
+const n5 = unknownVal === 1 ? "item" : "items";
+const n6 = mixedVal === 1 ? "item" : "items";
+const n7 = bigVal == (1 as any) ? "item" : "items";
+
+// Negative cases: non-string branches (must produce 0 diagnostics):
+const n8 = count === 1 ? 10 : 20;
+const n9 = count === 1 ? <span>item</span> : <span>items</span>;
+const n10 = count === 1 ? getLabel() : "items";
+const n11 = count === 1 ? strVal : "items";
+
+// Negative cases: unrelated non-plural strings (must produce 0 diagnostics):
+const n12 = count === 1 ? "active" : "inactive";
+const n13 = count === 1 ? "enabled" : "disabled";
+const n14 = count === 0 ? "ok" : "error";
+const n15 = count === 1 ? "first" : "other";
+const n16 = count === 1 ? "" : "extra";
+const n17 = count === 1 ? "is" : "are";
+const n18 = count > 5 ? "item" : "items";
+
+// Suppressed via inline directive:
+// formatjs-disable-next-line no-manual-plural
+const s1 = count === 1 ? "item" : "items";
+
+export { genericCount, p1, p2, p3, p4, p5, p6, p7, p8, p9, p10, p11, p12, p13, n1, n2, n3, n4, n5, n6, n7, n8, n9, n10, n11, n12, n13, n14, n15, n16, n17, n18, s1 };
+"#,
+            ),
+        ]);
+
+        let mut cfg = LintConfig::default();
+        cfg.rules.no_manual_plural = RuleEntry::error();
+
+        let diags = lint_project_file(&dir, &project, "app.tsx", &cfg);
+        assert_eq!(diags.len(), 14, "diagnostics: {diags:#?}");
+        for diag in &diags {
+            assert_eq!(diag.rule, "no-manual-plural");
+            assert!(
+                diag.message.contains("plural"),
+                "expected ICU plural recommendation in: {}",
+                diag.message
+            );
+        }
+
+        // Verify rule is opt-in (off by default in recommended and strict presets).
+        let rec_diags = lint_project_file(&dir, &project, "app.tsx", &LintConfig::recommended());
+        assert!(
+            !rec_diags.iter().any(|d| d.rule == "no-manual-plural"),
+            "recommended should not enable no-manual-plural"
+        );
+        let strict_diags = lint_project_file(&dir, &project, "app.tsx", &LintConfig::strict());
+        assert!(
+            !strict_diags.iter().any(|d| d.rule == "no-manual-plural"),
+            "strict should not enable no-manual-plural"
+        );
+    }
+
+    #[test]
+    fn no_hardcoded_currency_checks_numeric_interpolations_in_templates_binary_and_jsx() {
+        let (dir, project) = create_ts_project(&[
+            (
+                "types.ts",
+                r#"
+export enum Tier {
+  Basic = 1,
+  Pro = 2,
+}
+export const importedPrice: number = 19.99;
+export const importedCents: bigint = 1999n;
+"#,
+            ),
+            (
+                "app.tsx",
+                r#"
+import { Tier, importedPrice, importedCents } from "./types";
+
+declare const price: number;
+declare const amount: number;
+declare const total: number;
+declare const bigAmount: bigint;
+declare const numOrBigInt: number | bigint;
+declare const maybePrice: number | undefined;
+declare const strVar: string;
+declare const anyVal: any;
+declare const unknownVal: unknown;
+declare const objVal: { amount: number };
+declare const mixedVal: number | string;
+declare const tier: Tier;
+declare function sql(strings: TemplateStringsArray, ...values: unknown[]): string;
+
+function formatGeneric<T extends number>(val: T) {
+  return `$${val}`;
+}
+
+// Positive cases (18 diagnostics total including formatGeneric above):
+const t1 = `$${price}`;
+const t2 = `${amount}€`;
+const t3 = `£${total}`;
+const t4 = `¥${price}`;
+const t5 = `₹${price}`;
+const t6 = `₩${price}`;
+const t7 = `USD ${price}`;
+const t8 = `${price} USD`;
+const t9 = `Total: $${importedPrice}`;
+const t10 = `$${importedCents}`;
+const t11 = `$${numOrBigInt}`;
+const t12 = `EUR ${maybePrice}`;
+const b1 = "$" + price;
+const b2 = price + "€";
+const b3 = "USD " + bigAmount;
+const j1 = <span>${price}</span>;
+const j2 = <span>{price}€</span>;
+const j3 = <span>{price} USD</span>;
+
+// Negative cases: non-numeric types (must produce 0 diagnostics):
+const neg1 = `$${strVar}`;
+const neg2 = `${strVar}€`;
+const neg3 = `USD ${strVar}`;
+const neg4 = `$${anyVal}`;
+const neg5 = `$${unknownVal}`;
+const neg6 = `$${objVal}`;
+const neg7 = `$${mixedVal}`;
+const neg8 = `$${tier}`;
+const neg9 = "$" + strVar;
+const neg10 = strVar + "€";
+const neg11 = <span>${strVar}</span>;
+const neg12 = <span>{anyVal} USD</span>;
+const neg13 = <span>{unknownVal}€</span>;
+
+// Negative cases: non-currency text or tagged template DSL (must produce 0 diagnostics):
+const neg14 = `Count: ${price}`;
+const neg15 = `${price} items`;
+const neg16 = `ALL ${price}`;
+const neg17 = `TOP ${price}`;
+const neg18 = sql`SELECT * FROM items WHERE price > $${price}`;
+const neg19 = <span>{price} items</span>;
+
+// Suppressed via inline directive:
+// formatjs-disable-next-line no-hardcoded-currency
+const sup1 = `$${price}`;
+
+export { formatGeneric, t1, t2, t3, t4, t5, t6, t7, t8, t9, t10, t11, t12, b1, b2, b3, j1, j2, j3, neg1, neg2, neg3, neg4, neg5, neg6, neg7, neg8, neg9, neg10, neg11, neg12, neg13, neg14, neg15, neg16, neg17, neg18, neg19, sup1 };
+"#,
+            ),
+        ]);
+
+        let mut cfg = LintConfig::default();
+        cfg.rules.no_hardcoded_currency = RuleEntry::error();
+
+        let diags = lint_project_file(&dir, &project, "app.tsx", &cfg);
+        assert_eq!(diags.len(), 19, "diagnostics: {diags:#?}");
+        for diag in &diags {
+            assert_eq!(diag.rule, "no-hardcoded-currency");
+            assert!(
+                diag.message.contains("intl.formatNumber")
+                    && diag.message.contains("FormattedNumber"),
+                "expected formatNumber / FormattedNumber recommendation in: {}",
+                diag.message
+            );
+        }
+
+        // Verify rule is opt-in (off by default in recommended and strict presets).
+        let rec_diags = lint_project_file(&dir, &project, "app.tsx", &LintConfig::recommended());
+        assert!(
+            !rec_diags.iter().any(|d| d.rule == "no-hardcoded-currency"),
+            "recommended should not enable no-hardcoded-currency"
+        );
+        let strict_diags = lint_project_file(&dir, &project, "app.tsx", &LintConfig::strict());
+        assert!(
+            !strict_diags
+                .iter()
+                .any(|d| d.rule == "no-hardcoded-currency"),
+            "strict should not enable no-hardcoded-currency"
         );
     }
 }

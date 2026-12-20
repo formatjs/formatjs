@@ -1,4 +1,6 @@
+load("@bazel_lib//lib:write_source_files.bzl", "write_source_file")
 load("@rules_rs//rs:rust_library.bzl", "rust_library")
+load("//tools:index.bzl", "ts_run_binary")
 load("//tools:rust_test.bzl", "formatjs_rust_test")
 
 FORMATJS_LINTER_VERSION = "0.1.0"
@@ -19,9 +21,12 @@ rust_library(
         "directives.rs",
         "id_generator.rs",
         "lib.rs",
+        "rules/currency_data.rs",
         "rules/descriptor_literal.rs",
+        "rules/hardcoded_currency.rs",
         "rules/hardcoded_locale.rs",
         "rules/icu.rs",
+        "rules/manual_plural.rs",
         "rules/message_concat.rs",
         "rules/message_types.rs",
         "rules/message_types_gen.rs",
@@ -75,4 +80,20 @@ formatjs_rust_test(
         "@crates//:pretty_assertions",
         "@crates//:tempfile",
     ],
+)
+
+ts_run_binary(
+    name = "currency_data_generate",
+    outs = ["currency_data.generated.rs"],
+    args = [
+        "--out",
+        "$(rootpath currency_data.generated.rs)",
+    ],
+    tool = "//crates/formatjs_linter/scripts:currency_data",
+)
+
+write_source_file(
+    name = "currency_data",
+    in_file = ":currency_data_generate",
+    out_file = "rules/currency_data.rs",
 )

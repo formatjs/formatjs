@@ -5,10 +5,11 @@ title: Linter (Rust)
 `formatjs_linter` is a native Rust linter for FormatJS and `react-intl` built on
 [OXC](https://oxc.rs) AST visitors and [`tsrs`](https://github.com/oxc-project/tsrs)
 for native TypeScript type-aware analysis. It implements all 26 rules from
-[`eslint-plugin-formatjs`](/docs/tooling/linter) plus 4 native type-aware rules
-(`no-native-locale-format`, `no-message-concat`, `no-hardcoded-locale`, and
-`no-unlocalized-sort`) with autofix support, inline
-disable directives, and ESLint / `.oxlintrc.json` / `.formatjsrc.jsonc` JSON and JSONC configuration compatibility.
+[`eslint-plugin-formatjs`](/docs/tooling/linter) plus 6 native type-aware rules
+(`no-native-locale-format`, `no-message-concat`, `no-hardcoded-locale`,
+`no-unlocalized-sort`, `no-manual-plural`, and `no-hardcoded-currency`) with
+autofix support, inline disable directives, and ESLint / `.oxlintrc.json` /
+`.formatjsrc.jsonc` JSON and JSONC configuration compatibility.
 
 It powers the [`formatjs lint`](/docs/tooling/cli#linting) CLI command and can
 also be embedded directly into custom Rust tooling or OXC-based linters.
@@ -117,8 +118,9 @@ omitted, plus rich-text tag callback callability and 0–1 argument arity checks
 `enforce-placeholders`, `no-count-without-plural`,
 `no-literal-template-placeholder`, `no-literal-string-in-jsx`,
 `no-literal-string-in-object`, `prefer-formatted-message`,
-`no-native-locale-format`, `no-message-concat`, `no-hardcoded-locale`, and
-`no-unlocalized-sort`. It also resolves referenced
+`no-native-locale-format`, `no-message-concat`, `no-hardcoded-locale`,
+`no-unlocalized-sort`, `no-manual-plural`, and `no-hardcoded-currency`. It also
+resolves referenced
 message descriptors (such as `intl.formatMessage(messages.greeting, values)` or
 `<FormattedMessage {...messages.greeting} values={...} />`) defined via
 `defineMessage`, `defineMessages`, or `const` object literals in the same file
@@ -128,14 +130,15 @@ checks (`enforce-placeholders`, `enforce-message-types`,
 against the referenced `defaultMessage` without duplicating descriptor-definition
 diagnostics at call sites. Passing `None` (or using `lint_source` /
 `lint_program` on standalone snippets) runs syntactic checks only
-(`no-native-locale-format` and `no-unlocalized-sort` require type information
-and are no-ops without `FileTypeContext`, while `no-message-concat` and
-`no-hardcoded-locale` fall back to syntactic checks).
+(`no-native-locale-format`, `no-unlocalized-sort`, `no-manual-plural`, and
+`no-hardcoded-currency` require type information and are no-ops without
+`FileTypeContext`, while `no-message-concat` and `no-hardcoded-locale` fall back
+to syntactic checks).
 
 ## Native type-aware rules
 
 In addition to the 26 rules mirrored from `eslint-plugin-formatjs`,
-`formatjs_linter` provides four opt-in rules (off by default in both
+`formatjs_linter` provides six opt-in rules (off by default in both
 `recommended` and `strict` presets):
 
 ### `formatjs/no-native-locale-format`
@@ -229,6 +232,52 @@ names.sort(new Intl.Collator(intl.locale).compare)
 names.toSorted((a, b) => a.localeCompare(b, intl.locale))
 ```
 
+### `formatjs/no-manual-plural`
+
+Flags manual conditional/ternary pluralization where `tsrs` confirms the tested
+expression has `number` type (excluding `boolean`, `string`, enums, `any`, and
+`unknown`), the condition compares against `1`, `2`, or `0` (`=== 1`, `!== 1`,
+`> 1`, `<= 1`, `< 2`, `=== 0`, etc.), and both branches are string or template
+literals exhibiting plural suffix/inflection patterns (`''` vs `'s'`/`'es'`,
+`'item'` vs `'items'`, `'category'` vs `'categories'`, `'person'` vs `'people'`,
+etc.). Non-string branches and unrelated string pairs (such as
+`status === 1 ? 'active' : 'inactive'`) are not flagged, and the rule is a
+graceful no-op when type-aware linting is disabled.
+
+```ts
+// Invalid
+const label = count === 1 ? 'item' : 'items'
+const summary = `Found ${n} ${n === 1 ? 'result' : 'results'}`
+
+// Valid
+const summary = intl.formatMessage(
+  {defaultMessage: 'Found {n, plural, one {# result} other {# results}}'},
+  {n}
+)
+```
+
+### `formatjs/no-hardcoded-currency`
+
+Flags hardcoded currency formatting where a currency symbol (`$`, `€`, `£`, `¥`,
+`₹`, `₩`) or uppercase ISO 4217 currency code (`USD`, `EUR`, `GBP`, etc.) is
+adjacent to an interpolated numeric expression in template literals
+(`` `$${price}` ``, `` `${amount}€` ``, `` `${price} USD` ``), string
+concatenation (`'$' + price`, `price + '€'`), or JSX (`<span>${price}</span>`,
+`<span>{price} USD</span>`). Requires `tsrs` to confirm the interpolated
+expression has numeric type (`number`, `bigint`, or numeric union), avoiding
+false positives on `string`, `any`, `unknown`, objects, and tagged template
+DSLs. Graceful no-op when type-aware linting is disabled.
+
+```tsx
+// Invalid
+const label = `$${price}`
+const badge = <span>{price} EUR</span>
+
+// Valid
+const label = intl.formatNumber(price, {style: 'currency', currency: 'USD'})
+const badge = <FormattedNumber value={price} style="currency" currency="EUR" />
+```
+
 Enable any of these rules in `.formatjsrc.jsonc` / `.oxlintrc.json`:
 
 ```jsonc
@@ -238,6 +287,8 @@ Enable any of these rules in `.formatjsrc.jsonc` / `.oxlintrc.json`:
     "formatjs/no-message-concat": "error",
     "formatjs/no-hardcoded-locale": "error",
     "formatjs/no-unlocalized-sort": "error",
+    "formatjs/no-manual-plural": "error",
+    "formatjs/no-hardcoded-currency": "error",
   },
 }
 ```
@@ -297,9 +348,10 @@ For drop-in migration from ESLint or Oxlint, `oxlint-disable*` and
 All 26 ESLint-parity rules in `ALL_RULE_NAMES` match
 [`eslint-plugin-formatjs`](/docs/tooling/linter#available-rules) and are checked
 by a side-by-side conformance suite covering rule names, diagnostics, autofixes,
-and `recommended` / `strict` presets. `ALL_RULE_NAMES` also includes the 4
-native type-aware rules (`no-hardcoded-locale`, `no-message-concat`,
-`no-native-locale-format`, and `no-unlocalized-sort`, 30 rules total).
+and `recommended` / `strict` presets. `ALL_RULE_NAMES` also includes the 6
+native type-aware rules (`no-hardcoded-currency`, `no-hardcoded-locale`,
+`no-manual-plural`, `no-message-concat`, `no-native-locale-format`, and
+`no-unlocalized-sort`, 32 rules total).
 
 ## API documentation
 

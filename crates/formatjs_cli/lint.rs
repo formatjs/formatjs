@@ -642,11 +642,13 @@ mod tests {
         let text_res = lint_to_output(&text_opts).unwrap();
         assert_eq!(text_res.error_count, 0);
         let lines: Vec<&str> = text_res.output.lines().collect();
-        assert_eq!(lines.len(), 30);
+        assert_eq!(lines.len(), 32);
+        assert!(lines.contains(&"no-hardcoded-currency"));
         assert!(lines.contains(&"no-hardcoded-locale"));
         assert!(lines.contains(&"no-literal-number-symbol"));
         assert!(lines.contains(&"no-count-without-plural"));
         assert!(lines.contains(&"no-literal-template-placeholder"));
+        assert!(lines.contains(&"no-manual-plural"));
         assert!(lines.contains(&"no-message-concat"));
         assert!(lines.contains(&"no-native-locale-format"));
         assert!(lines.contains(&"no-plural-one-without-count"));
@@ -661,7 +663,7 @@ mod tests {
         let json_res = lint_to_output(&json_opts).unwrap();
         assert_eq!(json_res.error_count, 0);
         let parsed: Vec<String> = serde_json::from_str(&json_res.output).unwrap();
-        assert_eq!(parsed.len(), 30);
+        assert_eq!(parsed.len(), 32);
         assert_eq!(
             parsed,
             ALL_RULE_NAMES
