@@ -1,5 +1,19 @@
 # Changelog
 
+## [1.18.0](https://github.com/formatjs/formatjs/compare/formatjs_cli_v1.17.2...formatjs_cli_v1.18.0) (2026-12-20)
+
+
+### Features
+
+* **formatjs_linter:** support JSONC comments and trailing commas in linter config ([#8537](https://github.com/formatjs/formatjs/issues/8537)) ([09133aa](https://github.com/formatjs/formatjs/commit/09133aad3113a7d8547372c41fb7bd30bdae49dd))
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * formatjs_linter bumped from 0.5.0 to 0.6.0
+
 ## [1.17.2](https://github.com/formatjs/formatjs/compare/formatjs_cli_v1.17.1...formatjs_cli_v1.17.2) (2026-12-20)
 
 

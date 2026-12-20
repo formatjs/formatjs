@@ -1,6 +1,6 @@
 {
   "name": "@formatjs/cli",
-  "version": "6.24.3",
+  "version": "6.24.4",
   "description": "A CLI for formatjs.",
   "keywords": [
     "cli",
