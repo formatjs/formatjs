@@ -46,7 +46,11 @@ def calendar_package(calendar, version):
         license = "MIT",
         package_peer_deps = ["//:node_modules/@formatjs/intl-datetimeformat"],
         package_types = "index.d.ts",
-        repository = "formatjs/formatjs.git",
+        repository = {
+            "type": "git",
+            "url": "https://github.com/formatjs/formatjs.git",
+            "directory": "packages/" + package,
+        },
         type = "module",
         types = True,
         version = version,

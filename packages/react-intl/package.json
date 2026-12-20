@@ -118,7 +118,11 @@
     "Yang Su <yang@quip.com>",
     "zouxuoz <zouxuoz@gmail.com>"
   ],
-  "repository": "git@github.com:formatjs/formatjs.git",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/formatjs/formatjs.git",
+    "directory": "packages/react-intl"
+  },
   "type": "module",
   "sideEffects": false,
   "types": "index.d.ts",

@@ -25,7 +25,11 @@ generate_package_json(
     os = [
         "linux",
     ],
-    repository = "formatjs/formatjs.git",
+    repository = {
+        "type": "git",
+        "url": "https://github.com/formatjs/formatjs.git",
+        "directory": "packages/cli-native-linux-arm64",
+    },
     version = "1.2.51",  # x-release-please-version
     exports = {
         ".": "./formatjs_cli_napi.node",

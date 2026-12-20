@@ -102,7 +102,11 @@ formatjs_library(
             "optional": True,
         },
     },
-    repository = "formatjs/formatjs.git",
+    repository = {
+        "type": "git",
+        "url": "https://github.com/formatjs/formatjs.git",
+        "directory": "packages/unplugin",
+    },
     tsconfig = packages_tsconfig(ESNEXT_SKIP_LIB_CHECK_TSCONFIG),
     tsconfig_types = ["node"],
     type = "module",
