@@ -1,5 +1,14 @@
 # Changelog
 
+## [1.17.2](https://github.com/formatjs/formatjs/compare/formatjs_cli_v1.17.1...formatjs_cli_v1.17.2) (2026-12-20)
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * formatjs_linter bumped from 0.4.1 to 0.5.0
+
 ## [1.17.1](https://github.com/formatjs/formatjs/compare/formatjs_cli_v1.17.0...formatjs_cli_v1.17.1) (2026-12-19)
 
 
