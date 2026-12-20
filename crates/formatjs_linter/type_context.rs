@@ -3,7 +3,7 @@ use oxc_ast::ast::{CallExpression, ChainElement, Expression};
 use oxc_span::{GetSpan, Span};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
-use tsrs_ast::{Kind, Node, SourceFile, Symbol, SymbolFlags};
+use tsrs_ast::{Kind, Node, NodeFlags, SourceFile, Symbol, SymbolFlags};
 use tsrs_astnav::{get_start_of_node, get_token_at_position};
 use tsrs_checker::{Checker, ContextFlags, LiteralValue, SignatureKind, Type, TypeFlags};
 use tsrs_compiler::{
@@ -73,6 +73,14 @@ pub struct ResolvedProperty {
     pub name: String,
     pub optional: bool,
     ts_type: P<Type>,
+}
+
+/// Static message descriptor fields resolved via `tsrs` from a referenced descriptor expression
+/// (such as `messages.greeting`, `greetingMessage`, or `{...messages.greeting}`).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ResolvedMessageDescriptor {
+    pub default_message: String,
+    pub id: Option<String>,
 }
 
 /// A loaded TypeScript project backed by `oxc-project/tsrs`.
@@ -434,21 +442,67 @@ impl FileTypeContext<'_> {
         Some(out)
     }
 
-    /// If the expression at `span` has an object type whose `defaultMessage` property is a
-    /// string literal type (for example from `as const`), return that string literal.
-    pub fn resolve_static_default_message(&mut self, span: Span) -> Option<String> {
+    /// Returns `true` if the object-typed expression at `span` (for example a JSX spread attribute
+    /// `{...messages.greeting}`) resolves to a closed object type that does NOT define `prop_name`.
+    pub fn object_definitely_lacks_property(&mut self, span: Span, prop_name: &str) -> bool {
+        let Some(props) = self.resolve_object_properties(span) else {
+            return false;
+        };
+        !props.iter().any(|p| p.name == prop_name)
+    }
+
+    /// Resolve a referenced message descriptor expression at `span` (such as `messages.greeting`,
+    /// `greetingMessage`, or `{...messages.greeting}`) to its static `defaultMessage` (and optional
+    /// `id`) via `tsrs`.
+    ///
+    /// Checks both string-literal property types (e.g. `as const` or literal type annotations) and
+    /// symbol/declaration/property lookup across the `tsrs` program (covering same-file and
+    /// cross-file `defineMessage` / `defineMessages` calls, `const` object literals, re-exports,
+    /// default exports, and destructured bindings).
+    ///
+    /// Returns `None` when the expression does not resolve to a descriptor with a static string
+    /// `defaultMessage`.
+    pub fn resolve_referenced_descriptor(
+        &mut self,
+        span: Span,
+    ) -> Option<ResolvedMessageDescriptor> {
         let node = self.find_node_at_span(span)?;
+
+        // 1. Fast path: string-literal property type (e.g. `as const`, literal type annotations).
         let ty = self.checker.get_type_at_location(node);
         let ty = resolve_type_parameter(&mut self.checker, ty);
-        if ty
+        if !ty
             .flags()
             .intersects(TypeFlags::AnyOrUnknown | TypeFlags::Never)
+            && let Some(sym) = self.checker.get_property_of_type(ty, "defaultMessage")
         {
-            return None;
+            let prop_ty = self.checker.get_type_of_symbol(sym);
+            if let Some(dm) = extract_string_literal(prop_ty) {
+                let id = self
+                    .checker
+                    .get_property_of_type(ty, "id")
+                    .and_then(|id_sym| {
+                        let id_ty = self.checker.get_type_of_symbol(id_sym);
+                        extract_string_literal(id_ty).map(str::to_string)
+                    });
+                return Some(ResolvedMessageDescriptor {
+                    default_message: dm.to_string(),
+                    id,
+                });
+            }
         }
-        let sym = self.checker.get_property_of_type(ty, "defaultMessage")?;
-        let prop_ty = self.checker.get_type_of_symbol(sym);
-        extract_string_literal(prop_ty).map(str::to_string)
+
+        // 2. Symbol / declaration / AST resolution across the `tsrs` program.
+        let obj_lit = resolve_expr_to_object_literal(&mut self.checker, node, 0)?;
+        extract_descriptor_from_tsrs_object(&mut self.checker, obj_lit, 0)
+    }
+
+    /// If the expression at `span` resolves to a message descriptor with a static `defaultMessage`
+    /// (via a string-literal property type or symbol/declaration lookup across the `tsrs` program),
+    /// return that `defaultMessage`.
+    pub fn resolve_static_default_message(&mut self, span: Span) -> Option<String> {
+        self.resolve_referenced_descriptor(span)
+            .map(|d| d.default_message)
     }
 
     /// Resolve the TypeScript type of the expression at `span`, handling shorthand object
@@ -715,6 +769,365 @@ impl FileTypeContext<'_> {
 
 fn symbol_identity(sym: P<Symbol>) -> usize {
     std::ptr::from_ref(&*sym) as usize
+}
+
+const MAX_DESCRIPTOR_RESOLVE_DEPTH: u8 = 12;
+
+fn unwrap_tsrs_expr(mut node: P<Node>) -> P<Node> {
+    loop {
+        match node.kind() {
+            Kind::ParenthesizedExpression => {
+                node = node.as_parenthesized_expression().expression();
+            }
+            Kind::AsExpression => {
+                node = node.as_as_expression().expression();
+            }
+            Kind::SatisfiesExpression => {
+                node = node.as_satisfies_expression().expression();
+            }
+            Kind::TypeAssertionExpression => {
+                node = node.as_type_assertion().expression();
+            }
+            Kind::NonNullExpression => {
+                node = node.as_non_null_expression().expression();
+            }
+            _ => return node,
+        }
+    }
+}
+
+fn is_const_variable_declaration(var_decl: P<Node>) -> bool {
+    var_decl
+        .parent()
+        .is_some_and(|list| list.flags().contains(NodeFlags::Const))
+}
+
+fn get_tsrs_property_name(node: P<Node>) -> Option<String> {
+    match node.kind() {
+        Kind::Identifier => Some(node.as_identifier().text().to_string()),
+        Kind::StringLiteral => Some(node.as_string_literal().text().to_string()),
+        Kind::NoSubstitutionTemplateLiteral => Some(
+            node.as_no_substitution_template_literal()
+                .text()
+                .to_string(),
+        ),
+        Kind::NumericLiteral => Some(node.as_numeric_literal().text().to_string()),
+        _ => None,
+    }
+}
+
+fn is_define_message_or_messages_call(checker: &mut Checker, call_node: P<Node>) -> bool {
+    let call = call_node.as_call_expression();
+    let callee = unwrap_tsrs_expr(call.expression);
+    match callee.kind() {
+        Kind::Identifier => {
+            let name = callee.as_identifier().text();
+            if name == "defineMessage" || name == "defineMessages" {
+                return true;
+            }
+            if let Some(mut sym) = checker.get_symbol_at_location_exported(callee) {
+                if sym.flags().contains(SymbolFlags::Alias) {
+                    sym = checker.get_aliased_symbol(sym);
+                }
+                let resolved_name = sym.name();
+                return resolved_name == "defineMessage" || resolved_name == "defineMessages";
+            }
+            false
+        }
+        Kind::PropertyAccessExpression => {
+            let name = callee.as_property_access_expression().name;
+            get_tsrs_property_name(name)
+                .is_some_and(|n| n == "defineMessage" || n == "defineMessages")
+        }
+        _ => false,
+    }
+}
+
+fn eval_tsrs_static_string(checker: &mut Checker, node: P<Node>, depth: u8) -> Option<String> {
+    if depth > MAX_DESCRIPTOR_RESOLVE_DEPTH {
+        return None;
+    }
+    let node = unwrap_tsrs_expr(node);
+    match node.kind() {
+        Kind::StringLiteral => Some(node.as_string_literal().text().to_string()),
+        Kind::NoSubstitutionTemplateLiteral => Some(
+            node.as_no_substitution_template_literal()
+                .text()
+                .to_string(),
+        ),
+        Kind::BinaryExpression => {
+            let bin = node.as_binary_expression();
+            if bin.operator_token().kind() == Kind::PlusToken {
+                let left = eval_tsrs_static_string(checker, bin.left(), depth + 1)?;
+                let right = eval_tsrs_static_string(checker, bin.right(), depth + 1)?;
+                Some(format!("{left}{right}"))
+            } else {
+                None
+            }
+        }
+        Kind::Identifier => {
+            let ty = checker.get_type_at_location(node);
+            if ty.flags().contains(TypeFlags::StringLiteral)
+                && !ty.flags().contains(TypeFlags::EnumLiteral)
+                && let Some(s) = extract_string_literal(ty)
+            {
+                return Some(s.to_string());
+            }
+            let mut sym = checker.get_symbol_at_location_exported(node)?;
+            if sym.flags().contains(SymbolFlags::Alias) {
+                sym = checker.get_aliased_symbol(sym);
+            }
+            let decl = sym.value_declaration()?;
+            if decl.kind() == Kind::VariableDeclaration
+                && is_const_variable_declaration(decl)
+                && let Some(init) = decl.as_variable_declaration().initializer()
+            {
+                return eval_tsrs_static_string(checker, init, depth + 1);
+            }
+            None
+        }
+        _ => None,
+    }
+}
+
+fn resolve_symbol_to_object_literal(
+    checker: &mut Checker,
+    mut sym: P<Symbol>,
+    depth: u8,
+) -> Option<P<Node>> {
+    if depth > MAX_DESCRIPTOR_RESOLVE_DEPTH {
+        return None;
+    }
+    if sym.flags().contains(SymbolFlags::Alias) {
+        sym = checker.get_aliased_symbol(sym);
+    }
+
+    let mut decls = Vec::new();
+    if let Some(val_decl) = sym.value_declaration() {
+        decls.push(val_decl);
+    }
+    for &decl in sym.declarations() {
+        if !decls.contains(&decl) {
+            decls.push(decl);
+        }
+    }
+
+    for decl in decls {
+        match decl.kind() {
+            Kind::VariableDeclaration => {
+                if !is_const_variable_declaration(decl) {
+                    continue;
+                }
+                if let Some(init) = decl.as_variable_declaration().initializer()
+                    && let Some(obj) = resolve_expr_to_object_literal(checker, init, depth + 1)
+                {
+                    return Some(obj);
+                }
+            }
+            Kind::ExportAssignment => {
+                let expr = decl.as_export_assignment().expression();
+                if let Some(obj) = resolve_expr_to_object_literal(checker, expr, depth + 1) {
+                    return Some(obj);
+                }
+            }
+            Kind::PropertyAssignment => {
+                let init = decl.as_property_assignment().initializer();
+                if let Some(obj) = resolve_expr_to_object_literal(checker, init, depth + 1) {
+                    return Some(obj);
+                }
+            }
+            Kind::ShorthandPropertyAssignment => {
+                if let Some(val_sym) = checker.get_shorthand_assignment_value_symbol(Some(decl))
+                    && let Some(obj) = resolve_symbol_to_object_literal(checker, val_sym, depth + 1)
+                {
+                    return Some(obj);
+                }
+            }
+            Kind::PropertyDeclaration => {
+                if let Some(init) = decl.as_property_declaration().initializer()
+                    && let Some(obj) = resolve_expr_to_object_literal(checker, init, depth + 1)
+                {
+                    return Some(obj);
+                }
+            }
+            Kind::BindingElement => {
+                let elem = decl.as_binding_element();
+                let key_node = elem.property_name().or(elem.name);
+                if let Some(key_node) = key_node
+                    && let Some(key) = get_tsrs_property_name(key_node)
+                    && let Some(pattern) = decl.parent()
+                    && pattern.kind() == Kind::ObjectBindingPattern
+                    && let Some(var_decl) = pattern.parent()
+                    && var_decl.kind() == Kind::VariableDeclaration
+                    && is_const_variable_declaration(var_decl)
+                    && let Some(init) = var_decl.as_variable_declaration().initializer()
+                    && let Some(parent_obj) =
+                        resolve_expr_to_object_literal(checker, init, depth + 1)
+                    && let Some(found) =
+                        lookup_property_object_literal(checker, parent_obj, &key, depth + 1)
+                {
+                    return Some(found);
+                }
+            }
+            _ => {}
+        }
+    }
+
+    None
+}
+
+fn resolve_expr_to_object_literal(
+    checker: &mut Checker,
+    node: P<Node>,
+    depth: u8,
+) -> Option<P<Node>> {
+    if depth > MAX_DESCRIPTOR_RESOLVE_DEPTH {
+        return None;
+    }
+    let node = unwrap_tsrs_expr(node);
+    match node.kind() {
+        Kind::ObjectLiteralExpression => Some(node),
+        Kind::CallExpression => {
+            if !is_define_message_or_messages_call(checker, node) {
+                return None;
+            }
+            let first_arg = *node.as_call_expression().arguments().nodes().first()?;
+            resolve_expr_to_object_literal(checker, first_arg, depth + 1)
+        }
+        Kind::Identifier => {
+            let sym = checker.get_symbol_at_location_exported(node)?;
+            resolve_symbol_to_object_literal(checker, sym, depth + 1)
+        }
+        Kind::PropertyAccessExpression => {
+            let prop_access = node.as_property_access_expression();
+            if let Some(sym) = checker
+                .get_symbol_at_location_exported(node)
+                .or_else(|| checker.get_symbol_at_location_exported(prop_access.name))
+                && let Some(obj) = resolve_symbol_to_object_literal(checker, sym, depth + 1)
+            {
+                return Some(obj);
+            }
+            let key = get_tsrs_property_name(prop_access.name)?;
+            let parent_obj =
+                resolve_expr_to_object_literal(checker, prop_access.expression, depth + 1)?;
+            lookup_property_object_literal(checker, parent_obj, &key, depth + 1)
+        }
+        Kind::ElementAccessExpression => {
+            let elem_access = node.as_element_access_expression();
+            let key = eval_tsrs_static_string(checker, elem_access.argument_expression, depth + 1)?;
+            let parent_obj =
+                resolve_expr_to_object_literal(checker, elem_access.expression, depth + 1)?;
+            lookup_property_object_literal(checker, parent_obj, &key, depth + 1)
+        }
+        _ => None,
+    }
+}
+
+fn lookup_property_object_literal(
+    checker: &mut Checker,
+    obj_lit: P<Node>,
+    target_key: &str,
+    depth: u8,
+) -> Option<P<Node>> {
+    if depth > MAX_DESCRIPTOR_RESOLVE_DEPTH {
+        return None;
+    }
+    let props = obj_lit.as_object_literal_expression().properties().nodes();
+    for &prop in props.iter().rev() {
+        match prop.kind() {
+            Kind::PropertyAssignment => {
+                let pa = prop.as_property_assignment();
+                if get_tsrs_property_name(pa.name()).as_deref() == Some(target_key) {
+                    return resolve_expr_to_object_literal(checker, pa.initializer(), depth + 1);
+                }
+            }
+            Kind::ShorthandPropertyAssignment => {
+                let spa = prop.as_shorthand_property_assignment();
+                if get_tsrs_property_name(spa.name()).as_deref() == Some(target_key) {
+                    let sym = checker.get_shorthand_assignment_value_symbol(Some(prop))?;
+                    return resolve_symbol_to_object_literal(checker, sym, depth + 1);
+                }
+            }
+            Kind::SpreadAssignment => {
+                let spread = prop.as_spread_assignment();
+                if let Some(spread_obj) =
+                    resolve_expr_to_object_literal(checker, spread.expression(), depth + 1)
+                    && let Some(found) =
+                        lookup_property_object_literal(checker, spread_obj, target_key, depth + 1)
+                {
+                    return Some(found);
+                }
+            }
+            _ => {}
+        }
+    }
+    None
+}
+
+fn lookup_property_static_string(
+    checker: &mut Checker,
+    obj_lit: P<Node>,
+    target_key: &str,
+    depth: u8,
+) -> Option<String> {
+    if depth > MAX_DESCRIPTOR_RESOLVE_DEPTH {
+        return None;
+    }
+    let props = obj_lit.as_object_literal_expression().properties().nodes();
+    for &prop in props.iter().rev() {
+        match prop.kind() {
+            Kind::PropertyAssignment => {
+                let pa = prop.as_property_assignment();
+                if get_tsrs_property_name(pa.name()).as_deref() == Some(target_key) {
+                    return eval_tsrs_static_string(checker, pa.initializer(), depth + 1);
+                }
+            }
+            Kind::ShorthandPropertyAssignment => {
+                let spa = prop.as_shorthand_property_assignment();
+                if get_tsrs_property_name(spa.name()).as_deref() == Some(target_key) {
+                    let sym = checker.get_shorthand_assignment_value_symbol(Some(prop))?;
+                    let sym = if sym.flags().contains(SymbolFlags::Alias) {
+                        checker.get_aliased_symbol(sym)
+                    } else {
+                        sym
+                    };
+                    let decl = sym.value_declaration()?;
+                    if decl.kind() == Kind::VariableDeclaration
+                        && is_const_variable_declaration(decl)
+                        && let Some(init) = decl.as_variable_declaration().initializer()
+                    {
+                        return eval_tsrs_static_string(checker, init, depth + 1);
+                    }
+                    return None;
+                }
+            }
+            Kind::SpreadAssignment => {
+                let spread = prop.as_spread_assignment();
+                if let Some(spread_obj) =
+                    resolve_expr_to_object_literal(checker, spread.expression(), depth + 1)
+                    && let Some(found) =
+                        lookup_property_static_string(checker, spread_obj, target_key, depth + 1)
+                {
+                    return Some(found);
+                }
+            }
+            _ => {}
+        }
+    }
+    None
+}
+
+fn extract_descriptor_from_tsrs_object(
+    checker: &mut Checker,
+    obj_lit: P<Node>,
+    depth: u8,
+) -> Option<ResolvedMessageDescriptor> {
+    let default_message = lookup_property_static_string(checker, obj_lit, "defaultMessage", depth)?;
+    let id = lookup_property_static_string(checker, obj_lit, "id", depth);
+    Some(ResolvedMessageDescriptor {
+        default_message,
+        id,
+    })
 }
 
 fn extract_member_call_receiver_and_prop<'a>(
@@ -2233,5 +2646,493 @@ const suppressed = translator.formatMessage({ defaultMessage: "OK" }) + "!";
             assert_eq!(diag.rule, "no-message-concat");
             assert!(diag.message.contains("word order and grammar"));
         }
+    }
+
+    #[test]
+    fn resolve_referenced_descriptor_extracts_default_message_and_id() {
+        let (dir, project) = create_ts_project(&[
+            (
+                "react-intl.d.ts",
+                r#"
+export interface MessageDescriptor {
+  id?: string;
+  description?: string | object;
+  defaultMessage?: string;
+}
+export declare function defineMessage<T extends MessageDescriptor>(msg: T): T;
+export declare function defineMessages<K extends string, T extends Record<K, MessageDescriptor>>(msgs: T): T;
+"#,
+            ),
+            (
+                "messages.ts",
+                r#"
+import { defineMessage, defineMessages } from "./react-intl";
+
+export const messages = defineMessages({
+  greeting: {
+    id: "app.greeting",
+    defaultMessage: "Hello {name}",
+  },
+  noId: {
+    defaultMessage: "Welcome {user}",
+  },
+});
+
+export const single = defineMessage({
+  id: "app.single",
+  defaultMessage: "{count, plural, one {# item} other {# items}}",
+});
+
+export const constObj = {
+  id: "app.const",
+  defaultMessage: "Const {x}",
+} as const;
+"#,
+            ),
+            (
+                "app.ts",
+                r#"
+import { messages, single, constObj } from "./messages";
+const a = messages.greeting;
+const b = messages.noId;
+const c = single;
+const d = constObj;
+"#,
+            ),
+        ]);
+
+        let app_path = dir.path().join("app.ts");
+        let app_src = fs::read_to_string(&app_path).expect("read app.ts");
+        let mut tc = project
+            .for_file(&app_path, &app_src)
+            .expect("type context for app.ts");
+
+        let span_of = |needle: &str| {
+            let start = app_src.find(needle).expect("find needle") as u32;
+            Span::new(start, start + needle.len() as u32)
+        };
+
+        assert_eq!(
+            tc.resolve_referenced_descriptor(span_of("messages.greeting")),
+            Some(ResolvedMessageDescriptor {
+                default_message: "Hello {name}".to_string(),
+                id: Some("app.greeting".to_string()),
+            })
+        );
+        assert_eq!(
+            tc.resolve_referenced_descriptor(span_of("messages.noId")),
+            Some(ResolvedMessageDescriptor {
+                default_message: "Welcome {user}".to_string(),
+                id: None,
+            })
+        );
+        assert_eq!(
+            tc.resolve_referenced_descriptor(span_of("single;"))
+                .or_else(|| {
+                    let pos = app_src.find("const c = single").unwrap() + "const c = ".len();
+                    tc.resolve_referenced_descriptor(Span::new(
+                        pos as u32,
+                        (pos + "single".len()) as u32,
+                    ))
+                }),
+            Some(ResolvedMessageDescriptor {
+                default_message: "{count, plural, one {# item} other {# items}}".to_string(),
+                id: Some("app.single".to_string()),
+            })
+        );
+        let d_pos = app_src.find("const d = constObj").unwrap() + "const d = ".len();
+        assert_eq!(
+            tc.resolve_referenced_descriptor(Span::new(
+                d_pos as u32,
+                (d_pos + "constObj".len()) as u32
+            )),
+            Some(ResolvedMessageDescriptor {
+                default_message: "Const {x}".to_string(),
+                id: Some("app.const".to_string()),
+            })
+        );
+    }
+
+    #[test]
+    fn same_file_define_message_and_define_messages_validate_call_sites() {
+        let (dir, project) = create_ts_project(&[(
+            "app.ts",
+            r#"
+interface MessageDescriptor {
+  id?: string;
+  description?: string;
+  defaultMessage?: string;
+}
+declare function defineMessage(msg: MessageDescriptor): MessageDescriptor;
+declare function defineMessages<K extends string>(msgs: Record<K, MessageDescriptor>): Record<K, MessageDescriptor>;
+declare const intl: {
+  formatMessage(desc: MessageDescriptor, values?: Record<string, unknown>): string;
+};
+
+const messages = defineMessages({
+  greeting: {
+    id: "greeting",
+    defaultMessage: "Hello {name}",
+  },
+  items: {
+    id: "items",
+    defaultMessage: "{count, plural, one {# item} other {# items}}",
+  },
+  unpluralized: {
+    id: "unpluralized",
+    defaultMessage: "Found {items} results",
+  },
+});
+
+const singleMessage = defineMessage({
+  id: "single",
+  defaultMessage: "Total: {total, number}",
+});
+
+const plainConst = {
+  id: "plain",
+  defaultMessage: "Plain {who}",
+};
+
+const { greeting } = messages;
+
+// Invalid: missing placeholder on defineMessages member
+intl.formatMessage(messages.greeting);
+// Invalid: unused placeholder on destructured descriptor
+intl.formatMessage(greeting, { name: "World", extra: 1 });
+// Invalid: wrong value type on defineMessages member (string for plural)
+intl.formatMessage(messages.items, { count: "bad" });
+// Invalid: wrong value type on defineMessage identifier (string for number)
+intl.formatMessage(singleMessage, { total: "not-a-number" });
+// Invalid: missing placeholder on plain const object literal
+intl.formatMessage(plainConst, {});
+// Invalid: computed element access missing placeholder
+intl.formatMessage(messages["greeting"], {});
+// Invalid: no-count-without-plural with numeric value
+declare const itemCount: number;
+intl.formatMessage(messages.unpluralized, { items: itemCount });
+
+// Valid call sites (0 diagnostics):
+intl.formatMessage(messages.greeting, { name: "World" });
+intl.formatMessage(greeting, { name: "World" });
+intl.formatMessage(messages.items, { count: 3 });
+intl.formatMessage(singleMessage, { total: 42 });
+intl.formatMessage(plainConst, { who: "Ada" });
+intl.formatMessage(messages["greeting"], { name: "World" });
+intl.formatMessage(messages.unpluralized, { items: "many" });
+"#,
+        )]);
+
+        let mut cfg = LintConfig::default();
+        cfg.rules.enforce_placeholders = RuleEntry::error();
+        cfg.rules.enforce_message_types = RuleEntry::error();
+        cfg.rules.no_count_without_plural = RuleEntry::error();
+
+        let diags = lint_project_file(&dir, &project, "app.ts", &cfg);
+
+        let placeholder_diags: Vec<_> = diags
+            .iter()
+            .filter(|d| d.rule == "enforce-placeholders")
+            .collect();
+        let type_diags: Vec<_> = diags
+            .iter()
+            .filter(|d| d.rule == "enforce-message-types")
+            .collect();
+        let count_diags: Vec<_> = diags
+            .iter()
+            .filter(|d| d.rule == "no-count-without-plural")
+            .collect();
+
+        // Missing on messages.greeting, unused on greeting, missing on plainConst, missing on messages["greeting"]
+        assert_eq!(
+            placeholder_diags.len(),
+            4,
+            "placeholder_diags: {placeholder_diags:#?}"
+        );
+        // Missing on messages.greeting, wrong type on messages.items, wrong type on singleMessage,
+        // missing on plainConst, missing on messages["greeting"]
+        assert_eq!(type_diags.len(), 5, "type_diags: {type_diags:#?}");
+        assert!(
+            type_diags
+                .iter()
+                .any(|d| d.message.contains("\"count\"") && d.message.contains("number or bigint")),
+            "type_diags: {type_diags:#?}"
+        );
+        assert!(
+            type_diags
+                .iter()
+                .any(|d| d.message.contains("\"total\"") && d.message.contains("number or bigint")),
+            "type_diags: {type_diags:#?}"
+        );
+        // Only the numeric `{ items: itemCount }` call site (not `{ items: "many" }` and not the definition)
+        assert_eq!(count_diags.len(), 1, "count_diags: {count_diags:#?}");
+    }
+
+    #[test]
+    fn cross_file_imported_descriptors_jsx_and_aliased_format_message() {
+        let (dir, project) = create_ts_project(&[
+            (
+                "intl.d.ts",
+                r#"
+export interface MessageDescriptor {
+  id?: string;
+  description?: string;
+  defaultMessage?: string;
+}
+export interface IntlFormatters {
+  formatMessage(descriptor: MessageDescriptor, values?: Record<string, unknown>): string;
+  formatDate(value: Date | number): string;
+}
+export interface IntlShape extends IntlFormatters {
+  locale: string;
+}
+export declare function useIntl(): IntlShape;
+export declare function defineMessage<T extends MessageDescriptor>(msg: T): T;
+export declare function defineMessages<K extends string, T extends Record<K, MessageDescriptor>>(msgs: T): T;
+export declare function FormattedMessage(props: MessageDescriptor & { values?: Record<string, unknown> }): any;
+"#,
+            ),
+            (
+                "messages.ts",
+                r#"
+import { defineMessage, defineMessages } from "./intl";
+
+export const messages = defineMessages({
+  greeting: {
+    id: "cross.greeting",
+    defaultMessage: "Hello {name}",
+  },
+  pluralCount: {
+    id: "cross.pluralCount",
+    defaultMessage: "{count, plural, one {# file} other {# files}}",
+  },
+  rawCount: {
+    id: "cross.rawCount",
+    defaultMessage: "Deleted {files} files",
+  },
+});
+
+export const singleGreeting = defineMessage({
+  id: "cross.single",
+  defaultMessage: "Signed in as {user}",
+});
+"#,
+            ),
+            (
+                "default-messages.ts",
+                r#"
+import { defineMessages } from "./intl";
+
+export default defineMessages({
+  banner: {
+    id: "banner",
+    defaultMessage: "Welcome {title}",
+  },
+});
+"#,
+            ),
+            (
+                "app.tsx",
+                r#"
+import { useIntl, FormattedMessage } from "./intl";
+import { messages, singleGreeting } from "./messages";
+import defaultMessages from "./default-messages";
+import * as nsMessages from "./messages";
+
+declare const numFiles: number;
+declare const opaqueProps: any;
+
+export function App() {
+  const intl = useIntl();
+  const { formatMessage: t } = useIntl();
+  const fm = intl.formatMessage;
+
+  // Invalid cross-file calls:
+  intl.formatMessage(messages.greeting);
+  t(messages.pluralCount, { count: "bad" });
+  fm(singleGreeting, { wrong: "x" });
+  intl.formatMessage(defaultMessages.banner, {});
+  intl.formatMessage(nsMessages.singleGreeting, {});
+  intl.formatMessage(messages.rawCount, { files: numFiles });
+
+  // Invalid cross-file JSX spreads:
+  const j1 = <FormattedMessage {...messages.pluralCount} values={{ count: "bad" }} />;
+  const j2 = <FormattedMessage {...messages.greeting} />;
+  const j3 = <FormattedMessage {...messages.rawCount} values={{ files: numFiles }} />;
+  const j4 = <FormattedMessage {...messages.greeting} values={{ name: "{{user}}" }} />;
+
+  // Valid cross-file calls & JSX:
+  intl.formatMessage(messages.greeting, { name: "Ada" });
+  t(messages.pluralCount, { count: 2 });
+  fm(singleGreeting, { user: "Ada" });
+  intl.formatMessage(defaultMessages.banner, { title: "Home" });
+  intl.formatMessage(nsMessages.singleGreeting, { user: "Ada" });
+  const ok1 = <FormattedMessage {...messages.pluralCount} values={{ count: 5 }} />;
+  const ok2 = <FormattedMessage {...messages.greeting} values={{ name: "Ada" }} />;
+  const ok3 = <FormattedMessage {...messages.greeting} {...opaqueProps} />;
+
+  return [j1, j2, j3, j4, ok1, ok2, ok3];
+}
+"#,
+            ),
+        ]);
+
+        let mut cfg = LintConfig::default();
+        cfg.rules.enforce_placeholders = RuleEntry::error();
+        cfg.rules.enforce_message_types = RuleEntry::error();
+        cfg.rules.no_count_without_plural = RuleEntry::error();
+        cfg.rules.no_literal_template_placeholder = RuleEntry::error();
+
+        let diags = lint_project_file(&dir, &project, "app.tsx", &cfg);
+
+        let placeholder_diags: Vec<_> = diags
+            .iter()
+            .filter(|d| d.rule == "enforce-placeholders")
+            .collect();
+        let type_diags: Vec<_> = diags
+            .iter()
+            .filter(|d| d.rule == "enforce-message-types")
+            .collect();
+        let count_diags: Vec<_> = diags
+            .iter()
+            .filter(|d| d.rule == "no-count-without-plural")
+            .collect();
+        let template_diags: Vec<_> = diags
+            .iter()
+            .filter(|d| d.rule == "no-literal-template-placeholder")
+            .collect();
+
+        // Missing on: messages.greeting, singleGreeting (missing + unused = 2), defaultMessages.banner,
+        // nsMessages.singleGreeting, JSX j2 (<FormattedMessage {...messages.greeting} />)
+        assert_eq!(
+            placeholder_diags.len(),
+            6,
+            "placeholder_diags: {placeholder_diags:#?}"
+        );
+        // enforce-message-types on: messages.greeting (missing), t(messages.pluralCount, bad),
+        // fm(singleGreeting, missing), defaultMessages.banner (missing),
+        // nsMessages.singleGreeting (missing), j1 (bad count), j2 (missing)
+        assert_eq!(type_diags.len(), 7, "type_diags: {type_diags:#?}");
+        // no-count-without-plural on: intl.formatMessage(messages.rawCount, { files: numFiles }) + j3
+        assert_eq!(count_diags.len(), 2, "count_diags: {count_diags:#?}");
+        // no-literal-template-placeholder on j4 values={{ name: "{{user}}" }}
+        assert_eq!(
+            template_diags.len(),
+            1,
+            "template_diags: {template_diags:#?}"
+        );
+    }
+
+    #[test]
+    fn referenced_descriptors_do_not_duplicate_definition_only_diagnostics() {
+        let (dir, project) = create_ts_project(&[
+            (
+                "messages.ts",
+                r#"
+interface MessageDescriptor {
+  id?: string;
+  description?: string;
+  defaultMessage?: string;
+}
+declare function defineMessages<K extends string>(msgs: Record<K, MessageDescriptor>): Record<K, MessageDescriptor>;
+
+export const badMessages = defineMessages({
+  // Deliberately violates: enforce-description, no-camel-case, no-multiple-whitespaces,
+  // no-literal-template-placeholder (in defaultMessage)
+  camelAndSpaces: {
+    id: "bad.1",
+    defaultMessage: "Hello  {userName} {{legacy}}",
+  },
+  // Deliberately violates: no-invalid-icu, enforce-description
+  brokenIcu: {
+    id: "bad.2",
+    defaultMessage: "Broken {unclosed",
+  },
+});
+"#,
+            ),
+            (
+                "app.tsx",
+                r#"
+import { badMessages } from "./messages";
+
+declare const intl: {
+  formatMessage(desc: any, values?: Record<string, unknown>): string;
+};
+declare function FormattedMessage(props: any): any;
+
+// Call sites pass valid values — ZERO descriptor-definition diagnostics should fire here!
+intl.formatMessage(badMessages.camelAndSpaces, { userName: "Ada" });
+intl.formatMessage(badMessages.brokenIcu);
+export const el = <FormattedMessage {...badMessages.camelAndSpaces} values={{ userName: "Ada" }} />;
+export const el2 = <FormattedMessage {...badMessages.brokenIcu} />;
+"#,
+            ),
+        ]);
+
+        let mut cfg = LintConfig::default();
+        cfg.rules.enforce_description = RuleEntry::error();
+        cfg.rules.enforce_default_message = RuleEntry::error();
+        cfg.rules.no_camel_case = RuleEntry::error();
+        cfg.rules.no_invalid_icu = RuleEntry::error();
+        cfg.rules.no_multiple_whitespaces = RuleEntry::error();
+        cfg.rules.no_literal_template_placeholder = RuleEntry::error();
+        cfg.rules.enforce_placeholders = RuleEntry::error();
+        cfg.rules.enforce_message_types = RuleEntry::error();
+        cfg.rules.no_count_without_plural = RuleEntry::error();
+
+        let diags = lint_project_file(&dir, &project, "app.tsx", &cfg);
+        assert!(
+            diags.is_empty(),
+            "Expected zero diagnostics at call sites for descriptor-definition-only rules, got: {diags:#?}"
+        );
+    }
+
+    #[test]
+    fn dynamic_and_mutable_descriptors_and_no_type_ctx_skip_cleanly() {
+        let (dir, project) = create_ts_project(&[(
+            "app.ts",
+            r#"
+interface MessageDescriptor {
+  id?: string;
+  defaultMessage?: string;
+}
+declare function defineMessage(msg: MessageDescriptor): MessageDescriptor;
+declare function getDynamicMessage(): string;
+declare const intl: {
+  formatMessage(desc: MessageDescriptor, values?: Record<string, unknown>): string;
+};
+
+const dynamicDesc = defineMessage({
+  id: "dyn",
+  defaultMessage: getDynamicMessage(),
+});
+
+let mutableDesc = defineMessage({
+  id: "mut",
+  defaultMessage: "Hello {name}",
+});
+mutableDesc = { id: "mut2", defaultMessage: "No placeholders" };
+
+intl.formatMessage(dynamicDesc, { anything: 1 });
+intl.formatMessage(mutableDesc);
+"#,
+        )]);
+
+        let mut cfg = LintConfig::default();
+        cfg.rules.enforce_placeholders = RuleEntry::error();
+        cfg.rules.enforce_message_types = RuleEntry::error();
+        cfg.rules.no_count_without_plural = RuleEntry::error();
+
+        let diags = lint_project_file(&dir, &project, "app.ts", &cfg);
+        assert!(diags.is_empty(), "Unexpected diagnostics: {diags:#?}");
+
+        // Without FileTypeContext, referenced descriptors degrade gracefully with 0 false positives.
+        let src = fs::read_to_string(dir.path().join("app.ts")).unwrap();
+        let no_type_diags = lint_source_with_types(&src, SourceType::ts(), &cfg, None);
+        assert!(
+            no_type_diags.is_empty(),
+            "Unexpected diagnostics without type_ctx: {no_type_diags:#?}"
+        );
     }
 }
