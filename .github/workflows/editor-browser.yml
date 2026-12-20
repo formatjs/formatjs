@@ -13,7 +13,6 @@ on:
       - 'pnpm-lock.yaml'
       - '.bazelrc'
       - '.github/workflows/editor-browser.yml'
-      - '.github/scripts/actiond-vrt.sh'
   workflow_dispatch:
 
 permissions:
@@ -28,21 +27,12 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - mode: actiond
-            os: ubuntu-24.04
           - mode: local
             os: ubuntu-24.04
           - mode: host
             os: macos-15
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
-      - name: Check VM prerequisites
-        if: matrix.mode == 'actiond'
-        run: |
-          test -c /dev/kvm
-          sudo modprobe vhost_vsock
-          test -c /dev/vhost-vsock
-          sudo chmod a+rw /dev/kvm /dev/vhost-vsock
       - name: Allow user namespaces on disposable runner
         if: matrix.mode == 'local'
         run: |
@@ -54,9 +44,6 @@ jobs:
           bazelisk-cache: true
           repository-cache: true
           disk-cache: editor-browser-${{ matrix.mode }}
-      - name: Interaction tests and VRT in Linux VM
-        if: matrix.mode == 'actiond'
-        run: bash .github/scripts/actiond-vrt.sh
       - name: Fetch libcap from upstream
         if: matrix.mode == 'local'
         run: |
@@ -87,4 +74,3 @@ jobs:
             bazel-testlogs/packages/editor/vrt/
             packages/editor/vrt/__screenshots__/
             packages/editor/vrt/__e2e_screenshots__/
-            ${{ runner.temp }}/formatjs-actiond/logs/

@@ -661,7 +661,7 @@ runner supplies `baseURL`, so specs can use `page.goto('/')`,
 accessible locators, clicks, and web-first assertions. VRT captures are generated from the `.visual.tsx` module. Both targets use the built application. E2E, component tests, and VRT use the same declared Linux runtime in actiond; provisioning is documented in the browser setup guide.
 
 ```sh
-bash .github/scripts/actiond-vrt.sh
+bazel test //packages/editor/vrt:local_browser_tests
 ```
 
 E2E covers editing, search, selection, copy/clear, ICU error recovery, locale

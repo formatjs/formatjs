@@ -22,37 +22,33 @@ Upgrades align Playwright npm packages, the `:playwright` version, and the Chrom
 archive in `MODULE.bazel`. Playwright 1.66.0 uses Chromium 160.0.8195.19; the runner
 checks the actual browser version. Re-run CI and review intentional screenshot changes.
 
-```sh
-# Linux x64 with writable /dev/kvm and /dev/vhost-vsock:
-bash .github/scripts/actiond-vrt.sh
-```
-
-The upstream supervisor verifies the pinned actiond worker and device access,
-starts a private 6 GiB VM, supplies the remote-execution configuration, and stops
-the worker when the tests finish. Logs remain under
-`${RUNNER_TEMP:-/tmp}/formatjs-actiond/logs/`; CI uploads them with test artifacts.
-`visual_test` and `e2e_visual_test` compare committed baselines without updating
-them. Worker hashes separate browser results across worker/kernel changes without
-changing cache keys for TypeScript and Vite prerequisites.
-
-For individual tests or intentional baseline updates, materialize the launcher
-once, then invoke it outside `bazel run`:
+For VM execution or intentional baseline updates on Linux x64 with writable
+`/dev/kvm` and `/dev/vhost-vsock`, materialize the launcher once, then invoke it
+outside `bazel run`:
 
 ```sh
 mkdir -p .web-e2e
 bazel run --script_path="$PWD/.web-e2e/run" @rules_web_e2e//worker:runner
 .web-e2e/run doctor
+.web-e2e/run test //packages/editor/vrt:browser_tests
 .web-e2e/run test //packages/editor/vrt:component_test
 .web-e2e/run run //packages/editor/vrt:visual_test.update
 .web-e2e/run run //packages/editor/vrt:e2e_visual_test.update
 ```
 
+The upstream supervisor verifies the pinned actiond worker and device access,
+starts a private 6 GiB VM, supplies the remote-execution configuration, and stops
+the worker when the tests finish. `visual_test` and `e2e_visual_test` compare
+committed baselines without updating them. Worker hashes separate browser results
+across worker/kernel changes without changing cache keys for TypeScript and Vite
+prerequisites.
+
 Regenerate the launcher after dependency upgrades. Each invocation owns a fresh
 worker and VM state. Local logs remain in `.web-e2e/logs/`. `doctor` checks
-prerequisites; a test run validates VM execution. CI provisions KVM/vsock access;
-the supervisor does not change host permissions. This preset requires Linux x64;
-macOS developers need a Linux runner. There is no host-browser fallback.
-`.update` applies only successful captures; review intentional pixel changes.
+prerequisites; a test run validates VM execution. The supervisor does not change
+host permissions. This preset requires Linux x64; macOS developers need a Linux
+runner. There is no host-browser fallback. `.update` applies only successful
+captures; review intentional pixel changes.
 
 ## Test coverage
 
@@ -122,7 +118,8 @@ VM `visual_test.update` to keep the established rendering environment.
 
 All browser targets and aggregate suites carry `manual` tags, so `bazel test //...`
 does not select separately provisioned browser lanes. The browser workflow runs
-VM and local Linux suites plus macOS host interactions and UI discovery.
+the local Linux namespace suite on Ubuntu plus macOS host interactions and UI
+discovery.
 
 ## Built inputs
 
