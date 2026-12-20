@@ -1,10 +1,11 @@
 use anyhow::{Result, bail};
-use oxc_span::Span;
+use oxc_ast::ast::{CallExpression, ChainElement, Expression};
+use oxc_span::{GetSpan, Span};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
-use tsrs_ast::{Node, SourceFile, SymbolFlags};
+use tsrs_ast::{Kind, Node, SourceFile, Symbol, SymbolFlags};
 use tsrs_astnav::{get_start_of_node, get_token_at_position};
-use tsrs_checker::{Checker, LiteralValue, Type, TypeFlags};
+use tsrs_checker::{Checker, ContextFlags, LiteralValue, SignatureKind, Type, TypeFlags};
 use tsrs_compiler::{
     CheckerHandle, Context as TsrsContext, Program, ProgramOptions, ProgramRegions,
     free_unshared_program, new_cached_fs_compiler_host, new_program,
@@ -12,6 +13,17 @@ use tsrs_compiler::{
 use tsrs_core::{CompilerOptions, P, Tristate, tspath};
 use tsrs_tsoptions::{ParseConfigHost, get_parsed_command_line_of_config_file};
 use tsrs_vfs::{FS, bundled, osvfs};
+
+/// Type classification of a placeholder value for `no-count-without-plural`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum CountPlaceholderTypeKind {
+    /// Resolved type is numeric (`number`, `bigint`, numeric literal, numeric enum, or numeric union).
+    Numeric,
+    /// Resolved type is definitely non-numeric (e.g. `string`, `boolean`, `Date`, object).
+    NonNumeric,
+    /// Could not resolve a concrete classification (`any`, `unknown`, `never`, mixed union, missing).
+    Indeterminate,
+}
 
 /// Expected ICU placeholder value kind used for type-aware checking.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -420,12 +432,26 @@ impl FileTypeContext<'_> {
         extract_string_literal(prop_ty).map(str::to_string)
     }
 
+    /// Resolve the TypeScript type of the expression at `span`, handling shorthand object
+    /// properties (`{ label }`) via `get_shorthand_assignment_value_symbol` so they resolve to
+    /// the referenced variable's literal type rather than the widened property type.
+    fn get_value_type_at_span(&mut self, span: Span) -> Option<P<Type>> {
+        let node = self.find_node_at_span(span)?;
+        if node.kind() == Kind::ShorthandPropertyAssignment
+            && let Some(sym) = self
+                .checker
+                .get_shorthand_assignment_value_symbol(Some(node))
+        {
+            return Some(self.checker.get_type_of_symbol(sym));
+        }
+        Some(self.checker.get_type_at_location(node))
+    }
+
     /// Returns the resolved string value if the expression at `span` resolves to a single
     /// non-empty string literal type (e.g. `const TITLE = "Welcome"`), excluding enum literals
     /// and general `string` types.
     pub fn string_literal_type_value(&mut self, span: Span) -> Option<String> {
-        let node = self.find_node_at_span(span)?;
-        let ty = self.checker.get_type_at_location(node);
+        let ty = self.get_value_type_at_span(span)?;
         let flags = ty.flags();
         if !flags.contains(TypeFlags::StringLiteral) || flags.contains(TypeFlags::EnumLiteral) {
             return None;
@@ -440,6 +466,420 @@ impl FileTypeContext<'_> {
     pub fn is_non_empty_string_literal_type(&mut self, span: Span) -> bool {
         self.string_literal_type_value(span).is_some()
     }
+
+    /// Collect all non-empty string literal values from the TypeScript type of the expression at
+    /// `span`, including string literal constants, string literal props, string enum members, and
+    /// unions of string literals.
+    pub fn collect_string_literal_values_at_span(&mut self, span: Span) -> Vec<String> {
+        let Some(ty) = self.get_value_type_at_span(span) else {
+            return Vec::new();
+        };
+        let mut out = Vec::new();
+        collect_string_literals_from_type(&mut self.checker, ty, &mut out);
+        out
+    }
+
+    /// Collect all non-empty string literal values from the properties of an object-typed
+    /// expression at `values_span` (e.g. `const vals = { x: "{{name}}" } as const`, typed
+    /// variables, or spread objects).
+    pub fn collect_object_property_string_literals(&mut self, values_span: Span) -> Vec<String> {
+        let Some(props) = self.resolve_object_properties(values_span) else {
+            return Vec::new();
+        };
+        let mut out = Vec::new();
+        for prop in props {
+            collect_string_literals_from_type(&mut self.checker, prop.ts_type, &mut out);
+        }
+        out
+    }
+
+    /// Classify the TypeScript type of property `prop_name` on the `values` expression at
+    /// `values_span` for `no-count-without-plural`.
+    pub fn classify_values_property_count_type(
+        &mut self,
+        values_span: Span,
+        prop_name: &str,
+    ) -> CountPlaceholderTypeKind {
+        let Some(node) = self.find_node_at_span(values_span) else {
+            return CountPlaceholderTypeKind::Indeterminate;
+        };
+        let ty = self.checker.get_type_at_location(node);
+        let ty = resolve_type_parameter(&mut self.checker, ty);
+        if ty
+            .flags()
+            .intersects(TypeFlags::AnyOrUnknown | TypeFlags::Never)
+        {
+            return CountPlaceholderTypeKind::Indeterminate;
+        }
+        let Some(sym) = self.checker.get_property_of_type(ty, prop_name) else {
+            return CountPlaceholderTypeKind::Indeterminate;
+        };
+        let prop_ty = self.checker.get_type_of_symbol(sym);
+        classify_count_type(&mut self.checker, prop_ty)
+    }
+
+    /// Returns `true` if `call` invokes `IntlShape.formatMessage` / `IntlFormatters.formatMessage`
+    /// (or `$t` / `$formatMessage`) via its receiver type or resolved callee signature, including
+    /// aliased/destructured helpers such as `const { formatMessage: t } = useIntl(); t(...)`.
+    pub fn is_intl_format_message_callee(&mut self, call: &CallExpression<'_>) -> bool {
+        let callee = call.callee.without_parentheses();
+
+        // 1. Member call `receiver.prop(...)` / `receiver?.prop(...)` / `receiver["prop"](...)`:
+        // check whether `receiver` has type `IntlShape` / `IntlFormatters` and `prop` is a
+        // message-formatting method.
+        if let Some((obj_span, prop_name)) = extract_member_call_receiver_and_prop(callee)
+            && is_intl_format_message_method_name(prop_name)
+            && let Some(obj_node) = self.find_node_at_span(obj_span)
+        {
+            let obj_ty = self.checker.get_type_at_location(obj_node);
+            if is_intl_shape_type(&mut self.checker, obj_ty, 0) {
+                return true;
+            }
+        }
+
+        // 2. General callee resolution (aliased destructuring `const { formatMessage: t } = intl`,
+        // helper variables `const fmt = intl.formatMessage`, typed params `t: IntlShape['formatMessage']`,
+        // etc.): inspect the call signatures of `callee`'s resolved TypeScript type.
+        let Some(callee_node) = self.find_node_at_span(callee.span()) else {
+            return false;
+        };
+        let callee_ty = self.checker.get_type_at_location(callee_node);
+        let callee_ty = resolve_type_parameter(&mut self.checker, callee_ty);
+        if callee_ty
+            .flags()
+            .intersects(TypeFlags::AnyOrUnknown | TypeFlags::Never)
+        {
+            return false;
+        }
+        let sigs = self.checker.get_call_signatures(callee_ty);
+        sigs.iter().any(|&sig| {
+            sig.declaration()
+                .is_some_and(is_intl_format_message_signature_decl)
+        })
+    }
+
+    /// Return the contextual TypeScript type names (interface, type alias, or class names) for an
+    /// object literal expression at `obj_span`. Used by `no-literal-string-in-object` for optional
+    /// type scoping.
+    pub fn contextual_object_type_names(&mut self, obj_span: Span) -> Vec<String> {
+        let Some(node) = self.find_node_at_span(obj_span) else {
+            return Vec::new();
+        };
+        let Some(ctx_ty) = self
+            .checker
+            .get_contextual_type_exported(node, ContextFlags::None)
+        else {
+            return Vec::new();
+        };
+        let mut names = Vec::new();
+        collect_type_names(&mut self.checker, ctx_ty, &mut names, 0);
+        names
+    }
+
+    /// Return a stable unique identifier for the TypeScript symbol referenced or declared at `span`.
+    /// Used by `prefer-formatted-message` to track local variables initialized from `formatMessage`
+    /// across their lexical scope without name-collision false positives.
+    pub fn symbol_id_at_span(&mut self, span: Span) -> Option<usize> {
+        let node = self.find_node_at_span(span)?;
+        let sym = self
+            .checker
+            .get_symbol_at_location_exported(node)
+            .or_else(|| {
+                let tok = get_token_at_position(self.source_file, span.start);
+                self.checker.get_symbol_at_location_exported(tok)
+            })?;
+        Some(symbol_identity(sym))
+    }
+
+    /// Returns `true` if the JSX element whose opening tag name is at `tag_name_span` declares its
+    /// `children` prop with a string-only type (e.g. `children: string`, `children?: string`, or a
+    /// string literal union), meaning `<FormattedMessage />` (a `ReactElement`) cannot replace
+    /// `intl.formatMessage(...)` there.
+    pub fn is_jsx_element_children_string_only(&mut self, tag_name_span: Span) -> bool {
+        let Some(node) = self.find_node_at_span(tag_name_span) else {
+            return false;
+        };
+        let comp_ty = self.checker.get_type_at_location(node);
+        let comp_ty = resolve_type_parameter(&mut self.checker, comp_ty);
+        if comp_ty
+            .flags()
+            .intersects(TypeFlags::AnyOrUnknown | TypeFlags::Never)
+        {
+            return false;
+        }
+
+        let sigs = self.checker.get_call_signatures(comp_ty);
+        let sig = sigs.first().copied().or_else(|| {
+            self.checker
+                .get_signatures_of_type_exported(comp_ty, SignatureKind::Construct)
+                .first()
+                .copied()
+        });
+        let Some(sig) = sig else {
+            return false;
+        };
+        let Some(&props_param) = sig.parameters().first() else {
+            return false;
+        };
+        let props_ty = self.checker.get_type_of_symbol(props_param);
+        let props_ty = resolve_type_parameter(&mut self.checker, props_ty);
+        if props_ty
+            .flags()
+            .intersects(TypeFlags::AnyOrUnknown | TypeFlags::Never)
+        {
+            return false;
+        }
+        let Some(children_sym) = self.checker.get_property_of_type(props_ty, "children") else {
+            return false;
+        };
+        let children_ty = self.checker.get_type_of_symbol(children_sym);
+        is_string_only_type(&mut self.checker, children_ty)
+    }
+}
+
+fn symbol_identity(sym: P<Symbol>) -> usize {
+    std::ptr::from_ref(&*sym) as usize
+}
+
+fn extract_member_call_receiver_and_prop<'a>(
+    callee: &'a Expression<'a>,
+) -> Option<(Span, &'a str)> {
+    match callee {
+        Expression::StaticMemberExpression(m) => Some((m.object.span(), m.property.name.as_str())),
+        Expression::ComputedMemberExpression(m) => {
+            if let Expression::StringLiteral(s) = &m.expression {
+                Some((m.object.span(), s.value.as_str()?))
+            } else {
+                None
+            }
+        }
+        Expression::ChainExpression(c) => match &c.expression {
+            ChainElement::StaticMemberExpression(m) => {
+                Some((m.object.span(), m.property.name.as_str()))
+            }
+            ChainElement::ComputedMemberExpression(m) => {
+                if let Expression::StringLiteral(s) = &m.expression {
+                    Some((m.object.span(), s.value.as_str()?))
+                } else {
+                    None
+                }
+            }
+            _ => None,
+        },
+        _ => None,
+    }
+}
+
+fn is_intl_format_message_method_name(name: &str) -> bool {
+    matches!(name, "formatMessage" | "$t" | "$formatMessage")
+}
+
+fn is_intl_shape_name(name: &str) -> bool {
+    matches!(name, "IntlShape" | "IntlFormatters")
+}
+
+fn is_intl_shape_type(checker: &mut Checker, ty: P<Type>, depth: u8) -> bool {
+    if depth > 6 {
+        return false;
+    }
+    let ty = resolve_type_parameter(checker, ty);
+    let flags = ty.flags();
+    if flags.intersects(TypeFlags::AnyOrUnknown | TypeFlags::Never) {
+        return false;
+    }
+    if ty.symbol().is_some_and(|s| is_intl_shape_name(s.name())) {
+        return true;
+    }
+    if ty
+        .alias()
+        .and_then(|a| a.symbol())
+        .is_some_and(|s| is_intl_shape_name(s.name()))
+    {
+        return true;
+    }
+    if ty.is_intersection() {
+        return ty
+            .types()
+            .iter()
+            .any(|&member| is_intl_shape_type(checker, member, depth + 1));
+    }
+    if ty.is_union() {
+        let non_nullish: Vec<P<Type>> = ty
+            .types()
+            .iter()
+            .copied()
+            .filter(|m| {
+                !m.flags()
+                    .intersects(TypeFlags::Null | TypeFlags::Undefined | TypeFlags::Void)
+            })
+            .collect();
+        return !non_nullish.is_empty()
+            && non_nullish
+                .iter()
+                .all(|&member| is_intl_shape_type(checker, member, depth + 1));
+    }
+    if flags.contains(TypeFlags::Object) {
+        let bases = checker.get_base_types(ty);
+        if bases
+            .iter()
+            .any(|&base| is_intl_shape_type(checker, base, depth + 1))
+        {
+            return true;
+        }
+    }
+    false
+}
+
+fn is_intl_format_message_signature_decl(decl: P<Node>) -> bool {
+    let mut cur = Some(decl);
+    for _ in 0..3 {
+        let Some(node) = cur else {
+            break;
+        };
+        if let Some(sym) = node.symbol()
+            && is_intl_format_message_method_name(sym.name())
+            && sym
+                .parent()
+                .is_some_and(|parent| is_intl_shape_name(parent.name()))
+        {
+            return true;
+        }
+        cur = node.parent();
+    }
+    false
+}
+
+fn collect_string_literals_from_type(checker: &mut Checker, ty: P<Type>, out: &mut Vec<String>) {
+    let ty = resolve_type_parameter(checker, ty);
+    let flags = ty.flags();
+    if flags.intersects(TypeFlags::AnyOrUnknown | TypeFlags::Never) {
+        return;
+    }
+    if ty.is_union() {
+        for &member in ty.types() {
+            collect_string_literals_from_type(checker, member, out);
+        }
+        return;
+    }
+    if flags.contains(TypeFlags::StringLiteral)
+        && let Some(s) = extract_string_literal(ty)
+        && !s.is_empty()
+    {
+        out.push(s.to_string());
+    }
+}
+
+fn classify_count_type(checker: &mut Checker, ty: P<Type>) -> CountPlaceholderTypeKind {
+    let ty = resolve_type_parameter(checker, ty);
+    let flags = ty.flags();
+
+    if flags.intersects(
+        TypeFlags::AnyOrUnknown
+            | TypeFlags::Never
+            | TypeFlags::TypeParameter
+            | TypeFlags::IndexedAccess
+            | TypeFlags::Conditional
+            | TypeFlags::Substitution,
+    ) {
+        return CountPlaceholderTypeKind::Indeterminate;
+    }
+
+    if ty.is_union() {
+        let mut has_numeric = false;
+        let mut has_non_numeric = false;
+        for &member in ty.types() {
+            let m = resolve_type_parameter(checker, member);
+            let mf = m.flags();
+            if mf.intersects(TypeFlags::Null | TypeFlags::Undefined | TypeFlags::Void) {
+                continue;
+            }
+            match classify_count_type(checker, m) {
+                CountPlaceholderTypeKind::Numeric => has_numeric = true,
+                CountPlaceholderTypeKind::NonNumeric => has_non_numeric = true,
+                CountPlaceholderTypeKind::Indeterminate => {
+                    return CountPlaceholderTypeKind::Indeterminate;
+                }
+            }
+        }
+        return match (has_numeric, has_non_numeric) {
+            (true, false) => CountPlaceholderTypeKind::Numeric,
+            (false, true) => CountPlaceholderTypeKind::NonNumeric,
+            _ => CountPlaceholderTypeKind::Indeterminate,
+        };
+    }
+
+    if flags.intersects(
+        TypeFlags::Number | TypeFlags::NumberLiteral | TypeFlags::BigInt | TypeFlags::BigIntLiteral,
+    ) || (flags.contains(TypeFlags::Enum) && !flags.contains(TypeFlags::StringLiteral))
+    {
+        return CountPlaceholderTypeKind::Numeric;
+    }
+
+    CountPlaceholderTypeKind::NonNumeric
+}
+
+fn collect_type_names(checker: &mut Checker, ty: P<Type>, out: &mut Vec<String>, depth: u8) {
+    if depth > 4 {
+        return;
+    }
+    let ty = resolve_type_parameter(checker, ty);
+    if ty
+        .flags()
+        .intersects(TypeFlags::AnyOrUnknown | TypeFlags::Never)
+    {
+        return;
+    }
+    if let Some(alias) = ty.alias()
+        && let Some(sym) = alias.symbol()
+    {
+        let name = sym.name();
+        if !name.is_empty() && !name.starts_with("__") && !out.iter().any(|n| n == name) {
+            out.push(name.to_string());
+        }
+    }
+    if let Some(sym) = ty.symbol() {
+        let name = sym.name();
+        if !name.is_empty() && !name.starts_with("__") && !out.iter().any(|n| n == name) {
+            out.push(name.to_string());
+        }
+    }
+    if ty.is_union() || ty.is_intersection() {
+        for &member in ty.types() {
+            collect_type_names(checker, member, out, depth + 1);
+        }
+    }
+}
+
+fn is_string_only_type(checker: &mut Checker, ty: P<Type>) -> bool {
+    let ty = resolve_type_parameter(checker, ty);
+    let flags = ty.flags();
+    if flags.intersects(
+        TypeFlags::AnyOrUnknown
+            | TypeFlags::Never
+            | TypeFlags::TypeParameter
+            | TypeFlags::IndexedAccess
+            | TypeFlags::Conditional
+            | TypeFlags::Substitution,
+    ) {
+        return false;
+    }
+    if ty.is_union() {
+        let mut has_string = false;
+        for &member in ty.types() {
+            let m = resolve_type_parameter(checker, member);
+            let mf = m.flags();
+            if mf.intersects(TypeFlags::Null | TypeFlags::Undefined | TypeFlags::Void) {
+                continue;
+            }
+            if is_string_only_type(checker, m) {
+                has_string = true;
+            } else {
+                return false;
+            }
+        }
+        return has_string;
+    }
+    flags.intersects(TypeFlags::StringLike)
 }
 
 fn resolve_type_parameter(checker: &mut Checker, ty: P<Type>) -> P<Type> {
@@ -990,5 +1430,381 @@ export function View() {
         cfg.rules.no_literal_string_in_object = RuleEntry::off();
         let jsx_only = lint_project_file(&dir, &project, "app.tsx", &cfg);
         assert_eq!(jsx_only.len(), 2, "diagnostics: {jsx_only:#?}");
+    }
+
+    #[test]
+    fn intl_shape_receiver_and_aliased_format_message_resolution() {
+        let (dir, project) = create_ts_project(&[
+            (
+                "intl.ts",
+                r#"
+export interface MessageDescriptor {
+  id?: string;
+  defaultMessage?: string;
+  description?: string;
+}
+export interface IntlFormatters {
+  formatMessage(descriptor: MessageDescriptor, values?: Record<string, any>): string;
+  $t(descriptor: MessageDescriptor, values?: Record<string, any>): string;
+}
+export interface IntlShape extends IntlFormatters {
+  locale: string;
+}
+export declare function useIntl(): IntlShape;
+"#,
+            ),
+            (
+                "app.ts",
+                r#"
+import { useIntl, IntlShape } from "./intl";
+
+declare function unrelated(d: { defaultMessage: string }): string;
+
+export function demo(translate: IntlShape["formatMessage"]) {
+  const intl = useIntl();
+  const { formatMessage: t, $t: tr } = intl;
+  const fmt = intl.formatMessage;
+
+  // Aliased destructured formatMessage
+  t({ defaultMessage: "Hello  world" });
+  // Aliased destructured $t
+  tr({ defaultMessage: "Foo  bar" });
+  // Assigned method reference
+  fmt({ defaultMessage: "Baz  qux" });
+  // Direct IntlShape.$t call
+  intl.$t({ defaultMessage: "One  two" });
+  // Typed parameter
+  translate({ defaultMessage: "Three  four" });
+  // Also flows through enforce-placeholders and enforce-message-types
+  t({ defaultMessage: "Hi {name}" });
+  t({ defaultMessage: "{n, number}" }, { n: "wrong" });
+
+  // Unrelated function with similar signature must NOT be flagged
+  unrelated({ defaultMessage: "Ignored  spaces" });
+}
+"#,
+            ),
+        ]);
+
+        let mut cfg = LintConfig::default();
+        cfg.rules.no_multiple_whitespaces = RuleEntry::error();
+        cfg.rules.enforce_placeholders = RuleEntry::error();
+        cfg.rules.enforce_message_types = RuleEntry::error();
+
+        let diags = lint_project_file(&dir, &project, "app.ts", &cfg);
+        assert_eq!(
+            diags
+                .iter()
+                .filter(|d| d.rule == "no-multiple-whitespaces")
+                .count(),
+            5,
+            "diagnostics: {diags:#?}"
+        );
+        assert_eq!(
+            diags
+                .iter()
+                .filter(|d| d.rule == "enforce-placeholders")
+                .count(),
+            1,
+            "diagnostics: {diags:#?}"
+        );
+        assert_eq!(
+            diags
+                .iter()
+                .filter(|d| d.rule == "enforce-message-types")
+                .count(),
+            2,
+            "diagnostics: {diags:#?}"
+        );
+
+        // Fallback without type_ctx: aliased `t(...)` is not flagged, no crash.
+        let source = fs::read_to_string(dir.path().join("app.ts")).unwrap();
+        let fallback_diags = lint_source_with_types(&source, SourceType::ts(), &cfg, None);
+        assert_eq!(
+            fallback_diags.len(),
+            0,
+            "without types none of the aliased helpers match syntactically: {fallback_diags:#?}"
+        );
+    }
+
+    #[test]
+    fn no_count_without_plural_uses_resolved_value_types_with_fallback() {
+        let (dir, project) = create_ts_project(&[(
+            "app.tsx",
+            r#"
+declare const intl: { formatMessage: (d: any, v?: any) => string };
+declare function defineMessage<T>(d: T): T;
+declare function FormattedMessage(props: any): any;
+
+const items: number = 3;
+const score: 1 | 2 | 3 = 2;
+const big: bigint = 5n;
+const countStr: string = "several";
+declare const anyCount: any;
+declare const anyOther: any;
+declare const numVals: { widgets: number };
+declare const strVals: { num: string };
+
+// Should flag: numeric types even when not named `count`/`num`
+intl.formatMessage({ defaultMessage: "{items} files" }, { items });
+intl.formatMessage({ defaultMessage: "{score} points" }, { score });
+intl.formatMessage({ defaultMessage: "{big} bytes" }, { big });
+intl.formatMessage({ defaultMessage: "{widgets} widgets" }, numVals);
+<FormattedMessage defaultMessage="{apples} apples" values={{ apples: items }} />;
+
+// Should NOT flag: `count`-named placeholders typed as `string`
+intl.formatMessage({ defaultMessage: "{count} files" }, { count: countStr });
+intl.formatMessage({ defaultMessage: "{num} items" }, strVals);
+<FormattedMessage defaultMessage="{total} items" values={{ total: "many" }} />;
+
+// Indeterminate (`any` / no values): falls back to name heuristic
+intl.formatMessage({ defaultMessage: "{count} files" }, { count: anyCount });
+intl.formatMessage({ defaultMessage: "{items} files" }, { items: anyOther });
+defineMessage({ defaultMessage: "{count} files" });
+"#,
+        )]);
+
+        let mut cfg = LintConfig::default();
+        cfg.rules.no_count_without_plural = RuleEntry::error();
+
+        let diags = lint_project_file(&dir, &project, "app.tsx", &cfg);
+        // 5 numeric non-count-named + 2 indeterminate count-named (`anyCount` and `defineMessage`)
+        assert_eq!(diags.len(), 7, "diagnostics: {diags:#?}");
+        assert!(diags.iter().all(|d| d.rule == "no-count-without-plural"));
+
+        // Fallback without `type_ctx`: pure name heuristic applies (flags only `count`/`num`/`total`)
+        let source = fs::read_to_string(dir.path().join("app.tsx")).unwrap();
+        let fallback_diags = lint_source_with_types(&source, SourceType::tsx(), &cfg, None);
+        // `count` (string), `num` (strVals), `total` ("many"), `count` (anyCount), `count` (defineMessage)
+        assert_eq!(fallback_diags.len(), 5, "fallback: {fallback_diags:#?}");
+    }
+
+    #[test]
+    fn no_literal_template_placeholder_checks_typed_values() {
+        let (dir, project) = create_ts_project(&[
+            (
+                "tokens.ts",
+                r#"
+export const MUSTACHE_TOKEN = "{{name}}";
+export const SAFE_BRAND = "FormatJS";
+export const ESCAPED_PCT = "100%%";
+export enum PrintfTokens {
+  Str = "%s",
+  Safe = "ok",
+}
+"#,
+            ),
+            (
+                "app.tsx",
+                r#"
+import { MUSTACHE_TOKEN, SAFE_BRAND, ESCAPED_PCT, PrintfTokens } from "./tokens";
+declare const intl: { formatMessage: (d: any, v?: any) => string };
+declare function FormattedMessage(props: any): any;
+
+declare const dynamicStr: string;
+declare const maybeToken: "ok" | "{{bad}}";
+const typedVals = { x: "%(user)s" } as const;
+
+export function View(props: { token: "%1$s"; normal: "hello" }) {
+  // Should flag (5): constant, enum, prop, as-const values var, string-literal union
+  intl.formatMessage({ defaultMessage: "Hello {x}" }, { x: MUSTACHE_TOKEN });
+  intl.formatMessage({ defaultMessage: "Uploaded {x}" }, { x: PrintfTokens.Str });
+  intl.formatMessage({ defaultMessage: "Hi {x}" }, typedVals);
+  intl.formatMessage({ defaultMessage: "Hi {x}" }, { x: maybeToken });
+  const el = <FormattedMessage defaultMessage="Hi {x}" values={{ x: props.token }} />;
+
+  // Should NOT flag: safe constants, safe enum, escaped %%, general string
+  intl.formatMessage({ defaultMessage: "Hello {x}" }, { x: SAFE_BRAND });
+  intl.formatMessage({ defaultMessage: "Done {x}" }, { x: ESCAPED_PCT });
+  intl.formatMessage({ defaultMessage: "Ok {x}" }, { x: PrintfTokens.Safe });
+  intl.formatMessage({ defaultMessage: "Hi {x}" }, { x: props.normal });
+  intl.formatMessage({ defaultMessage: "Hi {x}" }, { x: dynamicStr });
+  return el;
+}
+"#,
+            ),
+        ]);
+
+        let mut cfg = LintConfig::default();
+        cfg.rules.no_literal_template_placeholder = RuleEntry::error();
+
+        let diags = lint_project_file(&dir, &project, "app.tsx", &cfg);
+        assert_eq!(diags.len(), 5, "diagnostics: {diags:#?}");
+        assert!(
+            diags
+                .iter()
+                .all(|d| d.rule == "no-literal-template-placeholder")
+        );
+
+        // Fallback without `type_ctx`: no diagnostics for values (none in defaultMessage)
+        let source = fs::read_to_string(dir.path().join("app.tsx")).unwrap();
+        let fallback_diags = lint_source_with_types(&source, SourceType::tsx(), &cfg, None);
+        assert_eq!(fallback_diags.len(), 0, "fallback: {fallback_diags:#?}");
+    }
+
+    #[test]
+    fn no_literal_string_in_object_shorthand_constants_and_type_scoping() {
+        let (dir, project) = create_ts_project(&[(
+            "app.ts",
+            r#"
+interface MenuItem {
+  label: string;
+}
+interface ApiPayload {
+  label: string;
+}
+enum Status {
+  Ok = "ok",
+}
+declare function getTranslated(): string;
+
+const label = "Submit";
+const CONFIG = { title: "Save" } as const;
+const dynamicLabel: string = getTranslated();
+
+// Shorthand property + const-asserted property + contextual types
+export const menu1: MenuItem = { label };
+export const menu2: MenuItem = { label: CONFIG.title };
+export const menu3: MenuItem = { label: dynamicLabel };
+export const menu4: MenuItem = { label: Status.Ok };
+export const payload: ApiPayload = { label: "internal_key" };
+export const untyped = { label };
+"#,
+        )]);
+
+        // 1. Default options (no type scoping): flags menu1, menu2, payload, untyped (4)
+        let mut default_cfg = LintConfig::default();
+        default_cfg.rules.no_literal_string_in_object = RuleEntry::error();
+        let default_diags = lint_project_file(&dir, &project, "app.ts", &default_cfg);
+        assert_eq!(default_diags.len(), 4, "default diags: {default_diags:#?}");
+
+        // 2. With optional `types` scoping: only `MenuItem` is checked (menu1, menu2 => 2)
+        let scoped_cfg = LintConfig::from_oxlintrc_json(
+            r#"{
+                "rules": {
+                    "formatjs/no-literal-string-in-object": [
+                        "error",
+                        {
+                            "include": ["label"],
+                            "types": {
+                                "include": ["MenuItem"],
+                                "exclude": ["ApiPayload"]
+                            }
+                        }
+                    ]
+                }
+            }"#,
+        )
+        .expect("parse config");
+        let scoped_diags = lint_project_file(&dir, &project, "app.ts", &scoped_cfg);
+        assert_eq!(scoped_diags.len(), 2, "scoped diags: {scoped_diags:#?}");
+
+        // 3. With only `types.exclude: ["ApiPayload"]`: flags menu1, menu2, untyped (3)
+        let exclude_cfg = LintConfig::from_oxlintrc_json(
+            r#"{
+                "rules": {
+                    "formatjs/no-literal-string-in-object": [
+                        "error",
+                        {
+                            "types": {
+                                "exclude": ["ApiPayload"]
+                            }
+                        }
+                    ]
+                }
+            }"#,
+        )
+        .expect("parse config");
+        let exclude_diags = lint_project_file(&dir, &project, "app.ts", &exclude_cfg);
+        assert_eq!(exclude_diags.len(), 3, "exclude diags: {exclude_diags:#?}");
+    }
+
+    #[test]
+    fn prefer_formatted_message_tracks_vars_and_skips_string_props() {
+        let (dir, project) = create_ts_project(&[
+            (
+                "intl.ts",
+                r#"
+export interface IntlFormatters {
+  formatMessage(d: { id?: string; defaultMessage?: string }, v?: Record<string, any>): string;
+}
+export interface IntlShape extends IntlFormatters {
+  locale: string;
+}
+export declare function useIntl(): IntlShape;
+"#,
+            ),
+            (
+                "app.tsx",
+                r#"
+import { useIntl } from "./intl";
+
+type ReactNode = string | number | boolean | null | undefined | { type: any };
+function TextOnly(_props: { children: string }) {
+  return null;
+}
+function Card(_props: { children: ReactNode }) {
+  return null;
+}
+function Button(_props: { label: string }) {
+  return null;
+}
+
+export function GoodAndBad() {
+  const intl = useIntl();
+  const { formatMessage: t } = intl;
+
+  // Should flag (4):
+  // 1. `msg` flowing into `<div>{msg}</div>`
+  const msg = intl.formatMessage({ defaultMessage: "Hello" });
+  // 2. Aliased `t(...)` variable flowing into `<Card>{aliased}</Card>` (children: ReactNode)
+  const aliased = t({ defaultMessage: "World" });
+  // 3. Inline `t(...)` inside `<Card>` (children: ReactNode)
+  // 4. Inline `intl.formatMessage(...)` inside `<div>`
+
+  // Should NOT flag:
+  // - `stringOnlyMsg` flowing into `<TextOnly>` (children: string)
+  // - Inline `intl.formatMessage(...)` inside `<TextOnly>` (children: string)
+  // - `btnLabel` flowing into `<Button label={btnLabel} />` (string prop)
+  // - Inline `intl.formatMessage(...)` in `<Button label={...} />` (string prop)
+  const stringOnlyMsg = intl.formatMessage({ defaultMessage: "Plain" });
+  const btnLabel = intl.formatMessage({ defaultMessage: "Click" });
+  const unrelated = "hi";
+
+  return (
+    <div>
+      <div>{msg}</div>
+      <Card>{aliased}</Card>
+      <Card>{t({ defaultMessage: "Inline card" })}</Card>
+      <div>{intl.formatMessage({ defaultMessage: "Inline div" })}</div>
+      <TextOnly>{stringOnlyMsg}</TextOnly>
+      <TextOnly>{intl.formatMessage({ defaultMessage: "Inline text only" })}</TextOnly>
+      <Button label={btnLabel} />
+      <Button label={intl.formatMessage({ defaultMessage: "Inline prop" })} />
+      <div>{unrelated}</div>
+    </div>
+  );
+}
+
+// Shadowed `msg` in another scope must NOT be flagged
+export function OtherScope(msg: string) {
+  return <div>{msg}</div>;
+}
+"#,
+            ),
+        ]);
+
+        let mut cfg = LintConfig::default();
+        cfg.rules.prefer_formatted_message = RuleEntry::error();
+
+        let diags = lint_project_file(&dir, &project, "app.tsx", &cfg);
+        assert_eq!(diags.len(), 4, "diagnostics: {diags:#?}");
+        assert!(diags.iter().all(|d| d.rule == "prefer-formatted-message"));
+
+        // Fallback without `type_ctx`: flags inline `intl.formatMessage` in JSX children
+        // (both `<div>` and `<TextOnly>`, since `TextOnly`'s `children: string` isn't known without types)
+        let source = fs::read_to_string(dir.path().join("app.tsx")).unwrap();
+        let fallback_diags = lint_source_with_types(&source, SourceType::tsx(), &cfg, None);
+        assert_eq!(fallback_diags.len(), 2, "fallback: {fallback_diags:#?}");
     }
 }

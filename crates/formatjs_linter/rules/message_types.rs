@@ -1,9 +1,7 @@
 use crate::diagnostic::LintDiagnostic;
 use crate::rules::LintContext;
 use crate::type_context::{PlaceholderExpectedType as ExpectedType, TypeCheckOutcome};
-use crate::util::{
-    get_property_key_name, get_static_string, is_formatted_message_jsx, is_intl_format_message_call,
-};
+use crate::util::{get_property_key_name, get_static_string, is_formatted_message_jsx};
 use formatjs_icu_messageformat_parser::{MessageFormatElement, Parser as IcuParser, ParserOptions};
 use oxc_ast::ast::{
     BinaryOperator, CallExpression, Expression, JSXAttributeItem, JSXAttributeName,
@@ -535,7 +533,7 @@ pub fn check_call_message_types(ctx: &mut LintContext<'_>, call: &CallExpression
     if !ctx.config.rules.enforce_message_types.severity.is_enabled() {
         return;
     }
-    if !is_intl_format_message_call(call, &ctx.config.settings) {
+    if !ctx.is_format_message_call(call) {
         return;
     }
 

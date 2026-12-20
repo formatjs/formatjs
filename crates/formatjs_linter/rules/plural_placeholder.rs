@@ -1,9 +1,7 @@
 use crate::config::AllowedAdjacency;
 use crate::diagnostic::LintDiagnostic;
 use crate::rules::LintContext;
-use crate::util::{
-    MessageDescriptorNodeInfo, extract_values_info, is_intl_format_message_call, patch_message_fix,
-};
+use crate::util::{MessageDescriptorNodeInfo, extract_values_info, patch_message_fix};
 use formatjs_icu_messageformat_parser::types::{PluralType, ValidPluralRule};
 use formatjs_icu_messageformat_parser::{
     MessageFormatElement, Parser as IcuParser, ParserOptions, PluralElement,
@@ -195,7 +193,7 @@ pub fn check_typed_descriptor_placeholders(ctx: &mut LintContext<'_>, call: &Cal
     if ctx.type_ctx.is_none() {
         return;
     }
-    if !is_intl_format_message_call(call, &ctx.config.settings) {
+    if !ctx.is_format_message_call(call) {
         return;
     }
     let Some(first_arg) = call.arguments.first().and_then(|a| a.as_expression()) else {
@@ -953,24 +951,36 @@ fn is_direct_jsx_children_expr(source: &str, call_span: Span) -> bool {
     true
 }
 
+/// Returns `true` if `call` is a `formatMessage` / `$t` call with an object descriptor argument
+/// (used both for direct JSX children checks and tracking local variables flowing into JSX).
+pub fn is_prefer_formatted_message_source_call(
+    ctx: &mut LintContext<'_>,
+    call: &CallExpression<'_>,
+) -> bool {
+    (ctx.is_format_message_call(call) || is_dollar_t_call(call)) && has_object_descriptor_arg(call)
+}
+
 pub fn check_prefer_formatted_message(
     ctx: &mut LintContext<'_>,
     call: &CallExpression<'_>,
     in_jsx_expr: bool,
+    parent_jsx_tag_span: Option<Span>,
 ) {
     if !in_jsx_expr {
         return;
     }
 
-    if !(is_intl_format_message_call(call, &ctx.config.settings) || is_dollar_t_call(call)) {
-        return;
-    }
-
-    if !has_object_descriptor_arg(call) {
+    if !is_prefer_formatted_message_source_call(ctx, call) {
         return;
     }
 
     if !is_direct_jsx_children_expr(ctx.source, call.span) {
+        return;
+    }
+
+    if let (Some(tag_span), Some(tc)) = (parent_jsx_tag_span, ctx.type_ctx.as_mut())
+        && tc.is_jsx_element_children_string_only(tag_span)
+    {
         return;
     }
 
@@ -979,6 +989,28 @@ pub fn check_prefer_formatted_message(
         ctx.config.rules.prefer_formatted_message.severity,
         "Prefer `FormattedMessage` over `intl.formatMessage` in the JSX children expression.",
         call.span,
+    ));
+}
+
+/// Report `prefer-formatted-message` when a local variable initialized from `intl.formatMessage(...)`
+/// flows directly into JSX children (`const msg = intl.formatMessage(...); return <div>{msg}</div>`),
+/// unless the enclosing JSX element's `children` prop is declared as `string` (not `ReactNode`).
+pub fn check_prefer_formatted_message_ident(
+    ctx: &mut LintContext<'_>,
+    ident_span: Span,
+    parent_jsx_tag_span: Option<Span>,
+) {
+    if let (Some(tag_span), Some(tc)) = (parent_jsx_tag_span, ctx.type_ctx.as_mut())
+        && tc.is_jsx_element_children_string_only(tag_span)
+    {
+        return;
+    }
+
+    ctx.report(LintDiagnostic::new(
+        "prefer-formatted-message",
+        ctx.config.rules.prefer_formatted_message.severity,
+        "Prefer `FormattedMessage` over `intl.formatMessage` in the JSX children expression.",
+        ident_span,
     ));
 }
 

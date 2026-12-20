@@ -107,11 +107,13 @@ fn lint_file_type_aware(path: &Path, source: &str) -> anyhow::Result<()> {
 }
 ```
 
-When a `FileTypeContext` is provided, `enforce-message-types`,
-`enforce-placeholders`, `no-literal-string-in-jsx`, and
-`no-literal-string-in-object` use `tsrs` type resolution; passing `None` (or
-using `lint_source` / `lint_program` on standalone snippets) runs syntactic
-checks only.
+When a `FileTypeContext` is provided, `formatjs_linter` resolves `IntlShape`
+receivers and aliased/destructured `formatMessage` helpers via `tsrs`, and
+enables type-aware checks in `enforce-message-types`, `enforce-placeholders`,
+`no-count-without-plural`, `no-literal-template-placeholder`,
+`no-literal-string-in-jsx`, `no-literal-string-in-object`, and
+`prefer-formatted-message`. Passing `None` (or using `lint_source` /
+`lint_program` on standalone snippets) runs syntactic checks only.
 
 ## Configuration
 
@@ -144,6 +146,12 @@ optional `values.exclude` list of regular expression patterns to skip matching
 literal values (for example `["^[^\\p{L}]+$"]` for punctuation-only separators)
 across JSX text, string literals, static template literals, JSX props, and
 `tsrs`-resolved string literal constants. By default `values.exclude` is empty.
+
+For `formatjs/no-literal-string-in-object`, `formatjs_linter` supports an
+optional `types` object (`{ "include": [...], "exclude": [...] }`) with glob
+patterns matched against the object literal's contextual TypeScript interface
+or type alias name when type information is available. By default `types` is
+empty and all object literals are checked.
 
 ## Inline disable directives
 

@@ -5,15 +5,15 @@ use crate::rules::{
     LintContext, descriptor_literal, message_types, message_types_gen, plural_placeholder,
 };
 use crate::type_context::FileTypeContext;
-use crate::util::{extract_message_from_jsx_opening, extract_messages_from_call};
+use crate::util::{extract_message_from_jsx_opening, extract_messages_from_call_with_flag};
 use oxc::ast_visit::{Visit, walk};
 use oxc_allocator::Allocator;
 use oxc_ast::ast::{
-    CallExpression, JSXAttribute, JSXChild, JSXElement, JSXOpeningElement, ObjectExpression,
-    Program,
+    BindingPattern, CallExpression, Expression, JSXAttribute, JSXChild, JSXElement, JSXFragment,
+    JSXOpeningElement, ObjectExpression, Program, VariableDeclarator,
 };
 use oxc_parser::Parser;
-use oxc_span::{SourceType, Span};
+use oxc_span::{GetSpan, SourceType, Span};
 use std::collections::HashSet;
 
 /// Pure `oxc_ast` visitor implementing all FormatJS lint rules.
@@ -25,6 +25,12 @@ pub struct FormatJsVisitor<'a> {
     ctx: LintContext<'a>,
     /// Depth inside JSX expression containers (used by `prefer-formatted-message`).
     jsx_expr_depth: usize,
+    /// Stack of enclosing JSX element opening-tag name spans (`None` for fragments), used by
+    /// type-aware `prefer-formatted-message` to inspect the parent's `children` prop type.
+    jsx_parent_tag_stack: Vec<Option<Span>>,
+    /// TypeScript symbol IDs of local variables initialized directly from `formatMessage` / `$t`
+    /// calls with object descriptors, used by type-aware `prefer-formatted-message`.
+    format_message_var_symbols: HashSet<usize>,
     /// Object spans already recognized as FormatJS message descriptors so
     /// `no-literal-string-in-object` does not double-flag them.
     message_descriptor_spans: HashSet<Span>,
@@ -46,6 +52,8 @@ impl<'a> FormatJsVisitor<'a> {
         Self {
             ctx: LintContext::new_with_types(source, config, type_ctx),
             jsx_expr_depth: 0,
+            jsx_parent_tag_stack: Vec::new(),
+            format_message_var_symbols: HashSet::new(),
             message_descriptor_spans: HashSet::new(),
             handled_message_type_calls: HashSet::new(),
         }
@@ -87,8 +95,37 @@ impl<'a> Visit<'a> for FormatJsVisitor<'a> {
         walk::walk_program(self, program);
     }
 
+    fn visit_variable_declarator(&mut self, decl: &VariableDeclarator<'a>) {
+        if self
+            .ctx
+            .config
+            .rules
+            .prefer_formatted_message
+            .severity
+            .is_enabled()
+            && self.ctx.type_ctx.is_some()
+            && let BindingPattern::BindingIdentifier(id) = &decl.id
+            && let Some(init) = &decl.init
+            && let Expression::CallExpression(call) = init.without_parentheses()
+            && plural_placeholder::is_prefer_formatted_message_source_call(&mut self.ctx, call)
+            && let Some(sym_id) = self
+                .ctx
+                .type_ctx
+                .as_mut()
+                .and_then(|tc| tc.symbol_id_at_span(id.span))
+        {
+            self.format_message_var_symbols.insert(sym_id);
+        }
+        walk::walk_variable_declarator(self, decl);
+    }
+
     fn visit_call_expression(&mut self, call: &CallExpression<'a>) {
-        let messages = extract_messages_from_call(call, &self.ctx.config.settings);
+        let is_format_message = self.ctx.is_format_message_call(call);
+        let messages = extract_messages_from_call_with_flag(
+            call,
+            &self.ctx.config.settings,
+            is_format_message,
+        );
         if messages.is_empty()
             && self
                 .ctx
@@ -113,10 +150,12 @@ impl<'a> Visit<'a> for FormatJsVisitor<'a> {
             .severity
             .is_enabled()
         {
+            let parent_tag = self.jsx_parent_tag_stack.last().copied().flatten();
             plural_placeholder::check_prefer_formatted_message(
                 &mut self.ctx,
                 call,
                 self.jsx_expr_depth > 0,
+                parent_tag,
             );
         }
 
@@ -165,7 +204,16 @@ impl<'a> Visit<'a> for FormatJsVisitor<'a> {
         {
             descriptor_literal::check_no_literal_string_in_jsx(&mut self.ctx, el);
         }
+        self.jsx_parent_tag_stack
+            .push(Some(el.opening_element.name.span()));
         walk::walk_jsx_element(self, el);
+        self.jsx_parent_tag_stack.pop();
+    }
+
+    fn visit_jsx_fragment(&mut self, frag: &JSXFragment<'a>) {
+        self.jsx_parent_tag_stack.push(None);
+        walk::walk_jsx_fragment(self, frag);
+        self.jsx_parent_tag_stack.pop();
     }
 
     fn visit_jsx_attribute(&mut self, attr: &JSXAttribute<'a>) {
@@ -178,7 +226,31 @@ impl<'a> Visit<'a> for FormatJsVisitor<'a> {
     }
 
     fn visit_jsx_child(&mut self, child: &JSXChild<'a>) {
-        if matches!(child, JSXChild::ExpressionContainer(_)) {
+        if let JSXChild::ExpressionContainer(ec) = child {
+            if self
+                .ctx
+                .config
+                .rules
+                .prefer_formatted_message
+                .severity
+                .is_enabled()
+                && !self.format_message_var_symbols.is_empty()
+                && let Some(expr) = ec.expression.as_expression()
+                && let Expression::Identifier(id) = expr.without_parentheses()
+                && let Some(sym_id) = self
+                    .ctx
+                    .type_ctx
+                    .as_mut()
+                    .and_then(|tc| tc.symbol_id_at_span(id.span))
+                && self.format_message_var_symbols.contains(&sym_id)
+            {
+                let parent_tag = self.jsx_parent_tag_stack.last().copied().flatten();
+                plural_placeholder::check_prefer_formatted_message_ident(
+                    &mut self.ctx,
+                    id.span,
+                    parent_tag,
+                );
+            }
             self.jsx_expr_depth += 1;
             walk::walk_jsx_child(self, child);
             self.jsx_expr_depth -= 1;
