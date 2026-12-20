@@ -219,8 +219,13 @@ function runConformanceCases(ruleName: string, cases: ConformanceCase[]): void {
 // ============================================================================
 // 1. Rule-set parity
 // ============================================================================
+const RUST_TYPE_AWARE_ONLY_RULES = [
+  'no-message-concat',
+  'no-native-locale-format',
+]
+
 describe('rule-set parity', () => {
-  it('formatjs_cli --list-rules matches eslint-plugin-formatjs rules exactly', () => {
+  it('formatjs_cli --list-rules matches eslint-plugin-formatjs rules plus native type-aware rules', () => {
     const res = spawnSync(
       CLI_BIN,
       ['lint', '--list-rules', '--format', 'json'],
@@ -231,8 +236,11 @@ describe('rule-set parity', () => {
 
     const rustRules = (JSON.parse(res.stdout) as string[]).sort()
     const jsRules = Object.keys(plugin.rules ?? {}).sort()
-    expect(rustRules).toEqual(jsRules)
-    expect(rustRules.length).toBe(26)
+    expect(rustRules).toEqual(
+      [...jsRules, ...RUST_TYPE_AWARE_ONLY_RULES].sort()
+    )
+    expect(jsRules.length).toBe(26)
+    expect(rustRules.length).toBe(28)
   })
 })
 

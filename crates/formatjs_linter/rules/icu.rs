@@ -2280,7 +2280,7 @@ mod tests {
 
     #[test]
     fn all_rule_names_and_presets_match_eslint_plugin() {
-        assert_eq!(ALL_RULE_NAMES.len(), 26);
+        assert_eq!(ALL_RULE_NAMES.len(), 28);
 
         let rec = LintConfig::recommended();
         assert_eq!(rec.rules.no_literal_string_in_jsx.severity, Severity::Warn);

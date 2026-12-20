@@ -5,7 +5,8 @@ title: Linter (Rust)
 `formatjs_linter` is a native Rust linter for FormatJS and `react-intl` built on
 [OXC](https://oxc.rs) AST visitors and [`tsrs`](https://github.com/oxc-project/tsrs)
 for native TypeScript type-aware analysis. It implements all 26 rules from
-[`eslint-plugin-formatjs`](/docs/tooling/linter) with autofix support, inline
+[`eslint-plugin-formatjs`](/docs/tooling/linter) plus 2 native type-aware rules
+(`no-native-locale-format` and `no-message-concat`) with autofix support, inline
 disable directives, and ESLint / `.oxlintrc.json` / `.formatjsrc.jsonc` JSON and JSONC configuration compatibility.
 
 It powers the [`formatjs lint`](/docs/tooling/cli#linting) CLI command and can
@@ -111,9 +112,76 @@ When a `FileTypeContext` is provided, `formatjs_linter` resolves `IntlShape`
 receivers and aliased/destructured `formatMessage` helpers via `tsrs`, and
 enables type-aware checks in `enforce-message-types`, `enforce-placeholders`,
 `no-count-without-plural`, `no-literal-template-placeholder`,
-`no-literal-string-in-jsx`, `no-literal-string-in-object`, and
-`prefer-formatted-message`. Passing `None` (or using `lint_source` /
-`lint_program` on standalone snippets) runs syntactic checks only.
+`no-literal-string-in-jsx`, `no-literal-string-in-object`,
+`prefer-formatted-message`, `no-native-locale-format`, and `no-message-concat`.
+Passing `None` (or using `lint_source` / `lint_program` on standalone snippets)
+runs syntactic checks only (`no-native-locale-format` requires type information
+and is a no-op without `FileTypeContext`, while `no-message-concat` falls back
+to syntactic `formatMessage` / `$t` matching).
+
+## Native type-aware rules
+
+In addition to the 26 rules mirrored from `eslint-plugin-formatjs`,
+`formatjs_linter` provides two opt-in rules (off by default in both
+`recommended` and `strict` presets):
+
+### `formatjs/no-native-locale-format`
+
+Flags calls to `Date.prototype.toLocaleString()`,
+`Date.prototype.toLocaleDateString()`, `Date.prototype.toLocaleTimeString()`,
+`Number.prototype.toLocaleString()`, and `Number.prototype.toFixed()` when
+`tsrs` confirms the receiver type is `Date` or `number`. Unrelated custom
+classes or plain objects defining similarly named methods are not flagged, and
+the rule is a graceful no-op when type-aware linting is disabled.
+
+```ts
+// Invalid
+const label = createdAt.toLocaleDateString()
+const total = price.toFixed(2)
+
+// Valid
+const label = intl.formatDate(createdAt)
+const total = intl.formatNumber(price, {
+  minimumFractionDigits: 2,
+  maximumFractionDigits: 2,
+})
+```
+
+### `formatjs/no-message-concat`
+
+Flags string concatenation (`+`, `+=`) and template literals (`` `${...}` ``)
+that combine the result of `formatMessage(...)` calls (directly or via a local
+variable bound to a `formatMessage(...)` result). Concatenating translated
+strings breaks word order and grammar across locales; combine them into a
+single ICU message with placeholders instead. When `tsrs` type information is
+available, the rule identifies `IntlShape.formatMessage` receivers and avoids
+flagging unrelated `formatMessage` methods on custom classes; without type
+information it falls back to syntactic `formatMessage` / `$formatMessage` /
+`$t` (and `settings.formatjs.additionalFunctionNames`) matching.
+
+```ts
+// Invalid
+const heading = intl.formatMessage({defaultMessage: 'Hello'}) + ' ' + userName
+const greeting = intl.formatMessage({defaultMessage: 'Welcome'})
+const banner = `${greeting}, ${userName}!`
+
+// Valid
+const heading = intl.formatMessage(
+  {defaultMessage: 'Hello {userName}'},
+  {userName}
+)
+```
+
+Enable either rule in `.formatjsrc.jsonc` / `.oxlintrc.json`:
+
+```jsonc
+{
+  "rules": {
+    "formatjs/no-native-locale-format": "error",
+    "formatjs/no-message-concat": "error",
+  },
+}
+```
 
 ## Configuration
 
@@ -167,9 +235,12 @@ For drop-in migration from ESLint or Oxlint, `oxlint-disable*` and
 
 ## Rule parity
 
-All 26 rules in `ALL_RULE_NAMES` match [`eslint-plugin-formatjs`](/docs/tooling/linter#available-rules)
-and are checked by a side-by-side conformance suite covering rule names,
-diagnostics, autofixes, and `recommended` / `strict` presets.
+All 26 ESLint-parity rules in `ALL_RULE_NAMES` match
+[`eslint-plugin-formatjs`](/docs/tooling/linter#available-rules) and are checked
+by a side-by-side conformance suite covering rule names, diagnostics, autofixes,
+and `recommended` / `strict` presets. `ALL_RULE_NAMES` also includes the 2
+native type-aware rules (`no-native-locale-format` and `no-message-concat`, 28
+rules total).
 
 ## API documentation
 
