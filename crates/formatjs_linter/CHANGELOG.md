@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.7.0](https://github.com/formatjs/formatjs/compare/formatjs_linter_v0.6.0...formatjs_linter_v0.7.0) (2026-12-20)
+
+
+### Features
+
+* **formatjs_linter:** add no-hardcoded-locale and no-unlocalized-sort rules ([#8546](https://github.com/formatjs/formatjs/issues/8546)) ([27f12a2](https://github.com/formatjs/formatjs/commit/27f12a2814426080432277f837e50ffd9b027575))
+* **formatjs_linter:** add no-manual-plural and no-hardcoded-currency rules ([#8551](https://github.com/formatjs/formatjs/issues/8551)) ([f4ef9b7](https://github.com/formatjs/formatjs/commit/f4ef9b7be292ed387b3313896212ec88c9d00ec1))
+* **formatjs_linter:** add no-native-locale-format and no-message-concat rules ([#8541](https://github.com/formatjs/formatjs/issues/8541)) ([2826959](https://github.com/formatjs/formatjs/commit/28269595c8817bba28874d51ddba06ad48d94e5c))
+* **formatjs_linter:** add type-aware checks to existing linter rules ([#8542](https://github.com/formatjs/formatjs/issues/8542)) ([883b001](https://github.com/formatjs/formatjs/commit/883b00159ef330d8170e961d957e0e6cdfb2dab6))
+* **formatjs_linter:** resolve referenced message descriptors with tsrs ([#8545](https://github.com/formatjs/formatjs/issues/8545)) ([8885266](https://github.com/formatjs/formatjs/commit/8885266483b8dafa53056bb6921b1816dd883053))
+* **formatjs_linter:** strengthen enforce-message-types for select and rich-text tags ([#8550](https://github.com/formatjs/formatjs/issues/8550)) ([518a570](https://github.com/formatjs/formatjs/commit/518a570a2214600bee65ff8bbd83664b67169ac5))
+
 ## [0.6.0](https://github.com/formatjs/formatjs/compare/formatjs_linter_v0.5.0...formatjs_linter_v0.6.0) (2026-12-20)
 
 
