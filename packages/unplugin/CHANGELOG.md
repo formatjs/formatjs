@@ -3,6 +3,15 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [2.1.9](https://github.com/formatjs/formatjs/compare/@formatjs/unplugin@2.1.8...@formatjs/unplugin@2.1.9) (2026-12-20)
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @formatjs/cli-lib bumped to 10.7.4
+
 ## [2.1.8](https://github.com/formatjs/formatjs/compare/@formatjs/unplugin@2.1.7...@formatjs/unplugin@2.1.8) (2026-12-20)
 
 
