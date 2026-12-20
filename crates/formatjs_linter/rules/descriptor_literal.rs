@@ -290,6 +290,7 @@ pub fn check_no_literal_string_in_jsx(ctx: &mut LintContext<'_>, el: &JSXElement
     let opts = &entry.options;
 
     let tag_name = jsx_element_name_to_string(&el.opening_element.name);
+    let exclude_values = &opts.values.exclude;
 
     // 1. Check attributes on this JSX element.
     for attr_item in &el.opening_element.attributes {
@@ -300,12 +301,12 @@ pub fn check_no_literal_string_in_jsx(ctx: &mut LintContext<'_>, el: &JSXElement
         if should_skip_jsx_attribute(&tag_name, &attr_name, opts) {
             continue;
         }
-        check_jsx_attribute_value(ctx, attr, severity);
+        check_jsx_attribute_value(ctx, attr, severity, exclude_values);
     }
 
     // 2. Check direct children of this JSX element (unless children are skipped for this tag).
     if !should_skip_jsx_children(&tag_name, opts) {
-        check_jsx_children(ctx, &el.children, severity);
+        check_jsx_children(ctx, &el.children, severity, exclude_values);
     }
 }
 
@@ -313,13 +314,17 @@ fn check_jsx_attribute_value(
     ctx: &mut LintContext<'_>,
     attr: &JSXAttribute<'_>,
     severity: Severity,
+    exclude_values: &[String],
 ) {
     let Some(val) = &attr.value else {
         return;
     };
     match val {
         JSXAttributeValue::StringLiteral(s) => {
-            if s.value.as_str().is_some_and(|v| !v.is_empty()) {
+            if s.value
+                .as_str()
+                .is_some_and(|v| !v.is_empty() && !value_matches_exclude(v, exclude_values))
+            {
                 ctx.report(LintDiagnostic::new(
                     RULE_NO_LITERAL_STRING_IN_JSX,
                     severity,
@@ -336,6 +341,7 @@ fn check_jsx_attribute_value(
                     severity,
                     RULE_NO_LITERAL_STRING_IN_JSX,
                     "Cannot have untranslated text in JSX",
+                    exclude_values,
                 );
             }
         }
@@ -343,11 +349,19 @@ fn check_jsx_attribute_value(
     }
 }
 
-fn check_jsx_children(ctx: &mut LintContext<'_>, children: &[JSXChild<'_>], severity: Severity) {
+fn check_jsx_children(
+    ctx: &mut LintContext<'_>,
+    children: &[JSXChild<'_>],
+    severity: Severity,
+    exclude_values: &[String],
+) {
     for child in children {
         match child {
             JSXChild::Text(text) => {
-                if !text.value.as_str().chars().all(char::is_whitespace) {
+                let raw = text.value.as_str();
+                if !raw.chars().all(char::is_whitespace)
+                    && !value_matches_exclude(raw.trim(), exclude_values)
+                {
                     ctx.report(LintDiagnostic::new(
                         RULE_NO_LITERAL_STRING_IN_JSX,
                         severity,
@@ -364,11 +378,12 @@ fn check_jsx_children(ctx: &mut LintContext<'_>, children: &[JSXChild<'_>], seve
                         severity,
                         RULE_NO_LITERAL_STRING_IN_JSX,
                         "Cannot have untranslated text in JSX",
+                        exclude_values,
                     );
                 }
             }
             JSXChild::Fragment(frag) => {
-                check_jsx_children(ctx, &frag.children, severity);
+                check_jsx_children(ctx, &frag.children, severity, exclude_values);
             }
             JSXChild::Element(_) | JSXChild::Spread(_) => {}
         }
@@ -481,6 +496,7 @@ pub fn check_no_literal_string_in_object(
             severity,
             RULE_NO_LITERAL_STRING_IN_OBJECT,
             &msg,
+            &[],
         );
     }
 }
@@ -514,37 +530,56 @@ fn check_literal_expression(
     severity: Severity,
     rule: &'static str,
     message: &str,
+    exclude_values: &[String],
 ) {
     match expr.without_parentheses() {
         Expression::StringLiteral(s) => {
-            if s.value.as_str().is_some_and(|v| !v.is_empty()) {
+            if s.value
+                .as_str()
+                .is_some_and(|v| !v.is_empty() && !value_matches_exclude(v, exclude_values))
+            {
                 ctx.report(LintDiagnostic::new(rule, severity, message, s.span()));
             }
         }
         Expression::TemplateLiteral(t) => {
-            let is_non_empty = t.quasis.len() > 1
-                || t.quasis
-                    .first()
-                    .is_some_and(|q| !q.value.raw.as_str().is_empty());
-            if is_non_empty {
-                ctx.report(LintDiagnostic::new(rule, severity, message, t.span()));
+            if t.expressions.is_empty() && t.quasis.len() == 1 {
+                let q = &t.quasis[0];
+                let text = q
+                    .value
+                    .cooked
+                    .as_ref()
+                    .and_then(|c| c.as_str())
+                    .unwrap_or_else(|| q.value.raw.as_str());
+                if !q.value.raw.as_str().is_empty() && !value_matches_exclude(text, exclude_values)
+                {
+                    ctx.report(LintDiagnostic::new(rule, severity, message, t.span()));
+                }
+            } else {
+                let is_non_empty = t.quasis.len() > 1
+                    || t.quasis
+                        .first()
+                        .is_some_and(|q| !q.value.raw.as_str().is_empty());
+                if is_non_empty {
+                    ctx.report(LintDiagnostic::new(rule, severity, message, t.span()));
+                }
             }
         }
         Expression::BinaryExpression(b) if b.operator == BinaryOperator::Addition => {
-            check_literal_expression(ctx, &b.left, severity, rule, message);
-            check_literal_expression(ctx, &b.right, severity, rule, message);
+            check_literal_expression(ctx, &b.left, severity, rule, message, exclude_values);
+            check_literal_expression(ctx, &b.right, severity, rule, message, exclude_values);
         }
         Expression::ConditionalExpression(c) => {
-            check_literal_expression(ctx, &c.consequent, severity, rule, message);
-            check_literal_expression(ctx, &c.alternate, severity, rule, message);
+            check_literal_expression(ctx, &c.consequent, severity, rule, message, exclude_values);
+            check_literal_expression(ctx, &c.alternate, severity, rule, message, exclude_values);
         }
         Expression::LogicalExpression(l) => {
-            check_literal_expression(ctx, &l.left, severity, rule, message);
-            check_literal_expression(ctx, &l.right, severity, rule, message);
+            check_literal_expression(ctx, &l.left, severity, rule, message, exclude_values);
+            check_literal_expression(ctx, &l.right, severity, rule, message, exclude_values);
         }
         other => {
             if let Some(tc) = ctx.type_ctx.as_mut()
-                && tc.is_non_empty_string_literal_type(other.span())
+                && let Some(val) = tc.string_literal_type_value(other.span())
+                && !value_matches_exclude(&val, exclude_values)
             {
                 ctx.report(LintDiagnostic::new(rule, severity, message, other.span()));
             }
@@ -554,6 +589,22 @@ fn check_literal_expression(
 
 thread_local! {
     static GLOB_CACHE: RefCell<HashMap<String, Option<Regex>>> = RefCell::new(HashMap::new());
+    static REGEX_CACHE: RefCell<HashMap<String, Option<Regex>>> = RefCell::new(HashMap::new());
+}
+
+fn value_matches_exclude(value: &str, patterns: &[String]) -> bool {
+    if patterns.is_empty() {
+        return false;
+    }
+    REGEX_CACHE.with(|cache| {
+        let mut cache = cache.borrow_mut();
+        patterns.iter().any(|pattern| {
+            let entry = cache
+                .entry(pattern.clone())
+                .or_insert_with(|| Regex::new(pattern).ok());
+            entry.as_ref().is_some_and(|re| re.is_match(value))
+        })
+    })
 }
 
 /// Match `text` against a picomatch-style glob pattern supporting:
@@ -707,6 +758,7 @@ mod tests {
     use crate::config::{
         EnforceIdOptions, IncludeExcludePatterns, LintConfig, LiteralMode,
         NoLiteralStringInJsxOptions, NoLiteralStringInObjectOptions, PropPatterns, RuleEntry,
+        ValuePatterns,
     };
     use crate::diagnostic::{Severity, apply_fixes};
     use crate::lint_source;
@@ -1100,6 +1152,7 @@ mod tests {
                     include: vec![],
                     exclude: vec!["Code*".to_string()],
                 },
+                values: ValuePatterns::default(),
             },
         );
 
@@ -1121,6 +1174,75 @@ mod tests {
             &cfg,
         );
         assert_eq!(diags.len(), 2);
+    }
+
+    #[test]
+    fn no_literal_string_in_jsx_values_exclude() {
+        // Default behavior (empty values.exclude) still flags punctuation and non-breaking spaces.
+        let mut default_cfg = LintConfig::default();
+        default_cfg.rules.no_literal_string_in_jsx = RuleEntry::error();
+        let default_diags = lint_tsx(
+            r#"
+            const a = <span>—</span>;
+            const b = <span>{'—'}</span>;
+            const c = <span>{'\u00a0'}</span>;
+            const d = <span>{`—`}</span>;
+            const e = <input placeholder="—" />;
+            "#,
+            &default_cfg,
+        );
+        assert_eq!(default_diags.len(), 5);
+
+        // Configure values.exclude via JSON config parsing (matches .oxlintrc.json usage).
+        let cfg = LintConfig::from_oxlintrc_json(
+            r#"{
+                "rules": {
+                    "formatjs/no-literal-string-in-jsx": [
+                        "error",
+                        {
+                            "values": {
+                                "exclude": ["^[^\\p{L}]+$", "^OK$"]
+                            }
+                        }
+                    ]
+                }
+            }"#,
+        )
+        .expect("parse config");
+
+        // Excluded values across JSXText (including surrounding whitespace), StringLiteral,
+        // static TemplateLiteral, and JSX props should pass.
+        let valid = r#"
+            const a = <span>—</span>;
+            const b = <span> — </span>;
+            const c = <span>{'—'}</span>;
+            const d = <span>{'\u00a0'}</span>;
+            const e = <span>{`—`}</span>;
+            const f = <span>{`\u00a0`}</span>;
+            const g = <input placeholder="—" title={'123 / 456'} />;
+            const h = <button>OK</button>;
+            const i = <div>{cond ? '—' : '/'}</div>;
+        "#;
+        assert!(lint_tsx(valid, &cfg).is_empty());
+
+        // Non-matching strings (and dynamic template literals) should still be flagged.
+        let diags = lint_tsx(
+            r#"
+            const a = <span>Hello</span>;
+            const b = <span>{'Hello'}</span>;
+            const c = <span>{`Hello`}</span>;
+            const d = <span>{`— ${x}`}</span>;
+            const e = <input placeholder="Enter name" />;
+            const f = <img alt={'Photo'} />;
+            "#,
+            &cfg,
+        );
+        assert_eq!(diags.len(), 6);
+        assert!(
+            diags
+                .iter()
+                .all(|d| d.rule == RULE_NO_LITERAL_STRING_IN_JSX)
+        );
     }
 
     // -------------------------------------------------------------------------

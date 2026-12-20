@@ -420,18 +420,25 @@ impl FileTypeContext<'_> {
         extract_string_literal(prop_ty).map(str::to_string)
     }
 
-    /// Returns `true` if the expression at `span` resolves to a single non-empty string literal
-    /// type (e.g. `const TITLE = "Welcome"`), excluding enum literals and general `string` types.
-    pub fn is_non_empty_string_literal_type(&mut self, span: Span) -> bool {
-        let Some(node) = self.find_node_at_span(span) else {
-            return false;
-        };
+    /// Returns the resolved string value if the expression at `span` resolves to a single
+    /// non-empty string literal type (e.g. `const TITLE = "Welcome"`), excluding enum literals
+    /// and general `string` types.
+    pub fn string_literal_type_value(&mut self, span: Span) -> Option<String> {
+        let node = self.find_node_at_span(span)?;
         let ty = self.checker.get_type_at_location(node);
         let flags = ty.flags();
         if !flags.contains(TypeFlags::StringLiteral) || flags.contains(TypeFlags::EnumLiteral) {
-            return false;
+            return None;
         }
-        extract_string_literal(ty).is_some_and(|s| !s.is_empty())
+        extract_string_literal(ty)
+            .filter(|s| !s.is_empty())
+            .map(str::to_string)
+    }
+
+    /// Returns `true` if the expression at `span` resolves to a single non-empty string literal
+    /// type (e.g. `const TITLE = "Welcome"`), excluding enum literals and general `string` types.
+    pub fn is_non_empty_string_literal_type(&mut self, span: Span) -> bool {
+        self.string_literal_type_value(span).is_some()
     }
 }
 
@@ -912,5 +919,76 @@ export function View() {
                 .count(),
             2
         );
+    }
+
+    #[test]
+    fn no_literal_string_in_jsx_values_exclude_applies_to_ts_literal_types() {
+        let (dir, project) = create_ts_project(&[(
+            "app.tsx",
+            r#"
+const DASH = "—";
+const NBSP = "\u00a0";
+const LABEL = "Hello";
+
+export function View() {
+  const obj = {
+    label: DASH,
+  };
+  return (
+    <div>
+      <span>{DASH}</span>
+      <span>{NBSP}</span>
+      <span>{LABEL}</span>
+      <input placeholder={DASH} aria-label={LABEL} />
+      <span>{obj.label}</span>
+    </div>
+  );
+}
+"#,
+        )]);
+
+        let mut default_cfg = LintConfig::default();
+        default_cfg.rules.no_literal_string_in_jsx = RuleEntry::error();
+        let default_diags = lint_project_file(&dir, &project, "app.tsx", &default_cfg);
+        assert_eq!(default_diags.len(), 5, "diagnostics: {default_diags:#?}");
+
+        let mut cfg = LintConfig::from_oxlintrc_json(
+            r#"{
+                "rules": {
+                    "formatjs/no-literal-string-in-jsx": [
+                        "error",
+                        {
+                            "values": {
+                                "exclude": ["^[^\\p{L}]+$"]
+                            }
+                        }
+                    ],
+                    "formatjs/no-literal-string-in-object": "error"
+                }
+            }"#,
+        )
+        .expect("parse config");
+        // Verify `values.exclude` filters DASH and NBSP in JSX while still flagging LABEL
+        // and leaving `no-literal-string-in-object` unaffected.
+        let diags = lint_project_file(&dir, &project, "app.tsx", &cfg);
+        assert_eq!(diags.len(), 3, "diagnostics: {diags:#?}");
+        assert_eq!(
+            diags
+                .iter()
+                .filter(|d| d.rule == "no-literal-string-in-jsx")
+                .count(),
+            2
+        );
+        assert_eq!(
+            diags
+                .iter()
+                .filter(|d| d.rule == "no-literal-string-in-object")
+                .count(),
+            1
+        );
+        // Ensure default_cfg remains unaffected.
+        cfg.rules.no_literal_string_in_object = RuleEntry::off();
+        let jsx_only = lint_project_file(&dir, &project, "app.tsx", &cfg);
+        assert_eq!(jsx_only.len(), 2, "diagnostics: {jsx_only:#?}");
     }
 }
