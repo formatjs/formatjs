@@ -476,6 +476,25 @@ pub fn check_no_literal_string_in_object(
     let severity = entry.severity;
     let opts = &entry.options;
 
+    if (!opts.types.include.is_empty() || !opts.types.exclude.is_empty())
+        && let Some(tc) = ctx.type_ctx.as_mut()
+    {
+        let type_names = tc.contextual_object_type_names(obj.span);
+        if type_names
+            .iter()
+            .any(|name| opts.types.exclude.iter().any(|pat| glob_matches(pat, name)))
+        {
+            return;
+        }
+        if !opts.types.include.is_empty()
+            && !type_names
+                .iter()
+                .any(|name| opts.types.include.iter().any(|pat| glob_matches(pat, name)))
+        {
+            return;
+        }
+    }
+
     for prop in &obj.properties {
         let ObjectPropertyKind::ObjectProperty(p) = prop else {
             continue;
@@ -1286,6 +1305,7 @@ mod tests {
             NoLiteralStringInObjectOptions {
                 include: vec!["{title,subtitle}".to_string(), "*Label".to_string()],
                 exclude: vec!["debugLabel".to_string()],
+                ..Default::default()
             },
         );
 

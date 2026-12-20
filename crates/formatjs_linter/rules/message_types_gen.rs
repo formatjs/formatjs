@@ -1395,7 +1395,7 @@ impl<'p, 'a> MessageTypesGenVisitor<'p, 'a, '_, '_> {
         if matches!(call.callee, Expression::ComputedMemberExpression(_)) {
             return false;
         }
-        if !is_intl_format_message_call(call, &self.ctx.config.settings) {
+        if !self.ctx.is_format_message_call(call) {
             return false;
         }
 

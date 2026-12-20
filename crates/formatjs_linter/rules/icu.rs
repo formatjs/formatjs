@@ -1,6 +1,7 @@
 use crate::config::{BlocklistElementItem, LintConfig};
 use crate::diagnostic::LintDiagnostic;
 use crate::rules::{LintContext, walk_icu_elements};
+use crate::type_context::CountPlaceholderTypeKind;
 use crate::util::{MessageDescriptorNodeInfo, patch_message_fix};
 use formatjs_icu_messageformat_parser::types::{
     NumberElement, NumberSkeletonOrStyle, PluralType, ValidPluralRule,
@@ -111,7 +112,7 @@ pub fn check_icu_rules(
         .severity
         .is_enabled()
     {
-        check_no_count_without_plural(ctx, ast, target_span);
+        check_no_count_without_plural(ctx, info, ast, target_span);
     }
 
     // 12. no-literal-template-placeholder
@@ -122,7 +123,7 @@ pub fn check_icu_rules(
         .severity
         .is_enabled()
     {
-        check_no_literal_template_placeholder(ctx, ast, target_span);
+        check_no_literal_template_placeholder(ctx, info, ast, target_span);
     }
 
     // 13. no-plural-one-without-count
@@ -1352,28 +1353,37 @@ fn is_counted_noun(ast: &[MessageFormatElement], index: usize) -> bool {
     next == " " && matches!(ast.get(index + 2), Some(MessageFormatElement::Argument(_)))
 }
 
-fn find_count<'a>(ast: &'a [MessageFormatElement], count_pattern: &Regex) -> Option<&'a str> {
+fn find_count<'a>(
+    ctx: &mut LintContext<'_>,
+    values_span: Option<Span>,
+    ast: &'a [MessageFormatElement],
+    count_pattern: &Regex,
+) -> Option<&'a str> {
     for (index, element) in ast.iter().enumerate() {
         match element {
             MessageFormatElement::Argument(a) => {
-                if count_pattern.is_match(&a.value) && is_counted_noun(ast, index) {
+                if is_counted_noun(ast, index)
+                    && is_count_placeholder(ctx, values_span, &a.value, count_pattern)
+                {
                     return Some(&a.value);
                 }
             }
             MessageFormatElement::Number(n) => {
-                if count_pattern.is_match(&n.value) && is_counted_noun(ast, index) {
+                if is_counted_noun(ast, index)
+                    && is_count_placeholder(ctx, values_span, &n.value, count_pattern)
+                {
                     return Some(&n.value);
                 }
             }
             MessageFormatElement::Select(s) => {
                 for opt in s.options.values() {
-                    if let Some(found) = find_count(&opt.value, count_pattern) {
+                    if let Some(found) = find_count(ctx, values_span, &opt.value, count_pattern) {
                         return Some(found);
                     }
                 }
             }
             MessageFormatElement::Tag(t) => {
-                if let Some(found) = find_count(&t.children, count_pattern) {
+                if let Some(found) = find_count(ctx, values_span, &t.children, count_pattern) {
                     return Some(found);
                 }
             }
@@ -1383,12 +1393,30 @@ fn find_count<'a>(ast: &'a [MessageFormatElement], count_pattern: &Regex) -> Opt
     None
 }
 
+fn is_count_placeholder(
+    ctx: &mut LintContext<'_>,
+    values_span: Option<Span>,
+    placeholder_name: &str,
+    count_pattern: &Regex,
+) -> bool {
+    if let (Some(v_span), Some(tc)) = (values_span, ctx.type_ctx.as_mut()) {
+        match tc.classify_values_property_count_type(v_span, placeholder_name) {
+            CountPlaceholderTypeKind::Numeric => return true,
+            CountPlaceholderTypeKind::NonNumeric => return false,
+            CountPlaceholderTypeKind::Indeterminate => {}
+        }
+    }
+    count_pattern.is_match(placeholder_name)
+}
+
 fn check_no_count_without_plural(
     ctx: &mut LintContext<'_>,
+    info: &MessageDescriptorNodeInfo,
     ast: &[MessageFormatElement],
     target_span: Span,
 ) {
     let entry = &ctx.config.rules.no_count_without_plural;
+    let severity = entry.severity;
     let custom_re = match entry.options.count_pattern.as_deref() {
         Some(pattern) => match Regex::new(pattern) {
             Ok(re) => Some(re),
@@ -1397,10 +1425,11 @@ fn check_no_count_without_plural(
         None => None,
     };
     let count_pattern = custom_re.as_ref().unwrap_or(&*DEFAULT_COUNT_PATTERN_RE);
-    if let Some(argument) = find_count(ast, count_pattern) {
+    let values_span = info.values_info.as_ref().map(|v| v.span);
+    if let Some(argument) = find_count(ctx, values_span, ast, count_pattern) {
         ctx.report(LintDiagnostic::new(
             "no-count-without-plural",
-            entry.severity,
+            severity,
             format!(
                 "Put the noun after `{argument}` inside `{{{argument}, plural, one {{# …}} other {{# …}}}}`. Other locales inflect the noun for up to 6 plural categories; `{{{argument}, number}}` alone only localizes the digits."
             ),
@@ -1420,16 +1449,20 @@ static TEMPLATE_PLACEHOLDER_RE: Lazy<Regex> = Lazy::new(|| {
     .expect("valid template placeholder regex")
 });
 
+fn collect_template_tokens_from_str(text: &str, tokens: &mut Vec<String>) {
+    for m in TEMPLATE_PLACEHOLDER_RE.find_iter(text) {
+        let token = m.as_str();
+        if token != "%%" && !tokens.iter().any(|existing| existing == token) {
+            tokens.push(token.to_string());
+        }
+    }
+}
+
 fn collect_template_tokens(ast: &[MessageFormatElement], tokens: &mut Vec<String>) {
     for element in ast {
         match element {
             MessageFormatElement::Literal(lit) => {
-                for m in TEMPLATE_PLACEHOLDER_RE.find_iter(&lit.value) {
-                    let token = m.as_str();
-                    if token != "%%" && !tokens.iter().any(|existing| existing == token) {
-                        tokens.push(token.to_string());
-                    }
-                }
+                collect_template_tokens_from_str(&lit.value, tokens);
             }
             MessageFormatElement::Plural(p) => {
                 for opt in p.options.values() {
@@ -1451,6 +1484,7 @@ fn collect_template_tokens(ast: &[MessageFormatElement], tokens: &mut Vec<String
 
 fn check_no_literal_template_placeholder(
     ctx: &mut LintContext<'_>,
+    info: &MessageDescriptorNodeInfo,
     ast: &[MessageFormatElement],
     target_span: Span,
 ) {
@@ -1465,6 +1499,49 @@ fn check_no_literal_template_placeholder(
                 "`{token}` is literal text in ICU, not a placeholder. Use an ICU argument like `{{name}}` and pass the value when formatting, instead of replacing the token after translation."
             ),
             target_span,
+        ));
+    }
+
+    // Type-aware check: inspect string-literal-typed variables, props, enums, and constants
+    // passed into `values` (both inline object properties and typed variables/spreads).
+    let Some(values) = &info.values_info else {
+        return;
+    };
+    let Some(tc) = ctx.type_ctx.as_mut() else {
+        return;
+    };
+
+    let mut value_reports: Vec<(Span, String)> = Vec::new();
+    for &prop_span in &values.property_value_spans {
+        let mut prop_tokens = Vec::new();
+        for lit in tc.collect_string_literal_values_at_span(prop_span) {
+            collect_template_tokens_from_str(&lit, &mut prop_tokens);
+        }
+        for token in prop_tokens {
+            value_reports.push((prop_span, token));
+        }
+    }
+
+    if values.static_keys.is_none() {
+        let mut obj_tokens = Vec::new();
+        for lit in tc.collect_object_property_string_literals(values.span) {
+            collect_template_tokens_from_str(&lit, &mut obj_tokens);
+        }
+        for token in obj_tokens {
+            if !value_reports.iter().any(|(_, existing)| existing == &token) {
+                value_reports.push((values.span, token));
+            }
+        }
+    }
+
+    for (span, token) in value_reports {
+        ctx.report(LintDiagnostic::new(
+            "no-literal-template-placeholder",
+            sev,
+            format!(
+                "`{token}` is literal text in ICU, not a placeholder. Use an ICU argument like `{{name}}` and pass the value when formatting, instead of replacing the token after translation."
+            ),
+            span,
         ));
     }
 }

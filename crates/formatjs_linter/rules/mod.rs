@@ -7,8 +7,9 @@ pub mod plural_placeholder;
 use crate::config::LintConfig;
 use crate::diagnostic::LintDiagnostic;
 use crate::type_context::FileTypeContext;
-use crate::util::MessageDescriptorNodeInfo;
+use crate::util::{MessageDescriptorNodeInfo, is_intl_format_message_call};
 use formatjs_icu_messageformat_parser::{MessageFormatElement, Parser as IcuParser, ParserOptions};
+use oxc_ast::ast::CallExpression;
 
 /// Context passed into rule checks for a single source file.
 pub struct LintContext<'a> {
@@ -38,6 +39,18 @@ impl<'a> LintContext<'a> {
 
     pub fn report(&mut self, diagnostic: LintDiagnostic) {
         self.diagnostics.push(diagnostic);
+    }
+
+    /// Returns `true` if `call` invokes `formatMessage` / `$formatMessage` / configured
+    /// `additionalFunctionNames` syntactically, OR resolves via `tsrs` to `IntlShape.formatMessage`
+    /// / `IntlFormatters.formatMessage` (including aliased/destructured helpers).
+    pub fn is_format_message_call(&mut self, call: &CallExpression<'_>) -> bool {
+        if is_intl_format_message_call(call, &self.config.settings) {
+            return true;
+        }
+        self.type_ctx
+            .as_mut()
+            .is_some_and(|tc| tc.is_intl_format_message_callee(call))
     }
 
     /// Run all message-descriptor-based rules (both descriptor rules and ICU AST rules)

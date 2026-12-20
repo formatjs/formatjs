@@ -218,6 +218,8 @@ pub struct NoLiteralStringInObjectOptions {
     pub include: Vec<String>,
     #[serde(default)]
     pub exclude: Vec<String>,
+    #[serde(default)]
+    pub types: IncludeExcludePatterns,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Default)]

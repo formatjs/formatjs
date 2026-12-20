@@ -56,6 +56,9 @@ pub struct ValuesInfo {
     /// Static property keys if `values` is an `ObjectExpression` without spread properties.
     /// `None` if `values` is dynamic (identifier, call, has spread, etc.).
     pub static_keys: Option<Vec<String>>,
+    /// Value expression spans for inline `ObjectProperty` entries (used by type-aware rules
+    /// to inspect each property's un-widened TypeScript type).
+    pub property_value_spans: Vec<Span>,
     /// Keys that are JSX/React element values (for `enforce-message-types` / tag checks).
     pub has_spread: bool,
 }
@@ -180,10 +183,12 @@ pub fn extract_values_info(expr: &Expression<'_>) -> ValuesInfo {
     match inner {
         Expression::ObjectExpression(obj) => {
             let mut keys = Vec::new();
+            let mut property_value_spans = Vec::new();
             let mut has_spread = false;
             for prop in &obj.properties {
                 match prop {
                     ObjectPropertyKind::ObjectProperty(p) => {
+                        property_value_spans.push(p.value.without_parentheses().span());
                         if let Some(k) = get_property_key_name(&p.key, false) {
                             keys.push(k);
                         } else {
@@ -205,12 +210,14 @@ pub fn extract_values_info(expr: &Expression<'_>) -> ValuesInfo {
             ValuesInfo {
                 span: obj.span,
                 static_keys: if has_spread { None } else { Some(keys) },
+                property_value_spans,
                 has_spread,
             }
         }
         _ => ValuesInfo {
             span: inner.span(),
             static_keys: None,
+            property_value_spans: Vec::new(),
             has_spread: false,
         },
     }
@@ -279,7 +286,21 @@ pub fn extract_messages_from_call(
     call: &CallExpression<'_>,
     settings: &Settings,
 ) -> Vec<MessageDescriptorNodeInfo> {
-    if is_intl_format_message_call(call, settings) {
+    extract_messages_from_call_with_flag(
+        call,
+        settings,
+        is_intl_format_message_call(call, settings),
+    )
+}
+
+/// Like `extract_messages_from_call`, accepting a precomputed `is_format_message` flag (for
+/// example when `tsrs` receiver/callee type resolution recognizes an aliased `IntlShape.formatMessage`).
+pub fn extract_messages_from_call_with_flag(
+    call: &CallExpression<'_>,
+    settings: &Settings,
+    is_format_message: bool,
+) -> Vec<MessageDescriptorNodeInfo> {
+    if is_format_message {
         let Some(first_arg) = call.arguments.first().and_then(|a| a.as_expression()) else {
             return Vec::new();
         };
