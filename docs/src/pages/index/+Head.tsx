@@ -27,6 +27,10 @@ const messages = defineMessages({
   },
 })
 
+const OG_IMAGE_URL = 'https://formatjs.github.io/img/og-card.png'
+const OG_IMAGE_ALT =
+  'FormatJS - Internationalize your web apps on the client & server'
+
 export function Head(): React.ReactNode {
   const intl = useIntl()
   const title = intl.formatMessage(messages.title)
@@ -41,11 +45,16 @@ export function Head(): React.ReactNode {
       <meta property="og:title" content={ogTitle} />
       <meta property="og:description" content={ogDescription} />
       <meta property="og:type" content="website" />
-      <meta property="og:url" content="https://formatjs.io/" />
+      <meta property="og:url" content="https://formatjs.github.io/" />
+      <meta property="og:image" content={OG_IMAGE_URL} />
+      <meta property="og:image:width" content="1200" />
+      <meta property="og:image:height" content="630" />
+      <meta property="og:image:alt" content={OG_IMAGE_ALT} />
       <meta name="twitter:card" content="summary_large_image" />
       <meta name="twitter:title" content={ogTitle} />
       <meta name="twitter:description" content={ogDescription} />
-      <link rel="canonical" href="https://formatjs.io/" />
+      <meta name="twitter:image" content={OG_IMAGE_URL} />
+      <link rel="canonical" href="https://formatjs.github.io/" />
       <link rel="preconnect" href="https://fonts.googleapis.com" />
       <link
         rel="preconnect"
