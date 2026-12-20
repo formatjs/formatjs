@@ -628,19 +628,19 @@ formatjs lint --list-rules
 
 ### Options
 
-| Option                           | Description                                                                                        |
-| -------------------------------- | -------------------------------------------------------------------------------------------------- |
-| `--preset <recommended\|strict>` | Built-in rule preset to use when `--config` is omitted (default: `recommended`).                   |
+| Option                           | Description                                                                                                                                                                  |
+| -------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `--preset <recommended\|strict>` | Built-in rule preset to use when `--config` is omitted (default: `recommended`).                                                                                             |
 | `--config <PATH>`                | Path to a JSON or JSONC lint config file (`rules`, `settings.formatjs`, `ignorePatterns`, `overrides`); auto-discovers `.formatjsrc.json` or `.formatjsrc.jsonc` if omitted. |
-| `--tsconfig <PATH>`              | Explicit path to `tsconfig.json` for type-aware linting (otherwise auto-discovered).               |
-| `--no-type-aware`                | Disable `tsrs` type-aware linting and run syntactic checks only.                                   |
-| `--fix`                          | Apply available autofixes in place (runs iteratively up to 10 passes until clean).                 |
-| `--format <text\|json>`          | Output format for diagnostics (default: `text`).                                                   |
-| `--ignore <GLOB>`                | Glob pattern to exclude (repeatable).                                                              |
-| `--additional-component-names`   | Comma-separated component names to lint in addition to `FormattedMessage`.                         |
-| `--additional-function-names`    | Comma-separated function names to lint in addition to `formatMessage`, `$formatMessage`, and `$t`. |
-| `--ignore-tag`                   | Treat HTML/XML tags as string literals when parsing ICU messages.                                  |
-| `--list-rules`                   | Print all 26 supported rule names (respects `--format`) and exit.                                  |
+| `--tsconfig <PATH>`              | Explicit path to `tsconfig.json` for type-aware linting (otherwise auto-discovered).                                                                                         |
+| `--no-type-aware`                | Disable `tsrs` type-aware linting and run syntactic checks only.                                                                                                             |
+| `--fix`                          | Apply available autofixes in place (runs iteratively up to 10 passes until clean).                                                                                           |
+| `--format <text\|json>`          | Output format for diagnostics (default: `text`).                                                                                                                             |
+| `--ignore <GLOB>`                | Glob pattern to exclude (repeatable).                                                                                                                                        |
+| `--additional-component-names`   | Comma-separated component names to lint in addition to `FormattedMessage`.                                                                                                   |
+| `--additional-function-names`    | Comma-separated function names to lint in addition to `formatMessage`, `$formatMessage`, and `$t`.                                                                           |
+| `--ignore-tag`                   | Treat HTML/XML tags as string literals when parsing ICU messages.                                                                                                            |
+| `--list-rules`                   | Print all 26 supported rule names (respects `--format`) and exit.                                                                                                            |
 
 ### Type-aware linting
 

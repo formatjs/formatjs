@@ -838,7 +838,11 @@ mod tests {
         assert_eq!(cfg.rules.no_offset.severity, Severity::Error);
         assert_eq!(cfg.rules.enforce_id.severity, Severity::Error);
         assert_eq!(
-            cfg.rules.enforce_id.options.id_interpolation_pattern.as_deref(),
+            cfg.rules
+                .enforce_id
+                .options
+                .id_interpolation_pattern
+                .as_deref(),
             Some("[sha512:contenthash:base64:10]")
         );
     }
@@ -917,7 +921,11 @@ mod tests {
         assert_eq!(found, fs::canonicalize(&jsonc_path).unwrap());
 
         // When a closer directory has .formatjsrc.json, it takes precedence over parent .formatjsrc.jsonc.
-        let closer_json = dir.path().join("packages").join("app").join(".formatjsrc.json");
+        let closer_json = dir
+            .path()
+            .join("packages")
+            .join("app")
+            .join(".formatjsrc.json");
         fs::write(&closer_json, "{ \"rules\": {} }").unwrap();
         let found_closer = find_nearest_config(&nested).expect("should discover closer config");
         assert_eq!(found_closer, fs::canonicalize(&closer_json).unwrap());
