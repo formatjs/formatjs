@@ -122,10 +122,10 @@ component_visual_test(
         allow_empty = True,
     ),
     browser = ":browser",
+    execution = "local",
     matching = ":vrt_matching",
     playwright = ":playwright",
     shell = ":editor_shell",
-    tags = ["manual"],
     target_platform = "//platforms:linux_x86_64_gnu",
 )
 
@@ -134,10 +134,10 @@ visual_test(
     baseline_dir = "__e2e_screenshots__",
     baselines = glob(["__e2e_screenshots__/*.png"]),
     browser = ":browser",
+    execution = "local",
     matching = ":vrt_matching",
     playwright = ":playwright",
     server = ":editor_server",
-    tags = ["manual"],
     target_platform = "//platforms:linux_x86_64_gnu",
     tests = ":e2e_visual_specs",
 )
@@ -145,9 +145,9 @@ visual_test(
 web_e2e_test(
     name = "e2e_test",
     browser = ":browser",
+    execution = "local",
     playwright = ":playwright",
     server = ":editor_server",
-    tags = ["manual"],
     target_platform = "//platforms:linux_x86_64_gnu",
     tests = ":e2e_specs",
 )
@@ -155,9 +155,9 @@ web_e2e_test(
 component_browser_test(
     name = "component_test",
     browser = ":browser",
+    execution = "local",
     playwright = ":playwright",
     shell = ":editor_shell",
-    tags = ["manual"],
     target_platform = "//platforms:linux_x86_64_gnu",
     tests = ":component_specs",
 )
@@ -170,7 +170,6 @@ test_suite(
 
 test_suite(
     name = "browser_tests",
-    tags = ["manual"],
     tests = [
         ":component_test",
         ":e2e_test",
@@ -208,68 +207,6 @@ component_browser_test(
         "requires-network",
     ],
     tests = ":component_specs",
-)
-
-web_e2e_test(
-    name = "local_e2e_test",
-    browser = ":browser",
-    execution = "local",
-    playwright = ":playwright",
-    server = ":editor_server",
-    tags = ["manual"],
-    target_platform = "//platforms:linux_x86_64_gnu",
-    tests = ":e2e_specs",
-)
-
-component_browser_test(
-    name = "local_component_test",
-    browser = ":browser",
-    execution = "local",
-    playwright = ":playwright",
-    shell = ":editor_shell",
-    tags = ["manual"],
-    target_platform = "//platforms:linux_x86_64_gnu",
-    tests = ":component_specs",
-)
-
-component_visual_test(
-    name = "local_visual_test",
-    baselines = glob(
-        ["__screenshots__/*.png"],
-        allow_empty = True,
-    ),
-    browser = ":browser",
-    execution = "local",
-    matching = ":vrt_matching",
-    playwright = ":playwright",
-    shell = ":editor_shell",
-    tags = ["manual"],
-    target_platform = "//platforms:linux_x86_64_gnu",
-)
-
-visual_test(
-    name = "local_e2e_visual_test",
-    baseline_dir = "__e2e_screenshots__",
-    baselines = glob(["__e2e_screenshots__/*.png"]),
-    browser = ":browser",
-    execution = "local",
-    matching = ":vrt_matching",
-    playwright = ":playwright",
-    server = ":editor_server",
-    tags = ["manual"],
-    target_platform = "//platforms:linux_x86_64_gnu",
-    tests = ":e2e_visual_specs",
-)
-
-test_suite(
-    name = "local_browser_tests",
-    tags = ["manual"],
-    tests = [
-        ":local_component_test",
-        ":local_e2e_test",
-        ":local_e2e_visual_test",
-        ":local_visual_test",
-    ],
 )
 
 playwright_bin.playwright_binary(

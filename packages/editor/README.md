@@ -658,10 +658,10 @@ library. The workflow demo demonstrates a React Intl consumer without making
 
 Write native Playwright `*.spec.ts` files in `packages/editor/vrt/`. The
 runner supplies `baseURL`, so specs can use `page.goto('/')`,
-accessible locators, clicks, and web-first assertions. VRT captures are generated from the `.visual.tsx` module. Both targets use the built application. E2E, component tests, and VRT use the same declared Linux runtime in actiond; provisioning is documented in the browser setup guide.
+accessible locators, clicks, and web-first assertions. VRT captures are generated from the `.visual.tsx` module. Both targets use the built application. E2E, component tests, and VRT use the same declared Linux runtime with `execution = "local"` namespaces; provisioning is documented in the browser setup guide.
 
 ```sh
-bazel test //packages/editor/vrt:local_browser_tests
+bazel test //packages/editor/vrt:browser_tests
 ```
 
 E2E covers editing, search, selection, copy/clear, ICU error recovery, locale
