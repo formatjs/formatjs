@@ -31,8 +31,9 @@ pub fn find_nearest_config(start: &Path) -> Option<PathBuf> {
     }
 }
 
-/// All 28 lint rule names supported by `formatjs_linter` (26 matching `eslint-plugin-formatjs`
-/// plus 2 native type-aware rules: `no-message-concat` and `no-native-locale-format`).
+/// All 30 lint rule names supported by `formatjs_linter` (26 matching `eslint-plugin-formatjs`
+/// plus 4 native type-aware rules: `no-hardcoded-locale`, `no-message-concat`,
+/// `no-native-locale-format`, and `no-unlocalized-sort`).
 pub const ALL_RULE_NAMES: &[&str] = &[
     "blocklist-elements",
     "enforce-default-message",
@@ -45,6 +46,7 @@ pub const ALL_RULE_NAMES: &[&str] = &[
     "no-complex-selectors",
     "no-count-without-plural",
     "no-emoji",
+    "no-hardcoded-locale",
     "no-id",
     "no-invalid-icu",
     "no-literal-number-symbol",
@@ -58,6 +60,7 @@ pub const ALL_RULE_NAMES: &[&str] = &[
     "no-native-locale-format",
     "no-offset",
     "no-plural-one-without-count",
+    "no-unlocalized-sort",
     "no-useless-message",
     "prefer-formatted-message",
     "prefer-full-sentence",
@@ -272,6 +275,7 @@ pub struct RuleConfigs {
     pub no_complex_selectors: RuleEntry<NoComplexSelectorsOptions>,
     pub no_count_without_plural: RuleEntry<NoCountWithoutPluralOptions>,
     pub no_emoji: RuleEntry<NoEmojiOptions>,
+    pub no_hardcoded_locale: RuleEntry,
     pub no_id: RuleEntry,
     pub no_invalid_icu: RuleEntry,
     pub no_literal_number_symbol: RuleEntry,
@@ -285,6 +289,7 @@ pub struct RuleConfigs {
     pub no_native_locale_format: RuleEntry,
     pub no_offset: RuleEntry,
     pub no_plural_one_without_count: RuleEntry,
+    pub no_unlocalized_sort: RuleEntry,
     pub no_useless_message: RuleEntry,
     pub prefer_formatted_message: RuleEntry,
     pub prefer_full_sentence: RuleEntry<PreferFullSentenceOptions>,
@@ -626,6 +631,7 @@ fn apply_rule_config(rules: &mut RuleConfigs, name: &str, severity: Severity, op
                 .unwrap_or_default();
             rules.no_emoji = RuleEntry::with(severity, opts);
         }
+        "no-hardcoded-locale" => rules.no_hardcoded_locale = RuleEntry::with(severity, ()),
         "no-id" => rules.no_id = RuleEntry::with(severity, ()),
         "no-invalid-icu" => rules.no_invalid_icu = RuleEntry::with(severity, ()),
         "no-literal-number-symbol" => {
@@ -659,6 +665,7 @@ fn apply_rule_config(rules: &mut RuleConfigs, name: &str, severity: Severity, op
         "no-plural-one-without-count" => {
             rules.no_plural_one_without_count = RuleEntry::with(severity, ())
         }
+        "no-unlocalized-sort" => rules.no_unlocalized_sort = RuleEntry::with(severity, ()),
         "no-useless-message" => rules.no_useless_message = RuleEntry::with(severity, ()),
         "prefer-formatted-message" => {
             rules.prefer_formatted_message = RuleEntry::with(severity, ())

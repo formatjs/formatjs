@@ -2,8 +2,8 @@ use crate::config::LintConfig;
 use crate::diagnostic::LintDiagnostic;
 use crate::directives::DisableDirectives;
 use crate::rules::{
-    LintContext, descriptor_literal, message_concat, message_types, message_types_gen,
-    native_locale_format, plural_placeholder,
+    LintContext, descriptor_literal, hardcoded_locale, message_concat, message_types,
+    message_types_gen, native_locale_format, plural_placeholder, unlocalized_sort,
 };
 use crate::type_context::FileTypeContext;
 use crate::util::{
@@ -14,8 +14,8 @@ use oxc::ast_visit::{Visit, walk};
 use oxc_allocator::Allocator;
 use oxc_ast::ast::{
     BindingPattern, CallExpression, Expression, JSXAttribute, JSXAttributeItem, JSXAttributeName,
-    JSXAttributeValue, JSXChild, JSXElement, JSXFragment, JSXOpeningElement, ObjectExpression,
-    Program, VariableDeclarator,
+    JSXAttributeValue, JSXChild, JSXElement, JSXFragment, JSXOpeningElement, NewExpression,
+    ObjectExpression, Program, VariableDeclarator,
 };
 use oxc_parser::Parser;
 use oxc_span::{GetSpan, SourceType, Span};
@@ -270,7 +270,44 @@ impl<'a> Visit<'a> for FormatJsVisitor<'a> {
             native_locale_format::check_no_native_locale_format(&mut self.ctx, call);
         }
 
+        if self
+            .ctx
+            .config
+            .rules
+            .no_hardcoded_locale
+            .severity
+            .is_enabled()
+        {
+            hardcoded_locale::check_no_hardcoded_locale_call(&mut self.ctx, call);
+        }
+
+        if self
+            .ctx
+            .config
+            .rules
+            .no_unlocalized_sort
+            .severity
+            .is_enabled()
+        {
+            unlocalized_sort::check_no_unlocalized_sort(&mut self.ctx, call);
+        }
+
         walk::walk_call_expression(self, call);
+    }
+
+    fn visit_new_expression(&mut self, new_expr: &NewExpression<'a>) {
+        if self
+            .ctx
+            .config
+            .rules
+            .no_hardcoded_locale
+            .severity
+            .is_enabled()
+        {
+            hardcoded_locale::check_no_hardcoded_locale_new(&mut self.ctx, new_expr);
+        }
+
+        walk::walk_new_expression(self, new_expr);
     }
 
     fn visit_jsx_opening_element(&mut self, opening: &JSXOpeningElement<'a>) {
