@@ -317,7 +317,7 @@ enum Commands {
         #[arg(long, value_enum, default_value = "recommended")]
         preset: LintPresetType,
 
-        /// Optional JSON lint configuration file (oxlintrc / ESLint format)
+        /// Optional JSON or JSONC lint configuration file (oxlintrc / ESLint format; auto-discovers .formatjsrc.json or .formatjsrc.jsonc if omitted)
         #[arg(long, value_name = "PATH")]
         config: Option<PathBuf>,
 

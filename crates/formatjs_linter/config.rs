@@ -1,7 +1,35 @@
 use crate::diagnostic::Severity;
+use anyhow::bail;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use std::collections::HashMap;
+use std::path::{Path, PathBuf};
+
+/// Config file names checked during automatic config discovery, in priority order.
+pub const CONFIG_FILE_NAMES: &[&str] = &[".formatjsrc.json", ".formatjsrc.jsonc"];
+
+/// Walk upward from `start` looking for a `.formatjsrc.json` or `.formatjsrc.jsonc` file.
+pub fn find_nearest_config(start: &Path) -> Option<PathBuf> {
+    let mut dir = if start.is_file() {
+        start.parent()?.to_path_buf()
+    } else {
+        start.to_path_buf()
+    };
+    if let Ok(canon) = std::fs::canonicalize(&dir) {
+        dir = canon;
+    }
+    loop {
+        for name in CONFIG_FILE_NAMES {
+            let candidate = dir.join(name);
+            if candidate.is_file() {
+                return Some(candidate);
+            }
+        }
+        if !dir.pop() {
+            return None;
+        }
+    }
+}
 
 /// All 26 lint rule names supported by `formatjs_linter` (matching `eslint-plugin-formatjs`).
 pub const ALL_RULE_NAMES: &[&str] = &[
@@ -362,11 +390,15 @@ impl LintConfig {
         cfg
     }
 
-    /// Parse an ESLint / `.oxlintrc.json`-style JSON config containing `rules`
+    /// Parse an ESLint / `.oxlintrc.json`-style JSON or JSONC config containing `rules`
     /// (with `"formatjs/<rule>"` keys), optional `settings.formatjs`,
     /// `ignorePatterns`, and per-path `overrides`.
+    ///
+    /// Supports JSONC features: `//` line comments, `/* ... */` block comments,
+    /// and trailing commas before `}` or `]`.
     pub fn from_oxlintrc_json(raw: &str) -> anyhow::Result<Self> {
-        let root: Value = serde_json::from_str(raw)?;
+        let stripped = strip_jsonc(raw)?;
+        let root: Value = serde_json::from_str(&stripped)?;
         let mut cfg = Self::default();
 
         if let Some(settings_val) = root.get("settings") {
@@ -630,5 +662,272 @@ fn apply_rule_config(rules: &mut RuleConfigs, name: &str, severity: Severity, op
         }
         "prefer-pound-in-plural" => rules.prefer_pound_in_plural = RuleEntry::with(severity, ()),
         _ => {}
+    }
+}
+
+/// Preprocess a JSONC document into standard JSON by stripping `//` line comments,
+/// `/* ... */` block comments, and trailing commas before `}` or `]` while preserving
+/// string literals, escape sequences, and line numbers.
+fn strip_jsonc(raw: &str) -> anyhow::Result<String> {
+    let input = raw.strip_prefix('\u{FEFF}').unwrap_or(raw);
+    let without_comments = strip_jsonc_comments(input)?;
+    Ok(strip_trailing_commas(&without_comments))
+}
+
+fn strip_jsonc_comments(input: &str) -> anyhow::Result<String> {
+    let mut out = String::with_capacity(input.len());
+    let mut chars = input.chars().peekable();
+    let mut in_string = false;
+    let mut escaped = false;
+
+    while let Some(c) = chars.next() {
+        if in_string {
+            out.push(c);
+            if escaped {
+                escaped = false;
+            } else if c == '\\' {
+                escaped = true;
+            } else if c == '"' {
+                in_string = false;
+            }
+            continue;
+        }
+
+        if c == '"' {
+            in_string = true;
+            out.push(c);
+            continue;
+        }
+
+        if c == '/' {
+            match chars.peek() {
+                Some('/') => {
+                    chars.next();
+                    out.push(' ');
+                    out.push(' ');
+                    while let Some(&next) = chars.peek() {
+                        if next == '\n' || next == '\r' {
+                            break;
+                        }
+                        chars.next();
+                        out.push(' ');
+                    }
+                    continue;
+                }
+                Some('*') => {
+                    chars.next();
+                    out.push(' ');
+                    out.push(' ');
+                    let mut closed = false;
+                    while let Some(bc) = chars.next() {
+                        if bc == '*' && chars.peek() == Some(&'/') {
+                            chars.next();
+                            out.push(' ');
+                            out.push(' ');
+                            closed = true;
+                            break;
+                        }
+                        if bc == '\n' || bc == '\r' {
+                            out.push(bc);
+                        } else {
+                            out.push(' ');
+                        }
+                    }
+                    if !closed {
+                        bail!("Unterminated block comment in JSONC config");
+                    }
+                    continue;
+                }
+                _ => {}
+            }
+        }
+
+        out.push(c);
+    }
+
+    Ok(out)
+}
+
+fn strip_trailing_commas(input: &str) -> String {
+    let mut out = String::with_capacity(input.len());
+    let bytes = input.as_bytes();
+    let mut in_string = false;
+    let mut escaped = false;
+
+    for (idx, c) in input.char_indices() {
+        if in_string {
+            out.push(c);
+            if escaped {
+                escaped = false;
+            } else if c == '\\' {
+                escaped = true;
+            } else if c == '"' {
+                in_string = false;
+            }
+            continue;
+        }
+
+        if c == '"' {
+            in_string = true;
+            out.push(c);
+            continue;
+        }
+
+        if c == ',' {
+            let mut lookahead = idx + 1;
+            while lookahead < bytes.len()
+                && matches!(bytes[lookahead], b' ' | b'\t' | b'\n' | b'\r')
+            {
+                lookahead += 1;
+            }
+            if lookahead < bytes.len() && matches!(bytes[lookahead], b'}' | b']') {
+                out.push(' ');
+                continue;
+            }
+        }
+
+        out.push(c);
+    }
+
+    out
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::fs;
+    use tempfile::tempdir;
+
+    #[test]
+    fn jsonc_line_and_block_comments_and_trailing_commas() {
+        let raw = r#"
+        // Leading line comment
+        {
+          /* Block comment before settings */
+          "settings": {
+            "formatjs": {
+              "additionalComponentNames": [
+                "CustomMessage", // inline comment after array item
+              ],
+              /* Multi-line
+                 block comment */
+              "additionalFunctionNames": ["t", /* trailing comment */],
+            },
+          },
+          "ignorePatterns": [
+            "**/__generated__/**", // trailing comma with inline comment
+          ],
+          "rules": {
+            "formatjs/no-offset": "error",
+            "formatjs/enforce-id": [
+              "error",
+              {
+                "idInterpolationPattern": "[sha512:contenthash:base64:10]",
+              },
+            ],
+          },
+        } // trailing line comment without newline"#;
+
+        let cfg = LintConfig::from_oxlintrc_json(raw).expect("JSONC config should parse");
+        assert_eq!(
+            cfg.settings.additional_component_names,
+            vec!["CustomMessage"]
+        );
+        assert_eq!(cfg.settings.additional_function_names, vec!["t"]);
+        assert_eq!(cfg.ignore_patterns, vec!["**/__generated__/**"]);
+        assert_eq!(cfg.rules.no_offset.severity, Severity::Error);
+        assert_eq!(cfg.rules.enforce_id.severity, Severity::Error);
+        assert_eq!(
+            cfg.rules
+                .enforce_id
+                .options
+                .id_interpolation_pattern
+                .as_deref(),
+            Some("[sha512:contenthash:base64:10]")
+        );
+    }
+
+    #[test]
+    fn jsonc_preserves_comment_like_sequences_and_escapes_in_strings() {
+        let raw = r#"{
+          // /* block opener inside line comment does not start block comment
+          /* // line comment inside block comment does not swallow closer */
+          "settings": {
+            "formatjs": {
+              "additionalComponentNames": [
+                "https://example.com",
+                "/* not a comment */",
+                "escaped \" // still inside string",
+                "trailing backslash \\", // real comment after escaped backslash
+                "comma before brace , }",
+                "comma before bracket , ]",
+              ]
+            }
+          },
+          "rules": {
+            "formatjs/enforce-id": [
+              "error",
+              {
+                "idWhitelist": ["^https://example\\.com/.*$", "^/\\*.*\\*/$"],
+              }
+            ]
+          }
+        }"#;
+
+        let cfg = LintConfig::from_oxlintrc_json(raw).expect("JSONC with strings should parse");
+        assert_eq!(
+            cfg.settings.additional_component_names,
+            vec![
+                "https://example.com",
+                "/* not a comment */",
+                "escaped \" // still inside string",
+                "trailing backslash \\",
+                "comma before brace , }",
+                "comma before bracket , ]",
+            ]
+        );
+        assert_eq!(
+            cfg.rules.enforce_id.options.id_whitelist,
+            Some(vec![
+                "^https://example\\.com/.*$".to_string(),
+                "^/\\*.*\\*/$".to_string(),
+            ])
+        );
+    }
+
+    #[test]
+    fn jsonc_rejects_unterminated_block_comment_and_invalid_json() {
+        assert!(LintConfig::from_oxlintrc_json(r#"{ "rules": {} } /* unterminated"#).is_err());
+        assert!(LintConfig::from_oxlintrc_json(r#"{ "ignorePatterns": ["a", ,] }"#).is_err());
+    }
+
+    #[test]
+    fn jsonc_handles_utf8_bom() {
+        let raw = "\u{FEFF}// comment\n{ \"rules\": { \"formatjs/no-offset\": \"error\", } }";
+        let cfg = LintConfig::from_oxlintrc_json(raw).expect("BOM JSONC should parse");
+        assert_eq!(cfg.rules.no_offset.severity, Severity::Error);
+    }
+
+    #[test]
+    fn find_nearest_config_discovers_jsonc_and_walks_upward() {
+        let dir = tempdir().unwrap();
+        let nested = dir.path().join("packages").join("app").join("src");
+        fs::create_dir_all(&nested).unwrap();
+
+        let jsonc_path = dir.path().join(".formatjsrc.jsonc");
+        fs::write(&jsonc_path, "// config\n{ \"rules\": {} }").unwrap();
+
+        let found = find_nearest_config(&nested).expect("should discover .formatjsrc.jsonc");
+        assert_eq!(found, fs::canonicalize(&jsonc_path).unwrap());
+
+        // When a closer directory has .formatjsrc.json, it takes precedence over parent .formatjsrc.jsonc.
+        let closer_json = dir
+            .path()
+            .join("packages")
+            .join("app")
+            .join(".formatjsrc.json");
+        fs::write(&closer_json, "{ \"rules\": {} }").unwrap();
+        let found_closer = find_nearest_config(&nested).expect("should discover closer config");
+        assert_eq!(found_closer, fs::canonicalize(&closer_json).unwrap());
     }
 }

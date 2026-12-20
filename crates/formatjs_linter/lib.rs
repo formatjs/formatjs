@@ -7,7 +7,10 @@ pub mod type_context;
 pub mod util;
 pub mod visitor;
 
-pub use config::{ALL_RULE_NAMES, ConfigOverride, LintConfig, RuleConfigs, RuleEntry, Settings};
+pub use config::{
+    ALL_RULE_NAMES, CONFIG_FILE_NAMES, ConfigOverride, LintConfig, RuleConfigs, RuleEntry,
+    Settings, find_nearest_config,
+};
 pub use diagnostic::{Fix, LintDiagnostic, Severity, TextEdit, apply_fixes, line_col};
 pub use type_context::{
     FileTypeContext, PlaceholderExpectedType, ResolvedProperty, TypeCheckOutcome, TypeProject,

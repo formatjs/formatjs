@@ -1,7 +1,7 @@
 use anyhow::{Context, Result, bail};
 use formatjs_linter::{
     ALL_RULE_NAMES, LintConfig, LintDiagnostic, Severity, TypeProject, apply_fixes,
-    find_nearest_tsconfig, line_col, lint_source_with_types,
+    find_nearest_config, find_nearest_tsconfig, line_col, lint_source_with_types,
 };
 use rayon::prelude::*;
 use serde::{Deserialize, Serialize};
@@ -109,9 +109,10 @@ pub fn lint_to_output(options: &LintOptions) -> Result<LintRunResult> {
         });
     }
 
-    let config = build_lint_config(options)?;
-    let config_root = resolve_config_root(options.config.as_deref());
     let files = resolve_lint_files(&options.files, &options.ignore)?;
+    let config_path = resolve_config_path(options, &files);
+    let config = build_lint_config(options, config_path.as_deref())?;
+    let config_root = resolve_config_root(config_path.as_deref());
     let type_project = load_type_project(options, &files, &config_root)?;
 
     let per_file: Vec<(Vec<FormattedDiagnostic>, bool)> = files
@@ -156,8 +157,18 @@ pub fn lint_to_output(options: &LintOptions) -> Result<LintRunResult> {
     })
 }
 
-fn build_lint_config(options: &LintOptions) -> Result<LintConfig> {
-    let mut config = if let Some(config_path) = &options.config {
+fn resolve_config_path(options: &LintOptions, files: &[PathBuf]) -> Option<PathBuf> {
+    if let Some(path) = &options.config {
+        return Some(path.clone());
+    }
+    let start_dir = common_parent_dir(files)
+        .or_else(|| std::env::current_dir().ok())
+        .unwrap_or_else(|| PathBuf::from("."));
+    find_nearest_config(&start_dir)
+}
+
+fn build_lint_config(options: &LintOptions, config_path: Option<&Path>) -> Result<LintConfig> {
+    let mut config = if let Some(config_path) = config_path {
         let raw = fs::read_to_string(config_path)
             .with_context(|| format!("Failed to read lint config {}", config_path.display()))?;
         LintConfig::from_oxlintrc_json(&raw)
@@ -903,5 +914,92 @@ intl.formatMessage({{ defaultMessage: "Count: {{count, number}}" }}, {{ count: {
             .install(|| lint_to_output(&opts))
             .unwrap();
         assert_eq!(single_res.error_count, 16, "output:\n{}", single_res.output);
+    }
+
+    #[test]
+    fn lint_discovers_formatjsrc_jsonc_automatically() {
+        let dir = tempdir().unwrap();
+        let src_dir = dir.path().join("src");
+        fs::create_dir_all(&src_dir).unwrap();
+
+        let config_path = dir.path().join(".formatjsrc.jsonc");
+        fs::write(
+            &config_path,
+            r#"{
+              // Auto-discovered JSONC config
+              "settings": {
+                "formatjs": {
+                  /* Ensure URL-like and comment-like strings survive */
+                  "additionalFunctionNames": ["t", "https://example.com", "/* not a comment */"],
+                },
+              },
+              "ignorePatterns": [
+                "src/ignored.tsx", // trailing comma
+              ],
+              "rules": {
+                "formatjs/no-offset": "error",
+              },
+            }"#,
+        )
+        .unwrap();
+
+        let app_file = src_dir.join("app.tsx");
+        fs::write(
+            &app_file,
+            r#"t({ defaultMessage: "{count, plural, offset:1 one {#} other {#}}" });"#,
+        )
+        .unwrap();
+
+        let ignored_file = src_dir.join("ignored.tsx");
+        fs::write(
+            &ignored_file,
+            r#"t({ defaultMessage: "{count, plural, offset:1 one {#} other {#}}" });"#,
+        )
+        .unwrap();
+
+        let res = lint_to_output(&LintOptions {
+            files: vec![src_dir.to_string_lossy().into_owned()],
+            ..Default::default()
+        })
+        .unwrap();
+
+        assert_eq!(res.error_count, 1, "output:\n{}", res.output);
+        assert_eq!(res.diagnostics.len(), 1);
+        assert_eq!(res.diagnostics[0].rule, "formatjs/no-offset");
+        assert!(res.diagnostics[0].file.ends_with("app.tsx"));
+    }
+
+    #[test]
+    fn lint_explicit_config_supports_jsonc() {
+        let dir = tempdir().unwrap();
+        let config_path = dir.path().join(".oxlintrc.jsonc");
+        fs::write(
+            &config_path,
+            r#"{
+              // Explicit JSONC config
+              "rules": {
+                /* Block comment */
+                "formatjs/no-id": "error",
+              },
+            }"#,
+        )
+        .unwrap();
+
+        let file = dir.path().join("msg.tsx");
+        fs::write(
+            &file,
+            r#"intl.formatMessage({ id: "explicit", defaultMessage: "Hello" });"#,
+        )
+        .unwrap();
+
+        let res = lint_to_output(&LintOptions {
+            files: vec![file.to_string_lossy().into_owned()],
+            config: Some(config_path),
+            ..Default::default()
+        })
+        .unwrap();
+
+        assert_eq!(res.error_count, 1, "output:\n{}", res.output);
+        assert_eq!(res.diagnostics[0].rule, "formatjs/no-id");
     }
 }
