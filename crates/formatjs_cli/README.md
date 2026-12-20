@@ -360,7 +360,7 @@ formatjs lint "src/**/*.{ts,tsx}" --no-type-aware
 
 - `[FILES]...` - JavaScript/TypeScript file paths, directories, or glob patterns
 - `--preset <recommended|strict>` - Built-in rule preset when `--config` is omitted (default: `recommended`)
-- `--config <PATH>` - ESLint / `.oxlintrc.json`-compatible JSON lint config
+- `--config <PATH>` - ESLint / `.oxlintrc.json`-compatible JSON or JSONC lint config (supports `//` and `/* ... */` comments and trailing commas; auto-discovers `.formatjsrc.json` or `.formatjsrc.jsonc` if omitted)
 - `--tsconfig <PATH>` - Explicit path to `tsconfig.json` for type-aware linting (otherwise auto-discovered)
 - `--no-type-aware` - Disable `tsrs` type-aware linting and run syntactic checks only
 - `--fix` - Apply available autofixes in place

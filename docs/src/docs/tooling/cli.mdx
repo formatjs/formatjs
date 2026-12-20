@@ -619,8 +619,8 @@ formatjs lint "src/**/*.{ts,tsx}" --tsconfig tsconfig.app.json
 # Opt out of type-aware linting (syntactic checks only)
 formatjs lint "src/**/*.{ts,tsx}" --no-type-aware
 
-# Lint using an ESLint / .oxlintrc.json-style JSON config
-formatjs lint src --config .formatjsrc.json --fix
+# Lint using an ESLint / .oxlintrc.json-style JSON or JSONC config
+formatjs lint src --config .formatjsrc.jsonc --fix
 
 # List all supported rule names
 formatjs lint --list-rules
@@ -631,7 +631,7 @@ formatjs lint --list-rules
 | Option                           | Description                                                                                        |
 | -------------------------------- | -------------------------------------------------------------------------------------------------- |
 | `--preset <recommended\|strict>` | Built-in rule preset to use when `--config` is omitted (default: `recommended`).                   |
-| `--config <PATH>`                | Path to a JSON lint config file (`rules`, `settings.formatjs`, `ignorePatterns`, `overrides`).     |
+| `--config <PATH>`                | Path to a JSON or JSONC lint config file (`rules`, `settings.formatjs`, `ignorePatterns`, `overrides`); auto-discovers `.formatjsrc.json` or `.formatjsrc.jsonc` if omitted. |
 | `--tsconfig <PATH>`              | Explicit path to `tsconfig.json` for type-aware linting (otherwise auto-discovered).               |
 | `--no-type-aware`                | Disable `tsrs` type-aware linting and run syntactic checks only.                                   |
 | `--fix`                          | Apply available autofixes in place (runs iteratively up to 10 passes until clean).                 |
@@ -665,16 +665,21 @@ Rules that use resolved TypeScript types when available:
 
 ### Configuration file
 
-`--config` accepts ESLint / `.oxlintrc.json`-compatible JSON with `formatjs/*`
-rule keys, `settings.formatjs`, `ignorePatterns`, and per-path `overrides`:
+`--config` accepts ESLint / `.oxlintrc.json`-compatible JSON or JSONC
+(`//` line comments, `/* ... */` block comments, and trailing commas) with
+`formatjs/*` rule keys, `settings.formatjs`, `ignorePatterns`, and per-path
+`overrides`. When `--config` is omitted, `formatjs lint` walks upward from the
+input files to auto-discover `.formatjsrc.json` or `.formatjsrc.jsonc` before
+falling back to `--preset`:
 
-```json
+```jsonc
 {
+  // Shared FormatJS settings
   "settings": {
     "formatjs": {
       "additionalComponentNames": ["CustomFormattedMessage"],
-      "additionalFunctionNames": ["t"]
-    }
+      "additionalFunctionNames": ["t"],
+    },
   },
   "ignorePatterns": ["**/__generated__/**"],
   "rules": {
@@ -683,19 +688,19 @@ rule keys, `settings.formatjs`, `ignorePatterns`, and per-path `overrides`:
     "formatjs/enforce-id": [
       "error",
       {
-        "idInterpolationPattern": "[sha512:contenthash:base64:10]"
-      }
+        "idInterpolationPattern": "[sha512:contenthash:base64:10]",
+      },
     ],
-    "formatjs/no-offset": "error"
+    "formatjs/no-offset": "error",
   },
   "overrides": [
     {
       "files": ["**/*.test.{ts,tsx}"],
       "rules": {
-        "formatjs/no-literal-string-in-jsx": "off"
-      }
-    }
-  ]
+        "formatjs/no-literal-string-in-jsx": "off",
+      },
+    },
+  ],
 }
 ```
 

@@ -6,7 +6,7 @@ title: Linter (Rust)
 [OXC](https://oxc.rs) AST visitors and [`tsrs`](https://github.com/oxc-project/tsrs)
 for native TypeScript type-aware analysis. It implements all 26 rules from
 [`eslint-plugin-formatjs`](/docs/tooling/linter) with autofix support, inline
-disable directives, and ESLint / `.oxlintrc.json` configuration compatibility.
+disable directives, and ESLint / `.oxlintrc.json` / `.formatjsrc.jsonc` JSON and JSONC configuration compatibility.
 
 It powers the [`formatjs lint`](/docs/tooling/cli#linting) CLI command and can
 also be embedded directly into custom Rust tooling or OXC-based linters.
@@ -115,9 +115,12 @@ checks only.
 
 ## Configuration
 
-`LintConfig::from_oxlintrc_json` loads ESLint / `.oxlintrc.json`-style JSON
-files containing `rules` (`"formatjs/<rule>"` keys), `settings.formatjs`,
-`ignorePatterns`, and per-path `overrides`:
+`LintConfig::from_oxlintrc_json` loads ESLint / `.oxlintrc.json`-style JSON or
+JSONC files (`//` line comments, `/* ... */` block comments, and trailing
+commas before `}` or `]`) containing `rules` (`"formatjs/<rule>"` keys),
+`settings.formatjs`, `ignorePatterns`, and per-path `overrides`. Use
+`find_nearest_config` to walk upward for `.formatjsrc.json` or
+`.formatjsrc.jsonc` files:
 
 ```rust
 use formatjs_linter::{LintConfig, lint_source};
