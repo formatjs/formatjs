@@ -47,11 +47,10 @@ E2E, component interactions, and VRT use `:browser`, with Chromium 160.0.8195.19
 pinned in `MODULE.bazel` for Playwright 1.66.0. Node comes from the versioned
 `20260921` Linux amd64 preset; libraries and fonts use `noble_20260901`.
 No host browser cache, FFmpeg download, apt setup, or container image is needed.
-The browser CI script materializes the upstream worker supervisor, which verifies
+When running VM targets locally, the upstream worker supervisor verifies
 its pinned actiond binary and KVM/vsock access, starts a private VM, supplies the
 Bazel execution flags, and tears down owned processes afterward. Rules attach the
-worker hash only to browser actions, preserving TypeScript/Vite cache keys.
-CI still provisions device permissions and retains supervisor logs. See
+worker hash only to browser actions, preserving TypeScript/Vite cache keys. See
 [browser setup](../packages/editor/vrt/README.md) for individual tests and updates.
 The custom `server.ts` adapter serves built assets; `shell.tsx` owns the IntlProvider.
 CI runs the standard VRT comparison with `matching.ts`; it captures screenshots
@@ -112,7 +111,7 @@ accessible locators, clicks, and web-first assertions. Component VRT captures co
 `toHaveScreenshot()` specs. All targets use the built application. E2E, component tests, and VRT use the same declared Linux runtime in actiond; provisioning is documented in the browser setup guide.
 
 ```sh
-bash .github/scripts/actiond-vrt.sh
+bazel test //packages/editor/vrt:local_browser_tests
 ```
 
 E2E covers editing, search, selection, copy/clear, ICU error recovery, locale
@@ -189,7 +188,8 @@ Rebuild/relaunch after source edits; `--list` checks aggregate discovery.
 
 All browser targets/suites explicitly carry `manual`, preserving the separate CI
 lane now that upstream no longer imposes test-selection tags. The browser workflow
-covers VM/local execution on Ubuntu and host interactions/UI discovery on macOS.
+covers local Linux namespace execution on Ubuntu and host interactions/UI discovery
+on macOS.
 See the browser README for commands and prerequisites.
 
 ## Projects and sources
