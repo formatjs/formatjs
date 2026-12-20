@@ -1,3 +1,4 @@
+pub(crate) mod currency_data;
 pub mod descriptor_literal;
 pub mod hardcoded_currency;
 pub mod hardcoded_locale;

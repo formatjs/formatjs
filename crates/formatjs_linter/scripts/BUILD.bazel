@@ -1,0 +1,16 @@
+# gazelle:ignore
+load("//tools:index.bzl", "ts_binary")
+
+ts_binary(
+    name = "currency_data",
+    data = [
+        "//:root_package_json",
+    ],
+    entry_point = "currency_data.ts",
+    visibility = ["//crates/formatjs_linter:__pkg__"],
+    deps = [
+        "//:node_modules/cldr-core",
+        "//:node_modules/cldr-numbers-full",
+        "//:node_modules/minimist",
+    ],
+)

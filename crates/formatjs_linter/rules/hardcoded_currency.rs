@@ -1,5 +1,6 @@
 use crate::diagnostic::LintDiagnostic;
 use crate::rules::LintContext;
+use crate::rules::currency_data::{CURRENCY_SYMBOLS, DOLLAR_PREFIXES, ISO_CURRENCY_CODES};
 use oxc_ast::ast::{BinaryExpression, Expression, JSXChild, JSXExpression, TemplateLiteral};
 use oxc_span::GetSpan;
 use oxc_syntax::operator::BinaryOperator;
@@ -9,21 +10,6 @@ const RULE: &str = "no-hardcoded-currency";
 const MESSAGE_JS: &str = "Avoid hardcoded currency formatting; use intl.formatNumber(value, { style: 'currency', currency }) or <FormattedNumber value={...} style=\"currency\" currency=\"...\" /> instead.";
 
 const MESSAGE_JSX: &str = "Avoid hardcoded currency formatting; use <FormattedNumber value={...} style=\"currency\" currency=\"...\" /> or intl.formatNumber(value, { style: 'currency', currency }) instead.";
-
-const DOLLAR_PREFIXES: &[&str] = &[
-    "US", "CA", "AU", "NZ", "HK", "SG", "MX", "NT", "R", "C", "A", "S",
-];
-
-/// Sorted list of unambiguous uppercase ISO 4217 currency codes.
-/// Intentionally omits codes that collide with common English words (e.g. `ALL`, `TOP`, `TRY`).
-const ISO_CURRENCY_CODES: &[&str] = &[
-    "AED", "ARS", "AUD", "BDT", "BGN", "BHD", "BRL", "CAD", "CHF", "CLP", "CNY", "COP", "CRC",
-    "CZK", "DKK", "DOP", "EGP", "EUR", "GBP", "GTQ", "HKD", "HNL", "HRK", "HUF", "IDR", "ILS",
-    "INR", "ISK", "JOD", "JPY", "KES", "KRW", "KWD", "LKR", "MXN", "MYR", "NGN", "NIO", "NOK",
-    "NZD", "OMR", "PAB", "PHP", "PKR", "PLN", "PYG", "QAR", "RMB", "RON", "RUB", "SAR", "SEK",
-    "SGD", "THB", "TND", "TWD", "UAH", "USD", "UYU", "VES", "VND", "XAF", "XCD", "XOF", "XPF",
-    "ZAR",
-];
 
 fn unwrap_ts_and_parens<'a>(mut expr: &'a Expression<'a>) -> &'a Expression<'a> {
     loop {
@@ -48,13 +34,17 @@ fn is_iso_currency_code(code: &str) -> bool {
         && ISO_CURRENCY_CODES.binary_search(&code).is_ok()
 }
 
+fn is_currency_symbol(ch: char) -> bool {
+    CURRENCY_SYMBOLS.binary_search(&ch).is_ok()
+}
+
 fn has_currency_prefix(text: &str) -> bool {
     let trimmed = text.trim_end();
     let Some(last) = trimmed.chars().next_back() else {
         return false;
     };
 
-    if matches!(last, '€' | '£' | '¥' | '₹' | '₩') {
+    if is_currency_symbol(last) {
         return true;
     }
 
@@ -96,7 +86,7 @@ fn has_currency_suffix(text: &str) -> bool {
         return false;
     };
 
-    if matches!(first, '€' | '£' | '¥' | '₹' | '₩') {
+    if is_currency_symbol(first) {
         return true;
     }
 
@@ -309,8 +299,41 @@ mod tests {
     use oxc_span::SourceType;
 
     #[test]
-    fn iso_currency_codes_are_sorted() {
+    fn generated_currency_data_is_sorted_and_well_formed() {
+        assert!(!ISO_CURRENCY_CODES.is_empty());
         assert!(ISO_CURRENCY_CODES.windows(2).all(|w| w[0] < w[1]));
+        assert!(ISO_CURRENCY_CODES.contains(&"USD"));
+        assert!(ISO_CURRENCY_CODES.contains(&"EUR"));
+        assert!(ISO_CURRENCY_CODES.contains(&"VND"));
+        assert!(ISO_CURRENCY_CODES.contains(&"NGN"));
+        assert!(ISO_CURRENCY_CODES.contains(&"PKR"));
+        assert!(ISO_CURRENCY_CODES.contains(&"QAR"));
+        assert!(!ISO_CURRENCY_CODES.contains(&"ALL"));
+        assert!(!ISO_CURRENCY_CODES.contains(&"TOP"));
+        assert!(!ISO_CURRENCY_CODES.contains(&"TRY"));
+        assert!(!ISO_CURRENCY_CODES.contains(&"BTN"));
+        assert!(!ISO_CURRENCY_CODES.contains(&"CVE"));
+
+        assert!(!CURRENCY_SYMBOLS.is_empty());
+        assert!(CURRENCY_SYMBOLS.windows(2).all(|w| w[0] < w[1]));
+        assert!(CURRENCY_SYMBOLS.contains(&'€'));
+        assert!(CURRENCY_SYMBOLS.contains(&'₽'));
+        assert!(CURRENCY_SYMBOLS.contains(&'₺'));
+        assert!(CURRENCY_SYMBOLS.contains(&'₫'));
+        assert!(CURRENCY_SYMBOLS.contains(&'₪'));
+        assert!(CURRENCY_SYMBOLS.contains(&'₱'));
+        assert!(CURRENCY_SYMBOLS.contains(&'฿'));
+        assert!(CURRENCY_SYMBOLS.contains(&'₴'));
+        assert!(CURRENCY_SYMBOLS.contains(&'₦'));
+        assert!(CURRENCY_SYMBOLS.contains(&'₵'));
+        assert!(!CURRENCY_SYMBOLS.contains(&'$'));
+        assert!(CURRENCY_SYMBOLS.iter().all(|c| !c.is_ascii_alphabetic()));
+
+        assert!(!DOLLAR_PREFIXES.is_empty());
+        assert!(DOLLAR_PREFIXES.windows(2).all(|w| w[0] < w[1]));
+        assert!(DOLLAR_PREFIXES.contains(&"US"));
+        assert!(DOLLAR_PREFIXES.contains(&"CA"));
+        assert!(DOLLAR_PREFIXES.contains(&"EC"));
     }
 
     #[test]
@@ -319,13 +342,24 @@ mod tests {
         assert!(has_currency_prefix("Total: $"));
         assert!(has_currency_prefix("US$"));
         assert!(has_currency_prefix("CA$ "));
+        assert!(has_currency_prefix("EC$"));
         assert!(has_currency_prefix("€"));
         assert!(has_currency_prefix("£"));
         assert!(has_currency_prefix("¥"));
         assert!(has_currency_prefix("₹"));
         assert!(has_currency_prefix("₩"));
+        assert!(has_currency_prefix("₽"));
+        assert!(has_currency_prefix("₺"));
+        assert!(has_currency_prefix("₫"));
+        assert!(has_currency_prefix("₪"));
+        assert!(has_currency_prefix("₱"));
+        assert!(has_currency_prefix("฿"));
+        assert!(has_currency_prefix("₦"));
+        assert!(has_currency_prefix("₵"));
         assert!(has_currency_prefix("USD "));
         assert!(has_currency_prefix("Price: EUR "));
+        assert!(has_currency_prefix("VND "));
+        assert!(has_currency_prefix("NGN "));
 
         assert!(!has_currency_prefix("foo$"));
         assert!(!has_currency_prefix("MYUSD "));
@@ -333,12 +367,18 @@ mod tests {
         assert!(!has_currency_prefix("Total: "));
         assert!(!has_currency_prefix("ALL "));
         assert!(!has_currency_prefix("TOP "));
+        assert!(!has_currency_prefix("TRY "));
+        assert!(!has_currency_prefix("BTN "));
+        assert!(!has_currency_prefix("CVE "));
 
         assert!(has_currency_suffix("€"));
         assert!(has_currency_suffix(" €"));
+        assert!(has_currency_suffix(" ₽"));
+        assert!(has_currency_suffix(" ₫"));
         assert!(has_currency_suffix(" USD"));
         assert!(has_currency_suffix(" USD/mo"));
         assert!(has_currency_suffix(" GBP."));
+        assert!(has_currency_suffix(" PKR"));
         assert!(has_currency_suffix("$"));
         assert!(has_currency_suffix("¥"));
         assert!(has_currency_suffix("₹"));
