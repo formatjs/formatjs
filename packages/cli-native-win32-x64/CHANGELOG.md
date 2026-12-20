@@ -3,6 +3,8 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [1.1.51](https://github.com/formatjs/formatjs/compare/@formatjs/cli-native-win32-x64@1.1.50...@formatjs/cli-native-win32-x64@1.1.51) (2026-12-20)
+
 ## [1.1.50](https://github.com/formatjs/formatjs/compare/@formatjs/cli-native-win32-x64@1.1.49...@formatjs/cli-native-win32-x64@1.1.50) (2026-12-19)
 
 ## [1.1.49](https://github.com/formatjs/formatjs/compare/@formatjs/cli-native-win32-x64@1.1.48...@formatjs/cli-native-win32-x64@1.1.49) (2026-12-19)

@@ -1,5 +1,7 @@
 # Changelog
 
+## [1.1.11](https://github.com/formatjs/formatjs/compare/@formatjs/cli-native-freebsd-x64@1.1.10...@formatjs/cli-native-freebsd-x64@1.1.11) (2026-12-20)
+
 ## [1.1.10](https://github.com/formatjs/formatjs/compare/@formatjs/cli-native-freebsd-x64@1.1.9...@formatjs/cli-native-freebsd-x64@1.1.10) (2026-12-19)
 
 ## [1.1.9](https://github.com/formatjs/formatjs/compare/@formatjs/cli-native-freebsd-x64@1.1.8...@formatjs/cli-native-freebsd-x64@1.1.9) (2026-12-19)

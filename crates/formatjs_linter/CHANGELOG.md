@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.5.0](https://github.com/formatjs/formatjs/compare/formatjs_linter_v0.4.1...formatjs_linter_v0.5.0) (2026-12-20)
+
+
+### Features
+
+* **formatjs_linter:** add values.exclude regex option to no-literal-string-in-jsx ([#8532](https://github.com/formatjs/formatjs/issues/8532)) ([ad75373](https://github.com/formatjs/formatjs/commit/ad75373a6e27f3333dee8da407e2aada9d2aad85))
+
 ## [0.4.1](https://github.com/formatjs/formatjs/compare/formatjs_linter_v0.4.0...formatjs_linter_v0.4.1) (2026-12-19)
 
 

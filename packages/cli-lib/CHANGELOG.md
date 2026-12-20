@@ -3,6 +3,23 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [10.7.3](https://github.com/formatjs/formatjs/compare/@formatjs/cli-lib@10.7.2...@formatjs/cli-lib@10.7.3) (2026-12-20)
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * optionalDependencies
+    * @formatjs/cli-native-darwin-arm64 bumped to 1.1.50
+    * @formatjs/cli-native-darwin-x64 bumped to 1.1.18
+    * @formatjs/cli-native-freebsd-x64 bumped to 1.1.11
+    * @formatjs/cli-native-linux-arm64 bumped to 1.2.50
+    * @formatjs/cli-native-linux-arm64-musl bumped to 1.1.2
+    * @formatjs/cli-native-linux-x64 bumped to 1.1.50
+    * @formatjs/cli-native-linux-x64-musl bumped to 1.1.2
+    * @formatjs/cli-native-win32-arm64 bumped to 1.1.18
+    * @formatjs/cli-native-win32-x64 bumped to 1.1.51
+
 ## [10.7.2](https://github.com/formatjs/formatjs/compare/@formatjs/cli-lib@10.7.1...@formatjs/cli-lib@10.7.2) (2026-12-19)
 
 
