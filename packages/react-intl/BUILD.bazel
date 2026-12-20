@@ -160,7 +160,11 @@ formatjs_library(
         "//:node_modules/react",
     ],
     package_types = "index.d.ts",
-    repository = "git@github.com:formatjs/formatjs.git",
+    repository = {
+        "type": "git",
+        "url": "https://github.com/formatjs/formatjs.git",
+        "directory": "packages/react-intl",
+    },
     side_effects = False,
     type = "module",
     types = True,

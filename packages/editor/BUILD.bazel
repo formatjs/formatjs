@@ -66,7 +66,8 @@ formatjs_library(
     private = False,
     repository = {
         "type": "git",
-        "url": "git+ssh://git@github.com/formatjs/formatjs.git",
+        "url": "https://github.com/formatjs/formatjs.git",
+        "directory": "packages/editor",
     },
     side_effects = False,
     tsconfig = packages_tsconfig(ESNEXT_TSCONFIG),

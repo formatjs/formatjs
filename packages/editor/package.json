@@ -28,7 +28,8 @@
   "author": "Long Ho <holevietlong@gmail.com>",
   "repository": {
     "type": "git",
-    "url": "git+ssh://git@github.com/formatjs/formatjs.git"
+    "url": "https://github.com/formatjs/formatjs.git",
+    "directory": "packages/editor"
   },
   "type": "module",
   "sideEffects": false,
