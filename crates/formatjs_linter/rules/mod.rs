@@ -1,6 +1,8 @@
 pub mod descriptor_literal;
+pub mod hardcoded_currency;
 pub mod hardcoded_locale;
 pub mod icu;
+pub mod manual_plural;
 pub mod message_concat;
 pub mod message_types;
 pub mod message_types_gen;

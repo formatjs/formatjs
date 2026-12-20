@@ -31,9 +31,9 @@ pub fn find_nearest_config(start: &Path) -> Option<PathBuf> {
     }
 }
 
-/// All 30 lint rule names supported by `formatjs_linter` (26 matching `eslint-plugin-formatjs`
-/// plus 4 native type-aware rules: `no-hardcoded-locale`, `no-message-concat`,
-/// `no-native-locale-format`, and `no-unlocalized-sort`).
+/// All 32 lint rule names supported by `formatjs_linter` (26 matching `eslint-plugin-formatjs`
+/// plus 6 native type-aware rules: `no-hardcoded-currency`, `no-hardcoded-locale`,
+/// `no-manual-plural`, `no-message-concat`, `no-native-locale-format`, and `no-unlocalized-sort`).
 pub const ALL_RULE_NAMES: &[&str] = &[
     "blocklist-elements",
     "enforce-default-message",
@@ -46,6 +46,7 @@ pub const ALL_RULE_NAMES: &[&str] = &[
     "no-complex-selectors",
     "no-count-without-plural",
     "no-emoji",
+    "no-hardcoded-currency",
     "no-hardcoded-locale",
     "no-id",
     "no-invalid-icu",
@@ -53,6 +54,7 @@ pub const ALL_RULE_NAMES: &[&str] = &[
     "no-literal-string-in-jsx",
     "no-literal-string-in-object",
     "no-literal-template-placeholder",
+    "no-manual-plural",
     "no-message-concat",
     "no-missing-icu-plural-one-placeholders",
     "no-multiple-plurals",
@@ -275,6 +277,7 @@ pub struct RuleConfigs {
     pub no_complex_selectors: RuleEntry<NoComplexSelectorsOptions>,
     pub no_count_without_plural: RuleEntry<NoCountWithoutPluralOptions>,
     pub no_emoji: RuleEntry<NoEmojiOptions>,
+    pub no_hardcoded_currency: RuleEntry,
     pub no_hardcoded_locale: RuleEntry,
     pub no_id: RuleEntry,
     pub no_invalid_icu: RuleEntry,
@@ -282,6 +285,7 @@ pub struct RuleConfigs {
     pub no_literal_string_in_jsx: RuleEntry<NoLiteralStringInJsxOptions>,
     pub no_literal_string_in_object: RuleEntry<NoLiteralStringInObjectOptions>,
     pub no_literal_template_placeholder: RuleEntry,
+    pub no_manual_plural: RuleEntry,
     pub no_message_concat: RuleEntry,
     pub no_missing_icu_plural_one_placeholders: RuleEntry,
     pub no_multiple_plurals: RuleEntry,
@@ -631,6 +635,7 @@ fn apply_rule_config(rules: &mut RuleConfigs, name: &str, severity: Severity, op
                 .unwrap_or_default();
             rules.no_emoji = RuleEntry::with(severity, opts);
         }
+        "no-hardcoded-currency" => rules.no_hardcoded_currency = RuleEntry::with(severity, ()),
         "no-hardcoded-locale" => rules.no_hardcoded_locale = RuleEntry::with(severity, ()),
         "no-id" => rules.no_id = RuleEntry::with(severity, ()),
         "no-invalid-icu" => rules.no_invalid_icu = RuleEntry::with(severity, ()),
@@ -654,6 +659,7 @@ fn apply_rule_config(rules: &mut RuleConfigs, name: &str, severity: Severity, op
         "no-literal-template-placeholder" => {
             rules.no_literal_template_placeholder = RuleEntry::with(severity, ())
         }
+        "no-manual-plural" => rules.no_manual_plural = RuleEntry::with(severity, ()),
         "no-message-concat" => rules.no_message_concat = RuleEntry::with(severity, ()),
         "no-missing-icu-plural-one-placeholders" => {
             rules.no_missing_icu_plural_one_placeholders = RuleEntry::with(severity, ())
