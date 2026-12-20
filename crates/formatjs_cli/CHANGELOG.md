@@ -1,5 +1,21 @@
 # Changelog
 
+## [1.19.0](https://github.com/formatjs/formatjs/compare/formatjs_cli_v1.18.0...formatjs_cli_v1.19.0) (2026-12-20)
+
+
+### Features
+
+* **formatjs_linter:** add no-hardcoded-locale and no-unlocalized-sort rules ([#8546](https://github.com/formatjs/formatjs/issues/8546)) ([27f12a2](https://github.com/formatjs/formatjs/commit/27f12a2814426080432277f837e50ffd9b027575))
+* **formatjs_linter:** add no-manual-plural and no-hardcoded-currency rules ([#8551](https://github.com/formatjs/formatjs/issues/8551)) ([f4ef9b7](https://github.com/formatjs/formatjs/commit/f4ef9b7be292ed387b3313896212ec88c9d00ec1))
+* **formatjs_linter:** add no-native-locale-format and no-message-concat rules ([#8541](https://github.com/formatjs/formatjs/issues/8541)) ([2826959](https://github.com/formatjs/formatjs/commit/28269595c8817bba28874d51ddba06ad48d94e5c))
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * formatjs_linter bumped from 0.6.0 to 0.7.0
+
 ## [1.18.0](https://github.com/formatjs/formatjs/compare/formatjs_cli_v1.17.2...formatjs_cli_v1.18.0) (2026-12-20)
 
 
