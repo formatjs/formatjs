@@ -2,7 +2,7 @@ use crate::config::{BlocklistElementItem, LintConfig};
 use crate::diagnostic::LintDiagnostic;
 use crate::rules::{LintContext, walk_icu_elements};
 use crate::type_context::CountPlaceholderTypeKind;
-use crate::util::{MessageDescriptorNodeInfo, patch_message_fix};
+use crate::util::{MessageDescriptorNodeInfo, ValuesInfo, patch_message_fix};
 use formatjs_icu_messageformat_parser::types::{
     NumberElement, NumberSkeletonOrStyle, PluralType, ValidPluralRule,
 };
@@ -1438,6 +1438,77 @@ fn check_no_count_without_plural(
     }
 }
 
+fn find_numeric_count<'a>(
+    ctx: &mut LintContext<'_>,
+    values_span: Span,
+    ast: &'a [MessageFormatElement],
+) -> Option<&'a str> {
+    for (index, element) in ast.iter().enumerate() {
+        match element {
+            MessageFormatElement::Argument(a) => {
+                if is_counted_noun(ast, index)
+                    && ctx.type_ctx.as_mut().is_some_and(|tc| {
+                        tc.classify_values_property_count_type(values_span, &a.value)
+                            == CountPlaceholderTypeKind::Numeric
+                    })
+                {
+                    return Some(&a.value);
+                }
+            }
+            MessageFormatElement::Number(n) => {
+                if is_counted_noun(ast, index)
+                    && ctx.type_ctx.as_mut().is_some_and(|tc| {
+                        tc.classify_values_property_count_type(values_span, &n.value)
+                            == CountPlaceholderTypeKind::Numeric
+                    })
+                {
+                    return Some(&n.value);
+                }
+            }
+            MessageFormatElement::Select(s) => {
+                for opt in s.options.values() {
+                    if let Some(found) = find_numeric_count(ctx, values_span, &opt.value) {
+                        return Some(found);
+                    }
+                }
+            }
+            MessageFormatElement::Tag(t) => {
+                if let Some(found) = find_numeric_count(ctx, values_span, &t.children) {
+                    return Some(found);
+                }
+            }
+            _ => {}
+        }
+    }
+    None
+}
+
+/// Type-aware `no-count-without-plural` check at a referenced descriptor call site.
+///
+/// Only checks placeholders whose call-site `values` property resolves to a numeric TypeScript
+/// type, avoiding duplicate regex-only diagnostics already reported at `defineMessage(s)`.
+pub fn check_referenced_no_count_without_plural(
+    ctx: &mut LintContext<'_>,
+    values_span: Span,
+    ast: &[MessageFormatElement],
+    target_span: Span,
+) {
+    let severity = ctx.config.rules.no_count_without_plural.severity;
+    if !severity.is_enabled() {
+        return;
+    }
+    if let Some(argument) = find_numeric_count(ctx, values_span, ast) {
+        ctx.report(LintDiagnostic::new(
+            "no-count-without-plural",
+            severity,
+            format!(
+                "Put the noun after `{argument}` inside `{{{argument}, plural, one {{# …}} other {{# …}}}}`. Other locales inflect the noun for up to 6 plural categories; `{{{argument}, number}}` alone only localizes the digits."
+            ),
+            target_span,
+        ));
+    }
+}
+
 // ---------------------------------------------------------------------------
 // 12. no-literal-template-placeholder
 // ---------------------------------------------------------------------------
@@ -1502,11 +1573,22 @@ fn check_no_literal_template_placeholder(
         ));
     }
 
-    // Type-aware check: inspect string-literal-typed variables, props, enums, and constants
-    // passed into `values` (both inline object properties and typed variables/spreads).
-    let Some(values) = &info.values_info else {
+    if let Some(values) = &info.values_info {
+        check_values_no_literal_template_placeholder(ctx, values);
+    }
+}
+
+/// Type-aware `no-literal-template-placeholder` check for call-site `values` properties
+/// (inspecting string-literal-typed variables, props, enums, and constants without re-checking
+/// the descriptor's `defaultMessage` itself).
+pub fn check_values_no_literal_template_placeholder(
+    ctx: &mut LintContext<'_>,
+    values: &ValuesInfo,
+) {
+    let sev = ctx.config.rules.no_literal_template_placeholder.severity;
+    if !sev.is_enabled() {
         return;
-    };
+    }
     let Some(tc) = ctx.type_ctx.as_mut() else {
         return;
     };

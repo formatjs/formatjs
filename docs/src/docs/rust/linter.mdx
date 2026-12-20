@@ -114,6 +114,15 @@ enables type-aware checks in `enforce-message-types`, `enforce-placeholders`,
 `no-count-without-plural`, `no-literal-template-placeholder`,
 `no-literal-string-in-jsx`, `no-literal-string-in-object`,
 `prefer-formatted-message`, `no-native-locale-format`, and `no-message-concat`.
+It also resolves referenced message descriptors (such as
+`intl.formatMessage(messages.greeting, values)` or
+`<FormattedMessage {...messages.greeting} values={...} />`) defined via
+`defineMessage`, `defineMessages`, or `const` object literals in the same file
+or imported from other files in the TypeScript program, running call-site value
+checks (`enforce-placeholders`, `enforce-message-types`,
+`no-count-without-plural`, and value-level `no-literal-template-placeholder`)
+against the referenced `defaultMessage` without duplicating descriptor-definition
+diagnostics at call sites.
 Passing `None` (or using `lint_source` / `lint_program` on standalone snippets)
 runs syntactic checks only (`no-native-locale-format` requires type information
 and is a no-op without `FileTypeContext`, while `no-message-concat` falls back

@@ -6,12 +6,16 @@ use crate::rules::{
     native_locale_format, plural_placeholder,
 };
 use crate::type_context::FileTypeContext;
-use crate::util::{extract_message_from_jsx_opening, extract_messages_from_call_with_flag};
+use crate::util::{
+    extract_message_from_jsx_opening, extract_messages_from_call_with_flag, extract_values_info,
+    is_formatted_message_jsx,
+};
 use oxc::ast_visit::{Visit, walk};
 use oxc_allocator::Allocator;
 use oxc_ast::ast::{
-    BindingPattern, CallExpression, Expression, JSXAttribute, JSXChild, JSXElement, JSXFragment,
-    JSXOpeningElement, ObjectExpression, Program, VariableDeclarator,
+    BindingPattern, CallExpression, Expression, JSXAttribute, JSXAttributeItem, JSXAttributeName,
+    JSXAttributeValue, JSXChild, JSXElement, JSXFragment, JSXOpeningElement, ObjectExpression,
+    Program, VariableDeclarator,
 };
 use oxc_parser::Parser;
 use oxc_span::{GetSpan, SourceType, Span};
@@ -77,6 +81,66 @@ impl<'a> FormatJsVisitor<'a> {
     pub fn diagnostics_mut(&mut self) -> &mut Vec<LintDiagnostic> {
         &mut self.ctx.diagnostics
     }
+
+    fn check_jsx_referenced_descriptor(&mut self, opening: &JSXOpeningElement<'a>) {
+        let mut spread_spans: Vec<Span> = Vec::new();
+        let mut values_info = None;
+
+        for attr_item in &opening.attributes {
+            match attr_item {
+                JSXAttributeItem::SpreadAttribute(spread) => {
+                    spread_spans.push(spread.argument.without_parentheses().span());
+                }
+                JSXAttributeItem::Attribute(attr) => {
+                    if let JSXAttributeName::Identifier(ident) = &attr.name
+                        && ident.name.as_str() == "values"
+                        && let Some(JSXAttributeValue::ExpressionContainer(ec)) = &attr.value
+                        && let Some(expr) = ec.expression.as_expression()
+                    {
+                        values_info = Some(extract_values_info(expr));
+                    }
+                }
+            }
+        }
+
+        if spread_spans.is_empty() {
+            return;
+        }
+
+        let mut resolved_desc = None;
+        for &spread_span in spread_spans.iter().rev() {
+            if let Some(resolved) = self
+                .ctx
+                .type_ctx
+                .as_mut()
+                .and_then(|tc| tc.resolve_referenced_descriptor(spread_span))
+            {
+                resolved_desc = Some((resolved, spread_span));
+                break;
+            }
+        }
+
+        let Some((resolved, target_span)) = resolved_desc else {
+            return;
+        };
+
+        let values_unknown = if values_info.is_some() {
+            false
+        } else if let Some(tc) = self.ctx.type_ctx.as_mut() {
+            spread_spans
+                .iter()
+                .any(|&s| !tc.object_definitely_lacks_property(s, "values"))
+        } else {
+            true
+        };
+
+        self.ctx.check_referenced_message_descriptor(
+            &resolved.default_message,
+            target_span,
+            values_info.as_ref(),
+            values_unknown,
+        );
+    }
 }
 
 impl<'a> Visit<'a> for FormatJsVisitor<'a> {
@@ -138,15 +202,28 @@ impl<'a> Visit<'a> for FormatJsVisitor<'a> {
             is_format_message,
         );
         if messages.is_empty()
-            && self
-                .ctx
-                .config
-                .rules
-                .enforce_placeholders
-                .severity
-                .is_enabled()
+            && is_format_message
+            && self.ctx.type_ctx.is_some()
+            && let Some(first_arg) = call.arguments.first().and_then(|a| a.as_expression())
+            && !matches!(
+                first_arg.without_parentheses(),
+                Expression::ObjectExpression(_)
+            )
+            && let Some(resolved) = self.ctx.type_ctx.as_mut().and_then(|tc| {
+                tc.resolve_referenced_descriptor(first_arg.without_parentheses().span())
+            })
         {
-            plural_placeholder::check_typed_descriptor_placeholders(&mut self.ctx, call);
+            let values_info = call
+                .arguments
+                .get(1)
+                .and_then(|a| a.as_expression())
+                .map(extract_values_info);
+            self.ctx.check_referenced_message_descriptor(
+                &resolved.default_message,
+                first_arg.without_parentheses().span(),
+                values_info.as_ref(),
+                false,
+            );
         }
         for info in &messages {
             self.message_descriptor_spans.insert(info.message_node_span);
@@ -197,8 +274,19 @@ impl<'a> Visit<'a> for FormatJsVisitor<'a> {
     }
 
     fn visit_jsx_opening_element(&mut self, opening: &JSXOpeningElement<'a>) {
-        if let Some(info) = extract_message_from_jsx_opening(opening, &self.ctx.config.settings) {
-            self.ctx.check_message_descriptor(&info);
+        let extracted = extract_message_from_jsx_opening(opening, &self.ctx.config.settings);
+        let has_inline_default_message = extracted
+            .as_ref()
+            .is_some_and(|info| info.default_message_prop.is_some());
+        if let Some(info) = &extracted {
+            self.ctx.check_message_descriptor(info);
+        }
+
+        if !has_inline_default_message
+            && self.ctx.type_ctx.is_some()
+            && is_formatted_message_jsx(opening, &self.ctx.config.settings)
+        {
+            self.check_jsx_referenced_descriptor(opening);
         }
 
         if self

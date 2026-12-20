@@ -320,6 +320,7 @@ fn check_type_compatibility(
     }
 }
 
+#[allow(clippy::too_many_arguments)]
 fn check_message_and_values(
     ctx: &mut LintContext<'_>,
     default_msg: &str,
@@ -328,6 +329,7 @@ fn check_message_and_values(
     values_present: bool,
     values_expr: Option<&Expression<'_>>,
     values_obj: Option<&ObjectExpression<'_>>,
+    is_referenced_descriptor: bool,
 ) {
     let severity = ctx.config.rules.enforce_message_types.severity;
     if !severity.is_enabled() {
@@ -341,12 +343,14 @@ fn check_message_and_values(
     let ast = match IcuParser::new(default_msg, parse_opts).parse() {
         Ok(ast) => ast,
         Err(err) => {
-            ctx.report(LintDiagnostic::new(
-                RULE,
-                severity,
-                format!("Failed to parse message string {:?}", err.kind),
-                default_msg_span,
-            ));
+            if !is_referenced_descriptor {
+                ctx.report(LintDiagnostic::new(
+                    RULE,
+                    severity,
+                    format!("Failed to parse message string {:?}", err.kind),
+                    default_msg_span,
+                ));
+            }
             return;
         }
     };
@@ -361,12 +365,14 @@ fn check_message_and_values(
                 expected_by_name.insert(name, expected);
             }
             Err(()) => {
-                ctx.report(LintDiagnostic::new(
-                    RULE,
-                    severity,
-                    format!("Incompatible uses of argument \"{name}\" in ICU message."),
-                    default_msg_span,
-                ));
+                if !is_referenced_descriptor {
+                    ctx.report(LintDiagnostic::new(
+                        RULE,
+                        severity,
+                        format!("Incompatible uses of argument \"{name}\" in ICU message."),
+                        default_msg_span,
+                    ));
+                }
             }
         }
     }
@@ -541,35 +547,42 @@ pub fn check_call_message_types(ctx: &mut LintContext<'_>, call: &CallExpression
         return;
     };
 
-    let default_msg: Option<(String, Span)> = match unwrap_ts_and_parens(first_arg) {
-        Expression::ObjectExpression(desc_obj) => {
-            let mut found = None;
-            for prop in &desc_obj.properties {
-                let ObjectPropertyKind::ObjectProperty(p) = prop else {
-                    continue;
-                };
-                let Some(key) = get_property_key_name(&p.key, false) else {
-                    continue;
-                };
-                if key == "defaultMessage" {
-                    let val = unwrap_ts_and_parens(&p.value);
-                    if let Some(s) = get_static_string(val) {
-                        found = Some((s, p.value.span()));
+    let (default_msg, default_msg_span, is_referenced_descriptor) =
+        match unwrap_ts_and_parens(first_arg) {
+            Expression::ObjectExpression(desc_obj) => {
+                let mut found = None;
+                for prop in &desc_obj.properties {
+                    let ObjectPropertyKind::ObjectProperty(p) = prop else {
+                        continue;
+                    };
+                    let Some(key) = get_property_key_name(&p.key, false) else {
+                        continue;
+                    };
+                    if key == "defaultMessage" {
+                        let val = unwrap_ts_and_parens(&p.value);
+                        if let Some(s) = get_static_string(val) {
+                            found = Some((s, p.value.span(), false));
+                        }
+                        break;
                     }
-                    break;
                 }
+                let Some(found) = found else {
+                    return;
+                };
+                found
             }
-            found
-        }
-        _ => ctx
-            .type_ctx
-            .as_mut()
-            .and_then(|tc| tc.resolve_static_default_message(first_arg.span()))
-            .map(|s| (s, first_arg.span())),
-    };
-    let Some((default_msg, default_msg_span)) = default_msg else {
-        return;
-    };
+            _ => {
+                let arg_span = first_arg.without_parentheses().span();
+                let Some(resolved) = ctx
+                    .type_ctx
+                    .as_mut()
+                    .and_then(|tc| tc.resolve_referenced_descriptor(arg_span))
+                else {
+                    return;
+                };
+                (resolved.default_message, arg_span, true)
+            }
+        };
 
     let ignore_tag = call
         .arguments
@@ -596,6 +609,7 @@ pub fn check_call_message_types(ctx: &mut LintContext<'_>, call: &CallExpression
         values_present,
         values_arg,
         values_obj,
+        is_referenced_descriptor,
     );
 }
 
@@ -608,15 +622,17 @@ pub fn check_jsx_message_types(ctx: &mut LintContext<'_>, opening: &JSXOpeningEl
     }
 
     let mut default_msg: Option<(String, Span)> = None;
-    let mut values_present = false;
+    let mut spread_spans: Vec<Span> = Vec::new();
+    let mut explicit_values = false;
     let mut values_expr: Option<&Expression<'_>> = None;
     let mut values_obj: Option<&ObjectExpression<'_>> = None;
     let mut ignore_tag: Option<bool> = None;
 
     for attr_item in &opening.attributes {
         let JSXAttributeItem::Attribute(attr) = attr_item else {
-            // Spread attribute (`{...props}`) may supply `values`.
-            values_present = true;
+            if let JSXAttributeItem::SpreadAttribute(spread) = attr_item {
+                spread_spans.push(spread.argument.without_parentheses().span());
+            }
             continue;
         };
         let JSXAttributeName::Identifier(ident) = &attr.name else {
@@ -639,7 +655,7 @@ pub fn check_jsx_message_types(ctx: &mut LintContext<'_>, opening: &JSXOpeningEl
                 _ => {}
             },
             "values" => {
-                values_present = true;
+                explicit_values = true;
                 if let Some(JSXAttributeValue::ExpressionContainer(ec)) = &attr.value
                     && let Some(expr) = ec.expression.as_expression()
                 {
@@ -664,8 +680,35 @@ pub fn check_jsx_message_types(ctx: &mut LintContext<'_>, opening: &JSXOpeningEl
         }
     }
 
+    let mut is_referenced_descriptor = false;
+    if default_msg.is_none() && !spread_spans.is_empty() {
+        for &spread_span in spread_spans.iter().rev() {
+            if let Some(resolved) = ctx
+                .type_ctx
+                .as_mut()
+                .and_then(|tc| tc.resolve_referenced_descriptor(spread_span))
+            {
+                default_msg = Some((resolved.default_message, spread_span));
+                is_referenced_descriptor = true;
+                break;
+            }
+        }
+    }
+
     let Some((default_msg, default_msg_span)) = default_msg else {
         return;
+    };
+
+    let values_present = if explicit_values {
+        true
+    } else if spread_spans.is_empty() {
+        false
+    } else if let Some(tc) = ctx.type_ctx.as_mut() {
+        spread_spans
+            .iter()
+            .any(|&s| !tc.object_definitely_lacks_property(s, "values"))
+    } else {
+        true
     };
 
     check_message_and_values(
@@ -676,6 +719,7 @@ pub fn check_jsx_message_types(ctx: &mut LintContext<'_>, opening: &JSXOpeningEl
         values_present,
         values_expr,
         values_obj,
+        is_referenced_descriptor,
     );
 }
 

@@ -14,8 +14,8 @@ pub use config::{
 pub use diagnostic::{Fix, LintDiagnostic, Severity, TextEdit, apply_fixes, line_col};
 pub use type_context::{
     CountPlaceholderTypeKind, FileTypeContext, FormatMessageCallResolution,
-    NativeLocaleReceiverKind, PlaceholderExpectedType, ResolvedProperty, TypeCheckOutcome,
-    TypeProject, find_nearest_tsconfig,
+    NativeLocaleReceiverKind, PlaceholderExpectedType, ResolvedMessageDescriptor, ResolvedProperty,
+    TypeCheckOutcome, TypeProject, find_nearest_tsconfig,
 };
 pub use visitor::{
     FormatJsVisitor, lint_program, lint_program_with_types, lint_source, lint_source_with_types,
