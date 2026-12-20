@@ -2362,7 +2362,7 @@ mod tests {
 
     #[test]
     fn all_rule_names_and_presets_match_eslint_plugin() {
-        assert_eq!(ALL_RULE_NAMES.len(), 28);
+        assert_eq!(ALL_RULE_NAMES.len(), 30);
 
         let rec = LintConfig::recommended();
         assert_eq!(rec.rules.no_literal_string_in_jsx.severity, Severity::Warn);
@@ -2372,6 +2372,8 @@ mod tests {
         );
         assert_eq!(rec.rules.prefer_full_sentence.severity, Severity::Error);
         assert_eq!(rec.rules.no_literal_number_symbol.severity, Severity::Off);
+        assert_eq!(rec.rules.no_hardcoded_locale.severity, Severity::Off);
+        assert_eq!(rec.rules.no_unlocalized_sort.severity, Severity::Off);
 
         let strict = LintConfig::strict();
         assert_eq!(
@@ -2395,6 +2397,8 @@ mod tests {
             strict.rules.no_plural_one_without_count.severity,
             Severity::Error
         );
+        assert_eq!(strict.rules.no_hardcoded_locale.severity, Severity::Off);
+        assert_eq!(strict.rules.no_unlocalized_sort.severity, Severity::Off);
 
         let parsed = LintConfig::from_oxlintrc_json(
             r#"{
@@ -2402,7 +2406,9 @@ mod tests {
                     "formatjs/no-literal-number-symbol": "error",
                     "formatjs/no-count-without-plural": ["warn", { "countPattern": "^items$" }],
                     "formatjs/no-literal-template-placeholder": 2,
-                    "formatjs/no-plural-one-without-count": "error"
+                    "formatjs/no-plural-one-without-count": "error",
+                    "formatjs/no-hardcoded-locale": "warn",
+                    "formatjs/no-unlocalized-sort": "error"
                 }
             }"#,
         )
@@ -2432,5 +2438,7 @@ mod tests {
             parsed.rules.no_plural_one_without_count.severity,
             Severity::Error
         );
+        assert_eq!(parsed.rules.no_hardcoded_locale.severity, Severity::Warn);
+        assert_eq!(parsed.rules.no_unlocalized_sort.severity, Severity::Error);
     }
 }

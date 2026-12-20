@@ -1,10 +1,12 @@
 pub mod descriptor_literal;
+pub mod hardcoded_locale;
 pub mod icu;
 pub mod message_concat;
 pub mod message_types;
 pub mod message_types_gen;
 pub mod native_locale_format;
 pub mod plural_placeholder;
+pub mod unlocalized_sort;
 
 use crate::config::LintConfig;
 use crate::diagnostic::LintDiagnostic;

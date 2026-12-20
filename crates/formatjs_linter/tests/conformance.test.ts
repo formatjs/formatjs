@@ -220,8 +220,10 @@ function runConformanceCases(ruleName: string, cases: ConformanceCase[]): void {
 // 1. Rule-set parity
 // ============================================================================
 const RUST_TYPE_AWARE_ONLY_RULES = [
+  'no-hardcoded-locale',
   'no-message-concat',
   'no-native-locale-format',
+  'no-unlocalized-sort',
 ]
 
 describe('rule-set parity', () => {
@@ -240,7 +242,7 @@ describe('rule-set parity', () => {
       [...jsRules, ...RUST_TYPE_AWARE_ONLY_RULES].sort()
     )
     expect(jsRules.length).toBe(26)
-    expect(rustRules.length).toBe(28)
+    expect(rustRules.length).toBe(30)
   })
 })
 

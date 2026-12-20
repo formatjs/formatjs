@@ -50,7 +50,7 @@ RAYON_NUM_THREADS=4 formatjs extract "src/**/*.tsx" --out-file messages.json
 - **Extract**: Extract messages from JavaScript and TypeScript source files
 - **Compile**: Compile messages for production use with optional minification
 - **Verify**: Validate message files and check for missing/extra keys
-- **Lint**: Lint JavaScript and TypeScript source files across all 28 FormatJS rules with default-on `tsrs` type-aware analysis and autofix
+- **Lint**: Lint JavaScript and TypeScript source files across all 30 FormatJS rules with default-on `tsrs` type-aware analysis and autofix
 - **Compile-Folder**: Batch compile all translation files in a folder
 
 ## Quick Start
@@ -346,7 +346,7 @@ formatjs verify "lang/*.json" \
 
 ### Lint Command
 
-Lint JavaScript and TypeScript source files across all 28 FormatJS rules with
+Lint JavaScript and TypeScript source files across all 30 FormatJS rules with
 default-on native Rust type-aware linting via `tsrs`:
 
 ```bash
@@ -366,7 +366,7 @@ formatjs lint "src/**/*.{ts,tsx}" --no-type-aware
 - `--fix` - Apply available autofixes in place
 - `--format <text|json>` - Output format (default: `text`)
 - `--ignore <GLOB>` - Glob patterns to exclude (repeatable)
-- `--list-rules` - Print all 28 supported rule names and exit
+- `--list-rules` - Print all 30 supported rule names and exit
 
 ## Compatibility Notes
 

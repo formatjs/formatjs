@@ -5,8 +5,9 @@ title: Linter (Rust)
 `formatjs_linter` is a native Rust linter for FormatJS and `react-intl` built on
 [OXC](https://oxc.rs) AST visitors and [`tsrs`](https://github.com/oxc-project/tsrs)
 for native TypeScript type-aware analysis. It implements all 26 rules from
-[`eslint-plugin-formatjs`](/docs/tooling/linter) plus 2 native type-aware rules
-(`no-native-locale-format` and `no-message-concat`) with autofix support, inline
+[`eslint-plugin-formatjs`](/docs/tooling/linter) plus 4 native type-aware rules
+(`no-native-locale-format`, `no-message-concat`, `no-hardcoded-locale`, and
+`no-unlocalized-sort`) with autofix support, inline
 disable directives, and ESLint / `.oxlintrc.json` / `.formatjsrc.jsonc` JSON and JSONC configuration compatibility.
 
 It powers the [`formatjs lint`](/docs/tooling/cli#linting) CLI command and can
@@ -113,25 +114,25 @@ receivers and aliased/destructured `formatMessage` helpers via `tsrs`, and
 enables type-aware checks in `enforce-message-types`, `enforce-placeholders`,
 `no-count-without-plural`, `no-literal-template-placeholder`,
 `no-literal-string-in-jsx`, `no-literal-string-in-object`,
-`prefer-formatted-message`, `no-native-locale-format`, and `no-message-concat`.
-It also resolves referenced message descriptors (such as
-`intl.formatMessage(messages.greeting, values)` or
+`prefer-formatted-message`, `no-native-locale-format`, `no-message-concat`,
+`no-hardcoded-locale`, and `no-unlocalized-sort`. It also resolves referenced
+message descriptors (such as `intl.formatMessage(messages.greeting, values)` or
 `<FormattedMessage {...messages.greeting} values={...} />`) defined via
 `defineMessage`, `defineMessages`, or `const` object literals in the same file
 or imported from other files in the TypeScript program, running call-site value
 checks (`enforce-placeholders`, `enforce-message-types`,
 `no-count-without-plural`, and value-level `no-literal-template-placeholder`)
 against the referenced `defaultMessage` without duplicating descriptor-definition
-diagnostics at call sites.
-Passing `None` (or using `lint_source` / `lint_program` on standalone snippets)
-runs syntactic checks only (`no-native-locale-format` requires type information
-and is a no-op without `FileTypeContext`, while `no-message-concat` falls back
-to syntactic `formatMessage` / `$t` matching).
+diagnostics at call sites. Passing `None` (or using `lint_source` /
+`lint_program` on standalone snippets) runs syntactic checks only
+(`no-native-locale-format` and `no-unlocalized-sort` require type information
+and are no-ops without `FileTypeContext`, while `no-message-concat` and
+`no-hardcoded-locale` fall back to syntactic checks).
 
 ## Native type-aware rules
 
 In addition to the 26 rules mirrored from `eslint-plugin-formatjs`,
-`formatjs_linter` provides two opt-in rules (off by default in both
+`formatjs_linter` provides four opt-in rules (off by default in both
 `recommended` and `strict` presets):
 
 ### `formatjs/no-native-locale-format`
@@ -181,13 +182,59 @@ const heading = intl.formatMessage(
 )
 ```
 
-Enable either rule in `.formatjsrc.jsonc` / `.oxlintrc.json`:
+### `formatjs/no-hardcoded-locale`
+
+Flags hardcoded locale arguments passed to `Intl` constructors
+(`DateTimeFormat`, `NumberFormat`, `RelativeTimeFormat`, `ListFormat`,
+`PluralRules`, `Collator`, `DisplayNames`, `Segmenter`, `DurationFormat`),
+`Intl.getCanonicalLocales()`, and `String.prototype` locale methods
+(`localeCompare`, `toLocaleLowerCase`, `toLocaleUpperCase`) when `tsrs` confirms
+the receiver is `string`. Uses `tsrs` to catch not only inline string literals
+and literal arrays but also constants, enums, string literal unions, and
+`as const` tuples, while allowing dynamic `string` / `readonly string[]` values
+such as `intl.locale`, `useIntl().locale`, `navigator.languages`, and omitted or
+`undefined` locale arguments.
+
+```ts
+// Invalid
+const fmt = new Intl.DateTimeFormat('en-US')
+const EN = 'en-US'
+const cmp = a.localeCompare(b, EN)
+
+// Valid
+const fmt = new Intl.DateTimeFormat(intl.locale)
+const cmp = a.localeCompare(b, intl.locale)
+```
+
+### `formatjs/no-unlocalized-sort`
+
+Flags `arr.sort()` and `arr.toSorted()` when `tsrs` confirms the receiver is an
+array, readonly array, or tuple of `string` and either no comparator is provided
+(default UTF-16 code-unit sorting) or a naive relational comparator (`<`, `>`,
+`<=`, `>=`) compares the string parameters. Numeric arrays, object arrays,
+`any[]`/`unknown[]`, custom classes, and locale-aware comparators such as
+`Intl.Collator` or `localeCompare` are not flagged, and the rule is a graceful
+no-op when type-aware linting is disabled.
+
+```ts
+// Invalid
+names.sort()
+names.toSorted((a, b) => (a < b ? -1 : a > b ? 1 : 0))
+
+// Valid
+names.sort(new Intl.Collator(intl.locale).compare)
+names.toSorted((a, b) => a.localeCompare(b, intl.locale))
+```
+
+Enable any of these rules in `.formatjsrc.jsonc` / `.oxlintrc.json`:
 
 ```jsonc
 {
   "rules": {
     "formatjs/no-native-locale-format": "error",
     "formatjs/no-message-concat": "error",
+    "formatjs/no-hardcoded-locale": "error",
+    "formatjs/no-unlocalized-sort": "error",
   },
 }
 ```
@@ -247,9 +294,9 @@ For drop-in migration from ESLint or Oxlint, `oxlint-disable*` and
 All 26 ESLint-parity rules in `ALL_RULE_NAMES` match
 [`eslint-plugin-formatjs`](/docs/tooling/linter#available-rules) and are checked
 by a side-by-side conformance suite covering rule names, diagnostics, autofixes,
-and `recommended` / `strict` presets. `ALL_RULE_NAMES` also includes the 2
-native type-aware rules (`no-native-locale-format` and `no-message-concat`, 28
-rules total).
+and `recommended` / `strict` presets. `ALL_RULE_NAMES` also includes the 4
+native type-aware rules (`no-hardcoded-locale`, `no-message-concat`,
+`no-native-locale-format`, and `no-unlocalized-sort`, 30 rules total).
 
 ## API documentation
 

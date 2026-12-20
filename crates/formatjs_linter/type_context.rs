@@ -765,6 +765,42 @@ impl FileTypeContext<'_> {
         }
         FormatMessageCallResolution::Indeterminate
     }
+
+    /// Returns `true` if TypeScript confirms that all non-nullish members of the receiver
+    /// expression at `span` are `string` (including string literals, template literals, boxed
+    /// `String`, and type parameters constrained to `string`).
+    pub fn is_string_receiver(&mut self, span: Span) -> bool {
+        let Some(node) = self.find_node_at_span(span) else {
+            return false;
+        };
+        let ty = self.checker.get_type_at_location(node);
+        is_string_receiver_type(&mut self.checker, ty)
+    }
+
+    /// Returns `true` if TypeScript resolves the expression at `span` to a hardcoded locale type:
+    /// a string literal (including string enum members), a union of string literals (optionally
+    /// with `null`/`undefined`), or an array/readonly-array/tuple whose element type(s) are all
+    /// string literals (such as `as const` arrays/tuples).
+    ///
+    /// Returns `false` for dynamic `string`, `string[]`, `readonly string[]`, `undefined`,
+    /// `any`, `unknown`, and non-literal types.
+    pub fn is_hardcoded_locale_type(&mut self, span: Span) -> bool {
+        let Some(ty) = self.get_value_type_at_span(span) else {
+            return false;
+        };
+        is_hardcoded_locale_ts_type(&mut self.checker, ty, 0)
+    }
+
+    /// Returns `true` if TypeScript confirms that all non-nullish members of the receiver
+    /// expression at `span` are an array, readonly array, or non-empty tuple of `string`
+    /// (`string[]`, `readonly string[]`, `Array<string>`, `ReadonlyArray<string>`, `[string, ...]`).
+    pub fn is_string_array_receiver(&mut self, span: Span) -> bool {
+        let Some(node) = self.find_node_at_span(span) else {
+            return false;
+        };
+        let ty = self.checker.get_type_at_location(node);
+        is_string_array_type(&mut self.checker, ty, 0)
+    }
 }
 
 fn symbol_identity(sym: P<Symbol>) -> usize {
@@ -1637,6 +1673,210 @@ fn classify_format_message_receiver(
         return FormatMessageCallResolution::NotFormatMessage;
     }
     FormatMessageCallResolution::Indeterminate
+}
+
+fn is_boxed_string_type(ty: P<Type>) -> bool {
+    if !ty.flags().contains(TypeFlags::Object) {
+        return false;
+    }
+    ty.symbol().is_some_and(|sym| sym.name() == "String")
+}
+
+fn is_single_string_type(ty: P<Type>) -> bool {
+    ty.flags().intersects(TypeFlags::StringLike) || is_boxed_string_type(ty)
+}
+
+fn is_string_receiver_type(checker: &mut Checker, ty: P<Type>) -> bool {
+    let ty = resolve_type_parameter(checker, ty);
+    let flags = ty.flags();
+    if flags.intersects(
+        TypeFlags::AnyOrUnknown
+            | TypeFlags::Never
+            | TypeFlags::TypeParameter
+            | TypeFlags::IndexedAccess
+            | TypeFlags::Conditional
+            | TypeFlags::Substitution,
+    ) {
+        return false;
+    }
+    if ty.is_union() {
+        let mut has_string = false;
+        for &member in ty.types() {
+            let m = resolve_type_parameter(checker, member);
+            if m.flags()
+                .intersects(TypeFlags::Null | TypeFlags::Undefined | TypeFlags::Void)
+            {
+                continue;
+            }
+            if is_string_receiver_type(checker, m) {
+                has_string = true;
+            } else {
+                return false;
+            }
+        }
+        return has_string;
+    }
+    is_single_string_type(ty)
+}
+
+fn is_hardcoded_locale_element_type(checker: &mut Checker, ty: P<Type>, depth: u8) -> bool {
+    if depth > 4 {
+        return false;
+    }
+    let ty = resolve_type_parameter(checker, ty);
+    let flags = ty.flags();
+    if flags.intersects(
+        TypeFlags::AnyOrUnknown
+            | TypeFlags::Never
+            | TypeFlags::TypeParameter
+            | TypeFlags::IndexedAccess
+            | TypeFlags::Conditional
+            | TypeFlags::Substitution,
+    ) {
+        return false;
+    }
+    if ty.is_union() {
+        let mut has_literal = false;
+        for &member in ty.types() {
+            let m = resolve_type_parameter(checker, member);
+            if m.flags()
+                .intersects(TypeFlags::Null | TypeFlags::Undefined | TypeFlags::Void)
+            {
+                continue;
+            }
+            if is_hardcoded_locale_element_type(checker, m, depth + 1) {
+                has_literal = true;
+            } else {
+                return false;
+            }
+        }
+        return has_literal;
+    }
+    flags.contains(TypeFlags::StringLiteral)
+}
+
+fn is_hardcoded_locale_ts_type(checker: &mut Checker, ty: P<Type>, depth: u8) -> bool {
+    if depth > 4 {
+        return false;
+    }
+    let ty = resolve_type_parameter(checker, ty);
+    let flags = ty.flags();
+    if flags.intersects(
+        TypeFlags::AnyOrUnknown
+            | TypeFlags::Never
+            | TypeFlags::TypeParameter
+            | TypeFlags::IndexedAccess
+            | TypeFlags::Conditional
+            | TypeFlags::Substitution,
+    ) {
+        return false;
+    }
+    if ty.is_union() {
+        let mut has_hardcoded = false;
+        for &member in ty.types() {
+            let m = resolve_type_parameter(checker, member);
+            if m.flags()
+                .intersects(TypeFlags::Null | TypeFlags::Undefined | TypeFlags::Void)
+            {
+                continue;
+            }
+            if is_hardcoded_locale_ts_type(checker, m, depth + 1) {
+                has_hardcoded = true;
+            } else {
+                return false;
+            }
+        }
+        return has_hardcoded;
+    }
+    if flags.contains(TypeFlags::StringLiteral) {
+        return true;
+    }
+    if checker.is_array_type(ty) {
+        let Some(elem_ty) = checker.get_element_type_of_array_type_exported(ty) else {
+            return false;
+        };
+        return is_hardcoded_locale_element_type(checker, elem_ty, depth + 1);
+    }
+    if ty.is_tuple_type() {
+        let elem_types = checker.get_type_arguments(ty);
+        return !elem_types.is_empty()
+            && elem_types
+                .iter()
+                .all(|&elem| is_hardcoded_locale_element_type(checker, elem, depth + 1));
+    }
+    false
+}
+
+fn is_strict_string_element_type(checker: &mut Checker, ty: P<Type>) -> bool {
+    let ty = resolve_type_parameter(checker, ty);
+    let flags = ty.flags();
+    if flags.intersects(
+        TypeFlags::AnyOrUnknown
+            | TypeFlags::Never
+            | TypeFlags::TypeParameter
+            | TypeFlags::IndexedAccess
+            | TypeFlags::Conditional
+            | TypeFlags::Substitution,
+    ) {
+        return false;
+    }
+    if ty.is_union() {
+        let members = ty.types();
+        return !members.is_empty()
+            && members
+                .iter()
+                .all(|&member| is_strict_string_element_type(checker, member));
+    }
+    is_single_string_type(ty)
+}
+
+fn is_string_array_type(checker: &mut Checker, ty: P<Type>, depth: u8) -> bool {
+    if depth > 4 {
+        return false;
+    }
+    let ty = resolve_type_parameter(checker, ty);
+    let flags = ty.flags();
+    if flags.intersects(
+        TypeFlags::AnyOrUnknown
+            | TypeFlags::Never
+            | TypeFlags::TypeParameter
+            | TypeFlags::IndexedAccess
+            | TypeFlags::Conditional
+            | TypeFlags::Substitution,
+    ) {
+        return false;
+    }
+    if ty.is_union() {
+        let mut has_array = false;
+        for &member in ty.types() {
+            let m = resolve_type_parameter(checker, member);
+            if m.flags()
+                .intersects(TypeFlags::Null | TypeFlags::Undefined | TypeFlags::Void)
+            {
+                continue;
+            }
+            if is_string_array_type(checker, m, depth + 1) {
+                has_array = true;
+            } else {
+                return false;
+            }
+        }
+        return has_array;
+    }
+    if checker.is_array_type(ty) {
+        let Some(elem_ty) = checker.get_element_type_of_array_type_exported(ty) else {
+            return false;
+        };
+        return is_strict_string_element_type(checker, elem_ty);
+    }
+    if ty.is_tuple_type() {
+        let elem_types = checker.get_type_arguments(ty);
+        return !elem_types.is_empty()
+            && elem_types
+                .iter()
+                .all(|&elem| is_strict_string_element_type(checker, elem));
+    }
+    false
 }
 
 fn canonical_type_display(checker: &mut Checker, ty: P<Type>) -> String {
@@ -3133,6 +3373,254 @@ intl.formatMessage(mutableDesc);
         assert!(
             no_type_diags.is_empty(),
             "Unexpected diagnostics without type_ctx: {no_type_diags:#?}"
+        );
+    }
+
+    #[test]
+    fn no_hardcoded_locale_checks_intl_and_string_methods_with_tsrs() {
+        let (dir, project) = create_ts_project(&[
+            (
+                "locales.ts",
+                r#"
+export const DEFAULT_LOCALE = "en-US";
+export const FALLBACK_LOCALES = ["en-US", "en"] as const;
+export enum SupportedLocale {
+  En = "en-US",
+  Fr = "fr-FR",
+}
+export class CustomText {
+  localeCompare(_other: string, _locales?: string): number { return 0; }
+  toLocaleLowerCase(_locales?: string): string { return ""; }
+  toLocaleUpperCase(_locales?: string): string { return ""; }
+}
+"#,
+            ),
+            (
+                "app.ts",
+                r#"
+import { DEFAULT_LOCALE, FALLBACK_LOCALES, SupportedLocale, CustomText } from "./locales";
+
+declare const intl: { locale: string };
+declare function useIntl(): { locale: string };
+declare const dynamicLocale: string;
+declare const dynamicLocales: readonly string[];
+declare const mutableLocales: string[];
+declare const literalUnion: "en-US" | "fr-FR";
+declare const enumLocale: SupportedLocale;
+declare const maybeStr: string | undefined;
+declare const strOrCustom: string | CustomText;
+declare const anyVal: any;
+declare const unknownVal: unknown;
+declare const str: string;
+
+function upperGeneric<T extends string>(s: T) {
+  return s.toLocaleUpperCase("tr-TR");
+}
+
+// Positive cases (21 diagnostics total including upperGeneric above):
+new Intl.DateTimeFormat("en-US");
+Intl.NumberFormat(["en-US", "en"]);
+new Intl.RelativeTimeFormat(DEFAULT_LOCALE);
+new Intl.ListFormat(FALLBACK_LOCALES);
+new Intl.PluralRules(SupportedLocale.En);
+new Intl.Collator(enumLocale);
+new Intl.DisplayNames(literalUnion, { type: "region" });
+new Intl.Segmenter(`ja-JP`);
+new Intl.DurationFormat("de-DE");
+Intl.getCanonicalLocales("fr-FR");
+Intl.NumberFormat(DEFAULT_LOCALE);
+new Intl.DateTimeFormat([DEFAULT_LOCALE, "en"]);
+new Intl.DateTimeFormat(FALLBACK_LOCALES);
+str.localeCompare("other", "en-US");
+str.localeCompare("other", DEFAULT_LOCALE);
+str.localeCompare("other", FALLBACK_LOCALES);
+str.toLocaleLowerCase("tr-TR");
+str.toLocaleUpperCase(SupportedLocale.Fr);
+maybeStr?.toLocaleLowerCase("de-DE");
+"literal".toLocaleUpperCase("en-US");
+
+// Negative cases (must produce 0 diagnostics):
+new Intl.DateTimeFormat();
+new Intl.DateTimeFormat(undefined);
+new Intl.DateTimeFormat(intl.locale);
+new Intl.NumberFormat(useIntl().locale);
+new Intl.Collator(dynamicLocale);
+new Intl.ListFormat(dynamicLocales);
+new Intl.PluralRules(mutableLocales);
+new Intl.DateTimeFormat([intl.locale, "en-US"]);
+new Intl.DateTimeFormat([]);
+new Intl.DateTimeFormat(anyVal);
+new Intl.DateTimeFormat(unknownVal as any);
+Intl.getCanonicalLocales(dynamicLocale);
+
+str.localeCompare("other");
+str.localeCompare("other", undefined);
+str.localeCompare("other", intl.locale);
+str.toLocaleLowerCase();
+str.toLocaleLowerCase(undefined);
+str.toLocaleLowerCase(intl.locale);
+str.toLocaleUpperCase(dynamicLocales);
+
+const custom = new CustomText();
+custom.localeCompare("other", "en-US");
+custom.toLocaleLowerCase("tr-TR");
+custom.toLocaleUpperCase("en-US");
+
+const plainObj = {
+  localeCompare: (_other: string, _loc?: string) => 0,
+  toLocaleLowerCase: (_loc?: string) => "",
+  toLocaleUpperCase: (_loc?: string) => "",
+};
+plainObj.localeCompare("b", "en-US");
+plainObj.toLocaleLowerCase("tr-TR");
+plainObj.toLocaleUpperCase("tr-TR");
+
+strOrCustom.toLocaleLowerCase("tr-TR");
+anyVal.toLocaleUpperCase("en-US");
+
+// Suppressed via inline directive:
+// formatjs-disable-next-line no-hardcoded-locale
+new Intl.DateTimeFormat("en-US");
+"#,
+            ),
+        ]);
+
+        let mut cfg = LintConfig::default();
+        cfg.rules.no_hardcoded_locale = RuleEntry::error();
+
+        let diags = lint_project_file(&dir, &project, "app.ts", &cfg);
+        assert_eq!(diags.len(), 21, "diagnostics: {diags:#?}");
+        for diag in &diags {
+            assert_eq!(diag.rule, "no-hardcoded-locale");
+            assert!(
+                diag.message.contains("intl.locale"),
+                "expected intl.locale recommendation in: {}",
+                diag.message
+            );
+        }
+
+        // Verify rule is opt-in (off by default in recommended and strict presets).
+        let rec_diags = lint_project_file(&dir, &project, "app.ts", &LintConfig::recommended());
+        assert!(
+            !rec_diags.iter().any(|d| d.rule == "no-hardcoded-locale"),
+            "recommended should not enable no-hardcoded-locale"
+        );
+        let strict_diags = lint_project_file(&dir, &project, "app.ts", &LintConfig::strict());
+        assert!(
+            !strict_diags.iter().any(|d| d.rule == "no-hardcoded-locale"),
+            "strict should not enable no-hardcoded-locale"
+        );
+    }
+
+    #[test]
+    fn no_unlocalized_sort_checks_string_arrays_and_naive_comparators() {
+        let (dir, project) = create_ts_project(&[
+            (
+                "types.ts",
+                r#"
+export class CustomCollection {
+  sort(_cmp?: (a: string, b: string) => number): this { return this; }
+  toSorted(_cmp?: (a: string, b: string) => number): CustomCollection { return this; }
+}
+export const importedNames: string[] = ["b", "a"];
+export const readonlyNames: readonly string[] = ["b", "a"];
+export const literalTuple = ["b", "a"] as const;
+"#,
+            ),
+            (
+                "app.ts",
+                r#"
+import { CustomCollection, importedNames, readonlyNames, literalTuple } from "./types";
+
+declare const intl: { locale: string };
+declare const arrGeneric: Array<string>;
+declare const readonlyGeneric: ReadonlyArray<string>;
+declare const strTuple: [string, string];
+declare const literalArr: ("alpha" | "beta")[];
+declare const maybeNames: string[] | undefined;
+declare const nums: number[];
+declare const objs: { name: string }[];
+declare const anyArr: any[];
+declare const unknownArr: unknown[];
+declare const mixedArr: (string | number)[];
+declare const priority: Record<string, number>;
+
+function sortGeneric<T extends string[]>(items: T) {
+  return items.sort();
+}
+
+// Positive cases (14 diagnostics total including sortGeneric above):
+importedNames.sort();
+importedNames.toSorted();
+readonlyNames.toSorted();
+arrGeneric.sort();
+readonlyGeneric.toSorted();
+strTuple.sort();
+literalTuple.toSorted();
+literalArr.sort();
+maybeNames?.sort();
+importedNames.sort(undefined);
+importedNames.sort((a, b) => (a < b ? -1 : a > b ? 1 : 0));
+importedNames.toSorted((a, b) => (a >= b ? 1 : -1));
+importedNames.sort(function (a, b) {
+  if (a < b) return -1;
+  if (a > b) return 1;
+  return 0;
+});
+importedNames.sort((a, b) => (a.toLowerCase() < b.toLowerCase() ? -1 : 1));
+
+// Negative cases (must produce 0 diagnostics):
+const collator = new Intl.Collator(intl.locale);
+importedNames.sort(collator.compare);
+importedNames.toSorted(new Intl.Collator(intl.locale).compare);
+importedNames.sort((a, b) => a.localeCompare(b, intl.locale));
+importedNames.sort((a, b) => a.length - b.length);
+importedNames.sort((a, b) => (a.length < b.length ? -1 : a.length > b.length ? 1 : 0));
+importedNames.sort((a, b) => (priority[a] < priority[b] ? -1 : 1));
+
+nums.sort();
+nums.sort((a, b) => (a < b ? -1 : 1));
+objs.sort();
+objs.sort((a, b) => (a.name < b.name ? -1 : 1));
+anyArr.sort();
+unknownArr.sort();
+mixedArr.sort();
+
+const custom = new CustomCollection();
+custom.sort();
+custom.toSorted();
+
+// Suppressed via inline directive:
+// formatjs-disable-next-line no-unlocalized-sort
+importedNames.sort();
+"#,
+            ),
+        ]);
+
+        let mut cfg = LintConfig::default();
+        cfg.rules.no_unlocalized_sort = RuleEntry::error();
+
+        let diags = lint_project_file(&dir, &project, "app.ts", &cfg);
+        assert_eq!(diags.len(), 15, "diagnostics: {diags:#?}");
+        for diag in &diags {
+            assert_eq!(diag.rule, "no-unlocalized-sort");
+            assert!(
+                diag.message.contains("Intl.Collator") && diag.message.contains("localeCompare"),
+                "expected Intl.Collator / localeCompare recommendation in: {}",
+                diag.message
+            );
+        }
+
+        // Verify rule is opt-in (off by default in recommended and strict presets).
+        let rec_diags = lint_project_file(&dir, &project, "app.ts", &LintConfig::recommended());
+        assert!(
+            !rec_diags.iter().any(|d| d.rule == "no-unlocalized-sort"),
+            "recommended should not enable no-unlocalized-sort"
+        );
+        let strict_diags = lint_project_file(&dir, &project, "app.ts", &LintConfig::strict());
+        assert!(
+            !strict_diags.iter().any(|d| d.rule == "no-unlocalized-sort"),
+            "strict should not enable no-unlocalized-sort"
         );
     }
 }

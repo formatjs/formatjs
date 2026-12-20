@@ -603,7 +603,8 @@ Whether to check for keys that exist in the target locale but not in the source 
 Lint JavaScript and TypeScript (`js`, `jsx`, `ts`, `tsx`, `mjs`, `cjs`, `mts`,
 `cts`) source files for FormatJS and ICU MessageFormat issues across all 26
 rules from [`eslint-plugin-formatjs`](/docs/tooling/linter#available-rules) plus
-2 native type-aware rules (`no-native-locale-format` and `no-message-concat`),
+4 native type-aware rules (`no-native-locale-format`, `no-message-concat`,
+`no-hardcoded-locale`, and `no-unlocalized-sort`),
 with default-on native Rust type-aware linting via `tsrs` and Rayon
 parallelism:
 
@@ -641,7 +642,7 @@ formatjs lint --list-rules
 | `--additional-component-names`   | Comma-separated component names to lint in addition to `FormattedMessage`.                                                                                                   |
 | `--additional-function-names`    | Comma-separated function names to lint in addition to `formatMessage`, `$formatMessage`, and `$t`.                                                                           |
 | `--ignore-tag`                   | Treat HTML/XML tags as string literals when parsing ICU messages.                                                                                                            |
-| `--list-rules`                   | Print all 28 supported rule names (respects `--format`) and exit.                                                                                                            |
+| `--list-rules`                   | Print all 30 supported rule names (respects `--format`) and exit.                                                                                                            |
 
 ### Type-aware linting
 
@@ -671,6 +672,14 @@ Rules that use resolved TypeScript types when available:
   interpolations combining `formatMessage(...)` results (directly or via local
   variables), using `tsrs` to identify `IntlShape.formatMessage` when available
   and falling back to syntactic matching otherwise.
+- **`no-hardcoded-locale`** _(opt-in)_: flags hardcoded locale literals,
+  constants, enums, and `as const` tuples passed to `Intl` constructors,
+  `Intl.getCanonicalLocales()`, and `String.prototype` locale methods (when
+  `tsrs` confirms a `string` receiver), recommending `intl.locale` instead.
+- **`no-unlocalized-sort`** _(opt-in)_: flags `sort()` and `toSorted()` on
+  `string` arrays/tuples when called with no comparator or a naive relational
+  comparator (`<`, `>`, `<=`, `>=`), recommending `Intl.Collator` or
+  `localeCompare`.
 
 ### Configuration file
 
