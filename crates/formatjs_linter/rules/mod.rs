@@ -1,7 +1,9 @@
 pub mod descriptor_literal;
 pub mod icu;
+pub mod message_concat;
 pub mod message_types;
 pub mod message_types_gen;
+pub mod native_locale_format;
 pub mod plural_placeholder;
 
 use crate::config::LintConfig;

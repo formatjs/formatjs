@@ -2,7 +2,8 @@ use crate::config::LintConfig;
 use crate::diagnostic::LintDiagnostic;
 use crate::directives::DisableDirectives;
 use crate::rules::{
-    LintContext, descriptor_literal, message_types, message_types_gen, plural_placeholder,
+    LintContext, descriptor_literal, message_concat, message_types, message_types_gen,
+    native_locale_format, plural_placeholder,
 };
 use crate::type_context::FileTypeContext;
 use crate::util::{extract_message_from_jsx_opening, extract_messages_from_call_with_flag};
@@ -92,6 +93,16 @@ impl<'a> Visit<'a> for FormatJsVisitor<'a> {
             self.handled_message_type_calls =
                 message_types_gen::check_program_message_types(&mut self.ctx, program);
         }
+        if self
+            .ctx
+            .config
+            .rules
+            .no_message_concat
+            .severity
+            .is_enabled()
+        {
+            message_concat::check_program_message_concat(&mut self.ctx, program);
+        }
         walk::walk_program(self, program);
     }
 
@@ -169,6 +180,17 @@ impl<'a> Visit<'a> for FormatJsVisitor<'a> {
             && !self.handled_message_type_calls.contains(&call.span)
         {
             message_types::check_call_message_types(&mut self.ctx, call);
+        }
+
+        if self
+            .ctx
+            .config
+            .rules
+            .no_native_locale_format
+            .severity
+            .is_enabled()
+        {
+            native_locale_format::check_no_native_locale_format(&mut self.ctx, call);
         }
 
         walk::walk_call_expression(self, call);

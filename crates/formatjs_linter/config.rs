@@ -31,7 +31,8 @@ pub fn find_nearest_config(start: &Path) -> Option<PathBuf> {
     }
 }
 
-/// All 26 lint rule names supported by `formatjs_linter` (matching `eslint-plugin-formatjs`).
+/// All 28 lint rule names supported by `formatjs_linter` (26 matching `eslint-plugin-formatjs`
+/// plus 2 native type-aware rules: `no-message-concat` and `no-native-locale-format`).
 pub const ALL_RULE_NAMES: &[&str] = &[
     "blocklist-elements",
     "enforce-default-message",
@@ -50,9 +51,11 @@ pub const ALL_RULE_NAMES: &[&str] = &[
     "no-literal-string-in-jsx",
     "no-literal-string-in-object",
     "no-literal-template-placeholder",
+    "no-message-concat",
     "no-missing-icu-plural-one-placeholders",
     "no-multiple-plurals",
     "no-multiple-whitespaces",
+    "no-native-locale-format",
     "no-offset",
     "no-plural-one-without-count",
     "no-useless-message",
@@ -275,9 +278,11 @@ pub struct RuleConfigs {
     pub no_literal_string_in_jsx: RuleEntry<NoLiteralStringInJsxOptions>,
     pub no_literal_string_in_object: RuleEntry<NoLiteralStringInObjectOptions>,
     pub no_literal_template_placeholder: RuleEntry,
+    pub no_message_concat: RuleEntry,
     pub no_missing_icu_plural_one_placeholders: RuleEntry,
     pub no_multiple_plurals: RuleEntry,
     pub no_multiple_whitespaces: RuleEntry,
+    pub no_native_locale_format: RuleEntry,
     pub no_offset: RuleEntry,
     pub no_plural_one_without_count: RuleEntry,
     pub no_useless_message: RuleEntry,
@@ -643,11 +648,13 @@ fn apply_rule_config(rules: &mut RuleConfigs, name: &str, severity: Severity, op
         "no-literal-template-placeholder" => {
             rules.no_literal_template_placeholder = RuleEntry::with(severity, ())
         }
+        "no-message-concat" => rules.no_message_concat = RuleEntry::with(severity, ()),
         "no-missing-icu-plural-one-placeholders" => {
             rules.no_missing_icu_plural_one_placeholders = RuleEntry::with(severity, ())
         }
         "no-multiple-plurals" => rules.no_multiple_plurals = RuleEntry::with(severity, ()),
         "no-multiple-whitespaces" => rules.no_multiple_whitespaces = RuleEntry::with(severity, ()),
+        "no-native-locale-format" => rules.no_native_locale_format = RuleEntry::with(severity, ()),
         "no-offset" => rules.no_offset = RuleEntry::with(severity, ()),
         "no-plural-one-without-count" => {
             rules.no_plural_one_without_count = RuleEntry::with(severity, ())

@@ -602,7 +602,8 @@ Whether to check for keys that exist in the target locale but not in the source 
 
 Lint JavaScript and TypeScript (`js`, `jsx`, `ts`, `tsx`, `mjs`, `cjs`, `mts`,
 `cts`) source files for FormatJS and ICU MessageFormat issues across all 26
-rules from [`eslint-plugin-formatjs`](/docs/tooling/linter#available-rules),
+rules from [`eslint-plugin-formatjs`](/docs/tooling/linter#available-rules) plus
+2 native type-aware rules (`no-native-locale-format` and `no-message-concat`),
 with default-on native Rust type-aware linting via `tsrs` and Rayon
 parallelism:
 
@@ -640,7 +641,7 @@ formatjs lint --list-rules
 | `--additional-component-names`   | Comma-separated component names to lint in addition to `FormattedMessage`.                                                                                                   |
 | `--additional-function-names`    | Comma-separated function names to lint in addition to `formatMessage`, `$formatMessage`, and `$t`.                                                                           |
 | `--ignore-tag`                   | Treat HTML/XML tags as string literals when parsing ICU messages.                                                                                                            |
-| `--list-rules`                   | Print all 26 supported rule names (respects `--format`) and exit.                                                                                                            |
+| `--list-rules`                   | Print all 28 supported rule names (respects `--format`) and exit.                                                                                                            |
 
 ### Type-aware linting
 
@@ -662,6 +663,14 @@ Rules that use resolved TypeScript types when available:
   type is a non-empty string literal.
 - **`no-literal-string-in-object`**: flags object property values whose
   resolved TypeScript type is a non-empty string literal.
+- **`no-native-locale-format`** _(opt-in)_: flags `Date.prototype.toLocale*String()`
+  and `Number.prototype.toLocaleString()` / `toFixed()` calls when `tsrs`
+  confirms the receiver is `Date` or `number`, recommending `intl.formatDate`,
+  `intl.formatTime`, or `intl.formatNumber` instead.
+- **`no-message-concat`** _(opt-in)_: flags `+`, `+=`, and template literal
+  interpolations combining `formatMessage(...)` results (directly or via local
+  variables), using `tsrs` to identify `IntlShape.formatMessage` when available
+  and falling back to syntactic matching otherwise.
 
 ### Configuration file
 

@@ -36,6 +36,25 @@ pub enum PlaceholderExpectedType {
     TagFunction,
 }
 
+/// Receiver kind confirmed by TypeScript for `no-native-locale-format`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum NativeLocaleReceiverKind {
+    Date,
+    Number,
+    DateOrNumber,
+}
+
+/// Resolution result for identifying `IntlShape.formatMessage` calls via TypeScript types.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum FormatMessageCallResolution {
+    /// Confirmed by TypeScript to be a FormatJS `IntlShape` / `IntlFormatters` `formatMessage` call.
+    Confirmed,
+    /// Confirmed by TypeScript to be a method on an unrelated named class/interface.
+    NotFormatMessage,
+    /// TypeScript could not determine (e.g. `any`, `unknown`, anonymous object literal, unresolved).
+    Indeterminate,
+}
+
 /// Outcome of a type-aware compatibility check.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum TypeCheckOutcome {
@@ -635,6 +654,63 @@ impl FileTypeContext<'_> {
         let children_ty = self.checker.get_type_of_symbol(children_sym);
         is_string_only_type(&mut self.checker, children_ty)
     }
+
+    /// Classify the receiver expression at `span` for `no-native-locale-format`.
+    ///
+    /// Returns `Some(NativeLocaleReceiverKind)` only when TypeScript confirms that all
+    /// non-nullish members of the receiver type are `Date` and/or `number` (avoiding false
+    /// positives on `any`, `unknown`, custom classes, or unrelated object types).
+    pub fn classify_native_locale_receiver(
+        &mut self,
+        span: Span,
+    ) -> Option<NativeLocaleReceiverKind> {
+        let node = self.find_node_at_span(span)?;
+        let ty = self.checker.get_type_at_location(node);
+        classify_native_locale_type(&mut self.checker, ty)
+    }
+
+    /// Classify whether a call expression is a FormatJS `IntlShape.formatMessage` call.
+    ///
+    /// When `receiver_span` is `Some`, inspects the receiver's TypeScript type to distinguish
+    /// `IntlShape` / `IntlFormatters` from unrelated named classes (e.g. `Logger.formatMessage`).
+    /// When `receiver_span` is `None`, inspects the callee's function type (e.g. destructured or
+    /// aliased `const fm = intl.formatMessage`).
+    pub fn classify_format_message_call(
+        &mut self,
+        receiver_span: Option<Span>,
+        callee_span: Span,
+    ) -> FormatMessageCallResolution {
+        if let Some(r_span) = receiver_span {
+            let Some(node) = self.find_node_at_span(r_span) else {
+                return FormatMessageCallResolution::Indeterminate;
+            };
+            let ty = self.checker.get_type_at_location(node);
+            return classify_format_message_receiver(&mut self.checker, ty);
+        }
+
+        let Some(node) = self.find_node_at_span(callee_span) else {
+            return FormatMessageCallResolution::Indeterminate;
+        };
+        let ty = self.checker.get_type_at_location(node);
+        let ty = resolve_type_parameter(&mut self.checker, ty);
+        if ty.flags().intersects(
+            TypeFlags::AnyOrUnknown
+                | TypeFlags::Never
+                | TypeFlags::TypeParameter
+                | TypeFlags::IndexedAccess
+                | TypeFlags::Conditional
+                | TypeFlags::Substitution,
+        ) {
+            return FormatMessageCallResolution::Indeterminate;
+        }
+        if !self.checker.get_call_signatures(ty).is_empty() {
+            let type_str = self.checker.type_to_string_exported(ty);
+            if type_str.contains("MessageDescriptor") {
+                return FormatMessageCallResolution::Confirmed;
+            }
+        }
+        FormatMessageCallResolution::Indeterminate
+    }
 }
 
 fn symbol_identity(sym: P<Symbol>) -> usize {
@@ -725,6 +801,23 @@ fn is_intl_shape_type(checker: &mut Checker, ty: P<Type>, depth: u8) -> bool {
             .any(|&base| is_intl_shape_type(checker, base, depth + 1))
         {
             return true;
+        }
+        if checker.get_property_of_type(ty, "formatMessage").is_some() {
+            const INTL_SIBLING_METHODS: &[&str] = &[
+                "formatDate",
+                "formatNumber",
+                "formatTime",
+                "formatPlural",
+                "formatRelativeTime",
+                "formatList",
+                "formatDisplayName",
+            ];
+            if INTL_SIBLING_METHODS
+                .iter()
+                .any(|name| checker.get_property_of_type(ty, name).is_some())
+            {
+                return true;
+            }
         }
     }
     false
@@ -998,6 +1091,139 @@ fn is_date_type(ty: P<Type>) -> bool {
         return false;
     }
     ty.symbol().is_some_and(|sym| sym.name() == "Date")
+}
+
+fn is_boxed_number_type(ty: P<Type>) -> bool {
+    if !ty.flags().contains(TypeFlags::Object) {
+        return false;
+    }
+    ty.symbol().is_some_and(|sym| sym.name() == "Number")
+}
+
+fn classify_single_native_locale_type(ty: P<Type>) -> Option<NativeLocaleReceiverKind> {
+    let flags = ty.flags();
+    if flags.intersects(TypeFlags::Number | TypeFlags::NumberLiteral) {
+        return Some(NativeLocaleReceiverKind::Number);
+    }
+    if is_date_type(ty) {
+        return Some(NativeLocaleReceiverKind::Date);
+    }
+    if is_boxed_number_type(ty) {
+        return Some(NativeLocaleReceiverKind::Number);
+    }
+    None
+}
+
+fn classify_native_locale_type(
+    checker: &mut Checker,
+    ty: P<Type>,
+) -> Option<NativeLocaleReceiverKind> {
+    let ty = resolve_type_parameter(checker, ty);
+    let flags = ty.flags();
+    if flags.intersects(
+        TypeFlags::AnyOrUnknown
+            | TypeFlags::Never
+            | TypeFlags::TypeParameter
+            | TypeFlags::IndexedAccess
+            | TypeFlags::Conditional
+            | TypeFlags::Substitution,
+    ) {
+        return None;
+    }
+
+    if ty.is_union() {
+        let mut has_date = false;
+        let mut has_number = false;
+        for &member in ty.types() {
+            let member = resolve_type_parameter(checker, member);
+            if member
+                .flags()
+                .intersects(TypeFlags::Null | TypeFlags::Undefined | TypeFlags::Void)
+            {
+                continue;
+            }
+            match classify_single_native_locale_type(member) {
+                Some(NativeLocaleReceiverKind::Date) => has_date = true,
+                Some(NativeLocaleReceiverKind::Number) => has_number = true,
+                Some(NativeLocaleReceiverKind::DateOrNumber) => {
+                    has_date = true;
+                    has_number = true;
+                }
+                None => return None,
+            }
+        }
+        return match (has_date, has_number) {
+            (true, false) => Some(NativeLocaleReceiverKind::Date),
+            (false, true) => Some(NativeLocaleReceiverKind::Number),
+            (true, true) => Some(NativeLocaleReceiverKind::DateOrNumber),
+            (false, false) => None,
+        };
+    }
+
+    classify_single_native_locale_type(ty)
+}
+
+fn is_named_object_type(ty: P<Type>) -> bool {
+    if !ty.flags().contains(TypeFlags::Object) {
+        return false;
+    }
+    let Some(sym) = ty.symbol() else {
+        return false;
+    };
+    let name = sym.name();
+    !name.is_empty() && name != "__type" && name != "__object"
+}
+
+fn classify_format_message_receiver(
+    checker: &mut Checker,
+    ty: P<Type>,
+) -> FormatMessageCallResolution {
+    let ty = resolve_type_parameter(checker, ty);
+    let flags = ty.flags();
+    if flags.intersects(
+        TypeFlags::AnyOrUnknown
+            | TypeFlags::Never
+            | TypeFlags::TypeParameter
+            | TypeFlags::IndexedAccess
+            | TypeFlags::Conditional
+            | TypeFlags::Substitution,
+    ) {
+        return FormatMessageCallResolution::Indeterminate;
+    }
+
+    if ty.is_union() {
+        let mut saw_concrete = false;
+        let mut all_named_non_intl = true;
+        for &member in ty.types() {
+            let member = resolve_type_parameter(checker, member);
+            if member
+                .flags()
+                .intersects(TypeFlags::Null | TypeFlags::Undefined | TypeFlags::Void)
+            {
+                continue;
+            }
+            saw_concrete = true;
+            if is_intl_shape_type(checker, member, 0) {
+                return FormatMessageCallResolution::Confirmed;
+            }
+            if !is_named_object_type(member) {
+                all_named_non_intl = false;
+            }
+        }
+        return if saw_concrete && all_named_non_intl {
+            FormatMessageCallResolution::NotFormatMessage
+        } else {
+            FormatMessageCallResolution::Indeterminate
+        };
+    }
+
+    if is_intl_shape_type(checker, ty, 0) {
+        return FormatMessageCallResolution::Confirmed;
+    }
+    if is_named_object_type(ty) {
+        return FormatMessageCallResolution::NotFormatMessage;
+    }
+    FormatMessageCallResolution::Indeterminate
 }
 
 fn canonical_type_display(checker: &mut Checker, ty: P<Type>) -> String {
@@ -1806,5 +2032,206 @@ export function OtherScope(msg: string) {
         let source = fs::read_to_string(dir.path().join("app.tsx")).unwrap();
         let fallback_diags = lint_source_with_types(&source, SourceType::tsx(), &cfg, None);
         assert_eq!(fallback_diags.len(), 2, "fallback: {fallback_diags:#?}");
+    }
+
+    #[test]
+    fn no_native_locale_format_flags_date_and_number_and_ignores_custom_types() {
+        let (dir, project) = create_ts_project(&[
+            (
+                "types.ts",
+                r#"
+export class CustomFormatter {
+  toLocaleString(): string { return "custom"; }
+  toLocaleDateString(): string { return "custom-date"; }
+  toLocaleTimeString(): string { return "custom-time"; }
+  toFixed(_digits?: number): string { return "0.00"; }
+}
+export const importedDate: Date = new Date();
+export const importedPrice: number = 19.99;
+"#,
+            ),
+            (
+                "app.ts",
+                r#"
+import { CustomFormatter, importedDate, importedPrice } from "./types";
+
+declare const maybeDate: Date | undefined;
+declare const maybeNum: number | null;
+declare const dateOrNum: Date | number;
+declare const numOrStr: number | string;
+declare const dateOrCustom: Date | CustomFormatter;
+declare const anyVal: any;
+declare const unknownVal: unknown;
+declare const big: bigint;
+
+function formatGeneric<T extends Date>(d: T) {
+  return d.toLocaleDateString();
+}
+
+// Positive cases (9 diagnostics):
+const a = importedDate.toLocaleString();
+const b = importedDate.toLocaleDateString();
+const c = importedDate.toLocaleTimeString();
+const d = importedPrice.toLocaleString();
+const e = importedPrice.toFixed(2);
+const f = maybeDate?.toLocaleDateString();
+const g = maybeNum?.toFixed(1);
+const h = dateOrNum.toLocaleString();
+const i = (42).toFixed(0);
+// Plus formatGeneric above -> 10 diagnostics total!
+
+// Negative cases (must produce 0 diagnostics):
+const custom = new CustomFormatter();
+custom.toLocaleString();
+custom.toLocaleDateString();
+custom.toLocaleTimeString();
+custom.toFixed(2);
+
+const plainObj = {
+  toLocaleString: () => "ok",
+  toFixed: () => "0",
+};
+plainObj.toLocaleString();
+plainObj.toFixed();
+
+const arr = [1, 2, 3];
+arr.toLocaleString();
+
+big.toLocaleString();
+anyVal.toLocaleString();
+anyVal.toFixed(2);
+(unknownVal as any).toLocaleString();
+numOrStr.toLocaleString();
+dateOrCustom.toLocaleString();
+
+// Non-locale methods on Date and number:
+importedDate.toISOString();
+importedDate.getTime();
+importedPrice.toString();
+importedPrice.toExponential(2);
+
+// Suppressed via inline directive:
+// formatjs-disable-next-line no-native-locale-format
+const suppressed = new Date().toLocaleString();
+"#,
+            ),
+        ]);
+
+        let mut cfg = LintConfig::default();
+        cfg.rules.no_native_locale_format = RuleEntry::error();
+
+        let diags = lint_project_file(&dir, &project, "app.ts", &cfg);
+        assert_eq!(diags.len(), 10, "diagnostics: {diags:#?}");
+        for diag in &diags {
+            assert_eq!(diag.rule, "no-native-locale-format");
+            assert!(
+                diag.message.contains("FormatJS"),
+                "expected FormatJS recommendation in: {}",
+                diag.message
+            );
+        }
+
+        // Verify rule is opt-in (off by default in recommended and strict presets).
+        let rec_diags = lint_project_file(&dir, &project, "app.ts", &LintConfig::recommended());
+        assert!(
+            !rec_diags
+                .iter()
+                .any(|d| d.rule == "no-native-locale-format"),
+            "recommended should not enable no-native-locale-format"
+        );
+        let strict_diags = lint_project_file(&dir, &project, "app.ts", &LintConfig::strict());
+        assert!(
+            !strict_diags
+                .iter()
+                .any(|d| d.rule == "no-native-locale-format"),
+            "strict should not enable no-native-locale-format"
+        );
+    }
+
+    #[test]
+    fn no_message_concat_uses_tsrs_for_intl_shape_and_ignores_unrelated_classes() {
+        let (dir, project) = create_ts_project(&[
+            (
+                "intl-types.ts",
+                r#"
+export interface MessageDescriptor {
+  id?: string;
+  defaultMessage?: string;
+  description?: string;
+}
+
+export interface IntlFormatters {
+  formatMessage(descriptor: MessageDescriptor, values?: Record<string, unknown>): string;
+  formatDate(value: Date | number): string;
+  formatNumber(value: number): string;
+}
+
+export interface IntlShape extends IntlFormatters {
+  locale: string;
+}
+
+export class Logger {
+  formatMessage(msg: string): string {
+    return `[LOG] ${msg}`;
+  }
+}
+"#,
+            ),
+            (
+                "app.ts",
+                r#"
+import { IntlShape, Logger } from "./intl-types";
+
+declare function useIntl(): IntlShape;
+declare const maybeIntl: IntlShape | undefined;
+declare const userName: string;
+
+const translator = useIntl();
+const { formatMessage } = useIntl();
+const fm = translator.formatMessage;
+
+// Positive cases (7 diagnostics):
+const c1 = translator.formatMessage({ defaultMessage: "Hello" }) + " " + userName;
+const c2 = `${formatMessage({ defaultMessage: "Welcome" })}!`;
+const c3 = fm({ defaultMessage: "Hi" }) + "!";
+const c4 = maybeIntl?.formatMessage({ defaultMessage: "Saved" }) + ".";
+
+const bound = translator.formatMessage({ defaultMessage: "Item" });
+const c5 = bound + ": " + userName;
+const c6 = `Label: ${bound}`;
+
+let acc = translator.formatMessage({ defaultMessage: "Start" });
+acc += " end";
+
+// Negative cases (0 diagnostics):
+const logger = new Logger();
+const logLine = logger.formatMessage("started") + "\n";
+const logTpl = `[INFO] ${logger.formatMessage("ready")}`;
+const logBound = logger.formatMessage("done");
+const logCombined = logBound + "!";
+
+const nonMessage = translator.formatDate(new Date()) + " UTC";
+const nonMessageNum = `${translator.formatNumber(42)}%`;
+const proper = translator.formatMessage(
+  { defaultMessage: "Hello {name}" },
+  { name: userName }
+);
+
+// Suppressed via inline directive:
+// formatjs-disable-next-line no-message-concat
+const suppressed = translator.formatMessage({ defaultMessage: "OK" }) + "!";
+"#,
+            ),
+        ]);
+
+        let mut cfg = LintConfig::default();
+        cfg.rules.no_message_concat = RuleEntry::error();
+
+        let diags = lint_project_file(&dir, &project, "app.ts", &cfg);
+        assert_eq!(diags.len(), 7, "diagnostics: {diags:#?}");
+        for diag in &diags {
+            assert_eq!(diag.rule, "no-message-concat");
+            assert!(diag.message.contains("word order and grammar"));
+        }
     }
 }
