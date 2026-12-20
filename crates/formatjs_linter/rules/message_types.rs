@@ -9,7 +9,7 @@ use oxc_ast::ast::{
     UnaryOperator,
 };
 use oxc_span::{GetSpan, Span};
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 const RULE: &str = "enforce-message-types";
 
@@ -86,9 +86,16 @@ impl InferredType {
     }
 }
 
+#[derive(Debug, Default, Clone)]
+struct SelectConstraint {
+    has_other: bool,
+    explicit_cases: BTreeSet<String>,
+}
+
 fn collect_message_arguments(
     elements: &[MessageFormatElement],
     out: &mut BTreeMap<String, PlaceholderKinds>,
+    select_constraints: &mut BTreeMap<String, Vec<SelectConstraint>>,
 ) {
     for el in elements {
         match el {
@@ -102,7 +109,7 @@ fn collect_message_arguments(
             MessageFormatElement::Plural(p) => {
                 out.entry(p.value.clone()).or_default().number = true;
                 for opt in p.options.values() {
-                    collect_message_arguments(&opt.value, out);
+                    collect_message_arguments(&opt.value, out, select_constraints);
                 }
             }
             MessageFormatElement::Date(d) => {
@@ -113,16 +120,72 @@ fn collect_message_arguments(
             }
             MessageFormatElement::Select(s) => {
                 out.entry(s.value.clone()).or_default().select = true;
+                let mut constraint = SelectConstraint::default();
+                for key in s.options.keys() {
+                    if key == "other" {
+                        constraint.has_other = true;
+                    } else {
+                        constraint.explicit_cases.insert(key.clone());
+                    }
+                }
+                select_constraints
+                    .entry(s.value.clone())
+                    .or_default()
+                    .push(constraint);
                 for opt in s.options.values() {
-                    collect_message_arguments(&opt.value, out);
+                    collect_message_arguments(&opt.value, out, select_constraints);
                 }
             }
             MessageFormatElement::Tag(t) => {
                 out.entry(t.value.clone()).or_default().tag = true;
-                collect_message_arguments(&t.children, out);
+                collect_message_arguments(&t.children, out, select_constraints);
             }
         }
     }
+}
+
+fn check_select_literal_values(
+    placeholder: &str,
+    literals: &[String],
+    constraints: &[SelectConstraint],
+) -> Vec<String> {
+    let mut messages = Vec::new();
+    for constraint in constraints {
+        if constraint.has_other || constraint.explicit_cases.is_empty() {
+            continue;
+        }
+        let unmatched: Vec<&str> = literals
+            .iter()
+            .filter(|lit| !constraint.explicit_cases.contains(lit.as_str()))
+            .map(String::as_str)
+            .collect();
+        if unmatched.is_empty() {
+            continue;
+        }
+        let expected_list = constraint
+            .explicit_cases
+            .iter()
+            .map(|c| format!("\"{c}\""))
+            .collect::<Vec<_>>()
+            .join(", ");
+        let msg = if unmatched.len() == 1 {
+            format!(
+                "Value \"{}\" for select placeholder \"{placeholder}\" does not match any case (expected one of: {expected_list}).",
+                unmatched[0]
+            )
+        } else {
+            let unmatched_list = unmatched
+                .iter()
+                .map(|u| format!("\"{u}\""))
+                .collect::<Vec<_>>()
+                .join(", ");
+            format!(
+                "Values {unmatched_list} for select placeholder \"{placeholder}\" do not match any case (expected one of: {expected_list})."
+            )
+        };
+        messages.push(msg);
+    }
+    messages
 }
 
 fn unwrap_ts_and_parens<'a>(mut expr: &'a Expression<'a>) -> &'a Expression<'a> {
@@ -356,7 +419,8 @@ fn check_message_and_values(
     };
 
     let mut args = BTreeMap::new();
-    collect_message_arguments(&ast, &mut args);
+    let mut select_constraints = BTreeMap::new();
+    collect_message_arguments(&ast, &mut args, &mut select_constraints);
 
     let mut expected_by_name: BTreeMap<String, ExpectedType> = BTreeMap::new();
     for (name, kinds) in args {
@@ -461,7 +525,24 @@ fn check_message_and_values(
                         .map(|tc| tc.check_placeholder_type(p.value.span(), expected, &key))
                         .unwrap_or(TypeCheckOutcome::Indeterminate);
                     match outcome {
-                        TypeCheckOutcome::Compatible => {}
+                        TypeCheckOutcome::Compatible => {
+                            if expected == ExpectedType::String
+                                && let Some(constraints) = select_constraints.get(&key)
+                                && let Some(tc) = ctx.type_ctx.as_mut()
+                                && let Some(literals) =
+                                    tc.finite_string_literals_at_span(p.value.span())
+                            {
+                                for msg in check_select_literal_values(&key, &literals, constraints)
+                                {
+                                    ctx.report(LintDiagnostic::new(
+                                        RULE,
+                                        severity,
+                                        msg,
+                                        p.value.span(),
+                                    ));
+                                }
+                            }
+                        }
                         TypeCheckOutcome::Incompatible(msg) => {
                             ctx.report(LintDiagnostic::new(RULE, severity, msg, p.value.span()));
                         }
@@ -508,11 +589,26 @@ fn check_message_and_values(
             let Some(&expected) = expected_by_name.get(&prop.name) else {
                 continue;
             };
-            if let Some(tc) = ctx.type_ctx.as_mut()
-                && let TypeCheckOutcome::Incompatible(msg) =
-                    tc.check_resolved_property_type(prop, expected, &prop.name)
-            {
-                ctx.report(LintDiagnostic::new(RULE, severity, msg, expr_span));
+            if let Some(tc) = ctx.type_ctx.as_mut() {
+                match tc.check_resolved_property_type(prop, expected, &prop.name) {
+                    TypeCheckOutcome::Incompatible(msg) => {
+                        ctx.report(LintDiagnostic::new(RULE, severity, msg, expr_span));
+                    }
+                    TypeCheckOutcome::Compatible => {
+                        if expected == ExpectedType::String
+                            && let Some(constraints) = select_constraints.get(&prop.name)
+                            && let Some(literals) =
+                                tc.resolved_property_finite_string_literals(prop)
+                        {
+                            for msg in
+                                check_select_literal_values(&prop.name, &literals, constraints)
+                            {
+                                ctx.report(LintDiagnostic::new(RULE, severity, msg, expr_span));
+                            }
+                        }
+                    }
+                    TypeCheckOutcome::Indeterminate => {}
+                }
             }
         }
     }
@@ -923,5 +1019,80 @@ mod tests {
             />
         "#;
         assert!(lint_tsx(src).is_empty());
+    }
+
+    #[test]
+    fn select_without_other_ast_fallback_flags_non_strings_only() {
+        let src = r#"
+            intl.formatMessage(
+                { defaultMessage: "{role, select, admin {Admin} user {User}}" },
+                { role: "guest" }
+            );
+            intl.formatMessage(
+                { defaultMessage: "{role, select, admin {Admin} user {User}}" },
+                { role: true }
+            );
+            intl.formatMessage(
+                { defaultMessage: "{role, select, admin {Admin} user {User}}" },
+                { role: new Date() }
+            );
+            intl.formatMessage(
+                { defaultMessage: "{role, select, admin {Admin} user {User}}" },
+                { role: dynamicRole }
+            );
+        "#;
+        let diags = lint_tsx(src);
+        assert_eq!(diags.len(), 2, "diagnostics: {diags:#?}");
+        assert!(diags[0].message.contains("got boolean"));
+        assert!(diags[1].message.contains("got Date"));
+    }
+
+    #[test]
+    fn check_select_literal_values_handles_other_and_unmatched() {
+        use super::{SelectConstraint, check_select_literal_values};
+        use std::collections::BTreeSet;
+
+        let no_other = SelectConstraint {
+            has_other: false,
+            explicit_cases: BTreeSet::from(["admin".to_string(), "user".to_string()]),
+        };
+        let with_other = SelectConstraint {
+            has_other: true,
+            explicit_cases: BTreeSet::from(["admin".to_string(), "user".to_string()]),
+        };
+
+        // All literals covered -> no diagnostic
+        assert!(
+            check_select_literal_values(
+                "role",
+                &["admin".to_string(), "user".to_string()],
+                std::slice::from_ref(&no_other),
+            )
+            .is_empty()
+        );
+
+        // Single unmatched literal without `other` -> flagged
+        let single = check_select_literal_values(
+            "role",
+            &["admin".to_string(), "guest".to_string()],
+            std::slice::from_ref(&no_other),
+        );
+        assert_eq!(single.len(), 1);
+        assert!(single[0].contains("Value \"guest\""));
+        assert!(single[0].contains("\"admin\", \"user\""));
+
+        // Multiple unmatched literals without `other` -> flagged
+        let multi = check_select_literal_values(
+            "role",
+            &["guest".to_string(), "owner".to_string()],
+            &[no_other],
+        );
+        assert_eq!(multi.len(), 1);
+        assert!(multi[0].contains("Values \"guest\", \"owner\""));
+
+        // With `other` branch -> never flagged
+        assert!(
+            check_select_literal_values("role", &["admni".to_string()], &[with_other]).is_empty()
+        );
     }
 }

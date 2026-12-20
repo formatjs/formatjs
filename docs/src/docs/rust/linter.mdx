@@ -111,11 +111,14 @@ fn lint_file_type_aware(path: &Path, source: &str) -> anyhow::Result<()> {
 
 When a `FileTypeContext` is provided, `formatjs_linter` resolves `IntlShape`
 receivers and aliased/destructured `formatMessage` helpers via `tsrs`, and
-enables type-aware checks in `enforce-message-types`, `enforce-placeholders`,
-`no-count-without-plural`, `no-literal-template-placeholder`,
-`no-literal-string-in-jsx`, `no-literal-string-in-object`,
-`prefer-formatted-message`, `no-native-locale-format`, `no-message-concat`,
-`no-hardcoded-locale`, and `no-unlocalized-sort`. It also resolves referenced
+enables type-aware checks in `enforce-message-types` (including ICU `select`
+string-type and finite string-literal/union case validation when `other` is
+omitted, plus rich-text tag callback callability and 0–1 argument arity checks),
+`enforce-placeholders`, `no-count-without-plural`,
+`no-literal-template-placeholder`, `no-literal-string-in-jsx`,
+`no-literal-string-in-object`, `prefer-formatted-message`,
+`no-native-locale-format`, `no-message-concat`, `no-hardcoded-locale`, and
+`no-unlocalized-sort`. It also resolves referenced
 message descriptors (such as `intl.formatMessage(messages.greeting, values)` or
 `<FormattedMessage {...messages.greeting} values={...} />`) defined via
 `defineMessage`, `defineMessages`, or `const` object literals in the same file

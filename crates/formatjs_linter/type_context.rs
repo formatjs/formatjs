@@ -1,6 +1,7 @@
 use anyhow::{Result, bail};
 use oxc_ast::ast::{CallExpression, ChainElement, Expression};
 use oxc_span::{GetSpan, Span};
+use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use tsrs_ast::{Kind, Node, NodeFlags, SourceFile, Symbol, SymbolFlags};
@@ -403,6 +404,39 @@ impl FileTypeContext<'_> {
             return TypeCheckOutcome::Compatible;
         }
         check_ts_type_compatibility(&mut self.checker, prop.ts_type, expected, placeholder)
+    }
+
+    /// If the expression at `span` resolves to a finite set of string literal values (a single
+    /// string literal, string enum member, or a union composed exclusively of string literals),
+    /// return those values in deterministic sorted order.
+    ///
+    /// Preserves control-flow narrowing on shorthand object properties (`{ role }`) while falling
+    /// back to the referenced symbol's type when an object literal widens a `const` literal.
+    /// Returns `None` for general `string`, open template literals, non-string types, `any`,
+    /// `unknown`, or `never`.
+    pub fn finite_string_literals_at_span(&mut self, span: Span) -> Option<Vec<String>> {
+        let node = self.find_node_at_span(span)?;
+        let loc_ty = self.checker.get_type_at_location(node);
+        if let Some(lits) = extract_finite_string_literals(&mut self.checker, loc_ty) {
+            return Some(lits);
+        }
+        if node.kind() == Kind::ShorthandPropertyAssignment
+            && let Some(sym) = self
+                .checker
+                .get_shorthand_assignment_value_symbol(Some(node))
+        {
+            let sym_ty = self.checker.get_type_of_symbol(sym);
+            return extract_finite_string_literals(&mut self.checker, sym_ty);
+        }
+        None
+    }
+
+    /// Same as [`Self::finite_string_literals_at_span`], for a previously resolved object property.
+    pub fn resolved_property_finite_string_literals(
+        &mut self,
+        prop: &ResolvedProperty,
+    ) -> Option<Vec<String>> {
+        extract_finite_string_literals(&mut self.checker, prop.ts_type)
     }
 
     /// Resolve the closed set of properties of an object-typed expression at `span`
@@ -1443,6 +1477,111 @@ fn extract_string_literal(ty: P<Type>) -> Option<&'static str> {
     }
 }
 
+fn extract_finite_string_literals(checker: &mut Checker, ty: P<Type>) -> Option<Vec<String>> {
+    let mut out = BTreeSet::new();
+    if collect_finite_string_literals(checker, ty, &mut out, 0) && !out.is_empty() {
+        Some(out.into_iter().collect())
+    } else {
+        None
+    }
+}
+
+fn collect_finite_string_literals(
+    checker: &mut Checker,
+    ty: P<Type>,
+    out: &mut BTreeSet<String>,
+    depth: u8,
+) -> bool {
+    if depth > 8 {
+        return false;
+    }
+    let ty = resolve_type_parameter(checker, ty);
+    let flags = ty.flags();
+    if flags.intersects(
+        TypeFlags::AnyOrUnknown
+            | TypeFlags::Never
+            | TypeFlags::TypeParameter
+            | TypeFlags::IndexedAccess
+            | TypeFlags::Conditional
+            | TypeFlags::Substitution,
+    ) {
+        return false;
+    }
+    if ty.is_union() {
+        let members = ty.types();
+        if members.is_empty() {
+            return false;
+        }
+        return members
+            .iter()
+            .all(|&member| collect_finite_string_literals(checker, member, out, depth + 1));
+    }
+    if ty.is_intersection() {
+        let mut temp = BTreeSet::new();
+        for &member in ty.types() {
+            if collect_finite_string_literals(checker, member, &mut temp, depth + 1) {
+                out.extend(temp);
+                return true;
+            }
+            temp.clear();
+        }
+        return false;
+    }
+    if flags.contains(TypeFlags::StringLiteral)
+        && let Some(s) = extract_string_literal(ty)
+    {
+        out.insert(s.to_string());
+        return true;
+    }
+    false
+}
+
+fn is_global_function_type(ty: P<Type>) -> bool {
+    ty.flags().contains(TypeFlags::Object)
+        && ty.symbol().is_some_and(|sym| sym.name() == "Function")
+}
+
+fn is_callable_type(checker: &mut Checker, ty: P<Type>) -> bool {
+    !checker.get_call_signatures(ty).is_empty() || is_global_function_type(ty)
+}
+
+fn is_callable_for_tag(checker: &mut Checker, ty: P<Type>) -> bool {
+    let sigs = checker.get_call_signatures(ty);
+    if !sigs.is_empty() {
+        return sigs.iter().any(|&sig| sig.min_argument_count() <= 1);
+    }
+    is_global_function_type(ty)
+}
+
+fn is_callable_or_indeterminate(checker: &mut Checker, ty: P<Type>) -> bool {
+    let ty = resolve_type_parameter(checker, ty);
+    let flags = ty.flags();
+    if flags.intersects(
+        TypeFlags::AnyOrUnknown
+            | TypeFlags::Never
+            | TypeFlags::TypeParameter
+            | TypeFlags::IndexedAccess
+            | TypeFlags::Conditional
+            | TypeFlags::Substitution,
+    ) {
+        return true;
+    }
+    if ty.is_union() {
+        return ty
+            .types()
+            .iter()
+            .all(|&member| is_callable_or_indeterminate(checker, member));
+    }
+    if ty.is_intersection() {
+        return is_callable_type(checker, ty)
+            || ty
+                .types()
+                .iter()
+                .any(|&member| is_callable_or_indeterminate(checker, member));
+    }
+    is_callable_type(checker, ty)
+}
+
 fn check_ts_type_compatibility(
     checker: &mut Checker,
     ty: P<Type>,
@@ -1472,6 +1611,16 @@ fn check_ts_type_compatibility(
             return TypeCheckOutcome::Compatible;
         }
         let type_str = checker.type_to_string_exported(ty);
+        if expected == PlaceholderExpectedType::TagFunction
+            && members
+                .iter()
+                .all(|&member| is_callable_or_indeterminate(checker, member))
+        {
+            return TypeCheckOutcome::Incompatible(format_tag_arity_mismatch_message(
+                placeholder,
+                &type_str,
+            ));
+        }
         return TypeCheckOutcome::Incompatible(format_mismatch_message(
             expected,
             placeholder,
@@ -1481,6 +1630,15 @@ fn check_ts_type_compatibility(
 
     if is_single_type_compatible(checker, ty, expected) {
         return TypeCheckOutcome::Compatible;
+    }
+
+    if expected == PlaceholderExpectedType::TagFunction && is_callable_or_indeterminate(checker, ty)
+    {
+        let type_str = checker.type_to_string_exported(ty);
+        return TypeCheckOutcome::Incompatible(format_tag_arity_mismatch_message(
+            placeholder,
+            &type_str,
+        ));
     }
 
     let type_str = canonical_type_display(checker, ty);
@@ -1514,6 +1672,16 @@ fn is_single_type_compatible(
             .all(|&member| is_single_type_compatible(checker, member, expected));
     }
 
+    if ty.is_intersection() {
+        if expected == PlaceholderExpectedType::TagFunction && is_callable_for_tag(checker, ty) {
+            return true;
+        }
+        return ty
+            .types()
+            .iter()
+            .any(|&member| is_single_type_compatible(checker, member, expected));
+    }
+
     match expected {
         PlaceholderExpectedType::Any => true,
         PlaceholderExpectedType::NumberOrBigInt => flags.intersects(
@@ -1530,8 +1698,8 @@ fn is_single_type_compatible(
             flags.intersects(TypeFlags::Number | TypeFlags::NumberLiteral | TypeFlags::Enum)
                 || is_date_type(ty)
         }
-        PlaceholderExpectedType::String => flags.intersects(TypeFlags::StringLike),
-        PlaceholderExpectedType::TagFunction => !checker.get_call_signatures(ty).is_empty(),
+        PlaceholderExpectedType::String => is_single_string_type(ty),
+        PlaceholderExpectedType::TagFunction => is_callable_for_tag(checker, ty),
     }
 }
 
@@ -1906,6 +2074,12 @@ fn canonical_type_display(checker: &mut Checker, ty: P<Type>) -> String {
         return "function".to_string();
     }
     checker.type_to_string_exported(ty)
+}
+
+fn format_tag_arity_mismatch_message(placeholder: &str, actual: &str) -> String {
+    format!(
+        "Value for tag placeholder \"{placeholder}\" must be a function accepting at most 1 argument, got {actual}."
+    )
 }
 
 fn format_mismatch_message(
@@ -3621,6 +3795,355 @@ importedNames.sort();
         assert!(
             !strict_diags.iter().any(|d| d.rule == "no-unlocalized-sort"),
             "strict should not enable no-unlocalized-sort"
+        );
+    }
+
+    #[test]
+    fn enforce_message_types_select_non_string_and_literal_unions() {
+        let (dir, project) = create_ts_project(&[(
+            "app.tsx",
+            r#"
+declare const intl: { formatMessage: (d: any, v?: any) => string };
+declare function FormattedMessage(props: any): any;
+
+enum StrRole {
+  Admin = "admin",
+  User = "user",
+}
+enum StrRoleWithGuest {
+  Admin = "admin",
+  Guest = "guest",
+}
+enum NumRole {
+  Admin = 0,
+  User = 1,
+}
+type BrandedString = string & { readonly __brand: "role" };
+
+declare const numVal: number;
+declare const boolVal: boolean;
+declare const dateVal: Date;
+declare const objVal: { role: string };
+declare const fnVal: () => string;
+declare const mixedUnion: "admin" | number;
+declare const nullableRole: "admin" | undefined;
+declare const numEnumVal: NumRole;
+
+declare const validUnion: "admin" | "user";
+declare const invalidUnion: "admin" | "guest";
+declare const multiInvalidUnion: "guest" | "owner";
+declare const strEnumValid: StrRole;
+declare const strEnumInvalid: StrRoleWithGuest;
+declare const dynamicStr: string;
+declare const brandedStr: BrandedString;
+declare const anyVal: any;
+declare const unknownVal: unknown;
+declare const invalidValsVar: { role: "admin" | "guest" };
+declare const spreadBadRole: { role: "admni" };
+declare const spreadNumRole: { role: number };
+
+const typoConst = "admni";
+const validConst = "admin";
+
+// --- 1. Non-string types for select (with `other` present) must all be flagged (9) ---
+intl.formatMessage({ defaultMessage: "{role, select, admin {A} user {U} other {O}}" }, { role: numVal });
+intl.formatMessage({ defaultMessage: "{role, select, admin {A} user {U} other {O}}" }, { role: boolVal });
+intl.formatMessage({ defaultMessage: "{role, select, admin {A} user {U} other {O}}" }, { role: dateVal });
+intl.formatMessage({ defaultMessage: "{role, select, admin {A} user {U} other {O}}" }, { role: objVal });
+intl.formatMessage({ defaultMessage: "{role, select, admin {A} user {U} other {O}}" }, { role: fnVal });
+intl.formatMessage({ defaultMessage: "{role, select, admin {A} user {U} other {O}}" }, { role: mixedUnion });
+intl.formatMessage({ defaultMessage: "{role, select, admin {A} user {U} other {O}}" }, { role: nullableRole });
+intl.formatMessage({ defaultMessage: "{role, select, admin {A} user {U} other {O}}" }, { role: numEnumVal });
+intl.formatMessage({ defaultMessage: "{role, select, admin {A} user {U} other {O}}" }, { ...spreadNumRole });
+
+// --- 2. Unmatched finite string literals when `other` is MISSING must be flagged (8) ---
+intl.formatMessage({ defaultMessage: "{role, select, admin {A} user {U}}" }, { role: "admni" });
+intl.formatMessage({ defaultMessage: "{role, select, admin {A} user {U}}" }, { role: typoConst });
+{
+  const role = "admni";
+  intl.formatMessage({ defaultMessage: "{role, select, admin {A} user {U}}" }, { role });
+}
+intl.formatMessage({ defaultMessage: "{role, select, admin {A} user {U}}" }, { role: invalidUnion });
+intl.formatMessage({ defaultMessage: "{role, select, admin {A} user {U}}" }, { role: multiInvalidUnion });
+intl.formatMessage({ defaultMessage: "{role, select, admin {A} user {U}}" }, { role: strEnumInvalid });
+intl.formatMessage({ defaultMessage: "{role, select, admin {A} user {U}}" }, invalidValsVar);
+<FormattedMessage defaultMessage="{role, select, admin {A} user {U}}" values={{ ...spreadBadRole }} />;
+
+// --- 3. Valid cases (must produce 0 diagnostics) ---
+// Valid literals / unions / enums / dynamic string / branded string / any / unknown without `other`
+intl.formatMessage({ defaultMessage: "{role, select, admin {A} user {U}}" }, { role: "admin" });
+intl.formatMessage({ defaultMessage: "{role, select, admin {A} user {U}}" }, { role: validConst });
+intl.formatMessage({ defaultMessage: "{role, select, admin {A} user {U}}" }, { role: validUnion });
+intl.formatMessage({ defaultMessage: "{role, select, admin {A} user {U}}" }, { role: strEnumValid });
+intl.formatMessage({ defaultMessage: "{role, select, admin {A} user {U}}" }, { role: dynamicStr });
+intl.formatMessage({ defaultMessage: "{role, select, admin {A} user {U}}" }, { role: brandedStr });
+intl.formatMessage({ defaultMessage: "{role, select, admin {A} user {U}}" }, { role: anyVal });
+intl.formatMessage({ defaultMessage: "{role, select, admin {A} user {U}}" }, { role: unknownVal });
+
+// Control-flow narrowing on shorthand property
+function narrowed(role: "admin" | "guest") {
+  if (role === "admin") {
+    intl.formatMessage({ defaultMessage: "{role, select, admin {A} user {U}}" }, { role });
+  }
+}
+
+// When `other` IS present, unmatched string literals must NOT false-positive
+intl.formatMessage({ defaultMessage: "{role, select, admin {A} user {U} other {O}}" }, { role: "admni" });
+intl.formatMessage({ defaultMessage: "{role, select, admin {A} user {U} other {O}}" }, { role: typoConst });
+intl.formatMessage({ defaultMessage: "{role, select, admin {A} user {U} other {O}}" }, { role: invalidUnion });
+intl.formatMessage({ defaultMessage: "{role, select, admin {A} user {U} other {O}}" }, { role: strEnumInvalid });
+intl.formatMessage({ defaultMessage: "{role, select, admin {A} user {U} other {O}}" }, invalidValsVar);
+"#,
+        )]);
+
+        let cfg = message_types_config();
+        let diags = lint_project_file(&dir, &project, "app.tsx", &cfg);
+        assert_eq!(diags.len(), 17, "diagnostics: {diags:#?}");
+
+        let non_string_diags: Vec<_> = diags
+            .iter()
+            .filter(|d| d.message.contains("must be a string"))
+            .collect();
+        assert_eq!(
+            non_string_diags.len(),
+            9,
+            "non-string: {non_string_diags:#?}"
+        );
+
+        let unmatched_diags: Vec<_> = diags
+            .iter()
+            .filter(|d| {
+                d.message.contains("select placeholder \"role\"")
+                    && d.message.contains("match any case")
+            })
+            .collect();
+        assert_eq!(unmatched_diags.len(), 8, "unmatched: {unmatched_diags:#?}");
+        assert!(
+            unmatched_diags
+                .iter()
+                .any(|d| d.message.contains("\"guest\", \"owner\"")),
+            "expected multi-literal union message in: {unmatched_diags:#?}"
+        );
+
+        // Graceful fallback without FileTypeContext: dynamic typed vars must not false-positive
+        let source = fs::read_to_string(dir.path().join("app.tsx")).unwrap();
+        let fallback_diags = lint_source_with_types(&source, SourceType::tsx(), &cfg, None);
+        assert_eq!(fallback_diags.len(), 0, "fallback: {fallback_diags:#?}");
+    }
+
+    #[test]
+    fn enforce_message_types_rich_text_tag_callbacks() {
+        let (dir, project) = create_ts_project(&[
+            (
+                "helpers.ts",
+                r#"
+export function formatBold(chunks: unknown): unknown {
+  return chunks;
+}
+export function formatNoArgs(): string {
+  return "static";
+}
+export function formatOptional(chunks?: unknown): unknown {
+  return chunks;
+}
+export function formatRest(...args: unknown[]): unknown {
+  return args;
+}
+export function formatOneRequiredOneOptional(chunks: unknown, extra?: number): unknown {
+  return extra ? chunks : null;
+}
+export function formatOverloaded(chunks: string): string;
+export function formatOverloaded(a: string, b: number): string;
+export function formatOverloaded(a: string, _b?: number): string {
+  return a;
+}
+export function formatTooManyArgs(a: string, b: number): string {
+  return `${a}:${b}`;
+}
+export const notAFunctionStr: string = "bold";
+export const notAFunctionNum: number = 42;
+export const notAFunctionBool: boolean = true;
+export const notAFunctionDate: Date = new Date();
+export const notAFunctionObj: { label: string } = { label: "b" };
+export class BoldClass {
+  constructor(public chunks: unknown) {}
+}
+"#,
+            ),
+            (
+                "app.tsx",
+                r#"
+import {
+  formatBold,
+  formatNoArgs,
+  formatOptional,
+  formatRest,
+  formatOneRequiredOneOptional,
+  formatOverloaded,
+  formatTooManyArgs,
+  notAFunctionStr,
+  notAFunctionNum,
+  notAFunctionBool,
+  notAFunctionDate,
+  notAFunctionObj,
+  BoldClass,
+} from "./helpers";
+
+declare const intl: { formatMessage: (d: any, v?: any) => string };
+declare function FormattedMessage(props: any): any;
+
+interface CallableTag {
+  (chunks: unknown): unknown;
+}
+type TaggedFn = ((chunks: unknown) => unknown) & { displayName: string };
+
+interface Props {
+  goodTag: (chunks: unknown) => unknown;
+  badTag: string;
+  maybeTag: ((chunks: unknown) => unknown) | undefined;
+  twoArgTag: (a: string, b: number) => string;
+  callableIface: CallableTag;
+  taggedFn: TaggedFn;
+  genericFn: Function;
+  unionGoodFn: ((c: string) => string) | ((c: string) => number);
+  anyTag: any;
+  unknownTag: unknown;
+}
+
+export function Component(props: Props) {
+  const badVals: { b: number; link: (a: string, b: number) => string } = {
+    b: 1,
+    link: formatTooManyArgs,
+  };
+
+  // --- Invalid tag values (11) ---
+  intl.formatMessage({ defaultMessage: "<b>hi</b>" }, { b: notAFunctionStr });
+  intl.formatMessage({ defaultMessage: "<b>hi</b>" }, { b: notAFunctionNum });
+  intl.formatMessage({ defaultMessage: "<b>hi</b>" }, { b: notAFunctionBool });
+  intl.formatMessage({ defaultMessage: "<b>hi</b>" }, { b: notAFunctionDate });
+  intl.formatMessage({ defaultMessage: "<b>hi</b>" }, { b: notAFunctionObj });
+  intl.formatMessage({ defaultMessage: "<b>hi</b>" }, { b: BoldClass });
+  intl.formatMessage({ defaultMessage: "<link>go</link>" }, { link: props.badTag });
+  intl.formatMessage({ defaultMessage: "<link>go</link>" }, { link: props.maybeTag });
+  intl.formatMessage({ defaultMessage: "<link>go</link>" }, { link: formatTooManyArgs });
+  <FormattedMessage defaultMessage="<b>hi</b> <link>go</link>" values={badVals} />;
+
+  // --- Valid tag values (must produce 0 diagnostics) ---
+  intl.formatMessage({ defaultMessage: "<b>hi</b>" }, { b: formatBold });
+  intl.formatMessage({ defaultMessage: "<b>hi</b>" }, { b: formatNoArgs });
+  intl.formatMessage({ defaultMessage: "<b>hi</b>" }, { b: formatOptional });
+  intl.formatMessage({ defaultMessage: "<b>hi</b>" }, { b: formatRest });
+  intl.formatMessage({ defaultMessage: "<b>hi</b>" }, { b: formatOneRequiredOneOptional });
+  intl.formatMessage({ defaultMessage: "<b>hi</b>" }, { b: formatOverloaded });
+  intl.formatMessage({ defaultMessage: "<link>go</link>" }, { link: props.goodTag });
+  intl.formatMessage({ defaultMessage: "<link>go</link>" }, { link: props.callableIface });
+  intl.formatMessage({ defaultMessage: "<link>go</link>" }, { link: props.taggedFn });
+  intl.formatMessage({ defaultMessage: "<link>go</link>" }, { link: props.genericFn });
+  intl.formatMessage({ defaultMessage: "<link>go</link>" }, { link: props.unionGoodFn });
+  intl.formatMessage({ defaultMessage: "<link>go</link>" }, { link: props.anyTag });
+  intl.formatMessage({ defaultMessage: "<link>go</link>" }, { link: props.unknownTag });
+  <FormattedMessage defaultMessage="<b>hi</b>" values={{ b: props.goodTag }} />;
+}
+"#,
+            ),
+        ]);
+
+        let cfg = message_types_config();
+        let diags = lint_project_file(&dir, &project, "app.tsx", &cfg);
+        assert_eq!(diags.len(), 11, "diagnostics: {diags:#?}");
+
+        let arity_diags: Vec<_> = diags
+            .iter()
+            .filter(|d| d.message.contains("accepting at most 1 argument"))
+            .collect();
+        assert_eq!(arity_diags.len(), 2, "arity diagnostics: {arity_diags:#?}");
+
+        let non_fn_diags: Vec<_> = diags
+            .iter()
+            .filter(|d| d.message.contains("must be a function, got"))
+            .collect();
+        assert_eq!(
+            non_fn_diags.len(),
+            9,
+            "non-fn diagnostics: {non_fn_diags:#?}"
+        );
+
+        // Graceful fallback without FileTypeContext: typed variables/props must not false-positive
+        let source = fs::read_to_string(dir.path().join("app.tsx")).unwrap();
+        let fallback_diags = lint_source_with_types(&source, SourceType::tsx(), &cfg, None);
+        assert_eq!(fallback_diags.len(), 0, "fallback: {fallback_diags:#?}");
+    }
+
+    #[test]
+    fn enforce_message_types_select_and_tags_cross_file_descriptors() {
+        let (dir, project) = create_ts_project(&[
+            (
+                "messages.ts",
+                r#"
+declare function defineMessages<T>(msgs: T): T;
+
+export const messages = defineMessages({
+  strictRole: {
+    id: "role.strict",
+    defaultMessage: "{role, select, admin {Admin} user {User}}",
+  },
+  fallbackRole: {
+    id: "role.fallback",
+    defaultMessage: "{role, select, admin {Admin} other {Member}}",
+  },
+  richLink: {
+    id: "rich.link",
+    defaultMessage: "Read <link>the docs</link>",
+  },
+});
+"#,
+            ),
+            (
+                "app.tsx",
+                r#"
+import { messages } from "./messages";
+declare const intl: { formatMessage: (d: any, v?: any) => string };
+declare function FormattedMessage(props: any): any;
+
+declare const badRoleUnion: "admin" | "guest";
+declare const goodRoleUnion: "admin" | "user";
+declare const badLinkVal: { href: string };
+declare const goodLinkVal: (chunks: unknown) => unknown;
+
+// Invalid (4)
+intl.formatMessage(messages.strictRole, { role: badRoleUnion });
+intl.formatMessage(messages.fallbackRole, { role: 123 });
+intl.formatMessage(messages.richLink, { link: badLinkVal });
+<FormattedMessage {...messages.richLink} values={{ link: badLinkVal }} />;
+
+// Valid (0)
+intl.formatMessage(messages.strictRole, { role: goodRoleUnion });
+intl.formatMessage(messages.fallbackRole, { role: badRoleUnion });
+intl.formatMessage(messages.richLink, { link: goodLinkVal });
+<FormattedMessage {...messages.richLink} values={{ link: goodLinkVal }} />;
+"#,
+            ),
+        ]);
+
+        let cfg = message_types_config();
+        let diags = lint_project_file(&dir, &project, "app.tsx", &cfg);
+        assert_eq!(diags.len(), 4, "diagnostics: {diags:#?}");
+        assert!(diags.iter().any(|d| {
+            d.message
+                .contains("Value \"guest\" for select placeholder \"role\"")
+        }));
+        assert!(diags.iter().any(|d| {
+            d.message
+                .contains("placeholder \"role\" must be a string, got number")
+        }));
+        assert_eq!(
+            diags
+                .iter()
+                .filter(|d| d
+                    .message
+                    .contains("tag placeholder \"link\" must be a function"))
+                .count(),
+            2
         );
     }
 }
