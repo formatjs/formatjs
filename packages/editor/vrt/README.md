@@ -116,9 +116,13 @@ The host kernel remains part of the rendering environment; investigate pixel
 differences before changing baselines. Intentional baseline updates still use
 VM `visual_test.update` to keep the established rendering environment.
 
-All browser targets and aggregate suites carry `manual` tags, so `bazel test //...`
-does not select separately provisioned browser lanes. The browser workflow runs
-the local Linux namespace suite on Ubuntu plus macOS host interactions and UI
+`local_browser_tests` (`local_e2e_test`, `local_component_test`,
+`local_visual_test`, and `local_e2e_visual_test`) are non-manual so `bazel test
+//...` and BuildBuddy `Test all targets` run Linux namespace browser and VRT
+tests on every PR (with prerequisites built on RBE and test results cached in
+BuildBuddy's remote cache). `actiond` (`browser_tests`) and host
+(`host_browser_tests`, `install_browsers`, `e2e_ui`) targets carry `manual`
+tags; the GitHub Actions browser workflow covers macOS host interactions and UI
 discovery.
 
 ## Built inputs

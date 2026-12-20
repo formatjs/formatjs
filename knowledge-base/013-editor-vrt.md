@@ -186,10 +186,13 @@ assets on loopback port 4173. No development bundler runs. Component and visual
 suites are excluded because upstream UI supports managed E2E suites only.
 Rebuild/relaunch after source edits; `--list` checks aggregate discovery.
 
-All browser targets/suites explicitly carry `manual`, preserving the separate CI
-lane now that upstream no longer imposes test-selection tags. The browser workflow
-covers local Linux namespace execution on Ubuntu and host interactions/UI discovery
-on macOS.
+`local_browser_tests` (`local_e2e_test`, `local_component_test`,
+`local_visual_test`, and `local_e2e_visual_test`) are non-manual so BuildBuddy
+`Test all targets` runs Linux namespace browser and VRT tests on every PR with
+BuildBuddy remote caching. `actiond` (`browser_tests`, which requires `glibc2.39`
+and `actiond-worker-sha256` workers) and host (`host_browser_tests`,
+`install_browsers`, `e2e_ui`) targets carry `manual` tags. The GitHub Actions
+browser workflow covers macOS host interactions and UI discovery.
 See the browser README for commands and prerequisites.
 
 ## Projects and sources
