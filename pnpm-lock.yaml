@@ -605,7 +605,7 @@ importers:
         version: 0.162.0
       oxfmt:
         specifier: ^0.82.0
-        version: 0.82.0(svelte@5.60.2)
+        version: 0.82.0(svelte@5.61.0)
       oxlint:
         specifier: ^1.64.0
         version: 1.97.0
@@ -674,7 +674,7 @@ importers:
         version: 7.1.5
       svelte:
         specifier: ^5.0.0
-        version: 5.60.2
+        version: 5.61.0
       tailwind-merge:
         specifier: ^3.4.0
         version: 3.7.3
@@ -1149,7 +1149,7 @@ importers:
         version: link:../intl
       svelte:
         specifier: '5'
-        version: 5.60.2
+        version: 5.61.0
 
   packages/temporal: {}
 
@@ -7008,8 +7008,8 @@ packages:
     resolution: {integrity: sha512-ot0WnXS9fgdkgIcePe6RHNk1WA8+muPa6cSjeR3V8K27q9BB1rTE3R1p7Hv0z1ZyAc8s6Vvv8DIyWf681MAt0w==}
     engines: {node: '>= 0.4'}
 
-  svelte@5.60.2:
-    resolution: {integrity: sha512-AlsscDbX17QNh1MV4ZO/7a8XpjDrWTDX8Wv3QjHzFATvC7NL+z/PRvu0poBAkVZe8dvpvieGBqcJio7aopkh0A==}
+  svelte@5.61.0:
+    resolution: {integrity: sha512-XRrFBqxmxrG3E/XYjxjq0fplc+fjIS//mR6+3jJqybxWoClOMQ+zmByv/j1nY5oLwLfTvZCzBjbMCDLq5wdNUA==}
     engines: {node: '>=18'}
 
   tailwind-merge@3.7.3:
@@ -12662,7 +12662,7 @@ snapshots:
       '@oxc-transform/binding-win32-ia32-msvc': 0.162.0
       '@oxc-transform/binding-win32-x64-msvc': 0.162.0
 
-  oxfmt@0.82.0(svelte@5.60.2):
+  oxfmt@0.82.0(svelte@5.61.0):
     dependencies:
       tinypool: 2.2.0
     optionalDependencies:
@@ -12685,7 +12685,7 @@ snapshots:
       '@oxfmt/binding-win32-arm64-msvc': 0.82.0
       '@oxfmt/binding-win32-ia32-msvc': 0.82.0
       '@oxfmt/binding-win32-x64-msvc': 0.82.0
-      svelte: 5.60.2
+      svelte: 5.61.0
 
   oxlint@1.97.0:
     optionalDependencies:
@@ -13590,7 +13590,7 @@ snapshots:
 
   supports-preserve-symlinks-flag@1.0.0: {}
 
-  svelte@5.60.2:
+  svelte@5.61.0:
     dependencies:
       '@jridgewell/remapping': 2.3.5
       '@jridgewell/sourcemap-codec': 1.6.0
