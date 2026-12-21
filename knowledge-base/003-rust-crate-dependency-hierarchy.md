@@ -136,7 +136,7 @@ formatjs_intl (v0.1.0)
 ```
 
 `formatjs_icu_messageformat`, `formatjs_intl_macros`, and `formatjs_intl`
-support Rust 1.92 and newer.
+support Rust 1.100 and newer.
 
 The Intl polyfill crates stay independent of the high-level `formatjs_intl`
 runtime. `intl_hermes` assembles their C ABI exports into one static archive;

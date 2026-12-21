@@ -11,7 +11,7 @@ documentation = "https://docs.rs/formatjs_java_printf_parser"
 keywords = ["java", "printf", "parser", "i18n", "android"]
 categories = ["internationalization", "parser-implementations", "localization"]
 readme = "README.md"
-rust-version = "1.90"
+rust-version = "1.100"
 
 [lib]
 path = "lib.rs"
