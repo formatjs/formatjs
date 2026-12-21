@@ -60,7 +60,7 @@ function matchRangeWidths(
 ): Formats['rangePatterns'] {
   // Temporal comparison §15.6.5 steps8.a–9.a: private selected format records.
   // https://tc39.es/proposal-temporal/#sec-partitiondatetimepattern
-  // CLDR matching adjusts textual date fields; interval time widths stay independent.
+  // CLDR matching adjusts textual date fields and 2-digit years; interval time widths stay independent.
   // https://unicode.org/reports/tr35/tr35-dates.html#Matching_Skeletons
   // Temporal comparison §15.4.1 step46.m: adapt private selected-format records.
   // https://tc39.es/proposal-temporal/#sec-createdatetimeformat
@@ -75,8 +75,10 @@ function matchRangeWidths(
       widths[field] = width
   }
   if (format.era === 'narrow') widths.era = 'narrow'
+  if (format.year === '2-digit') widths.year = '2-digit'
   if (
     !objectKeys(widths).length &&
+    format.era !== 'long' &&
     format.timeZoneName === undefined &&
     options.dayPeriod === undefined &&
     options.fractionalSecondDigits === undefined
@@ -128,6 +130,7 @@ function matchRangeWidths(
       __proto__: null,
       ...range,
       ...widths,
+      ...(format.era === 'long' && range.era === 'short' ? {era: 'long'} : {}),
       // Keep the interval's width when its weekday form differs from the single pattern.
       ...(range.weekdayStandalone && !standaloneWeekday && range.weekday
         ? {weekday: range.weekday}

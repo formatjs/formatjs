@@ -480,3 +480,225 @@ fn cldr_metazone_dst_overrides_for_permanent_and_negative_dst_timezones() {
         }
     );
 }
+
+#[test]
+fn requested_two_digit_year_is_kept_in_ranges() {
+    use formatjs_intl_datetimeformat::{
+        DateTimeValue,
+        fields::{Components, NumericWidth, Width},
+        registry::ResolutionOptions,
+        selection::Options,
+    };
+
+    let runtime = Runtime::with_compiled_data();
+    for (locale, same_month, cross_year) in [
+        (
+            "en",
+            "Jun 20\u{2009}–\u{2009}27, 26",
+            "Dec 29, 25\u{2009}–\u{2009}Jan 4, 26",
+        ),
+        ("nl", "20–27 jun 26", "29 dec 25\u{2009}–\u{2009}4 jan 26"),
+        ("zh-Hans", "26/6/20 – 26/6/27", "25/12/29 – 26/1/4"),
+    ] {
+        let construction = runtime.begin();
+        let resolution = construction
+            .resolve(&[locale.into()], &ResolutionOptions::default())
+            .unwrap();
+        let zone = construction.time_zone(Some("UTC")).unwrap();
+        let config = construction
+            .capture(
+                resolution,
+                Components {
+                    year: Some(NumericWidth::TwoDigit),
+                    month: Some(Width::Short),
+                    day: Some(NumericWidth::Numeric),
+                    ..Components::default()
+                },
+            )
+            .unwrap()
+            .select(&Options::default())
+            .unwrap();
+        let dtf = construction.finish(config, zone);
+        let range = |start, end| {
+            dtf.format_range(&DateTimeValue::Number(start), &DateTimeValue::Number(end))
+                .unwrap()
+        };
+        // 2026-06-20 to 2026-06-27
+        assert_eq!(range(1_781_913_600_000.0, 1_782_518_400_000.0), same_month);
+        // 2025-12-29 to 2026-01-04
+        assert_eq!(range(1_766_966_400_000.0, 1_767_484_800_000.0), cross_year);
+    }
+}
+
+#[test]
+fn range_widths_for_date_style_short_parts_numeric_md_and_long_era() {
+    use formatjs_intl_datetimeformat::{
+        DateTimeValue,
+        fields::{Components, NumericWidth, TextWidth, Width},
+        pattern::Source,
+        registry::ResolutionOptions,
+        render::{Part, PartKind},
+        selection::Options,
+    };
+
+    let runtime = Runtime::with_compiled_data();
+    let make = |locale: &str, components: Components, options: Options| {
+        let construction = runtime.begin();
+        let resolution = construction
+            .resolve(&[locale.into()], &ResolutionOptions::default())
+            .unwrap();
+        let zone = construction.time_zone(Some("UTC")).unwrap();
+        let config = construction
+            .capture(resolution, components)
+            .unwrap()
+            .select(&options)
+            .unwrap();
+        construction.finish(config, zone)
+    };
+
+    // formatRangeToParts with year: 2-digit
+    let yy = make(
+        "en",
+        Components {
+            year: Some(NumericWidth::TwoDigit),
+            month: Some(Width::Short),
+            day: Some(NumericWidth::Numeric),
+            ..Components::default()
+        },
+        Options::default(),
+    );
+    let parts = yy
+        .format_range_to_parts(
+            &DateTimeValue::Number(1_781_913_600_000.0), // 2026-06-20
+            &DateTimeValue::Number(1_782_518_400_000.0), // 2026-06-27
+        )
+        .unwrap();
+    assert_eq!(
+        parts,
+        vec![
+            Part {
+                kind: PartKind::Month,
+                value: "Jun".into(),
+                source: Some(Source::Shared),
+            },
+            Part {
+                kind: PartKind::Literal,
+                value: " ".into(),
+                source: Some(Source::Shared),
+            },
+            Part {
+                kind: PartKind::Day,
+                value: "20".into(),
+                source: Some(Source::StartRange),
+            },
+            Part {
+                kind: PartKind::Literal,
+                value: "\u{2009}–\u{2009}".into(),
+                source: Some(Source::Shared),
+            },
+            Part {
+                kind: PartKind::Day,
+                value: "27".into(),
+                source: Some(Source::EndRange),
+            },
+            Part {
+                kind: PartKind::Literal,
+                value: ", ".into(),
+                source: Some(Source::Shared),
+            },
+            Part {
+                kind: PartKind::Year,
+                value: "26".into(),
+                source: Some(Source::Shared),
+            },
+        ]
+    );
+
+    // dateStyle: short (2026-06-05 to 2026-06-09)
+    let short_style = make(
+        "en",
+        Components::default(),
+        Options {
+            date_style: Some("short".into()),
+            ..Options::default()
+        },
+    );
+    assert_eq!(
+        short_style
+            .format_range(
+                &DateTimeValue::Number(1_780_617_600_000.0),
+                &DateTimeValue::Number(1_780_963_200_000.0),
+            )
+            .unwrap(),
+        "6/5/26\u{2009}–\u{2009}6/9/26"
+    );
+
+    // month: 2-digit / day: 2-digit stay unexpanded in en ranges
+    let padded_md = make(
+        "en",
+        Components {
+            year: Some(NumericWidth::Numeric),
+            month: Some(Width::TwoDigit),
+            day: Some(NumericWidth::TwoDigit),
+            ..Components::default()
+        },
+        Options::default(),
+    );
+    assert_eq!(
+        padded_md
+            .format_range(
+                &DateTimeValue::Number(1_780_617_600_000.0),
+                &DateTimeValue::Number(1_780_963_200_000.0),
+            )
+            .unwrap(),
+        "6/5/2026\u{2009}–\u{2009}6/9/2026"
+    );
+
+    // era: long expands short era to long
+    let en_long_era = make(
+        "en",
+        Components {
+            era: Some(TextWidth::Long),
+            year: Some(NumericWidth::Numeric),
+            month: Some(Width::Short),
+            day: Some(NumericWidth::Numeric),
+            ..Components::default()
+        },
+        Options::default(),
+    );
+    assert_eq!(
+        en_long_era
+            .format_range(
+                &DateTimeValue::Number(1_781_913_600_000.0),
+                &DateTimeValue::Number(1_782_518_400_000.0),
+            )
+            .unwrap(),
+        "Jun 20\u{2009}–\u{2009}27, 2026 Anno Domini"
+    );
+
+    // era: long must not overwrite narrow GGGGG interval era in nl or af
+    for (locale, expected) in [
+        ("nl", "20-6-2026\u{2009}–\u{2009}27-6-2026 n.C."),
+        ("af", "2026-6-20\u{2009}–\u{2009}2026-6-27 n.C."),
+    ] {
+        let dtf = make(
+            locale,
+            Components {
+                era: Some(TextWidth::Long),
+                year: Some(NumericWidth::Numeric),
+                month: Some(Width::Numeric),
+                day: Some(NumericWidth::Numeric),
+                ..Components::default()
+            },
+            Options::default(),
+        );
+        assert_eq!(
+            dtf.format_range(
+                &DateTimeValue::Number(1_781_913_600_000.0),
+                &DateTimeValue::Number(1_782_518_400_000.0),
+            )
+            .unwrap(),
+            expected
+        );
+    }
+}

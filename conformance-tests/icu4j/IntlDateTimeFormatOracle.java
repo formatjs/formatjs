@@ -29,6 +29,11 @@ public final class IntlDateTimeFormatOracle {
         new Profile("\"dateStyle\":\"full\"", "", DateFormat.FULL, -1),
         new Profile("\"dateStyle\":\"medium\",\"timeStyle\":\"short\"", "", DateFormat.MEDIUM, DateFormat.SHORT),
         new Profile("\"timeStyle\":\"long\"", "", -1, DateFormat.LONG),
+        new Profile("\"year\":\"2-digit\",\"month\":\"short\",\"day\":\"numeric\"", "yyMMMd"),
+        new Profile("\"dateStyle\":\"short\"", "", DateFormat.SHORT, -1),
+        new Profile("\"year\":\"numeric\",\"month\":\"2-digit\",\"day\":\"2-digit\"", "yMMdd"),
+        new Profile("\"era\":\"long\",\"year\":\"numeric\",\"month\":\"short\",\"day\":\"numeric\"", "GGGGyMMMd"),
+        new Profile("\"era\":\"narrow\",\"year\":\"numeric\",\"month\":\"short\",\"day\":\"numeric\"", "GGGGGyMMMd"),
     };
     static final long[] DATES = {0, 1705313700123L, 1709251199999L, 1710053999000L, 1710054000000L, 1730613599000L, 1730613600000L};
     static final long[][] RANGES = {{1705313700123L,1705313700123L},{1705313700123L,1705319100456L},{1705313700123L,1705488300789L},{1710053999000L,1710054000000L},{1730613599000L,1730613600000L}};
@@ -272,10 +277,10 @@ public final class IntlDateTimeFormatOracle {
             long[][] dateBoundaries = new long[dates.length][2];
             for (int i = 0; i < dates.length; i++) for (int j = 0; j < 2; j++) dateBoundaries[i][j] = java.time.Instant.parse(dates[i][j]).toEpochMilli();
             for (String locale : new String[]{"en", "en-GB", "nl", "ru", "fa", "zh-Hans"})
-                for (int profile : new int[]{0, 1, 2, 3}) rows(rows, locale, "gregory", "latn", "UTC", PROFILES[profile], true, new long[]{}, dateBoundaries);
+                for (int profile : new int[]{0, 1, 2, 3, 11, 12, 13, 14, 15}) rows(rows, locale, "gregory", "latn", "UTC", PROFILES[profile], true, new long[]{}, dateBoundaries);
         }
         rows = new ArrayList<>(new LinkedHashSet<>(rows));
-        if (rows.size() != (args.length == 1 ? 12809 : 146)) throw new AssertionError("Incomplete DateTimeFormat matrix " + rows.size());
+        if (rows.size() != (args.length == 1 ? 17999 : 146)) throw new AssertionError("Incomplete DateTimeFormat matrix " + rows.size());
         for (String row : rows) if (!StandardCharsets.UTF_8.newEncoder().canEncode(row)) throw new AssertionError("Invalid ICU UTF-16");
         Files.write(Path.of(args[0]), rows, StandardCharsets.UTF_8);
         System.out.println((rows.size()-1) + " ICU 79 DateTimeFormat fixtures");
