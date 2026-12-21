@@ -396,6 +396,10 @@ fn adjust_range_patterns(
         }
         if components.era == Some(crate::fields::TextWidth::Narrow) {
             range.components.era = components.era;
+        } else if components.era == Some(crate::fields::TextWidth::Long)
+            && range.components.era == Some(crate::fields::TextWidth::Short)
+        {
+            range.components.era = Some(crate::fields::TextWidth::Long);
         }
         if components.year == Some(crate::fields::NumericWidth::TwoDigit) {
             range.components.year = components.year;

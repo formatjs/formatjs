@@ -78,6 +78,7 @@ function matchRangeWidths(
   if (format.year === '2-digit') widths.year = '2-digit'
   if (
     !objectKeys(widths).length &&
+    format.era !== 'long' &&
     format.timeZoneName === undefined &&
     options.dayPeriod === undefined &&
     options.fractionalSecondDigits === undefined
@@ -129,6 +130,7 @@ function matchRangeWidths(
       __proto__: null,
       ...range,
       ...widths,
+      ...(format.era === 'long' && range.era === 'short' ? {era: 'long'} : {}),
       // Keep the interval's width when its weekday form differs from the single pattern.
       ...(range.weekdayStandalone && !standaloneWeekday && range.weekday
         ? {weekday: range.weekday}

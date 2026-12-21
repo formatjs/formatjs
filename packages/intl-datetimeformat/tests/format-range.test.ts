@@ -35,6 +35,82 @@ describe('range parity', () => {
     }
   )
 
+  it('keeps 2-digit year in formatRangeToParts and dateStyle short without expanding month/day 2-digit', () => {
+    const yyFormatter = new DateTimeFormat('en', {
+      timeZone: 'UTC',
+      year: '2-digit',
+      month: 'short',
+      day: 'numeric',
+    })
+    expect(
+      yyFormatter.formatRangeToParts(
+        Date.UTC(2026, 5, 20),
+        Date.UTC(2026, 5, 27)
+      )
+    ).toEqual([
+      {type: 'month', value: 'Jun', source: 'shared'},
+      {type: 'literal', value: ' ', source: 'shared'},
+      {type: 'day', value: '20', source: 'startRange'},
+      {type: 'literal', value: '\u2009–\u2009', source: 'shared'},
+      {type: 'day', value: '27', source: 'endRange'},
+      {type: 'literal', value: ', ', source: 'shared'},
+      {type: 'year', value: '26', source: 'shared'},
+    ])
+
+    const shortStyle = new DateTimeFormat('en', {
+      timeZone: 'UTC',
+      dateStyle: 'short',
+    })
+    expect(
+      shortStyle.formatRange(Date.UTC(2026, 5, 5), Date.UTC(2026, 5, 9))
+    ).toBe('6/5/26\u2009–\u20096/9/26')
+
+    const paddedMd = new DateTimeFormat('en', {
+      timeZone: 'UTC',
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+    })
+    expect(
+      paddedMd.formatRange(Date.UTC(2026, 5, 5), Date.UTC(2026, 5, 9))
+    ).toBe('6/5/2026\u2009–\u20096/9/2026')
+  })
+
+  it('expands short era to long in ranges while preserving narrow interval eras', () => {
+    const start = Date.UTC(2026, 5, 20)
+    const end = Date.UTC(2026, 5, 27)
+    expect(
+      new DateTimeFormat('en', {
+        timeZone: 'UTC',
+        era: 'long',
+        year: 'numeric',
+        month: 'short',
+        day: 'numeric',
+      }).formatRange(start, end)
+    ).toBe('Jun 20\u2009–\u200927, 2026 Anno Domini')
+
+    expect(
+      new DateTimeFormat('nl', {
+        timeZone: 'UTC',
+        era: 'long',
+        year: 'numeric',
+        month: 'short',
+        day: 'numeric',
+      }).formatRange(start, end)
+    ).toBe('20–27 jun 2026 na Christus')
+
+    // nl GyMd interval patterns use GGGGG (narrow era); era: 'long' must not overwrite narrow.
+    expect(
+      new DateTimeFormat('nl', {
+        timeZone: 'UTC',
+        era: 'long',
+        year: 'numeric',
+        month: 'numeric',
+        day: 'numeric',
+      }).formatRange(start, end)
+    ).toBe('20-6-2026\u2009–\u200927-6-2026 n.C.')
+  })
+
   it.each([
     ['long', 'Thursday', 'Friday'],
     ['narrow', 'T', 'F'],
