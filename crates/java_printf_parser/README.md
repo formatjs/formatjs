@@ -1,6 +1,6 @@
 # formatjs_java_printf_parser
 
-Rust parser for [Java SE 17 Formatter](https://docs.oracle.com/en/java/javase/17/docs/api/java.base/java/util/Formatter.html) syntax, including Android's printf-style placeholders. No runtime dependencies. Requires Rust 1.90 or newer.
+Rust parser for [Java SE 17 Formatter](https://docs.oracle.com/en/java/javase/17/docs/api/java.base/java/util/Formatter.html) syntax, including Android's printf-style placeholders. No runtime dependencies. Requires Rust 1.100 or newer.
 
 ```toml
 [dependencies]
