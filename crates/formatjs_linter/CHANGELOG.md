@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.8.0](https://github.com/formatjs/formatjs/compare/formatjs_linter_v0.7.0...formatjs_linter_v0.8.0) (2026-12-21)
+
+
+### Features
+
+* **formatjs_linter:** report and autofix unused formatjs-disable directives ([#8566](https://github.com/formatjs/formatjs/issues/8566)) ([6f11f7a](https://github.com/formatjs/formatjs/commit/6f11f7aaae786382ab458911b93e7522b1c7075c))
+
 ## [0.7.0](https://github.com/formatjs/formatjs/compare/formatjs_linter_v0.6.0...formatjs_linter_v0.7.0) (2026-12-20)
 
 

@@ -1,5 +1,14 @@
 # Changelog
 
+## [1.1.13](https://github.com/formatjs/formatjs/compare/@formatjs/intl-datetimeformat-calendar-islamic-civil@1.1.12...@formatjs/intl-datetimeformat-calendar-islamic-civil@1.1.13) (2026-12-21)
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * peerDependencies
+    * @formatjs/intl-datetimeformat bumped to 9.0.1
+
 ## [1.1.12](https://github.com/formatjs/formatjs/compare/@formatjs/intl-datetimeformat-calendar-islamic-civil@1.1.11...@formatjs/intl-datetimeformat-calendar-islamic-civil@1.1.12) (2026-12-19)
 
 

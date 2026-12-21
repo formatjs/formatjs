@@ -3,6 +3,13 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [9.0.1](https://github.com/formatjs/formatjs/compare/@formatjs/intl-datetimeformat@9.0.0...@formatjs/intl-datetimeformat@9.0.1) (2026-12-21)
+
+
+### Bug Fixes
+
+* **@formatjs/intl-datetimeformat:** respect 2-digit year in formatRange ([#8556](https://github.com/formatjs/formatjs/issues/8556)) ([16742f9](https://github.com/formatjs/formatjs/commit/16742f927d014c83def2cd5a95a69bcf259a706d))
+
 ## [9.0.0](https://github.com/formatjs/formatjs/compare/@formatjs/intl-datetimeformat@8.2.4...@formatjs/intl-datetimeformat@9.0.0) (2026-12-19)
 
 
