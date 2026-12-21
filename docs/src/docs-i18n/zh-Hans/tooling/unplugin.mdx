@@ -182,8 +182,6 @@ React.createElement(FormattedMessage, {
 
 ## 静态消息值
 
-在 FreeBSD x64 上，静态求值会使用可选的 `@formatjs/cli-native-freebsd-x64` 包。
-
 消息字段可以引用局部 `const` 字符串，包括别名、模板字符串、字符串拼接以及常量条件表达式。OXC 通过
 `@formatjs/cli-lib` 执行原生作用域分析和静态求值。常量必须在引用之前初始化。对于 JSX 和消息描述符，会遵循词法作用域和变量遮蔽规则。
 

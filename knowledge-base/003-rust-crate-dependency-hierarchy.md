@@ -234,7 +234,7 @@ The CLI and its N-API bindings require Rust 1.100 for `tsrs` 7.1.0 and ruff v0.1
 
 **Purpose:** Rust binding for `@formatjs/cli` and `@formatjs/cli-lib`.
 
-Published native bindings cover macOS arm64/x64, FreeBSD x64, Windows
+Published native bindings cover macOS arm64/x64, Windows
 arm64/x64, and Linux arm64/x64 with GNU or musl libc. Both npm packages
 include the Bazel-built `wasm32-wasip1` binding for fallback. The synchronous
 loader uses emnapi with Node's WASI runtime. Keep the emnapi link archive
