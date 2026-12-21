@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.2.6](https://github.com/formatjs/formatjs/compare/formatjs_intl_datetimeformat_v1.2.5...formatjs_intl_datetimeformat_v1.2.6) (2026-12-21)
+
+
+### Bug Fixes
+
+* **@formatjs/intl-datetimeformat:** respect 2-digit year in formatRange ([#8556](https://github.com/formatjs/formatjs/issues/8556)) ([16742f9](https://github.com/formatjs/formatjs/commit/16742f927d014c83def2cd5a95a69bcf259a706d))
+
 ## [1.2.5](https://github.com/formatjs/formatjs/compare/formatjs_intl_datetimeformat_v1.2.4...formatjs_intl_datetimeformat_v1.2.5) (2026-12-19)
 
 

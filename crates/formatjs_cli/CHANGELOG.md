@@ -1,5 +1,24 @@
 # Changelog
 
+## [1.20.0](https://github.com/formatjs/formatjs/compare/formatjs_cli_v1.19.0...formatjs_cli_v1.20.0) (2026-12-21)
+
+
+### Features
+
+* **formatjs_linter:** report and autofix unused formatjs-disable directives ([#8566](https://github.com/formatjs/formatjs/issues/8566)) ([6f11f7a](https://github.com/formatjs/formatjs/commit/6f11f7aaae786382ab458911b93e7522b1c7075c))
+
+
+### Bug Fixes
+
+* **deps:** update oxc to 0.163 ([#8563](https://github.com/formatjs/formatjs/issues/8563)) ([abcc078](https://github.com/formatjs/formatjs/commit/abcc078a379a2fb3191dc534c78cafda103ff918))
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * formatjs_linter bumped from 0.7.0 to 0.8.0
+
 ## [1.19.0](https://github.com/formatjs/formatjs/compare/formatjs_cli_v1.18.0...formatjs_cli_v1.19.0) (2026-12-20)
 
 
