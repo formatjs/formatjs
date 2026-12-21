@@ -366,6 +366,7 @@ formatjs lint "src/**/*.{ts,tsx}" --no-type-aware
 - `--fix` - Apply available autofixes in place
 - `--format <text|json>` - Output format (default: `text`)
 - `--ignore <GLOB>` - Glob patterns to exclude (repeatable)
+- `--report-unused-disable-directives <off|warn|error>` - Severity for unused `formatjs-disable*` directives (overrides config; default: `error`)
 - `--list-rules` - Print all 32 supported rule names and exit
 
 ## Compatibility Notes

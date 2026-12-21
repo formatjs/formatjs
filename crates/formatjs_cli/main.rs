@@ -126,6 +126,23 @@ impl From<LintOutputFormatType> for lint::LintOutputFormat {
     }
 }
 
+#[derive(Clone, Copy, Debug, ValueEnum)]
+enum ReportUnusedDisableDirectivesType {
+    Off,
+    Warn,
+    Error,
+}
+
+impl From<ReportUnusedDisableDirectivesType> for lint::Severity {
+    fn from(s: ReportUnusedDisableDirectivesType) -> Self {
+        match s {
+            ReportUnusedDisableDirectivesType::Off => Self::Off,
+            ReportUnusedDisableDirectivesType::Warn => Self::Warn,
+            ReportUnusedDisableDirectivesType::Error => Self::Error,
+        }
+    }
+}
+
 #[derive(Subcommand)]
 enum Commands {
     /// Extract messages from JavaScript, TypeScript, Rust, and Python source files.
@@ -356,6 +373,10 @@ enum Commands {
         /// Print all supported lint rule names and exit
         #[arg(long)]
         list_rules: bool,
+
+        /// Severity for unused formatjs-disable* directives (overrides config; default: error)
+        #[arg(long, value_enum, value_name = "SEVERITY")]
+        report_unused_disable_directives: Option<ReportUnusedDisableDirectivesType>,
     },
 }
 
@@ -470,6 +491,7 @@ fn main() -> Result<()> {
             additional_function_names,
             ignore_tag,
             list_rules,
+            report_unused_disable_directives,
         } => {
             lint::lint(&lint::LintOptions {
                 files: files.clone(),
@@ -484,6 +506,7 @@ fn main() -> Result<()> {
                 additional_function_names: additional_function_names.clone(),
                 ignore_tag: *ignore_tag,
                 list_rules: *list_rules,
+                report_unused_disable_directives: report_unused_disable_directives.map(Into::into),
             })?;
         }
     }

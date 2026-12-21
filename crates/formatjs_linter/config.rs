@@ -308,7 +308,11 @@ pub struct ConfigOverride {
     pub rules: HashMap<String, Value>,
 }
 
-#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+fn default_report_unused_disable_directives() -> Severity {
+    Severity::Error
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct LintConfig {
     #[serde(default)]
     pub settings: Settings,
@@ -318,6 +322,23 @@ pub struct LintConfig {
     pub ignore_patterns: Vec<String>,
     #[serde(default)]
     pub overrides: Vec<ConfigOverride>,
+    #[serde(
+        default = "default_report_unused_disable_directives",
+        rename = "reportUnusedDisableDirectives"
+    )]
+    pub report_unused_disable_directives: Severity,
+}
+
+impl Default for LintConfig {
+    fn default() -> Self {
+        Self {
+            settings: Settings::default(),
+            rules: RuleConfigs::default(),
+            ignore_patterns: Vec::new(),
+            overrides: Vec::new(),
+            report_unused_disable_directives: default_report_unused_disable_directives(),
+        }
+    }
 }
 
 impl LintConfig {
@@ -428,6 +449,14 @@ impl LintConfig {
             apply_formatjs_rules_map(&mut cfg.rules, rules_map);
         }
 
+        if let Some(v) = root.get("reportUnusedDisableDirectives") {
+            cfg.report_unused_disable_directives = match v {
+                Value::Bool(true) => Severity::Error,
+                Value::Bool(false) => Severity::Off,
+                other => parse_severity(other),
+            };
+        }
+
         if let Some(ignores) = root.get("ignorePatterns").and_then(|v| v.as_array()) {
             for item in ignores {
                 if let Some(pat) = item.as_str() {
@@ -492,6 +521,7 @@ impl LintConfig {
             rules: self.rules.clone(),
             ignore_patterns: Vec::new(),
             overrides: Vec::new(),
+            report_unused_disable_directives: self.report_unused_disable_directives,
         };
         for ov in &self.overrides {
             if ov
@@ -951,5 +981,40 @@ mod tests {
         fs::write(&closer_json, "{ \"rules\": {} }").unwrap();
         let found_closer = find_nearest_config(&nested).expect("should discover closer config");
         assert_eq!(found_closer, fs::canonicalize(&closer_json).unwrap());
+    }
+
+    #[test]
+    fn report_unused_disable_directives_defaults_to_error_and_parses_config() {
+        let default_cfg = LintConfig::from_oxlintrc_json(r#"{ "rules": {} }"#).unwrap();
+        assert_eq!(
+            default_cfg.report_unused_disable_directives,
+            Severity::Error
+        );
+
+        let off_cfg = LintConfig::from_oxlintrc_json(
+            r#"{ "reportUnusedDisableDirectives": "off", "overrides": [{ "files": ["src/**"], "rules": { "formatjs/no-id": "error" } }] }"#,
+        )
+        .unwrap();
+        assert_eq!(off_cfg.report_unused_disable_directives, Severity::Off);
+        assert_eq!(
+            off_cfg
+                .for_file("src/a.tsx")
+                .report_unused_disable_directives,
+            Severity::Off
+        );
+
+        let warn_cfg =
+            LintConfig::from_oxlintrc_json(r#"{ "reportUnusedDisableDirectives": "warn" }"#)
+                .unwrap();
+        assert_eq!(warn_cfg.report_unused_disable_directives, Severity::Warn);
+
+        let bool_false =
+            LintConfig::from_oxlintrc_json(r#"{ "reportUnusedDisableDirectives": false }"#)
+                .unwrap();
+        assert_eq!(bool_false.report_unused_disable_directives, Severity::Off);
+
+        let bool_true =
+            LintConfig::from_oxlintrc_json(r#"{ "reportUnusedDisableDirectives": true }"#).unwrap();
+        assert_eq!(bool_true.report_unused_disable_directives, Severity::Error);
     }
 }

@@ -16,7 +16,7 @@ use oxc_allocator::Allocator;
 use oxc_ast::ast::{
     BinaryExpression, BindingPattern, CallExpression, ConditionalExpression, Expression,
     JSXAttribute, JSXAttributeItem, JSXAttributeName, JSXAttributeValue, JSXChild, JSXElement,
-    JSXFragment, JSXOpeningElement, NewExpression, ObjectExpression, Program,
+    JSXExpression, JSXFragment, JSXOpeningElement, NewExpression, ObjectExpression, Program,
     TaggedTemplateExpression, TemplateLiteral, VariableDeclarator,
 };
 use oxc_parser::Parser;
@@ -50,6 +50,8 @@ pub struct FormatJsVisitor<'a> {
     /// True only when visiting the immediate `quasi` of a `TaggedTemplateExpression` so
     /// DSL tagged templates (e.g. `sql`, `gql`) are not flagged by `no-hardcoded-currency`.
     in_tagged_template_quasi: bool,
+    /// Spans of JSX `{/* ... */}` empty expression containers, used for safe unused-directive autofix.
+    jsx_empty_expr_spans: Vec<Span>,
 }
 
 impl<'a> FormatJsVisitor<'a> {
@@ -71,6 +73,7 @@ impl<'a> FormatJsVisitor<'a> {
             handled_message_type_calls: HashSet::new(),
             template_expr_spans_stack: Vec::new(),
             in_tagged_template_quasi: false,
+            jsx_empty_expr_spans: Vec::new(),
         }
     }
 
@@ -477,6 +480,9 @@ impl<'a> Visit<'a> for FormatJsVisitor<'a> {
 
     fn visit_jsx_child(&mut self, child: &JSXChild<'a>) {
         if let JSXChild::ExpressionContainer(ec) = child {
+            if matches!(ec.expression, JSXExpression::EmptyExpression(_)) {
+                self.jsx_empty_expr_spans.push(ec.span);
+            }
             if self
                 .ctx
                 .config
@@ -543,10 +549,20 @@ pub fn lint_program_with_types<'a>(
 ) -> Vec<LintDiagnostic> {
     let mut visitor = FormatJsVisitor::new_with_types(source, config, type_ctx);
     visitor.visit_program(program);
+    let jsx_empty_expr_spans = std::mem::take(&mut visitor.jsx_empty_expr_spans);
     let mut diagnostics = visitor.into_diagnostics();
-    if !diagnostics.is_empty() && !program.comments.is_empty() {
-        let directives = DisableDirectives::from_comments(source, &program.comments);
-        diagnostics.retain(|d| !directives.is_disabled(source, d.start, d.end, d.rule));
+    let report_unused = config.report_unused_disable_directives;
+    if !program.comments.is_empty() && (!diagnostics.is_empty() || report_unused.is_enabled()) {
+        let mut directives = DisableDirectives::from_comments(source, &program.comments);
+        diagnostics.retain(|d| !directives.check_and_mark_disabled(source, d.start, d.end, d.rule));
+        if report_unused.is_enabled() {
+            let unused =
+                directives.unused_diagnostics(source, report_unused, &jsx_empty_expr_spans);
+            if !unused.is_empty() {
+                diagnostics.extend(unused);
+                diagnostics.sort_by_key(|d| (d.start, d.end, d.rule));
+            }
+        }
     }
     diagnostics
 }

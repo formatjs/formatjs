@@ -12,6 +12,7 @@ pub use config::{
     Settings, find_nearest_config,
 };
 pub use diagnostic::{Fix, LintDiagnostic, Severity, TextEdit, apply_fixes, line_col};
+pub use directives::UNUSED_DISABLE_DIRECTIVE_RULE;
 pub use type_context::{
     CountPlaceholderTypeKind, FileTypeContext, FormatMessageCallResolution,
     NativeLocaleReceiverKind, PlaceholderExpectedType, ResolvedMessageDescriptor, ResolvedProperty,
