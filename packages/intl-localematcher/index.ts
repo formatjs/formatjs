@@ -51,6 +51,13 @@ export function match(
   )
 }
 
+export {LocaleMatcher} from '#packages/intl-localematcher/locale-matcher.js'
+export type {
+  LocaleMatcherAlgorithm,
+  LocaleMatcherOptions,
+  LocaleMatchResult,
+} from '#packages/intl-localematcher/locale-matcher.js'
+
 export {
   FilterLocales,
   LookupSupportedLocales,
