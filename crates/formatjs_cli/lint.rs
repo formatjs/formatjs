@@ -1,7 +1,8 @@
 use anyhow::{Context, Result, bail};
+pub use formatjs_linter::Severity;
 use formatjs_linter::{
-    ALL_RULE_NAMES, LintConfig, LintDiagnostic, Severity, TypeProject, apply_fixes,
-    find_nearest_config, find_nearest_tsconfig, line_col, lint_source_with_types,
+    ALL_RULE_NAMES, LintConfig, LintDiagnostic, TypeProject, apply_fixes, find_nearest_config,
+    find_nearest_tsconfig, line_col, lint_source_with_types,
 };
 use rayon::prelude::*;
 use serde::{Deserialize, Serialize};
@@ -44,6 +45,7 @@ pub struct LintOptions {
     pub additional_function_names: Vec<String>,
     pub ignore_tag: bool,
     pub list_rules: bool,
+    pub report_unused_disable_directives: Option<Severity>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -205,6 +207,9 @@ fn build_lint_config(options: &LintOptions, config_path: Option<&Path>) -> Resul
     }
     if options.ignore_tag {
         config.settings.ignore_tag = true;
+    }
+    if let Some(sev) = options.report_unused_disable_directives {
+        config.report_unused_disable_directives = sev;
     }
 
     Ok(config)
@@ -1007,5 +1012,85 @@ intl.formatMessage({{ defaultMessage: "Count: {{count, number}}" }}, {{ count: {
 
         assert_eq!(res.error_count, 1, "output:\n{}", res.output);
         assert_eq!(res.diagnostics[0].rule, "formatjs/no-id");
+    }
+
+    #[test]
+    fn lint_reports_and_fixes_unused_disable_directives_with_config_and_cli_override() {
+        let dir = tempdir().unwrap();
+        let config_path = dir.path().join(".formatjsrc.jsonc");
+        fs::write(
+            &config_path,
+            r#"{
+              "rules": {
+                "formatjs/enforce-description": "error",
+              },
+            }"#,
+        )
+        .unwrap();
+
+        let file = dir.path().join("app.tsx");
+        let initial = "\
+// formatjs-disable-next-line formatjs/enforce-description
+intl.formatMessage({ defaultMessage: 'Hello', description: 'greeting' });
+";
+        fs::write(&file, initial).unwrap();
+
+        // 1. Default: fails with error
+        let default_opts = LintOptions {
+            files: vec![file.to_string_lossy().into_owned()],
+            config: Some(config_path.clone()),
+            ..Default::default()
+        };
+        let default_res = lint_to_output(&default_opts).unwrap();
+        assert_eq!(
+            default_res.error_count, 1,
+            "output:\n{}",
+            default_res.output
+        );
+        assert_eq!(
+            default_res.diagnostics[0].rule,
+            "formatjs/unused-disable-directive"
+        );
+        assert!(lint(&default_opts).is_err());
+
+        // 2. CLI override: warn (does not fail lint())
+        let warn_opts = LintOptions {
+            files: vec![file.to_string_lossy().into_owned()],
+            config: Some(config_path.clone()),
+            report_unused_disable_directives: Some(Severity::Warn),
+            ..Default::default()
+        };
+        let warn_res = lint_to_output(&warn_opts).unwrap();
+        assert_eq!(warn_res.error_count, 0);
+        assert_eq!(warn_res.warning_count, 1);
+        assert!(lint(&warn_opts).is_ok());
+
+        // 3. CLI override: off
+        let off_opts = LintOptions {
+            files: vec![file.to_string_lossy().into_owned()],
+            config: Some(config_path.clone()),
+            report_unused_disable_directives: Some(Severity::Off),
+            ..Default::default()
+        };
+        let off_res = lint_to_output(&off_opts).unwrap();
+        assert_eq!(off_res.error_count, 0);
+        assert_eq!(off_res.warning_count, 0);
+        assert!(off_res.diagnostics.is_empty());
+
+        // 4. --fix removes the unused directive cleanly
+        let fix_opts = LintOptions {
+            files: vec![file.to_string_lossy().into_owned()],
+            config: Some(config_path),
+            fix: true,
+            ..Default::default()
+        };
+        let fix_res = lint_to_output(&fix_opts).unwrap();
+        assert_eq!(fix_res.fixed_files, 1);
+        assert_eq!(fix_res.error_count, 0);
+        let after = fs::read_to_string(&file).unwrap();
+        assert_eq!(
+            after,
+            "intl.formatMessage({ defaultMessage: 'Hello', description: 'greeting' });\n"
+        );
     }
 }

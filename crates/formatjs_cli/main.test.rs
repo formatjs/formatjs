@@ -97,3 +97,55 @@ fn android_resources_verify_cli_uses_resource_directory_locales() {
     assert!(!output.status.success());
     assert!(String::from_utf8_lossy(&output.stderr).contains("Incompatible argument 1"));
 }
+
+#[test]
+fn lint_cli_report_unused_disable_directives_flag() {
+    let directory = tempfile::tempdir().unwrap();
+    let file = directory.path().join("app.tsx");
+    std::fs::write(
+        &file,
+        "// formatjs-disable-next-line formatjs/enforce-description\nintl.formatMessage({ defaultMessage: 'Hello', description: 'greeting' });\n",
+    )
+    .unwrap();
+    let binary = std::env::var("FORMATJS_TEST_CLI").unwrap();
+
+    // Default (error) fails.
+    let err_out = Command::new(&binary)
+        .args(["lint", "--no-type-aware"])
+        .arg(&file)
+        .output()
+        .unwrap();
+    assert!(!err_out.status.success());
+    assert!(String::from_utf8_lossy(&err_out.stdout).contains("formatjs/unused-disable-directive"));
+
+    // --report-unused-disable-directives warn succeeds with warning.
+    let warn_out = Command::new(&binary)
+        .args([
+            "lint",
+            "--no-type-aware",
+            "--report-unused-disable-directives",
+            "warn",
+        ])
+        .arg(&file)
+        .output()
+        .unwrap();
+    assert!(warn_out.status.success());
+    assert!(
+        String::from_utf8_lossy(&warn_out.stdout)
+            .contains("warn [formatjs/unused-disable-directive]")
+    );
+
+    // --report-unused-disable-directives off succeeds silently.
+    let off_out = Command::new(&binary)
+        .args([
+            "lint",
+            "--no-type-aware",
+            "--report-unused-disable-directives",
+            "off",
+        ])
+        .arg(&file)
+        .output()
+        .unwrap();
+    assert!(off_out.status.success());
+    assert!(String::from_utf8_lossy(&off_out.stdout).trim().is_empty());
+}
