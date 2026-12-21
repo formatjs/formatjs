@@ -480,3 +480,52 @@ fn cldr_metazone_dst_overrides_for_permanent_and_negative_dst_timezones() {
         }
     );
 }
+
+#[test]
+fn requested_two_digit_year_is_kept_in_ranges() {
+    use formatjs_intl_datetimeformat::{
+        DateTimeValue,
+        fields::{Components, NumericWidth, Width},
+        registry::ResolutionOptions,
+        selection::Options,
+    };
+
+    let runtime = Runtime::with_compiled_data();
+    for (locale, same_month, cross_year) in [
+        (
+            "en",
+            "Jun 20\u{2009}–\u{2009}27, 26",
+            "Dec 29, 25\u{2009}–\u{2009}Jan 4, 26",
+        ),
+        ("nl", "20–27 jun 26", "29 dec 25\u{2009}–\u{2009}4 jan 26"),
+        ("zh-Hans", "26/6/20 – 26/6/27", "25/12/29 – 26/1/4"),
+    ] {
+        let construction = runtime.begin();
+        let resolution = construction
+            .resolve(&[locale.into()], &ResolutionOptions::default())
+            .unwrap();
+        let zone = construction.time_zone(Some("UTC")).unwrap();
+        let config = construction
+            .capture(
+                resolution,
+                Components {
+                    year: Some(NumericWidth::TwoDigit),
+                    month: Some(Width::Short),
+                    day: Some(NumericWidth::Numeric),
+                    ..Components::default()
+                },
+            )
+            .unwrap()
+            .select(&Options::default())
+            .unwrap();
+        let dtf = construction.finish(config, zone);
+        let range = |start, end| {
+            dtf.format_range(&DateTimeValue::Number(start), &DateTimeValue::Number(end))
+                .unwrap()
+        };
+        // 2026-06-20 to 2026-06-27
+        assert_eq!(range(1_781_913_600_000.0, 1_782_518_400_000.0), same_month);
+        // 2025-12-29 to 2026-01-04
+        assert_eq!(range(1_766_966_400_000.0, 1_767_484_800_000.0), cross_year);
+    }
+}

@@ -315,7 +315,7 @@ Intervals missing displayed date fields use the locale fallback rather than
 silently dropping those fields, including malformed combined-style intervals.
 Range rendering reads field widths from the selected interval record, as required
 by ECMA-402's `PartitionDateTimeRangePattern` and `FormatDateTimePattern`.
-CLDR matching adapts textual date widths to the matched format;
+CLDR matching adapts textual date widths and 2-digit years to the matched format;
 interval time widths remain independent. Thus a 12-hour range can use unpadded
 hours even when single-date formatting and `resolvedOptions()` use `2-digit`.
 Compatible interval lookup requires the same fields and hour-cycle family;

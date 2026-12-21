@@ -14,6 +14,28 @@ DateTimeFormat.__addLocaleData(en, enGB, zhHans, fa, nl, ru)
 DateTimeFormat.__addTZData(allData)
 describe('range parity', () => {
   it.each([
+    ['en', 'Jun 20\u2009–\u200927, 26', 'Dec 29, 25\u2009–\u2009Jan 4, 26'],
+    ['nl', '20–27 jun 26', '29 dec 25\u2009–\u20094 jan 26'],
+    ['zh-Hans', '26/6/20 – 26/6/27', '25/12/29 – 26/1/4'],
+  ])(
+    'keeps a requested 2-digit year in %s ranges',
+    (locale, sameMonth, crossYear) => {
+      const formatter = new DateTimeFormat(locale, {
+        timeZone: 'UTC',
+        year: '2-digit',
+        month: 'short',
+        day: 'numeric',
+      })
+      expect(
+        formatter.formatRange(Date.UTC(2026, 5, 20), Date.UTC(2026, 5, 27))
+      ).toBe(sameMonth)
+      expect(
+        formatter.formatRange(Date.UTC(2025, 11, 29), Date.UTC(2026, 0, 4))
+      ).toBe(crossYear)
+    }
+  )
+
+  it.each([
     ['long', 'Thursday', 'Friday'],
     ['narrow', 'T', 'F'],
   ] as const)(

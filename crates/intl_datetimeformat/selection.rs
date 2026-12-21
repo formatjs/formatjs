@@ -355,7 +355,7 @@ fn adjust_range_patterns(
     requested: Components,
     components: Components,
 ) -> Result<(), Error> {
-    // CLDR matching adjusts textual date fields; interval time widths stay independent.
+    // CLDR matching adjusts textual date fields and 2-digit years; interval time widths stay independent.
     for (field, range) in range_patterns {
         if let (Some(requested), Some(selected)) =
             (components.time_zone_name, range.components.time_zone_name)
@@ -396,6 +396,9 @@ fn adjust_range_patterns(
         }
         if components.era == Some(crate::fields::TextWidth::Narrow) {
             range.components.era = components.era;
+        }
+        if components.year == Some(crate::fields::NumericWidth::TwoDigit) {
+            range.components.year = components.year;
         }
         for field in [Field::Weekday, Field::Month] {
             // Keep the interval's width when its weekday form differs from the single pattern.
