@@ -244,7 +244,6 @@ crate.from_cargo(
         "x86_64-apple-ios",
         "x86_64-linux-android",
         "x86_64-pc-windows-msvc",
-        "x86_64-unknown-freebsd",
         "x86_64-unknown-linux-gnu",
         "x86_64-unknown-linux-musl",
     ],
@@ -355,13 +354,6 @@ http_archive(
     sha256 = "262d4d9d1b42db034daaaf1d21cdd55b2dfbaf19d81f37eae6128ef1f2788b68",
     strip_prefix = "package",
     urls = ["https://registry.npmjs.org/emnapi/-/emnapi-2.0.0-beta.6.tgz"],
-)
-
-http_archive(
-    name = "freebsd_x86_64_sysroot",
-    build_file = "//tools/freebsd:sysroot.BUILD.bazel",
-    sha256 = "769f60a6eea2938ad6b7943cfbcc17dfaf7d1f7ba59a32b869a00349302df853",
-    urls = ["https://download.freebsd.org/releases/amd64/14.4-RELEASE/base.txz"],
 )
 
 # Pyright's bundled CLI and typeshed exercise generated Python declarations.

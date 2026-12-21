@@ -4,7 +4,6 @@
   "packages/cli-lib": "10.7.5",
   "packages/cli-native-darwin-arm64": "1.1.52",
   "packages/cli-native-darwin-x64": "1.1.20",
-  "packages/cli-native-freebsd-x64": "1.1.13",
   "packages/cli-native-linux-arm64": "1.2.52",
   "packages/cli-native-linux-arm64-musl": "1.1.4",
   "packages/cli-native-linux-x64": "1.1.52",
