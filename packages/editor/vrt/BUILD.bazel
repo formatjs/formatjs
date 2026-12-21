@@ -75,6 +75,7 @@ linux_chromium_runtime(
     name = "browser",
     chromium = "@editor_chromium//:files",
     node = "@web_browser_node//:bin/node",
+    system = "@rules_web_e2e//playwright/presets:jammy_20260901",
 )
 
 playwright_runtime(
@@ -122,7 +123,7 @@ component_visual_test(
         allow_empty = True,
     ),
     browser = ":browser",
-    execution = "local",
+    execution = "rbe",
     matching = ":vrt_matching",
     playwright = ":playwright",
     shell = ":editor_shell",
@@ -134,7 +135,7 @@ visual_test(
     baseline_dir = "__e2e_screenshots__",
     baselines = glob(["__e2e_screenshots__/*.png"]),
     browser = ":browser",
-    execution = "local",
+    execution = "rbe",
     matching = ":vrt_matching",
     playwright = ":playwright",
     server = ":editor_server",
@@ -145,7 +146,7 @@ visual_test(
 web_e2e_test(
     name = "e2e_test",
     browser = ":browser",
-    execution = "local",
+    execution = "rbe",
     playwright = ":playwright",
     server = ":editor_server",
     target_platform = "//platforms:linux_x86_64_gnu",
@@ -155,7 +156,7 @@ web_e2e_test(
 component_browser_test(
     name = "component_test",
     browser = ":browser",
-    execution = "local",
+    execution = "rbe",
     playwright = ":playwright",
     shell = ":editor_shell",
     target_platform = "//platforms:linux_x86_64_gnu",

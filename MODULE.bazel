@@ -580,7 +580,15 @@ http_archive(
     urls = ["https://github.com/unicode-org/icu/releases/download/release-79.1/icu4c-79.1-Ubuntu24.04-x64.tgz"],
 )
 
-bazel_dep(name = "rules_web_e2e", version = "3.9.0", dev_dependency = True)
+bazel_dep(name = "rules_web_e2e", version = "3.12.0", dev_dependency = True)
+
+# Temporary override until bazelbuild/bazel-central-registry#12531 merges.
+archive_override(
+    module_name = "rules_web_e2e",
+    integrity = "sha256-7u7cmFaASYwrIotTy2aH77P+oE76vLX3on5yTjJHsSA=",
+    strip_prefix = "rules_web_e2e-6d9a3d10c9e585405325a04250c956aa708d5d9d",
+    urls = ["https://github.com/perplexityai/rules_web_e2e/archive/6d9a3d10c9e585405325a04250c956aa708d5d9d.tar.gz"],
+)
 bazel_dep(name = "rules_formatjs", version = "0.13.0", dev_dependency = True)
 
 browsers = use_extension("@rules_web_e2e//playwright:extensions.bzl", "browser_presets", dev_dependency = True)
