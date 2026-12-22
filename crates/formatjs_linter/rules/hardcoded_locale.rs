@@ -1,5 +1,6 @@
 use crate::diagnostic::LintDiagnostic;
 use crate::rules::LintContext;
+use crate::type_context::LocaleFormatReceiver;
 use oxc_ast::ast::{
     Argument, ArrayExpressionElement, CallExpression, ChainElement, Expression, NewExpression,
     TSType, UnaryOperator,
@@ -25,6 +26,9 @@ const STRING_LOCALE_METHODS: &[(&str, usize)] = &[
     ("toLocaleLowerCase", 0),
     ("toLocaleUpperCase", 0),
 ];
+
+const FORMAT_LOCALE_METHODS: &[&str] =
+    &["toLocaleString", "toLocaleDateString", "toLocaleTimeString"];
 
 fn is_intl_namespace(expr: &Expression<'_>) -> bool {
     match expr.without_parentheses() {
@@ -70,27 +74,25 @@ fn extract_intl_member_name<'a>(callee: &'a Expression<'a>) -> Option<&'a str> {
     }
 }
 
-fn extract_member_call<'a>(call: &'a CallExpression<'a>) -> Option<(Span, &'a str)> {
+fn extract_member_call<'a>(call: &'a CallExpression<'a>) -> Option<(&'a Expression<'a>, &'a str)> {
     match call.callee.without_parentheses() {
-        Expression::StaticMemberExpression(m) => Some((
-            m.object.without_parentheses().span(),
-            m.property.name.as_str(),
-        )),
+        Expression::StaticMemberExpression(m) => {
+            Some((m.object.without_parentheses(), m.property.name.as_str()))
+        }
         Expression::ComputedMemberExpression(m) => {
             if let Expression::StringLiteral(s) = m.expression.without_parentheses() {
-                Some((m.object.without_parentheses().span(), s.value.as_str()?))
+                Some((m.object.without_parentheses(), s.value.as_str()?))
             } else {
                 None
             }
         }
         Expression::ChainExpression(chain) => match &chain.expression {
-            ChainElement::StaticMemberExpression(m) => Some((
-                m.object.without_parentheses().span(),
-                m.property.name.as_str(),
-            )),
+            ChainElement::StaticMemberExpression(m) => {
+                Some((m.object.without_parentheses(), m.property.name.as_str()))
+            }
             ChainElement::ComputedMemberExpression(m) => {
                 if let Expression::StringLiteral(s) = m.expression.without_parentheses() {
-                    Some((m.object.without_parentheses().span(), s.value.as_str()?))
+                    Some((m.object.without_parentheses(), s.value.as_str()?))
                 } else {
                     None
                 }
@@ -99,6 +101,56 @@ fn extract_member_call<'a>(call: &'a CallExpression<'a>) -> Option<(Span, &'a st
         },
         _ => None,
     }
+}
+
+/// Classify receivers whose built-in type is evident from syntax alone.
+fn literal_format_receiver(expr: &Expression<'_>) -> Option<LocaleFormatReceiver> {
+    match expr.without_parentheses() {
+        Expression::NumericLiteral(_) => Some(LocaleFormatReceiver {
+            number: true,
+            ..Default::default()
+        }),
+        Expression::BigIntLiteral(_) => Some(LocaleFormatReceiver {
+            bigint: true,
+            ..Default::default()
+        }),
+        Expression::UnaryExpression(u) if u.operator == UnaryOperator::UnaryNegation => {
+            literal_format_receiver(&u.argument).filter(|receiver| !receiver.date)
+        }
+        Expression::NewExpression(new_expr) => match new_expr.callee.without_parentheses() {
+            Expression::Identifier(id) if id.name == "Date" => Some(LocaleFormatReceiver {
+                date: true,
+                ..Default::default()
+            }),
+            _ => None,
+        },
+        _ => None,
+    }
+}
+
+/// Describe the built-in method called on `receiver`, or `None` when the method only exists on
+/// a prototype the receiver does not have (e.g. `toLocaleDateString` on a number).
+fn format_method_api_name(receiver: LocaleFormatReceiver, method_name: &str) -> Option<String> {
+    let prototype = match receiver {
+        LocaleFormatReceiver {
+            date: true,
+            number: false,
+            bigint: false,
+        } => "Date",
+        _ if method_name != "toLocaleString" => return None,
+        LocaleFormatReceiver {
+            date: false,
+            number: true,
+            bigint: false,
+        } => "Number",
+        LocaleFormatReceiver {
+            date: false,
+            number: false,
+            bigint: true,
+        } => "BigInt",
+        _ => return Some(format!("{method_name}()")),
+    };
+    Some(format!("{prototype}.prototype.{method_name}()"))
 }
 
 fn is_undefined_expr(expr: &Expression<'_>) -> bool {
@@ -222,6 +274,8 @@ pub fn check_no_hardcoded_locale_new(ctx: &mut LintContext<'_>, new_expr: &NewEx
 /// - `String.prototype.localeCompare(compareString, locales, ...)`,
 ///   `String.prototype.toLocaleLowerCase(locales)`, and
 ///   `String.prototype.toLocaleUpperCase(locales)` (when `tsrs` confirms the receiver is `string`).
+/// - `toLocaleString(locales)`, `toLocaleDateString(locales)`, and `toLocaleTimeString(locales)`
+///   on `Date`, `number`, or `bigint` receivers (literal receivers, or confirmed by `tsrs`).
 pub fn check_no_hardcoded_locale_call(ctx: &mut LintContext<'_>, call: &CallExpression<'_>) {
     if !ctx.config.rules.no_hardcoded_locale.severity.is_enabled() {
         return;
@@ -235,9 +289,21 @@ pub fn check_no_hardcoded_locale_call(ctx: &mut LintContext<'_>, call: &CallExpr
         return;
     }
 
-    let Some((receiver_span, method_name)) = extract_member_call(call) else {
+    let Some((receiver, method_name)) = extract_member_call(call) else {
         return;
     };
+
+    if FORMAT_LOCALE_METHODS.contains(&method_name) {
+        let kind = match ctx.type_ctx.as_mut() {
+            Some(tc) => tc.locale_format_receiver(receiver.span()),
+            None => literal_format_receiver(receiver),
+        };
+        if let Some(api_name) = kind.and_then(|kind| format_method_api_name(kind, method_name)) {
+            check_locale_argument(ctx, call.arguments.first(), &api_name, call.span);
+        }
+        return;
+    }
+
     let Some(&(_, locale_arg_idx)) = STRING_LOCALE_METHODS
         .iter()
         .find(|&&(name, _)| name == method_name)
@@ -248,7 +314,7 @@ pub fn check_no_hardcoded_locale_call(ctx: &mut LintContext<'_>, call: &CallExpr
     let is_string = ctx
         .type_ctx
         .as_mut()
-        .is_some_and(|tc| tc.is_string_receiver(receiver_span));
+        .is_some_and(|tc| tc.is_string_receiver(receiver.span()));
     if !is_string {
         return;
     }
@@ -274,11 +340,16 @@ mod tests {
         cfg.rules.no_hardcoded_locale = RuleEntry::error();
 
         let source = r#"
-// Should flag syntactically (4):
+// Should flag syntactically (9):
 new Intl.DateTimeFormat('en-US');
 Intl.NumberFormat(['en-US', 'en']);
 new Intl.Collator(`fr-FR` as const);
 Intl.getCanonicalLocales('de-DE');
+(123).toLocaleString('en-US');
+(-1.5).toLocaleString(['en-US']);
+10n.toLocaleString('de-DE');
+new Date().toLocaleDateString('ja-JP');
+new Date(0)?.toLocaleTimeString('fr-FR');
 
 // Should NOT flag without type checker:
 new Intl.DateTimeFormat(undefined);
@@ -288,9 +359,15 @@ new Intl.DateTimeFormat([intl.locale, 'en-US']);
 new Intl.DateTimeFormat([]);
 'hello'.toLocaleUpperCase('tr-TR');
 'a'.localeCompare('b', 'en-US');
+(123).toLocaleString();
+(123).toLocaleString(intl.locale);
+(123).toLocaleDateString('en-US');
+new Date().toLocaleDateString(undefined);
+new Money().toLocaleString('en-US');
+value.toLocaleString('en-US');
 "#;
         let diags = lint_source(source, SourceType::ts(), &cfg);
-        assert_eq!(diags.len(), 4, "diagnostics: {diags:#?}");
+        assert_eq!(diags.len(), 9, "diagnostics: {diags:#?}");
         assert!(diags.iter().all(|d| d.rule == "no-hardcoded-locale"));
         assert!(diags.iter().all(|d| d.message.contains("intl.locale")));
     }

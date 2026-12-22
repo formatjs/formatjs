@@ -673,9 +673,12 @@ Rules that use resolved TypeScript types when available:
   variables), using `tsrs` to identify `IntlShape.formatMessage` when available
   and falling back to syntactic matching otherwise.
 - **`no-hardcoded-locale`** _(opt-in)_: flags hardcoded locale literals,
-  constants, enums, and `as const` tuples passed to `Intl` constructors,
-  `Intl.getCanonicalLocales()`, and `String.prototype` locale methods (when
-  `tsrs` confirms a `string` receiver), recommending `intl.locale` instead.
+  constants, enum members, and `as const` tuples passed to `Intl` constructors,
+  `Intl.getCanonicalLocales()`, `String.prototype` locale methods (when `tsrs`
+  confirms a `string` receiver), and `toLocaleString`, `toLocaleDateString`, or
+  `toLocaleTimeString` on `Date`, `number`, or `bigint` receivers, recommending
+  `intl.locale` instead. Values typed as a union of two or more locales are
+  allowed.
 - **`no-unlocalized-sort`** _(opt-in)_: flags `sort()` and `toSorted()` on
   `string` arrays/tuples when called with no comparator or a naive relational
   comparator (`<`, `>`, `<=`, `>=`), recommending `Intl.Collator` or
