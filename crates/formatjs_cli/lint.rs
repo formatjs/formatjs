@@ -390,10 +390,18 @@ fn lint_single_file(
     let source_type = determine_source_type(path)?;
 
     let type_ctx = type_project.and_then(|proj| proj.for_file(path, &source));
+    let type_aware = type_ctx.is_some();
     let mut diagnostics = lint_source_with_types(&source, source_type, &file_config, type_ctx);
     let mut was_fixed = false;
 
     if fix {
+        // Syntactic re-lints cannot see type-aware diagnostics, so directives suppressing
+        // them would look unused and be deleted. The first pass already reported (and
+        // queued fixes for) the directives that are unused with type information.
+        let mut relint_config = file_config.clone();
+        if type_aware {
+            relint_config.report_unused_disable_directives = Severity::Off;
+        }
         for _ in 0..MAX_FIX_PASSES {
             let (updated, applied) = apply_fixes(&source, &diagnostics);
             if applied == 0 || updated == source {
@@ -403,7 +411,7 @@ fn lint_single_file(
             was_fixed = true;
             // After an in-place autofix modifies source text, byte spans no longer match
             // the pre-fix tsrs Program snapshot, so re-lint syntactically.
-            diagnostics = lint_source_with_types(&source, source_type, &file_config, None);
+            diagnostics = lint_source_with_types(&source, source_type, &relint_config, None);
         }
         if was_fixed {
             fs::write(path, &source)
@@ -1092,5 +1100,82 @@ intl.formatMessage({ defaultMessage: 'Hello', description: 'greeting' });
             after,
             "intl.formatMessage({ defaultMessage: 'Hello', description: 'greeting' });\n"
         );
+    }
+
+    #[test]
+    fn lint_fix_preserves_type_aware_disable_directives() {
+        let dir = tempdir().unwrap();
+        fs::write(
+            dir.path().join("tsconfig.json"),
+            r#"{
+              "compilerOptions": {
+                "target": "ES2022",
+                "module": "ESNext",
+                "moduleResolution": "bundler",
+                "strict": true,
+                "noEmit": true
+              },
+              "include": ["**/*.ts"]
+            }"#,
+        )
+        .unwrap();
+        let config_path = dir.path().join(".formatjsrc.json");
+        fs::write(
+            &config_path,
+            r#"{
+              "rules": {
+                "formatjs/enforce-message-types": "error",
+                "formatjs/enforce-description": "error"
+              }
+            }"#,
+        )
+        .unwrap();
+        fs::write(
+            dir.path().join("types.ts"),
+            "export const badCount: string = '42';\n",
+        )
+        .unwrap();
+
+        let needed = "// formatjs-disable-next-line formatjs/enforce-message-types\n";
+        let unused = "// formatjs-disable-next-line formatjs/enforce-description\n";
+        let prelude = "import { badCount } from './types';\n\
+            declare const intl: { formatMessage: (d: any, v?: any) => string };\n";
+        let typed_call = "intl.formatMessage({ defaultMessage: '{count, number}', description: 'count' }, { count: badCount });\n";
+        let plain_call =
+            "intl.formatMessage({ defaultMessage: 'Hello', description: 'greeting' });\n";
+        let file = dir.path().join("app.ts");
+        fs::write(
+            &file,
+            format!("{prelude}{needed}{typed_call}{unused}{plain_call}"),
+        )
+        .unwrap();
+
+        let opts = LintOptions {
+            files: vec![file.to_string_lossy().into_owned()],
+            config: Some(config_path),
+            ..Default::default()
+        };
+        // Only the second directive is unused once type information is available.
+        let before = lint_to_output(&opts).unwrap();
+        assert_eq!(before.error_count, 1, "output:\n{}", before.output);
+        assert_eq!(
+            before.diagnostics[0].rule,
+            "formatjs/unused-disable-directive"
+        );
+
+        let fixed = lint_to_output(&LintOptions {
+            fix: true,
+            ..opts.clone()
+        })
+        .unwrap();
+        assert_eq!(fixed.fixed_files, 1);
+        assert_eq!(fixed.error_count, 0, "output:\n{}", fixed.output);
+        assert_eq!(
+            fs::read_to_string(&file).unwrap(),
+            format!("{prelude}{needed}{typed_call}{plain_call}")
+        );
+
+        let after = lint_to_output(&opts).unwrap();
+        assert_eq!(after.error_count, 0, "output:\n{}", after.output);
     }
 }
