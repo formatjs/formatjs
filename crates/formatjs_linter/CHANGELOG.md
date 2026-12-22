@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.8.1](https://github.com/formatjs/formatjs/compare/formatjs_linter_v0.8.0...formatjs_linter_v0.8.1) (2026-12-22)
+
+
+### Bug Fixes
+
+* **formatjs_linter:** check toLocale*String and allow locale unions in no-hardcoded-locale ([#8572](https://github.com/formatjs/formatjs/issues/8572)) ([9512d9c](https://github.com/formatjs/formatjs/commit/9512d9cd07a8c47a387747fd75e0a1878b0534a3))
+
 ## [0.8.0](https://github.com/formatjs/formatjs/compare/formatjs_linter_v0.7.0...formatjs_linter_v0.8.0) (2026-12-21)
 
 
