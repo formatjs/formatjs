@@ -129,48 +129,48 @@ Polyfills must be loaded in dependency order. Some polyfills depend on others be
 **polyfills.ts**
 
 ```ts
-import {shouldPolyfill as shouldPolyfillGetCanonicalLocales} from '@formatjs/intl-getcanonicallocales/should-polyfill'
-import {shouldPolyfill as shouldPolyfillLocale} from '@formatjs/intl-locale/should-polyfill'
-import {shouldPolyfill as shouldPolyfillPluralRules} from '@formatjs/intl-pluralrules/should-polyfill'
-import {shouldPolyfill as shouldPolyfillNumberFormat} from '@formatjs/intl-numberformat/should-polyfill'
-import {shouldPolyfill as shouldPolyfillDateTimeFormat} from '@formatjs/intl-datetimeformat/should-polyfill'
-import {shouldPolyfill as shouldPolyfillRelativeTimeFormat} from '@formatjs/intl-relativetimeformat/should-polyfill'
+import {shouldPolyfill as shouldPolyfillGetCanonicalLocales} from '@formatjs/intl-getcanonicallocales/should-polyfill.js'
+import {shouldPolyfill as shouldPolyfillLocale} from '@formatjs/intl-locale/should-polyfill.js'
+import {shouldPolyfill as shouldPolyfillPluralRules} from '@formatjs/intl-pluralrules/should-polyfill.js'
+import {shouldPolyfill as shouldPolyfillNumberFormat} from '@formatjs/intl-numberformat/should-polyfill.js'
+import {shouldPolyfill as shouldPolyfillDateTimeFormat} from '@formatjs/intl-datetimeformat/should-polyfill.js'
+import {shouldPolyfill as shouldPolyfillRelativeTimeFormat} from '@formatjs/intl-relativetimeformat/should-polyfill.js'
 
 export async function loadPolyfills(locale: string) {
   // 1. getCanonicalLocales — no deps
   if (shouldPolyfillGetCanonicalLocales()) {
-    await import('@formatjs/intl-getcanonicallocales/polyfill')
+    await import('@formatjs/intl-getcanonicallocales/polyfill.js')
   }
 
   // 2. Locale — depends on getCanonicalLocales
   if (shouldPolyfillLocale()) {
-    await import('@formatjs/intl-locale/polyfill')
+    await import('@formatjs/intl-locale/polyfill.js')
   }
 
   // 3. PluralRules — depends on Locale
   if (shouldPolyfillPluralRules(locale)) {
-    await import('@formatjs/intl-pluralrules/polyfill-force')
-    await import(`@formatjs/intl-pluralrules/locale-data/${locale}`)
+    await import('@formatjs/intl-pluralrules/polyfill-force.js')
+    await import(`@formatjs/intl-pluralrules/locale-data/${locale}.js`)
   }
 
   // 4. NumberFormat — depends on PluralRules, Locale
   if (shouldPolyfillNumberFormat(locale)) {
-    await import('@formatjs/intl-numberformat/polyfill-force')
-    await import(`@formatjs/intl-numberformat/locale-data/${locale}`)
+    await import('@formatjs/intl-numberformat/polyfill-force.js')
+    await import(`@formatjs/intl-numberformat/locale-data/${locale}.js`)
   }
 
   // 5. DateTimeFormat — depends on Locale
   if (shouldPolyfillDateTimeFormat(locale)) {
-    await import('@formatjs/intl-datetimeformat/polyfill-force')
-    await import(`@formatjs/intl-datetimeformat/locale-data/${locale}`)
+    await import('@formatjs/intl-datetimeformat/polyfill-force.js')
+    await import(`@formatjs/intl-datetimeformat/locale-data/${locale}.js`)
     // Add timezone data if needed
-    await import('@formatjs/intl-datetimeformat/add-all-tz')
+    await import('@formatjs/intl-datetimeformat/add-all-tz.js')
   }
 
   // 6. RelativeTimeFormat — depends on PluralRules, Locale
   if (shouldPolyfillRelativeTimeFormat(locale)) {
-    await import('@formatjs/intl-relativetimeformat/polyfill-force')
-    await import(`@formatjs/intl-relativetimeformat/locale-data/${locale}`)
+    await import('@formatjs/intl-relativetimeformat/polyfill-force.js')
+    await import(`@formatjs/intl-relativetimeformat/locale-data/${locale}.js`)
   }
 }
 ```
@@ -189,9 +189,9 @@ Only import the locales your app supports:
 
 ```ts
 // Good — only 3 locales
-import '@formatjs/intl-numberformat/locale-data/en'
-import '@formatjs/intl-numberformat/locale-data/fr'
-import '@formatjs/intl-numberformat/locale-data/de'
+import '@formatjs/intl-numberformat/locale-data/en.js'
+import '@formatjs/intl-numberformat/locale-data/fr.js'
+import '@formatjs/intl-numberformat/locale-data/de.js'
 ```
 
 If your app supports many locales, use dynamic `import()` to load them on demand (see the polyfills.ts example above).
@@ -199,7 +199,7 @@ If your app supports many locales, use dynamic `import()` to load them on demand
 For `@formatjs/intl-datetimeformat`, timezone data is also significant. If you only need a few timezones, import them selectively instead of using `add-all-tz`:
 
 ```ts
-import '@formatjs/intl-datetimeformat/add-golden-tz'
+import '@formatjs/intl-datetimeformat/add-golden-tz.js'
 ```
 
 ## Locale matching performance
@@ -298,4 +298,4 @@ If your app loads many locales eagerly, the locale matcher may be doing expensiv
 
 ### Missing timezone data
 
-`@formatjs/intl-datetimeformat` requires explicit timezone data imports. If you see incorrect timezone behavior, add `@formatjs/intl-datetimeformat/add-all-tz` or selectively import the timezones you need.
+`@formatjs/intl-datetimeformat` requires explicit timezone data imports. If you see incorrect timezone behavior, add `@formatjs/intl-datetimeformat/add-all-tz.js` or selectively import the timezones you need.
