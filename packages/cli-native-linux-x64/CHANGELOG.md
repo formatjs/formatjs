@@ -1,5 +1,7 @@
 # Changelog
 
+## [1.1.54](https://github.com/formatjs/formatjs/compare/@formatjs/cli-native-linux-x64@1.1.53...@formatjs/cli-native-linux-x64@1.1.54) (2026-12-22)
+
 ## [1.1.53](https://github.com/formatjs/formatjs/compare/@formatjs/cli-native-linux-x64@1.1.52...@formatjs/cli-native-linux-x64@1.1.53) (2026-12-21)
 
 ## [1.1.52](https://github.com/formatjs/formatjs/compare/@formatjs/cli-native-linux-x64@1.1.51...@formatjs/cli-native-linux-x64@1.1.52) (2026-12-20)

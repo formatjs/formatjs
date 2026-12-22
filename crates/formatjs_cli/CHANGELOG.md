@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.20.1](https://github.com/formatjs/formatjs/compare/formatjs_cli_v1.20.0...formatjs_cli_v1.20.1) (2026-12-22)
+
+
+### Bug Fixes
+
+* **formatjs_cli:** preserve type-aware disable directives during lint --fix ([#8568](https://github.com/formatjs/formatjs/issues/8568)) ([c250ac8](https://github.com/formatjs/formatjs/commit/c250ac885d361858e8de4f8d1f8922e83cef10a5))
+
 ## [1.20.0](https://github.com/formatjs/formatjs/compare/formatjs_cli_v1.19.0...formatjs_cli_v1.20.0) (2026-12-21)
 
 
