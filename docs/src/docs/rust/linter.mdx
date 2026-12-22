@@ -193,12 +193,15 @@ const heading = intl.formatMessage(
 Flags hardcoded locale arguments passed to `Intl` constructors
 (`DateTimeFormat`, `NumberFormat`, `RelativeTimeFormat`, `ListFormat`,
 `PluralRules`, `Collator`, `DisplayNames`, `Segmenter`, `DurationFormat`),
-`Intl.getCanonicalLocales()`, and `String.prototype` locale methods
+`Intl.getCanonicalLocales()`, `String.prototype` locale methods
 (`localeCompare`, `toLocaleLowerCase`, `toLocaleUpperCase`) when `tsrs` confirms
-the receiver is `string`. Uses `tsrs` to catch not only inline string literals
-and literal arrays but also constants, enums, string literal unions, and
-`as const` tuples, while allowing dynamic `string` / `readonly string[]` values
-such as `intl.locale`, `useIntl().locale`, `navigator.languages`, and omitted or
+the receiver is `string`, and `toLocaleString`, `toLocaleDateString`, and
+`toLocaleTimeString` on `Date`, `number`, or `bigint` receivers. Without type
+information, those formatting methods are only checked on literal receivers such
+as `(123)` or `new Date()`. Uses `tsrs` to catch not only inline string literals
+and literal arrays but also constants, enum members, and `as const` tuples,
+while allowing unions of two or more locales (such as `'en' | 'ja'`) and dynamic
+`string` / `readonly string[]` values such as `intl.locale`, `useIntl().locale`, `navigator.languages`, and omitted or
 `undefined` locale arguments.
 
 ```ts
@@ -206,6 +209,7 @@ such as `intl.locale`, `useIntl().locale`, `navigator.languages`, and omitted or
 const fmt = new Intl.DateTimeFormat('en-US')
 const EN = 'en-US'
 const cmp = a.localeCompare(b, EN)
+const total = price.toLocaleString('en-US')
 
 // Valid
 const fmt = new Intl.DateTimeFormat(intl.locale)

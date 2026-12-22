@@ -45,6 +45,15 @@ pub enum NativeLocaleReceiverKind {
     DateOrNumber,
 }
 
+/// Built-in prototypes with locale-aware formatting methods found among the non-nullish
+/// members of a receiver type.
+#[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
+pub(crate) struct LocaleFormatReceiver {
+    pub(crate) date: bool,
+    pub(crate) number: bool,
+    pub(crate) bigint: bool,
+}
+
 /// Resolution result for identifying `IntlShape.formatMessage` calls via TypeScript types.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum FormatMessageCallResolution {
@@ -752,9 +761,25 @@ impl FileTypeContext<'_> {
         &mut self,
         span: Span,
     ) -> Option<NativeLocaleReceiverKind> {
+        match self.locale_format_receiver(span)? {
+            LocaleFormatReceiver { bigint: true, .. } => None,
+            LocaleFormatReceiver {
+                date: true,
+                number: true,
+                ..
+            } => Some(NativeLocaleReceiverKind::DateOrNumber),
+            LocaleFormatReceiver { date: true, .. } => Some(NativeLocaleReceiverKind::Date),
+            LocaleFormatReceiver { number: true, .. } => Some(NativeLocaleReceiverKind::Number),
+            _ => None,
+        }
+    }
+
+    /// Returns the built-in prototypes the receiver at `span` can resolve to, or `None` unless
+    /// TypeScript confirms that every non-nullish member is `Date`, `number`, or `bigint`.
+    pub(crate) fn locale_format_receiver(&mut self, span: Span) -> Option<LocaleFormatReceiver> {
         let node = self.find_node_at_span(span)?;
         let ty = self.checker.get_type_at_location(node);
-        classify_native_locale_type(&mut self.checker, ty)
+        classify_locale_format_receiver(&mut self.checker, ty)
     }
 
     /// Classify whether a call expression is a FormatJS `IntlShape.formatMessage` call.
@@ -812,17 +837,18 @@ impl FileTypeContext<'_> {
     }
 
     /// Returns `true` if TypeScript resolves the expression at `span` to a hardcoded locale type:
-    /// a string literal (including string enum members), a union of string literals (optionally
-    /// with `null`/`undefined`), or an array/readonly-array/tuple whose element type(s) are all
-    /// string literals (such as `as const` arrays/tuples).
+    /// a single string literal (including string enum members, optionally with
+    /// `null`/`undefined`), or an array/readonly-array/tuple whose element type(s) are each a
+    /// single string literal (such as `as const` arrays/tuples).
     ///
-    /// Returns `false` for dynamic `string`, `string[]`, `readonly string[]`, `undefined`,
+    /// Returns `false` for unions of two or more literals (e.g. `"en" | "ja"`), which describe a
+    /// locale selected at runtime, and for dynamic `string`, `string[]`, `readonly string[]`, `undefined`,
     /// `any`, `unknown`, and non-literal types.
     pub fn is_hardcoded_locale_type(&mut self, span: Span) -> bool {
         let Some(ty) = self.get_value_type_at_span(span) else {
             return false;
         };
-        is_hardcoded_locale_ts_type(&mut self.checker, ty, 0)
+        is_hardcoded_locale_ts_type(&mut self.checker, ty)
     }
 
     /// Returns `true` if TypeScript confirms that all non-nullish members of the receiver
@@ -1739,67 +1765,44 @@ fn is_boxed_number_type(ty: P<Type>) -> bool {
     ty.symbol().is_some_and(|sym| sym.name() == "Number")
 }
 
-fn classify_single_native_locale_type(ty: P<Type>) -> Option<NativeLocaleReceiverKind> {
-    let flags = ty.flags();
-    if flags.intersects(TypeFlags::Number | TypeFlags::NumberLiteral) {
-        return Some(NativeLocaleReceiverKind::Number);
-    }
-    if is_date_type(ty) {
-        return Some(NativeLocaleReceiverKind::Date);
-    }
-    if is_boxed_number_type(ty) {
-        return Some(NativeLocaleReceiverKind::Number);
-    }
-    None
+fn is_bigint_type(ty: P<Type>) -> bool {
+    ty.flags()
+        .intersects(TypeFlags::BigInt | TypeFlags::BigIntLiteral)
+        || (ty.flags().contains(TypeFlags::Object)
+            && ty.symbol().is_some_and(|sym| sym.name() == "BigInt"))
 }
 
-fn classify_native_locale_type(
+fn classify_locale_format_receiver(
     checker: &mut Checker,
     ty: P<Type>,
-) -> Option<NativeLocaleReceiverKind> {
+) -> Option<LocaleFormatReceiver> {
     let ty = resolve_type_parameter(checker, ty);
-    let flags = ty.flags();
-    if flags.intersects(
-        TypeFlags::AnyOrUnknown
-            | TypeFlags::Never
-            | TypeFlags::TypeParameter
-            | TypeFlags::IndexedAccess
-            | TypeFlags::Conditional
-            | TypeFlags::Substitution,
-    ) {
-        return None;
-    }
+    let members = if ty.is_union() {
+        ty.types().to_vec()
+    } else {
+        vec![ty]
+    };
 
-    if ty.is_union() {
-        let mut has_date = false;
-        let mut has_number = false;
-        for &member in ty.types() {
-            let member = resolve_type_parameter(checker, member);
-            if member
-                .flags()
-                .intersects(TypeFlags::Null | TypeFlags::Undefined | TypeFlags::Void)
-            {
-                continue;
-            }
-            match classify_single_native_locale_type(member) {
-                Some(NativeLocaleReceiverKind::Date) => has_date = true,
-                Some(NativeLocaleReceiverKind::Number) => has_number = true,
-                Some(NativeLocaleReceiverKind::DateOrNumber) => {
-                    has_date = true;
-                    has_number = true;
-                }
-                None => return None,
-            }
+    let mut receiver = LocaleFormatReceiver::default();
+    for member in members {
+        let member = resolve_type_parameter(checker, member);
+        let flags = member.flags();
+        if flags.intersects(TypeFlags::Null | TypeFlags::Undefined | TypeFlags::Void) {
+            continue;
         }
-        return match (has_date, has_number) {
-            (true, false) => Some(NativeLocaleReceiverKind::Date),
-            (false, true) => Some(NativeLocaleReceiverKind::Number),
-            (true, true) => Some(NativeLocaleReceiverKind::DateOrNumber),
-            (false, false) => None,
-        };
+        if is_date_type(member) {
+            receiver.date = true;
+        } else if flags.intersects(TypeFlags::Number | TypeFlags::NumberLiteral)
+            || is_boxed_number_type(member)
+        {
+            receiver.number = true;
+        } else if is_bigint_type(member) {
+            receiver.bigint = true;
+        } else {
+            return None;
+        }
     }
-
-    classify_single_native_locale_type(ty)
+    (receiver != LocaleFormatReceiver::default()).then_some(receiver)
 }
 
 fn is_named_object_type(ty: P<Type>) -> bool {
@@ -1909,90 +1912,48 @@ fn is_string_receiver_type(checker: &mut Checker, ty: P<Type>) -> bool {
     is_single_string_type(ty)
 }
 
-fn is_hardcoded_locale_element_type(checker: &mut Checker, ty: P<Type>, depth: u8) -> bool {
-    if depth > 4 {
-        return false;
-    }
+/// Returns the only non-nullish member of `ty`, or `None` when there are none or several.
+fn sole_non_nullish_type(checker: &mut Checker, ty: P<Type>) -> Option<P<Type>> {
     let ty = resolve_type_parameter(checker, ty);
-    let flags = ty.flags();
-    if flags.intersects(
-        TypeFlags::AnyOrUnknown
-            | TypeFlags::Never
-            | TypeFlags::TypeParameter
-            | TypeFlags::IndexedAccess
-            | TypeFlags::Conditional
-            | TypeFlags::Substitution,
-    ) {
-        return false;
+    if !ty.is_union() {
+        return Some(ty);
     }
-    if ty.is_union() {
-        let mut has_literal = false;
-        for &member in ty.types() {
-            let m = resolve_type_parameter(checker, member);
-            if m.flags()
-                .intersects(TypeFlags::Null | TypeFlags::Undefined | TypeFlags::Void)
-            {
-                continue;
-            }
-            if is_hardcoded_locale_element_type(checker, m, depth + 1) {
-                has_literal = true;
-            } else {
-                return false;
-            }
-        }
-        return has_literal;
+    let mut members = ty.types().iter().copied().filter(|member| {
+        !member
+            .flags()
+            .intersects(TypeFlags::Null | TypeFlags::Undefined | TypeFlags::Void)
+    });
+    let sole = members.next()?;
+    if members.next().is_some() {
+        return None;
     }
-    flags.contains(TypeFlags::StringLiteral)
+    Some(resolve_type_parameter(checker, sole))
 }
 
-fn is_hardcoded_locale_ts_type(checker: &mut Checker, ty: P<Type>, depth: u8) -> bool {
-    if depth > 4 {
+fn is_single_string_literal_type(checker: &mut Checker, ty: P<Type>) -> bool {
+    sole_non_nullish_type(checker, ty)
+        .is_some_and(|ty| ty.flags().contains(TypeFlags::StringLiteral))
+}
+
+fn is_hardcoded_locale_ts_type(checker: &mut Checker, ty: P<Type>) -> bool {
+    // A union of several locales is a runtime choice, not a hardcoded one.
+    let Some(ty) = sole_non_nullish_type(checker, ty) else {
         return false;
-    }
-    let ty = resolve_type_parameter(checker, ty);
-    let flags = ty.flags();
-    if flags.intersects(
-        TypeFlags::AnyOrUnknown
-            | TypeFlags::Never
-            | TypeFlags::TypeParameter
-            | TypeFlags::IndexedAccess
-            | TypeFlags::Conditional
-            | TypeFlags::Substitution,
-    ) {
-        return false;
-    }
-    if ty.is_union() {
-        let mut has_hardcoded = false;
-        for &member in ty.types() {
-            let m = resolve_type_parameter(checker, member);
-            if m.flags()
-                .intersects(TypeFlags::Null | TypeFlags::Undefined | TypeFlags::Void)
-            {
-                continue;
-            }
-            if is_hardcoded_locale_ts_type(checker, m, depth + 1) {
-                has_hardcoded = true;
-            } else {
-                return false;
-            }
-        }
-        return has_hardcoded;
-    }
-    if flags.contains(TypeFlags::StringLiteral) {
+    };
+    if ty.flags().contains(TypeFlags::StringLiteral) {
         return true;
     }
     if checker.is_array_type(ty) {
-        let Some(elem_ty) = checker.get_element_type_of_array_type_exported(ty) else {
-            return false;
-        };
-        return is_hardcoded_locale_element_type(checker, elem_ty, depth + 1);
+        return checker
+            .get_element_type_of_array_type_exported(ty)
+            .is_some_and(|elem| is_single_string_literal_type(checker, elem));
     }
     if ty.is_tuple_type() {
         let elem_types = checker.get_type_arguments(ty);
         return !elem_types.is_empty()
             && elem_types
                 .iter()
-                .all(|&elem| is_hardcoded_locale_element_type(checker, elem, depth + 1));
+                .all(|&elem| is_single_string_literal_type(checker, elem));
     }
     false
 }
@@ -3657,14 +3618,12 @@ function upperGeneric<T extends string>(s: T) {
   return s.toLocaleUpperCase("tr-TR");
 }
 
-// Positive cases (21 diagnostics total including upperGeneric above):
+// Positive cases (19 diagnostics total including upperGeneric above):
 new Intl.DateTimeFormat("en-US");
 Intl.NumberFormat(["en-US", "en"]);
 new Intl.RelativeTimeFormat(DEFAULT_LOCALE);
 new Intl.ListFormat(FALLBACK_LOCALES);
 new Intl.PluralRules(SupportedLocale.En);
-new Intl.Collator(enumLocale);
-new Intl.DisplayNames(literalUnion, { type: "region" });
 new Intl.Segmenter(`ja-JP`);
 new Intl.DurationFormat("de-DE");
 Intl.getCanonicalLocales("fr-FR");
@@ -3692,6 +3651,8 @@ new Intl.DateTimeFormat([]);
 new Intl.DateTimeFormat(anyVal);
 new Intl.DateTimeFormat(unknownVal as any);
 Intl.getCanonicalLocales(dynamicLocale);
+new Intl.Collator(enumLocale);
+new Intl.DisplayNames(literalUnion, { type: "region" });
 
 str.localeCompare("other");
 str.localeCompare("other", undefined);
@@ -3729,7 +3690,7 @@ new Intl.DateTimeFormat("en-US");
         cfg.rules.no_hardcoded_locale = RuleEntry::error();
 
         let diags = lint_project_file(&dir, &project, "app.ts", &cfg);
-        assert_eq!(diags.len(), 21, "diagnostics: {diags:#?}");
+        assert_eq!(diags.len(), 19, "diagnostics: {diags:#?}");
         for diag in &diags {
             assert_eq!(diag.rule, "no-hardcoded-locale");
             assert!(
@@ -3750,6 +3711,141 @@ new Intl.DateTimeFormat("en-US");
             !strict_diags.iter().any(|d| d.rule == "no-hardcoded-locale"),
             "strict should not enable no-hardcoded-locale"
         );
+    }
+
+    fn hardcoded_locale_lines(source: &str) -> Vec<usize> {
+        let (dir, project) = create_ts_project(&[("app.ts", source)]);
+        let mut cfg = LintConfig::default();
+        cfg.rules.no_hardcoded_locale = RuleEntry::error();
+        lint_project_file(&dir, &project, "app.ts", &cfg)
+            .iter()
+            .map(|d| source[..d.start as usize].matches('\n').count() + 1)
+            .collect()
+    }
+
+    /// Lines of `source` ending in `// error`, which mark where diagnostics are expected.
+    fn expected_error_lines(source: &str) -> Vec<usize> {
+        source
+            .lines()
+            .enumerate()
+            .filter(|(_, line)| line.ends_with("// error"))
+            .map(|(i, _)| i + 1)
+            .collect()
+    }
+
+    #[test]
+    fn no_hardcoded_locale_checks_number_date_and_bigint_formatting() {
+        let source = r#"
+const LOCALE = "en-US";
+const LOCALES = ["en-US", "en"] as const;
+declare const locale: string;
+declare const num: number;
+declare const big: bigint;
+declare const date: Date;
+declare const maybeDate: Date | null | undefined;
+declare const numOrBig: number | bigint;
+declare const dateOrNum: Date | number;
+declare const numOrString: number | string;
+declare const anyVal: any;
+class Money {
+  toLocaleString(_locales?: string): string { return ""; }
+  toLocaleDateString(_locales?: string): string { return ""; }
+}
+declare const money: Money;
+declare const numOrMoney: number | Money;
+function generic<T extends number>(value: T) {
+  return value.toLocaleString("en-US"); // error
+}
+
+num.toLocaleString("en-US"); // error
+num.toLocaleString(["en-US", "en"], { maximumFractionDigits: 2 }); // error
+num.toLocaleString(LOCALE); // error
+num["toLocaleString"](LOCALES); // error
+(123).toLocaleString("en-US"); // error
+big.toLocaleString("de-DE"); // error
+10n.toLocaleString("de-DE"); // error
+numOrBig.toLocaleString("en-US"); // error
+dateOrNum.toLocaleString("en-US"); // error
+date.toLocaleString("en-US"); // error
+date.toLocaleDateString("ja-JP", { month: "long" }); // error
+date.toLocaleTimeString(`fr-FR`); // error
+maybeDate?.toLocaleDateString("en-US"); // error
+new Date().toLocaleDateString("ja-JP"); // error
+
+num.toLocaleString();
+num.toLocaleString(undefined, { maximumFractionDigits: 2 });
+num.toLocaleString(locale);
+num.toLocaleString([locale, "en-US"]);
+date.toLocaleDateString(locale);
+date.toLocaleTimeString([], { hour: "numeric" });
+num.toFixed(2);
+money.toLocaleString("en-US");
+money.toLocaleDateString("en-US");
+numOrMoney.toLocaleString("en-US");
+numOrString.toLocaleString("en-US");
+anyVal.toLocaleString("en-US");
+// formatjs-disable-next-line no-hardcoded-locale
+num.toLocaleString("en-US");
+"#;
+        assert_eq!(hardcoded_locale_lines(source), expected_error_lines(source));
+    }
+
+    #[test]
+    fn no_hardcoded_locale_allows_unions_of_multiple_locales() {
+        let source = r#"
+type Locale = "en" | "fr" | "de";
+enum LocaleEnum { En = "en", Fr = "fr" }
+const EN = ["en"] as const;
+const JA = ["ja"] as const;
+declare const num: number;
+declare const str: string;
+declare const enumLocale: LocaleEnum;
+declare const localeList: readonly Locale[];
+declare const localeTuple: readonly [Locale, "en"];
+declare const eitherTuple: typeof EN | typeof JA;
+declare const single: "en";
+declare const maybeSingle: "en" | undefined;
+declare const singleList: "en"[];
+
+function format(inline: "en" | "ja", alias: Locale, optional?: Locale) {
+  new Intl.NumberFormat(inline);
+  new Intl.DateTimeFormat(alias);
+  new Intl.DateTimeFormat(optional);
+  new Intl.Collator([alias]);
+  str.localeCompare("b", alias);
+  num.toLocaleString(inline);
+  new Date().toLocaleDateString(alias);
+}
+function generic<T extends Locale>(locale: T) {
+  return new Intl.NumberFormat(locale);
+}
+new Intl.NumberFormat(enumLocale);
+new Intl.NumberFormat(localeList);
+new Intl.NumberFormat(localeTuple);
+new Intl.NumberFormat(eitherTuple);
+new Intl.NumberFormat(LOCALES_BY_REGION.us as Locale);
+declare const LOCALES_BY_REGION: Record<string, string>;
+
+new Intl.NumberFormat(LocaleEnum.En); // error
+new Intl.NumberFormat(EN); // error
+new Intl.NumberFormat(["en", "fr"]); // error
+new Intl.NumberFormat(single); // error
+new Intl.NumberFormat(maybeSingle); // error
+new Intl.NumberFormat(singleList); // error
+"#;
+        assert_eq!(hardcoded_locale_lines(source), expected_error_lines(source));
+    }
+
+    #[test]
+    fn no_native_locale_format_still_ignores_bigint() {
+        let (dir, project) = create_ts_project(&[(
+            "app.ts",
+            "declare const big: bigint;\ndeclare const either: number | bigint;\nbig.toLocaleString();\neither.toLocaleString();\n",
+        )]);
+        let mut cfg = LintConfig::default();
+        cfg.rules.no_native_locale_format = RuleEntry::error();
+        let diags = lint_project_file(&dir, &project, "app.ts", &cfg);
+        assert!(diags.is_empty(), "diagnostics: {diags:#?}");
     }
 
     #[test]
