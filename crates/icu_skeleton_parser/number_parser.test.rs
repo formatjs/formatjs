@@ -861,6 +861,30 @@ fn test_integration_currency_full_name() {
 }
 
 #[test]
+fn test_integration_currency_unit_widths() {
+    let parse = |skeleton: &str| {
+        parse_number_skeleton(&NumberSkeletonToken::parse_from_string(skeleton).unwrap()).unwrap()
+    };
+
+    let short = parse("currency/SEK unit-width-short");
+    assert_eq!(
+        short.currency_display(),
+        Some(&NumberFormatOptionsCurrencyDisplay::Symbol)
+    );
+    assert_eq!(
+        short.unit_display(),
+        Some(&NumberFormatOptionsUnitDisplay::Short)
+    );
+
+    let iso_code = parse("currency/SEK unit-width-iso-code");
+    assert_eq!(
+        iso_code.currency_display(),
+        Some(&NumberFormatOptionsCurrencyDisplay::Code)
+    );
+    assert_eq!(iso_code.unit_display(), None);
+}
+
+#[test]
 fn test_integration_unit_meter() {
     // "measure-unit/length-meter .00##/@@@"
     let tokens =

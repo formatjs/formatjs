@@ -177,6 +177,17 @@ const numberSkeletonResults = {
     style: 'currency',
     unitDisplay: 'long',
   },
+  'currency/SEK unit-width-short': {
+    currency: 'SEK',
+    currencyDisplay: 'symbol',
+    style: 'currency',
+    unitDisplay: 'short',
+  },
+  'currency/SEK unit-width-iso-code': {
+    currency: 'SEK',
+    currencyDisplay: 'code',
+    style: 'currency',
+  },
   'measure-unit/length-meter .00##/@@@': {
     maximumFractionDigits: 4,
     maximumSignificantDigits: 3,
