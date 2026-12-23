@@ -180,6 +180,26 @@ fn ported_language_styles_region_composition_and_fallbacks() {
         standard_short.of("en-GB").unwrap().as_deref(),
         Some("English（UK）")
     );
+    // The pack has no narrow names, so narrow uses the short ones.
+    let narrow = formatter(Options {
+        style: Style::Narrow,
+        ..Options::default()
+    });
+    assert_eq!(narrow.of("en-GB").unwrap().as_deref(), Some("UK English"));
+    assert_eq!(
+        narrow.of("en-US").unwrap().as_deref(),
+        Some("English（United States）")
+    );
+    let narrow_region = formatter(Options {
+        kind: Type::Region,
+        style: Style::Narrow,
+        ..Options::default()
+    });
+    assert_eq!(narrow_region.of("GB").unwrap().as_deref(), Some("UK"));
+    assert_eq!(
+        narrow_region.of("US").unwrap().as_deref(),
+        Some("United States")
+    );
     let none = formatter(Options {
         fallback: Fallback::None,
         ..Options::default()

@@ -81,12 +81,17 @@ struct Styles {
     narrow: CompactStrMap,
 }
 impl Styles {
-    fn fields(&self, style: Style) -> &CompactStrMap {
-        match style {
-            Style::Long => &self.long,
-            Style::Short => &self.short,
-            Style::Narrow => &self.narrow,
-        }
+    // CLDR has short but no narrow variants for most names. Narrow uses the short
+    // name before the long one, like CLDR root's `year-narrow` to `year-short` alias.
+    fn tables(&self, style: Style) -> impl Iterator<Item = &CompactStrMap> {
+        let first = match style {
+            Style::Narrow => 0,
+            Style::Short => 1,
+            Style::Long => 2,
+        };
+        [&self.narrow, &self.short, &self.long]
+            .into_iter()
+            .skip(first)
     }
 
     fn name(&self, style: Style, code: &str) -> Option<&str> {
@@ -99,14 +104,13 @@ impl Styles {
         code: &str,
         legacy_code: Option<&str>,
     ) -> Option<&str> {
-        let fields = self.fields(style);
         // ECMA-402 §12.3.3 step 6 checks field presence, including empty names.
         // https://tc39.es/ecma402/#sec-Intl.DisplayNames.prototype.of
-        fields
-            .get(code)
-            .or_else(|| legacy_code.and_then(|legacy| fields.get(legacy)))
-            .or_else(|| self.long.get(code))
-            .or_else(|| legacy_code.and_then(|legacy| self.long.get(legacy)))
+        self.tables(style).find_map(|fields| {
+            fields
+                .get(code)
+                .or_else(|| legacy_code.and_then(|legacy| fields.get(legacy)))
+        })
     }
 }
 #[derive(Deserialize)]
@@ -670,9 +674,7 @@ fn match_variant_language<'a>(
     let mut code = parts[0];
     let mut consumed = Vec::new();
     let prefix = format!("{}-", parts[0]);
-    let tables = [fields.fields(style), &fields.long];
-    let table_count = if style == Style::Long { 1 } else { 2 };
-    for table in &tables[..table_count] {
+    for table in fields.tables(style) {
         for (candidate, _) in table.range_from(&prefix) {
             let Some(suffix) = candidate.strip_prefix(&prefix) else {
                 break;
