@@ -90,6 +90,37 @@ fn ties_use_registration_order_and_cyclic_year_ranges_require_calendar_fields() 
 }
 
 #[test]
+fn date_with_time_zone_name_keeps_locale_padding() {
+    use formatjs_intl_datetimeformat::{
+        fields::ZoneWidth,
+        registry::{Registry, ResolutionOptions},
+        selection::{Options, Snapshot},
+    };
+    let mut registry = Registry::default();
+    registry
+        .add_locale_data(include_str!(env!("FORMATJS_DATETIME_FR")))
+        .unwrap();
+    let resolution = registry
+        .resolve(&["fr".into()], &ResolutionOptions::default())
+        .unwrap();
+    let components = Components {
+        year: Some(NumericWidth::Numeric),
+        month: Some(Width::Numeric),
+        day: Some(NumericWidth::Numeric),
+        time_zone_name: Some(ZoneWidth::Short),
+        ..Components::default()
+    };
+    let config = Snapshot::capture(&registry, resolution, components)
+        .unwrap()
+        .select(&Options::default())
+        .unwrap();
+    let selected = config.profile().components;
+    assert_eq!(selected.day, Some(NumericWidth::TwoDigit));
+    assert_eq!(selected.month, Some(Width::TwoDigit));
+    assert_eq!(selected.year, Some(NumericWidth::Numeric));
+}
+
+#[test]
 fn unknown_pattern_fields_retain_position_and_epoch_in_their_ilnd_value() {
     use formatjs_intl_datetimeformat::{
         registry::{Registry, ResolutionOptions},

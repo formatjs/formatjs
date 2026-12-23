@@ -9,12 +9,13 @@ import {
 import bs from '#packages/intl-datetimeformat/tests/locale-data/bs.json' with {type: 'json'}
 import de from '#packages/intl-datetimeformat/tests/locale-data/de.json' with {type: 'json'}
 import en from '#packages/intl-datetimeformat/tests/locale-data/en.json' with {type: 'json'}
+import enGB from '#packages/intl-datetimeformat/tests/locale-data/en-GB.json' with {type: 'json'}
 import fi from '#packages/intl-datetimeformat/tests/locale-data/fi.json' with {type: 'json'}
 import ko from '#packages/intl-datetimeformat/tests/locale-data/ko.json' with {type: 'json'}
 import ru from '#packages/intl-datetimeformat/tests/locale-data/ru.json' with {type: 'json'}
 import {describe, expect, it} from 'vitest'
 // @ts-ignore
-DateTimeFormat.__addLocaleData(bs, de, en, fi, ko, ru)
+DateTimeFormat.__addLocaleData(bs, de, en, enGB, fi, ko, ru)
 DateTimeFormat.__addTZData(allData)
 
 it.each([
@@ -74,6 +75,19 @@ it.each([
     'January 15 at Eastern Standard Time',
   ],
   ['de', 'Europe/Berlin', {timeZoneName: 'short'}, '15.1.2026, MEZ'],
+  ['en-GB', 'UTC', {timeZoneName: 'short'}, '15/01/2026, UTC'],
+  [
+    'en-GB',
+    'UTC',
+    {
+      weekday: 'short',
+      year: 'numeric',
+      month: 'numeric',
+      day: 'numeric',
+      timeZoneName: 'short',
+    },
+    'Thu, 15/01/2026, UTC',
+  ],
 ] as const)(
   'keeps date and zone fields for %s in %s',
   (locale, timeZone, options, expected) => {
