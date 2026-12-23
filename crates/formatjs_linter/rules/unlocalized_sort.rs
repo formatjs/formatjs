@@ -1,6 +1,8 @@
 use crate::diagnostic::LintDiagnostic;
 use crate::rules::LintContext;
+use crate::rules::usage::{is_canonical_order, is_identifier_list};
 use oxc::ast_visit::{Visit, walk};
+use oxc_ast::AstKind;
 use oxc_ast::ast::{
     ArrowFunctionExpression, BinaryExpression, BindingPattern, CallExpression, ChainElement, Class,
     Expression, Function, UnaryOperator,
@@ -39,6 +41,14 @@ fn extract_member_call<'a>(call: &'a CallExpression<'a>) -> Option<(Span, &'a st
             }
             _ => None,
         },
+        _ => None,
+    }
+}
+
+fn receiver_expression<'r, 'a>(call: &'r CallExpression<'a>) -> Option<&'r Expression<'a>> {
+    match call.callee.without_parentheses() {
+        Expression::StaticMemberExpression(member) => Some(&member.object),
+        Expression::ComputedMemberExpression(member) => Some(&member.object),
         _ => None,
     }
 }
@@ -192,7 +202,14 @@ fn is_naive_relational_comparator(expr: &Expression<'_>) -> bool {
 /// Requires a `FileTypeContext` (`tsrs`) to confirm the receiver is an array/readonly-array/tuple
 /// of `string` so `number[]`, object arrays, `any[]`/`unknown[]`, and custom classes are never
 /// flagged. When `type_ctx` is `None`, this rule is a graceful no-op.
-pub fn check_no_unlocalized_sort(ctx: &mut LintContext<'_>, call: &CallExpression<'_>) {
+///
+/// Code-unit order is the right choice when it only has to be stable, so sorts of object keys and
+/// file names, and sorts that are serialized, joined into a key, or compared, are skipped.
+pub fn check_no_unlocalized_sort(
+    ctx: &mut LintContext<'_>,
+    call: &CallExpression<'_>,
+    ancestors: &[AstKind<'_>],
+) {
     let severity = ctx.config.rules.no_unlocalized_sort.severity;
     if !severity.is_enabled() {
         return;
@@ -213,6 +230,12 @@ pub fn check_no_unlocalized_sort(ctx: &mut LintContext<'_>, call: &CallExpressio
         },
     };
     if !is_naive {
+        return;
+    }
+
+    if is_canonical_order(ancestors, call.span)
+        || receiver_expression(call).is_some_and(is_identifier_list)
+    {
         return;
     }
 

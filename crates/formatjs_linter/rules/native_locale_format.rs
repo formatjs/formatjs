@@ -1,8 +1,11 @@
 use crate::diagnostic::LintDiagnostic;
 use crate::rules::LintContext;
+use crate::rules::usage::is_machine_number;
 use crate::type_context::NativeLocaleReceiverKind;
-use oxc_ast::ast::{CallExpression, ChainElement, Expression};
+use oxc_ast::AstKind;
+use oxc_ast::ast::{ArrayExpressionElement, CallExpression, ChainElement, Expression};
 use oxc_span::{GetSpan, Span};
+use oxc_syntax::operator::UnaryOperator;
 
 const RULE: &str = "no-native-locale-format";
 
@@ -44,12 +47,35 @@ fn extract_member_call<'a>(call: &'a CallExpression<'a>) -> Option<(Span, &'a st
     }
 }
 
+/// `true` if `expr` is a locale chosen at runtime (`intl.locale`), as opposed to the runtime
+/// default (`undefined`) or a literal, which `no-hardcoded-locale` covers.
+fn is_dynamic_locale(expr: &Expression<'_>) -> bool {
+    match expr.get_inner_expression() {
+        Expression::StringLiteral(_) | Expression::NullLiteral(_) => false,
+        Expression::Identifier(id) => id.name != "undefined",
+        Expression::UnaryExpression(unary) => unary.operator != UnaryOperator::Void,
+        Expression::TemplateLiteral(template) => !template.expressions.is_empty(),
+        Expression::ArrayExpression(array) => array.elements.iter().any(|element| {
+            matches!(element, ArrayExpressionElement::SpreadElement(_))
+                || element.as_expression().is_some_and(is_dynamic_locale)
+        }),
+        _ => true,
+    }
+}
+
 /// Check `no-native-locale-format` on a `CallExpression`.
 ///
 /// Requires a `FileTypeContext` (`tsrs`) so custom classes or unrelated objects with
 /// similarly named methods never trigger false positives. When `type_ctx` is `None`,
 /// this rule is a graceful no-op.
-pub fn check_no_native_locale_format(ctx: &mut LintContext<'_>, call: &CallExpression<'_>) {
+///
+/// Skips `toLocale*String(locale)` calls with a runtime locale, which are already localized, and
+/// `toFixed()` calls whose result is not read by people (see [`is_machine_number`]).
+pub fn check_no_native_locale_format(
+    ctx: &mut LintContext<'_>,
+    call: &CallExpression<'_>,
+    ancestors: &[AstKind<'_>],
+) {
     let severity = ctx.config.rules.no_native_locale_format.severity;
     if !severity.is_enabled() {
         return;
@@ -59,6 +85,18 @@ pub fn check_no_native_locale_format(ctx: &mut LintContext<'_>, call: &CallExpre
         return;
     };
     if !NATIVE_LOCALE_METHODS.contains(&method_name) {
+        return;
+    }
+
+    let already_handled = if method_name == "toFixed" {
+        is_machine_number(ancestors, call.span)
+    } else {
+        call.arguments
+            .first()
+            .and_then(|arg| arg.as_expression())
+            .is_some_and(is_dynamic_locale)
+    };
+    if already_handled {
         return;
     }
 

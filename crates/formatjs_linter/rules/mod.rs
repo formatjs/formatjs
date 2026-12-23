@@ -10,6 +10,7 @@ pub mod message_types_gen;
 pub mod native_locale_format;
 pub mod plural_placeholder;
 pub mod unlocalized_sort;
+pub(crate) mod usage;
 
 use crate::config::LintConfig;
 use crate::diagnostic::LintDiagnostic;

@@ -34,6 +34,7 @@ rust_library(
         "rules/native_locale_format.rs",
         "rules/plural_placeholder.rs",
         "rules/unlocalized_sort.rs",
+        "rules/usage.rs",
         "type_context.rs",
         "util.rs",
         "visitor.rs",

@@ -13,6 +13,7 @@ use crate::util::{
 };
 use oxc::ast_visit::{Visit, walk};
 use oxc_allocator::Allocator;
+use oxc_ast::AstKind;
 use oxc_ast::ast::{
     BinaryExpression, BindingPattern, CallExpression, ConditionalExpression, Expression,
     JSXAttribute, JSXAttributeItem, JSXAttributeName, JSXAttributeValue, JSXChild, JSXElement,
@@ -52,6 +53,8 @@ pub struct FormatJsVisitor<'a> {
     in_tagged_template_quasi: bool,
     /// Spans of JSX `{/* ... */}` empty expression containers, used for safe unused-directive autofix.
     jsx_empty_expr_spans: Vec<Span>,
+    /// Enclosing AST nodes, outermost first, so rules can see how a value is consumed.
+    ancestors: Vec<AstKind<'a>>,
 }
 
 impl<'a> FormatJsVisitor<'a> {
@@ -74,6 +77,7 @@ impl<'a> FormatJsVisitor<'a> {
             template_expr_spans_stack: Vec::new(),
             in_tagged_template_quasi: false,
             jsx_empty_expr_spans: Vec::new(),
+            ancestors: Vec::new(),
         }
     }
 
@@ -157,6 +161,14 @@ impl<'a> FormatJsVisitor<'a> {
 }
 
 impl<'a> Visit<'a> for FormatJsVisitor<'a> {
+    fn enter_node(&mut self, kind: AstKind<'a>) {
+        self.ancestors.push(kind);
+    }
+
+    fn leave_node(&mut self, _kind: AstKind<'a>) {
+        self.ancestors.pop();
+    }
+
     fn visit_program(&mut self, program: &Program<'a>) {
         if self
             .ctx
@@ -280,7 +292,11 @@ impl<'a> Visit<'a> for FormatJsVisitor<'a> {
             .severity
             .is_enabled()
         {
-            native_locale_format::check_no_native_locale_format(&mut self.ctx, call);
+            native_locale_format::check_no_native_locale_format(
+                &mut self.ctx,
+                call,
+                &self.ancestors,
+            );
         }
 
         if self
@@ -302,7 +318,7 @@ impl<'a> Visit<'a> for FormatJsVisitor<'a> {
             .severity
             .is_enabled()
         {
-            unlocalized_sort::check_no_unlocalized_sort(&mut self.ctx, call);
+            unlocalized_sort::check_no_unlocalized_sort(&mut self.ctx, call, &self.ancestors);
         }
 
         walk::walk_call_expression(self, call);

@@ -3002,6 +3002,168 @@ const suppressed = new Date().toLocaleString();
         );
     }
 
+    /// Lints `prelude` followed by each statement on its own and returns the statements that
+    /// `rule` reported.
+    fn reported_statements<'s>(
+        prelude: &str,
+        statements: &[&'s str],
+        cfg: &LintConfig,
+        rule: &str,
+    ) -> Vec<&'s str> {
+        let mut source = format!("{prelude}\n");
+        let mut ranges = Vec::new();
+        for statement in statements {
+            let start = source.len();
+            source.push_str(statement);
+            ranges.push(start..source.len());
+            source.push('\n');
+        }
+        let (dir, project) = create_ts_project(&[("app.tsx", &source)]);
+        let diags = lint_project_file(&dir, &project, "app.tsx", cfg);
+        assert!(diags.iter().all(|diag| diag.rule == rule), "{diags:#?}");
+        statements
+            .iter()
+            .zip(ranges)
+            .filter(|(_, range)| {
+                diags
+                    .iter()
+                    .any(|diag| range.contains(&(diag.span().start as usize)))
+            })
+            .map(|(statement, _)| *statement)
+            .collect()
+    }
+
+    #[test]
+    fn no_native_locale_format_skips_numbers_people_do_not_read() {
+        let prelude = r#"
+declare const n: number;
+declare const m: number;
+declare const first: boolean;
+declare const date: Date;
+declare const intl: { locale: string };
+declare const element: any;
+declare const context: any;
+declare const points: { x: number; y: number }[];
+declare function Meter(props: any): any;
+declare function show(value: string): void;
+"#;
+        let mut cfg = LintConfig::default();
+        cfg.rules.no_native_locale_format = RuleEntry::error();
+        let rule = "no-native-locale-format";
+
+        let machine = [
+            // Rounding and comparison.
+            "Number(n.toFixed(2));",
+            "Number.parseFloat(n.toFixed(2));",
+            "+n.toFixed(2);",
+            "n.toFixed(2) === m.toFixed(2);",
+            "console.log(`took ${n.toFixed(1)} ms`);",
+            // CSS.
+            "`translate(${n.toFixed(1)}%, ${m.toFixed(1)}%)`;",
+            "`rgb(0 0 0 / ${n.toFixed(2)})`;",
+            "`${n.toFixed(1)}px`;",
+            "`${n.toFixed(1)}% ${m.toFixed(1)}%`;",
+            "`scale(${Number(n.toFixed(1))})`;",
+            "element.style.opacity = n.toFixed(2);",
+            "element.style.setProperty('--progress', n.toFixed(2));",
+            "context.fillStyle = first ? 'red' : 'hsl(' + n.toFixed(0) + ' 50% 50%)';",
+            "<div style={{ width: `${n.toFixed(1)}%` }} />;",
+            // SVG.
+            "element.setAttribute('cx', n.toFixed(1));",
+            "<circle cx={n.toFixed(1)} />;",
+            "`M${n.toFixed(1)} ${m.toFixed(1)}`;",
+            "`${first ? 'M' : 'L'}${n.toFixed(1)},${m.toFixed(1)}`;",
+            "`${n.toFixed(1)},${m.toFixed(1)}`;",
+            "<Meter points={points.map((p) => p.x.toFixed(1)).join(' ')} />;",
+            // Already localized.
+            "date.toLocaleDateString(intl.locale);",
+            "n.toLocaleString([intl.locale, 'en']);",
+        ];
+        assert_eq!(
+            reported_statements(prelude, &machine, &cfg, rule),
+            Vec::<&str>::new()
+        );
+
+        let displayed = [
+            "show(n.toFixed(2));",
+            "`$${n.toFixed(2)}`;",
+            "`${n.toFixed(1)}%`;",
+            "`${n.toFixed(1)}s`;",
+            "`${n.toFixed(1)} MB`;",
+            "`Total (${n.toFixed(1)})`;",
+            "`${first ? 'Up' : 'Down'} ${n.toFixed(1)}`;",
+            "`${Number(n.toFixed(1))}%`;",
+            "<p>{Number(n.toFixed(1))}</p>;",
+            "<p>{n.toFixed(1)}</p>;",
+            "<p title={n.toFixed(1)} />;",
+            "<Meter total={n.toFixed(1)} />;",
+            "element.textContent = n.toFixed(1);",
+            "element.setAttribute('aria-label', n.toFixed(1));",
+            "const rounded = n.toFixed(1);",
+            "date.toLocaleDateString();",
+            "date.toLocaleDateString(undefined, { month: 'short' });",
+            "date.toLocaleDateString('en-US');",
+            "n.toLocaleString(['en-US']);",
+        ];
+        assert_eq!(
+            reported_statements(prelude, &displayed, &cfg, rule),
+            displayed
+        );
+    }
+
+    #[test]
+    fn no_unlocalized_sort_skips_order_that_only_has_to_be_stable() {
+        let prelude = r#"
+declare const names: string[];
+declare const others: string[];
+declare const record: Record<string, number>;
+declare const first: boolean;
+declare function readdirSync(path: string): string[];
+declare function readdir(path: string): Promise<string[]>;
+declare function isEqual(a: unknown, b: unknown): boolean;
+declare function expect(value: unknown): any;
+declare function show(value: unknown): void;
+"#;
+        let mut cfg = LintConfig::default();
+        cfg.rules.no_unlocalized_sort = RuleEntry::error();
+        let rule = "no-unlocalized-sort";
+
+        let stable = [
+            "JSON.stringify([...names].sort());",
+            "JSON.stringify({ names: first ? names.toSorted() : null });",
+            "names.sort().join(',');",
+            "names.sort().map((name) => name.trim()).join('|');",
+            "names.sort().join();",
+            "names.toSorted().every((name, index) => name === others[index]);",
+            "isEqual(names.toSorted(), others.toSorted());",
+            "expect(names.sort()).toEqual(others.sort());",
+            "console.log(names.sort());",
+            "Object.keys(record).sort();",
+            "Object.keys(record).filter((key) => key !== 'id').sort();",
+            "readdirSync('.').sort();",
+            "async function list() { return (await readdir('.')).sort(); }",
+        ];
+        assert_eq!(
+            reported_statements(prelude, &stable, &cfg, rule),
+            Vec::<&str>::new()
+        );
+
+        let displayed = [
+            "show(names.sort());",
+            "names.sort().join(', ');",
+            "names.sort().join('\\n');",
+            "names.sort().map((name) => `<li>${name}</li>`).join('');",
+            "names.sort().map((name) => <li>{name}</li>);",
+            "Object.values({ name: 'value' }).sort();",
+            "Object.keys(record).map((key) => key.toUpperCase()).sort();",
+            "const sorted = names.toSorted();",
+        ];
+        assert_eq!(
+            reported_statements(prelude, &displayed, &cfg, rule),
+            displayed
+        );
+    }
+
     #[test]
     fn no_message_concat_uses_tsrs_for_intl_shape_and_ignores_unrelated_classes() {
         let (dir, project) = create_ts_project(&[
