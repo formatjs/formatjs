@@ -20,3 +20,28 @@ formatjs_test(
         "//:node_modules/vitest",
     ],
 )
+
+formatjs_test(
+    name = "icu4c_conformance_test",
+    size = "medium",
+    srcs = ["icu4c.test.ts"],
+    data = [
+        "//conformance-tests/icu4c:displaynames_fixtures",  # keep: independent ICU expectations
+        "//crates/intl_displaynames:conformance",
+        "//crates/intl_displaynames:locale_data",
+        "//packages/intl-displaynames:cldr-raw",
+    ],
+    no_copy_to_bin = ["//:package.json"],
+    target_compatible_with = [
+        "@platforms//cpu:x86_64",
+        "@platforms//os:linux",
+    ],
+    tsconfig_types = ["node"],
+    deps = [
+        "//:node_modules/@bazel/runfiles",
+        "//:node_modules/@formatjs/intl-displaynames",
+        "//:node_modules/@formatjs/intl-getcanonicallocales",
+        "//:node_modules/@types/node",
+        "//:node_modules/vitest",
+    ],
+)

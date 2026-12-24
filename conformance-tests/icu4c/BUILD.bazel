@@ -22,6 +22,31 @@ cc_test(
     deps = ["@icu4c79_linux_x86_64//:icu"],
 )
 
+cc_binary(
+    name = "displaynames_oracle",
+    testonly = True,
+    srcs = ["displaynames.cc"],
+    target_compatible_with = [
+        "@platforms//cpu:x86_64",
+        "@platforms//os:linux",
+    ],
+    deps = ["@icu4c79_linux_x86_64//:icu"],
+)
+
+genrule(
+    name = "displaynames_fixtures",
+    testonly = True,
+    outs = ["displaynames-fixtures.tsv"],
+    cmd = "$(execpath :displaynames_oracle) $@",
+    exec_properties = {"container-image": "docker://ubuntu:24.04"},
+    target_compatible_with = [
+        "@platforms//cpu:x86_64",
+        "@platforms//os:linux",
+    ],
+    tools = [":displaynames_oracle"],
+    visibility = ["//visibility:public"],
+)
+
 cc_test(
     name = "messageformat_escaping_conformance_test",
     size = "small",

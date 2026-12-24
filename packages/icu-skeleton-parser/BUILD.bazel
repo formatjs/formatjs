@@ -40,3 +40,22 @@ formatjs_test(
         "//:node_modules/vitest",
     ],
 )
+
+formatjs_test(
+    name = "currency_width_test",
+    srcs = ["tests/currency-width.test.ts"],
+    data = [
+        "//conformance-tests/icu4j:number_skeleton_currency_width_fixtures",  # keep: independent ICU expectations
+        "//crates/intl_numberformat:locale_data",  # keep: runtime-loaded locale packs
+    ],
+    no_copy_to_bin = ["//:package.json"],
+    tsconfig = packages_tsconfig(ESNEXT_TSCONFIG),
+    tsconfig_types = ["node"],
+    deps = [
+        ":icu-skeleton-parser",
+        "//:node_modules/@bazel/runfiles",
+        "//:node_modules/@formatjs/intl-numberformat",
+        "//:node_modules/@types/node",
+        "//:node_modules/vitest",
+    ],
+)
