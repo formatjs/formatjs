@@ -279,8 +279,18 @@ public final class IntlDateTimeFormatOracle {
             for (String locale : new String[]{"en", "en-GB", "nl", "ru", "fa", "zh-Hans"})
                 for (int profile : new int[]{0, 1, 2, 3, 11, 12, 13, 14, 15}) rows(rows, locale, "gregory", "latn", "UTC", PROFILES[profile], true, new long[]{}, dateBoundaries);
         }
+        // Date-only fields with a zone name keep the padding of the locale's date pattern, such as dd/MM/y.
+        if (args.length == 1) {
+            for (String locale : new String[]{"en", "en-GB", "fr", "ru", "pl", "it", "pt", "hu", "sv"})
+                for (String zone : new String[]{"UTC", "America/New_York"})
+                    for (Profile profile : new Profile[]{
+                        new Profile("\"year\":\"numeric\",\"month\":\"numeric\",\"day\":\"numeric\",\"timeZoneName\":\"short\"", "yMdz"),
+                        new Profile("\"year\":\"numeric\",\"month\":\"numeric\",\"day\":\"numeric\",\"timeZoneName\":\"long\"", "yMdzzzz"),
+                        new Profile("\"weekday\":\"short\",\"year\":\"numeric\",\"month\":\"numeric\",\"day\":\"numeric\",\"timeZoneName\":\"short\"", "yMEdz"),
+                    }) rows(rows, locale, "gregory", "latn", zone, profile, false, DATES);
+        }
         rows = new ArrayList<>(new LinkedHashSet<>(rows));
-        if (rows.size() != (args.length == 1 ? 17999 : 146)) throw new AssertionError("Incomplete DateTimeFormat matrix " + rows.size());
+        if (rows.size() != (args.length == 1 ? 18377 : 146)) throw new AssertionError("Incomplete DateTimeFormat matrix " + rows.size());
         for (String row : rows) if (!StandardCharsets.UTF_8.newEncoder().canEncode(row)) throw new AssertionError("Invalid ICU UTF-16");
         Files.write(Path.of(args[0]), rows, StandardCharsets.UTF_8);
         System.out.println((rows.size()-1) + " ICU 79 DateTimeFormat fixtures");

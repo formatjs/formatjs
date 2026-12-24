@@ -38,3 +38,35 @@ formatjs_rust_test(
         "@crates//:serde_json",
     ],
 )
+
+CURRENCY_WIDTH_LOCALES = [
+    "de",
+    "en",
+    "fr",
+    "ja",
+    "ru",
+    "sv",
+    "zh",
+]
+
+formatjs_rust_test(
+    name = "currency_width_test",
+    srcs = ["currency_width.test.rs"],
+    compile_data = ["//conformance-tests/icu4j:number_skeleton_currency_width_fixtures"] + [
+        "//crates/intl_numberformat:locale-data/%s.json" % locale
+        for locale in CURRENCY_WIDTH_LOCALES
+    ],
+    crate_name = "currency_width_test",
+    edition = "2024",
+    rustc_env = {
+        "CURRENCY_WIDTH_FIXTURES": "$(execpath //conformance-tests/icu4j:number_skeleton_currency_width_fixtures)",
+    } | {
+        "FORMATJS_NUMBER_" + locale.upper(): "$(execpath //crates/intl_numberformat:locale-data/%s.json)" % locale
+        for locale in CURRENCY_WIDTH_LOCALES
+    },
+    deps = [
+        ":icu_skeleton_parser",
+        "//crates/intl_numberformat",
+        "@crates//:serde_json",
+    ],
+)

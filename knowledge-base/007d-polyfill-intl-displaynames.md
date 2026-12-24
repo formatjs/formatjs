@@ -88,6 +88,10 @@ while ICU4J [ignores a short region name equal to its code](https://github.com/u
 such as `US`. Preferred outputs follow CLDR longest-match lookup and short-name
 data. Test262 retains the two existing cross-realm constructor baseline failures.
 
+`conformance-tests/icu4c/displaynames.cc` checks every type and style in TS and
+Rust. ICU has no narrow locale names, so narrow language, region, script, and
+calendar names must match its short names.
+
 Calendar display names use BCP 47 identifiers such as `gregory` and `ethioaa`.
 Well-formed CLDR calendar aliases with their own labels, such as
 `ethiopic-amete-alem`, also resolve.
