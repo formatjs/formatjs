@@ -191,7 +191,16 @@ where
                 && score == best_score
                 && options.month.is_some()
                 && components.month == options.month
-                && best.is_some_and(|best| best.components().month != options.month))
+                && best.is_some_and(|best| {
+                    let best = best.components();
+                    // A month width can be adjusted, but an abbreviated weekday can carry
+                    // literals, such as the parentheses in the Japanese `y年M月d日(E)`.
+                    // https://unicode.org/reports/tr35/tr35-dates.html#Matching_Skeletons
+                    best.month != options.month
+                        && !(options.weekday.is_some()
+                            && best.weekday == options.weekday
+                            && components.weekday != options.weekday)
+                }))
         {
             best = Some(format);
             best_score = score;

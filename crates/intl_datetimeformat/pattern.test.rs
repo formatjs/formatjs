@@ -90,6 +90,33 @@ fn ties_use_registration_order_and_cyclic_year_ranges_require_calendar_fields() 
 }
 
 #[test]
+fn month_width_ties_keep_the_requested_weekday_width() {
+    // CLDR `ja` puts only the abbreviated weekday in parentheses.
+    let formats = [
+        ("yMMMEd", "y年M月d日(E)"),
+        ("yMMMEEEEd", "y年M月d日EEEE"),
+        ("yMMMMEd", "y年M月d日(E)"),
+    ]
+    .map(|(skeleton, raw)| pattern::parse(skeleton, raw, &RawPatterns::default(), None).unwrap());
+    for (weekday, expected) in [
+        (TextWidth::Long, "{year}年{month}月{day}日{weekday}"),
+        (TextWidth::Short, "{year}年{month}月{day}日({weekday})"),
+    ] {
+        let options = Components {
+            weekday: Some(weekday),
+            year: Some(NumericWidth::Numeric),
+            month: Some(Width::Long),
+            day: Some(NumericWidth::Numeric),
+            ..Components::default()
+        };
+        assert_eq!(
+            matching::best_fit(options, &formats).unwrap().pattern,
+            expected
+        );
+    }
+}
+
+#[test]
 fn date_with_time_zone_name_keeps_locale_padding() {
     use formatjs_intl_datetimeformat::{
         fields::ZoneWidth,

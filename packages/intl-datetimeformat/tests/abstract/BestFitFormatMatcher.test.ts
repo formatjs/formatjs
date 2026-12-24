@@ -726,3 +726,19 @@ test('hour minute second matching keeps all requested fields with flexible perio
     '{hour}:{minute}:{second}\u202f{ampm}'
   )
 })
+
+test('a tie on month width keeps the format with the requested weekday width', () => {
+  // CLDR `ja` puts only the abbreviated weekday in parentheses.
+  const formats = [
+    parseDateTimeSkeleton('yMMMEd', 'y年M月d日(E)'),
+    parseDateTimeSkeleton('yMMMEEEEd', 'y年M月d日EEEE'),
+    parseDateTimeSkeleton('yMMMMEd', 'y年M月d日(E)'),
+  ]
+  const options = {year: 'numeric', month: 'long', day: 'numeric'} as const
+  expect(
+    BestFitFormatMatcher({...options, weekday: 'long'}, formats).pattern
+  ).toBe('{year}年{month}月{day}日{weekday}')
+  expect(
+    BestFitFormatMatcher({...options, weekday: 'short'}, formats).pattern
+  ).toBe('{year}年{month}月{day}日({weekday})')
+})

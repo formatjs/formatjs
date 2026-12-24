@@ -129,7 +129,15 @@ export function BestFitFormatMatcher(
       (score === bestScore &&
         options.month !== undefined &&
         format.month === options.month &&
-        bestFormat.month !== options.month)
+        bestFormat.month !== options.month &&
+        // A month width can be adjusted, but an abbreviated weekday can carry
+        // literals, such as the parentheses in the Japanese `y年M月d日(E)`.
+        // https://unicode.org/reports/tr35/tr35-dates.html#Matching_Skeletons
+        !(
+          options.weekday !== undefined &&
+          bestFormat.weekday === options.weekday &&
+          format.weekday !== options.weekday
+        ))
     ) {
       bestScore = score
       bestFormat = format
