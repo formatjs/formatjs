@@ -44,8 +44,7 @@ function icuUnitToEcma(unit: string): ExtendedNumberFormatOptions['unit'] {
 }
 
 const FRACTION_PRECISION_REGEX = /^\.(?:(0+)(\*)?|(#+)|(0+)(#+))$/g
-const SIGNIFICANT_WILDCARD_REGEX = /^@+\*$/
-const SIGNIFICANT_PRECISION_REGEX = /^(@+)?(\+|#+)?[rs]?$/g
+const SIGNIFICANT_PRECISION_REGEX = /^(@+)?([+*]|#+)?[rs]?$/g
 const INTEGER_WIDTH_REGEX = /(\*)(0+)|(#+)(0+)|(0+)/g
 const CONCISE_INTEGER_WIDTH_REGEX = /^(0+)$/
 
@@ -64,8 +63,8 @@ function parseSignificantPrecision(str: string): ExtendedNumberFormatOptions {
         result.minimumSignificantDigits = g1.length
         result.maximumSignificantDigits = g1.length
       }
-      // @@@+ case
-      else if (g2 === '+') {
+      // @@@* case (before ICU67 it was @@@+)
+      else if (g2 === '+' || g2 === '*') {
         result.minimumSignificantDigits = g1.length
       }
       // .### case
@@ -364,11 +363,6 @@ export function parseNumberSkeleton(
       continue
     }
     // https://unicode-org.github.io/icu/userguide/format_parse/numbers/skeletons.html#significant-digits-precision
-    // @@@* case, the ICU 67 spelling of @@@+
-    if (SIGNIFICANT_WILDCARD_REGEX.test(token.stem)) {
-      result.minimumSignificantDigits = token.stem.length - 1
-      continue
-    }
     if (SIGNIFICANT_PRECISION_REGEX.test(token.stem)) {
       result = {...result, ...parseSignificantPrecision(token.stem)}
       continue
