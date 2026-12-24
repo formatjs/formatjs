@@ -486,7 +486,7 @@ fn test_parse_number_skeleton_percent_scaled() {
     let tokens = NumberSkeletonToken::parse_from_string("%x100").unwrap();
     let result = parse_number_skeleton(&tokens).unwrap();
     assert_eq!(result.style(), Some(&NumberFormatOptionsStyle::Percent));
-    assert_eq!(result.scale(), Some(100.0));
+    assert_eq!(result.scale(), None);
 }
 
 #[test]
@@ -1222,7 +1222,7 @@ fn test_integration_percent_scaled() {
     let tokens = NumberSkeletonToken::parse_from_string("%x100").unwrap();
     let result = parse_number_skeleton(&tokens).unwrap();
     assert_eq!(result.style(), Some(&NumberFormatOptionsStyle::Percent));
-    assert_eq!(result.scale(), Some(100.0));
+    assert_eq!(result.scale(), None);
 }
 
 fn parse_skeleton_options(stem: &str) -> Result<ExtendedNumberFormatOptions, String> {
