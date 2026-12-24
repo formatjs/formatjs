@@ -1,15 +1,16 @@
 //! Syntactic classification of how an expression's value is consumed.
 //!
 //! Type-aware rules know *what* a value is, but not whether a person ever reads it. The helpers
-//! here inspect enclosing AST nodes so rules can skip values that only machines consume, such as
-//! CSS, SVG path data, cache keys, and equality checks. They deliberately stop at variable and
-//! function boundaries: when the consumer is not visible in the same expression, the caller keeps
-//! reporting.
+//! here inspect enclosing AST nodes to answer that. They deliberately stop at variable and function
+//! boundaries: a consumer that is not part of the same expression is unknown.
 
+use crate::config::Settings;
+use crate::util::{
+    is_formatted_message_jsx, is_intl_format_message_call, jsx_element_name_to_string,
+};
 use oxc_ast::AstKind;
 use oxc_ast::ast::{
     Argument, AssignmentTarget, CallExpression, Expression, JSXAttributeName, JSXElementName,
-    TemplateLiteral,
 };
 use oxc_span::{GetSpan, Span};
 use oxc_syntax::operator::{BinaryOperator, UnaryOperator};
@@ -27,74 +28,19 @@ const HUMAN_READABLE_ATTRIBUTES: &[&str] = &[
     "placeholder",
     "summary",
     "title",
-    "value",
 ];
 
-/// Attributes that hold CSS or SVG geometry on both DOM elements and wrapper components.
-const GEOMETRY_ATTRIBUTES: &[&str] = &[
-    "d",
-    "points",
-    "strokeDasharray",
-    "strokeDashoffset",
-    "style",
-    "transform",
-    "viewBox",
-];
-
-const CSS_FUNCTIONS: &[&str] = &[
-    "blur",
-    "brightness",
-    "calc",
-    "circle",
-    "clamp",
-    "color-mix",
-    "conic-gradient",
-    "contrast",
-    "cubic-bezier",
-    "drop-shadow",
-    "ellipse",
-    "grayscale",
-    "hsl",
-    "hsla",
-    "hwb",
-    "inset",
-    "lab",
-    "lch",
-    "linear-gradient",
-    "matrix",
-    "matrix3d",
-    "oklab",
-    "oklch",
-    "opacity",
-    "perspective",
-    "polygon",
-    "radial-gradient",
-    "rgb",
-    "rgba",
-    "rotate",
-    "rotate3d",
-    "rotateX",
-    "rotateY",
-    "rotateZ",
-    "saturate",
-    "scale",
-    "scale3d",
-    "scaleX",
-    "scaleY",
-    "scaleZ",
-    "skew",
-    "skewX",
-    "skewY",
-    "translate",
-    "translate3d",
-    "translateX",
-    "translateY",
-    "translateZ",
-];
-
-const CSS_UNITS: &[&str] = &[
-    "px", "rem", "em", "vh", "vw", "dvh", "dvw", "svh", "svw", "lvh", "lvw", "vmin", "vmax", "cqw",
-    "cqh", "deg", "turn",
+/// String methods that return an edited copy of their receiver.
+const TEXT_METHODS: &[&str] = &[
+    "concat",
+    "join",
+    "padEnd",
+    "padStart",
+    "replace",
+    "replaceAll",
+    "slice",
+    "toString",
+    "trim",
 ];
 
 const DEEP_EQUALITY_FUNCTIONS: &[&str] = &[
@@ -192,25 +138,36 @@ fn is_equality(operator: BinaryOperator) -> bool {
     )
 }
 
-/// `true` when a formatted number is not read by a person: it is converted back to a number,
-/// compared, logged, or ends up in CSS or SVG geometry.
-pub(crate) fn is_machine_number(ancestors: &[AstKind<'_>], span: Span) -> bool {
+/// `true` when a formatted number visibly reaches a person in the same expression: rendered as
+/// JSX text, passed to an attribute people read, interpolated into a message, or written to the
+/// DOM as text.
+///
+/// Everything else counts as not displayed. Listing the ways a program can consume a number (CSS,
+/// SVG, canvas, rounding, ...) is open-ended, while the ways to show one are few.
+pub(crate) fn is_displayed_text(
+    ancestors: &[AstKind<'_>],
+    span: Span,
+    settings: &Settings,
+) -> bool {
     let mut outward = Outward::new(ancestors, span);
-    let mut direct = true;
+    // Set while the text is parsed back into a number. Messages and components can still format a
+    // number, but JSX prints it as is.
+    let mut is_number = false;
+    let mut is_message_value = false;
     while let Some((kind, child)) = outward.next() {
-        let was_direct = std::mem::replace(&mut direct, false);
         match kind {
             AstKind::UnaryExpression(unary) => {
-                return was_direct
-                    && matches!(
-                        unary.operator,
-                        UnaryOperator::UnaryPlus | UnaryOperator::UnaryNegation
-                    )
-                    && !is_rendered_as_text(outward);
+                if !matches!(
+                    unary.operator,
+                    UnaryOperator::UnaryPlus | UnaryOperator::UnaryNegation
+                ) {
+                    return false;
+                }
+                is_number = true;
             }
             AstKind::BinaryExpression(binary) => {
                 if binary.operator != BinaryOperator::Addition {
-                    return is_equality(binary.operator);
+                    return false;
                 }
             }
             AstKind::ConditionalExpression(cond) => {
@@ -218,21 +175,9 @@ pub(crate) fn is_machine_number(ancestors: &[AstKind<'_>], span: Span) -> bool {
                     return false;
                 }
             }
-            AstKind::TemplateLiteral(template) => {
-                if is_css_or_svg_placeholder(template, child) {
-                    return true;
-                }
-            }
-            AstKind::LogicalExpression(_)
-            | AstKind::ArrayExpression(_)
-            | AstKind::ObjectExpression(_)
-            | AstKind::JSXExpressionContainer(_) => {}
-            AstKind::ObjectProperty(property) => {
-                if property.value.span() != child {
-                    return false;
-                }
-            }
-            // `points.map((p) => p.x.toFixed(1)).join(' ')`
+            AstKind::TemplateLiteral(_) => is_number = false,
+            AstKind::LogicalExpression(_) | AstKind::ArrayExpression(_) => {}
+            // `values.map((value) => value.toFixed(1)).join(' / ')`
             AstKind::ArrowFunctionExpression(_) => match outward.next() {
                 Some((AstKind::CallExpression(call), arrow))
                     if is_argument(call, arrow)
@@ -240,55 +185,72 @@ pub(crate) fn is_machine_number(ancestors: &[AstKind<'_>], span: Span) -> bool {
                 _ => return false,
             },
             AstKind::StaticMemberExpression(_) => match outward.method_call(kind, child) {
-                Some(call) if callee_name(call) == Some("join") => {}
+                Some(call)
+                    if callee_name(call).is_some_and(|name| TEXT_METHODS.contains(&name)) => {}
                 _ => return false,
             },
+            AstKind::ObjectProperty(property) => {
+                if property.value.span() != child {
+                    return false;
+                }
+                is_message_value = true;
+            }
+            AstKind::ObjectExpression(_) => {}
             AstKind::CallExpression(call) => {
                 if !is_argument(call, child) {
                     return false;
                 }
                 if is_number_parser(call) {
-                    return was_direct && !is_rendered_as_text(outward);
+                    is_number = true;
+                    continue;
                 }
-                return is_static_call(call, "console", None) || is_dom_presentation_setter(call);
+                if is_number {
+                    return false;
+                }
+                return if is_message_value {
+                    is_intl_format_message_call(call, settings)
+                } else {
+                    is_readable_attribute_setter(call)
+                };
             }
             AstKind::AssignmentExpression(assign) => {
-                return assign.right.span() == child && is_style_target(&assign.left);
-            }
-            AstKind::JSXAttribute(attr) => {
-                let JSXAttributeName::Identifier(name) = &attr.name else {
-                    return true;
-                };
-                let name = name.name.as_str();
-                return GEOMETRY_ATTRIBUTES.contains(&name)
-                    || (!HUMAN_READABLE_ATTRIBUTES.contains(&name)
-                        && matches!(
-                            outward.next(),
-                            Some((AstKind::JSXOpeningElement(opening), _))
-                                if matches!(opening.name, JSXElementName::Identifier(_))
-                        ));
-            }
-            _ => return false,
-        }
-    }
-    false
-}
-
-/// `true` if a rounded number goes straight back into text: `${Number(n.toFixed(1))}%` or a JSX
-/// child. It is then displayed without localization, just like the `toFixed()` string.
-fn is_rendered_as_text(mut outward: Outward<'_, '_>) -> bool {
-    while let Some((kind, child)) = outward.next() {
-        match kind {
-            AstKind::ConditionalExpression(cond) if cond.test.span() != child => {}
-            AstKind::LogicalExpression(_) => {}
-            AstKind::TemplateLiteral(template) => {
-                return !is_css_or_svg_placeholder(template, child);
+                return assign.right.span() == child
+                    && matches!(
+                        &assign.left,
+                        AssignmentTarget::StaticMemberExpression(member)
+                            if matches!(
+                                member.property.name.as_str(),
+                                "innerText" | "textContent"
+                            )
+                    );
             }
             AstKind::JSXExpressionContainer(_) => {
-                return matches!(
-                    outward.next(),
-                    Some((AstKind::JSXElement(_) | AstKind::JSXFragment(_), _))
-                );
+                return match outward.next() {
+                    Some((AstKind::JSXFragment(_), _)) => true,
+                    Some((AstKind::JSXElement(element), _)) => {
+                        jsx_element_name_to_string(&element.opening_element.name) != "style"
+                    }
+                    Some((AstKind::JSXAttribute(attr), _)) => {
+                        let JSXAttributeName::Identifier(name) = &attr.name else {
+                            return false;
+                        };
+                        let Some((AstKind::JSXOpeningElement(opening), _)) = outward.next() else {
+                            return false;
+                        };
+                        let name = name.name.as_str();
+                        if is_number {
+                            return false;
+                        }
+                        if is_message_value {
+                            return name == "values" && is_formatted_message_jsx(opening, settings);
+                        }
+                        // `<input value>` and `<progress value>` need a machine-readable number.
+                        HUMAN_READABLE_ATTRIBUTES.contains(&name)
+                            || (name == "value"
+                                && !matches!(opening.name, JSXElementName::Identifier(_)))
+                    }
+                    _ => false,
+                };
             }
             _ => return false,
         }
@@ -308,151 +270,14 @@ fn is_number_parser(call: &CallExpression<'_>) -> bool {
     }
 }
 
-/// `element.setAttribute('x', ...)` and `style.setProperty('--x', ...)`, except for attributes
-/// that people read.
-fn is_dom_presentation_setter(call: &CallExpression<'_>) -> bool {
-    let name_index = match callee_name(call) {
-        Some("setAttribute" | "setProperty") => 0,
-        Some("setAttributeNS") => 1,
-        _ => return false,
-    };
-    !matches!(
-        call.arguments.get(name_index),
-        Some(Argument::StringLiteral(name))
-            if HUMAN_READABLE_ATTRIBUTES.iter().any(|attr| name.value == *attr)
-    )
-}
-
-/// `element.style.opacity = ...`, `element.style[name] = ...`, and canvas paint properties.
-fn is_style_target(target: &AssignmentTarget<'_>) -> bool {
-    let object = match target {
-        AssignmentTarget::StaticMemberExpression(member) => {
-            if matches!(
-                member.property.name.as_str(),
-                "cssText" | "fillStyle" | "shadowColor" | "strokeStyle"
-            ) {
-                return true;
-            }
-            &member.object
-        }
-        AssignmentTarget::ComputedMemberExpression(member) => &member.object,
-        _ => return false,
-    };
-    match object.get_inner_expression() {
-        Expression::StaticMemberExpression(member) => member.property.name == "style",
-        Expression::Identifier(id) => id.name == "style",
-        _ => false,
-    }
-}
-
-fn is_css_or_svg_placeholder(template: &TemplateLiteral<'_>, expression: Span) -> bool {
-    let Some(index) = template
-        .expressions
-        .iter()
-        .position(|expr| expr.span() == expression)
-    else {
-        return false;
-    };
-    let after = template.quasis[index + 1].value.raw.as_str();
-    if starts_with_css_unit(after) {
-        return true;
-    }
-    let before: Vec<&str> = template.quasis[..=index]
-        .iter()
-        .map(|quasi| quasi.value.raw.as_str())
-        .collect();
-    is_inside_css_function(&before.join("0")) || is_svg_geometry(template)
-}
-
-fn starts_with_css_unit(text: &str) -> bool {
-    let end = text
-        .find(|c: char| !c.is_ascii_alphanumeric())
-        .unwrap_or(text.len());
-    CSS_UNITS.contains(&&text[..end])
-}
-
-fn is_inside_css_function(before: &str) -> bool {
-    let mut depth = 0usize;
-    for (index, ch) in before.char_indices().rev() {
-        match ch {
-            ')' => depth += 1,
-            '(' if depth > 0 => depth -= 1,
-            '(' => {
-                let head = &before[..index];
-                let start = head
-                    .rfind(|c: char| !(c.is_ascii_alphanumeric() || c == '-'))
-                    .map_or(0, |i| i + 1);
-                if CSS_FUNCTIONS.contains(&&head[start..]) {
-                    return true;
-                }
-            }
-            _ => {}
-        }
-    }
-    false
-}
-
-fn is_path_command(c: char) -> bool {
-    "MLHVCSQTAZmlhvcsqtaz".contains(c)
-}
-
-/// `true` for a path command picked by a condition: `index === 0 ? 'M' : 'L'`.
-fn is_conditional_path_command(expr: &Expression<'_>) -> bool {
-    let is_command = |expr: &Expression<'_>| {
-        matches!(
-            expr.get_inner_expression(),
-            Expression::StringLiteral(text)
-                if text.value.as_str().is_some_and(|text| {
-                    text.len() == 1 && text.chars().all(is_path_command)
-                })
+/// `element.setAttribute('aria-label', ...)` for attributes that people read.
+fn is_readable_attribute_setter(call: &CallExpression<'_>) -> bool {
+    callee_name(call) == Some("setAttribute")
+        && matches!(
+            call.arguments.first(),
+            Some(Argument::StringLiteral(name))
+                if HUMAN_READABLE_ATTRIBUTES.iter().any(|attr| name.value == *attr)
         )
-    };
-    matches!(
-        expr.get_inner_expression(),
-        Expression::ConditionalExpression(cond)
-            if is_command(&cond.consequent) && is_command(&cond.alternate)
-    )
-}
-
-/// `true` for templates made only of SVG path commands and coordinates (`M${x} ${y}`),
-/// comma-separated coordinate pairs without spaces (`${x},${y}`), or CSS percentage pairs
-/// (`${x}% ${y}%`).
-fn is_svg_geometry(template: &TemplateLiteral<'_>) -> bool {
-    if is_percentage_pair(template) {
-        return true;
-    }
-    let mut has_command = template.expressions.iter().any(is_conditional_path_command);
-    let last = template.quasis.len() - 1;
-    for (index, quasi) in template.quasis.iter().enumerate() {
-        let text = quasi.value.raw.as_str();
-        if !text.chars().all(|c| {
-            is_path_command(c) || c.is_ascii_digit() || c.is_ascii_whitespace() || ",.-".contains(c)
-        }) {
-            return false;
-        }
-        // A command must introduce a coordinate; this excludes unit suffixes like `${n}s`.
-        if index < last {
-            let mut tail = text.trim_end().chars().rev();
-            has_command |= tail.next().is_some_and(is_path_command)
-                && tail
-                    .next()
-                    .is_none_or(|c| c.is_ascii_whitespace() || c == ',');
-        }
-    }
-    has_command
-        || (template.expressions.len() == 2
-            && template.quasis[0].value.raw.is_empty()
-            && template.quasis[1].value.raw == ","
-            && template.quasis[2].value.raw.is_empty())
-}
-
-fn is_percentage_pair(template: &TemplateLiteral<'_>) -> bool {
-    let text: Vec<&str> = template
-        .quasis
-        .iter()
-        .map(|quasi| quasi.value.raw.as_str())
-        .collect();
-    text == ["", "% ", "%"]
 }
 
 /// `true` when the order of a sorted array only has to be stable, not alphabetical: it is

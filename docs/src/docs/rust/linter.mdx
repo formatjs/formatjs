@@ -151,25 +151,31 @@ classes or plain objects defining similarly named methods are not flagged, and
 the rule is a graceful no-op when type-aware linting is disabled.
 
 `toLocale*String()` calls with a locale chosen at runtime are already localized
-and are not flagged. `toFixed()` is not flagged when the same expression shows
-that people never read the result: it is converted back to a number, compared,
-logged, or used in CSS or SVG geometry. If the result is first stored in a
-variable or returned from a function, the rule still reports it.
+and are not flagged. `toFixed()` is flagged only when the same expression shows
+the result to people: as JSX text, in an attribute such as `title` or
+`aria-label`, in a component's `value`, as a `formatMessage()` or
+`<FormattedMessage>` value, or as an element's `textContent`. Rounding, CSS, and
+SVG are not flagged. Neither is a result that is first stored in a variable,
+passed to another function, or returned from one, even if it is displayed later.
 
 ```ts
 // Invalid
 const label = createdAt.toLocaleDateString()
-const total = price.toFixed(2)
+const total = <p>{price.toFixed(2)}</p>
 
 // Valid
 const label = intl.formatDate(createdAt)
 const day = createdAt.toLocaleDateString(intl.locale)
 const rounded = Number(price.toFixed(2))
 const transform = `translateX(${offset.toFixed(1)}px)`
-const total = intl.formatNumber(price, {
-  minimumFractionDigits: 2,
-  maximumFractionDigits: 2,
-})
+const total = (
+  <p>
+    {intl.formatNumber(price, {
+      minimumFractionDigits: 2,
+      maximumFractionDigits: 2,
+    })}
+  </p>
+)
 ```
 
 ### `formatjs/no-message-concat`

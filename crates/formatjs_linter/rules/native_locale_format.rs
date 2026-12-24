@@ -1,6 +1,6 @@
 use crate::diagnostic::LintDiagnostic;
 use crate::rules::LintContext;
-use crate::rules::usage::is_machine_number;
+use crate::rules::usage::is_displayed_text;
 use crate::type_context::NativeLocaleReceiverKind;
 use oxc_ast::AstKind;
 use oxc_ast::ast::{ArrayExpressionElement, CallExpression, ChainElement, Expression};
@@ -70,7 +70,7 @@ fn is_dynamic_locale(expr: &Expression<'_>) -> bool {
 /// this rule is a graceful no-op.
 ///
 /// Skips `toLocale*String(locale)` calls with a runtime locale, which are already localized, and
-/// `toFixed()` calls whose result is not read by people (see [`is_machine_number`]).
+/// `toFixed()` calls whose result is not visibly displayed (see [`is_displayed_text`]).
 pub fn check_no_native_locale_format(
     ctx: &mut LintContext<'_>,
     call: &CallExpression<'_>,
@@ -88,15 +88,15 @@ pub fn check_no_native_locale_format(
         return;
     }
 
-    let already_handled = if method_name == "toFixed" {
-        is_machine_number(ancestors, call.span)
+    let is_allowed = if method_name == "toFixed" {
+        !is_displayed_text(ancestors, call.span, &ctx.config.settings)
     } else {
         call.arguments
             .first()
             .and_then(|arg| arg.as_expression())
             .is_some_and(is_dynamic_locale)
     };
-    if already_handled {
+    if is_allowed {
         return;
     }
 
