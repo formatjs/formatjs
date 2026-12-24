@@ -108,7 +108,11 @@ pub(crate) struct DecimalPatterns {
 pub(crate) struct CurrencyPatterns {
     pub standard: String,
     pub accounting: String,
+    /// The `other` pattern.
     pub unit_pattern: String,
+    /// Patterns by plural category, only for locales where they differ.
+    #[serde(default)]
+    pub unit_patterns: Option<Plurals>,
     pub currency_spacing: CurrencySpacing,
 }
 

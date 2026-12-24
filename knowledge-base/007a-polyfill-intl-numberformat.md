@@ -56,6 +56,10 @@ differs from the plural forms. It applies only to a rounded value of exactly 1 a
 precedes the plural categories, so French long 1000 is `mille`, while 1400 is
 `1,4 millier`. See [Explicit 0 and 1 rules](https://unicode.org/reports/tr35/tr35-numbers.html#Explicit_0_1_rules).
 
+`unitPattern` joins an amount and a currency name. It is always CLDR's `other` pattern.
+Locales whose patterns differ by plural category also have a `unitPatterns` map, which
+takes precedence. Only Romanian needs it: `19 euro`, but `20 de euro`.
+
 ### Extraction Scripts (`scripts/`)
 
 | Script                  | Input                           | Output                                                                              |

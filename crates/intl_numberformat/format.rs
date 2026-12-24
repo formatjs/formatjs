@@ -1160,16 +1160,21 @@ impl NumberFormat {
             parts.push(part);
         }
         if options.style == "currency" && options.currency_display.as_deref() == Some("name") {
+            let category = self.name_category(number)?;
             let label = match currency {
                 Some(currency) => currency
                     .display_name
-                    .get(self.name_category(number)?)
+                    .get(category)
                     .or_else(|| currency.display_name.get("other"))
                     .filter(|name| !name.is_empty())
                     .unwrap_or(currency_code),
                 None => currency_code,
             };
-            let pattern = &self.data.numbers.currency[&self.system].unit_pattern;
+            let patterns = &self.data.numbers.currency[&self.system];
+            let pattern = match &patterns.unit_patterns {
+                Some(rules) => Self::select(category, rules)?,
+                None => &patterns.unit_pattern,
+            };
             let mut output = Vec::new();
             let mut end = 0;
             while let Some((token_start, token_end)) = next_currency_slot(pattern, end) {

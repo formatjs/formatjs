@@ -15,7 +15,11 @@ import {
 } from '#packages/ecma402-abstract/types/number.js'
 import {invariant} from '#packages/ecma402-abstract/utils.js'
 import AVAILABLE_LOCALES from 'cldr-core/availableLocales.json' with {type: 'json'}
-import {collapseCompactPatterns, PLURAL_RULES} from './number-data/utils.ts'
+import {
+  collapseCompactPatterns,
+  currencyUnitPatterns,
+  PLURAL_RULES,
+} from './number-data/utils.ts'
 
 export type Numbers = (typeof NumbersData)['main']['ar']['numbers']
 
@@ -110,14 +114,11 @@ function extractNumbers(d: Numbers): RawNumberData {
       return all
     }, {}),
     currency: nu.reduce((all: RawNumberData['currency'], ns) => {
-      const {
-        currencySpacing,
-        standard,
-        accounting,
-        'unitPattern-count-other': unitPattern,
-      } = d[
-        `currencyFormats-numberSystem-${ns}` as 'currencyFormats-numberSystem-latn'
-      ]
+      const currency =
+        d[
+          `currencyFormats-numberSystem-${ns}` as 'currencyFormats-numberSystem-latn'
+        ]
+      const {currencySpacing, standard, accounting} = currency
       all[ns] = {
         currencySpacing: {
           beforeInsertBetween: currencySpacing.beforeCurrency.insertBetween,
@@ -125,7 +126,16 @@ function extractNumbers(d: Numbers): RawNumberData {
         },
         standard,
         accounting,
-        unitPattern,
+        ...currencyUnitPatterns(
+          PLURAL_RULES.reduce(
+            (all: LDMLPluralRuleMap<string>, pl) => {
+              all[pl] =
+                currency[`unitPattern-count-${pl}` as 'unitPattern-count-other']
+              return all
+            },
+            {other: currency['unitPattern-count-other']}
+          )
+        ),
       } as RawCurrencyData
       return all
     }, {}),

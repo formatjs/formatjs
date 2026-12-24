@@ -284,6 +284,41 @@ it('formats currency name pattern with currency before number', () => {
   )
 })
 
+// Romanian CLDR data has "{0} {1}" for one and few but "{0} de {1}" for other.
+it('selects the currency name pattern by plural category', () => {
+  const options = {
+    ...defaultOptions,
+    style: 'currency',
+    currency: 'EUR',
+    currencyDisplay: 'name',
+    currencySign: 'standard',
+  } as const
+  const data = require('./locale-data/ro.json').data
+  const pl = pluralCategory('ro')
+  const euro = (formattedString: string, localeData = data) =>
+    format(
+      {
+        ...baseNumberResult,
+        formattedString,
+        roundedNumber: new Decimal(formattedString),
+      },
+      localeData,
+      pl,
+      options
+    )
+  expect(euro('1')).toBe('1 euro')
+  expect(euro('5')).toBe('5 euro')
+  expect(euro('19')).toBe('19 euro')
+  expect(euro('20')).toBe('20 de euro')
+  expect(euro('101')).toBe('101 euro')
+  expect(euro('25.00')).toBe('25,00 euro')
+
+  // Data generated before `unitPatterns` existed keeps its single pattern.
+  const legacy = structuredClone(data)
+  delete legacy.numbers.currency.latn.unitPatterns
+  expect(euro('19', legacy)).toBe('19 de euro')
+})
+
 // See also https://github.com/tc39/ecma402/issues/439
 // ECMA-402 keeps style/sign patterns outside the shared notation subpattern.
 it('keeps style and sign outside prefix compact notation', () => {

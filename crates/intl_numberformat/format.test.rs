@@ -156,6 +156,74 @@ fn explicit_compact_pattern_applies_to_exactly_one() {
     assert_eq!(format(json!({"signDisplay":"always"}), "1000"), "+mille");
 }
 
+// Romanian uses "{0} de {1}" for other, but "{0} {1}" for one and few.
+#[test]
+fn currency_name_pattern_follows_the_plural_category() {
+    let pack: Value = serde_json::from_str(include_str!(env!("FORMATJS_NUMBER_RO"))).unwrap();
+    let mut legacy = pack.clone();
+    let currency = legacy["data"]["numbers"]["currency"]["latn"]
+        .as_object_mut()
+        .unwrap();
+    assert_eq!(currency["unitPattern"], "{0} de {1}");
+    assert!(currency.remove("unitPatterns").is_some());
+    let create = |pack: &Value| {
+        let mut registry = Registry::default();
+        registry.add_locale_data(&pack.to_string()).unwrap();
+        registry
+            .create(
+                &["ro".into()],
+                &options(json!({
+                    "style":"currency","currency":"EUR","currencyDisplay":"name",
+                    "minimumFractionDigits":0
+                })),
+            )
+            .unwrap()
+    };
+    let number = create(&pack);
+    for (value, expected) in [
+        ("0", "0 euro"),
+        ("1", "1 euro"),
+        ("5", "5 euro"),
+        ("19", "19 euro"),
+        ("20", "20 de euro"),
+        ("100", "100 de euro"),
+        ("101", "101 euro"),
+        ("119", "119 euro"),
+        ("120", "120 de euro"),
+        ("-20", "-20 de euro"),
+        ("1.5", "1,5 euro"),
+    ] {
+        assert_eq!(number.format(value).unwrap(), expected, "{value}");
+    }
+    let parts = |value| {
+        number
+            .format_to_parts(value)
+            .unwrap()
+            .into_iter()
+            .map(|part| (part.kind, part.value))
+            .collect::<Vec<_>>()
+    };
+    assert_eq!(
+        parts("19"),
+        [
+            ("integer", "19".into()),
+            ("literal", " ".into()),
+            ("currency", "euro".into())
+        ]
+    );
+    assert_eq!(
+        parts("-20"),
+        [
+            ("minusSign", "-".into()),
+            ("integer", "20".into()),
+            ("literal", " de ".into()),
+            ("currency", "euro".into())
+        ]
+    );
+    // Data generated before `unitPatterns` existed keeps its single pattern.
+    assert_eq!(create(&legacy).format("19").unwrap(), "19 de euro");
+}
+
 #[test]
 fn standard_decimal_signs_precede_finite_and_special_parts() {
     let number = registry()
