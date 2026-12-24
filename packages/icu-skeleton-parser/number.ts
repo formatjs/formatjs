@@ -201,7 +201,7 @@ export function parseNumberSkeleton(
         result.unit = icuUnitToEcma(token.options[0])
         continue
       case 'per-measure-unit':
-        perUnit = icuUnitToEcma(token.options[0])
+        perUnit = token.options[0] && icuUnitToEcma(token.options[0])
         continue
       case 'unit':
         result.style = 'unit'

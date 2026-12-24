@@ -73,6 +73,10 @@ const numberSkeletonResults = {
     style: 'unit',
     unit: 'kilometer-per-hour',
   },
+  'measure-unit/length-meter per-measure-unit': {
+    style: 'unit',
+    unit: 'meter',
+  },
   'measure-unit/length-meter per-measure-unit/duration-second': {
     style: 'unit',
     unit: 'meter-per-second',
