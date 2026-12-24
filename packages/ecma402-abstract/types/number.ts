@@ -188,8 +188,8 @@ export interface RawNumberData {
       // The standard number pattern of the decimal.
       standard: string
       // These two are compact notation mappings.
-      long: Record<DecimalFormatNum, LDMLPluralRuleMap<string>>
-      short: Record<DecimalFormatNum, LDMLPluralRuleMap<string>>
+      long: Record<DecimalFormatNum, CompactPatternMap>
+      short: Record<DecimalFormatNum, CompactPatternMap>
     }
   >
   percent: Record<NumberingSystem, string>
@@ -202,6 +202,9 @@ export type LDMLPluralRuleMap<T> = Omit<
 > & {
   other: T
 }
+
+/** Compact patterns by plural category, with CLDR's explicit pattern for exactly 1. */
+export type CompactPatternMap = LDMLPluralRuleMap<string> & {'1'?: string}
 
 export interface RawNumberFormatResult {
   formattedString: string

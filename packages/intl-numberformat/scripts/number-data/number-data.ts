@@ -227,12 +227,16 @@ export class NumberDataResolver {
       if (!bundle) continue
       const exact = bundle.values.get(key(path))
       if (exact !== undefined) return exact
-      // LDML count=other fallback precedes parent-locale inheritance.
+      // LDML count=other fallback precedes parent-locale inheritance. A missing
+      // explicit count=1 falls back to the plural category at runtime instead.
       // https://unicode.org/reports/tr35/tr35.html#Count_Fallback_normal
       // https://github.com/unicode-org/cldr/blob/acd6d88ae493633240e19a87a721076a8a75c310/docs/ldml/tr35.md#L2033-L2042
       if (
         path.some(
-          part => part.attributes?.count && part.attributes.count !== 'other'
+          part =>
+            part.attributes?.count &&
+            part.attributes.count !== 'other' &&
+            part.attributes.count !== '1'
         )
       ) {
         const other = path.map(part =>

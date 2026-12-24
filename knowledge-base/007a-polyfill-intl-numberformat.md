@@ -51,6 +51,11 @@ handles LDML lookup; `numbering-system-data.ts` projects number patterns. Curren
 (`se-FI`) compact 1000 uses its local `other` pattern before the parent's `one`
 pattern, following LDML lateral inheritance.
 
+Compact patterns keep CLDR's explicit `count="1"` form under the key `'1'` when it
+differs from the plural forms. It applies only to a rounded value of exactly 1 and
+precedes the plural categories, so French long 1000 is `mille`, while 1400 is
+`1,4 millier`. See [Explicit 0 and 1 rules](https://unicode.org/reports/tr35/tr35-numbers.html#Explicit_0_1_rules).
+
 ### Extraction Scripts (`scripts/`)
 
 | Script                  | Input                           | Output                                                                              |

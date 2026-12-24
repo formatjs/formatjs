@@ -80,6 +80,12 @@ impl Numeric {
     pub fn zero(&self) -> bool {
         self.special.is_none() && self.digits.bytes().all(|value| value == b'0')
     }
+    pub fn is_one(&self) -> bool {
+        self.special.is_none()
+            && !self.negative
+            && self.point == 1
+            && self.digits.trim_end_matches('0') == "1"
+    }
     pub fn magnitude(&self) -> i64 {
         if self.zero() { 0 } else { self.point - 1 }
     }

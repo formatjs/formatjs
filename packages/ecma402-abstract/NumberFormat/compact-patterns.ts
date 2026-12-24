@@ -1,12 +1,12 @@
 import {invariant} from '#packages/ecma402-abstract/utils.js'
 import type {
+  CompactPatternMap,
   DecimalFormatNum,
-  LDMLPluralRuleMap,
 } from '#packages/ecma402-abstract/types/number.js'
 
-type Patterns = Record<DecimalFormatNum, LDMLPluralRuleMap<string>>
+type Patterns = Record<DecimalFormatNum, CompactPatternMap>
 interface Entry {
-  rules: LDMLPluralRuleMap<string>
+  rules: CompactPatternMap
   exponent: number
 }
 interface Index {

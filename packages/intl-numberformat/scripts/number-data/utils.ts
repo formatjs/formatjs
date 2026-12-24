@@ -1,4 +1,7 @@
-import {type LDMLPluralRuleMap} from '#packages/ecma402-abstract/types/number.js'
+import {
+  type CompactPatternMap,
+  type LDMLPluralRuleMap,
+} from '#packages/ecma402-abstract/types/number.js'
 import {type LDMLPluralRule} from '#packages/ecma402-abstract/types/plural-rules.js'
 import {isEqual} from 'lodash-es'
 export function collapseSingleValuePluralRule<T>(
@@ -14,6 +17,21 @@ export function collapseSingleValuePluralRule<T>(
     },
     {other: rules.other}
   )
+}
+
+// Keep CLDR's pattern for exactly 1 unless every category has the same pattern.
+// https://unicode.org/reports/tr35/tr35-numbers.html#Explicit_0_1_rules
+export function collapseCompactPatterns(
+  rules: LDMLPluralRuleMap<string>,
+  exactlyOne: string | undefined
+): CompactPatternMap {
+  const result: CompactPatternMap = collapseSingleValuePluralRule(rules)
+  if (
+    exactlyOne !== undefined &&
+    Object.values(result).some(pattern => pattern !== exactlyOne)
+  )
+    result['1'] = exactlyOne
+  return result
 }
 
 export const PLURAL_RULES: Array<LDMLPluralRule> = [
