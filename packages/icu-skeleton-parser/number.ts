@@ -44,7 +44,7 @@ function icuUnitToEcma(unit: string): ExtendedNumberFormatOptions['unit'] {
 }
 
 const FRACTION_PRECISION_REGEX = /^\.(?:(0+)(\*)?|(#+)|(0+)(#+))$/g
-const SIGNIFICANT_PRECISION_REGEX = /^(@+)?(\+|#+)?[rs]?$/g
+const SIGNIFICANT_PRECISION_REGEX = /^(@+)?([+*]|#+)?[rs]?$/g
 const INTEGER_WIDTH_REGEX = /(\*)(0+)|(#+)(0+)|(0+)/g
 const CONCISE_INTEGER_WIDTH_REGEX = /^(0+)$/
 
@@ -63,8 +63,8 @@ function parseSignificantPrecision(str: string): ExtendedNumberFormatOptions {
         result.minimumSignificantDigits = g1.length
         result.maximumSignificantDigits = g1.length
       }
-      // @@@+ case
-      else if (g2 === '+') {
+      // @@@* case (before ICU67 it was @@@+)
+      else if (g2 === '+' || g2 === '*') {
         result.minimumSignificantDigits = g1.length
       }
       // .### case

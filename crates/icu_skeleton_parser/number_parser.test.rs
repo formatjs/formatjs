@@ -88,6 +88,54 @@ fn test_parse_significant_precision_minimum_with_trailing() {
 }
 
 #[test]
+fn minimum_significant_digits_accept_both_wildcards() {
+    for skeleton in ["@@@+", "@@@*"] {
+        let opts = number_options(skeleton);
+        assert_eq!(opts.minimum_significant_digits(), Some(3), "{skeleton}");
+        assert_eq!(opts.maximum_significant_digits(), None, "{skeleton}");
+    }
+}
+
+#[test]
+fn significant_wildcards_keep_rounding_priority() {
+    for wildcard in ["+", "*"] {
+        for (suffix, priority) in [
+            ("r", RoundingPriorityType::MorePrecision),
+            ("s", RoundingPriorityType::LessPrecision),
+        ] {
+            let skeleton = format!("@@@{wildcard}{suffix}");
+            let opts = number_options(&skeleton);
+            assert_eq!(opts.minimum_significant_digits(), Some(3), "{skeleton}");
+            assert_eq!(opts.maximum_significant_digits(), None, "{skeleton}");
+            assert_eq!(opts.rounding_priority(), Some(&priority), "{skeleton}");
+        }
+    }
+}
+
+#[test]
+fn fraction_option_accepts_significant_wildcards() {
+    for wildcard in ["+", "*"] {
+        for (suffix, priority) in [
+            ("", None),
+            ("r", Some(RoundingPriorityType::MorePrecision)),
+            ("s", Some(RoundingPriorityType::LessPrecision)),
+        ] {
+            let option = format!("@@@{wildcard}{suffix}");
+            let tokens = vec![NumberSkeletonToken::new(
+                ".00".to_string(),
+                vec![option.clone()],
+            )];
+            let opts = parse_number_skeleton(&tokens).unwrap();
+            assert_eq!(opts.minimum_fraction_digits(), Some(2), "{option}");
+            assert_eq!(opts.maximum_fraction_digits(), Some(2), "{option}");
+            assert_eq!(opts.minimum_significant_digits(), Some(3), "{option}");
+            assert_eq!(opts.maximum_significant_digits(), None, "{option}");
+            assert_eq!(opts.rounding_priority(), priority.as_ref(), "{option}");
+        }
+    }
+}
+
+#[test]
 fn test_parse_significant_precision_maximum_only() {
     // ### case - maximum 3 significant digits
     let opts = number_options("###");

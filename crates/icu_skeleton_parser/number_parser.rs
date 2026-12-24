@@ -14,7 +14,7 @@ use crate::RoundingPriorityType;
 use crate::TrailingZeroDisplay;
 
 static SIGNIFICANT_PRECISION_REGEX: Lazy<regex::Regex> =
-    Lazy::new(|| regex::Regex::new(r"^(@+)?(\+|#+)?[rs]?$").unwrap());
+    Lazy::new(|| regex::Regex::new(r"^(@+)?([+*]|#+)?[rs]?$").unwrap());
 
 static CONCISE_INTEGER_WIDTH_REGEX: Lazy<regex::Regex> =
     Lazy::new(|| regex::Regex::new(r"^(0+)$").unwrap());
@@ -104,8 +104,8 @@ fn parse_significant_precision(str: &str) -> ExtendedNumberFormatOptions {
                         .with_minimum_significant_digits(len)
                         .with_maximum_significant_digits(len);
                 }
-                // @@@+ case - minimum significant digits with trailing zeros
-                Some("+") => {
+                // @@@* case (before ICU67 it was @@@+) - minimum significant digits
+                Some("+" | "*") => {
                     options = options.with_minimum_significant_digits(g1_str.len() as u32);
                 }
                 // @@### case - g1 has @ symbols, g2 has # symbols

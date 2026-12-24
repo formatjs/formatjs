@@ -127,6 +127,37 @@ const numberSkeletonResults = {
     minimumFractionDigits: 3,
     style: 'percent',
   },
+  '@@@+': {
+    minimumSignificantDigits: 3,
+  },
+  '@@@*': {
+    minimumSignificantDigits: 3,
+  },
+  '@@@*r': {
+    minimumSignificantDigits: 3,
+    roundingPriority: 'morePrecision',
+  },
+  '@@@*s': {
+    minimumSignificantDigits: 3,
+    roundingPriority: 'lessPrecision',
+  },
+  '.00/@@@*r': {
+    maximumFractionDigits: 2,
+    minimumFractionDigits: 2,
+    minimumSignificantDigits: 3,
+    roundingPriority: 'morePrecision',
+  },
+  '.00/@@@*s': {
+    maximumFractionDigits: 2,
+    minimumFractionDigits: 2,
+    minimumSignificantDigits: 3,
+    roundingPriority: 'lessPrecision',
+  },
+  'currency/USD @@*': {
+    currency: 'USD',
+    minimumSignificantDigits: 2,
+    style: 'currency',
+  },
   'percent .0###': {
     maximumFractionDigits: 4,
     minimumFractionDigits: 1,
@@ -149,6 +180,7 @@ const numberSkeletonResults = {
   'percent .00/@@@@*': {
     maximumFractionDigits: 2,
     minimumFractionDigits: 2,
+    minimumSignificantDigits: 4,
     style: 'percent',
   },
   'percent scale/0.01': {
