@@ -294,6 +294,7 @@ pub fn parse_number_skeleton(
     tokens: &[NumberSkeletonToken],
 ) -> Result<ExtendedNumberFormatOptions, String> {
     let mut result = ExtendedNumberFormatOptions::default();
+    let mut per_unit = None;
 
     for token in tokens {
         let stem = token.stem();
@@ -324,6 +325,10 @@ pub fn parse_number_skeleton(
                 if let Some(unit) = token.options().first() {
                     result = result.with_unit(icu_unit_to_ecma(unit));
                 }
+                continue;
+            }
+            "per-measure-unit" => {
+                per_unit = token.options().first().map(|unit| icu_unit_to_ecma(unit));
                 continue;
             }
             "unit" => {
@@ -528,6 +533,12 @@ pub fn parse_number_skeleton(
         if let Ok(Some(sci_result)) = parse_concise_scientific_and_engineering_stem(stem) {
             result = result.merge(sci_result);
         }
+    }
+
+    // The two stems can come in any order, so join them at the end.
+    if let (Some(unit), Some(per_unit)) = (result.unit(), per_unit) {
+        let unit = format!("{unit}-per-{per_unit}");
+        result = result.with_unit(unit);
     }
 
     Ok(result)
