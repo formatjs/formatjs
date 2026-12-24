@@ -14,6 +14,7 @@ import '@formatjs/intl-pluralrules/locale-data/nb.js'
 import '@formatjs/intl-pluralrules/locale-data/nl.js'
 import '@formatjs/intl-pluralrules/locale-data/pl.js'
 import '@formatjs/intl-pluralrules/locale-data/pt.js'
+import '@formatjs/intl-pluralrules/locale-data/ro.js'
 import '@formatjs/intl-pluralrules/locale-data/ru.js'
 import '@formatjs/intl-pluralrules/locale-data/sv.js'
 import '@formatjs/intl-pluralrules/locale-data/th.js'
@@ -45,6 +46,7 @@ const LOCALES = [
   'pl',
   'pt',
   'pt-PT',
+  'ro',
   'ru',
   'sv',
   'th',
@@ -62,6 +64,43 @@ const LOCALES = [
 
 LOCALES.forEach(locale => {
   NumberFormat.__addLocaleData(require(`./locale-data/${locale}.json`))
+})
+
+describe('Romanian currency names', () => {
+  const euro = NumberFormat('ro', {
+    style: 'currency',
+    currency: 'EUR',
+    currencyDisplay: 'name',
+    minimumFractionDigits: 0,
+  })
+
+  it.each([
+    [0, '0 euro'],
+    [1, '1 euro'],
+    [19, '19 euro'],
+    [20, '20 de euro'],
+    [100, '100 de euro'],
+    [119, '119 euro'],
+    [120, '120 de euro'],
+    [-20, '-20 de euro'],
+    [1.5, '1,5 euro'],
+  ])('formats %s', (value, expected) => {
+    expect(euro.format(value)).toBe(expected)
+  })
+
+  it('splits the pattern literal from the currency name', () => {
+    expect(euro.formatToParts(19)).toEqual([
+      {type: 'integer', value: '19'},
+      {type: 'literal', value: ' '},
+      {type: 'currency', value: 'euro'},
+    ])
+    expect(euro.formatToParts(-20)).toEqual([
+      {type: 'minusSign', value: '-'},
+      {type: 'integer', value: '20'},
+      {type: 'literal', value: ' de '},
+      {type: 'currency', value: 'euro'},
+    ])
+  })
 })
 
 // Percent style wraps the compact notation subpattern.

@@ -1,6 +1,7 @@
 import {
   type CompactPatternMap,
   type LDMLPluralRuleMap,
+  type RawCurrencyData,
 } from '#packages/ecma402-abstract/types/number.js'
 import {type LDMLPluralRule} from '#packages/ecma402-abstract/types/plural-rules.js'
 import {isEqual} from 'lodash-es'
@@ -34,12 +35,15 @@ export function collapseCompactPatterns(
   return result
 }
 
-// Most locales use the same currency-name pattern for every plural category.
-export function collapseUnitPattern(
+// Most locales use the same currency-name pattern for every plural category, so
+// the plural map is emitted only where the patterns differ.
+export function currencyUnitPatterns(
   rules: LDMLPluralRuleMap<string>
-): string | LDMLPluralRuleMap<string> {
-  const collapsed = collapseSingleValuePluralRule(rules)
-  return Object.keys(collapsed).length > 1 ? collapsed : collapsed.other
+): Pick<RawCurrencyData, 'unitPattern' | 'unitPatterns'> {
+  const unitPatterns = collapseSingleValuePluralRule(rules)
+  return Object.keys(unitPatterns).length > 1
+    ? {unitPattern: rules.other, unitPatterns}
+    : {unitPattern: rules.other}
 }
 
 export const PLURAL_RULES: Array<LDMLPluralRule> = [

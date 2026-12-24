@@ -293,22 +293,16 @@ it('selects the currency name pattern by plural category', () => {
     currencyDisplay: 'name',
     currencySign: 'standard',
   } as const
-  const data = structuredClone(require('./locale-data/en.json').data)
-  data.currencies.EUR.displayName = {other: 'euro'}
-  data.numbers.currency.latn.unitPattern = {
-    one: '{0} {1}',
-    few: '{0} {1}',
-    other: '{0} de {1}',
-  }
+  const data = require('./locale-data/ro.json').data
   const pl = pluralCategory('ro')
-  const euro = (formattedString: string) =>
+  const euro = (formattedString: string, localeData = data) =>
     format(
       {
         ...baseNumberResult,
         formattedString,
         roundedNumber: new Decimal(formattedString),
       },
-      data,
+      localeData,
       pl,
       options
     )
@@ -317,7 +311,12 @@ it('selects the currency name pattern by plural category', () => {
   expect(euro('19')).toBe('19 euro')
   expect(euro('20')).toBe('20 de euro')
   expect(euro('101')).toBe('101 euro')
-  expect(euro('25.00')).toBe('25.00 euro')
+  expect(euro('25.00')).toBe('25,00 euro')
+
+  // Data generated before `unitPatterns` existed keeps its single pattern.
+  const legacy = structuredClone(data)
+  delete legacy.numbers.currency.latn.unitPatterns
+  expect(euro('19', legacy)).toBe('19 de euro')
 })
 
 // See also https://github.com/tc39/ecma402/issues/439

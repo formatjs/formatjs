@@ -1,6 +1,6 @@
 use crate::{
     Error, Grouping, NumberFormat, Part, ResolvedOptions,
-    data::{Compact, LocaleData, Plurals, PreparedPattern, Unit, UnitPattern},
+    data::{Compact, LocaleData, Plurals, PreparedPattern, Unit},
     metadata,
     numeric::Numeric,
     options::digit_error,
@@ -1170,9 +1170,10 @@ impl NumberFormat {
                     .unwrap_or(currency_code),
                 None => currency_code,
             };
-            let pattern = match &self.data.numbers.currency[&self.system].unit_pattern {
-                UnitPattern::Single(pattern) => pattern.as_str(),
-                UnitPattern::Plural(rules) => Self::select(category, rules)?,
+            let patterns = &self.data.numbers.currency[&self.system];
+            let pattern = match &patterns.unit_patterns {
+                Some(rules) => Self::select(category, rules)?,
+                None => &patterns.unit_pattern,
             };
             let mut output = Vec::new();
             let mut end = 0;

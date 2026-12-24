@@ -128,10 +128,16 @@ formatjs_rust_test(
         "format.test.rs",
         "registry.test.rs",
     ],
-    compile_data = [":locale-data/en.json"],
+    compile_data = [
+        ":locale-data/en.json",
+        ":locale-data/ro.json",
+    ],
     crate_name = "intl_numberformat_test",
     edition = "2024",
-    rustc_env = {"FORMATJS_NUMBER_EN": "$(execpath :locale-data/en.json)"},
+    rustc_env = {
+        "FORMATJS_NUMBER_EN": "$(execpath :locale-data/en.json)",
+        "FORMATJS_NUMBER_RO": "$(execpath :locale-data/ro.json)",
+    },
     deps = [
         ":intl_numberformat",
         "//crates/intl_pluralrules",

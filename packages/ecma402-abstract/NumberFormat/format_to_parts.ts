@@ -362,7 +362,7 @@ export default function formatToParts(
     case 'currency': {
       // `currencyDisplay: 'name'` has similar pattern handling as units.
       if (options.currencyDisplay === 'name') {
-        const {unitPattern} =
+        const {unitPattern, unitPatterns} =
           data.numbers.currency[numberingSystem] ||
           data.numbers.currency[defaultNumberingSystem]
         const category = getNameCategory()
@@ -375,9 +375,7 @@ export default function formatToParts(
         // ECMA-402 §16.5.3 step 9.c–g expands a private pattern.
         // https://tc39.es/ecma402/#sec-partitionnumberpattern
         return interpolateCurrencyName(
-          typeof unitPattern === 'string'
-            ? unitPattern
-            : pluralPattern(category, unitPattern),
+          unitPatterns ? pluralPattern(category, unitPatterns) : unitPattern,
           numberParts,
           unitName
         )

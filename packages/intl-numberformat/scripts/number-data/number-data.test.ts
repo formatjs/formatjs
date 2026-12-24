@@ -5,7 +5,7 @@ import {
 } from '#packages/intl-numberformat/scripts/number-data/number-data.js'
 import {
   collapseCompactPatterns,
-  collapseUnitPattern,
+  currencyUnitPatterns,
 } from '#packages/intl-numberformat/scripts/number-data/utils.js'
 
 const part = (
@@ -142,10 +142,14 @@ it('keeps an explicit pattern for 1 only when it changes the output', () => {
 
 it('keeps currency name patterns by plural category only where they differ', () => {
   const same = '{0} {1}'
-  expect(collapseUnitPattern({one: same, other: same})).toBe(same)
-  expect(
-    collapseUnitPattern({one: same, few: same, other: '{0} de {1}'})
-  ).toEqual({one: same, few: same, other: '{0} de {1}'})
+  expect(currencyUnitPatterns({one: same, other: same})).toEqual({
+    unitPattern: same,
+  })
+  const rules = {one: same, few: same, other: '{0} de {1}'}
+  expect(currencyUnitPatterns(rules)).toEqual({
+    unitPattern: '{0} de {1}',
+    unitPatterns: rules,
+  })
 })
 
 it('resolves nested accounting aliases without losing the remaining path', () => {

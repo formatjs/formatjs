@@ -103,20 +103,16 @@ pub(crate) struct DecimalPatterns {
     pub short: Compact,
 }
 
-/// A single currency-name pattern, or patterns by plural category.
-#[derive(Deserialize)]
-#[serde(untagged)]
-pub(crate) enum UnitPattern {
-    Single(String),
-    Plural(Plurals),
-}
-
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub(crate) struct CurrencyPatterns {
     pub standard: String,
     pub accounting: String,
-    pub unit_pattern: UnitPattern,
+    /// The `other` pattern.
+    pub unit_pattern: String,
+    /// Patterns by plural category, only for locales where they differ.
+    #[serde(default)]
+    pub unit_patterns: Option<Plurals>,
     pub currency_spacing: CurrencySpacing,
 }
 

@@ -38,6 +38,7 @@ TEST_LOCALES = [
     "pl",
     "pt",
     "pt-PT",
+    "ro",
     "ru",
     "sv",
     "sw",
@@ -555,6 +556,7 @@ formatjs_test(
         ":tests-locale-data-pl",  # keep: generated locale data imported by tests
         ":tests-locale-data-pt",  # keep: generated locale data imported by tests
         ":tests-locale-data-pt-PT",  # keep: generated locale data imported by tests
+        ":tests-locale-data-ro",  # keep: generated locale data imported by tests
         ":tests-locale-data-ru",  # keep: generated locale data imported by tests
         ":tests-locale-data-sv",  # keep: generated locale data imported by tests
         ":tests-locale-data-sw",  # keep: generated locale data imported by tests

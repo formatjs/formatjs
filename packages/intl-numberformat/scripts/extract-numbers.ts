@@ -17,7 +17,7 @@ import {invariant} from '#packages/ecma402-abstract/utils.js'
 import AVAILABLE_LOCALES from 'cldr-core/availableLocales.json' with {type: 'json'}
 import {
   collapseCompactPatterns,
-  collapseUnitPattern,
+  currencyUnitPatterns,
   PLURAL_RULES,
 } from './number-data/utils.ts'
 
@@ -126,7 +126,7 @@ function extractNumbers(d: Numbers): RawNumberData {
         },
         standard,
         accounting,
-        unitPattern: collapseUnitPattern(
+        ...currencyUnitPatterns(
           PLURAL_RULES.reduce(
             (all: LDMLPluralRuleMap<string>, pl) => {
               all[pl] =
