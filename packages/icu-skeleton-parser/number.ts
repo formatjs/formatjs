@@ -116,6 +116,17 @@ function parseSign(str: string): ExtendedNumberFormatOptions | undefined {
         signDisplay: 'exceptZero',
         currencySign: 'accounting',
       }
+    case 'sign-negative':
+    case '+-':
+      return {
+        signDisplay: 'negative',
+      }
+    case 'sign-accounting-negative':
+    case '()-':
+      return {
+        signDisplay: 'negative',
+        currencySign: 'accounting',
+      }
     case 'sign-never':
     case '+_':
       return {
@@ -189,6 +200,17 @@ export function parseNumberSkeleton(
       case 'group-off':
       case ',_':
         result.useGrouping = false
+        continue
+      case 'group-min2':
+      case ',?':
+        result.useGrouping = 'min2'
+        continue
+      case 'group-auto':
+        result.useGrouping = 'auto'
+        continue
+      case 'group-on-aligned':
+      case ',!':
+        result.useGrouping = 'always'
         continue
       case 'precision-integer':
       case '.':
