@@ -526,6 +526,25 @@ fn unit_identifiers_preserve_hyphens() {
 }
 
 #[test]
+fn per_measure_unit_is_joined_with_the_measure_unit() {
+    for (skeleton, expected) in [
+        (
+            "measure-unit/length-meter per-measure-unit/duration-second",
+            "meter-per-second",
+        ),
+        (
+            "per-measure-unit/duration-hour unit-width-full-name measure-unit/length-kilometer",
+            "kilometer-per-hour",
+        ),
+    ] {
+        let tokens = NumberSkeletonToken::parse_from_string(skeleton).unwrap();
+        let result = parse_number_skeleton(&tokens).unwrap();
+        assert_eq!(result.style(), Some(&NumberFormatOptionsStyle::Unit));
+        assert_eq!(result.unit(), Some(expected), "{skeleton}");
+    }
+}
+
+#[test]
 fn test_parse_number_skeleton_compact_short() {
     let tokens = NumberSkeletonToken::parse_from_string("compact-short").unwrap();
     let result = parse_number_skeleton(&tokens).unwrap();

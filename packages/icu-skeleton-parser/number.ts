@@ -173,6 +173,7 @@ export function parseNumberSkeleton(
   tokens: NumberSkeletonToken[]
 ): ExtendedNumberFormatOptions {
   let result: ExtendedNumberFormatOptions = {}
+  let perUnit: ExtendedNumberFormatOptions['unit']
   for (const token of tokens) {
     switch (token.stem) {
       case 'percent':
@@ -198,6 +199,9 @@ export function parseNumberSkeleton(
       case 'measure-unit':
         result.style = 'unit'
         result.unit = icuUnitToEcma(token.options[0])
+        continue
+      case 'per-measure-unit':
+        perUnit = icuUnitToEcma(token.options[0])
         continue
       case 'unit':
         result.style = 'unit'
@@ -376,6 +380,11 @@ export function parseNumberSkeleton(
     if (conciseScientificAndEngineeringOpts) {
       result = {...result, ...conciseScientificAndEngineeringOpts}
     }
+  }
+  // The two stems can come in any order, so join them at the end.
+  if (result.unit && perUnit) {
+    result.unit =
+      `${result.unit}-per-${perUnit}` as ExtendedNumberFormatOptions['unit']
   }
   return result
 }

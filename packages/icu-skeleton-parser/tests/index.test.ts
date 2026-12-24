@@ -73,6 +73,17 @@ const numberSkeletonResults = {
     style: 'unit',
     unit: 'kilometer-per-hour',
   },
+  'measure-unit/length-meter per-measure-unit/duration-second': {
+    style: 'unit',
+    unit: 'meter-per-second',
+  },
+  'per-measure-unit/duration-hour unit-width-full-name measure-unit/length-kilometer':
+    {
+      currencyDisplay: 'name',
+      style: 'unit',
+      unit: 'kilometer-per-hour',
+      unitDisplay: 'long',
+    },
   'percent .##': {
     maximumFractionDigits: 2,
     style: 'percent',
