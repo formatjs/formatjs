@@ -29,6 +29,23 @@ it('retains the resolved names when a style getter reloads the pack', () => {
   }
 })
 
+it.each([
+  ['region', 'US', 'United States', 'US'],
+  ['region', 'HK', 'Hong Kong SAR China', 'Hong Kong'],
+  ['language', 'az', 'Azerbaijani', 'Azeri'],
+  ['language', 'en-GB', 'British English', 'UK English'],
+] as const)(
+  'uses the short %s name of %s when CLDR has no narrow one',
+  (type, code, long, short) => {
+    DisplayNames.__addLocaleData(en)
+    const name = (style: 'long' | 'short' | 'narrow') =>
+      new DisplayNames('en', {type, style}).of(code)
+    expect(name('long')).toBe(long)
+    expect(name('short')).toBe(short)
+    expect(name('narrow')).toBe(short)
+  }
+)
+
 it('checks display name slots independently of the receiver prototype', () => {
   DisplayNames.__addLocaleData(en)
   const names = new DisplayNames('en', {type: 'region'})

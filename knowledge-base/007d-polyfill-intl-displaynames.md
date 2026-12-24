@@ -72,6 +72,9 @@ remaining script, region, and variant names with `patterns.locale` and
 separator defaults to `{0}, {1}` for older locale packs. Missing qualifiers use
 the configured fallback. Nested parentheses use CLDR bracket replacements.
 
+A missing narrow name uses the short name and then the long name. A missing
+short name uses the long name.
+
 ECMA-402 leaves locale data implementation-defined; the composition follows the
 [CLDR locale display-name algorithm](https://unicode.org/reports/tr35/tr35-general.html#locale_display_name_algorithm).
 The TS and Rust suites check 560 cases against pinned ICU4J/ICU4C 79.1, matching

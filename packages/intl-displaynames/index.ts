@@ -324,36 +324,49 @@ function requireSlots(
   return slots
 }
 
+type StyleNames = DisplayNamesData['types']['region']
+
+// CLDR has short but no narrow variants for most names. Narrow uses the short
+// name before the long one, like CLDR root's `year-narrow` to `year-short` alias.
+function styleTables(
+  names: StyleNames,
+  style: DisplayNamesInternalSlots['style']
+): Array<Record<string, string>> {
+  return style === 'long'
+    ? [names.long]
+    : style === 'short'
+      ? [names.short, names.long]
+      : [names.narrow, names.short, names.long]
+}
+
 // ECMA-402 §12.3.3 step 6 checks Record field presence. Empty strings are names.
 // https://tc39.es/ecma402/#sec-Intl.DisplayNames.prototype.of
 function lookupName(
-  names: DisplayNamesData['types']['region'],
+  names: StyleNames,
   style: DisplayNamesInternalSlots['style'],
   code: string,
   legacyCode?: string
 ): string | undefined {
-  const fields = names[style]
-  if (hasOwn(fields, code)) return fields[code]
-  if (legacyCode !== undefined && hasOwn(fields, legacyCode))
-    return fields[legacyCode]
-  if (style !== 'long') {
-    if (hasOwn(names.long, code)) return names.long[code]
-    if (legacyCode !== undefined && hasOwn(names.long, legacyCode))
-      return names.long[legacyCode]
+  const tables = styleTables(names, style)
+  for (let table = 0; table < tables.length; table++) {
+    const fields = tables[table]
+    if (hasOwn(fields, code)) return fields[code]
+    if (legacyCode !== undefined && hasOwn(fields, legacyCode))
+      return fields[legacyCode]
   }
 }
 
 // UTS 35 Part 2, Locale Display Name Algorithm steps 2–4.
 // https://unicode.org/reports/tr35/tr35-general.html#Locale_Display_Name_Algorithm
 function matchVariantLanguage(
-  names: DisplayNamesData['types']['region'],
+  names: StyleNames,
   style: DisplayNamesInternalSlots['style'],
   subtags: readonly string[]
 ): {code: string; consumed: number[]} {
   let code = subtags[0]
   let consumed: number[] = []
   const prefix = code + '-'
-  const fields = style === 'long' ? [names.long] : [names[style], names.long]
+  const fields = styleTables(names, style)
   for (let table = 0; table < fields.length; table++) {
     const keys = ownKeys(fields[table])
     for (let k = 0; k < keys.length; k++) {
