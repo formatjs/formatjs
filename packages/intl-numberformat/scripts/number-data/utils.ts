@@ -34,6 +34,14 @@ export function collapseCompactPatterns(
   return result
 }
 
+// Most locales use the same currency-name pattern for every plural category.
+export function collapseUnitPattern(
+  rules: LDMLPluralRuleMap<string>
+): string | LDMLPluralRuleMap<string> {
+  const collapsed = collapseSingleValuePluralRule(rules)
+  return Object.keys(collapsed).length > 1 ? collapsed : collapsed.other
+}
+
 export const PLURAL_RULES: Array<LDMLPluralRule> = [
   'other',
   'zero',

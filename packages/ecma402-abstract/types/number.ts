@@ -135,9 +135,8 @@ export interface RawCurrencyData {
   accounting: string
   /** Legacy CLDR payloads; notation now uses decimal compact patterns for every style. */
   short?: Record<DecimalFormatNum, LDMLPluralRuleMap<string>>
-  // IMPORTANT: We're making the assumption here that currency unitPattern
-  // are the same for all LDMLPluralRule
-  unitPattern: string
+  /** A single pattern, or patterns by plural category where the locale needs them. */
+  unitPattern: string | LDMLPluralRuleMap<string>
 }
 
 export interface SymbolsData {

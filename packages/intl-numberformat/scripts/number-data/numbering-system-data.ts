@@ -16,7 +16,11 @@ import {
   NumberDataResolver,
   type NumberPathPart,
 } from '#packages/intl-numberformat/scripts/number-data/number-data.js'
-import {collapseCompactPatterns, PLURAL_RULES} from './utils.ts'
+import {
+  collapseCompactPatterns,
+  collapseUnitPattern,
+  PLURAL_RULES,
+} from './utils.ts'
 
 const part = (
   name: string,
@@ -153,6 +157,21 @@ function readSystem(
     }
     return result
   }
+  const unitPatterns = (numberSystem: string) => {
+    const pattern = (count: string) =>
+      get(part('currencyFormats', {numberSystem}), part('unitPattern', {count}))
+    const other = pattern('other')
+    if (other === undefined) return undefined
+    const rules: LDMLPluralRuleMap<string> = {other}
+    for (const plural of PLURAL_RULES) {
+      const value = pattern(plural)
+      if (value !== undefined) rules[plural] = value
+    }
+    return collapseUnitPattern(rules)
+  }
+  const unitPattern = unitPatterns(system) ?? unitPatterns('latn')
+  if (unitPattern === undefined)
+    throw new Error(`Missing currency unit pattern: ${locale}/${system}`)
   const currency: RawCurrencyData = {
     currencySpacing: {
       beforeInsertBetween: required(
@@ -180,12 +199,7 @@ function readSystem(
       part('currencyFormat', {type: 'accounting'}),
       part('pattern')
     ),
-    unitPattern:
-      get(section('currencyFormats'), part('unitPattern', {count: 'other'})) ??
-      required(
-        part('currencyFormats', {numberSystem: 'latn'}),
-        part('unitPattern', {count: 'other'})
-      ),
+    unitPattern,
   }
   return {
     symbols,

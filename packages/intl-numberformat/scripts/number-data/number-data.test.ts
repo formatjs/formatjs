@@ -3,7 +3,10 @@ import {
   NumberDataResolver,
   type NumberPathPart,
 } from '#packages/intl-numberformat/scripts/number-data/number-data.js'
-import {collapseCompactPatterns} from '#packages/intl-numberformat/scripts/number-data/utils.js'
+import {
+  collapseCompactPatterns,
+  collapseUnitPattern,
+} from '#packages/intl-numberformat/scripts/number-data/utils.js'
 
 const part = (
   name: string,
@@ -135,6 +138,14 @@ it('keeps an explicit pattern for 1 only when it changes the output', () => {
   expect(
     collapseCompactPatterns({one: '0 mille', other: '0 mille'}, '0 mille')
   ).toEqual({other: '0 mille'})
+})
+
+it('keeps currency name patterns by plural category only where they differ', () => {
+  const same = '{0} {1}'
+  expect(collapseUnitPattern({one: same, other: same})).toBe(same)
+  expect(
+    collapseUnitPattern({one: same, few: same, other: '{0} de {1}'})
+  ).toEqual({one: same, few: same, other: '{0} de {1}'})
 })
 
 it('resolves nested accounting aliases without losing the remaining path', () => {

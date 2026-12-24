@@ -157,6 +157,27 @@ fn explicit_compact_pattern_applies_to_exactly_one() {
 }
 
 #[test]
+fn currency_name_pattern_follows_the_plural_category() {
+    let mut pack: Value = serde_json::from_str(include_str!(env!("FORMATJS_NUMBER_EN"))).unwrap();
+    pack["data"]["currencies"]["EUR"]["displayName"] = json!({"other":"euro"});
+    pack["data"]["numbers"]["currency"]["latn"]["unitPattern"] =
+        json!({"one":"{0} {1}","other":"{0} de {1}"});
+    let mut registry = Registry::default();
+    registry.add_locale_data(&pack.to_string()).unwrap();
+    let number = registry
+        .create(
+            &["en".into()],
+            &options(json!({
+                "style":"currency","currency":"EUR","currencyDisplay":"name",
+                "minimumFractionDigits":0
+            })),
+        )
+        .unwrap();
+    assert_eq!(number.format("1").unwrap(), "1 euro");
+    assert_eq!(number.format("20").unwrap(), "20 de euro");
+}
+
+#[test]
 fn standard_decimal_signs_precede_finite_and_special_parts() {
     let number = registry()
         .create(

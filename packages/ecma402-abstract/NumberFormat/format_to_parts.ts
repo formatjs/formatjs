@@ -362,20 +362,25 @@ export default function formatToParts(
     case 'currency': {
       // `currencyDisplay: 'name'` has similar pattern handling as units.
       if (options.currencyDisplay === 'name') {
-        const unitPattern = (
+        const {unitPattern} =
           data.numbers.currency[numberingSystem] ||
           data.numbers.currency[defaultNumberingSystem]
-        ).unitPattern
+        const category = getNameCategory()
 
         // Sparse CLDR locales can omit names for an otherwise known currency.
         const unitName =
-          (currencyData &&
-            pluralPattern(getNameCategory(), currencyData.displayName)) ||
+          (currencyData && pluralPattern(category, currencyData.displayName)) ||
           options.currency!
 
         // ECMA-402 §16.5.3 step 9.c–g expands a private pattern.
         // https://tc39.es/ecma402/#sec-partitionnumberpattern
-        return interpolateCurrencyName(unitPattern, numberParts, unitName)
+        return interpolateCurrencyName(
+          typeof unitPattern === 'string'
+            ? unitPattern
+            : pluralPattern(category, unitPattern),
+          numberParts,
+          unitName
+        )
       } else {
         return numberParts
       }
