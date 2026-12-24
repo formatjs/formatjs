@@ -41,12 +41,24 @@ formatjs_test(
     ],
 )
 
+ICU4J_LOCALES = [
+    "de",
+    "en",
+    "fr",
+    "ja",
+    "ru",
+    "sv",
+    "zh",
+]
+
 formatjs_test(
-    name = "currency_width_test",
-    srcs = ["tests/currency-width.test.ts"],
+    name = "icu4j_conformance_test",
+    srcs = ["tests/icu4j.test.ts"],
     data = [
-        "//conformance-tests/icu4j:number_skeleton_currency_width_fixtures",  # keep: independent ICU expectations
-        "//crates/intl_numberformat:locale_data",  # keep: runtime-loaded locale packs
+        "//conformance-tests/icu4j:number_skeleton_fixtures",  # keep: independent ICU expectations
+    ] + [
+        "//crates/intl_numberformat:locale-data/%s.json" % locale  # keep: runtime-loaded locale packs
+        for locale in ICU4J_LOCALES
     ],
     no_copy_to_bin = ["//:package.json"],
     tsconfig = packages_tsconfig(ESNEXT_TSCONFIG),

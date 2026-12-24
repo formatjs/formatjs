@@ -161,6 +161,11 @@ public final class IntlNumberFormatOracle {
         for (int i = 1; i < args.length; i++)
             for (int profile : new int[]{0,1,2,8,10,13})
                 rows(rows, args[i], PROFILES.get(profile), false, new String[]{"0","1","-1.25","12345.678","999999.5"});
+        // Romanian joins the amount and the currency name with "de" only in the "other" plural category.
+        for (Profile profile : new Profile[]{
+            new Profile("{\"style\":\"currency\",\"currency\":\"EUR\",\"currencyDisplay\":\"name\",\"maximumFractionDigits\":0}", "currency/EUR unit-width-full-name precision-integer"),
+            new Profile("{\"style\":\"currency\",\"currency\":\"USD\",\"currencyDisplay\":\"name\"}", "currency/USD unit-width-full-name precision-currency-standard")
+        }) rows(rows, "ro", profile, false, new String[]{"0","1","19","20","-20","100","101","119","120"});
         rows = new ArrayList<>(new LinkedHashSet<>(rows));
         if (rows.size() < 14000) throw new AssertionError("Incomplete NumberFormat matrix: " + rows.size());
         for (String row : rows) {

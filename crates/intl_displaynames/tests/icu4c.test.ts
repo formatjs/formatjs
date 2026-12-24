@@ -26,13 +26,19 @@ it('matches ICU4C names for every type and style', () => {
     .trimEnd()
     .split('\n')
     .slice(1)
-  expect(rows).toHaveLength(1188)
+  expect(rows).toHaveLength(1701)
   for (const row of rows) {
-    const [type, style, locale, code, expected] = row.split('\t')
+    const [type, style, languageDisplay, locale, code, expected] =
+      row.split('\t')
     const group = locales.get(locale) ?? []
     // Without a fallback, a missing name cannot pass as its code.
     group.push({
-      options: {type, style, fallback: 'none'} as DisplayNamesOptions,
+      options: {
+        type,
+        style,
+        fallback: 'none',
+        ...(languageDisplay && {languageDisplay}),
+      } as DisplayNamesOptions,
       code,
       expected,
     })
@@ -77,7 +83,7 @@ it('matches ICU4C names for every type and style', () => {
       for (const [engine, value] of Object.entries(actual))
         if (value !== expected)
           mismatches.push(
-            `${locale} ${options.type} ${options.style} ${code}: ICU=${expected}; ${engine}=${value}`
+            `${locale} ${options.type} ${options.style} ${options.languageDisplay ?? ''} ${code}: ICU=${expected}; ${engine}=${value}`
           )
     })
   }

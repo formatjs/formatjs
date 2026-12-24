@@ -2,7 +2,7 @@ use formatjs_icu_skeleton_parser::{NumberSkeletonToken, parse_number_skeleton};
 use formatjs_intl_numberformat::{Options, registry::Registry};
 
 #[test]
-fn formats_currency_unit_widths_like_icu() {
+fn formats_number_skeletons_like_icu() {
     let mut registry = Registry::default();
     for pack in [
         include_str!(env!("FORMATJS_NUMBER_EN")),
@@ -17,7 +17,7 @@ fn formats_currency_unit_widths_like_icu() {
     }
     let mut mismatches = Vec::new();
     let mut count = 0;
-    for row in include_str!(env!("CURRENCY_WIDTH_FIXTURES"))
+    for row in include_str!(env!("NUMBER_SKELETON_FIXTURES"))
         .lines()
         .skip(1)
     {
@@ -39,6 +39,6 @@ fn formats_currency_unit_widths_like_icu() {
             ));
         }
     }
-    assert_eq!(count, 840);
+    assert_eq!(count, 1820);
     assert!(mismatches.is_empty(), "{}", mismatches.join("\n"));
 }

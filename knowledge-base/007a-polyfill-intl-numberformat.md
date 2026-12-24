@@ -268,6 +268,8 @@ implementations' text and parts against ICU4J. The Linux-only
 Checked-in snapshots record current differences, including open correctness bugs;
 added, removed, or changed differences fail. Fixture hashes guard the case matrix
 and pinned oracle output.
+Romanian currency names cover the plural-dependent `de` joiner. ICU4J puts `de` in
+the `currency` part; FormatJS keeps it in the `literal` part with the same text.
 The `icu_audit` executable also supports inventory output and strict comparisons.
 
 The approximation audit checks that TypeScript and Rust add one sign while

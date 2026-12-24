@@ -1,4 +1,4 @@
-{"oracle":"icu4c","version":"79.1","cldr":"49","cases":38136,"fixtureSHA256":"2e0c383ea9c5c82627787c0c07f78aedb1cfd7d3d78ca14381165e096706ab50","differences":2614}
+{"oracle":"icu4c","version":"79.1","cldr":"49","cases":38154,"fixtureSHA256":"6225345a8b1fb9f38b954add478894ee01aee6e56848a51b3abfc65d6fd75360","differences":2614}
 {"locale":"en","options":{},"start":"-1","end":"1","expected":{"text":"-1 – 1"},"actual":{"ts":{"text":"-1–1"},"rust":{"text":"-1–1"}}}
 {"locale":"en","options":{},"start":"-0","end":"0","expected":{"text":"-0 – 0"},"actual":{"ts":{"text":"-0–0"},"rust":{"text":"-0–0"}}}
 {"locale":"en","options":{"style":"percent"},"start":"-2","end":"-1","expected":{"text":"-200–100%"},"actual":{"ts":{"text":"-200% – -100%"},"rust":{"text":"-200% – -100%"}}}

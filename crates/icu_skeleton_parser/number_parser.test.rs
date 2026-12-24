@@ -584,6 +584,12 @@ fn per_measure_unit_is_joined_with_the_measure_unit() {
             "per-measure-unit/duration-hour unit-width-full-name measure-unit/length-kilometer",
             "kilometer-per-hour",
         ),
+        ("measure-unit/length-meter per-measure-unit", "meter"),
+        (
+            "measure-unit/length-meter per-measure-unit/duration-",
+            "meter",
+        ),
+        ("measure-unit/length- per-measure-unit/duration-second", ""),
     ] {
         let tokens = NumberSkeletonToken::parse_from_string(skeleton).unwrap();
         let result = parse_number_skeleton(&tokens).unwrap();

@@ -771,6 +771,8 @@ fn compose_language_name(
         .into_iter()
         .reduce(|first, second| substitute_pattern(&patterns.separator, &first, &second));
     Some(match qualifier {
+        // ICU keeps the parentheses of a matched dialect name, such as ja "de-CH".
+        Some(qualifier) if !consumed.is_empty() => substitute_pattern(pattern, name, &qualifier),
         Some(qualifier) => substitute_pattern(pattern, &nested(name), &qualifier),
         None => name.to_owned(),
     })

@@ -70,7 +70,8 @@ Language names use CLDR longest-match lookup for dialect names, then compose
 remaining script, region, and variant names with `patterns.locale` and
 `patterns.separator`. Standard names start with the base language. The optional
 separator defaults to `{0}, {1}` for older locale packs. Missing qualifiers use
-the configured fallback. Nested parentheses use CLDR bracket replacements.
+the configured fallback. Nested parentheses use CLDR bracket replacements; a
+matched dialect name keeps its own parentheses, as in ICU.
 
 A missing narrow name uses the short name and then the long name. A missing
 short name uses the long name.
@@ -90,7 +91,9 @@ data. Test262 retains the two existing cross-realm constructor baseline failures
 
 `conformance-tests/icu4c/displaynames.cc` checks every type and style in TS and
 Rust. ICU has no narrow locale names, so narrow language, region, script, and
-calendar names must match its short names.
+calendar names must match its short names. Language rows cover both
+`languageDisplay` modes with regional, script, and single-variant codes. ICU looks
+up a variant list as one key, so multi-variant codes have no oracle.
 
 Calendar display names use BCP 47 identifiers such as `gregory` and `ethioaa`.
 Well-formed CLDR calendar aliases with their own labels, such as

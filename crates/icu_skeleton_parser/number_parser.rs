@@ -20,7 +20,7 @@ static CONCISE_INTEGER_WIDTH_REGEX: Lazy<regex::Regex> =
     Lazy::new(|| regex::Regex::new(r"^(0+)$").unwrap());
 
 static FRACTION_PRECISION_REGEX: Lazy<regex::Regex> =
-    Lazy::new(|| regex::Regex::new(r"^\.(?:(0+)(\*)?|(#+)|(0+)(#+))$").unwrap());
+    Lazy::new(|| regex::Regex::new(r"^\.(?:(0+)([+*])?|(#+)|(0+)(#+))$").unwrap());
 
 static INTEGER_WIDTH_REGEX: Lazy<regex::Regex> =
     Lazy::new(|| regex::Regex::new(r"(\*)(0+)|(#+)(0+)|(0+)").unwrap());
@@ -475,12 +475,10 @@ pub fn parse_number_skeleton(
             }
 
             if let Some(caps) = FRACTION_PRECISION_REGEX.captures(stem) {
-                if let Some(g2) = caps.get(2) {
-                    // .000* case
-                    if g2.as_str() == "*" {
-                        if let Some(g1) = caps.get(1) {
-                            result = result.with_minimum_fraction_digits(g1.as_str().len() as u32);
-                        }
+                if caps.get(2).is_some() {
+                    // .000* case (before ICU67 it was .000+)
+                    if let Some(g1) = caps.get(1) {
+                        result = result.with_minimum_fraction_digits(g1.as_str().len() as u32);
                     }
                 } else if let Some(g3) = caps.get(3) {
                     // .### case
@@ -536,7 +534,10 @@ pub fn parse_number_skeleton(
     }
 
     // The two stems can come in any order, so join them at the end.
-    if let (Some(unit), Some(per_unit)) = (result.unit(), per_unit) {
+    if let (Some(unit), Some(per_unit)) = (result.unit(), per_unit)
+        && !unit.is_empty()
+        && !per_unit.is_empty()
+    {
         let unit = format!("{unit}-per-{per_unit}");
         result = result.with_unit(unit);
     }

@@ -77,6 +77,14 @@ const numberSkeletonResults = {
     style: 'unit',
     unit: 'meter',
   },
+  'measure-unit/length-meter per-measure-unit/duration-': {
+    style: 'unit',
+    unit: 'meter',
+  },
+  'measure-unit/length- per-measure-unit/duration-second': {
+    style: 'unit',
+    unit: '',
+  },
   'measure-unit/length-meter per-measure-unit/duration-second': {
     style: 'unit',
     unit: 'meter-per-second',
@@ -123,6 +131,7 @@ const numberSkeletonResults = {
     minimumSignificantDigits: 1,
     roundingMode: 'floor',
   },
+  '.00+': {minimumFractionDigits: 2},
   'percent .000*': {
     minimumFractionDigits: 3,
     style: 'percent',
