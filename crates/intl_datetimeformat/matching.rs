@@ -545,14 +545,11 @@ pub(crate) fn match_calendar(
                 };
                 Ok((format, range_source))
             }
-            SummaryCandidate::Supplemental(supp) => {
-                let format = if best_fit {
-                    adjust_best_fit(options, supp)?
-                } else {
-                    with_pattern_fields(supp)
-                };
-                Ok((format, RangeSource::Empty))
-            }
+            // The date and time zone format already carries matched field widths.
+            // Its components are pattern widths, so adjusting them again would
+            // drop the locale's padding, such as `dd/MM/y` for `yMd`.
+            // https://unicode.org/reports/tr35/tr35-dates.html#Matching_Skeletons
+            SummaryCandidate::Supplemental(supp) => Ok((supp.clone(), RangeSource::Empty)),
         }
     })
 }

@@ -136,6 +136,12 @@ export function BestFitFormatMatcher(
     }
   }
 
+  // The date and time zone format already carries matched field widths. Its
+  // components are pattern widths, so adjusting them again would drop the
+  // locale's padding, such as the `dd/MM/y` that CLDR stores for `yMd`.
+  // https://unicode.org/reports/tr35/tr35-dates.html#Matching_Skeletons
+  if (bestFormat === supplementalFormat) return bestFormat
+
   const skeletonFormat = {...bestFormat}
   // ECMA-402 §11.5.3 returns an internal Record (no numbered steps).
   // Reuse registered pattern fields so matching preserves RegExp statics.
