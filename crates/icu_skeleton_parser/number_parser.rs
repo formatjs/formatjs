@@ -378,7 +378,7 @@ pub fn parse_number_skeleton(
             }
             "unit-width-short" => {
                 result = result
-                    .with_currency_display(NumberFormatOptionsCurrencyDisplay::Code)
+                    .with_currency_display(NumberFormatOptionsCurrencyDisplay::Symbol)
                     .with_unit_display(NumberFormatOptionsUnitDisplay::Short);
                 continue;
             }
@@ -389,7 +389,7 @@ pub fn parse_number_skeleton(
                 continue;
             }
             "unit-width-iso-code" => {
-                result = result.with_currency_display(NumberFormatOptionsCurrencyDisplay::Symbol);
+                result = result.with_currency_display(NumberFormatOptionsCurrencyDisplay::Code);
                 continue;
             }
             "scale" => {

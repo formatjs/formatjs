@@ -242,7 +242,7 @@ export function parseNumberSkeleton(
         result.unitDisplay = 'narrow'
         continue
       case 'unit-width-short':
-        result.currencyDisplay = 'code'
+        result.currencyDisplay = 'symbol'
         result.unitDisplay = 'short'
         continue
       case 'unit-width-full-name':
@@ -250,7 +250,7 @@ export function parseNumberSkeleton(
         result.unitDisplay = 'long'
         continue
       case 'unit-width-iso-code':
-        result.currencyDisplay = 'symbol'
+        result.currencyDisplay = 'code'
         continue
       case 'scale':
         result.scale = parseFloat(token.options[0])
