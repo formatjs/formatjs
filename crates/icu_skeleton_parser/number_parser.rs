@@ -16,11 +16,14 @@ use crate::TrailingZeroDisplay;
 static SIGNIFICANT_PRECISION_REGEX: Lazy<regex::Regex> =
     Lazy::new(|| regex::Regex::new(r"^(@+)?(\+|#+)?[rs]?$").unwrap());
 
+static SIGNIFICANT_WILDCARD_REGEX: Lazy<regex::Regex> =
+    Lazy::new(|| regex::Regex::new(r"^@+\*$").unwrap());
+
 static CONCISE_INTEGER_WIDTH_REGEX: Lazy<regex::Regex> =
     Lazy::new(|| regex::Regex::new(r"^(0+)$").unwrap());
 
 static FRACTION_PRECISION_REGEX: Lazy<regex::Regex> =
-    Lazy::new(|| regex::Regex::new(r"^\.(?:(0+)(\*)?|(#+)|(0+)(#+))$").unwrap());
+    Lazy::new(|| regex::Regex::new(r"^\.(?:(0+)([*+])?|(#+)|(0+)(#+))$").unwrap());
 
 static INTEGER_WIDTH_REGEX: Lazy<regex::Regex> =
     Lazy::new(|| regex::Regex::new(r"(\*)(0+)|(#+)(0+)|(0+)").unwrap());
@@ -475,12 +478,10 @@ pub fn parse_number_skeleton(
             }
 
             if let Some(caps) = FRACTION_PRECISION_REGEX.captures(stem) {
-                if let Some(g2) = caps.get(2) {
-                    // .000* case
-                    if g2.as_str() == "*" {
-                        if let Some(g1) = caps.get(1) {
-                            result = result.with_minimum_fraction_digits(g1.as_str().len() as u32);
-                        }
+                if caps.get(2).is_some() {
+                    // .000* case, or .000+ (the only spelling before ICU 67)
+                    if let Some(g1) = caps.get(1) {
+                        result = result.with_minimum_fraction_digits(g1.as_str().len() as u32);
                     }
                 } else if let Some(g3) = caps.get(3) {
                     // .### case
@@ -514,6 +515,12 @@ pub fn parse_number_skeleton(
                     result = result.merge(opt_result);
                 }
             }
+            continue;
+        }
+
+        // Check for @@@*, the ICU 67 spelling of @@@+
+        if SIGNIFICANT_WILDCARD_REGEX.is_match(stem) {
+            result = result.with_minimum_significant_digits(stem.len() as u32 - 1);
             continue;
         }
 

@@ -112,6 +112,21 @@ const numberSkeletonResults = {
     minimumFractionDigits: 3,
     style: 'percent',
   },
+  'percent .000+': {
+    minimumFractionDigits: 3,
+    style: 'percent',
+  },
+  '@@@+': {
+    minimumSignificantDigits: 3,
+  },
+  '@@@*': {
+    minimumSignificantDigits: 3,
+  },
+  'currency/USD @@*': {
+    currency: 'USD',
+    minimumSignificantDigits: 2,
+    style: 'currency',
+  },
   'percent .0###': {
     maximumFractionDigits: 4,
     minimumFractionDigits: 1,
