@@ -702,3 +702,248 @@ fn range_widths_for_date_style_short_parts_numeric_md_and_long_era() {
         );
     }
 }
+
+#[test]
+fn long_month_and_weekday_keep_date_literals_and_time_connectors() {
+    use formatjs_intl_datetimeformat::{
+        DateTimeValue, Runtime,
+        fields::{Components, NumericWidth, TextWidth, Width, ZoneWidth},
+        registry::ResolutionOptions,
+        selection::Options,
+    };
+
+    let runtime = Runtime::with_compiled_data();
+    let date = Components {
+        weekday: Some(TextWidth::Long),
+        month: Some(Width::Long),
+        day: Some(NumericWidth::Numeric),
+        ..Components::default()
+    };
+    let date_with_year = Components {
+        year: Some(NumericWidth::Numeric),
+        ..date
+    };
+    let date_with_era = Components {
+        era: Some(TextWidth::Short),
+        ..date_with_year
+    };
+    let date_time = Components {
+        hour: Some(NumericWidth::TwoDigit),
+        minute: Some(NumericWidth::TwoDigit),
+        ..date_with_year
+    };
+    let date_time_with_era = Components {
+        era: Some(TextWidth::Short),
+        ..date_time
+    };
+    let date_minute = Components {
+        minute: Some(NumericWidth::Numeric),
+        ..date_with_year
+    };
+    let date_minute_with_era = Components {
+        era: Some(TextWidth::Short),
+        ..date_minute
+    };
+    let date_zone = Components {
+        time_zone_name: Some(ZoneWidth::Short),
+        ..date_with_year
+    };
+    let date_zone_with_era = Components {
+        era: Some(TextWidth::Short),
+        ..date_zone
+    };
+    for (locale, calendar, components, hour_cycle, expected) in [
+        ("ja", None, date_with_year, None, "2023年7月4日火曜日"),
+        ("ja", None, date, None, "7月4日火曜日"),
+        ("ja", None, date_with_era, None, "西暦2023年7月4日火曜日"),
+        (
+            "ja",
+            None,
+            date_time,
+            Some("h23"),
+            "2023年7月4日火曜日 12:30",
+        ),
+        ("ja", None, date_minute, None, "2023年7月4日火曜日 12:30"),
+        ("ja", None, date_zone, None, "2023年7月4日火曜日 UTC"),
+        ("ko", None, date, None, "7월 4일 화요일"),
+        ("ko", None, date_with_era, None, "AD 2023년 7월 4일 화요일"),
+        (
+            "ko",
+            None,
+            date_time,
+            Some("h23"),
+            "2023년 7월 4일 화요일 12:30",
+        ),
+        (
+            "ko",
+            None,
+            date_minute,
+            None,
+            "2023년 7월 4일 화요일 오후 12:30",
+        ),
+        ("ko", None, date_zone, None, "2023년 7월 4일 화요일 UTC"),
+        (
+            "en-US",
+            None,
+            date_time_with_era,
+            Some("h23"),
+            "Tuesday, July 4, 2023 AD at 12:30",
+        ),
+        (
+            "en-US",
+            None,
+            date_minute_with_era,
+            None,
+            "Tuesday, July 4, 2023 AD at 12:30\u{202f}PM",
+        ),
+        (
+            "en-US",
+            None,
+            date_zone_with_era,
+            None,
+            "Tuesday, July 4, 2023 AD at UTC",
+        ),
+        (
+            "en-GB",
+            None,
+            date_time_with_era,
+            Some("h23"),
+            "Tuesday, 4 July 2023 AD at 12:30",
+        ),
+        (
+            "en-GB",
+            None,
+            date_minute_with_era,
+            None,
+            "Tuesday, 4 July 2023 AD at 12:30",
+        ),
+        (
+            "en-GB",
+            None,
+            date_zone_with_era,
+            None,
+            "Tuesday, 4 July 2023 AD at UTC",
+        ),
+        (
+            "hi-Latn",
+            None,
+            date_time,
+            Some("h23"),
+            "Mangalwaar, 4 July 2023, 12:30 par",
+        ),
+        (
+            "hi-Latn",
+            None,
+            date_minute,
+            None,
+            "Mangalwaar, 4 July 2023, 12:30\u{202f}PM par",
+        ),
+        (
+            "hi-Latn",
+            None,
+            date_zone,
+            None,
+            "Mangalwaar, 4 July 2023, UTC par",
+        ),
+        (
+            "th",
+            Some("gregory"),
+            date_time,
+            Some("h23"),
+            "วันอังคารที่ 4 กรกฎาคม 2023 เวลา 12:30 น.",
+        ),
+        (
+            "th",
+            Some("gregory"),
+            date_minute,
+            None,
+            "วันอังคารที่ 4 กรกฎาคม 2023 เวลา 12:30",
+        ),
+        (
+            "pt-PT",
+            None,
+            date_with_year,
+            None,
+            "terça-feira, 4 de julho de 2023",
+        ),
+        (
+            "pt-PT",
+            None,
+            date_with_era,
+            None,
+            "terça-feira, 4 de julho de 2023 d.C.",
+        ),
+        (
+            "pt-PT",
+            None,
+            date_time,
+            Some("h23"),
+            "terça-feira, 4 de julho de 2023 às 12:30",
+        ),
+        (
+            "pt-PT",
+            None,
+            date_time_with_era,
+            Some("h23"),
+            "terça-feira, 4 de julho de 2023 d.C. às 12:30",
+        ),
+    ] {
+        let construction = runtime.begin();
+        let resolution = construction
+            .resolve(
+                &[locale.into()],
+                &ResolutionOptions {
+                    calendar: calendar.map(str::to_owned),
+                    hour_cycle: hour_cycle.map(str::to_owned),
+                    ..ResolutionOptions::default()
+                },
+            )
+            .unwrap();
+        let zone = construction.time_zone(Some("UTC")).unwrap();
+        let config = construction
+            .capture(resolution, components)
+            .unwrap()
+            .select(&Options::default())
+            .unwrap();
+        let formatted = construction
+            .finish(config, zone)
+            .format(&DateTimeValue::Number(1_688_473_800_000.0)) // 2023-07-04T12:30:00Z
+            .unwrap();
+        assert_eq!(formatted, expected, "{locale}");
+    }
+}
+
+#[test]
+fn plain_date_time_preserves_at_time_connector_when_styles_strip_time_zone_name() {
+    use formatjs_intl_datetimeformat::{
+        DateTimeValue,
+        fields::Components,
+        registry::ResolutionOptions,
+        selection::{Kind, Options},
+    };
+
+    let runtime = Runtime::with_compiled_data();
+    let construction = runtime.begin();
+    let resolution = construction
+        .resolve(&["en-US".into()], &ResolutionOptions::default())
+        .unwrap();
+    let zone = construction.time_zone(Some("UTC")).unwrap();
+    let config = construction
+        .capture(resolution, Components::default())
+        .unwrap()
+        .select(&Options {
+            date_style: Some("full".into()),
+            time_style: Some("long".into()),
+            ..Options::default()
+        })
+        .unwrap();
+    let formatted = construction
+        .finish(config, zone)
+        .format(&DateTimeValue::Temporal {
+            kind: Kind::PlainDateTime,
+            calendar: Some("iso8601".into()),
+            epoch_nanoseconds: 1_688_473_800_000_000_000i128, // 2023-07-04T12:30:00
+        })
+        .unwrap();
+    assert_eq!(formatted, "Tuesday, July 4, 2023 at 12:30:00\u{202f}PM");
+}

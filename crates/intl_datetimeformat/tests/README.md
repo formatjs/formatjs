@@ -20,6 +20,12 @@ Differences include generic/GMT zone names, interval grammar/collapse, ISO patte
 preferences and time-only ranges crossing dates. ICU differences are audit leads,
 not automatic ECMA-402 failures. This optimization preserves the baseline.
 
+Pinned ICU4C 79.1 supplies second evidence for ranges, and for single dates with a
+long weekday and long month, where its pattern differs from ICU4J's.
+`icu4c-collapsed-date` marks ranges that ECMA-402 formats as one ICU4C date.
+`cldr-cyclic-interval` marks cyclic-year ranges that follow CLDR's interval
+pattern where both ICU libraries repeat the full date.
+
 Snapshots record exact differences and hash the complete oracle fixture. Matching
 cases are checked too; changes cannot hide behind an allowlist. To update:
 

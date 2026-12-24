@@ -1,5 +1,9 @@
 #include <unicode/dtitvfmt.h>
 #include <unicode/dtintrv.h>
+#include <unicode/dtptngen.h>
+#include <unicode/fpositer.h>
+#include <unicode/gregocal.h>
+#include <unicode/smpdtfmt.h>
 #include <unicode/timezone.h>
 #include <unicode/uvernum.h>
 #include <unicode/udat.h>
@@ -63,6 +67,24 @@ std::string kind(int32_t field, bool cyclic) {
   }
 }
 
+std::string partsJson(const icu::UnicodeString &text,
+                      const std::vector<std::string> &kinds,
+                      const std::vector<std::string> *sources) {
+  std::string result = "[";
+  for (int32_t i = 0; i < text.length();) {
+    int32_t j = i + 1;
+    while (j < text.length() && kinds[j] == kinds[i] && (!sources || (*sources)[j] == (*sources)[i])) ++j;
+    std::string value;
+    text.tempSubStringBetween(i, j).toUTF8String(value);
+    if (i) result += ",";
+    result += "{\"type\":" + json(kinds[i]) + ",\"value\":" + json(value);
+    if (sources) result += ",\"source\":" + json((*sources)[i]);
+    result += "}";
+    i = j;
+  }
+  return result + "]";
+}
+
 std::string parts(const icu::FormattedDateInterval &formatted,
                   const icu::UnicodeString &text, bool cyclic,
                   UErrorCode &status) {
@@ -75,17 +97,48 @@ std::string parts(const icu::FormattedDateInterval &formatted,
     else if (position.getCategory() == UFIELD_CATEGORY_DATE)
       std::fill(kinds.begin() + position.getStart(), kinds.begin() + position.getLimit(), kind(position.getField(), cyclic));
   }
-  std::string result = "[";
-  for (int32_t i = 0; i < text.length();) {
-    int32_t j = i + 1;
-    while (j < text.length() && kinds[j] == kinds[i] && sources[j] == sources[i]) ++j;
-    std::string value;
-    text.tempSubStringBetween(i, j).toUTF8String(value);
-    if (i) result += ",";
-    result += "{\"type\":" + json(kinds[i]) + ",\"value\":" + json(value) + ",\"source\":" + json(sources[i]) + "}";
-    i = j;
+  return partsJson(text, kinds, &sources);
+}
+
+// ICU4J and ICU4C choose different patterns for a long weekday with a long
+// month, so the audit also needs ICU4C's single dates for this profile.
+const char *const LONG_DATE_OPTIONS =
+    "\"weekday\":\"long\",\"year\":\"numeric\",\"month\":\"long\",\"day\":\"numeric\"}";
+const char *const LONG_DATE_SKELETON = "yMMMMEEEEd";
+
+void writeLongDates(const std::vector<std::string> &values, const icu::Locale &locale,
+                    const icu::TimeZone &zone, UErrorCode &status) {
+  std::unique_ptr<icu::DateTimePatternGenerator> generator(
+      icu::DateTimePatternGenerator::createInstance(locale, status));
+  if (U_FAILURE(status)) return;
+  const auto pattern = generator->getBestPattern(
+      icu::UnicodeString::fromUTF8(LONG_DATE_SKELETON), UDATPG_MATCH_ALL_FIELDS_LENGTH, status);
+  icu::SimpleDateFormat formatter(pattern, locale, status);
+  if (U_FAILURE(status)) return;
+  formatter.setTimeZone(zone);
+  // ECMA-402 uses the proleptic Gregorian calendar.
+  if (std::string(formatter.getCalendar()->getType()) == "gregorian") {
+    std::unique_ptr<icu::GregorianCalendar> calendar(
+        static_cast<icu::GregorianCalendar *>(formatter.getCalendar()->clone()));
+    calendar->setGregorianChange(-8.64e15, status);
+    formatter.adoptCalendar(calendar.release());
   }
-  return result + "]";
+  const bool cyclic = pattern.indexOf(u'U') >= 0;
+  for (size_t column : {4, 5}) {
+    if (values[column].empty()) continue;
+    icu::UnicodeString text;
+    icu::FieldPositionIterator iterator;
+    formatter.format(std::stod(values[column]), text, &iterator, status);
+    if (U_FAILURE(status)) return;
+    std::vector<std::string> kinds(text.length(), "literal");
+    for (icu::FieldPosition position; iterator.next(position);)
+      std::fill(kinds.begin() + position.getBeginIndex(), kinds.begin() + position.getEndIndex(),
+                kind(position.getField(), cyclic));
+    std::string utf8;
+    text.toUTF8String(utf8);
+    std::cout << values[0] << '\t' << values[1] << '\t' << values[2] << '\t' << LONG_DATE_SKELETON
+              << '\t' << values[column] << "\t\t" << utf8 << '\t' << partsJson(text, kinds, nullptr) << '\n';
+  }
 }
 
 int main(int argc, char **argv) {
@@ -104,20 +157,27 @@ int main(int argc, char **argv) {
     for (std::string value; std::getline(fields, value, '\t');)
       values.push_back(value);
     if (values.size() != 11) return 1;
-    if (values[5].empty()) continue;
+    const bool longDate = audit && values[1].find(LONG_DATE_OPTIONS) != std::string::npos;
+    if (values[5].empty() && !longDate) continue;
     UErrorCode status = U_ZERO_ERROR;
     auto locale = icu::Locale::forLanguageTag(values[2], status);
-    std::unique_ptr<icu::DateIntervalFormat> formatter(
-        icu::DateIntervalFormat::createInstance(
-            icu::UnicodeString::fromUTF8(values[3]), locale, status));
-    if (U_FAILURE(status) || !formatter) return 1;
     const std::string prefix = "\"timeZone\":\"";
     auto start = values[1].find(prefix);
     if (start == std::string::npos) return 1;
     start += prefix.size();
     auto end = values[1].find('"', start);
-    formatter->adoptTimeZone(icu::TimeZone::createTimeZone(
+    std::unique_ptr<icu::TimeZone> zone(icu::TimeZone::createTimeZone(
         icu::UnicodeString::fromUTF8(values[1].substr(start, end - start))));
+    if (longDate) {
+      writeLongDates(values, locale, *zone, status);
+      if (U_FAILURE(status)) return 1;
+    }
+    if (values[5].empty()) continue;
+    std::unique_ptr<icu::DateIntervalFormat> formatter(
+        icu::DateIntervalFormat::createInstance(
+            icu::UnicodeString::fromUTF8(values[3]), locale, status));
+    if (U_FAILURE(status) || !formatter) return 1;
+    formatter->setTimeZone(*zone);
     icu::DateInterval interval(std::stod(values[4]), std::stod(values[5]));
     auto formatted = formatter->formatToValue(interval, status);
     auto text = formatted.toString(status);

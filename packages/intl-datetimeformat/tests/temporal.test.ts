@@ -673,3 +673,14 @@ test.each(['push', 'index'] as const)(
     }
   }
 )
+
+test('PlainDateTime keeps the atTime connector when dateStyle and timeStyle strip timeZoneName', () => {
+  const dtf = new DateTimeFormat('en', {
+    dateStyle: 'full',
+    timeStyle: 'long',
+    timeZone: 'UTC',
+  })
+  expect(dtf.format(new Temporal.PlainDateTime(2023, 7, 4, 12, 30, 0))).toBe(
+    'Tuesday, July 4, 2023 at 12:30:00\u202fPM'
+  )
+})
