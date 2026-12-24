@@ -3,6 +3,7 @@ import {
   NumberDataResolver,
   type NumberPathPart,
 } from '#packages/intl-numberformat/scripts/number-data/number-data.js'
+import {collapseCompactPatterns} from '#packages/intl-numberformat/scripts/number-data/utils.js'
 
 const part = (
   name: string,
@@ -84,6 +85,56 @@ it('uses count=other in the child before the parent count-specific value', () =>
       part('unitPattern', {count: 'one'}),
     ])
   ).toBe('child other')
+})
+
+it('does not replace a missing explicit count=1 with count=other', () => {
+  const resolver = new NumberDataResolver(
+    new Map([
+      [
+        'root',
+        xml(
+          '<currencyFormats numberSystem="latn"><unitPattern count="1">parent 1</unitPattern></currencyFormats>'
+        ),
+      ],
+      [
+        'en',
+        xml(
+          '<currencyFormats numberSystem="latn"><unitPattern count="other">child other</unitPattern></currencyFormats>'
+        ),
+      ],
+    ]),
+    parent
+  )
+  const path = [
+    part('currencyFormats', {numberSystem: 'latn'}),
+    part('unitPattern', {count: '1'}),
+  ]
+  expect(resolver.get('en', path)).toBe('parent 1')
+  expect(
+    new NumberDataResolver(
+      new Map([
+        [
+          'en',
+          xml(
+            '<currencyFormats numberSystem="latn"><unitPattern count="other">other</unitPattern></currencyFormats>'
+          ),
+        ],
+      ]),
+      parent
+    ).get('en', path)
+  ).toBeUndefined()
+})
+
+it('keeps an explicit pattern for 1 only when it changes the output', () => {
+  const rules = {one: '0 millier', other: '0 mille'}
+  expect(collapseCompactPatterns({...rules}, 'mille')).toEqual({
+    '1': 'mille',
+    ...rules,
+  })
+  expect(collapseCompactPatterns({...rules}, undefined)).toEqual(rules)
+  expect(
+    collapseCompactPatterns({one: '0 mille', other: '0 mille'}, '0 mille')
+  ).toEqual({other: '0 mille'})
 })
 
 it('resolves nested accounting aliases without losing the remaining path', () => {

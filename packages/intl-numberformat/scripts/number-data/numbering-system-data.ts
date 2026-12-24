@@ -9,13 +9,14 @@ import {
   type SymbolsData,
   type DecimalFormatNum,
   type RawCurrencyData,
+  type CompactPatternMap,
   type LDMLPluralRuleMap,
 } from '#packages/ecma402-abstract/types/number.js'
 import {
   NumberDataResolver,
   type NumberPathPart,
 } from '#packages/intl-numberformat/scripts/number-data/number-data.js'
-import {collapseSingleValuePluralRule, PLURAL_RULES} from './utils.ts'
+import {collapseCompactPatterns, PLURAL_RULES} from './utils.ts'
 
 const part = (
   name: string,
@@ -130,7 +131,7 @@ function readSystem(
       part('decimalFormatLength', {type: length}),
       part('decimalFormat'),
     ]
-    const result = {} as Record<DecimalFormatNum, LDMLPluralRuleMap<string>>
+    const result = {} as Record<DecimalFormatNum, CompactPatternMap>
     for (const count of COUNTS) {
       const rules = {
         other: required(
@@ -145,7 +146,10 @@ function readSystem(
         )
         if (value !== undefined) rules[plural] = value
       }
-      result[count] = collapseSingleValuePluralRule(rules)
+      result[count] = collapseCompactPatterns(
+        rules,
+        get(...base, part('pattern', {type: count, count: '1'}))
+      )
     }
     return result
   }

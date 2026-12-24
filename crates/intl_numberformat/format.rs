@@ -1077,6 +1077,11 @@ impl NumberFormat {
             // https://unicode.org/reports/tr35/tr35-numbers.html#Compact_Number_Formats
             self.compact_rules(number.magnitude)?
                 .map(|rules| {
+                    // An explicit pattern for exactly 1 precedes the plural categories.
+                    // https://unicode.org/reports/tr35/tr35-numbers.html#Explicit_0_1_rules
+                    if let Some(pattern) = rules.get("1").filter(|_| number.rounded.is_one()) {
+                        return Ok(pattern);
+                    }
                     Self::select(self.category(&number.rounded, Some(&number.text))?, rules)
                 })
                 .transpose()?

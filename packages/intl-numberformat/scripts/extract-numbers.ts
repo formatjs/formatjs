@@ -8,16 +8,14 @@ import numberingSystems from 'cldr-core/supplemental/numberingSystems.json' with
 import {
   type RawNumberData,
   type SymbolsData,
+  type CompactPatternMap,
   type LDMLPluralRuleMap,
   type DecimalFormatNum,
   type RawCurrencyData,
 } from '#packages/ecma402-abstract/types/number.js'
 import {invariant} from '#packages/ecma402-abstract/utils.js'
 import AVAILABLE_LOCALES from 'cldr-core/availableLocales.json' with {type: 'json'}
-import {
-  collapseSingleValuePluralRule,
-  PLURAL_RULES,
-} from './number-data/utils.ts'
+import {collapseCompactPatterns, PLURAL_RULES} from './number-data/utils.ts'
 
 export type Numbers = (typeof NumbersData)['main']['ar']['numbers']
 
@@ -39,21 +37,22 @@ const COUNTS = [
 function reduceNumCount<
   T extends
     Numbers['decimalFormats-numberSystem-latn']['long']['decimalFormat'],
->(d: T): Record<DecimalFormatNum, LDMLPluralRuleMap<string>> {
+>(d: T): Record<DecimalFormatNum, CompactPatternMap> {
   return COUNTS.reduce(
-    (all: Record<DecimalFormatNum, LDMLPluralRuleMap<string>>, num) => {
-      all[num] = collapseSingleValuePluralRule(
+    (all: Record<DecimalFormatNum, CompactPatternMap>, num) => {
+      all[num] = collapseCompactPatterns(
         PLURAL_RULES.reduce(
           (all: LDMLPluralRuleMap<string>, pl) => {
             all[pl] = d[`${num}-count-${pl}` as '1000-count-one']
             return all
           },
           {other: d[`${num}-count-other` as '1000-count-other']}
-        )
+        ),
+        (d as Record<string, string | undefined>)[`${num}-count-1`]
       )
       return all
     },
-    {} as Record<DecimalFormatNum, LDMLPluralRuleMap<string>>
+    {} as Record<DecimalFormatNum, CompactPatternMap>
   )
 }
 

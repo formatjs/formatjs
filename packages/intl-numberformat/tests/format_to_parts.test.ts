@@ -205,6 +205,38 @@ it('respects currencyAfter insertion rule for compact display', () => {
   expect(format(n, data, pl, options)).toEqual('ZWD\xa010 thousand')
 })
 
+// CLDR's explicit count=1 pattern applies to exactly 1, before plural categories.
+it('uses the explicit compact pattern for exactly 1', () => {
+  const data = structuredClone(require('./locale-data/fr.json').data)
+  data.numbers.decimal.latn.long['1000'] = {
+    '1': 'mille',
+    one: '0 millier',
+    other: '0 mille',
+  }
+  const pl = pluralCategory('fr')
+  const compact = (value: number, formattedString: string, sign: -1 | 0 | 1) =>
+    format(
+      {
+        ...baseNumberResult,
+        formattedString,
+        roundedNumber: new Decimal(value),
+        exponent: 3,
+        magnitude: 3,
+        sign,
+      },
+      data,
+      pl,
+      {...defaultOptions, notation: 'compact', compactDisplay: 'long'}
+    ).replace(/\s/g, ' ')
+
+  expect(compact(1, '1', 0)).toBe('mille')
+  expect(compact(1, '1.0', 0)).toBe('mille')
+  expect(compact(1, '1', 1)).toBe('+mille')
+  expect(compact(-1, '1', -1)).toBe('-1 millier')
+  expect(compact(1.4, '1.4', 0)).toBe('1,4 millier')
+  expect(compact(2, '2', 0)).toBe('2 mille')
+})
+
 // Celsius in Japanese has prefix and suffix surrounding the number.
 // So -123 celsius degree is "摂氏 -123 度".
 it('formats unit pattern with both prefix and suffix', () => {

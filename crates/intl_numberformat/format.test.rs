@@ -122,6 +122,41 @@ fn numberless_compact_template_still_keeps_style_and_sign() {
 }
 
 #[test]
+fn explicit_compact_pattern_applies_to_exactly_one() {
+    let mut pack: Value = serde_json::from_str(include_str!(env!("FORMATJS_NUMBER_EN"))).unwrap();
+    pack["data"]["numbers"]["decimal"]["latn"]["long"]["1000"] =
+        json!({"1":"mille","one":"0 millier","other":"0 mille"});
+    let mut registry = Registry::default();
+    registry.add_locale_data(&pack.to_string()).unwrap();
+    let format = |extra: Value, value: &str| {
+        let mut settings = json!({"notation":"compact","compactDisplay":"long"});
+        settings
+            .as_object_mut()
+            .unwrap()
+            .extend(extra.as_object().unwrap().clone());
+        registry
+            .create(&["en".into()], &options(settings))
+            .unwrap()
+            .format(value)
+            .unwrap()
+    };
+    for (value, expected) in [
+        ("999.5", "mille"),
+        ("1000", "mille"),
+        ("1001", "mille"),
+        ("-1000", "-1 millier"),
+        ("1400", "1.4 mille"),
+        ("2000", "2 mille"),
+    ] {
+        assert_eq!(format(json!({}), value), expected, "{value}");
+    }
+    let one_digit = json!({"minimumFractionDigits":1});
+    assert_eq!(format(one_digit.clone(), "1000"), "mille");
+    assert_eq!(format(one_digit, "1100"), "1.1 mille");
+    assert_eq!(format(json!({"signDisplay":"always"}), "1000"), "+mille");
+}
+
+#[test]
 fn standard_decimal_signs_precede_finite_and_special_parts() {
     let number = registry()
         .create(

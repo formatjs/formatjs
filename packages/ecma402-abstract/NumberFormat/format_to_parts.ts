@@ -578,10 +578,13 @@ function getCompactDisplayPattern(
   // LDML compact formatting steps 7–8 select the pattern from the scaled
   // number at its displayed precision. A pattern of "0" uses normal formatting.
   // https://unicode.org/reports/tr35/tr35-numbers.html#Compact_Number_Formats
-  const pattern = pluralPattern(
-    getCategory(roundedNumber, formattedString),
-    entry.rules
-  )
+  // An explicit pattern for exactly 1 precedes the plural categories.
+  // https://unicode.org/reports/tr35/tr35-numbers.html#Explicit_0_1_rules
+  const exact = HasOwnProperty(entry.rules, '1') ? entry.rules['1'] : undefined
+  const pattern =
+    exact !== undefined && roundedNumber.eq(1)
+      ? exact
+      : pluralPattern(getCategory(roundedNumber, formattedString), entry.rules)
   if (pattern === '0') {
     return null
   }
