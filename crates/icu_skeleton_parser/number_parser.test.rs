@@ -88,16 +88,11 @@ fn test_parse_significant_precision_minimum_with_trailing() {
 }
 
 #[test]
-fn minimum_digits_accept_both_wildcards() {
+fn minimum_significant_digits_accept_both_wildcards() {
     for skeleton in ["@@@+", "@@@*"] {
         let opts = number_options(skeleton);
         assert_eq!(opts.minimum_significant_digits(), Some(3), "{skeleton}");
         assert_eq!(opts.maximum_significant_digits(), None, "{skeleton}");
-    }
-    for skeleton in [".000+", ".000*"] {
-        let opts = number_options(skeleton);
-        assert_eq!(opts.minimum_fraction_digits(), Some(3), "{skeleton}");
-        assert_eq!(opts.maximum_fraction_digits(), None, "{skeleton}");
     }
 }
 

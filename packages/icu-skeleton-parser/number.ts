@@ -43,7 +43,7 @@ function icuUnitToEcma(unit: string): ExtendedNumberFormatOptions['unit'] {
   return unit.replace(/^(.*?)-/, '') as ExtendedNumberFormatOptions['unit']
 }
 
-const FRACTION_PRECISION_REGEX = /^\.(?:(0+)([*+])?|(#+)|(0+)(#+))$/g
+const FRACTION_PRECISION_REGEX = /^\.(?:(0+)(\*)?|(#+)|(0+)(#+))$/g
 const SIGNIFICANT_WILDCARD_REGEX = /^@+\*$/
 const SIGNIFICANT_PRECISION_REGEX = /^(@+)?(\+|#+)?[rs]?$/g
 const INTEGER_WIDTH_REGEX = /(\*)(0+)|(#+)(0+)|(0+)/g
@@ -334,8 +334,8 @@ export function parseNumberSkeleton(
           g4: string,
           g5: string
         ) {
-          // .000* case, or .000+ (the only spelling before ICU 67)
-          if (g2 === '*' || g2 === '+') {
+          // .000* case (before ICU67 it was .000+)
+          if (g2 === '*') {
             result.minimumFractionDigits = g1.length
           }
           // .### case

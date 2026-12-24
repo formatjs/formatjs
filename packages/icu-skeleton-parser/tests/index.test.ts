@@ -112,10 +112,6 @@ const numberSkeletonResults = {
     minimumFractionDigits: 3,
     style: 'percent',
   },
-  'percent .000+': {
-    minimumFractionDigits: 3,
-    style: 'percent',
-  },
   '@@@+': {
     minimumSignificantDigits: 3,
   },
