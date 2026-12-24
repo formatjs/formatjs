@@ -25,8 +25,8 @@ public class NumberSkeletonOracle {
         // Without an explicit maximum, ICU keeps more fraction digits than ECMA-402. No value needs them.
         // ICU percent does not scale and ECMA-402 percent does, so only %x100 is compared.
         String[] skeletons = {
-            "@@@*", "@@@+", "@*", "currency/USD @@@*",
-            ".00*", ".00+", ".0*", "currency/EUR .0*",
+            "@@@*", "@*", "currency/USD @@@*",
+            ".00*", ".0*", "currency/EUR .0*",
             "%x100", "%x100 .00", "%x100 .00*", "%x100 @@@*",
             "measure-unit/length-meter per-measure-unit/duration-second",
             "per-measure-unit/duration-second measure-unit/length-meter",

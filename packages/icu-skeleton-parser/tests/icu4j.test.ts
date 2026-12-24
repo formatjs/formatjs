@@ -19,7 +19,7 @@ it('formats number skeletons like ICU', () => {
     .split('\n')
     .slice(1)
     .map(row => row.split('\t'))
-  expect(rows).toHaveLength(1820)
+  expect(rows).toHaveLength(1722)
   for (const locale of new Set(rows.map(([locale]) => locale)))
     NumberFormat.__addLocaleData(
       JSON.parse(

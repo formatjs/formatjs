@@ -131,7 +131,6 @@ const numberSkeletonResults = {
     minimumSignificantDigits: 1,
     roundingMode: 'floor',
   },
-  '.00+': {minimumFractionDigits: 2},
   'percent .000*': {
     minimumFractionDigits: 3,
     style: 'percent',

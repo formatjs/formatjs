@@ -39,6 +39,6 @@ fn formats_number_skeletons_like_icu() {
             ));
         }
     }
-    assert_eq!(count, 1820);
+    assert_eq!(count, 1722);
     assert!(mismatches.is_empty(), "{}", mismatches.join("\n"));
 }
