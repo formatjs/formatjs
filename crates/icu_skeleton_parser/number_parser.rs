@@ -299,14 +299,9 @@ pub fn parse_number_skeleton(
         let stem = token.stem();
 
         match stem {
-            "percent" | "%" => {
+            // ECMA-402 percent style multiplies by 100, so %x100 needs no scale.
+            "percent" | "%" | "%x100" => {
                 result = result.with_style(NumberFormatOptionsStyle::Percent);
-                continue;
-            }
-            "%x100" => {
-                result = result
-                    .with_style(NumberFormatOptionsStyle::Percent)
-                    .with_scale(100.0);
                 continue;
             }
             "currency" => {

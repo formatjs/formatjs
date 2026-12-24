@@ -177,11 +177,9 @@ export function parseNumberSkeleton(
     switch (token.stem) {
       case 'percent':
       case '%':
-        result.style = 'percent'
-        continue
+      // ECMA-402 percent style multiplies by 100, so %x100 needs no scale.
       case '%x100':
         result.style = 'percent'
-        result.scale = 100
         continue
       case 'currency':
         result.style = 'currency'

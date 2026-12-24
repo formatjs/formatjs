@@ -299,7 +299,6 @@ const numberSkeletonResults = {
     signDisplay: 'exceptZero',
   },
   '%x100': {
-    scale: 100,
     style: 'percent',
   },
 }
