@@ -44,6 +44,8 @@ formatjs_test(
 ICU4J_LOCALES = [
     "de",
     "en",
+    "es",
+    "fa",
     "fr",
     "ja",
     "ru",

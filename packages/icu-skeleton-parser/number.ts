@@ -43,43 +43,67 @@ function icuUnitToEcma(unit: string): ExtendedNumberFormatOptions['unit'] {
   return unit.replace(/^(.*?)-/, '') as ExtendedNumberFormatOptions['unit']
 }
 
-const FRACTION_PRECISION_REGEX = /^\.(?:(0+)(\*)?|(#+)|(0+)(#+))$/g
-const SIGNIFICANT_PRECISION_REGEX = /^(@+)?([+*]|#+)?[rs]?$/g
-const INTEGER_WIDTH_REGEX = /(\*)(0+)|(#+)(0+)|(0+)/g
+const FRACTION_PRECISION_REGEX = /^\.(?:(0+)(\*)?|(#+)|(0+)(#+))$/
+const SIGNIFICANT_PRECISION_REGEX = /^(@+)([+*]|#+)?([rs])?$/
+const INTEGER_WIDTH_REGEX = /(\*)(0+)|(#+)(0+)|(0+)/
 const CONCISE_INTEGER_WIDTH_REGEX = /^(0+)$/
+const PRECISION_INCREMENT_REGEX = /^(\d*)(?:\.(\d+))?$/
+const SANCTIONED_ROUNDING_INCREMENTS = new Set([
+  1, 2, 5, 10, 20, 25, 50, 100, 200, 250, 500, 1000, 2000, 2500, 5000,
+])
+
+function parsePrecisionIncrement(opt: string): ExtendedNumberFormatOptions {
+  const match = PRECISION_INCREMENT_REGEX.exec(opt)
+  if (!match) {
+    throw new RangeError(`Invalid precision-increment: ${opt}`)
+  }
+  const intPart = match[1] || ''
+  const fracPart = match[2] || ''
+  if (!intPart && !fracPart) {
+    throw new RangeError(`Invalid precision-increment: ${opt}`)
+  }
+  const fractionDigits = fracPart.length
+  const roundingIncrement = Number(intPart + fracPart)
+  if (
+    fractionDigits > 100 ||
+    !SANCTIONED_ROUNDING_INCREMENTS.has(roundingIncrement)
+  ) {
+    throw new RangeError(`Invalid precision-increment: ${opt}`)
+  }
+  return {
+    roundingIncrement:
+      roundingIncrement as ExtendedNumberFormatOptions['roundingIncrement'],
+    minimumFractionDigits: fractionDigits,
+    maximumFractionDigits: fractionDigits,
+  }
+}
 
 function parseSignificantPrecision(str: string): ExtendedNumberFormatOptions {
   const result: ExtendedNumberFormatOptions = {}
-  if (str[str.length - 1] === 'r') {
+  const match = SIGNIFICANT_PRECISION_REGEX.exec(str)
+  if (!match) {
+    return result
+  }
+  const [, g1, g2, g3] = match
+  if (g3 === 'r') {
     result.roundingPriority = 'morePrecision'
-  } else if (str[str.length - 1] === 's') {
+  } else if (g3 === 's') {
     result.roundingPriority = 'lessPrecision'
   }
-  str.replace(
-    SIGNIFICANT_PRECISION_REGEX,
-    function (_: string, g1: string, g2: string | number) {
-      // @@@ case
-      if (typeof g2 !== 'string') {
-        result.minimumSignificantDigits = g1.length
-        result.maximumSignificantDigits = g1.length
-      }
-      // @@@* case (before ICU67 it was @@@+)
-      else if (g2 === '+' || g2 === '*') {
-        result.minimumSignificantDigits = g1.length
-      }
-      // .### case
-      else if (g1[0] === '#') {
-        result.maximumSignificantDigits = g1.length
-      }
-      // .@@## or .@@@ case
-      else {
-        result.minimumSignificantDigits = g1.length
-        result.maximumSignificantDigits =
-          g1.length + (typeof g2 === 'string' ? g2.length : 0)
-      }
-      return ''
-    }
-  )
+  // @@@ case
+  if (typeof g2 !== 'string') {
+    result.minimumSignificantDigits = g1.length
+    result.maximumSignificantDigits = g1.length
+  }
+  // @@@* case (before ICU67 it was @@@+)
+  else if (g2 === '+' || g2 === '*') {
+    result.minimumSignificantDigits = g1.length
+  }
+  // @@## case
+  else {
+    result.minimumSignificantDigits = g1.length
+    result.maximumSignificantDigits = g1.length + g2.length
+  }
   return result
 }
 
@@ -212,9 +236,45 @@ export function parseNumberSkeleton(
       case ',!':
         result.useGrouping = 'always'
         continue
+      case 'base-unit':
+        result.style = 'decimal'
+        continue
+      case 'latin':
+        result.numberingSystem = 'latn'
+        continue
+      case 'numbering-system':
+        if (token.options[0]) {
+          result.numberingSystem = token.options[0]
+        }
+        continue
       case 'precision-integer':
       case '.':
         result.maximumFractionDigits = 0
+        if (token.options.includes('w')) {
+          result.trailingZeroDisplay = 'stripIfInteger'
+        }
+        continue
+      case 'precision-unlimited':
+      case '.*':
+        result.minimumFractionDigits = 0
+        result.maximumFractionDigits = 100
+        if (token.options.includes('w')) {
+          result.trailingZeroDisplay = 'stripIfInteger'
+        }
+        continue
+      case 'precision-currency-standard':
+        if (token.options.includes('w')) {
+          result.trailingZeroDisplay = 'stripIfInteger'
+        }
+        continue
+      case 'precision-increment':
+        if (!token.options[0]) {
+          throw new RangeError('precision-increment requires a numeric option')
+        }
+        result = {...result, ...parsePrecisionIncrement(token.options[0])}
+        if (token.options.slice(1).includes('w')) {
+          result.trailingZeroDisplay = 'stripIfInteger'
+        }
         continue
       case 'measure-unit':
         result.style = 'unit'
@@ -300,95 +360,80 @@ export function parseNumberSkeleton(
       case 'rounding-mode-half-up':
         result.roundingMode = 'halfExpand'
         continue
+      case 'rounding-mode-half-ceiling':
+        result.roundingMode = 'halfCeil'
+        continue
+      case 'rounding-mode-half-floor':
+        result.roundingMode = 'halfFloor'
+        continue
       // https://unicode-org.github.io/icu/userguide/format_parse/numbers/skeletons.html#integer-width
-      case 'integer-width':
+      case 'integer-width': {
         if (token.options.length > 1) {
           throw new RangeError(
             'integer-width stems only accept a single optional option'
           )
         }
-        token.options[0].replace(
-          INTEGER_WIDTH_REGEX,
-          function (
-            _: string,
-            g1: string,
-            g2: string,
-            g3: string,
-            g4: string,
-            g5: string
-          ) {
-            if (g1) {
-              result.minimumIntegerDigits = g2.length
-            } else if (g3 && g4) {
-              throw new Error(
-                'We currently do not support maximum integer digits'
-              )
-            } else if (g5) {
-              throw new Error(
-                'We currently do not support exact integer digits'
-              )
-            }
-            return ''
+        const match = token.options[0]
+          ? INTEGER_WIDTH_REGEX.exec(token.options[0])
+          : null
+        if (match) {
+          const [, g1, g2, g3, g4, g5] = match
+          if (g1) {
+            result.minimumIntegerDigits = g2.length
+          } else if (g3 && g4) {
+            throw new Error(
+              'We currently do not support maximum integer digits'
+            )
+          } else if (g5) {
+            throw new Error('We currently do not support exact integer digits')
           }
-        )
+        }
         continue
+      }
     }
     // https://unicode-org.github.io/icu/userguide/format_parse/numbers/skeletons.html#integer-width
     if (CONCISE_INTEGER_WIDTH_REGEX.test(token.stem)) {
       result.minimumIntegerDigits = token.stem.length
       continue
     }
-    if (FRACTION_PRECISION_REGEX.test(token.stem)) {
+    const fractionMatch = FRACTION_PRECISION_REGEX.exec(token.stem)
+    if (fractionMatch) {
       // Precision
       // https://unicode-org.github.io/icu/userguide/format_parse/numbers/skeletons.html#fraction-precision
-      // precision-integer case
-      if (token.options.length > 1) {
-        throw new RangeError(
-          'Fraction-precision stems only accept a single optional option'
-        )
+      const [, g1, g2, g3, g4, g5] = fractionMatch
+      // .000* case (before ICU67 it was .000+)
+      if (g2 === '*') {
+        result.minimumFractionDigits = g1.length
       }
-      token.stem.replace(
-        FRACTION_PRECISION_REGEX,
-        function (
-          _: string,
-          g1: string,
-          g2: string | number,
-          g3: string,
-          g4: string,
-          g5: string
-        ) {
-          // .000* case (before ICU67 it was .000+)
-          if (g2 === '*') {
-            result.minimumFractionDigits = g1.length
-          }
-          // .### case
-          else if (g3 && g3[0] === '#') {
-            result.maximumFractionDigits = g3.length
-          }
-          // .00## case
-          else if (g4 && g5) {
-            result.minimumFractionDigits = g4.length
-            result.maximumFractionDigits = g4.length + g5.length
-          } else {
-            result.minimumFractionDigits = g1.length
-            result.maximumFractionDigits = g1.length
-          }
-          return ''
-        }
-      )
+      // .### case
+      else if (g3 && g3[0] === '#') {
+        result.maximumFractionDigits = g3.length
+      }
+      // .00## case
+      else if (g4 && g5) {
+        result.minimumFractionDigits = g4.length
+        result.maximumFractionDigits = g4.length + g5.length
+      } else {
+        result.minimumFractionDigits = g1.length
+        result.maximumFractionDigits = g1.length
+      }
 
-      const opt = token.options[0]
-      // https://unicode-org.github.io/icu/userguide/format_parse/numbers/skeletons.html#trailing-zero-display
-      if (opt === 'w') {
-        result = {...result, trailingZeroDisplay: 'stripIfInteger'}
-      } else if (opt) {
-        result = {...result, ...parseSignificantPrecision(opt)}
+      for (const opt of token.options) {
+        // https://unicode-org.github.io/icu/userguide/format_parse/numbers/skeletons.html#trailing-zero-display
+        if (opt === 'w') {
+          result = {...result, trailingZeroDisplay: 'stripIfInteger'}
+        } else if (SIGNIFICANT_PRECISION_REGEX.test(opt)) {
+          result = {...result, ...parseSignificantPrecision(opt)}
+        }
       }
       continue
     }
     // https://unicode-org.github.io/icu/userguide/format_parse/numbers/skeletons.html#significant-digits-precision
     if (SIGNIFICANT_PRECISION_REGEX.test(token.stem)) {
       result = {...result, ...parseSignificantPrecision(token.stem)}
+      if (token.options.includes('w')) {
+        result.trailingZeroDisplay = 'stripIfInteger'
+      }
       continue
     }
     const signOpts = parseSign(token.stem)

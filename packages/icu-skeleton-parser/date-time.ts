@@ -4,7 +4,7 @@
  * with some tweaks
  */
 const DATE_TIME_REGEX =
-  /(?:[Eec]{1,6}|G{1,5}|[Qq]{1,5}|(?:[yYur]+|U{1,5})|[ML]{1,5}|d{1,2}|D{1,3}|F{1}|[abB]{1,5}|[hkHK]{1,2}|w{1,2}|W{1}|m{1,2}|s{1,2}|[zZOvVxX]{1,4})(?=([^']*'[^']*')*[^']*$)/g
+  /(?:[Eec]{1,6}|G{1,5}|[Qq]{1,5}|(?:[yYur]+|U{1,5})|[ML]{1,5}|d{1,2}|D{1,3}|F{1}|[abB]{1,5}|[hkHK]{1,2}|w{1,2}|W{1}|m{1,2}|s{1,2}|S+|A+|[zZOvVxX]{1,4})(?=([^']*'[^']*')*[^']*$)/g
 
 /**
  * Parse Date time skeleton into Intl.DateTimeFormatOptions
@@ -63,16 +63,16 @@ export function parseDateTimeSkeleton(
         result.weekday = len === 4 ? 'long' : len === 5 ? 'narrow' : 'short'
         break
       case 'e':
-        if (len < 4) {
-          throw new RangeError('`e..eee` (weekday) patterns are not supported')
+        if (len < 3) {
+          throw new RangeError('`e..ee` (weekday) patterns are not supported')
         }
         result.weekday = ['short', 'long', 'narrow', 'short'][
           len - 3
         ] as 'short'
         break
       case 'c':
-        if (len < 4) {
-          throw new RangeError('`c..ccc` (weekday) patterns are not supported')
+        if (len < 3) {
+          throw new RangeError('`c..cc` (weekday) patterns are not supported')
         }
         result.weekday = ['short', 'long', 'narrow', 'short'][
           len - 3
@@ -85,9 +85,8 @@ export function parseDateTimeSkeleton(
         break
       case 'b': // am, pm, noon, midnight
       case 'B': // flexible day periods
-        throw new RangeError(
-          '`b/B` (period) patterns are not supported, use `a` instead'
-        )
+        result.dayPeriod = len === 4 ? 'long' : len === 5 ? 'narrow' : 'short'
+        break
       // Hour
       case 'h':
         result.hourCycle = 'h12'
@@ -120,22 +119,49 @@ export function parseDateTimeSkeleton(
         result.second = ['numeric', '2-digit'][len - 1] as 'numeric'
         break
       case 'S':
+        if (len > 3) {
+          throw new RangeError(
+            '`S` (fractionalSecondDigits) patterns with length > 3 are not supported'
+          )
+        }
+        result.fractionalSecondDigits = len as 1 | 2 | 3
+        break
       case 'A':
         throw new RangeError(
-          '`S/A` (second) patterns are not supported, use `s` instead'
+          '`A` (second) patterns are not supported, use `s` instead'
         )
       // Zone
       case 'z': // 1..3, 4: specific non-location format
         result.timeZoneName = len < 4 ? 'short' : 'long'
         break
-      case 'Z': // 1..3, 4, 5: The ISO8601 varios formats
-      case 'O': // 1, 4: milliseconds in day short, long
+      case 'O': // 1, 4: localized GMT format
+        if (len === 1) {
+          result.timeZoneName = 'shortOffset'
+        } else if (len === 4) {
+          result.timeZoneName = 'longOffset'
+        } else {
+          throw new RangeError(
+            '`O` (timeZone) patterns only support length 1 or 4'
+          )
+        }
+        break
       case 'v': // 1, 4: generic non-location format
+        if (len === 1) {
+          result.timeZoneName = 'shortGeneric'
+        } else if (len === 4) {
+          result.timeZoneName = 'longGeneric'
+        } else {
+          throw new RangeError(
+            '`v` (timeZone) patterns only support length 1 or 4'
+          )
+        }
+        break
+      case 'Z': // 1..3, 4, 5: The ISO8601 various formats
       case 'V': // 1, 2, 3, 4: time zone ID or city
-      case 'X': // 1, 2, 3, 4: The ISO8601 varios formats
-      case 'x': // 1, 2, 3, 4: The ISO8601 varios formats
+      case 'X': // 1, 2, 3, 4: The ISO8601 various formats
+      case 'x': // 1, 2, 3, 4: The ISO8601 various formats
         throw new RangeError(
-          '`Z/O/v/V/X/x` (timeZone) patterns are not supported, use `z` instead'
+          '`Z/V/X/x` (timeZone) patterns are not supported, use `z/O/v` instead'
         )
     }
     return ''

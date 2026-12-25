@@ -16,7 +16,7 @@ use crate::UseGroupingString;
 use crate::UseGroupingType;
 
 static SIGNIFICANT_PRECISION_REGEX: Lazy<regex::Regex> =
-    Lazy::new(|| regex::Regex::new(r"^(@+)?([+*]|#+)?[rs]?$").unwrap());
+    Lazy::new(|| regex::Regex::new(r"^(@+)([+*]|#+)?([rs])?$").unwrap());
 
 static CONCISE_INTEGER_WIDTH_REGEX: Lazy<regex::Regex> =
     Lazy::new(|| regex::Regex::new(r"^(0+)$").unwrap());
@@ -26,6 +26,36 @@ static FRACTION_PRECISION_REGEX: Lazy<regex::Regex> =
 
 static INTEGER_WIDTH_REGEX: Lazy<regex::Regex> =
     Lazy::new(|| regex::Regex::new(r"(\*)(0+)|(#+)(0+)|(0+)").unwrap());
+
+static PRECISION_INCREMENT_REGEX: Lazy<regex::Regex> =
+    Lazy::new(|| regex::Regex::new(r"^(\d*)(?:\.(\d+))?$").unwrap());
+
+const SANCTIONED_ROUNDING_INCREMENTS: &[u32] = &[
+    1, 2, 5, 10, 20, 25, 50, 100, 200, 250, 500, 1000, 2000, 2500, 5000,
+];
+
+fn parse_precision_increment(opt: &str) -> Result<ExtendedNumberFormatOptions, String> {
+    let caps = PRECISION_INCREMENT_REGEX
+        .captures(opt)
+        .ok_or_else(|| format!("Invalid precision-increment: {opt}"))?;
+    let int_part = caps.get(1).map_or("", |m| m.as_str());
+    let frac_part = caps.get(2).map_or("", |m| m.as_str());
+    if int_part.is_empty() && frac_part.is_empty() {
+        return Err(format!("Invalid precision-increment: {opt}"));
+    }
+    let fraction_digits = frac_part.len() as u32;
+    let digits = format!("{int_part}{frac_part}");
+    let rounding_increment = digits
+        .parse::<u32>()
+        .map_err(|_| format!("Invalid precision-increment: {opt}"))?;
+    if fraction_digits > 100 || !SANCTIONED_ROUNDING_INCREMENTS.contains(&rounding_increment) {
+        return Err(format!("Invalid precision-increment: {opt}"));
+    }
+    Ok(ExtendedNumberFormatOptions::default()
+        .with_rounding_increment(rounding_increment)
+        .with_minimum_fraction_digits(fraction_digits)
+        .with_maximum_fraction_digits(fraction_digits))
+}
 
 /// Convert ICU unit format to ECMA format
 ///
@@ -85,47 +115,41 @@ fn icu_unit_to_ecma(unit: &str) -> &str {
 fn parse_significant_precision(str: &str) -> ExtendedNumberFormatOptions {
     let mut options = ExtendedNumberFormatOptions::default();
 
-    // Handle rounding priority suffix
-    if str.ends_with('r') {
-        options = options.with_rounding_priority(RoundingPriorityType::MorePrecision);
-    } else if str.ends_with('s') {
-        options = options.with_rounding_priority(RoundingPriorityType::LessPrecision);
-    }
-
     // Parse significant precision patterns
     if let Some(caps) = SIGNIFICANT_PRECISION_REGEX.captures(str) {
-        let g1 = caps.get(1).map(|m| m.as_str());
+        let g1_str = caps.get(1).map(|m| m.as_str()).unwrap();
         let g2 = caps.get(2).map(|m| m.as_str());
+        let g3 = caps.get(3).map(|m| m.as_str());
 
-        if let Some(g1_str) = g1 {
-            match g2 {
-                // @@@ case - exact significant digits (no g2 or g2 is empty)
-                None => {
-                    let len = g1_str.len() as u32;
-                    options = options
-                        .with_minimum_significant_digits(len)
-                        .with_maximum_significant_digits(len);
-                }
-                // @@@* case (before ICU67 it was @@@+) - minimum significant digits
-                Some("+" | "*") => {
-                    options = options.with_minimum_significant_digits(g1_str.len() as u32);
-                }
-                // @@### case - g1 has @ symbols, g2 has # symbols
-                Some(g2_str) if g2_str.starts_with('#') => {
-                    let min_digits = g1_str.len() as u32;
-                    let max_digits = min_digits + g2_str.len() as u32;
-                    options = options
-                        .with_minimum_significant_digits(min_digits)
-                        .with_maximum_significant_digits(max_digits);
-                }
-                // Other cases
-                _ => {}
+        // Handle rounding priority suffix
+        if g3 == Some("r") {
+            options = options.with_rounding_priority(RoundingPriorityType::MorePrecision);
+        } else if g3 == Some("s") {
+            options = options.with_rounding_priority(RoundingPriorityType::LessPrecision);
+        }
+
+        match g2 {
+            // @@@ case - exact significant digits (no g2)
+            None => {
+                let len = g1_str.len() as u32;
+                options = options
+                    .with_minimum_significant_digits(len)
+                    .with_maximum_significant_digits(len);
             }
-        } else if let Some(g2_str) = g2 {
-            // ### case - only g2, starting with #
-            if g2_str.starts_with('#') {
-                options = options.with_maximum_significant_digits(g2_str.len() as u32);
+            // @@@* case (before ICU67 it was @@@+) - minimum significant digits
+            Some("+" | "*") => {
+                options = options.with_minimum_significant_digits(g1_str.len() as u32);
             }
+            // @@### case - g1 has @ symbols, g2 has # symbols
+            Some(g2_str) if g2_str.starts_with('#') => {
+                let min_digits = g1_str.len() as u32;
+                let max_digits = min_digits + g2_str.len() as u32;
+                options = options
+                    .with_minimum_significant_digits(min_digits)
+                    .with_maximum_significant_digits(max_digits);
+            }
+            // Other cases
+            _ => {}
         }
     }
 
@@ -340,8 +364,51 @@ pub fn parse_number_skeleton(
                     result.with_use_grouping(UseGroupingType::String(UseGroupingString::Always));
                 continue;
             }
+            "base-unit" => {
+                result = result.with_style(NumberFormatOptionsStyle::Decimal);
+                continue;
+            }
+            "latin" => {
+                result = result.with_numbering_system("latn");
+                continue;
+            }
+            "numbering-system" => {
+                if let Some(ns) = token.options().first() {
+                    result = result.with_numbering_system(ns.as_str());
+                }
+                continue;
+            }
             "precision-integer" | "." => {
                 result = result.with_maximum_fraction_digits(0);
+                if token.options().iter().any(|opt| opt == "w") {
+                    result = result.with_trailing_zero_display(TrailingZeroDisplay::StripIfInteger);
+                }
+                continue;
+            }
+            "precision-unlimited" | ".*" => {
+                result = result
+                    .with_minimum_fraction_digits(0)
+                    .with_maximum_fraction_digits(100);
+                if token.options().iter().any(|opt| opt == "w") {
+                    result = result.with_trailing_zero_display(TrailingZeroDisplay::StripIfInteger);
+                }
+                continue;
+            }
+            "precision-currency-standard" => {
+                if token.options().iter().any(|opt| opt == "w") {
+                    result = result.with_trailing_zero_display(TrailingZeroDisplay::StripIfInteger);
+                }
+                continue;
+            }
+            "precision-increment" => {
+                let opt = token
+                    .options()
+                    .first()
+                    .ok_or_else(|| "precision-increment requires a numeric option".to_string())?;
+                result = result.merge(parse_precision_increment(opt)?);
+                if token.options()[1..].iter().any(|opt| opt == "w") {
+                    result = result.with_trailing_zero_display(TrailingZeroDisplay::StripIfInteger);
+                }
                 continue;
             }
             "measure-unit" => {
@@ -452,6 +519,14 @@ pub fn parse_number_skeleton(
                 result = result.with_rounding_mode(RoundingModeType::HalfExpand);
                 continue;
             }
+            "rounding-mode-half-ceiling" => {
+                result = result.with_rounding_mode(RoundingModeType::HalfCeil);
+                continue;
+            }
+            "rounding-mode-half-floor" => {
+                result = result.with_rounding_mode(RoundingModeType::HalfFloor);
+                continue;
+            }
             "integer-width" => {
                 if token.options().len() > 1 {
                     return Err(
@@ -491,49 +566,41 @@ pub fn parse_number_skeleton(
         }
 
         // Check for fraction precision (e.g., ".00", ".##", ".00##")
-        if FRACTION_PRECISION_REGEX.is_match(stem) {
-            if token.options().len() > 1 {
-                return Err(
-                    "Fraction-precision stems only accept a single optional option".to_string(),
-                );
-            }
-
-            if let Some(caps) = FRACTION_PRECISION_REGEX.captures(stem) {
-                if let Some(g2) = caps.get(2) {
-                    // .000* case
-                    if g2.as_str() == "*" {
-                        if let Some(g1) = caps.get(1) {
-                            result = result.with_minimum_fraction_digits(g1.as_str().len() as u32);
-                        }
+        if let Some(caps) = FRACTION_PRECISION_REGEX.captures(stem) {
+            if let Some(g2) = caps.get(2) {
+                // .000* case
+                if g2.as_str() == "*" {
+                    if let Some(g1) = caps.get(1) {
+                        result = result.with_minimum_fraction_digits(g1.as_str().len() as u32);
                     }
-                } else if let Some(g3) = caps.get(3) {
-                    // .### case
-                    if g3.as_str().starts_with('#') {
-                        result = result.with_maximum_fraction_digits(g3.as_str().len() as u32);
-                    }
-                } else if let Some(g4) = caps.get(4) {
-                    // .00## case
-                    if let Some(g5) = caps.get(5) {
-                        result = result
-                            .with_minimum_fraction_digits(g4.as_str().len() as u32)
-                            .with_maximum_fraction_digits(
-                                (g4.as_str().len() + g5.as_str().len()) as u32,
-                            );
-                    }
-                } else if let Some(g1) = caps.get(1) {
-                    // .000 case
-                    let len = g1.as_str().len() as u32;
-                    result = result
-                        .with_minimum_fraction_digits(len)
-                        .with_maximum_fraction_digits(len);
                 }
+            } else if let Some(g3) = caps.get(3) {
+                // .### case
+                if g3.as_str().starts_with('#') {
+                    result = result.with_maximum_fraction_digits(g3.as_str().len() as u32);
+                }
+            } else if let Some(g4) = caps.get(4) {
+                // .00## case
+                if let Some(g5) = caps.get(5) {
+                    result = result
+                        .with_minimum_fraction_digits(g4.as_str().len() as u32)
+                        .with_maximum_fraction_digits(
+                            (g4.as_str().len() + g5.as_str().len()) as u32,
+                        );
+                }
+            } else if let Some(g1) = caps.get(1) {
+                // .000 case
+                let len = g1.as_str().len() as u32;
+                result = result
+                    .with_minimum_fraction_digits(len)
+                    .with_maximum_fraction_digits(len);
             }
 
-            // Check for trailing zero display option
-            if let Some(opt) = token.options().first() {
+            // Check for significant precision and trailing zero display options (e.g. .00/@@r/w)
+            for opt in token.options() {
                 if opt == "w" {
                     result = result.with_trailing_zero_display(TrailingZeroDisplay::StripIfInteger);
-                } else {
+                } else if SIGNIFICANT_PRECISION_REGEX.is_match(opt) {
                     let opt_result = parse_significant_precision(opt);
                     result = result.merge(opt_result);
                 }
@@ -541,10 +608,13 @@ pub fn parse_number_skeleton(
             continue;
         }
 
-        // Check for significant precision (e.g., "@@", "@@@+", "##")
+        // Check for significant precision (e.g., "@@", "@@@+", "@@##")
         if SIGNIFICANT_PRECISION_REGEX.is_match(stem) {
             let sig_result = parse_significant_precision(stem);
             result = result.merge(sig_result);
+            if token.options().iter().any(|opt| opt == "w") {
+                result = result.with_trailing_zero_display(TrailingZeroDisplay::StripIfInteger);
+            }
             continue;
         }
 

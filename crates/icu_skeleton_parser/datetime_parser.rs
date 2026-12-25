@@ -1,6 +1,7 @@
 use once_cell::sync::Lazy;
 
 use crate::DateTimeFormatDay;
+use crate::DateTimeFormatDayPeriod;
 use crate::DateTimeFormatEra;
 use crate::DateTimeFormatHour;
 use crate::DateTimeFormatHourCycle;
@@ -16,16 +17,30 @@ use crate::DateTimeFormatYear;
 /// Based on Unicode TR35 Date Field Symbol Table
 /// https://unicode.org/reports/tr35/tr35-dates.html#Date_Field_Symbol_Table
 ///
-/// Note: The original TypeScript regex includes a lookahead pattern to handle quoted strings,
-/// but for simplicity in Rust, we match the basic patterns without the lookahead.
-/// This should work fine for standard skeleton strings that don't contain quoted text.
+/// Quoted literal segments are stripped before matching so literal text like `'at'`
+/// is never interpreted as pattern symbols.
 ///
-/// We also include unsupported patterns (j, J, C, S, A) to explicitly error on them.
+/// We also include unsupported patterns (j, J, C, A) to explicitly error on them.
 static DATE_TIME_REGEX: Lazy<regex::Regex> = Lazy::new(|| {
     regex::Regex::new(
-        r"[Eec]{1,6}|G{1,5}|[Qq]{1,5}|[yYur]+|U{1,5}|[ML]{1,5}|d{1,2}|D{1,3}|F{1}|[abB]{1,5}|[hkHKjJC]{1,2}|w{1,2}|W{1}|m{1,2}|[sSA]{1,2}|[zZOvVxX]{1,4}"
+        r"[Eec]{1,6}|G{1,5}|[Qq]{1,5}|[yYur]+|U{1,5}|[ML]{1,5}|d{1,2}|D{1,3}|F{1}|[abB]{1,5}|[hkHKjJC]{1,2}|w{1,2}|W{1}|m{1,2}|s{1,2}|S+|A+|[zZOvVxX]{1,4}"
     ).unwrap()
 });
+
+fn strip_quoted_literals(skeleton: &str) -> String {
+    let mut out = String::with_capacity(skeleton.len());
+    let mut in_quote = false;
+    for ch in skeleton.chars() {
+        if ch == '\'' {
+            in_quote = !in_quote;
+            // Insert a space so tokens separated by quoted text cannot merge.
+            out.push(' ');
+        } else if !in_quote {
+            out.push(ch);
+        }
+    }
+    out
+}
 
 /// Parse a date-time skeleton string into DateTimeFormatOptions
 ///
@@ -44,26 +59,29 @@ static DATE_TIME_REGEX: Lazy<regex::Regex> = Lazy::new(|| {
 /// - `y` - Year (1+: numeric, 2: 2-digit)
 /// - `M`/`L` - Month (1: numeric, 2: 2-digit, 3: short, 4: long, 5: narrow)
 /// - `d` - Day (1: numeric, 2: 2-digit)
-/// - `E` - Weekday (1-3: short, 4: long, 5-6: narrow)
-/// - `e`/`c` - Weekday (4: short, 5: long, 6: narrow)
+/// - `E` - Weekday (1-3: short, 4: long, 5: narrow, 6: short)
+/// - `e`/`c` - Weekday (3: short, 4: long, 5: narrow, 6: short)
 /// - `a` - Period (sets hour12 to true)
+/// - `b`/`B` - Day period (1-3: short, 4: long, 5: narrow)
 /// - `h` - Hour 1-12 (hourCycle: h12)
 /// - `H` - Hour 0-23 (hourCycle: h23)
 /// - `K` - Hour 0-11 (hourCycle: h11)
 /// - `k` - Hour 1-24 (hourCycle: h24)
 /// - `m` - Minute (1: numeric, 2: 2-digit)
 /// - `s` - Second (1: numeric, 2: 2-digit)
+/// - `S` - Fractional second digits (1-3)
 /// - `z` - Time zone name (1-3: short, 4: long)
+/// - `O` - Localized GMT offset (1: shortOffset, 4: longOffset)
+/// - `v` - Generic non-location time zone (1: shortGeneric, 4: longGeneric)
 ///
 /// # Unsupported Patterns (will return error)
 /// - `Y`, `u`, `U`, `r` - Alternative year patterns
 /// - `q`, `Q` - Quarter patterns
 /// - `w`, `W` - Week patterns
 /// - `D`, `F`, `g` - Alternative day patterns
-/// - `b`, `B` - Alternative period patterns
 /// - `j`, `J`, `C` - Alternative hour patterns
-/// - `S`, `A` - Alternative second patterns
-/// - `Z`, `O`, `v`, `V`, `X`, `x` - Alternative timezone patterns
+/// - `A` - Millisecond in day pattern
+/// - `Z`, `V`, `X`, `x` - Alternative timezone patterns
 ///
 /// # Examples
 /// ```
@@ -83,8 +101,9 @@ static DATE_TIME_REGEX: Lazy<regex::Regex> = Lazy::new(|| {
 /// ```
 pub fn parse_date_time_skeleton(skeleton: &str) -> Result<DateTimeFormatOptions, String> {
     let mut result = DateTimeFormatOptions::default();
+    let unquoted = strip_quoted_literals(skeleton);
 
-    for capture in DATE_TIME_REGEX.captures_iter(skeleton) {
+    for capture in DATE_TIME_REGEX.captures_iter(&unquoted) {
         if let Some(matched) = capture.get(0) {
             let match_str = matched.as_str();
             let len = match_str.len();
@@ -147,29 +166,27 @@ pub fn parse_date_time_skeleton(skeleton: &str) -> Result<DateTimeFormatOptions,
                 'E' => {
                     result.weekday = Some(match len {
                         4 => DateTimeFormatWeekday::Long,
-                        5..=6 => DateTimeFormatWeekday::Narrow,
+                        5 => DateTimeFormatWeekday::Narrow,
                         _ => DateTimeFormatWeekday::Short,
                     });
                 }
                 'e' => {
-                    if len < 4 {
-                        return Err("`e..eee` (weekday) patterns are not supported".to_string());
+                    if len < 3 {
+                        return Err("`e..ee` (weekday) patterns are not supported".to_string());
                     }
                     result.weekday = Some(match len {
-                        4 => DateTimeFormatWeekday::Short,
-                        5 => DateTimeFormatWeekday::Long,
-                        6 => DateTimeFormatWeekday::Narrow,
+                        4 => DateTimeFormatWeekday::Long,
+                        5 => DateTimeFormatWeekday::Narrow,
                         _ => DateTimeFormatWeekday::Short,
                     });
                 }
                 'c' => {
-                    if len < 4 {
-                        return Err("`c..ccc` (weekday) patterns are not supported".to_string());
+                    if len < 3 {
+                        return Err("`c..cc` (weekday) patterns are not supported".to_string());
                     }
                     result.weekday = Some(match len {
-                        4 => DateTimeFormatWeekday::Short,
-                        5 => DateTimeFormatWeekday::Long,
-                        6 => DateTimeFormatWeekday::Narrow,
+                        4 => DateTimeFormatWeekday::Long,
+                        5 => DateTimeFormatWeekday::Narrow,
                         _ => DateTimeFormatWeekday::Short,
                     });
                 }
@@ -179,9 +196,11 @@ pub fn parse_date_time_skeleton(skeleton: &str) -> Result<DateTimeFormatOptions,
                     result.hour12 = Some(true);
                 }
                 'b' | 'B' => {
-                    return Err(
-                        "`b/B` (period) patterns are not supported, use `a` instead".to_string()
-                    );
+                    result.day_period = Some(match len {
+                        4 => DateTimeFormatDayPeriod::Long,
+                        5 => DateTimeFormatDayPeriod::Narrow,
+                        _ => DateTimeFormatDayPeriod::Short,
+                    });
                 }
                 // Hour
                 'h' => {
@@ -238,9 +257,18 @@ pub fn parse_date_time_skeleton(skeleton: &str) -> Result<DateTimeFormatOptions,
                         DateTimeFormatSecond::TwoDigit
                     });
                 }
-                'S' | 'A' => {
+                'S' => {
+                    if len > 3 {
+                        return Err(
+                            "`S` (fractionalSecondDigits) patterns with length > 3 are not supported"
+                                .to_string(),
+                        );
+                    }
+                    result.fractional_second_digits = Some(len as u8);
+                }
+                'A' => {
                     return Err(
-                        "`S/A` (second) patterns are not supported, use `s` instead".to_string()
+                        "`A` (second) patterns are not supported, use `s` instead".to_string()
                     );
                 }
                 // Zone
@@ -251,9 +279,31 @@ pub fn parse_date_time_skeleton(skeleton: &str) -> Result<DateTimeFormatOptions,
                         DateTimeFormatTimeZoneName::Long
                     });
                 }
-                'Z' | 'O' | 'v' | 'V' | 'X' | 'x' => {
+                'O' => {
+                    result.time_zone_name = Some(match len {
+                        1 => DateTimeFormatTimeZoneName::ShortOffset,
+                        4 => DateTimeFormatTimeZoneName::LongOffset,
+                        _ => {
+                            return Err(
+                                "`O` (timeZone) patterns only support length 1 or 4".to_string()
+                            );
+                        }
+                    });
+                }
+                'v' => {
+                    result.time_zone_name = Some(match len {
+                        1 => DateTimeFormatTimeZoneName::ShortGeneric,
+                        4 => DateTimeFormatTimeZoneName::LongGeneric,
+                        _ => {
+                            return Err(
+                                "`v` (timeZone) patterns only support length 1 or 4".to_string()
+                            );
+                        }
+                    });
+                }
+                'Z' | 'V' | 'X' | 'x' => {
                     return Err(
-                        "`Z/O/v/V/X/x` (timeZone) patterns are not supported, use `z` instead"
+                        "`Z/V/X/x` (timeZone) patterns are not supported, use `z/O/v` instead"
                             .to_string(),
                     );
                 }

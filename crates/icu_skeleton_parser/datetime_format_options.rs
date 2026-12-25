@@ -94,13 +94,27 @@ pub enum DateTimeFormatSecond {
     TwoDigit,
 }
 
+/// Represents the day period format in date-time formatting
+/// Corresponds to Intl.DateTimeFormatOptions.dayPeriod
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum DateTimeFormatDayPeriod {
+    Long,
+    Short,
+    Narrow,
+}
+
 /// Represents the time zone name format in date-time formatting
 /// Corresponds to Intl.DateTimeFormatOptions.timeZoneName
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "lowercase")]
+#[serde(rename_all = "camelCase")]
 pub enum DateTimeFormatTimeZoneName {
     Short,
     Long,
+    ShortOffset,
+    LongOffset,
+    ShortGeneric,
+    LongGeneric,
 }
 
 /// Represents the date-time format options
@@ -124,6 +138,9 @@ pub struct DateTimeFormatOptions {
     pub weekday: Option<DateTimeFormatWeekday>,
 
     #[serde(skip_serializing_if = "Option::is_none")]
+    pub day_period: Option<DateTimeFormatDayPeriod>,
+
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub hour: Option<DateTimeFormatHour>,
 
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -137,6 +154,9 @@ pub struct DateTimeFormatOptions {
 
     #[serde(skip_serializing_if = "Option::is_none")]
     pub second: Option<DateTimeFormatSecond>,
+
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub fractional_second_digits: Option<u8>,
 
     #[serde(skip_serializing_if = "Option::is_none")]
     pub time_zone_name: Option<DateTimeFormatTimeZoneName>,
@@ -169,6 +189,10 @@ impl DateTimeFormatOptions {
         self.weekday.as_ref()
     }
 
+    pub fn day_period(&self) -> Option<&DateTimeFormatDayPeriod> {
+        self.day_period.as_ref()
+    }
+
     pub fn hour(&self) -> Option<&DateTimeFormatHour> {
         self.hour.as_ref()
     }
@@ -187,6 +211,10 @@ impl DateTimeFormatOptions {
 
     pub fn second(&self) -> Option<&DateTimeFormatSecond> {
         self.second.as_ref()
+    }
+
+    pub fn fractional_second_digits(&self) -> Option<u8> {
+        self.fractional_second_digits
     }
 
     pub fn time_zone_name(&self) -> Option<&DateTimeFormatTimeZoneName> {
@@ -219,6 +247,11 @@ impl DateTimeFormatOptions {
         self
     }
 
+    pub fn with_day_period(mut self, day_period: DateTimeFormatDayPeriod) -> Self {
+        self.day_period = Some(day_period);
+        self
+    }
+
     pub fn with_hour(mut self, hour: DateTimeFormatHour) -> Self {
         self.hour = Some(hour);
         self
@@ -241,6 +274,11 @@ impl DateTimeFormatOptions {
 
     pub fn with_second(mut self, second: DateTimeFormatSecond) -> Self {
         self.second = Some(second);
+        self
+    }
+
+    pub fn with_fractional_second_digits(mut self, fractional_second_digits: u8) -> Self {
+        self.fractional_second_digits = Some(fractional_second_digits);
         self
     }
 

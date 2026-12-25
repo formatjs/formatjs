@@ -224,8 +224,8 @@ export function formatToParts<T>(
             ? el.style.parsedOptions
             : undefined
 
-      if (style && (style as ExtendedNumberFormatOptions).scale) {
-        const scale = (style as ExtendedNumberFormatOptions).scale || 1
+      const scale = style && (style as ExtendedNumberFormatOptions).scale
+      if (scale !== undefined) {
         // Handle bigint scale multiplication
         // BigInt can only be multiplied by BigInt
         if (typeof value === 'bigint') {

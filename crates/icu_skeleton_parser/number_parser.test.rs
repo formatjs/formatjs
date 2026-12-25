@@ -136,11 +136,11 @@ fn fraction_option_accepts_significant_wildcards() {
 }
 
 #[test]
-fn test_parse_significant_precision_maximum_only() {
-    // ### case - maximum 3 significant digits
+fn test_parse_significant_precision_rejects_hashes_without_at() {
+    // ### without @ is invalid in ICU skeletons and must not set significant digits
     let opts = number_options("###");
     assert_eq!(opts.minimum_significant_digits(), None);
-    assert_eq!(opts.maximum_significant_digits(), Some(3));
+    assert_eq!(opts.maximum_significant_digits(), None);
 }
 
 #[test]
@@ -225,11 +225,11 @@ fn test_parse_significant_precision_single_at() {
 }
 
 #[test]
-fn test_parse_significant_precision_single_hash() {
-    // # case - maximum 1 significant digit
+fn test_parse_significant_precision_single_hash_rejected() {
+    // # without @ is invalid in ICU skeletons and must not set significant digits
     let opts = number_options("#");
     assert_eq!(opts.minimum_significant_digits(), None);
-    assert_eq!(opts.maximum_significant_digits(), Some(1));
+    assert_eq!(opts.maximum_significant_digits(), None);
 }
 
 #[test]
@@ -699,6 +699,7 @@ fn test_parse_number_skeleton_grouping_strategies() {
     for (skeleton, expected) in [
         ("group-min2", UseGroupingString::Min2),
         (",?", UseGroupingString::Min2),
+        ("group-auto", UseGroupingString::Auto),
         ("compact-short group-auto", UseGroupingString::Auto),
         ("group-on-aligned", UseGroupingString::Always),
         (",!", UseGroupingString::Always),
@@ -728,8 +729,149 @@ fn test_parse_number_skeleton_negative_sign() {
             Some(&NumberFormatOptionsSignDisplay::Negative),
             "{skeleton}"
         );
-        assert_eq!(result.currency_sign().is_some(), accounting, "{skeleton}");
+        assert_eq!(
+            result.currency_sign(),
+            accounting.then_some(&NumberFormatOptionsCurrencySign::Accounting),
+            "{skeleton}"
+        );
     }
+}
+
+#[test]
+fn test_parse_number_skeleton_numbering_systems() {
+    let parse = |s: &str| {
+        let tokens = NumberSkeletonToken::parse_from_string(s).unwrap();
+        parse_number_skeleton(&tokens)
+    };
+
+    let latin = parse("latin").unwrap();
+    assert_eq!(latin.numbering_system(), Some("latn"));
+
+    let arab = parse("numbering-system/arab").unwrap();
+    assert_eq!(arab.numbering_system(), Some("arab"));
+
+    let deva = parse("numbering-system/deva").unwrap();
+    assert_eq!(deva.numbering_system(), Some("deva"));
+}
+
+#[test]
+fn test_parse_number_skeleton_precision_increment() {
+    let parse = |s: &str| {
+        let tokens = NumberSkeletonToken::parse_from_string(s).unwrap();
+        parse_number_skeleton(&tokens)
+    };
+
+    for (skeleton, inc, frac) in [
+        ("precision-increment/0.05", 5, 2),
+        ("precision-increment/0.50", 50, 2),
+        ("precision-increment/5", 5, 0),
+        ("precision-increment/0.25", 25, 2),
+        ("precision-increment/0.01", 1, 2),
+        ("precision-increment/5.00", 500, 2),
+        ("precision-increment/5000", 5000, 0),
+    ] {
+        let result = parse(skeleton).unwrap();
+        assert_eq!(result.rounding_increment(), Some(inc), "{skeleton}");
+        assert_eq!(result.minimum_fraction_digits(), Some(frac), "{skeleton}");
+        assert_eq!(result.maximum_fraction_digits(), Some(frac), "{skeleton}");
+    }
+
+    for inc in [
+        1, 2, 5, 10, 20, 25, 50, 100, 200, 250, 500, 1000, 2000, 2500, 5000,
+    ] {
+        let result = parse(&format!("precision-increment/{inc}")).unwrap();
+        assert_eq!(result.rounding_increment(), Some(inc));
+        assert_eq!(result.minimum_fraction_digits(), Some(0));
+        assert_eq!(result.maximum_fraction_digits(), Some(0));
+    }
+
+    for invalid in [
+        "precision-increment",
+        "precision-increment/0",
+        "precision-increment/0.00",
+        "precision-increment/3",
+        "precision-increment/0.03",
+        "precision-increment/10000",
+        "precision-increment/abc",
+        "precision-increment/-5",
+    ] {
+        assert!(parse(invalid).is_err(), "{invalid}");
+    }
+}
+
+#[test]
+fn test_parse_number_skeleton_half_ceiling_and_floor() {
+    let ceil = parse_skeleton_options("rounding-mode-half-ceiling").unwrap();
+    assert_eq!(ceil.rounding_mode(), Some(&RoundingModeType::HalfCeil));
+
+    let floor = parse_skeleton_options("rounding-mode-half-floor").unwrap();
+    assert_eq!(floor.rounding_mode(), Some(&RoundingModeType::HalfFloor));
+}
+
+#[test]
+fn test_parse_number_skeleton_trailing_zero_display_chains() {
+    let parse = |s: &str| {
+        let tokens = NumberSkeletonToken::parse_from_string(s).unwrap();
+        parse_number_skeleton(&tokens)
+    };
+
+    for skeleton in [
+        "precision-integer/w",
+        "./w",
+        "@@/w",
+        "@@*/w",
+        "@@##/w",
+        ".00/@@r/w",
+        ".00/@@s/w",
+        "precision-currency-standard/w",
+        "precision-increment/0.05/w",
+        "precision-unlimited/w",
+        ".*/w",
+    ] {
+        let result = parse(skeleton).unwrap();
+        assert_eq!(
+            result.trailing_zero_display(),
+            Some(&TrailingZeroDisplay::StripIfInteger),
+            "{skeleton}"
+        );
+    }
+
+    let chain = parse(".00/@@r/w").unwrap();
+    assert_eq!(chain.minimum_fraction_digits(), Some(2));
+    assert_eq!(chain.maximum_fraction_digits(), Some(2));
+    assert_eq!(chain.minimum_significant_digits(), Some(2));
+    assert_eq!(chain.maximum_significant_digits(), Some(2));
+    assert_eq!(
+        chain.rounding_priority(),
+        Some(&RoundingPriorityType::MorePrecision)
+    );
+    assert_eq!(
+        chain.trailing_zero_display(),
+        Some(&TrailingZeroDisplay::StripIfInteger)
+    );
+}
+
+#[test]
+fn test_parse_number_skeleton_base_unit_unlimited_and_currency_standard() {
+    let parse = |s: &str| {
+        let tokens = NumberSkeletonToken::parse_from_string(s).unwrap();
+        parse_number_skeleton(&tokens)
+    };
+
+    let base = parse("base-unit").unwrap();
+    assert_eq!(base.style(), Some(&NumberFormatOptionsStyle::Decimal));
+
+    for skeleton in ["precision-unlimited", ".*"] {
+        let result = parse(skeleton).unwrap();
+        assert_eq!(result.minimum_fraction_digits(), Some(0), "{skeleton}");
+        assert_eq!(result.maximum_fraction_digits(), Some(100), "{skeleton}");
+    }
+
+    let curr_std = parse("currency/USD precision-currency-standard").unwrap();
+    assert_eq!(curr_std.style(), Some(&NumberFormatOptionsStyle::Currency));
+    assert_eq!(curr_std.currency(), Some("USD"));
+    assert_eq!(curr_std.minimum_fraction_digits(), None);
+    assert_eq!(curr_std.maximum_fraction_digits(), None);
 }
 
 #[test]

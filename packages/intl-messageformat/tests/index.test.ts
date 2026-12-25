@@ -1088,6 +1088,15 @@ describe('IntlMessageFormat', function () {
       expect(result).toMatch(/Total: \$1,234,567,890\.00/)
     })
 
+    it('should handle scale/0 for number and bigint', function () {
+      const msg = new IntlMessageFormat(
+        'Zeroed: {value, number, ::scale/0}',
+        'en-US'
+      )
+      expect(msg.format({value: 42})).toBe('Zeroed: 0')
+      expect(msg.format({value: BigInt(42)})).toBe('Zeroed: 0')
+    })
+
     it('should handle bigint with scale option', function () {
       const msg = new IntlMessageFormat(
         'Percentage: {pct, number, ::scale/100}',
