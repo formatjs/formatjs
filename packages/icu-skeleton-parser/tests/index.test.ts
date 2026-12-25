@@ -35,6 +35,9 @@ const dateTimeSkeletonResults = {
     hourCycle: 'h12',
     minute: '2-digit',
   },
+  eee: {
+    weekday: 'short',
+  },
   eeee: {
     weekday: 'long',
   },
@@ -42,6 +45,9 @@ const dateTimeSkeletonResults = {
     weekday: 'narrow',
   },
   eeeeee: {
+    weekday: 'short',
+  },
+  ccc: {
     weekday: 'short',
   },
   cccc: {
@@ -53,6 +59,61 @@ const dateTimeSkeletonResults = {
   cccccc: {
     weekday: 'short',
   },
+  EEEEEE: {
+    weekday: 'short',
+  },
+  b: {
+    dayPeriod: 'short',
+  },
+  bbb: {
+    dayPeriod: 'short',
+  },
+  bbbb: {
+    dayPeriod: 'long',
+  },
+  bbbbb: {
+    dayPeriod: 'narrow',
+  },
+  B: {
+    dayPeriod: 'short',
+  },
+  BBB: {
+    dayPeriod: 'short',
+  },
+  BBBB: {
+    dayPeriod: 'long',
+  },
+  BBBBB: {
+    dayPeriod: 'narrow',
+  },
+  S: {
+    fractionalSecondDigits: 1,
+  },
+  SS: {
+    fractionalSecondDigits: 2,
+  },
+  SSS: {
+    fractionalSecondDigits: 3,
+  },
+  'HH:mm:ss.SSS': {
+    hour: '2-digit',
+    hourCycle: 'h23',
+    minute: '2-digit',
+    second: '2-digit',
+    fractionalSecondDigits: 3,
+  },
+  O: {
+    timeZoneName: 'shortOffset',
+  },
+  OOOO: {
+    timeZoneName: 'longOffset',
+  },
+  v: {
+    timeZoneName: 'shortGeneric',
+  },
+  vvvv: {
+    timeZoneName: 'longGeneric',
+  },
   '': {},
 }
 
@@ -60,6 +121,13 @@ test.each(Object.entries(dateTimeSkeletonResults))(
   'case: %s',
   (skeleton, expected) => {
     expect(parseDateTimeSkeleton(skeleton)).toEqual(expected)
+  }
+)
+
+test.each(['e', 'ee', 'c', 'cc', 'SSSS', 'A', 'OO', 'OOO', 'vv', 'vvv', 'Z'])(
+  '[parseDateTimeSkeleton] invalid case: %s',
+  skeleton => {
+    expect(() => parseDateTimeSkeleton(skeleton)).toThrow(RangeError)
   }
 )
 
@@ -353,6 +421,9 @@ const numberSkeletonResults = {
   ',?': {
     useGrouping: 'min2',
   },
+  'group-auto': {
+    useGrouping: 'auto',
+  },
   'compact-short group-auto': {
     compactDisplay: 'short',
     notation: 'compact',
@@ -364,6 +435,135 @@ const numberSkeletonResults = {
   ',!': {
     useGrouping: 'always',
   },
+  'base-unit': {
+    style: 'decimal',
+  },
+  latin: {
+    numberingSystem: 'latn',
+  },
+  'numbering-system/arab': {
+    numberingSystem: 'arab',
+  },
+  'numbering-system/deva': {
+    numberingSystem: 'deva',
+  },
+  'precision-increment/0.05': {
+    roundingIncrement: 5,
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+  },
+  'precision-increment/0.50': {
+    roundingIncrement: 50,
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+  },
+  'precision-increment/5': {
+    roundingIncrement: 5,
+    minimumFractionDigits: 0,
+    maximumFractionDigits: 0,
+  },
+  'precision-increment/0.25': {
+    roundingIncrement: 25,
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+  },
+  'precision-increment/0.01': {
+    roundingIncrement: 1,
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+  },
+  'precision-increment/5.00': {
+    roundingIncrement: 500,
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+  },
+  'precision-increment/5000': {
+    roundingIncrement: 5000,
+    minimumFractionDigits: 0,
+    maximumFractionDigits: 0,
+  },
+  'precision-increment/0.05/w': {
+    roundingIncrement: 5,
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+    trailingZeroDisplay: 'stripIfInteger',
+  },
+  'rounding-mode-half-ceiling': {
+    roundingMode: 'halfCeil',
+  },
+  'rounding-mode-half-floor': {
+    roundingMode: 'halfFloor',
+  },
+  'precision-integer/w': {
+    maximumFractionDigits: 0,
+    trailingZeroDisplay: 'stripIfInteger',
+  },
+  './w': {
+    maximumFractionDigits: 0,
+    trailingZeroDisplay: 'stripIfInteger',
+  },
+  '@@/w': {
+    minimumSignificantDigits: 2,
+    maximumSignificantDigits: 2,
+    trailingZeroDisplay: 'stripIfInteger',
+  },
+  '@@*/w': {
+    minimumSignificantDigits: 2,
+    trailingZeroDisplay: 'stripIfInteger',
+  },
+  '@@##/w': {
+    minimumSignificantDigits: 2,
+    maximumSignificantDigits: 4,
+    trailingZeroDisplay: 'stripIfInteger',
+  },
+  '.00/@@r/w': {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+    minimumSignificantDigits: 2,
+    maximumSignificantDigits: 2,
+    roundingPriority: 'morePrecision',
+    trailingZeroDisplay: 'stripIfInteger',
+  },
+  '.00/@@s/w': {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+    minimumSignificantDigits: 2,
+    maximumSignificantDigits: 2,
+    roundingPriority: 'lessPrecision',
+    trailingZeroDisplay: 'stripIfInteger',
+  },
+  'precision-unlimited': {
+    minimumFractionDigits: 0,
+    maximumFractionDigits: 100,
+  },
+  '.*': {
+    minimumFractionDigits: 0,
+    maximumFractionDigits: 100,
+  },
+  'precision-unlimited/w': {
+    minimumFractionDigits: 0,
+    maximumFractionDigits: 100,
+    trailingZeroDisplay: 'stripIfInteger',
+  },
+  '.*/w': {
+    minimumFractionDigits: 0,
+    maximumFractionDigits: 100,
+    trailingZeroDisplay: 'stripIfInteger',
+  },
+  'precision-currency-standard': {},
+  'currency/USD precision-currency-standard': {
+    style: 'currency',
+    currency: 'USD',
+  },
+  'currency/USD precision-currency-standard/w': {
+    style: 'currency',
+    currency: 'USD',
+    trailingZeroDisplay: 'stripIfInteger',
+  },
+  '###': {},
+  '#': {},
+  r: {},
+  s: {},
   '000': {
     minimumIntegerDigits: 3,
   },
@@ -397,3 +597,47 @@ test.each(Object.entries(numberSkeletonResults))(
     ).toEqual(expected)
   }
 )
+
+test.each([
+  'precision-increment',
+  'precision-increment/0',
+  'precision-increment/0.00',
+  'precision-increment/3',
+  'precision-increment/0.03',
+  'precision-increment/10000',
+  'precision-increment/abc',
+  'precision-increment/-5',
+])('[parseNumberSkeleton] invalid precision-increment: %s', skeleton => {
+  expect(() =>
+    parseNumberSkeleton(parseNumberSkeletonFromString(skeleton))
+  ).toThrow(RangeError)
+})
+
+test('[parseNumberSkeleton] all 15 ECMA-402 sanctioned rounding increments', () => {
+  for (const inc of [
+    1, 2, 5, 10, 20, 25, 50, 100, 200, 250, 500, 1000, 2000, 2500, 5000,
+  ]) {
+    expect(
+      parseNumberSkeleton(
+        parseNumberSkeletonFromString(`precision-increment/${inc}`)
+      )
+    ).toEqual({
+      roundingIncrement: inc,
+      minimumFractionDigits: 0,
+      maximumFractionDigits: 0,
+    })
+  }
+})
+
+test('[parseNumberSkeleton] stateless regex parsing across repeated calls', () => {
+  for (let i = 0; i < 3; i++) {
+    expect(
+      parseNumberSkeleton(parseNumberSkeletonFromString('.00 @@'))
+    ).toEqual({
+      minimumFractionDigits: 2,
+      maximumFractionDigits: 2,
+      minimumSignificantDigits: 2,
+      maximumSignificantDigits: 2,
+    })
+  }
+})

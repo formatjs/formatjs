@@ -7,6 +7,8 @@ fn formats_number_skeletons_like_icu() {
     for pack in [
         include_str!(env!("FORMATJS_NUMBER_EN")),
         include_str!(env!("FORMATJS_NUMBER_DE")),
+        include_str!(env!("FORMATJS_NUMBER_ES")),
+        include_str!(env!("FORMATJS_NUMBER_FA")),
         include_str!(env!("FORMATJS_NUMBER_FR")),
         include_str!(env!("FORMATJS_NUMBER_JA")),
         include_str!(env!("FORMATJS_NUMBER_RU")),
@@ -39,6 +41,6 @@ fn formats_number_skeletons_like_icu() {
             ));
         }
     }
-    assert_eq!(count, 1722);
+    assert_eq!(count, 2864);
     assert!(mismatches.is_empty(), "{}", mismatches.join("\n"));
 }

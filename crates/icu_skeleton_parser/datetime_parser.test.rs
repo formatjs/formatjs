@@ -1,4 +1,5 @@
 use formatjs_icu_skeleton_parser::DateTimeFormatDay;
+use formatjs_icu_skeleton_parser::DateTimeFormatDayPeriod;
 use formatjs_icu_skeleton_parser::DateTimeFormatEra;
 use formatjs_icu_skeleton_parser::DateTimeFormatHour;
 use formatjs_icu_skeleton_parser::DateTimeFormatHourCycle;
@@ -51,25 +52,30 @@ fn test_parse_day_formats() {
 
 #[test]
 fn test_parse_weekday_e() {
-    let short = parse_date_time_skeleton("eeee").unwrap();
-    assert_eq!(short.weekday(), Some(&DateTimeFormatWeekday::Short));
+    let eee = parse_date_time_skeleton("eee").unwrap();
+    assert_eq!(eee.weekday(), Some(&DateTimeFormatWeekday::Short));
 
-    let long = parse_date_time_skeleton("eeeee").unwrap();
-    assert_eq!(long.weekday(), Some(&DateTimeFormatWeekday::Long));
+    let eeee = parse_date_time_skeleton("eeee").unwrap();
+    assert_eq!(eeee.weekday(), Some(&DateTimeFormatWeekday::Long));
 
-    let narrow = parse_date_time_skeleton("eeeeee").unwrap();
-    assert_eq!(narrow.weekday(), Some(&DateTimeFormatWeekday::Narrow));
+    let eeeee = parse_date_time_skeleton("eeeee").unwrap();
+    assert_eq!(eeeee.weekday(), Some(&DateTimeFormatWeekday::Narrow));
+
+    let eeeeee = parse_date_time_skeleton("eeeeee").unwrap();
+    assert_eq!(eeeeee.weekday(), Some(&DateTimeFormatWeekday::Short));
 }
 
 #[test]
 fn test_parse_weekday_e_short_error() {
-    let result = parse_date_time_skeleton("e");
-    assert!(result.is_err());
-    assert!(
-        result
-            .unwrap_err()
-            .contains("`e..eee` (weekday) patterns are not supported")
-    );
+    for skeleton in ["e", "ee"] {
+        let result = parse_date_time_skeleton(skeleton);
+        assert!(result.is_err(), "{skeleton}");
+        assert!(
+            result
+                .unwrap_err()
+                .contains("`e..ee` (weekday) patterns are not supported")
+        );
+    }
 }
 
 #[test]
@@ -82,6 +88,9 @@ fn test_parse_weekday_capital_e() {
 
     let narrow = parse_date_time_skeleton("EEEEE").unwrap();
     assert_eq!(narrow.weekday(), Some(&DateTimeFormatWeekday::Narrow));
+
+    let short6 = parse_date_time_skeleton("EEEEEE").unwrap();
+    assert_eq!(short6.weekday(), Some(&DateTimeFormatWeekday::Short));
 }
 
 #[test]
@@ -148,6 +157,34 @@ fn test_parse_timezone() {
         long.time_zone_name(),
         Some(&DateTimeFormatTimeZoneName::Long)
     );
+
+    let short_offset = parse_date_time_skeleton("O").unwrap();
+    assert_eq!(
+        short_offset.time_zone_name(),
+        Some(&DateTimeFormatTimeZoneName::ShortOffset)
+    );
+
+    let long_offset = parse_date_time_skeleton("OOOO").unwrap();
+    assert_eq!(
+        long_offset.time_zone_name(),
+        Some(&DateTimeFormatTimeZoneName::LongOffset)
+    );
+
+    let short_generic = parse_date_time_skeleton("v").unwrap();
+    assert_eq!(
+        short_generic.time_zone_name(),
+        Some(&DateTimeFormatTimeZoneName::ShortGeneric)
+    );
+
+    let long_generic = parse_date_time_skeleton("vvvv").unwrap();
+    assert_eq!(
+        long_generic.time_zone_name(),
+        Some(&DateTimeFormatTimeZoneName::LongGeneric)
+    );
+
+    for invalid in ["OO", "OOO", "vv", "vvv"] {
+        assert!(parse_date_time_skeleton(invalid).is_err(), "{invalid}");
+    }
 }
 
 #[test]
@@ -202,10 +239,23 @@ fn test_unsupported_day_pattern() {
 }
 
 #[test]
-fn test_unsupported_period_pattern() {
-    let result = parse_date_time_skeleton("b");
-    assert!(result.is_err());
-    assert!(result.unwrap_err().contains("b/B"));
+fn test_parse_day_period() {
+    for (skeleton, expected) in [
+        ("b", DateTimeFormatDayPeriod::Short),
+        ("bb", DateTimeFormatDayPeriod::Short),
+        ("bbb", DateTimeFormatDayPeriod::Short),
+        ("bbbb", DateTimeFormatDayPeriod::Long),
+        ("bbbbb", DateTimeFormatDayPeriod::Narrow),
+        ("B", DateTimeFormatDayPeriod::Short),
+        ("BB", DateTimeFormatDayPeriod::Short),
+        ("BBB", DateTimeFormatDayPeriod::Short),
+        ("BBBB", DateTimeFormatDayPeriod::Long),
+        ("BBBBB", DateTimeFormatDayPeriod::Narrow),
+    ] {
+        let result = parse_date_time_skeleton(skeleton).unwrap();
+        assert_eq!(result.day_period(), Some(&expected), "{skeleton}");
+        assert_eq!(result.hour12(), None, "{skeleton}");
+    }
 }
 
 #[test]
@@ -216,17 +266,37 @@ fn test_unsupported_hour_pattern() {
 }
 
 #[test]
-fn test_unsupported_second_pattern() {
-    let result = parse_date_time_skeleton("S");
+fn test_parse_fractional_second_digits() {
+    assert_eq!(
+        parse_date_time_skeleton("S")
+            .unwrap()
+            .fractional_second_digits(),
+        Some(1)
+    );
+    assert_eq!(
+        parse_date_time_skeleton("SS")
+            .unwrap()
+            .fractional_second_digits(),
+        Some(2)
+    );
+    assert_eq!(
+        parse_date_time_skeleton("SSS")
+            .unwrap()
+            .fractional_second_digits(),
+        Some(3)
+    );
+    assert!(parse_date_time_skeleton("SSSS").is_err());
+
+    let result = parse_date_time_skeleton("A");
     assert!(result.is_err());
-    assert!(result.unwrap_err().contains("S/A"));
+    assert!(result.unwrap_err().contains("`A`"));
 }
 
 #[test]
 fn test_unsupported_timezone_pattern() {
     let result = parse_date_time_skeleton("Z");
     assert!(result.is_err());
-    assert!(result.unwrap_err().contains("Z/O/v/V/X/x"));
+    assert!(result.unwrap_err().contains("Z/V/X/x"));
 }
 
 #[test]
@@ -246,23 +316,36 @@ fn test_month_standalone_l() {
 
 #[test]
 fn test_weekday_c() {
-    let short = parse_date_time_skeleton("cccc").unwrap();
-    assert_eq!(short.weekday(), Some(&DateTimeFormatWeekday::Short));
+    assert_eq!(
+        parse_date_time_skeleton("ccc").unwrap().weekday(),
+        Some(&DateTimeFormatWeekday::Short)
+    );
+    assert_eq!(
+        parse_date_time_skeleton("cccc").unwrap().weekday(),
+        Some(&DateTimeFormatWeekday::Long)
+    );
+    assert_eq!(
+        parse_date_time_skeleton("ccccc").unwrap().weekday(),
+        Some(&DateTimeFormatWeekday::Narrow)
+    );
+    assert_eq!(
+        parse_date_time_skeleton("cccccc").unwrap().weekday(),
+        Some(&DateTimeFormatWeekday::Short)
+    );
 
-    let result = parse_date_time_skeleton("c");
-    assert!(result.is_err());
+    assert!(parse_date_time_skeleton("c").is_err());
+    assert!(parse_date_time_skeleton("cc").is_err());
 }
 
 // Integration tests from TypeScript test suite
 #[test]
 fn test_integration_complex_skeleton_1() {
-    // "yyyy.MM.dd G 'at' HH:mm:ss zzzz"
-    // Note: Quoted text is not supported in Rust version, testing without it
-    let result = parse_date_time_skeleton("yyyy.MM.dd G HH:mm:ss zzzz").unwrap();
+    let result = parse_date_time_skeleton("yyyy.MM.dd G 'at' HH:mm:ss zzzz").unwrap();
     assert_eq!(result.year(), Some(&DateTimeFormatYear::Numeric));
     assert_eq!(result.month(), Some(&DateTimeFormatMonth::TwoDigit));
     assert_eq!(result.day(), Some(&DateTimeFormatDay::TwoDigit));
     assert_eq!(result.era(), Some(&DateTimeFormatEra::Short));
+    assert_eq!(result.hour12(), None);
     assert_eq!(result.hour(), Some(&DateTimeFormatHour::TwoDigit));
     assert_eq!(result.hour_cycle(), Some(&DateTimeFormatHourCycle::H23));
     assert_eq!(result.minute(), Some(&DateTimeFormatMinute::TwoDigit));
@@ -275,12 +358,22 @@ fn test_integration_complex_skeleton_1() {
 
 #[test]
 fn test_integration_skeleton_2() {
-    // "EEE, MMM d, ''yy"
-    let result = parse_date_time_skeleton("EEE, MMM d, yy").unwrap();
+    let result = parse_date_time_skeleton("EEE, MMM d, ''yy").unwrap();
     assert_eq!(result.weekday(), Some(&DateTimeFormatWeekday::Short));
     assert_eq!(result.month(), Some(&DateTimeFormatMonth::Short));
     assert_eq!(result.day(), Some(&DateTimeFormatDay::Numeric));
     assert_eq!(result.year(), Some(&DateTimeFormatYear::TwoDigit));
+}
+
+#[test]
+fn test_quoted_literals_do_not_merge_or_parse() {
+    let escaped = parse_date_time_skeleton("'o''clock' h").unwrap();
+    assert_eq!(escaped.hour(), Some(&DateTimeFormatHour::Numeric));
+    assert_eq!(escaped.hour12(), None);
+    assert_eq!(escaped.weekday(), None);
+
+    let separated = parse_date_time_skeleton("y'x'y").unwrap();
+    assert_eq!(separated.year(), Some(&DateTimeFormatYear::Numeric));
 }
 
 #[test]

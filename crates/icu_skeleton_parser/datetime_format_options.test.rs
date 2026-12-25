@@ -79,16 +79,41 @@ fn test_weekday_values() {
 
 #[test]
 fn test_time_zone_name() {
-    let options =
-        DateTimeFormatOptions::new().with_time_zone_name(DateTimeFormatTimeZoneName::Long);
+    for (variant, expected_json) in [
+        (DateTimeFormatTimeZoneName::Short, "\"short\""),
+        (DateTimeFormatTimeZoneName::Long, "\"long\""),
+        (DateTimeFormatTimeZoneName::ShortOffset, "\"shortOffset\""),
+        (DateTimeFormatTimeZoneName::LongOffset, "\"longOffset\""),
+        (DateTimeFormatTimeZoneName::ShortGeneric, "\"shortGeneric\""),
+        (DateTimeFormatTimeZoneName::LongGeneric, "\"longGeneric\""),
+    ] {
+        let options = DateTimeFormatOptions::new().with_time_zone_name(variant.clone());
+        assert_eq!(options.time_zone_name(), Some(&variant));
+        let json = serde_json::to_string(&options).unwrap();
+        assert!(
+            json.contains(&format!("\"timeZoneName\":{expected_json}")),
+            "got {json}"
+        );
+        let round_trip: DateTimeFormatOptions = serde_json::from_str(&json).unwrap();
+        assert_eq!(round_trip.time_zone_name(), Some(&variant));
+    }
+}
 
-    assert_eq!(
-        options.time_zone_name(),
-        Some(&DateTimeFormatTimeZoneName::Long)
-    );
+#[test]
+fn test_day_period_and_fractional_second_digits() {
+    let options = DateTimeFormatOptions::new()
+        .with_day_period(DateTimeFormatDayPeriod::Short)
+        .with_fractional_second_digits(3);
+
+    assert_eq!(options.day_period(), Some(&DateTimeFormatDayPeriod::Short));
+    assert_eq!(options.fractional_second_digits(), Some(3));
 
     let json = serde_json::to_string(&options).unwrap();
-    assert!(json.contains("\"timeZoneName\":\"long\""));
+    assert!(json.contains("\"dayPeriod\":\"short\""), "got {json}");
+    assert!(json.contains("\"fractionalSecondDigits\":3"), "got {json}");
+
+    let round_trip: DateTimeFormatOptions = serde_json::from_str(&json).unwrap();
+    assert_eq!(round_trip, options);
 }
 
 #[test]
