@@ -6,6 +6,7 @@ import {
   toLocaleString,
   toLocaleTimeString,
 } from '#packages/intl-datetimeformat/to_locale_string'
+import bg from '#packages/intl-datetimeformat/tests/locale-data/bg.json' with {type: 'json'}
 import bs from '#packages/intl-datetimeformat/tests/locale-data/bs.json' with {type: 'json'}
 import de from '#packages/intl-datetimeformat/tests/locale-data/de.json' with {type: 'json'}
 import en from '#packages/intl-datetimeformat/tests/locale-data/en.json' with {type: 'json'}
@@ -16,10 +17,27 @@ import ja from '#packages/intl-datetimeformat/tests/locale-data/ja.json' with {t
 import ko from '#packages/intl-datetimeformat/tests/locale-data/ko.json' with {type: 'json'}
 import ptPT from '#packages/intl-datetimeformat/tests/locale-data/pt-PT.json' with {type: 'json'}
 import ru from '#packages/intl-datetimeformat/tests/locale-data/ru.json' with {type: 'json'}
+import sq from '#packages/intl-datetimeformat/tests/locale-data/sq.json' with {type: 'json'}
 import th from '#packages/intl-datetimeformat/tests/locale-data/th.json' with {type: 'json'}
+import zhHant from '#packages/intl-datetimeformat/tests/locale-data/zh-Hant.json' with {type: 'json'}
 import {describe, expect, it} from 'vitest'
 DateTimeFormat.__addLocaleData(
-  ...([bs, de, en, enGB, fi, hiLatn, ja, ko, ptPT, ru, th] as any[])
+  ...([
+    bg,
+    bs,
+    de,
+    en,
+    enGB,
+    fi,
+    hiLatn,
+    ja,
+    ko,
+    ptPT,
+    ru,
+    sq,
+    th,
+    zhHant,
+  ] as any[])
 )
 DateTimeFormat.__addTZData(allData)
 
@@ -102,6 +120,35 @@ it.each([
     expect(formatter.resolvedOptions()).not.toHaveProperty('hour')
     expect(formatter.resolvedOptions()).not.toHaveProperty('hourCycle')
     expect(formatter.resolvedOptions()).not.toHaveProperty('hour12')
+  }
+)
+
+it.each([
+  ['zh-Hant', {}, '上午3:59 [GMT+9]'],
+  ['zh-Hant', {hourCycle: 'h23', timeZoneName: 'long'}, '03:59 [日本標準時間]'],
+  ['sq', {}, '3:59\u202fp.d., GMT+9'],
+  [
+    'sq',
+    {hourCycle: 'h23', timeZoneName: 'long'},
+    '03:59, Ora standarde e Japonisë',
+  ],
+  ['bg', {}, '03:59 ч. Гринуич+9'],
+  [
+    'bg',
+    {hourCycle: 'h23', timeZoneName: 'long'},
+    '03:59 ч. Японско стандартно време',
+  ],
+] as const)(
+  "keeps the locale's punctuation around the time zone for %s %j",
+  (locale, options, expected) => {
+    const formatter = new DateTimeFormat(locale, {
+      hour: 'numeric',
+      minute: 'numeric',
+      timeZone: 'Asia/Tokyo',
+      timeZoneName: 'short',
+      ...options,
+    })
+    expect(formatter.format(Date.UTC(2026, 6, 4, 18, 59))).toBe(expected)
   }
 )
 

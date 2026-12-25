@@ -50,6 +50,9 @@ TEST_LOCALES = [
     "fa",
     "fi",
     "nl",
+    "bg",
+    "sq",
+    "zh-Hant",
 ]
 
 TEST_DEPS = [
@@ -216,6 +219,7 @@ formatjs_test(
         "tests/pattern-records.test.ts",
         ":tests-locale-data-ar",  # keep: generated locale data imported by tests
         ":tests-locale-data-ar-EG",  # keep: generated locale data imported by tests
+        ":tests-locale-data-bg",  # keep: generated locale data imported by tests
         ":tests-locale-data-bn",  # keep: generated locale data imported by tests
         ":tests-locale-data-bs",  # keep: generated locale data imported by tests
         ":tests-locale-data-de",  # keep: generated locale data imported by tests
@@ -234,8 +238,10 @@ formatjs_test(
         ":tests-locale-data-pl",  # keep: generated locale data imported by tests
         ":tests-locale-data-pt-PT",  # keep: generated locale data imported by tests
         ":tests-locale-data-ru",  # keep: generated locale data imported by tests
+        ":tests-locale-data-sq",  # keep: generated locale data imported by tests
         ":tests-locale-data-th",  # keep: generated locale data imported by tests
         ":tests-locale-data-zh-Hans",  # keep: generated locale data imported by tests
+        ":tests-locale-data-zh-Hant",  # keep: generated locale data imported by tests
         "//packages/intl-numberformat:tests-locale-data-en",  # keep: generated locale data imported by tests
     ],
     no_copy_to_bin = ["//:package.json"],

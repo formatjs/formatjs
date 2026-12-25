@@ -125,7 +125,10 @@ function isTimeFormatOnly(opts: Intl.DateTimeFormatOptions) {
   )
 }
 
-function withoutZone(pattern: string): string {
+// Swap the zone field for `zone` so the locale's own punctuation around it
+// (e.g. `HH:mm [v]`, `HH:mm, v`) is kept. Patterns without one get the zone
+// appended with the locale's appendItems.Timezone.
+function withZone(pattern: string, zone: string, appendZone: string): string {
   let quoted = false
   for (let index = 0; index < pattern.length; index++) {
     const character = pattern[index]
@@ -135,15 +138,10 @@ function withoutZone(pattern: string): string {
     } else if (!quoted && 'zvO'.includes(character)) {
       let end = index + 1
       while (pattern[end] === character) end++
-      let start = index
-      if (pattern[index - 1] === '(' && pattern[end] === ')') {
-        start--
-        end++
-      }
-      return (pattern.slice(0, start) + pattern.slice(end)).trim()
+      return pattern.slice(0, index) + zone + pattern.slice(end)
     }
   }
-  return pattern
+  return appendZone.replace('{0}', pattern).replace('{1}', zone)
 }
 
 function withoutEra(pattern: string): string {
@@ -683,14 +681,15 @@ async function loadDatesFields(
     )
       continue
     const zoned = availableFormats[(skeleton + 'v') as 'Hmv']
-    const timePattern = typeof zoned === 'string' ? withoutZone(zoned) : pattern
     const widths = skeleton.replace(/m+/g, 'mm').replace(/s+/g, 'ss')
     for (const zone of ['z', 'zzzz', 'v', 'vvvv', 'O', 'OOOO']) {
       const key = widths + zone
       if (allFormats[key]) continue
-      const expanded = appendZone
-        .replace('{0}', timePattern)
-        .replace('{1}', zone)
+      const expanded = withZone(
+        typeof zoned === 'string' ? zoned : pattern,
+        zone,
+        appendZone
+      )
       allFormats[key] = expanded
       timeFormats[key] = expanded
     }
@@ -743,9 +742,7 @@ async function loadDatesFields(
             shortOffset: 'O',
             longOffset: 'OOOO',
           }[target.timeZoneName]
-          result = appendZone
-            .replace('{0}', withoutZone(candidatePattern))
-            .replace('{1}', zone)
+          result = withZone(candidatePattern, zone, appendZone)
         }
       }
     }
