@@ -29,15 +29,20 @@ PACKAGE_NAME = "intl-datetimeformat"
 TEST_LOCALES = [
     "ar",
     "ar-EG",
+    "bg",
     "bn",
     "bs",
+    "ca",
+    "cs",
     "de",
     "en",
     "en-GB",
     "en-CA",
+    "eu",
     "fr",
     "fr-CA",
     "hi-Latn",
+    "hr",
     "ja",
     "ko",
     "my",
@@ -45,8 +50,11 @@ TEST_LOCALES = [
     "pl",
     "pt-PT",
     "ru",
+    "sq",
     "th",
+    "yue",
     "zh-Hans",
+    "zh-Hant",
     "fa",
     "fi",
     "nl",
@@ -216,16 +224,21 @@ formatjs_test(
         "tests/pattern-records.test.ts",
         ":tests-locale-data-ar",  # keep: generated locale data imported by tests
         ":tests-locale-data-ar-EG",  # keep: generated locale data imported by tests
+        ":tests-locale-data-bg",  # keep: generated locale data imported by tests
         ":tests-locale-data-bn",  # keep: generated locale data imported by tests
         ":tests-locale-data-bs",  # keep: generated locale data imported by tests
+        ":tests-locale-data-ca",  # keep: generated locale data imported by tests
+        ":tests-locale-data-cs",  # keep: generated locale data imported by tests
         ":tests-locale-data-de",  # keep: generated locale data imported by tests
         ":tests-locale-data-en",  # keep: generated locale data imported by tests
         ":tests-locale-data-en-CA",  # keep: generated locale data imported by tests
         ":tests-locale-data-en-GB",  # keep: generated locale data imported by tests
+        ":tests-locale-data-eu",  # keep: generated locale data imported by tests
         ":tests-locale-data-fa",  # keep: generated locale data imported by tests
         ":tests-locale-data-fi",  # keep: generated locale data imported by tests
         ":tests-locale-data-fr-CA",  # keep: generated locale data imported by tests
         ":tests-locale-data-hi-Latn",  # keep: generated locale data imported by tests
+        ":tests-locale-data-hr",  # keep: generated locale data imported by tests
         ":tests-locale-data-ja",  # keep: generated locale data imported by tests
         ":tests-locale-data-ko",  # keep: generated locale data imported by tests
         ":tests-locale-data-my",  # keep: generated locale data imported by tests
@@ -234,8 +247,11 @@ formatjs_test(
         ":tests-locale-data-pl",  # keep: generated locale data imported by tests
         ":tests-locale-data-pt-PT",  # keep: generated locale data imported by tests
         ":tests-locale-data-ru",  # keep: generated locale data imported by tests
+        ":tests-locale-data-sq",  # keep: generated locale data imported by tests
         ":tests-locale-data-th",  # keep: generated locale data imported by tests
+        ":tests-locale-data-yue",  # keep: generated locale data imported by tests
         ":tests-locale-data-zh-Hans",  # keep: generated locale data imported by tests
+        ":tests-locale-data-zh-Hant",  # keep: generated locale data imported by tests
         "//packages/intl-numberformat:tests-locale-data-en",  # keep: generated locale data imported by tests
     ],
     no_copy_to_bin = ["//:package.json"],

@@ -125,25 +125,68 @@ function isTimeFormatOnly(opts: Intl.DateTimeFormatOptions) {
   )
 }
 
-function withoutZone(pattern: string): string {
+const ZONE_PATTERN_CHARS = 'zZOvVxX'
+
+function withZone(pattern: string, zone: string, appendZone: string): string {
   let quoted = false
   for (let index = 0; index < pattern.length; index++) {
     const character = pattern[index]
     if (character === "'") {
       if (pattern[index + 1] === "'") index++
       else quoted = !quoted
-    } else if (!quoted && 'zvO'.includes(character)) {
+    } else if (!quoted && ZONE_PATTERN_CHARS.includes(character)) {
       let end = index + 1
       while (pattern[end] === character) end++
-      let start = index
-      if (pattern[index - 1] === '(' && pattern[end] === ')') {
-        start--
-        end++
-      }
-      return (pattern.slice(0, start) + pattern.slice(end)).trim()
+      return pattern.slice(0, index) + zone + pattern.slice(end)
     }
   }
+  return appendZone.replace('{0}', pattern).replace('{1}', zone)
+}
+
+function extractHourToken(pattern: string): string | undefined {
+  let quoted = false
+  for (let index = 0; index < pattern.length; index++) {
+    const character = pattern[index]
+    if (character === "'") {
+      if (pattern[index + 1] === "'") index++
+      else quoted = !quoted
+    } else if (!quoted && 'hHkK'.includes(character)) {
+      let end = index + 1
+      while (pattern[end] === character) end++
+      return pattern.slice(index, end)
+    }
+  }
+  return undefined
+}
+
+function matchHourWidth(template: string, source: string): string {
+  const sourceHour = extractHourToken(source)
+  if (!sourceHour) return template
+  let quoted = false
+  for (let index = 0; index < template.length; index++) {
+    const character = template[index]
+    if (character === "'") {
+      if (template[index + 1] === "'") index++
+      else quoted = !quoted
+    } else if (!quoted && 'hHkK'.includes(character)) {
+      let end = index + 1
+      while (template[end] === character) end++
+      if (character === sourceHour[0] && end - index !== sourceHour.length) {
+        return template.slice(0, index) + sourceHour + template.slice(end)
+      }
+      return template
+    }
+  }
+  return template
+}
+
+function clockPartWithoutZone(pattern: string): string {
   return pattern
+    .replace(
+      /'(?:[^']|'')*'|\s*\(?[zZOvVxX]+\)?\s*|,\s*(?=[zZOvVxX])/g,
+      match => (match.startsWith("'") ? match : '')
+    )
+    .replace(/^[,\s]+|[,\s]+$/g, '')
 }
 
 function withoutEra(pattern: string): string {
@@ -670,9 +713,110 @@ async function loadDatesFields(
     }
   }
   addRequiredDatePatterns(dateFormats, allFormats)
-  // Explicit minute/second widths can require appendItems rather than an
-  // availableFormats entry whose skeleton has different widths.
+  // Explicit minute/second widths can require a zoned template rather than an
+  // availableFormats entry whose skeleton has different widths. Mirror ICU
+  // DateTimePatternGenerator template precedence and replace the zone token in
+  // place so locale punctuation around the zone (e.g. [v], ', v', '(v)') stays
+  // intact.
   const appendZone = calendarFields.dateTimeFormats.appendItems.Timezone
+  const rawTimeFormats = calendarFields.timeFormats as Record<
+    string,
+    string | {_value: string} | undefined
+  >
+  const unwrapPattern = (
+    v: string | {_value: string} | undefined
+  ): string | undefined => (typeof v === 'object' && v !== null ? v._value : v)
+  const longTimeFormat = unwrapPattern(rawTimeFormats.long)
+  const fullTimeFormat = unwrapPattern(rawTimeFormats.full)
+  const longTimeFields = longTimeFormat
+    ? parseDateTimeSkeleton(longTimeFormat)
+    : undefined
+  const fullTimeFields = fullTimeFormat
+    ? parseDateTimeSkeleton(fullTimeFormat)
+    : undefined
+  const matchesTimeFormat = (
+    tfFields: Formats | undefined,
+    fields: Formats
+  ): boolean =>
+    !!tfFields &&
+    !!tfFields.hour &&
+    !!tfFields.minute &&
+    !!tfFields.second &&
+    !tfFields.dayPeriod &&
+    !!tfFields.hour12 === !!fields.hour12
+  const availableFormatsMap = availableFormats as Record<
+    string,
+    string | undefined
+  >
+  function resolveZonedTemplate(
+    skeleton: string,
+    pattern: string,
+    fields: Formats,
+    zone: string,
+    preserveTemplateHourWidth = false
+  ): string {
+    if (fields.second) {
+      if (zone === 'zzzz') {
+        if (fullTimeFormat && matchesTimeFormat(fullTimeFields, fields)) {
+          return fullTimeFormat
+        }
+        if (longTimeFormat && matchesTimeFormat(longTimeFields, fields)) {
+          return longTimeFormat
+        }
+      } else if (zone === 'O' || zone === 'OOOO') {
+        if (
+          fullTimeFormat &&
+          matchesTimeFormat(fullTimeFields, fields) &&
+          (!longTimeFormat ||
+            !matchesTimeFormat(longTimeFields, fields) ||
+            clockPartWithoutZone(fullTimeFormat) ===
+              clockPartWithoutZone(longTimeFormat))
+        ) {
+          return fullTimeFormat
+        }
+        if (longTimeFormat && matchesTimeFormat(longTimeFields, fields)) {
+          return longTimeFormat
+        }
+      } else if (zone === 'z') {
+        if (longTimeFormat && matchesTimeFormat(longTimeFields, fields)) {
+          return longTimeFormat
+        }
+        if (fullTimeFormat && matchesTimeFormat(fullTimeFields, fields)) {
+          return fullTimeFormat
+        }
+      } else if (zone === 'vvvv') {
+        const exactVvvv = availableFormatsMap[skeleton + 'vvvv']
+        if (typeof exactVvvv === 'string') return exactVvvv
+      }
+      const exactV = availableFormatsMap[skeleton + 'v']
+      if (typeof exactV === 'string') return exactV
+      return pattern
+    }
+
+    if (zone !== 'v') {
+      const exact = availableFormatsMap[skeleton + zone]
+      if (typeof exact === 'string') return exact
+    }
+    if (skeleton.length >= 2 && skeleton[0] !== skeleton[1]) {
+      const doubleHour = skeleton[0] + skeleton[0]
+      const doubleExact = availableFormatsMap[doubleHour + 'mm' + zone]
+      if (typeof doubleExact === 'string') {
+        return preserveTemplateHourWidth
+          ? doubleExact
+          : matchHourWidth(doubleExact, pattern)
+      }
+      const doubleV = availableFormatsMap[doubleHour + 'mmv']
+      if (typeof doubleV === 'string') {
+        return preserveTemplateHourWidth
+          ? doubleV
+          : matchHourWidth(doubleV, pattern)
+      }
+    }
+    const exactV = availableFormatsMap[skeleton + 'v']
+    if (typeof exactV === 'string') return exactV
+    return pattern
+  }
+  const rangeTimePatterns = new Map<string, string>()
   for (const [skeleton, pattern, fields] of parsedAvailableFormats) {
     if (
       !isTimeFormatOnly(fields) ||
@@ -682,24 +826,28 @@ async function loadDatesFields(
       fields.dayPeriod
     )
       continue
-    const zoned = availableFormats[(skeleton + 'v') as 'Hmv']
-    const timePattern = typeof zoned === 'string' ? withoutZone(zoned) : pattern
     const widths = skeleton.replace(/m+/g, 'mm').replace(/s+/g, 'ss')
     for (const zone of ['z', 'zzzz', 'v', 'vvvv', 'O', 'OOOO']) {
       const key = widths + zone
       if (allFormats[key]) continue
-      const expanded = appendZone
-        .replace('{0}', timePattern)
-        .replace('{1}', zone)
+      const template = resolveZonedTemplate(skeleton, pattern, fields, zone)
+      const expanded = withZone(template, zone, appendZone)
       allFormats[key] = expanded
       timeFormats[key] = expanded
+      const rangeTemplate = resolveZonedTemplate(
+        skeleton,
+        pattern,
+        fields,
+        zone,
+        true
+      )
+      rangeTimePatterns.set(key, withZone(rangeTemplate, zone, appendZone))
     }
   }
   const timeIntervals = parsedAvailableFormats.filter(
     ([key, , fields]) =>
       isTimeFormatOnly(fields) && typeof intervalFormats[key] === 'object'
   )
-  const rangeTimePatterns = new Map<string, string>()
   function rangeTimePattern(skeleton: string, pattern: string): string {
     const cached = rangeTimePatterns.get(skeleton)
     if (cached !== undefined) return cached
@@ -710,6 +858,14 @@ async function loadDatesFields(
     const target = parseDateTimeSkeleton(pattern)
     let result = pattern
     if (target.timeZoneName) {
+      const zone = {
+        short: 'z',
+        long: 'zzzz',
+        shortGeneric: 'v',
+        longGeneric: 'vvvv',
+        shortOffset: 'O',
+        longOffset: 'OOOO',
+      }[target.timeZoneName]
       let bestScore = Infinity
       for (const [, candidatePattern, candidate] of parsedAvailableFormats) {
         if (!isTimeFormatOnly(candidate)) continue
@@ -732,20 +888,11 @@ async function loadDatesFields(
           continue
         const score =
           Number(target.minute !== candidate.minute) +
-          Number(target.second !== candidate.second)
+          Number(target.second !== candidate.second) +
+          Number(target.timeZoneName !== candidate.timeZoneName)
         if (score < bestScore) {
           bestScore = score
-          const zone = {
-            short: 'z',
-            long: 'zzzz',
-            shortGeneric: 'v',
-            longGeneric: 'vvvv',
-            shortOffset: 'O',
-            longOffset: 'OOOO',
-          }[target.timeZoneName]
-          result = appendZone
-            .replace('{0}', withoutZone(candidatePattern))
-            .replace('{1}', zone)
+          result = withZone(candidatePattern, zone, appendZone)
         }
       }
     }
