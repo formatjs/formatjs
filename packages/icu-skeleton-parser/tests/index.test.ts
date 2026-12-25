@@ -333,6 +333,37 @@ const numberSkeletonResults = {
     currencySign: 'accounting',
     signDisplay: 'exceptZero',
   },
+  'sign-negative': {
+    signDisplay: 'negative',
+  },
+  '+-': {
+    signDisplay: 'negative',
+  },
+  'sign-accounting-negative': {
+    currencySign: 'accounting',
+    signDisplay: 'negative',
+  },
+  '()-': {
+    currencySign: 'accounting',
+    signDisplay: 'negative',
+  },
+  'group-min2': {
+    useGrouping: 'min2',
+  },
+  ',?': {
+    useGrouping: 'min2',
+  },
+  'compact-short group-auto': {
+    compactDisplay: 'short',
+    notation: 'compact',
+    useGrouping: 'auto',
+  },
+  'group-on-aligned': {
+    useGrouping: 'always',
+  },
+  ',!': {
+    useGrouping: 'always',
+  },
   '000': {
     minimumIntegerDigits: 3,
   },

@@ -694,6 +694,45 @@ fn test_parse_number_skeleton_group_off() {
 }
 
 #[test]
+fn test_parse_number_skeleton_grouping_strategies() {
+    use formatjs_icu_skeleton_parser::{UseGroupingString, UseGroupingType};
+    for (skeleton, expected) in [
+        ("group-min2", UseGroupingString::Min2),
+        (",?", UseGroupingString::Min2),
+        ("compact-short group-auto", UseGroupingString::Auto),
+        ("group-on-aligned", UseGroupingString::Always),
+        (",!", UseGroupingString::Always),
+    ] {
+        let tokens = NumberSkeletonToken::parse_from_string(skeleton).unwrap();
+        let result = parse_number_skeleton(&tokens).unwrap();
+        assert_eq!(
+            result.use_grouping(),
+            Some(&UseGroupingType::String(expected)),
+            "{skeleton}"
+        );
+    }
+}
+
+#[test]
+fn test_parse_number_skeleton_negative_sign() {
+    for (skeleton, accounting) in [
+        ("sign-negative", false),
+        ("+-", false),
+        ("sign-accounting-negative", true),
+        ("()-", true),
+    ] {
+        let tokens = NumberSkeletonToken::parse_from_string(skeleton).unwrap();
+        let result = parse_number_skeleton(&tokens).unwrap();
+        assert_eq!(
+            result.sign_display(),
+            Some(&NumberFormatOptionsSignDisplay::Negative),
+            "{skeleton}"
+        );
+        assert_eq!(result.currency_sign().is_some(), accounting, "{skeleton}");
+    }
+}
+
+#[test]
 fn test_parse_number_skeleton_complex() {
     let tokens =
         NumberSkeletonToken::parse_from_string("currency/EUR compact-short sign-always").unwrap();

@@ -12,6 +12,8 @@ use crate::NumberSkeletonToken;
 use crate::RoundingModeType;
 use crate::RoundingPriorityType;
 use crate::TrailingZeroDisplay;
+use crate::UseGroupingString;
+use crate::UseGroupingType;
 
 static SIGNIFICANT_PRECISION_REGEX: Lazy<regex::Regex> =
     Lazy::new(|| regex::Regex::new(r"^(@+)?([+*]|#+)?[rs]?$").unwrap());
@@ -183,6 +185,15 @@ fn parse_sign(str: &str) -> Option<ExtendedNumberFormatOptions> {
                 .with_sign_display(NumberFormatOptionsSignDisplay::ExceptZero)
                 .with_currency_sign(NumberFormatOptionsCurrencySign::Accounting),
         ),
+        "sign-negative" | "+-" => Some(
+            ExtendedNumberFormatOptions::default()
+                .with_sign_display(NumberFormatOptionsSignDisplay::Negative),
+        ),
+        "sign-accounting-negative" | "()-" => Some(
+            ExtendedNumberFormatOptions::default()
+                .with_sign_display(NumberFormatOptionsSignDisplay::Negative)
+                .with_currency_sign(NumberFormatOptionsCurrencySign::Accounting),
+        ),
         "sign-never" | "+_" => Some(
             ExtendedNumberFormatOptions::default()
                 .with_sign_display(NumberFormatOptionsSignDisplay::Never),
@@ -314,6 +325,19 @@ pub fn parse_number_skeleton(
             }
             "group-off" | ",_" => {
                 result = result.with_use_grouping(false);
+                continue;
+            }
+            "group-min2" | ",?" => {
+                result = result.with_use_grouping(UseGroupingType::String(UseGroupingString::Min2));
+                continue;
+            }
+            "group-auto" => {
+                result = result.with_use_grouping(UseGroupingType::String(UseGroupingString::Auto));
+                continue;
+            }
+            "group-on-aligned" | ",!" => {
+                result =
+                    result.with_use_grouping(UseGroupingType::String(UseGroupingString::Always));
                 continue;
             }
             "precision-integer" | "." => {
