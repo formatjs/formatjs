@@ -536,7 +536,10 @@ pub fn parse_number_skeleton(
     }
 
     // The two stems can come in any order, so join them at the end.
-    if let (Some(unit), Some(per_unit)) = (result.unit(), per_unit) {
+    if let (Some(unit), Some(per_unit)) = (result.unit(), per_unit)
+        && !unit.is_empty()
+        && !per_unit.is_empty()
+    {
         let unit = format!("{unit}-per-{per_unit}");
         result = result.with_unit(unit);
     }

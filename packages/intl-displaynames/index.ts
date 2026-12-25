@@ -328,16 +328,11 @@ type StyleNames = DisplayNamesData['types']['region']
 
 // CLDR has short but no narrow variants for most names. Narrow uses the short
 // name before the long one, like CLDR root's `year-narrow` to `year-short` alias.
-function styleTables(
-  names: StyleNames,
-  style: DisplayNamesInternalSlots['style']
-): Array<Record<string, string>> {
-  return style === 'long'
-    ? [names.long]
-    : style === 'short'
-      ? [names.short, names.long]
-      : [names.narrow, names.short, names.long]
-}
+const STYLE_FALLBACKS = {
+  long: ['long'],
+  short: ['short', 'long'],
+  narrow: ['narrow', 'short', 'long'],
+} as const
 
 // ECMA-402 §12.3.3 step 6 checks Record field presence. Empty strings are names.
 // https://tc39.es/ecma402/#sec-Intl.DisplayNames.prototype.of
@@ -347,9 +342,9 @@ function lookupName(
   code: string,
   legacyCode?: string
 ): string | undefined {
-  const tables = styleTables(names, style)
-  for (let table = 0; table < tables.length; table++) {
-    const fields = tables[table]
+  const styles = STYLE_FALLBACKS[style]
+  for (let index = 0; index < styles.length; index++) {
+    const fields = names[styles[index]]
     if (hasOwn(fields, code)) return fields[code]
     if (legacyCode !== undefined && hasOwn(fields, legacyCode))
       return fields[legacyCode]
@@ -366,9 +361,9 @@ function matchVariantLanguage(
   let code = subtags[0]
   let consumed: number[] = []
   const prefix = code + '-'
-  const fields = styleTables(names, style)
-  for (let table = 0; table < fields.length; table++) {
-    const keys = ownKeys(fields[table])
+  const styles = STYLE_FALLBACKS[style]
+  for (let index = 0; index < styles.length; index++) {
+    const keys = ownKeys(names[styles[index]])
     for (let k = 0; k < keys.length; k++) {
       const candidate = keys[k]
       if (apply(stringIndexOf, candidate, [prefix]) !== 0) continue
@@ -483,9 +478,13 @@ function getNameForTypeLanguage(
         ? part
         : substitutePattern(separator, qualifier, part)
   }
-  return qualifier === undefined
-    ? name
-    : substitutePattern(pattern, nested(name), qualifier)
+  if (qualifier === undefined) return name
+  // ICU keeps the parentheses of a matched dialect name, such as ja "de-CH".
+  return substitutePattern(
+    pattern,
+    consumed.length > 0 ? name : nested(name),
+    qualifier
+  )
 }
 
 function substitutePattern(

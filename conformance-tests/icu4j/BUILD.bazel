@@ -278,19 +278,19 @@ genrule(
 )
 
 java_binary(
-    name = "number_skeleton_currency_width_oracle",
+    name = "number_skeleton_oracle",
     testonly = True,
-    srcs = ["NumberSkeletonCurrencyWidthOracle.java"],
-    main_class = "NumberSkeletonCurrencyWidthOracle",
+    srcs = ["NumberSkeletonOracle.java"],
+    main_class = "NumberSkeletonOracle",
     deps = [":icu4j79"],
 )
 
 genrule(
-    name = "number_skeleton_currency_width_fixtures",
+    name = "number_skeleton_fixtures",
     testonly = True,
-    outs = ["number-skeleton-currency-width.tsv"],
-    cmd = "$(execpath :number_skeleton_currency_width_oracle) $@",
-    tools = [":number_skeleton_currency_width_oracle"],
+    outs = ["number-skeleton-fixtures.tsv"],
+    cmd = "$(execpath :number_skeleton_oracle) $@",
+    tools = [":number_skeleton_oracle"],
     visibility = ["//visibility:public"],
 )
 

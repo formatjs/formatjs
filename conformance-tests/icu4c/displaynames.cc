@@ -1,6 +1,7 @@
 #include <unicode/ucurr.h>
 #include <unicode/udatpg.h>
 #include <unicode/uldnames.h>
+#include <unicode/uloc.h>
 #include <unicode/unistr.h>
 #include <unicode/uvernum.h>
 
@@ -19,7 +20,9 @@ int main(int argc, char** argv) {
   if (argc != 2) throw std::runtime_error("Expected an output path");
   std::ofstream output(argv[1]);
 
-  const std::vector<std::string> languages = {"az", "en-GB", "en-US", "ug", "zh-Hant"};
+  const std::vector<std::string> languages = {
+      "az", "en-GB", "en-US", "ug", "zh-Hant", "de-AT", "de-US", "es-419", "sr-Latn-RS",
+      "de-1901", "de-CH-1901", "en-scotland"};
   const std::vector<std::string> regions = {"US", "GB", "HK", "MO", "PS", "BA", "FR", "JP", "419", "001"};
   const std::vector<std::string> scripts = {"Latn", "Cyrl", "Arab", "Hans", "Hant", "Jpan"};
   const std::vector<std::string> currencies = {"USD", "EUR", "GBP", "JPY", "SEK"};
@@ -37,7 +40,10 @@ int main(int argc, char** argv) {
   const std::vector<std::pair<const char*, UDateTimePGDisplayWidth>> styles = {
       {"long", UDATPG_WIDE}, {"short", UDATPG_ABBREVIATED}, {"narrow", UDATPG_NARROW}};
 
-  output << "type\tstyle\tlocale\tcode\texpected\n";
+  const std::vector<std::pair<const char*, UDisplayContext>> languageDisplays = {
+      {"dialect", UDISPCTX_DIALECT_NAMES}, {"standard", UDISPCTX_STANDARD_NAMES}};
+
+  output << "type\tstyle\tlanguageDisplay\tlocale\tcode\texpected\n";
   int count = 0;
   for (const char* locale : {"en", "de", "fr", "es", "ru", "ja", "ko", "ar", "zh"}) {
     UErrorCode status = U_ZERO_ERROR;
@@ -53,16 +59,27 @@ int main(int argc, char** argv) {
           uldn_openForContext(locale, contexts, 3, &status), uldn_close);
       if (U_FAILURE(status)) throw std::runtime_error("ICU4C DisplayNames setup failed");
       UChar buffer[1024];
-      auto write = [&, style = style](const char* type, const std::string& code, const UChar* name, int32_t length) {
+      auto write = [&, style = style](const char* type, const std::string& code, const UChar* name, int32_t length,
+                                      const char* languageDisplay = "") {
         if (U_FAILURE(status) || length <= 0)
           throw std::runtime_error(std::string("Missing ICU4C name: ") + locale + '/' + type + '/' + code);
         std::string text;
         icu::UnicodeString(name, length).toUTF8String(text);
-        output << type << '\t' << style << '\t' << locale << '\t' << code << '\t' << text << '\n';
+        output << type << '\t' << style << '\t' << languageDisplay << '\t' << locale << '\t' << code << '\t' << text << '\n';
         count++;
       };
-      for (const auto& code : languages)
-        write("language", code, buffer, uldn_localeDisplayName(names.get(), code.c_str(), buffer, 1024, &status));
+      for (const auto& [display, context] : languageDisplays) {
+        contexts[1] = context;
+        std::unique_ptr<ULocaleDisplayNames, decltype(&uldn_close)> languageNames(
+            uldn_openForContext(locale, contexts, 3, &status), uldn_close);
+        if (U_FAILURE(status)) throw std::runtime_error("ICU4C DisplayNames setup failed");
+        for (const auto& code : languages) {
+          // uldn_localeDisplayName needs an ICU locale ID to recognize variants.
+          char id[ULOC_FULLNAME_CAPACITY];
+          uloc_forLanguageTag(code.c_str(), id, sizeof(id), nullptr, &status);
+          write("language", code, buffer, uldn_localeDisplayName(languageNames.get(), id, buffer, 1024, &status), display);
+        }
+      }
       for (const auto& code : regions)
         write("region", code, buffer, uldn_regionDisplayName(names.get(), code.c_str(), buffer, 1024, &status));
       for (const auto& code : scripts)

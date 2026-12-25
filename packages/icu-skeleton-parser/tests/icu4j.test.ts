@@ -10,16 +10,16 @@ import {
 const resolve = (path: string) =>
   runfiles.resolve(`${process.env.TEST_WORKSPACE || '_main'}/${path}`)
 
-it('formats currency unit widths like ICU', () => {
+it('formats number skeletons like ICU', () => {
   const rows = readFileSync(
-    resolve('conformance-tests/icu4j/number-skeleton-currency-width.tsv'),
+    resolve('conformance-tests/icu4j/number-skeleton-fixtures.tsv'),
     'utf8'
   )
     .trimEnd()
     .split('\n')
     .slice(1)
     .map(row => row.split('\t'))
-  expect(rows).toHaveLength(840)
+  expect(rows).toHaveLength(1722)
   for (const locale of new Set(rows.map(([locale]) => locale)))
     NumberFormat.__addLocaleData(
       JSON.parse(
