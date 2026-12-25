@@ -4,6 +4,7 @@ import {
   mathMax,
 } from '#packages/ecma262-abstract/intrinsics.js'
 import {
+  type DateTimeFormatLocaleInternalData,
   type Formats,
   type TABLE_6,
 } from '#packages/ecma402-abstract/types/date-time.js'
@@ -96,20 +97,91 @@ export function bestFitFormatMatcherScore(
   return score
 }
 
+function hasClockFields(options: Intl.DateTimeFormatOptions): boolean {
+  return (
+    options.hour !== undefined ||
+    options.minute !== undefined ||
+    options.second !== undefined ||
+    options.dayPeriod !== undefined ||
+    options.fractionalSecondDigits !== undefined
+  )
+}
+
+export function dateTimeConnectorStyle(
+  month: Intl.DateTimeFormatOptions['month'],
+  weekday: Intl.DateTimeFormatOptions['weekday']
+): 'full' | 'long' | 'medium' | 'short' {
+  if (month === 'long') return weekday ? 'full' : 'long'
+  if (month === 'short') return 'medium'
+  return 'short'
+}
+
+// Symmetric per-candidate tie-break rank for equal bestFit scores.
+// Computing the rank from (options, candidate) alone makes tie-breaking
+// transitive and independent of candidate iteration order.
+function bestFitTieBreakRank(
+  options: Intl.DateTimeFormatOptions,
+  format: Formats,
+  patternFields: Partial<Formats>,
+  connectors?: DateTimeFormatLocaleInternalData['dateTimeFormat']
+): number {
+  let rank = 0
+  // When clock fields are requested, the month width also selects the
+  // locale's date-time connector (e.g. "at" in en-GB, "par" in hi-Latn).
+  // Prefer candidates whose connector matches the requested width; locales
+  // with uniform connectors (e.g. ja, ko) tie here and fall through to
+  // weekday matching.
+  if (hasClockFields(options)) {
+    const connectorMatches = connectors
+      ? connectors[dateTimeConnectorStyle(format.month, format.weekday)] ===
+        connectors[dateTimeConnectorStyle(options.month, options.weekday)]
+      : options.month !== undefined && format.month === options.month
+    if (connectorMatches) {
+      rank |= 8
+    }
+  }
+  // adjustFieldTypes will not widen a numeric pattern month (such as pt-PT's
+  // `yMMMEEEEd => EEEE, d/MM/y`) to a text month. Prefer candidates whose
+  // pattern month can satisfy a requested text month before weekday matching.
+  if (
+    options.weekday !== undefined &&
+    options.month !== undefined &&
+    !isNumericType(options.month as 'short') &&
+    patternFields.month !== undefined &&
+    !isNumericType(patternFields.month)
+  ) {
+    rank |= 4
+  }
+  // Prefer an exact weekday width so long-weekday patterns keep their
+  // literals instead of inheriting abbreviated-weekday literals such as
+  // Japanese `y年M月d日(E)`.
+  // https://unicode.org/reports/tr35/tr35-dates.html#Matching_Skeletons
+  if (options.weekday !== undefined && format.weekday === options.weekday) {
+    rank |= 2
+  }
+  if (options.month !== undefined && format.month === options.month) {
+    rank |= 1
+  }
+  return rank
+}
+
 /**
  * https://tc39.es/ecma402/#sec-bestfitformatmatcher
  * @param options
  * @param formats
  * @param supplementalFormat
+ * @param connectors
  */
 export function BestFitFormatMatcher(
   options: Intl.DateTimeFormatOptions,
   formats: Formats[],
-  supplementalFormat?: Formats
+  supplementalFormat?: Formats,
+  connectors?: DateTimeFormatLocaleInternalData['dateTimeFormat']
 ): Formats {
   // ECMA-402 §11.5.3: preserve the implementation-defined matching score/adjustment.
   // https://tc39.es/ecma402/#sec-bestfitformatmatcher
   let bestScore = -Infinity
+  let bestRank = -1
   let bestFormat = formats[0]
   invariant(formatListIsArray(formats), 'formats should be a list of things')
   const hour12 = availableFormatHourCycle(options, formats)
@@ -117,21 +189,29 @@ export function BestFitFormatMatcher(
   for (let formatIndex = 0; formatIndex < count; formatIndex++) {
     const format =
       formatIndex < formats.length ? formats[formatIndex] : supplementalFormat!
+    let patternFields: Partial<Formats> | undefined
     if (hour12 !== undefined) {
-      const fields = getDateTimePatternFields(format)
-      if (fields.hour !== undefined && (fields.hour12 === true) !== hour12) {
+      patternFields = getDateTimePatternFields(format)
+      if (
+        patternFields.hour !== undefined &&
+        (patternFields.hour12 === true) !== hour12
+      ) {
         continue
       }
     }
     const score = bestFitFormatMatcherScore(options, format)
-    if (
-      score > bestScore ||
-      (score === bestScore &&
-        options.month !== undefined &&
-        format.month === options.month &&
-        bestFormat.month !== options.month)
-    ) {
+    if (score < bestScore) {
+      continue
+    }
+    const rank = bestFitTieBreakRank(
+      options,
+      format,
+      patternFields ?? getDateTimePatternFields(format),
+      connectors
+    )
+    if (score > bestScore || rank > bestRank) {
       bestScore = score
+      bestRank = rank
       bestFormat = format
     }
   }

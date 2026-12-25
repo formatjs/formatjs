@@ -726,3 +726,117 @@ test('hour minute second matching keeps all requested fields with flexible perio
     '{hour}:{minute}:{second}\u202f{ampm}'
   )
 })
+
+test('a tie on month width keeps the format with the requested weekday width regardless of candidate order', () => {
+  // CLDR `ja` puts only the abbreviated weekday in parentheses.
+  const yMMMEd = parseDateTimeSkeleton('yMMMEd', 'y年M月d日(E)')
+  const yMMMEEEEd = parseDateTimeSkeleton('yMMMEEEEd', 'y年M月d日EEEE')
+  const yMMMMEd = parseDateTimeSkeleton('yMMMMEd', 'y年M月d日(E)')
+  const permutations = [
+    [yMMMEd, yMMMEEEEd, yMMMMEd],
+    [yMMMEd, yMMMMEd, yMMMEEEEd],
+    [yMMMEEEEd, yMMMEd, yMMMMEd],
+    [yMMMEEEEd, yMMMMEd, yMMMEd],
+    [yMMMMEd, yMMMEd, yMMMEEEEd],
+    [yMMMMEd, yMMMEEEEd, yMMMEd],
+  ]
+  const options = {year: 'numeric', month: 'long', day: 'numeric'} as const
+  for (const formats of permutations) {
+    expect(
+      BestFitFormatMatcher({...options, weekday: 'long'}, formats).pattern
+    ).toBe('{year}年{month}月{day}日{weekday}')
+    expect(
+      BestFitFormatMatcher({...options, weekday: 'short'}, formats).pattern
+    ).toBe('{year}年{month}月{day}日({weekday})')
+  }
+})
+
+test('date-time ties preserve the locale connector when connectors differ and break on weekday when equal', () => {
+  const shortMonthLongWeekday = parseDateTimeSkeleton(
+    'GyMMMEEEEdHm',
+    'EEEE, d MMM y G, HH:mm'
+  )
+  const longMonthShortWeekday = parseDateTimeSkeleton(
+    'GyMMMMEdHm',
+    "E, d MMMM y G 'at' HH:mm"
+  )
+  const options = {
+    weekday: 'long',
+    era: 'short',
+    year: 'numeric',
+    month: 'long',
+    day: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
+  } as const
+  const enGBConnectors = {
+    full: '{1} at {0}',
+    long: '{1} at {0}',
+    medium: '{1}, {0}',
+    short: '{1}, {0}',
+  }
+  for (const formats of [
+    [shortMonthLongWeekday, longMonthShortWeekday],
+    [longMonthShortWeekday, shortMonthLongWeekday],
+  ]) {
+    expect(
+      BestFitFormatMatcher(options, formats, undefined, enGBConnectors).pattern
+    ).toBe('{weekday}, {day} {month} {year} {era} at {hour}:{minute}')
+  }
+
+  // When full and medium connectors match (e.g. `ja`/`ko`), weekday width wins in both orders.
+  const jaLongWeekday = parseDateTimeSkeleton(
+    'yMMMEEEEdHm',
+    'y年M月d日EEEE HH:mm'
+  )
+  const jaShortWeekday = parseDateTimeSkeleton(
+    'yMMMMEdHm',
+    'y年M月d日(E) HH:mm'
+  )
+  const uniformConnectors = {
+    full: '{1} {0}',
+    long: '{1} {0}',
+    medium: '{1} {0}',
+    short: '{1} {0}',
+  }
+  const jaOptions = {
+    weekday: 'long',
+    year: 'numeric',
+    month: 'long',
+    day: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
+  } as const
+  for (const formats of [
+    [jaLongWeekday, jaShortWeekday],
+    [jaShortWeekday, jaLongWeekday],
+  ]) {
+    expect(
+      BestFitFormatMatcher(jaOptions, formats, undefined, uniformConnectors)
+        .pattern
+    ).toBe('{year}年{month}月{day}日{weekday} {hour}:{minute}')
+  }
+})
+
+test('text-month requests prefer a text-month pattern over a numeric-month pattern on a tie', () => {
+  // CLDR `pt-PT` non-gregory calendars have `yyyyMMMEEEEd => EEEE, d/MM/y`
+  // alongside `yyyyMMMMEd => E, d 'de' MMMM 'de' y G`.
+  const numericMonth = parseDateTimeSkeleton('GyMMMEEEEd', 'EEEE, d/MM/y G')
+  const textMonth = parseDateTimeSkeleton('GyMMMMEd', "E, d 'de' MMMM 'de' y G")
+  const options = {
+    weekday: 'long',
+    era: 'short',
+    year: 'numeric',
+    month: 'long',
+    day: 'numeric',
+  } as const
+  for (const formats of [
+    [numericMonth, textMonth],
+    [textMonth, numericMonth],
+  ]) {
+    const selected = BestFitFormatMatcher(options, formats)
+    expect(selected.pattern).toBe('{weekday}, {day} de {month} de {year} {era}')
+    expect(selected.month).toBe('long')
+    expect(selected.weekday).toBe('long')
+  }
+})

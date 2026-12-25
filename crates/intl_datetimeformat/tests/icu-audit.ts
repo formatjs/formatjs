@@ -44,19 +44,17 @@ const icu4cFixture = readFileSync(
   resolve('conformance-tests/icu4c/date-time-format-range-fixtures.tsv'),
   'utf8'
 )
-const icu4c = new Map(
-  icu4cFixture
-    .trimEnd()
-    .split('\n')
-    .map((line): [string, Output] => {
-      const row = line.split('\t')
-      assert.equal(row.length, 8)
-      return [
-        rangeKey(row[0], row[1], row[4], row[5]),
-        {text: row[6], parts: JSON.parse(row[7])} as Output,
-      ]
-    })
-)
+const icu4c = new Map<string, Output>()
+// ICU4C's own single dates, for the profile where its pattern differs from ICU4J's.
+const icu4cDates = new Map<string, Output>()
+for (const line of icu4cFixture.trimEnd().split('\n')) {
+  const row = line.split('\t')
+  assert.equal(row.length, 8)
+  ;(row[5] ? icu4c : icu4cDates).set(rangeKey(row[0], row[1], row[4], row[5]), {
+    text: row[6],
+    parts: JSON.parse(row[7]),
+  })
+}
 assert.equal(icu4c.size, rows.filter(row => row[5]).length)
 for (const row of rows)
   if (row[5])
@@ -64,7 +62,8 @@ for (const row of rows)
       icu4c.has(rangeKey(row[0], row[1], row[4], row[5])),
       'Missing ICU4C range'
     )
-for (const value of icu4c.values())
+assert.ok(icu4cDates.size > 0, 'Missing ICU4C dates')
+for (const value of [...icu4c.values(), ...icu4cDates.values()])
   assert.equal(value.parts.map(part => part.value).join(''), value.text)
 const oracleTextDisagreements = rows.filter(
   row =>
@@ -95,14 +94,50 @@ interface OracleFields {
 }
 const same = (left: unknown, right: unknown) =>
   JSON.stringify(left) === JSON.stringify(right)
+const fieldParts = (parts: Output['parts']) =>
+  parts
+    .filter(part => part.type !== 'literal')
+    .map(({type, value}) => ({type, value}))
 function classify(
   options: Intl.DateTimeFormatOptions,
   expected: Output,
   actual: Output,
   secondary: Output | undefined,
-  fields: OracleFields
+  fields: OracleFields,
+  dates: {start?: Output; end?: Output}
 ): string {
   if (same(actual, secondary)) return 'icu4c'
+  if (dates.start && dates.end) {
+    // ECMA-402 formats a range with equal fields as one date, where
+    // DateIntervalFormat uses its own pattern. Compare with ICU4C's date.
+    // https://tc39.es/ecma402/#sec-partitiondatetimerangepattern
+    if (
+      expected.parts.every(part => part.source === 'shared') &&
+      same(actual, {
+        text: dates.start.text,
+        parts: dates.start.parts.map(part => ({...part, source: 'shared'})),
+      })
+    )
+      return 'icu4c-collapsed-date'
+    // CLDR's interval pattern omits the repeated leading fields. ICU skips it for
+    // cyclic years and repeats both dates; the remaining fields must be ICU4C's.
+    // https://unicode.org/reports/tr35/tr35-dates.html#intervalFormats
+    const startFields = fieldParts(
+      actual.parts.filter(part => part.source !== 'endRange')
+    )
+    const endFields = fieldParts(
+      actual.parts.filter(part => part.source === 'endRange')
+    )
+    const icuEndFields = fieldParts(dates.end.parts)
+    if (
+      startFields.some(part => part.type === 'yearName') &&
+      endFields.length > 0 &&
+      endFields.length < icuEndFields.length &&
+      same(startFields, fieldParts(dates.start.parts)) &&
+      same(endFields, icuEndFields.slice(-endFields.length))
+    )
+      return 'cldr-cyclic-interval'
+  }
   let changedHour = false
   const boundary: Partial<
     Record<
@@ -285,9 +320,11 @@ for (const [i, sample] of cases.entries()) {
     summary[key] = (summary[key] || 0) + 1
   }
   if (Object.values(actual).some(value => !same(value, expected))) {
+    const icu4cDate = (time: string) =>
+      icu4cDates.get(rangeKey(rows[i][0], rows[i][1], time, ''))
     const secondary =
       sample.end === undefined
-        ? undefined
+        ? icu4cDate(rows[i][4])
         : icu4c.get(rangeKey(rows[i][0], rows[i][1], rows[i][4], rows[i][5]))
     const fields: OracleFields = JSON.parse(rows[i][10])
     const classification = classify(
@@ -295,7 +332,10 @@ for (const [i, sample] of cases.entries()) {
       expected,
       ts,
       secondary,
-      fields
+      fields,
+      sample.end === undefined
+        ? {}
+        : {start: icu4cDate(rows[i][4]), end: icu4cDate(rows[i][5])}
     )
     parity[classification] = (parity[classification] || 0) + 1
     differences.push({
@@ -325,6 +365,7 @@ const snapshot =
       icu4c: {
         version: '79.1',
         cases: icu4c.size,
+        dates: icu4cDates.size,
         textDisagreements: oracleTextDisagreements,
         fixtureSHA256: createHash('sha256').update(icu4cFixture).digest('hex'),
       },

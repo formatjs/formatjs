@@ -8,7 +8,10 @@ import {
   RangePatternType,
 } from '#packages/ecma402-abstract/types/date-time.js'
 import {invariant} from '#packages/ecma402-abstract/utils.js'
-import {BestFitFormatMatcher} from '#packages/ecma402-abstract/DateTimeFormat/BestFitFormatMatcher.js'
+import {
+  BestFitFormatMatcher,
+  dateTimeConnectorStyle,
+} from '#packages/ecma402-abstract/DateTimeFormat/BestFitFormatMatcher.js'
 import {DATE_TIME_PROPS} from '#packages/ecma402-abstract/DateTimeFormat/utils.js'
 import {
   expandFallbackRangePattern,
@@ -41,7 +44,9 @@ function replaceStyleToken(
         styleSlice(pattern, index + token.length)
 }
 
-function styleConnectors(data: DateTimeFormatLocaleInternalData) {
+export function styleConnectors(
+  data: DateTimeFormatLocaleInternalData
+): DateTimeFormatLocaleInternalData['dateTimeFormat'] {
   // ECMA-402 §11.5.1 step 4.d uses the resolved locale's connector record.
   // https://tc39.es/ecma402/#sec-date-time-style-format
   const atTime = HasOwnProperty(data, 'dateTimeFormatAtTime')
@@ -59,14 +64,7 @@ export function DateWithTimeZoneFormat(
   timeZoneName: NonNullable<Formats['timeZoneName']>,
   data: DateTimeFormatLocaleInternalData
 ): Formats {
-  const style =
-    date.month === 'long'
-      ? date.weekday
-        ? 'full'
-        : 'long'
-      : date.month === 'short'
-        ? 'medium'
-        : 'short'
+  const style = dateTimeConnectorStyle(date.month, date.weekday)
   const connector = styleConnectors(data)[style]
   const withZone = replaceStyleToken(connector, '{0}', '{timeZoneName}')
   const pattern = replaceStyleToken(withZone, '{1}', date.pattern)

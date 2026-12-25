@@ -11,11 +11,16 @@ import de from '#packages/intl-datetimeformat/tests/locale-data/de.json' with {t
 import en from '#packages/intl-datetimeformat/tests/locale-data/en.json' with {type: 'json'}
 import enGB from '#packages/intl-datetimeformat/tests/locale-data/en-GB.json' with {type: 'json'}
 import fi from '#packages/intl-datetimeformat/tests/locale-data/fi.json' with {type: 'json'}
+import hiLatn from '#packages/intl-datetimeformat/tests/locale-data/hi-Latn.json' with {type: 'json'}
+import ja from '#packages/intl-datetimeformat/tests/locale-data/ja.json' with {type: 'json'}
 import ko from '#packages/intl-datetimeformat/tests/locale-data/ko.json' with {type: 'json'}
+import ptPT from '#packages/intl-datetimeformat/tests/locale-data/pt-PT.json' with {type: 'json'}
 import ru from '#packages/intl-datetimeformat/tests/locale-data/ru.json' with {type: 'json'}
+import th from '#packages/intl-datetimeformat/tests/locale-data/th.json' with {type: 'json'}
 import {describe, expect, it} from 'vitest'
-// @ts-ignore
-DateTimeFormat.__addLocaleData(bs, de, en, enGB, fi, ko, ru)
+DateTimeFormat.__addLocaleData(
+  ...([bs, de, en, enGB, fi, hiLatn, ja, ko, ptPT, ru, th] as any[])
+)
 DateTimeFormat.__addTZData(allData)
 
 it.each([
@@ -393,7 +398,7 @@ const tests: Array<{
       timeZone: 'America/Los_Angeles',
       timeZoneName: 'short',
     },
-    ko: '서기 20년 6월 15일 (월요일) 오후 09시 48분 20초 GMT-7',
+    ko: '서기 20년 6월 15일 월요일 오후 09시 48분 20초 GMT-7',
     en: 'Monday, June 15, 20 Anno Domini at 09:48:20 PM PDT',
   },
   {
@@ -824,3 +829,268 @@ it('ISO 8601 retains Gregorian era identities with its own patterns', () => {
       .find(part => part.type === 'era')?.value
   ).toBe('Anno Domini')
 })
+
+it.each([
+  [
+    'ja',
+    {weekday: 'long', year: 'numeric', month: 'long', day: 'numeric'},
+    '2023年7月4日火曜日',
+  ],
+  ['ja', {weekday: 'long', month: 'long', day: 'numeric'}, '7月4日火曜日'],
+  [
+    'ja',
+    {
+      weekday: 'long',
+      era: 'short',
+      year: 'numeric',
+      month: 'long',
+      day: 'numeric',
+    },
+    '西暦2023年7月4日火曜日',
+  ],
+  [
+    'ja',
+    {
+      weekday: 'long',
+      year: 'numeric',
+      month: 'long',
+      day: 'numeric',
+      hour: '2-digit',
+      minute: '2-digit',
+      hourCycle: 'h23',
+    },
+    '2023年7月4日火曜日 12:30',
+  ],
+  [
+    'ja',
+    {
+      weekday: 'long',
+      year: 'numeric',
+      month: 'long',
+      day: 'numeric',
+      minute: 'numeric',
+    },
+    '2023年7月4日火曜日 12:30',
+  ],
+  [
+    'ja',
+    {
+      weekday: 'long',
+      year: 'numeric',
+      month: 'long',
+      day: 'numeric',
+      timeZoneName: 'short',
+    },
+    '2023年7月4日火曜日 UTC',
+  ],
+  ['ko', {weekday: 'long', month: 'long', day: 'numeric'}, '7월 4일 화요일'],
+  [
+    'ko',
+    {
+      weekday: 'long',
+      era: 'short',
+      year: 'numeric',
+      month: 'long',
+      day: 'numeric',
+    },
+    'AD 2023년 7월 4일 화요일',
+  ],
+  [
+    'ko',
+    {
+      weekday: 'long',
+      year: 'numeric',
+      month: 'long',
+      day: 'numeric',
+      hour: '2-digit',
+      minute: '2-digit',
+      hourCycle: 'h23',
+    },
+    '2023년 7월 4일 화요일 12:30',
+  ],
+  [
+    'ko',
+    {
+      weekday: 'long',
+      year: 'numeric',
+      month: 'long',
+      day: 'numeric',
+      minute: 'numeric',
+    },
+    '2023년 7월 4일 화요일 오후 12:30',
+  ],
+  [
+    'ko',
+    {
+      weekday: 'long',
+      year: 'numeric',
+      month: 'long',
+      day: 'numeric',
+      timeZoneName: 'short',
+    },
+    '2023년 7월 4일 화요일 UTC',
+  ],
+  [
+    'en',
+    {
+      weekday: 'long',
+      era: 'short',
+      year: 'numeric',
+      month: 'long',
+      day: 'numeric',
+      hour: '2-digit',
+      minute: '2-digit',
+      hourCycle: 'h23',
+    },
+    'Tuesday, July 4, 2023 AD at 12:30',
+  ],
+  [
+    'en',
+    {
+      weekday: 'long',
+      era: 'short',
+      year: 'numeric',
+      month: 'long',
+      day: 'numeric',
+      minute: 'numeric',
+    },
+    'Tuesday, July 4, 2023 AD at 12:30\u202fPM',
+  ],
+  [
+    'en',
+    {
+      weekday: 'long',
+      era: 'short',
+      year: 'numeric',
+      month: 'long',
+      day: 'numeric',
+      timeZoneName: 'short',
+    },
+    'Tuesday, July 4, 2023 AD at UTC',
+  ],
+  [
+    'en-GB',
+    {
+      weekday: 'long',
+      era: 'short',
+      year: 'numeric',
+      month: 'long',
+      day: 'numeric',
+      hour: '2-digit',
+      minute: '2-digit',
+      hourCycle: 'h23',
+    },
+    'Tuesday, 4 July 2023 AD at 12:30',
+  ],
+  [
+    'en-GB',
+    {
+      weekday: 'long',
+      era: 'short',
+      year: 'numeric',
+      month: 'long',
+      day: 'numeric',
+      minute: 'numeric',
+    },
+    'Tuesday, 4 July 2023 AD at 12:30',
+  ],
+  [
+    'en-GB',
+    {
+      weekday: 'long',
+      era: 'short',
+      year: 'numeric',
+      month: 'long',
+      day: 'numeric',
+      timeZoneName: 'short',
+    },
+    'Tuesday, 4 July 2023 AD at UTC',
+  ],
+  [
+    'hi-Latn',
+    {
+      weekday: 'long',
+      year: 'numeric',
+      month: 'long',
+      day: 'numeric',
+      hour: '2-digit',
+      minute: '2-digit',
+      hourCycle: 'h23',
+    },
+    'Mangalwaar, 4 July 2023, 12:30 par',
+  ],
+  [
+    'hi-Latn',
+    {
+      weekday: 'long',
+      year: 'numeric',
+      month: 'long',
+      day: 'numeric',
+      minute: 'numeric',
+    },
+    'Mangalwaar, 4 July 2023, 12:30\u202fPM par',
+  ],
+  [
+    'hi-Latn',
+    {
+      weekday: 'long',
+      year: 'numeric',
+      month: 'long',
+      day: 'numeric',
+      timeZoneName: 'short',
+    },
+    'Mangalwaar, 4 July 2023, UTC par',
+  ],
+  [
+    'th',
+    {
+      calendar: 'gregory',
+      weekday: 'long',
+      year: 'numeric',
+      month: 'long',
+      day: 'numeric',
+      hour: '2-digit',
+      minute: '2-digit',
+      hourCycle: 'h23',
+    },
+    'วันอังคารที่ 4 กรกฎาคม 2023 เวลา 12:30 น.',
+  ],
+  [
+    'th',
+    {
+      calendar: 'gregory',
+      weekday: 'long',
+      year: 'numeric',
+      month: 'long',
+      day: 'numeric',
+      minute: 'numeric',
+    },
+    'วันอังคารที่ 4 กรกฎาคม 2023 เวลา 12:30',
+  ],
+  [
+    'pt-PT',
+    {weekday: 'long', year: 'numeric', month: 'long', day: 'numeric'},
+    'terça-feira, 4 de julho de 2023',
+  ],
+  [
+    'pt-PT',
+    {
+      weekday: 'long',
+      year: 'numeric',
+      month: 'long',
+      day: 'numeric',
+      hour: '2-digit',
+      minute: '2-digit',
+      hourCycle: 'h23',
+    },
+    'terça-feira, 4 de julho de 2023 às 12:30',
+  ],
+] as Array<[string, Intl.DateTimeFormatOptions, string]>)(
+  'long month and weekday preserve weekday literals and connectors for %s (%j)',
+  (locale, options, expected) => {
+    const date = Date.UTC(2023, 6, 4, 12, 30, 0)
+    expect(
+      new DateTimeFormat(locale, {timeZone: 'UTC', ...options}).format(date)
+    ).toBe(expected)
+  }
+)

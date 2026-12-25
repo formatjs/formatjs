@@ -35,6 +35,7 @@ import {BestFitFormatMatcher} from '#packages/ecma402-abstract/DateTimeFormat/Be
 import {
   DateTimeStyleFormat,
   DateWithTimeZoneFormat,
+  styleConnectors,
 } from '#packages/ecma402-abstract/DateTimeFormat/DateTimeStyleFormat.js'
 import {CoerceOptionsToObject} from '#packages/ecma402-abstract/CoerceOptionsToObject.js'
 import {
@@ -165,7 +166,15 @@ function matchComponents(
   data: DateTimeFormatLocaleInternalData,
   matcher: string
 ): Formats {
-  const match = matcher === 'basic' ? BasicFormatMatcher : BestFitFormatMatcher
+  const connectors = styleConnectors(data)
+  const match = (
+    opt: Opt,
+    candidates: Formats[],
+    supplementalFormat?: Formats
+  ) =>
+    matcher === 'basic'
+      ? BasicFormatMatcher(opt, candidates, supplementalFormat)
+      : BestFitFormatMatcher(opt, candidates, supplementalFormat, connectors)
   const zone = options.timeZoneName
   // ECMA-402 §11.1.2 step 32.g–h matches components after defaults.
   // https://tc39.es/ecma402/#sec-createdatetimeformat
@@ -795,9 +804,12 @@ export function InitializeDateTimeFormat(
       selectedOptions.hour12 = uses12HourCycle
       selected = !conflicting
         ? bestFormat
-        : formatMatcher === 'basic'
-          ? BasicFormatMatcher(selectedOptions, formats)
-          : BestFitFormatMatcher(selectedOptions, formats)
+        : matchComponents(
+            selectedOptions,
+            formats,
+            dataLocaleData,
+            formatMatcher
+          )
     } else {
       for (let index = 0; index < allowed.length; index++) {
         const key = allowed[index]

@@ -1,7 +1,7 @@
 use crate::{
     Error,
     data::CalendarLocale,
-    fields::{Components, Field, Value, Width, ZoneWidth},
+    fields::{Components, Field, TextWidth, Value, Width, ZoneWidth},
     locale_patterns::FormatSummary,
     pattern::{self, Format, RangePattern, Source},
 };
@@ -147,11 +147,82 @@ pub fn best_fit_score(options: Components, format: Components) -> i32 {
     }
     score
 }
+fn has_clock_fields(fields: Components) -> bool {
+    fields.hour.is_some()
+        || fields.minute.is_some()
+        || fields.second.is_some()
+        || fields.day_period.is_some()
+        || fields.fractional_second_digits.is_some()
+}
+
+fn connector_style(month: Option<Width>, weekday: Option<TextWidth>) -> Style {
+    match month {
+        Some(Width::Long) if weekday.is_some() => Style::Full,
+        Some(Width::Long) => Style::Long,
+        Some(Width::Short) => Style::Medium,
+        _ => Style::Short,
+    }
+}
+
+// Symmetric per-candidate tie-break rank for equal best-fit scores.
+// Computing the rank from (options, candidate) alone makes tie-breaking
+// transitive and independent of candidate iteration order.
+fn best_fit_tie_break_rank(
+    options: Components,
+    components: Components,
+    pattern_fields: Components,
+    connectors: Option<&Styles<String>>,
+) -> u8 {
+    let mut rank = 0u8;
+    // When clock fields are requested, the month width also selects the
+    // locale's date-time connector (e.g. "at" in en-GB, "par" in hi-Latn).
+    // Prefer candidates whose connector matches the requested width; locales
+    // with uniform connectors (e.g. ja, ko) tie here and fall through to
+    // weekday matching.
+    if has_clock_fields(options) {
+        let connector_matches = match connectors {
+            Some(connectors) => {
+                connectors.get(connector_style(components.month, components.weekday))
+                    == connectors.get(connector_style(options.month, options.weekday))
+            }
+            None => options.month.is_some() && components.month == options.month,
+        };
+        if connector_matches {
+            rank |= 8;
+        }
+    }
+    // adjust_best_fit will not widen a numeric pattern month (such as pt-PT's
+    // `yMMMEEEEd => EEEE, d/MM/y`) to a text month. Prefer candidates whose
+    // pattern month can satisfy a requested text month before weekday matching.
+    if options.weekday.is_some()
+        && options
+            .month
+            .is_some_and(|month| !Value::Width(month).numeric())
+        && pattern_fields
+            .month
+            .is_some_and(|month| !Value::Width(month).numeric())
+    {
+        rank |= 4;
+    }
+    // Prefer an exact weekday width so long-weekday patterns keep their
+    // literals instead of inheriting abbreviated-weekday literals such as
+    // Japanese `y年M月d日(E)`.
+    // https://unicode.org/reports/tr35/tr35-dates.html#Matching_Skeletons
+    if options.weekday.is_some() && components.weekday == options.weekday {
+        rank |= 2;
+    }
+    if options.month.is_some() && components.month == options.month {
+        rank |= 1;
+    }
+    rank
+}
+
 fn best<T, I>(
     options: Components,
     formats: I,
     score: fn(Components, Components) -> i32,
     best_fit: bool,
+    connectors: Option<&Styles<String>>,
 ) -> Result<T, Error>
 where
     T: MatchCandidate,
@@ -174,6 +245,7 @@ where
     // https://tc39.es/ecma402/#sec-basicformatmatcher
     let mut best: Option<T> = None;
     let mut best_score = i32::MIN;
+    let mut best_rank = 0u8;
     for format in formats {
         let pattern_fields = format.pattern_fields();
         if select_hour_cycle && pattern_fields.hour.is_some() && !hour_cycle_matches(pattern_fields)
@@ -184,17 +256,20 @@ where
         // ECMA-402 §11.5.2 step 10.b.iii reads the format record's actual widths.
         // https://tc39.es/ecma402/#sec-basicformatmatcher
         let fields = if best_fit { components } else { pattern_fields };
-        // Step 10.c keeps the first format on a tie. Best fit can prefer a month width.
+        // Step 10.c keeps the first format on a tie. Best fit ranks tied candidates symmetrically.
         let score = score(options, fields);
-        if score > best_score
-            || (best_fit
-                && score == best_score
-                && options.month.is_some()
-                && components.month == options.month
-                && best.is_some_and(|best| best.components().month != options.month))
-        {
+        if best.is_some() && score < best_score {
+            continue;
+        }
+        let rank = if best_fit {
+            best_fit_tie_break_rank(options, components, pattern_fields, connectors)
+        } else {
+            0
+        };
+        if best.is_none() || score > best_score || (best_fit && rank > best_rank) {
             best = Some(format);
             best_score = score;
+            best_rank = rank;
         }
     }
     best.ok_or(Error::MissingFormats)
@@ -206,11 +281,12 @@ pub fn basic(options: Components, formats: &[Format]) -> Result<Format, Error> {
         formats,
         basic_score,
         false,
+        None,
     )?))
 }
 // ECMA-402 §11.5.3. https://tc39.es/ecma402/#sec-bestfitformatmatcher
 pub fn best_fit(options: Components, formats: &[Format]) -> Result<Format, Error> {
-    let selected = best(options, formats, best_fit_score, true)?;
+    let selected = best(options, formats, best_fit_score, true, None)?;
     adjust_best_fit(options, selected)
 }
 fn with_pattern_fields(selected: &Format) -> Format {
@@ -452,27 +528,21 @@ fn date_with_time_zone_calendar(
     let Some(zone) = options.time_zone_name else {
         return Ok(None);
     };
-    let has_clock = |fields: Components| {
-        fields.hour.is_some()
-            || fields.minute.is_some()
-            || fields.second.is_some()
-            || fields.day_period.is_some()
-            || fields.fractional_second_digits.is_some()
-    };
-    if has_clock(options) {
+    if has_clock_fields(options) {
         return Ok(None);
     }
     let dates = summaries
         .iter()
         .enumerate()
-        .filter(|(_, f)| !has_clock(f.components) && f.components.time_zone_name.is_none())
+        .filter(|(_, f)| !has_clock_fields(f.components) && f.components.time_zone_name.is_none())
         .map(|(index, summary)| SummaryCandidate::Indexed(index, summary));
     let score = if best_fit {
         best_fit_score
     } else {
         basic_score
     };
-    let Ok(SummaryCandidate::Indexed(index, _)) = best(options, dates, score, best_fit) else {
+    let Ok(SummaryCandidate::Indexed(index, _)) = best(options, dates, score, best_fit, None)
+    else {
         return Ok(None);
     };
     let selected = calendar.parse_format_single(index)?;
@@ -481,12 +551,7 @@ fn date_with_time_zone_calendar(
     } else {
         with_pattern_fields(&selected)
     };
-    let style = match format.components.month {
-        Some(Width::Long) if format.components.weekday.is_some() => Style::Full,
-        Some(Width::Long) => Style::Long,
-        Some(Width::Short) => Style::Medium,
-        _ => Style::Short,
-    };
+    let style = connector_style(format.components.month, format.components.weekday);
     format.pattern = calendar
         .styles_single()?
         .connector
@@ -516,6 +581,11 @@ pub(crate) fn match_calendar(
         } else {
             basic_score
         };
+        let connectors = if best_fit && has_clock_fields(options) {
+            Some(&calendar.styles_single()?.connector)
+        } else {
+            None
+        };
         let base = summaries
             .iter()
             .enumerate()
@@ -526,9 +596,10 @@ pub(crate) fn match_calendar(
                 base.chain(std::iter::once(SummaryCandidate::Supplemental(supp))),
                 score,
                 best_fit,
+                connectors,
             )?
         } else {
-            best(options, base, score, best_fit)?
+            best(options, base, score, best_fit, connectors)?
         };
         match winner {
             SummaryCandidate::Indexed(index, _) => {

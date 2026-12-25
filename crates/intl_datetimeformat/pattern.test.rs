@@ -90,6 +90,82 @@ fn ties_use_registration_order_and_cyclic_year_ranges_require_calendar_fields() 
 }
 
 #[test]
+fn month_width_ties_keep_the_requested_weekday_width_regardless_of_order() {
+    // CLDR `ja` puts only the abbreviated weekday in parentheses.
+    let y_mmm_ed = pattern::parse("yMMMEd", "y年M月d日(E)", &RawPatterns::default(), None).unwrap();
+    let y_mmm_eeed =
+        pattern::parse("yMMMEEEEd", "y年M月d日EEEE", &RawPatterns::default(), None).unwrap();
+    let y_mmmm_ed =
+        pattern::parse("yMMMMEd", "y年M月d日(E)", &RawPatterns::default(), None).unwrap();
+    let permutations = [
+        [y_mmm_ed.clone(), y_mmm_eeed.clone(), y_mmmm_ed.clone()],
+        [y_mmm_ed.clone(), y_mmmm_ed.clone(), y_mmm_eeed.clone()],
+        [y_mmm_eeed.clone(), y_mmm_ed.clone(), y_mmmm_ed.clone()],
+        [y_mmm_eeed.clone(), y_mmmm_ed.clone(), y_mmm_ed.clone()],
+        [y_mmmm_ed.clone(), y_mmm_ed.clone(), y_mmm_eeed.clone()],
+        [y_mmmm_ed.clone(), y_mmm_eeed.clone(), y_mmm_ed.clone()],
+    ];
+    for formats in &permutations {
+        for (weekday, expected) in [
+            (TextWidth::Long, "{year}年{month}月{day}日{weekday}"),
+            (TextWidth::Short, "{year}年{month}月{day}日({weekday})"),
+        ] {
+            let options = Components {
+                weekday: Some(weekday),
+                year: Some(NumericWidth::Numeric),
+                month: Some(Width::Long),
+                day: Some(NumericWidth::Numeric),
+                ..Components::default()
+            };
+            assert_eq!(
+                matching::best_fit(options, formats).unwrap().pattern,
+                expected
+            );
+        }
+    }
+}
+
+#[test]
+fn text_month_requests_prefer_text_month_pattern_over_numeric_month_on_tie() {
+    // CLDR `pt-PT` non-gregory calendars have `GyMMMEEEEd => EEEE, d/MM/y G`
+    // alongside `GyMMMMEd => E, d 'de' MMMM 'de' y G`.
+    let numeric_month = pattern::parse(
+        "GyMMMEEEEd",
+        "EEEE, d/MM/y G",
+        &RawPatterns::default(),
+        None,
+    )
+    .unwrap();
+    let text_month = pattern::parse(
+        "GyMMMMEd",
+        "E, d 'de' MMMM 'de' y G",
+        &RawPatterns::default(),
+        None,
+    )
+    .unwrap();
+    let options = Components {
+        weekday: Some(TextWidth::Long),
+        era: Some(TextWidth::Short),
+        year: Some(NumericWidth::Numeric),
+        month: Some(Width::Long),
+        day: Some(NumericWidth::Numeric),
+        ..Components::default()
+    };
+    for formats in [
+        [numeric_month.clone(), text_month.clone()],
+        [text_month, numeric_month],
+    ] {
+        let selected = matching::best_fit(options, &formats).unwrap();
+        assert_eq!(
+            selected.pattern,
+            "{weekday}, {day} de {month} de {year} {era}"
+        );
+        assert_eq!(selected.components.month, Some(Width::Long));
+        assert_eq!(selected.components.weekday, Some(TextWidth::Long));
+    }
+}
+
+#[test]
 fn date_with_time_zone_name_keeps_locale_padding() {
     use formatjs_intl_datetimeformat::{
         fields::ZoneWidth,

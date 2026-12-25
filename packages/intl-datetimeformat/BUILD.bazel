@@ -37,12 +37,15 @@ TEST_LOCALES = [
     "en-CA",
     "fr",
     "fr-CA",
+    "hi-Latn",
     "ja",
     "ko",
     "my",
     "ne",
     "pl",
+    "pt-PT",
     "ru",
+    "th",
     "zh-Hans",
     "fa",
     "fi",
@@ -222,13 +225,16 @@ formatjs_test(
         ":tests-locale-data-fa",  # keep: generated locale data imported by tests
         ":tests-locale-data-fi",  # keep: generated locale data imported by tests
         ":tests-locale-data-fr-CA",  # keep: generated locale data imported by tests
+        ":tests-locale-data-hi-Latn",  # keep: generated locale data imported by tests
         ":tests-locale-data-ja",  # keep: generated locale data imported by tests
         ":tests-locale-data-ko",  # keep: generated locale data imported by tests
         ":tests-locale-data-my",  # keep: generated locale data imported by tests
         ":tests-locale-data-ne",  # keep: generated locale data imported by tests
         ":tests-locale-data-nl",  # keep: generated locale data imported by tests
         ":tests-locale-data-pl",  # keep: generated locale data imported by tests
+        ":tests-locale-data-pt-PT",  # keep: generated locale data imported by tests
         ":tests-locale-data-ru",  # keep: generated locale data imported by tests
+        ":tests-locale-data-th",  # keep: generated locale data imported by tests
         ":tests-locale-data-zh-Hans",  # keep: generated locale data imported by tests
         "//packages/intl-numberformat:tests-locale-data-en",  # keep: generated locale data imported by tests
     ],
