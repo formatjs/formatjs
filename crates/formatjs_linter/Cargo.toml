@@ -1,6 +1,6 @@
 [package]
 name = "formatjs_linter"
-version = "0.8.1"
+version = "0.8.2"
 edition = "2024"
 rust-version = "1.100"
 authors = ["Long Ho <long@formatjs.io>"]
@@ -15,7 +15,7 @@ path = "lib.rs"
 anyhow = { workspace = true }
 base64 = { workspace = true }
 fast-glob = { workspace = true }
-formatjs_icu_messageformat_parser = { path = "../icu_messageformat_parser", version = "2.0.1" }
+formatjs_icu_messageformat_parser = { path = "../icu_messageformat_parser", version = "2.0.3" }
 hex = { workspace = true }
 md-5 = { workspace = true }
 once_cell = { workspace = true }

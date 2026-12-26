@@ -3,6 +3,15 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [9.0.2](https://github.com/formatjs/formatjs/compare/@formatjs/intl-datetimeformat@9.0.1...@formatjs/intl-datetimeformat@9.0.2) (2026-12-26)
+
+
+### Bug Fixes
+
+* **@formatjs/intl-datetimeformat:** keep date padding with timeZoneName ([#8584](https://github.com/formatjs/formatjs/issues/8584)) ([2f92c1b](https://github.com/formatjs/formatjs/commit/2f92c1be1469ebd16a5be215ed892445463bf9a5))
+* **@formatjs/intl-datetimeformat:** keep the long weekday pattern with a long month ([#8598](https://github.com/formatjs/formatjs/issues/8598)) ([9a4da10](https://github.com/formatjs/formatjs/commit/9a4da101e381fdb1a7769253cd98d2e6a4633eed))
+* **@formatjs/intl-datetimeformat:** preserve timezone punctuation and template precedence ([#8617](https://github.com/formatjs/formatjs/issues/8617)) ([84bbe12](https://github.com/formatjs/formatjs/commit/84bbe1213633003c35236e0255b4dee3209a2ebc))
+
 ## [9.0.1](https://github.com/formatjs/formatjs/compare/@formatjs/intl-datetimeformat@9.0.0...@formatjs/intl-datetimeformat@9.0.1) (2026-12-21)
 
 

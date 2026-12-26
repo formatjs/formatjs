@@ -1,5 +1,22 @@
 # Changelog
 
+## [0.2.0](https://github.com/formatjs/formatjs/compare/formatjs_icu_skeleton_parser_v0.1.3...formatjs_icu_skeleton_parser_v0.2.0) (2026-12-26)
+
+
+### Features
+
+* **@formatjs/icu-skeleton-parser:** sweep ICU 79.1 number & datetime skeletons ([#8612](https://github.com/formatjs/formatjs/issues/8612)) ([3f87954](https://github.com/formatjs/formatjs/commit/3f87954ff7676cb21b5f45ec25f9e610f5f85bb6))
+
+
+### Bug Fixes
+
+* **@formatjs/icu-skeleton-parser:** accept * wildcard for significant digits ([#8595](https://github.com/formatjs/formatjs/issues/8595)) ([518311c](https://github.com/formatjs/formatjs/commit/518311caca19c1e7af0e8811fcab9da2fa8fe601))
+* **@formatjs/icu-skeleton-parser:** do not scale %x100 twice ([#8597](https://github.com/formatjs/formatjs/issues/8597)) ([95417ba](https://github.com/formatjs/formatjs/commit/95417baaaede8e8c89aefcea37d539c0062ca0da))
+* **@formatjs/icu-skeleton-parser:** match ICU currency unit widths ([#8586](https://github.com/formatjs/formatjs/issues/8586)) ([7a37814](https://github.com/formatjs/formatjs/commit/7a378141d12962aa990136c3adcd619f00885a2f))
+* **@formatjs/icu-skeleton-parser:** support grouping strategies and sign-negative ([#8607](https://github.com/formatjs/formatjs/issues/8607)) ([8688d8e](https://github.com/formatjs/formatjs/commit/8688d8e76071ea954d32818a50e4089911887214))
+* **@formatjs/icu-skeleton-parser:** support per-measure-unit ([#8596](https://github.com/formatjs/formatjs/issues/8596)) ([94192a6](https://github.com/formatjs/formatjs/commit/94192a619588e9682d7e35581d3b57f230a8e597))
+* close skeleton and display name gaps found by ICU oracles ([#8606](https://github.com/formatjs/formatjs/issues/8606)) ([2574447](https://github.com/formatjs/formatjs/commit/25744475ef4e5bced15bfc737eade04498c331bb))
+
 ## [0.1.3](https://github.com/formatjs/formatjs/compare/formatjs_icu_skeleton_parser_v0.1.2...formatjs_icu_skeleton_parser_v0.1.3) (2026-11-08)
 
 

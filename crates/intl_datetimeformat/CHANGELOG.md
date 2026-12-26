@@ -1,5 +1,22 @@
 # Changelog
 
+## [1.2.7](https://github.com/formatjs/formatjs/compare/formatjs_intl_datetimeformat_v1.2.6...formatjs_intl_datetimeformat_v1.2.7) (2026-12-26)
+
+
+### Bug Fixes
+
+* **@formatjs/intl-datetimeformat:** keep date padding with timeZoneName ([#8584](https://github.com/formatjs/formatjs/issues/8584)) ([2f92c1b](https://github.com/formatjs/formatjs/commit/2f92c1be1469ebd16a5be215ed892445463bf9a5))
+* **@formatjs/intl-datetimeformat:** keep the long weekday pattern with a long month ([#8598](https://github.com/formatjs/formatjs/issues/8598)) ([9a4da10](https://github.com/formatjs/formatjs/commit/9a4da101e381fdb1a7769253cd98d2e6a4633eed))
+* **@formatjs/intl-datetimeformat:** preserve timezone punctuation and template precedence ([#8617](https://github.com/formatjs/formatjs/issues/8617)) ([84bbe12](https://github.com/formatjs/formatjs/commit/84bbe1213633003c35236e0255b4dee3209a2ebc))
+* close skeleton and display name gaps found by ICU oracles ([#8606](https://github.com/formatjs/formatjs/issues/8606)) ([2574447](https://github.com/formatjs/formatjs/commit/25744475ef4e5bced15bfc737eade04498c331bb))
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * formatjs_intl_numberformat bumped from 0.3.5 to 0.3.6
+
 ## [1.2.6](https://github.com/formatjs/formatjs/compare/formatjs_intl_datetimeformat_v1.2.5...formatjs_intl_datetimeformat_v1.2.6) (2026-12-21)
 
 

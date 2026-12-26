@@ -36,7 +36,7 @@
     "src"
   ],
   "formatjs": {
-    "sdkVersion": "3.0.0"
+    "sdkVersion": "3.0.1"
   },
   "codegenConfig": {
     "name": "FormatjsHermesTemporalSpec",

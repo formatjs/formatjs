@@ -1,5 +1,21 @@
 # Changelog
 
+## [0.3.6](https://github.com/formatjs/formatjs/compare/formatjs_intl_numberformat_v0.3.5...formatjs_intl_numberformat_v0.3.6) (2026-12-26)
+
+
+### Bug Fixes
+
+* **@formatjs/intl-numberformat:** select currency name patterns by plural ([#8603](https://github.com/formatjs/formatjs/issues/8603)) ([ea38052](https://github.com/formatjs/formatjs/commit/ea38052a3d4b107879ac19321ad512a3bb666dfc))
+* **@formatjs/intl-numberformat:** use CLDR's exact pattern for compact 1 ([#8602](https://github.com/formatjs/formatjs/issues/8602)) ([f9a587f](https://github.com/formatjs/formatjs/commit/f9a587f41cc73b97ef5d90fd796b22b723f14b71))
+* close skeleton and display name gaps found by ICU oracles ([#8606](https://github.com/formatjs/formatjs/issues/8606)) ([2574447](https://github.com/formatjs/formatjs/commit/25744475ef4e5bced15bfc737eade04498c331bb))
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * formatjs_intl_pluralrules bumped from 0.3.5 to 0.3.6
+
 ## [0.3.5](https://github.com/formatjs/formatjs/compare/formatjs_intl_numberformat_v0.3.4...formatjs_intl_numberformat_v0.3.5) (2026-12-12)
 
 

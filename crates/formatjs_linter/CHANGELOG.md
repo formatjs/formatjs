@@ -1,5 +1,14 @@
 # Changelog
 
+## [0.8.2](https://github.com/formatjs/formatjs/compare/formatjs_linter_v0.8.1...formatjs_linter_v0.8.2) (2026-12-26)
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * formatjs_icu_messageformat_parser bumped from 2.0.1 to 2.0.3
+
 ## [0.8.1](https://github.com/formatjs/formatjs/compare/formatjs_linter_v0.8.0...formatjs_linter_v0.8.1) (2026-12-22)
 
 
