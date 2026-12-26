@@ -1,9 +1,9 @@
 import {join} from 'path'
 import {outputFileSync} from 'fs-extra/esm'
 import serialize from 'serialize-javascript'
-import {
-  type CompactExponentData,
-  type LDMLPluralRule,
+import type {
+  CompactExponentData,
+  LDMLPluralRule,
 } from '#packages/ecma402-abstract/types/plural-rules.js'
 import plurals from 'cldr-core/supplemental/plurals.json' with {type: 'json'}
 import ordinals from 'cldr-core/supplemental/ordinals.json' with {type: 'json'}
