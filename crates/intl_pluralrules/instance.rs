@@ -1,8 +1,11 @@
 //! Validated plural instances. JS coercion and locale negotiation precede this
 //! layer; instances retain their selected payload when more locales are loaded.
 
-use crate::{Error, LocaleRules, digits};
+use crate::{Error, LocaleRules, digits, mathematical};
+use fixed_decimal::Decimal;
 use serde::{Deserialize, Serialize};
+use std::borrow::Cow;
+use std::str::FromStr;
 use std::sync::Arc;
 
 #[derive(Clone, Debug, Default, Deserialize)]
@@ -54,6 +57,126 @@ fn option(
         .copied()
         .find(|candidate| *candidate == value)
         .ok_or(Error::InvalidOption(name))
+}
+
+fn canonical_decimal(input: &str) -> Result<Cow<'_, str>, Error> {
+    if mathematical::parts(input).is_some() {
+        return Ok(Cow::Borrowed(input));
+    }
+    let decimal = Decimal::from_str(input).map_err(|_| Error::InvalidNumber)?;
+    Ok(Cow::Owned(decimal.to_string()))
+}
+
+fn decimal_magnitude(input: &str) -> Result<Option<i64>, Error> {
+    let (integer, fraction) = mathematical::parts(input).ok_or(Error::InvalidNumber)?;
+    let integer = integer.trim_start_matches('0');
+    if !integer.is_empty() {
+        return Ok(Some((integer.len() - 1) as i64));
+    }
+    Ok(fraction
+        .bytes()
+        .position(|digit| digit != b'0')
+        .map(|position| -((position + 1) as i64)))
+}
+
+// Scale a finite decimal string by 10^-exponent, preserving sign for directed rounding.
+fn shift_decimal_right(input: &str, exponent: usize) -> Result<Cow<'_, str>, Error> {
+    if exponent == 0 {
+        return Ok(Cow::Borrowed(input));
+    }
+    let negative = input.starts_with('-');
+    let (integer, fraction) = mathematical::parts(input).ok_or(Error::InvalidNumber)?;
+    let integer = integer.trim_start_matches('0');
+    let mut out = String::with_capacity(input.len() + exponent + 2);
+    if negative {
+        out.push('-');
+    }
+    if integer.len() > exponent {
+        let cut = integer.len() - exponent;
+        out.push_str(&integer[..cut]);
+        let tail_int = &integer[cut..];
+        let trimmed_frac = fraction.trim_end_matches('0');
+        if !trimmed_frac.is_empty() {
+            out.push('.');
+            out.push_str(tail_int);
+            out.push_str(trimmed_frac);
+        } else {
+            let trimmed_tail = tail_int.trim_end_matches('0');
+            if !trimmed_tail.is_empty() {
+                out.push('.');
+                out.push_str(trimmed_tail);
+            }
+        }
+    } else {
+        out.push('0');
+        let trimmed_frac = fraction.trim_end_matches('0');
+        let leading_zeros = exponent - integer.len();
+        if !trimmed_frac.is_empty() {
+            out.push('.');
+            out.extend(std::iter::repeat_n('0', leading_zeros));
+            out.push_str(integer);
+            out.push_str(trimmed_frac);
+        } else {
+            let trimmed_int = integer.trim_end_matches('0');
+            if !trimmed_int.is_empty() {
+                out.push('.');
+                out.extend(std::iter::repeat_n('0', leading_zeros));
+                out.push_str(trimmed_int);
+            }
+        }
+    }
+    Ok(Cow::Owned(out))
+}
+
+fn push_normalized_integer(out: &mut String, parts: &[&str], trailing_zeros: usize) {
+    let mut non_zero = false;
+    for part in parts {
+        let slice = if non_zero {
+            *part
+        } else {
+            let trimmed = part.trim_start_matches('0');
+            if !trimmed.is_empty() {
+                non_zero = true;
+            }
+            trimmed
+        };
+        out.push_str(slice);
+    }
+    if non_zero {
+        out.extend(std::iter::repeat_n('0', trailing_zeros));
+    } else {
+        out.push('0');
+    }
+}
+
+// LDML TR35 §5.1.1 (Compact Decimal Notation): plural operands i/v/w/f/t are
+// computed from the rounded scaled value after shifting its decimal point left
+// by the compact exponent (e.g. "1.2" with c=3 -> "1200", "1.2345" -> "1234.5").
+// https://unicode.org/reports/tr35/tr35-numbers.html#Operands
+fn shift_decimal_left(decimal: &str, exponent: usize) -> Cow<'_, str> {
+    if exponent == 0 {
+        return Cow::Borrowed(decimal);
+    }
+    let Some((integer, fraction)) = decimal.split_once('.') else {
+        let mut out = String::with_capacity(decimal.len() + exponent);
+        push_normalized_integer(&mut out, &[decimal], exponent);
+        return Cow::Owned(out);
+    };
+    if fraction.len() > exponent {
+        let mut out = String::with_capacity(decimal.len());
+        push_normalized_integer(&mut out, &[integer, &fraction[..exponent]], 0);
+        out.push('.');
+        out.push_str(&fraction[exponent..]);
+        Cow::Owned(out)
+    } else if fraction.len() == exponent {
+        let mut out = String::with_capacity(integer.len() + fraction.len());
+        push_normalized_integer(&mut out, &[integer, fraction], 0);
+        Cow::Owned(out)
+    } else {
+        let mut out = String::with_capacity(integer.len() + exponent);
+        push_normalized_integer(&mut out, &[integer, fraction], exponent - fraction.len());
+        Cow::Owned(out)
+    }
 }
 
 impl PluralRules {
@@ -119,52 +242,88 @@ impl PluralRules {
         }
     }
 
-    fn formatted(&self, value: &str) -> Result<String, Error> {
-        self.round(value, 0, 0)
-    }
-
-    fn round(&self, value: &str, digits: usize, fraction: usize) -> Result<String, Error> {
-        if ["NaN", "Infinity", "-Infinity"].contains(&value) {
-            return Ok(value.to_owned());
+    // ECMA-402 §17.5.2 / §16.5.12: scale by 10^-exp, round the scaled value,
+    // and re-check the compact exponent if rounding carried to a higher magnitude.
+    // https://tc39.es/ecma402/#sec-resolveplural
+    // https://tc39.es/ecma402/#sec-computeexponent
+    fn resolve_formatted(
+        &self,
+        input: &str,
+        digit_count: usize,
+        fraction_digit_count: usize,
+    ) -> Result<(String, usize), Error> {
+        if ["NaN", "Infinity", "-Infinity"].contains(&input) {
+            return Ok((input.to_owned(), 0));
         }
-        let format =
-            |input: &str| self.digits.format_string_with_precision(input, digits, fraction);
-        if self.notation != "compact" {
-            return Ok(format(value)?);
-        }
-
-        // Round at the compact scale, then restore the decimal point for CLDR
-        // operands and range equality. A carry may require a different scale.
-        let round_at = |exponent: usize| -> Result<String, Error> {
-            if exponent == 0 {
-                return Ok(format(value)?);
+        let long = self.compact_display == "long";
+        if self.notation == "compact" && self.rules.has_compact_exponents(long) {
+            let input = canonical_decimal(input)?;
+            if let Some(magnitude) = decimal_magnitude(&input)? {
+                let mut exponent = self.rules.compact_exponent_for_magnitude(magnitude, long);
+                let scaled = shift_decimal_right(&input, exponent)?;
+                let mut formatted = self.digits.format_string_with_precision(
+                    &scaled,
+                    digit_count,
+                    fraction_digit_count,
+                )?;
+                if let Some(new_magnitude) = decimal_magnitude(&formatted)?
+                    && new_magnitude != magnitude - exponent as i64
+                {
+                    let next_exponent = self
+                        .rules
+                        .compact_exponent_for_magnitude(new_magnitude + exponent as i64, long);
+                    if next_exponent != exponent {
+                        exponent = next_exponent;
+                        let scaled = shift_decimal_right(&input, exponent)?;
+                        formatted = self.digits.format_string_with_precision(
+                            &scaled,
+                            digit_count,
+                            fraction_digit_count,
+                        )?;
+                    }
+                }
+                return Ok((formatted, exponent));
             }
-            let scaled = shift_decimal(value, -(exponent as isize))?;
-            shift_decimal(&format(&scaled)?, exponent as isize)
-        };
-        let exponent = self.exponent(value)?;
-        let rounded = round_at(exponent)?;
-        let next = self.exponent(&rounded)?;
-        if next > exponent {
-            return round_at(next);
+            return Ok((
+                self.digits.format_string_with_precision(
+                    &input,
+                    digit_count,
+                    fraction_digit_count,
+                )?,
+                0,
+            ));
         }
-        Ok(rounded)
+        Ok((
+            self.digits
+                .format_string_with_precision(input, digit_count, fraction_digit_count)?,
+            0,
+        ))
     }
 
-    fn exponent(&self, formatted: &str) -> Result<usize, Error> {
-        if self.notation == "compact" && !["NaN", "Infinity", "-Infinity"].contains(&formatted) {
-            self.rules
-                .compact_exponent(formatted, self.compact_display == "long")
-        } else {
-            Ok(0)
+    fn select_resolved(&self, formatted: &str, exponent: usize) -> Result<&'static str, Error> {
+        let operands = shift_decimal_left(formatted, exponent);
+        self.rules.select_rounded(&operands, exponent, self.ordinal)
+    }
+
+    fn select_range_resolved(
+        &self,
+        start: (&str, usize),
+        end: (&str, usize),
+    ) -> Result<&str, Error> {
+        let first = self.select_resolved(start.0, start.1)?;
+        let last = self.select_resolved(end.0, end.1)?;
+        if start.0 == end.0 && start.1 == end.1 {
+            return Ok(first);
         }
+        Ok(self
+            .rules
+            .select_range_categories(first, last, self.ordinal))
     }
 
     /// Input is a ToIntlMathematicalValue result serialized as a decimal string.
     pub fn select(&self, value: &str) -> Result<&'static str, Error> {
-        let formatted = self.formatted(value)?;
-        self.rules
-            .select_rounded(&formatted, self.exponent(&formatted)?, self.ordinal)
+        let (formatted, exponent) = self.resolve_formatted(value, 0, 0)?;
+        self.select_resolved(&formatted, exponent)
     }
 
     /// Numeric text from a coerced primitive. BigInt bypasses Number-range
@@ -182,20 +341,12 @@ impl PluralRules {
         string: bool,
     ) -> Result<&'static str, Error> {
         let value = crate::mathematical::MathematicalValue::from_input(value, bigint, string);
-        let formatted = self.formatted_value(&value)?;
-        self.rules
-            .select_rounded(&formatted, self.exponent(&formatted)?, self.ordinal)
-    }
-
-    fn formatted_value(
-        &self,
-        value: &crate::mathematical::MathematicalValue,
-    ) -> Result<String, Error> {
-        self.round(
+        let (formatted, exponent) = self.resolve_formatted(
             &value.value,
             value.string_digit_count,
             value.string_fraction_digit_count,
-        )
+        )?;
+        self.select_resolved(&formatted, exponent)
     }
 
     pub fn select_range_mathematical(
@@ -232,14 +383,19 @@ impl PluralRules {
         if start.value == "NaN" || end.value == "NaN" {
             return Err(Error::InvalidRange);
         }
-        let start = self.formatted_value(&start)?;
-        let end = self.formatted_value(&end)?;
-        self.rules.select_range_rounded(
-            &start,
-            &end,
-            self.exponent(&start)?,
-            self.exponent(&end)?,
-            self.ordinal,
+        let (start_formatted, start_exponent) = self.resolve_formatted(
+            &start.value,
+            start.string_digit_count,
+            start.string_fraction_digit_count,
+        )?;
+        let (end_formatted, end_exponent) = self.resolve_formatted(
+            &end.value,
+            end.string_digit_count,
+            end.string_fraction_digit_count,
+        )?;
+        self.select_range_resolved(
+            (&start_formatted, start_exponent),
+            (&end_formatted, end_exponent),
         )
     }
 
@@ -249,32 +405,11 @@ impl PluralRules {
         if start == "NaN" || end == "NaN" {
             return Err(Error::InvalidRange);
         }
-        let start = self.formatted(start)?;
-        let end = self.formatted(end)?;
-        self.rules.select_range_rounded(
-            &start,
-            &end,
-            self.exponent(&start)?,
-            self.exponent(&end)?,
-            self.ordinal,
+        let (start_formatted, start_exponent) = self.resolve_formatted(start, 0, 0)?;
+        let (end_formatted, end_exponent) = self.resolve_formatted(end, 0, 0)?;
+        self.select_range_resolved(
+            (&start_formatted, start_exponent),
+            (&end_formatted, end_exponent),
         )
     }
-}
-
-// Keep the sign for directed rounding and any visible trailing fraction zeros.
-fn shift_decimal(value: &str, places: isize) -> Result<String, Error> {
-    let (integer, fraction) = crate::mathematical::parts(value).ok_or(Error::InvalidNumber)?;
-    let sign = if value.starts_with('-') { "-" } else { "" };
-    let point = integer.len() as isize + places;
-    let mut digits = format!("{integer}{fraction}");
-    if point <= 0 {
-        return Ok(format!("{sign}0.{}{digits}", "0".repeat((-point) as usize)));
-    }
-    let point = point as usize;
-    if point < digits.len() {
-        digits.insert(point, '.');
-    } else {
-        digits.push_str(&"0".repeat(point - digits.len()));
-    }
-    Ok(format!("{sign}{digits}"))
 }

@@ -4,24 +4,45 @@ import '@formatjs/intl-locale/polyfill.js'
 import {PluralRules} from '#packages/intl-pluralrules/index.js'
 import {describe, expect, it} from 'vitest'
 // @ts-ignore
+import ar from '#packages/intl-pluralrules/tests/locale-data/ar.js'
 import en from '#packages/intl-pluralrules/tests/locale-data/en.js'
 import fr from '#packages/intl-pluralrules/tests/locale-data/fr.js'
 import ca from '#packages/intl-pluralrules/tests/locale-data/ca.js'
+import cs from '#packages/intl-pluralrules/tests/locale-data/cs.js'
+import de from '#packages/intl-pluralrules/tests/locale-data/de.js'
 import es from '#packages/intl-pluralrules/tests/locale-data/es.js'
+import gl from '#packages/intl-pluralrules/tests/locale-data/gl.js'
 import isData from '#packages/intl-pluralrules/tests/locale-data/is.js'
 import itData from '#packages/intl-pluralrules/tests/locale-data/it.js'
 import lld from '#packages/intl-pluralrules/tests/locale-data/lld.js'
 import pl from '#packages/intl-pluralrules/tests/locale-data/pl.js'
+import ro from '#packages/intl-pluralrules/tests/locale-data/ro.js'
 import ru from '#packages/intl-pluralrules/tests/locale-data/ru.js'
 import pt from '#packages/intl-pluralrules/tests/locale-data/pt.js'
 import ptPT from '#packages/intl-pluralrules/tests/locale-data/pt-PT.js'
 import scn from '#packages/intl-pluralrules/tests/locale-data/scn.js'
+import sk from '#packages/intl-pluralrules/tests/locale-data/sk.js'
+import sv from '#packages/intl-pluralrules/tests/locale-data/sv.js'
 import vec from '#packages/intl-pluralrules/tests/locale-data/vec.js'
 import bs from '#packages/intl-pluralrules/tests/locale-data/bs.js'
 import lv from '#packages/intl-pluralrules/tests/locale-data/lv.js'
 import zh from '#packages/intl-pluralrules/tests/locale-data/zh.js'
 PluralRules.__addLocaleData(en, fr, ca, es, itData, lld, pt, ptPT, scn, vec)
-PluralRules.__addLocaleData(bs, lv, isData, zh, pl, ru)
+PluralRules.__addLocaleData(
+  ar,
+  bs,
+  cs,
+  de,
+  gl,
+  isData,
+  lv,
+  pl,
+  ro,
+  ru,
+  sk,
+  sv,
+  zh
+)
 
 describe('PluralRules', function () {
   it.each([
@@ -435,6 +456,145 @@ describe('PluralRules', function () {
       })
       expect(rules.select(455403)).toBe('few')
       expect(new PluralRules('pl').select(455403)).toBe('few')
+    })
+
+    it('left-shifts rounded compact operands per LDML TR35 §5.1.1', () => {
+      // ru: 1200 -> "1,2 тыс." (c=3) -> shifted "1200" (i=1200, v=0) -> many
+      expect(new PluralRules('ru', {notation: 'compact'}).select(1200)).toBe(
+        'many'
+      )
+      // ru with maxFD=4: 1001 -> "1,001" (c=3) -> shifted "1001" (i=1001, v=0) -> one
+      //                  1234.5 -> "1,2345" (c=3) -> shifted "1234.5" (v=1) -> other
+      const ruPrecise = new PluralRules('ru', {
+        notation: 'compact',
+        maximumFractionDigits: 4,
+      })
+      expect(ruPrecise.select(1001)).toBe('one')
+      expect(ruPrecise.select(1234.5)).toBe('other')
+      // cs/sk: unbounded v != 0 -> many; with maxFD=1, 1000.5 -> "1" (c=3) -> shifted "1000" (v=0) -> other
+      for (const locale of ['cs', 'sk']) {
+        const pr = new PluralRules(locale, {
+          notation: 'compact',
+          maximumFractionDigits: 1,
+        })
+        expect(pr.select(1000.5)).toBe('other')
+        expect(
+          new PluralRules(locale, {
+            notation: 'compact',
+            minimumFractionDigits: 4,
+          }).select(1000)
+        ).toBe('many')
+      }
+      // ar, ro: % rules round at compact scale
+      expect(new PluralRules('ar', {notation: 'compact'}).select(1001)).toBe(
+        'other'
+      )
+      expect(new PluralRules('ro', {notation: 'compact'}).select(1001)).toBe(
+        'other'
+      )
+      // sv ordinal: % 10 / % 100 rules round at compact scale
+      expect(
+        new PluralRules('sv', {notation: 'compact', type: 'ordinal'}).select(
+          1001
+        )
+      ).toBe('other')
+      // gl: compactExponents only starts at 10^6 (no thousands pattern)
+      expect(new PluralRules('gl', {notation: 'compact'}).select(999999)).toBe(
+        'other'
+      )
+      expect(
+        new PluralRules('gl', {notation: 'compact'}).select(999999.6)
+      ).toBe('many')
+      expect(new PluralRules('gl', {notation: 'compact'}).select(1000000)).toBe(
+        'many'
+      )
+      expect(new PluralRules('gl', {notation: 'compact'}).select(1000)).toBe(
+        'other'
+      )
+      // de: non-compact-sensitive locale omits compactExponents and still selects accurately
+      expect(PluralRules.localeData.de.compactExponents).toBeUndefined()
+      expect(new PluralRules('de', {notation: 'compact'}).select(1)).toBe('one')
+      expect(new PluralRules('de', {notation: 'compact'}).select(1000)).toBe(
+        'other'
+      )
+      expect(new PluralRules('de', {notation: 'compact'}).select(0)).toBe(
+        'other'
+      )
+    })
+
+    it('preserves sign during compact scaling and handles magnitude carry', () => {
+      const frCompact = new PluralRules('fr', {notation: 'compact'})
+      expect(frCompact.select(0)).toBe('one')
+      expect(frCompact.select(999999)).toBe('many')
+      expect(frCompact.select(999999999)).toBe('many')
+      expect(frCompact.select(1500000)).toBe('many')
+      // Directed rounding on negative numbers near the 1M carry boundary
+      expect(
+        new PluralRules('fr', {
+          notation: 'compact',
+          roundingMode: 'ceil',
+        }).select(-999999)
+      ).toBe('other')
+      expect(
+        new PluralRules('fr', {
+          notation: 'compact',
+          roundingMode: 'floor',
+        }).select(-999999)
+      ).toBe('many')
+      // Custom minimumSignificantDigits / minimumFractionDigits & roundingIncrement
+      expect(
+        new PluralRules('fr', {
+          notation: 'compact',
+          minimumFractionDigits: 2,
+          maximumFractionDigits: 2,
+        }).select(999999)
+      ).toBe('many')
+      expect(
+        new PluralRules('fr', {
+          notation: 'compact',
+          minimumSignificantDigits: 3,
+          maximumSignificantDigits: 3,
+        }).select(999999)
+      ).toBe('many')
+      expect(
+        new PluralRules('fr', {
+          notation: 'compact',
+          roundingIncrement: 5000,
+          minimumFractionDigits: 3,
+          maximumFractionDigits: 3,
+        }).select(1000000)
+      ).toBe('one')
+      // es, it, pt carry to 1M -> many
+      for (const locale of ['es', 'it', 'pt']) {
+        expect(
+          new PluralRules(locale, {notation: 'compact'}).select(999999)
+        ).toBe('many')
+      }
+    })
+
+    it('keeps selectRange exponent-aware in compact notation', () => {
+      // 1 formats as "1" (exp=0) and 1000 formats as "1" (exp=3): they must NOT
+      // compare equal and collapse to start's category ("one").
+      const frCompact = new PluralRules('fr', {notation: 'compact'})
+      expect(frCompact.selectRange(1, 1000)).toBe('other')
+      expect(frCompact.selectRange(0, 1000)).toBe('other')
+      expect(frCompact.selectRange(999999, 1000000)).toBe('many')
+      expect(
+        new PluralRules('en', {notation: 'compact'}).selectRange(1, 1000)
+      ).toBe('other')
+    })
+
+    it('deduplicates compactExponents to change points', () => {
+      expect(PluralRules.localeData.fr.compactExponents?.short).toEqual({
+        3: 3,
+        6: 6,
+        9: 9,
+        12: 12,
+      })
+      expect(PluralRules.localeData.gl.compactExponents?.short).toEqual({
+        6: 6,
+        12: 12,
+      })
     })
 
     it('uses the rounded decimal magnitude for compact selection', () => {

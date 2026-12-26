@@ -67,6 +67,10 @@ fn plain_text_matches_rounding_engine_across_digit_options() {
     }
     assert_eq!(
         value.format_string(&format!("{}.5", "7".repeat(40_000))),
+        Ok(format!("{}.5", "7".repeat(40_000)))
+    );
+    assert_eq!(
+        value.format_string(&format!("{}.5.5", "7".repeat(40_000))),
         Err(Error::InvalidNumber)
     );
 }

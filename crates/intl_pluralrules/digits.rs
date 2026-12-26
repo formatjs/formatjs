@@ -253,9 +253,7 @@ impl Digits {
         if integer.len() <= i16::MAX as usize - 2 {
             return self.format(input).map(|value| value.formatted_string);
         }
-        if fraction.bytes().any(|digit| digit != b'0') {
-            return Err(Error::InvalidNumber);
-        }
+        let frac_nonzero = fraction.bytes().any(|digit| digit != b'0');
         let mode = self.rounding_mode.unsigned(input.starts_with('-'));
         // For huge integers, significant rounding always has a larger rounding
         // magnitude than fraction rounding. MorePrecision chooses fraction;
@@ -265,11 +263,13 @@ impl Digits {
             let maximum = usize::from(self.maximum_significant_digits.unwrap());
             let mut retained = integer.as_bytes()[..maximum].to_vec();
             let remainder = &integer.as_bytes()[maximum..];
-            let nonzero = remainder.iter().any(|digit| *digit != b'0');
+            let nonzero = frac_nonzero || remainder.iter().any(|digit| *digit != b'0');
             let above_half = remainder[0] > b'5'
-                || (remainder[0] == b'5' && remainder[1..].iter().any(|digit| *digit != b'0'));
-            let exactly_half =
-                remainder[0] == b'5' && !remainder[1..].iter().any(|digit| *digit != b'0');
+                || (remainder[0] == b'5'
+                    && (frac_nonzero || remainder[1..].iter().any(|digit| *digit != b'0')));
+            let exactly_half = remainder[0] == b'5'
+                && !frac_nonzero
+                && !remainder[1..].iter().any(|digit| *digit != b'0');
             // ECMA-402 §16.5.17 chooses the lower or upper neighbor.
             // https://tc39.es/ecma402/#sec-applyunsignedroundingmode
             let expand = match mode {
@@ -295,8 +295,13 @@ impl Digits {
         const SUFFIX: usize = 12;
         let cut = integer.len() - SUFFIX;
         let mut prefix = integer.as_bytes()[..cut].to_vec();
+        let tail_source = if frac_nonzero {
+            std::borrow::Cow::Owned(format!("{}.{}", &integer[cut..], fraction))
+        } else {
+            std::borrow::Cow::Borrowed(&integer[cut..])
+        };
         let mut source =
-            UnsignedDecimal::from_str(&integer[cut..]).map_err(|_| Error::InvalidNumber)?;
+            UnsignedDecimal::from_str(&tail_source).map_err(|_| Error::InvalidNumber)?;
         source.trim_start();
         let mut rounded = self.fraction(&source, mode, 0, 0).0;
         if self.trailing_zero_display == TrailingZeros::StripIfInteger {

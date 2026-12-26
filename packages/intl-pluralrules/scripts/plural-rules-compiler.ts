@@ -329,9 +329,6 @@ export class PluralRulesCompiler {
     }
   }
 
-  /**
-   * Detects which operands are used in the plural rules
-   */
   private detectUsedOperands(): Set<string> {
     const used = new Set<string>()
 

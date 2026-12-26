@@ -4,7 +4,10 @@ import minimist from 'minimist'
 import plurals from 'cldr-core/supplemental/plurals.json' with {type: 'json'}
 import ordinals from 'cldr-core/supplemental/ordinals.json' with {type: 'json'}
 import pluralRanges from 'cldr-core/supplemental/pluralRanges.json' with {type: 'json'}
-import {loadCompactExponents} from '#packages/intl-pluralrules/scripts/compact-exponents.ts'
+import {
+  loadCompactExponents,
+  needsCompactExponents,
+} from '#packages/intl-pluralrules/scripts/compact-exponents.ts'
 import {getCanonicalLocales} from '@formatjs/intl-getcanonicallocales'
 import {defaultContent} from '@formatjs_generated/cldr.supported-locales/default-content.js'
 
@@ -52,10 +55,10 @@ async function main(args: Args) {
       if (!match) throw new Error('Invalid CLDR range key: ' + key)
       cardinalRanges[`${match[1]}_${match[2]}`] = value
     }
-    const compactExponents =
-      Object.keys(cardinalRules).length || Object.keys(ordinalRules).length
-        ? await loadCompactExponents(locale)
-        : undefined
+    const hasCompact = needsCompactExponents([
+      ...Object.values(cardinalRules),
+      ...Object.values(ordinalRules),
+    ])
     const pack = {
       formatVersion: 1,
       locale,
@@ -63,7 +66,9 @@ async function main(args: Args) {
       cardinal: cardinalRules,
       ordinal: ordinalRules,
       ranges: {cardinal: cardinalRanges, ordinal: {}},
-      compactExponents,
+      ...(hasCompact
+        ? {compactExponents: await loadCompactExponents(locale)}
+        : {}),
     }
     const output = join(args.outDir, `${locale}.json`)
     mkdirSync(dirname(output), {recursive: true})

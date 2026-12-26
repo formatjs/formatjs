@@ -31,19 +31,105 @@ fn instances_share_owned_payloads_but_keep_independent_rounding() {
 
 #[test]
 fn compact_selection_rounds_before_applying_rules() {
-    let rules = LocaleRules::from_json(
-        r#"{"locale":"fr","cardinal":{"many":"e = 6"},"ordinal":{},"ranges":{"cardinal":{"many_many":"other"}},"compactExponents":{"short":{"3":3,"6":6}}}"#,
-    )
-    .unwrap();
+    let rules = Arc::new(
+        LocaleRules::from_json(
+            r#"{"locale":"fr","cardinal":{"one":"i = 0,1","many":"e = 0 and i != 0 and i % 1000000 = 0 and v = 0 or e != 0..5"},"ordinal":{},"ranges":{"cardinal":{"one_other":"other","many_many":"many"}},"compactExponents":{"short":{"3":3,"6":6,"9":9,"12":12}}}"#,
+        )
+        .unwrap(),
+    );
     let options = Options {
         notation: Some("compact".into()),
         ..Options::default()
     };
-    let compact = PluralRules::new(rules.into(), &options).unwrap();
+    let compact = PluralRules::new(Arc::clone(&rules), &options).unwrap();
+    assert_eq!(compact.select("0").unwrap(), "one");
     assert_eq!(compact.select("999499").unwrap(), "other");
     assert_eq!(compact.select("999999").unwrap(), "many");
-    assert_eq!(compact.select_input("-999999", false, false).unwrap(), "many");
+    assert_eq!(compact.select("999999999").unwrap(), "many");
+    assert_eq!(compact.select("1e6").unwrap(), "many");
+    assert_eq!(
+        compact.select_input("-999999", false, false).unwrap(),
+        "many"
+    );
     assert_eq!(compact.select_range("999999", "1000000").unwrap(), "many");
+    // Exponent-aware select_range: 1 ("1", exp=0) and 1000 ("1", exp=3) are distinct.
+    assert_eq!(compact.select_range("1", "1000").unwrap(), "other");
+    assert_eq!(compact.select_range("0", "1000").unwrap(), "other");
+
+    // Sign preservation for directed rounding near the 1M carry boundary.
+    let ceil: Options =
+        serde_json::from_str(r#"{"notation":"compact","roundingMode":"ceil"}"#).unwrap();
+    let floor: Options =
+        serde_json::from_str(r#"{"notation":"compact","roundingMode":"floor"}"#).unwrap();
+    assert_eq!(
+        PluralRules::new(Arc::clone(&rules), &ceil)
+            .unwrap()
+            .select_input("-999999", false, false)
+            .unwrap(),
+        "other"
+    );
+    assert_eq!(
+        PluralRules::new(Arc::clone(&rules), &floor)
+            .unwrap()
+            .select_input("-999999", false, false)
+            .unwrap(),
+        "many"
+    );
+
+    // Huge integer (>32,765 digits) scales by 10^-12 into a huge decimal safely.
+    let huge = "7".repeat(40_000);
+    assert_eq!(compact.select(&huge).unwrap(), "many");
+}
+
+#[test]
+fn compact_selection_left_shifts_operands_and_respects_precision() {
+    let ru = Arc::new(
+        LocaleRules::from_json(
+            r#"{"locale":"ru","cardinal":{"one":"v = 0 and i % 10 = 1 and i % 100 != 11","few":"v = 0 and i % 10 = 2..4 and i % 100 != 12..14","many":"v = 0 and i % 10 = 0 or v = 0 and i % 10 = 5..9 or v = 0 and i % 100 = 11..14"},"ordinal":{},"compactExponents":{"short":{"3":3,"6":6,"9":9,"12":12}}}"#,
+        )
+        .unwrap(),
+    );
+    let compact: Options = serde_json::from_str(r#"{"notation":"compact"}"#).unwrap();
+    let compact_fd4: Options =
+        serde_json::from_str(r#"{"notation":"compact","maximumFractionDigits":4}"#).unwrap();
+    assert_eq!(
+        PluralRules::new(Arc::clone(&ru), &compact)
+            .unwrap()
+            .select("1200")
+            .unwrap(),
+        "many"
+    );
+    let precise = PluralRules::new(ru, &compact_fd4).unwrap();
+    assert_eq!(precise.select("1001").unwrap(), "one");
+    assert_eq!(precise.select("1234.5").unwrap(), "other");
+
+    let cs = Arc::new(
+        LocaleRules::from_json(
+            r#"{"locale":"cs","cardinal":{"one":"i = 1 and v = 0","few":"i = 2..4 and v = 0","many":"v != 0"},"ordinal":{},"compactExponents":{"short":{"3":3,"6":6,"9":9,"12":12}}}"#,
+        )
+        .unwrap(),
+    );
+    let compact_fd1: Options =
+        serde_json::from_str(r#"{"notation":"compact","maximumFractionDigits":1}"#).unwrap();
+    assert_eq!(
+        PluralRules::new(cs, &compact_fd1)
+            .unwrap()
+            .select("1000.5")
+            .unwrap(),
+        "other"
+    );
+
+    let en = Arc::new(
+        LocaleRules::from_json(
+            r#"{"locale":"en","cardinal":{"one":"i = 1 and v = 0"},"ordinal":{"one":"n % 10 = 1 and n % 100 != 11"},"compactExponents":{"short":{"3":3,"6":6,"9":9,"12":12}}}"#,
+        )
+        .unwrap(),
+    );
+    let ord: Options = serde_json::from_str(r#"{"type":"ordinal","notation":"compact"}"#).unwrap();
+    assert_eq!(
+        PluralRules::new(en, &ord).unwrap().select("1001").unwrap(),
+        "other"
+    );
 }
 
 #[test]

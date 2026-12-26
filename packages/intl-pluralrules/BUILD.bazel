@@ -11,11 +11,15 @@ load(":locales.generated.bzl", "ALL_LOCALES")
 PACKAGE_NAME = "intl-pluralrules"
 
 TEST_LOCALES = [
+    "ar",
     "bs",
     "ca",
+    "cs",
+    "de",
     "en",
     "es",
     "fr",
+    "gl",
     "is",
     "it",
     "lld",
@@ -23,8 +27,11 @@ TEST_LOCALES = [
     "pl",
     "pt",
     "pt-PT",
+    "ro",
     "ru",
     "scn",
+    "sk",
+    "sv",
     "vec",
     "zh",
 ]
@@ -107,11 +114,15 @@ formatjs_test(
         "tests/index.test.ts",
         "tests/should-polyfill.test.ts",
         "tests/supported-locales-of.test.ts",
+        ":tests-locale-data-ar",  # keep: generated locale data imported by tests
         ":tests-locale-data-bs",  # keep: generated locale data imported by tests
         ":tests-locale-data-ca",  # keep: generated locale data imported by tests
+        ":tests-locale-data-cs",  # keep: generated locale data imported by tests
+        ":tests-locale-data-de",  # keep: generated locale data imported by tests
         ":tests-locale-data-en",  # keep: generated locale data imported by tests
         ":tests-locale-data-es",  # keep: generated locale data imported by tests
         ":tests-locale-data-fr",  # keep: generated locale data imported by tests
+        ":tests-locale-data-gl",  # keep: generated locale data imported by tests
         ":tests-locale-data-is",  # keep: generated locale data imported by tests
         ":tests-locale-data-it",  # keep: generated locale data imported by tests
         ":tests-locale-data-lld",  # keep: generated locale data imported by tests
@@ -119,8 +130,11 @@ formatjs_test(
         ":tests-locale-data-pl",  # keep: generated locale data imported by tests
         ":tests-locale-data-pt",  # keep: generated locale data imported by tests
         ":tests-locale-data-pt-PT",  # keep: generated locale data imported by tests
+        ":tests-locale-data-ro",  # keep: generated locale data imported by tests
         ":tests-locale-data-ru",  # keep: generated locale data imported by tests
         ":tests-locale-data-scn",  # keep: generated locale data imported by tests
+        ":tests-locale-data-sk",  # keep: generated locale data imported by tests
+        ":tests-locale-data-sv",  # keep: generated locale data imported by tests
         ":tests-locale-data-vec",  # keep: generated locale data imported by tests
         ":tests-locale-data-zh",  # keep: generated locale data imported by tests
     ],

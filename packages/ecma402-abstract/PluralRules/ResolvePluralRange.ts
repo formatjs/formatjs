@@ -83,11 +83,15 @@ export function ResolvePluralRange(
     PluralRuleSelect,
   })
 
-  // 4. If xp.[[FormattedString]] is yp.[[FormattedString]], then
+  // 4. If xp.[[FormattedString]] is yp.[[FormattedString]] (including compact scale), then
   //    a. Return xp.[[PluralCategory]].
-  // Note: When the formatted strings are identical (e.g., "1" and "1"), the values are
-  // effectively the same, so we return the plural category of the start value.
-  if (xp.formattedString === yp.formattedString) {
+  // Note: When both scaled digits and compact exponent match (e.g. 1000 and 1001
+  // both format to "1" at exp=3, whereas 1 at exp=0 differs from 1000 at exp=3),
+  // return the plural category of the start value.
+  if (
+    xp.formattedString === yp.formattedString &&
+    xp.exponent === yp.exponent
+  ) {
     return xp.pluralCategory
   }
 

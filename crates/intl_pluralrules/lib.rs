@@ -249,26 +249,34 @@ impl LocaleRules {
     pub fn locale(&self) -> &str {
         &self.locale
     }
+    pub(crate) fn has_compact_exponents(&self, long: bool) -> bool {
+        self.compact_exponents
+            .get(if long { "long" } else { "short" })
+            .is_some_and(|patterns| !patterns.is_empty())
+    }
+    pub(crate) fn compact_exponent_for_magnitude(&self, magnitude: i64, long: bool) -> usize {
+        let clamped = magnitude.clamp(i64::from(i16::MIN), i64::from(i16::MAX)) as i16;
+        self.compact_exponents
+            .get(if long { "long" } else { "short" })
+            .and_then(|patterns| patterns.range(..=clamped).next_back())
+            .map(|(_, exponent)| usize::from(*exponent))
+            .unwrap_or(0)
+    }
     pub fn compact_exponent(&self, formatted: &str, long: bool) -> Result<usize, Error> {
         let (integer, fraction) = mathematical::parts(formatted).ok_or(Error::InvalidNumber)?;
         let integer = integer.trim_start_matches('0');
         let magnitude = if !integer.is_empty() {
-            integer.len().saturating_sub(1).min(i16::MAX as usize) as i16
+            (integer.len() - 1) as i64
         } else {
             fraction
                 .bytes()
                 .position(|digit| digit != b'0')
-                .map(|position| -((position + 1).min(i16::MAX as usize) as i16))
+                .map(|position| -((position + 1) as i64))
                 .unwrap_or(0)
         };
         // ECMA-402 §17.5.2 steps 8–10 use the locale's compact scale after rounding.
         // https://tc39.es/ecma402/#sec-resolveplural
-        Ok(self
-            .compact_exponents
-            .get(if long { "long" } else { "short" })
-            .and_then(|patterns| patterns.range(..=magnitude).next_back())
-            .map(|(_, exponent)| usize::from(*exponent))
-            .unwrap_or(0))
+        Ok(self.compact_exponent_for_magnitude(magnitude, long))
     }
     fn rules(&self, ordinal: bool) -> &PluralRules {
         if ordinal {
@@ -327,8 +335,22 @@ impl LocaleRules {
                 .category_for(operands(decimal, exponent)?),
         ))
     }
+    pub(crate) fn select_range_categories(
+        &self,
+        first: &'static str,
+        last: &'static str,
+        ordinal: bool,
+    ) -> &str {
+        let kind = if ordinal { "ordinal" } else { "cardinal" };
+        // ECMA-402 §17.5.3 selects the locale's range category.
+        // https://tc39.es/ecma402/#sec-pluralruleselectrange
+        self.ranges
+            .get(kind)
+            .and_then(|ranges| ranges.get(&format!("{first}_{last}")))
+            .unwrap_or(last)
+    }
     /// ECMA-402 §17.5.4 steps 1–9 reject NaN, permit infinities, then compare
-    /// formatted strings before consulting the locale's range matrix.
+    /// formatted strings (including compact scale) before consulting the locale's range matrix.
     /// https://tc39.es/ecma402/#sec-resolvepluralrange
     pub fn select_range_rounded(
         &self,
@@ -343,17 +365,10 @@ impl LocaleRules {
         }
         let first = self.select_rounded(start, start_exponent, ordinal)?;
         let last = self.select_rounded(end, end_exponent, ordinal)?;
-        if start == end {
+        if start == end && start_exponent == end_exponent {
             return Ok(first);
         }
-        let kind = if ordinal { "ordinal" } else { "cardinal" };
-        // ECMA-402 §17.5.3 selects the locale's range category.
-        // https://tc39.es/ecma402/#sec-pluralruleselectrange
-        Ok(self
-            .ranges
-            .get(kind)
-            .and_then(|ranges| ranges.get(&format!("{first}_{last}")))
-            .unwrap_or(last))
+        Ok(self.select_range_categories(first, last, ordinal))
     }
 }
 
