@@ -69,6 +69,23 @@ describe('Locale information follows script metadata and formatter defaults', ()
     expect(new Locale('en-001').getTimeZones()).toEqual(['UTC'])
     expect(new Locale('en-GM').getTimeZones()).toEqual(['Africa/Banjul'])
   })
+  for (const [region, zones] of [
+    ['AX', ['Europe/Mariehamn']],
+    ['BL', ['America/St_Barthelemy']],
+    ['CW', ['America/Curacao']],
+    ['FI', ['Europe/Helsinki']],
+    ['GA', ['Africa/Libreville']],
+    ['GP', ['America/Guadeloupe']],
+    ['IL', ['Asia/Jerusalem']],
+    ['JE', ['Europe/Jersey']],
+    ['MF', ['America/Marigot']],
+    ['PS', ['Asia/Gaza', 'Asia/Hebron']],
+    ['UM', ['Pacific/Midway', 'Pacific/Wake']],
+  ] as const) {
+    it(`returns the time zones of ${region} by CLDR region`, () => {
+      expect(new Locale(`und-${region}`).getTimeZones()).toEqual(zones)
+    })
+  }
   for (const tag of ['ar-u-ca-gregory', 'en-Arab', 'abcde-Arab']) {
     it(`retains script direction for ${tag}`, () => {
       expect(new Locale(tag).getTextInfo()).toEqual({direction: 'rtl'})

@@ -223,3 +223,17 @@ cc_test(
     ],
     deps = ["@icu4c79_linux_x86_64//:icu"],
 )
+
+cc_test(
+    name = "locale_time_zones_conformance_test",
+    size = "small",
+    srcs = ["locale_time_zones.cc"],
+    data = ["//conformance-tests/icu4j:locale_time_zone_fixtures"],
+    env = {"LOCALE_TIME_ZONE_FIXTURES": "$(rootpath //conformance-tests/icu4j:locale_time_zone_fixtures)"},
+    exec_properties = {"container-image": "docker://ubuntu:24.04"},
+    target_compatible_with = [
+        "@platforms//cpu:x86_64",
+        "@platforms//os:linux",
+    ],
+    deps = ["@icu4c79_linux_x86_64//:icu"],
+)

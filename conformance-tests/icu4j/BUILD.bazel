@@ -899,3 +899,20 @@ genrule(
     tools = [":temporal_short_style_oracle"],
     visibility = ["//packages/temporal:__pkg__"],
 )
+
+java_binary(
+    name = "locale_time_zone_oracle",
+    testonly = True,
+    srcs = ["LocaleTimeZoneOracle.java"],
+    main_class = "LocaleTimeZoneOracle",
+    deps = [":icu4j79"],
+)
+
+genrule(
+    name = "locale_time_zone_fixtures",
+    testonly = True,
+    outs = ["locale-time-zone-fixtures.tsv"],
+    cmd = "$(execpath :locale_time_zone_oracle) $@",
+    tools = [":locale_time_zone_oracle"],
+    visibility = ["//visibility:public"],
+)
