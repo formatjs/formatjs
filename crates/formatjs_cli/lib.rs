@@ -21,3 +21,12 @@ pub mod svelte_extractor;
 pub mod verify;
 pub mod vue_extractor;
 pub mod xcstrings;
+
+/// Build a `WalkDir` traversal, disabling `follow_links` on WASI.
+///
+/// `walkdir` v3 unconditionally requests `same-file` handles for loop detection
+/// whenever `follow_links(true)` is enabled, which always errors on WASI
+/// because `same-file` does not support WASI.
+pub(crate) fn walk_dir(path: impl AsRef<std::path::Path>, follow_links: bool) -> walkdir::WalkDir {
+    walkdir::WalkDir::new(path).follow_links(follow_links && !cfg!(target_os = "wasi"))
+}

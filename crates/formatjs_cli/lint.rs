@@ -10,7 +10,6 @@ use std::collections::BTreeSet;
 use std::fs;
 use std::io::{self, Write};
 use std::path::{Path, PathBuf};
-use walkdir::WalkDir;
 
 use crate::extract::extract_base_dir;
 use crate::extractor::determine_source_type;
@@ -262,8 +261,7 @@ fn resolve_lint_files(patterns: &[String], ignore: &[String]) -> Result<Vec<Path
                 continue;
             }
             if meta.is_dir() {
-                for entry in WalkDir::new(path)
-                    .follow_links(true)
+                for entry in crate::walk_dir(path, true)
                     .into_iter()
                     .filter_entry(|e| !is_skipped_dir(e))
                 {
@@ -292,8 +290,7 @@ fn resolve_lint_files(patterns: &[String], ignore: &[String]) -> Result<Vec<Path
             continue;
         }
 
-        for entry in WalkDir::new(&base_dir)
-            .follow_links(true)
+        for entry in crate::walk_dir(&base_dir, true)
             .into_iter()
             .filter_entry(|e| !is_skipped_dir(e))
         {

@@ -5,7 +5,6 @@ use std::collections::{BTreeMap, HashMap};
 use std::fs;
 use std::io::{self, Write};
 use std::path::{Path, PathBuf};
-use walkdir::WalkDir;
 
 use crate::extractor::{
     MessageDescriptor, determine_source_type, extract_messages_from_source,
@@ -596,7 +595,7 @@ fn resolve_files_from_globs(
             }
         }
 
-        for entry in WalkDir::new(&base_dir).follow_links(follow_links) {
+        for entry in crate::walk_dir(&base_dir, follow_links) {
             let entry = match entry {
                 Ok(entry) => entry,
                 Err(error) => {

@@ -1,0 +1,23 @@
+diff --git a/rs/private/cfg_parser.bzl b/rs/private/cfg_parser.bzl
+--- a/rs/private/cfg_parser.bzl
++++ b/rs/private/cfg_parser.bzl
+@@ -221,9 +221,16 @@ def _target_has_feature(ctx, feature):
+ def triple_to_cfg_attrs(triple):
+     parts = triple.split("-")
+     arch_part = _normalize_arch(_get(parts, 0, ""))
+-    vendor_part = _get(parts, 1, "unknown")
+-    os_raw_part = _get(parts, 2, "none")
+-    env_part = "-".join(parts[3:])
++    if len(parts) >= 2 and parts[1].startswith("wasi"):
++        # WASI target triples omit the vendor component: wasm32-wasip1,
++        # wasm32-wasip1-threads, wasm32-wasip2, wasm32-wasi.
++        vendor_part = "unknown"
++        os_raw_part = "wasi"
++        env_part = parts[1][4:]
++    else:
++        vendor_part = _get(parts, 1, "unknown")
++        os_raw_part = _get(parts, 2, "none")
++        env_part = "-".join(parts[3:])
+     os_norm = _normalize_os(os_raw_part)
+     fam = _family_for_arch_and_os(arch_part, os_norm)
+     width = _pointer_width_for_arch(arch_part)
