@@ -189,8 +189,8 @@ importers:
         specifier: 3.5.23
         version: 3.5.23
       '@formatjs/intl':
-        specifier: 6.2.2
-        version: 6.2.2
+        specifier: 6.2.3
+        version: 6.2.3
       intl-messageformat:
         specifier: 12.2.2
         version: 12.2.2
@@ -222,8 +222,8 @@ packages:
   '@formatjs/icu-skeleton-parser@2.1.13':
     resolution: {integrity: sha512-IdAJ9NrHn7AF0zqncD9UpxQozTYyJtbwwrZnJMEKVxTcOOXtVkUb2XYTpNOGTAv58NCsk0rjRB9G+i2SvBmGAQ==}
 
-  '@formatjs/intl@6.2.2':
-    resolution: {integrity: sha512-ZWewwBd+9gEnRr14FJ6JQmt7eg09XpGSbBQffVfVmsvFrh3vuk0STnLm8cg11YNOSJIPUsnbwCV7tD3o3ehbTQ==}
+  '@formatjs/intl@6.2.3':
+    resolution: {integrity: sha512-xvKVZ+qPcl71oWeiHETCiUCoYioxzXkG+qhiFyW+t20za1jb7NvyeQtYifCY2O8LFkb2qydfSXl+aqu1943bsw==}
 
   '@types/prop-types@15.7.15':
     resolution: {integrity: sha512-F6bEyamV9jKGAFBEmlQnesRPGOQqS2+Uwi0Em15xenOxHaf2hv6L8YCVn3rPdPJOiJfPiCnLIRyvwVaqMY3MIw==}
@@ -368,6 +368,9 @@ packages:
   intl-messageformat@12.2.2:
     resolution: {integrity: sha512-tDkCDsIeW9iuvFeowjsbwmGZbYUbnqVkanDlgkzUZl1H5Um7Tp7OJEHNeUpW5MQo5MxEM2XzPt8IZJ5TFv47YQ==}
 
+  intl-messageformat@13.0.0:
+    resolution: {integrity: sha512-vsGvnD+9LZNd069hpMX8kOQKFQLcoRoFhnO9bTtDUIG1oaBN1/zhk2XxmDZaEZKO0VTazCfB3MK3P6YL7B3Qrg==}
+
   js-tokens@4.0.0:
     resolution: {integrity: sha512-RdJUflcE3cUzKiMqQgsCu06FPu9UdIJO0beYbPhHN4k6apgJtifcoCtT9bcxOpYBtpD2kCM6Sbzg4CausW/PKQ==}
 
@@ -402,11 +405,11 @@ snapshots:
 
   '@formatjs/icu-skeleton-parser@2.1.13': {}
 
-  '@formatjs/intl@6.2.2':
+  '@formatjs/intl@6.2.3':
     dependencies:
       '@formatjs/fast-memoize': 3.1.8
       '@formatjs/icu-messageformat-parser': 3.5.23
-      intl-messageformat: 12.2.2
+      intl-messageformat: 13.0.0
 
   '@types/prop-types@15.7.15': {}
 
@@ -485,6 +488,11 @@ snapshots:
   csstype@3.2.3: {}
 
   intl-messageformat@12.2.2:
+    dependencies:
+      '@formatjs/fast-memoize': 3.1.8
+      '@formatjs/icu-messageformat-parser': 3.5.23
+
+  intl-messageformat@13.0.0:
     dependencies:
       '@formatjs/fast-memoize': 3.1.8
       '@formatjs/icu-messageformat-parser': 3.5.23
