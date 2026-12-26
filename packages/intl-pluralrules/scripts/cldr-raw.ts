@@ -1,9 +1,9 @@
 import {join} from 'path'
 import {outputFileSync} from 'fs-extra/esm'
 import serialize from 'serialize-javascript'
-import {
-  type CompactExponentData,
-  type LDMLPluralRule,
+import type {
+  CompactExponentData,
+  LDMLPluralRule,
 } from '#packages/ecma402-abstract/types/plural-rules.js'
 import plurals from 'cldr-core/supplemental/plurals.json' with {type: 'json'}
 import ordinals from 'cldr-core/supplemental/ordinals.json' with {type: 'json'}
@@ -72,9 +72,11 @@ async function generateLocaleData(
 
   // Implementation: Compile CLDR plural rules to optimized JavaScript function
   const compiler = new PluralRulesCompiler(locale, cardinalRules, ordinalRules)
-  const compactExponents = compiler.usesCompactExponent()
-    ? await loadCompactExponents(locale)
-    : undefined
+  const categories = compiler.categories
+  const compactExponents =
+    categories.cardinal.length > 1 || categories.ordinal.length > 1
+      ? await loadCompactExponents(locale)
+      : undefined
   const fnCode = compiler.compile() // Returns JavaScript function code string
 
   // Implementation: Convert function code string to actual function using eval
@@ -87,7 +89,7 @@ async function generateLocaleData(
 
   return {
     data: {
-      categories: compiler.categories,
+      categories,
       ...(compactExponents && {compactExponents}),
       fn,
       ...(pluralRanges && {pluralRanges}),

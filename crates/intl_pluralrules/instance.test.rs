@@ -30,6 +30,23 @@ fn instances_share_owned_payloads_but_keep_independent_rounding() {
 }
 
 #[test]
+fn compact_selection_rounds_before_applying_rules() {
+    let rules = LocaleRules::from_json(
+        r#"{"locale":"fr","cardinal":{"many":"e = 6"},"ordinal":{},"ranges":{"cardinal":{"many_many":"other"}},"compactExponents":{"short":{"3":3,"6":6}}}"#,
+    )
+    .unwrap();
+    let options = Options {
+        notation: Some("compact".into()),
+        ..Options::default()
+    };
+    let compact = PluralRules::new(rules.into(), &options).unwrap();
+    assert_eq!(compact.select("999499").unwrap(), "other");
+    assert_eq!(compact.select("999999").unwrap(), "many");
+    assert_eq!(compact.select_input("-999999", false, false).unwrap(), "many");
+    assert_eq!(compact.select_range("999999", "1000000").unwrap(), "many");
+}
+
+#[test]
 fn constructor_validation_precedes_digit_resolution() {
     let payload =
         Arc::new(LocaleRules::from_json(r#"{"locale":"en","cardinal":{},"ordinal":{}}"#).unwrap());

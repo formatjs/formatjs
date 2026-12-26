@@ -52,10 +52,10 @@ async function main(args: Args) {
       if (!match) throw new Error('Invalid CLDR range key: ' + key)
       cardinalRanges[`${match[1]}_${match[2]}`] = value
     }
-    const usesExponent = [
-      ...Object.values(cardinalRules),
-      ...Object.values(ordinalRules),
-    ].some(rule => /\b[ce]\b/.test(rule))
+    const compactExponents =
+      Object.keys(cardinalRules).length || Object.keys(ordinalRules).length
+        ? await loadCompactExponents(locale)
+        : undefined
     const pack = {
       formatVersion: 1,
       locale,
@@ -63,9 +63,7 @@ async function main(args: Args) {
       cardinal: cardinalRules,
       ordinal: ordinalRules,
       ranges: {cardinal: cardinalRanges, ordinal: {}},
-      ...(usesExponent
-        ? {compactExponents: await loadCompactExponents(locale)}
-        : {}),
+      compactExponents,
     }
     const output = join(args.outDir, `${locale}.json`)
     mkdirSync(dirname(output), {recursive: true})

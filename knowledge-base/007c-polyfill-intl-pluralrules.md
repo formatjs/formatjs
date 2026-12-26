@@ -129,7 +129,11 @@ When `selectRange(start, end)` is called:
 
 `notation` accepts `standard`, `scientific`, `engineering`, and `compact`.
 `compactDisplay` is validated for every notation and reported only for `compact`.
-Compact notation uses the shared compact digit defaults. `resolvedOptions()`
+Compact notation uses the shared compact digit defaults. For locales with
+multiple categories, scale before rounding using CLDR number patterns (root
+patterns for plural-only locales). Check for a carry to the next unit, then
+expand the rounded digits for selection.
+Pass the exponent separately for rules using `c` or `e`. `resolvedOptions()`
 returns an ordinary object, reports notation and rounding settings, and lists
 plural categories in the order `zero`, `one`, `two`, `few`, `many`, `other`.
 `selectRange()` accepts infinite endpoints; NaN still throws `RangeError`.

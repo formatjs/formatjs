@@ -1,3 +1,4 @@
+import availableLocales from 'cldr-core/availableLocales.json' with {type: 'json'}
 import type {CompactExponentData} from '#packages/ecma402-abstract/types/plural-rules.js'
 
 // LDML Compact Number Formats, steps 3 and 5–6 derive the scale from
@@ -7,6 +8,12 @@ import type {CompactExponentData} from '#packages/ecma402-abstract/types/plural-
 export async function loadCompactExponents(
   locale: string
 ): Promise<CompactExponentData> {
+  // Plural-only locales inherit CLDR common/main/root.xml, where long
+  // aliases short and the scale changes at K, M, G and T.
+  if (!availableLocales.availableLocales.full.includes(locale)) {
+    const root = {3: 3, 6: 6, 9: 9, 12: 12}
+    return {short: root, long: root}
+  }
   const {default: raw} = await import(
     `cldr-numbers-full/main/${locale}/numbers.json`,
     {with: {type: 'json'}}

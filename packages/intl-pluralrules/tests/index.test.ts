@@ -11,6 +11,8 @@ import es from '#packages/intl-pluralrules/tests/locale-data/es.js'
 import isData from '#packages/intl-pluralrules/tests/locale-data/is.js'
 import itData from '#packages/intl-pluralrules/tests/locale-data/it.js'
 import lld from '#packages/intl-pluralrules/tests/locale-data/lld.js'
+import pl from '#packages/intl-pluralrules/tests/locale-data/pl.js'
+import ru from '#packages/intl-pluralrules/tests/locale-data/ru.js'
 import pt from '#packages/intl-pluralrules/tests/locale-data/pt.js'
 import ptPT from '#packages/intl-pluralrules/tests/locale-data/pt-PT.js'
 import scn from '#packages/intl-pluralrules/tests/locale-data/scn.js'
@@ -19,7 +21,7 @@ import bs from '#packages/intl-pluralrules/tests/locale-data/bs.js'
 import lv from '#packages/intl-pluralrules/tests/locale-data/lv.js'
 import zh from '#packages/intl-pluralrules/tests/locale-data/zh.js'
 PluralRules.__addLocaleData(en, fr, ca, es, itData, lld, pt, ptPT, scn, vec)
-PluralRules.__addLocaleData(bs, lv, isData, zh)
+PluralRules.__addLocaleData(bs, lv, isData, zh, pl, ru)
 
 describe('PluralRules', function () {
   it.each([
@@ -406,6 +408,33 @@ describe('PluralRules', function () {
       }
       expect(results).toEqual(Array(8).fill('many'))
       expect(new PluralRules('fr').select(1500000)).toBe('other')
+    })
+
+    it.each(['short', 'long'] as const)(
+      'rounds at the %s compact scale before selecting (#8599)',
+      compactDisplay => {
+        const options = {notation: 'compact', compactDisplay} as const
+        const polish = new PluralRules('pl', options)
+        expect(polish.select(1002)).toBe('many')
+        expect(polish.select(455403)).toBe('many')
+        expect(polish.select(-455403)).toBe('many')
+        expect(new PluralRules('ru', options).select(1001)).toBe('many')
+        const french = new PluralRules('fr', options)
+        expect(french.select(999499)).toBe('other')
+        expect(french.select(999999)).toBe('many')
+        expect(french.selectRange(999999, 1000000)).toBe('many')
+        const ordinal = new PluralRules('en', {...options, type: 'ordinal'})
+        expect(ordinal.select(1001)).toBe('other')
+      }
+    )
+
+    it('keeps digits visible at the requested compact precision', () => {
+      const rules = new PluralRules('pl', {
+        notation: 'compact',
+        maximumFractionDigits: 3,
+      })
+      expect(rules.select(455403)).toBe('few')
+      expect(new PluralRules('pl').select(455403)).toBe('few')
     })
 
     it('uses the rounded decimal magnitude for compact selection', () => {

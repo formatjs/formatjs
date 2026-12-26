@@ -39,6 +39,7 @@
       two: 'n % 10 = 2 and n % 100 != 12',
       few: 'n % 10 = 3 and n % 100 != 13',
     },
+    compactExponents: {short: {3: 3}},
     ranges: {cardinal: {one_other: 'other'}},
   })
   equal(native.nativeLoad(en), 0)
@@ -60,6 +61,8 @@
     ),
     ['en-GB-u-nu-arab']
   )
+  const compact = handle({type: 'ordinal', notation: 'compact'})
+  equal(query(compact, {method: 'select', value: '1001'}), 'other')
   const original = handle()
   equal(native.nativeSelect(original, '1', false), 1)
   equal(native.nativeSelect(original, '2', false), 5)

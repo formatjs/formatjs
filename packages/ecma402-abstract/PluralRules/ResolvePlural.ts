@@ -1,16 +1,47 @@
 import type {IntlMathematicalValue} from '#packages/ecma402-abstract/ToIntlMathematicalValue.js'
 import {numberFrom} from '#packages/ecma262-abstract/intrinsics.js'
 import {Type} from '#packages/ecma262-abstract/Type.js'
+import {
+  decimalMagnitude,
+  getPowerOf10,
+} from '#packages/ecma402-abstract/NumberFormat/decimal-cache.js'
 import {FormatNumericToString} from '#packages/ecma402-abstract/NumberFormat/FormatNumericToString.js'
 import {
   type LDMLPluralRule,
   type PluralRulesData,
   type PluralRulesInternal,
 } from '#packages/ecma402-abstract/types/plural-rules.js'
-import {invariant} from '#packages/ecma402-abstract/utils.js'
+import {invariant, repeat} from '#packages/ecma402-abstract/utils.js'
 import type Decimal from '@formatjs/bigdecimal'
 
 const objectKeys = Object.keys
+const {indexOf, slice} = String.prototype
+const apply = Reflect.apply
+
+function compactExponent(patterns: Record<number, number>, magnitude: number) {
+  const keys = objectKeys(patterns)
+  // Integer keys are ordered by magnitude. Use only the table's own entries.
+  for (let i = keys.length - 1; i >= 0; i--) {
+    const threshold = numberFrom(keys[i])
+    if (threshold <= magnitude) return patterns[threshold]
+  }
+  return 0
+}
+
+// Shift the decimal point without losing visible fraction zeros or BigInt digits.
+function expandCompact(value: string, exponent: number): string {
+  const dot = apply(indexOf, value, ['.'])
+  const integer = dot < 0 ? value : apply(slice, value, [0, dot])
+  const fraction = dot < 0 ? '' : apply(slice, value, [dot + 1])
+  if (fraction.length <= exponent)
+    return integer + fraction + repeat('0', exponent - fraction.length)
+  return (
+    integer +
+    apply(slice, fraction, [0, exponent]) +
+    '.' +
+    apply(slice, fraction, [exponent])
+  )
+}
 
 /**
  * Result of ResolvePluralInternal containing both the formatted string and plural category.
@@ -79,42 +110,36 @@ export function ResolvePluralInternal(
 
   const {localeData, type, notation} = internalSlots
 
-  // ECMA-402 §17.5.2 steps 4–5 round with the instance's digit options.
-  const res = FormatNumericToString(
-    internalSlots,
-    n,
-    record?.stringDigitCount || 0,
-    record?.stringFractionDigitCount || 0
-  )
-  const s = res.formattedString
-
-  // ECMA-402 §17.5.2, step 10 selects from the rounded decimal string.
-  // Own CLDR data keeps compact selection independent of NumberFormat.
-  // https://tc39.es/ecma402/#sec-resolveplural
-  let exponent = 0
-  if (notation === 'compact') {
-    const patterns =
-      internalSlots.compactExponents?.[internalSlots.compactDisplay || 'short']
-    if (patterns) {
-      let first = 0
-      while (first < s.length && s[first] === '0') first++
-      let end = first
-      while (end < s.length && s[end] !== '.') end++
-      const magnitude = end - first - 1
-      let selectedMagnitude = -1
-      // The compact table contains private data fields for non-negative magnitudes.
-      const keys = objectKeys(patterns)
-      for (let i = 0; i < keys.length; i++) {
-        const threshold = numberFrom(keys[i])
-        if (threshold <= magnitude && threshold > selectedMagnitude) {
-          selectedMagnitude = threshold
-          exponent = patterns[threshold]
-        }
-      }
+  const patterns =
+    notation === 'compact' &&
+    internalSlots.compactExponents?.[internalSlots.compactDisplay || 'short']
+  const magnitude = patterns ? decimalMagnitude(n.abs()) : 0
+  let exponent = patterns ? compactExponent(patterns, magnitude) : 0
+  const format = (scale: number) =>
+    FormatNumericToString(
+      internalSlots,
+      scale ? n.times(getPowerOf10(-scale)) : n,
+      record?.stringDigitCount || 0,
+      record?.stringFractionDigitCount || 0
+    )
+  let result = format(exponent)
+  // As in ComputeExponent, a carry can move the value to the next compact unit.
+  if (
+    patterns &&
+    !result.roundedNumber.isZero() &&
+    decimalMagnitude(result.roundedNumber.abs()) + exponent > magnitude
+  ) {
+    const next = compactExponent(patterns, magnitude + 1)
+    if (next !== exponent) {
+      exponent = next
+      result = format(exponent)
     }
   }
 
-  // ECMA-402 Spec: Select the appropriate plural category using the locale's plural rules
+  // CLDR operands use the expanded rounded value and the compact exponent.
+  const s = exponent
+    ? expandCompact(result.formattedString, exponent)
+    : result.formattedString
   const pluralCategory = PluralRuleSelect(localeData, type, s, exponent)
 
   return {formattedString: s, pluralCategory}

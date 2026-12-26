@@ -120,13 +120,35 @@ impl PluralRules {
     }
 
     fn formatted(&self, value: &str) -> Result<String, Error> {
-        // ECMA-402 §17.5.2 steps 1–4: non-finite values bypass numeric rounding.
-        // https://tc39.es/ecma402/#sec-resolveplural
+        self.round(value, 0, 0)
+    }
+
+    fn round(&self, value: &str, digits: usize, fraction: usize) -> Result<String, Error> {
         if ["NaN", "Infinity", "-Infinity"].contains(&value) {
-            Ok(value.to_owned())
-        } else {
-            Ok(self.digits.format_string(value)?)
+            return Ok(value.to_owned());
         }
+        let format =
+            |input: &str| self.digits.format_string_with_precision(input, digits, fraction);
+        if self.notation != "compact" {
+            return Ok(format(value)?);
+        }
+
+        // Round at the compact scale, then restore the decimal point for CLDR
+        // operands and range equality. A carry may require a different scale.
+        let round_at = |exponent: usize| -> Result<String, Error> {
+            if exponent == 0 {
+                return Ok(format(value)?);
+            }
+            let scaled = shift_decimal(value, -(exponent as isize))?;
+            shift_decimal(&format(&scaled)?, exponent as isize)
+        };
+        let exponent = self.exponent(value)?;
+        let rounded = round_at(exponent)?;
+        let next = self.exponent(&rounded)?;
+        if next > exponent {
+            return round_at(next);
+        }
+        Ok(rounded)
     }
 
     fn exponent(&self, formatted: &str) -> Result<usize, Error> {
@@ -169,14 +191,11 @@ impl PluralRules {
         &self,
         value: &crate::mathematical::MathematicalValue,
     ) -> Result<String, Error> {
-        if ["NaN", "Infinity", "-Infinity"].contains(&value.value.as_str()) {
-            return Ok(value.value.clone());
-        }
-        Ok(self.digits.format_string_with_precision(
+        self.round(
             &value.value,
             value.string_digit_count,
             value.string_fraction_digit_count,
-        )?)
+        )
     }
 
     pub fn select_range_mathematical(
@@ -240,4 +259,22 @@ impl PluralRules {
             self.ordinal,
         )
     }
+}
+
+// Keep the sign for directed rounding and any visible trailing fraction zeros.
+fn shift_decimal(value: &str, places: isize) -> Result<String, Error> {
+    let (integer, fraction) = crate::mathematical::parts(value).ok_or(Error::InvalidNumber)?;
+    let sign = if value.starts_with('-') { "-" } else { "" };
+    let point = integer.len() as isize + places;
+    let mut digits = format!("{integer}{fraction}");
+    if point <= 0 {
+        return Ok(format!("{sign}0.{}{digits}", "0".repeat((-point) as usize)));
+    }
+    let point = point as usize;
+    if point < digits.len() {
+        digits.insert(point, '.');
+    } else {
+        digits.push_str(&"0".repeat(point - digits.len()));
+    }
+    Ok(format!("{sign}{digits}"))
 }

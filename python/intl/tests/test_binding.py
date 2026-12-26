@@ -457,6 +457,8 @@ def test_format_plural() -> None:
     assert pl.format_plural(1) == "one"
     assert pl.format_plural(2) == "few"
     assert pl.format_plural(5) == "many"
+    assert pl.format_plural(455403, notation="compact") == "many"
+    assert en.format_plural(1001, type="ordinal", notation="compact") == "other"
 
     assert_raises(TypeError, "not bool", lambda: en.format_plural(False))
 
