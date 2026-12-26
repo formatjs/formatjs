@@ -21,7 +21,9 @@ export function needsCompactExponents(conditions: Iterable<string>): boolean {
   for (const raw of conditions) {
     const condition = raw.split('@')[0].trim()
     if (!condition) continue
-    if (/%|\b[ce]\b/.test(condition)) return true
+    // %, c/e, and 0-matching rules (scaled values can round to 0 under
+    // roundingIncrement >= 2 with maxFD = 0, and 0 * 10^e remains 0).
+    if (/%|\b[ce]\b|\b[ni]\s*=\s*0(?![0-9])/.test(condition)) return true
     for (const clause of condition.split(/\bor\b/)) {
       if (!/\b[vwft]\b/.test(clause)) continue
       let boundedBelow1000 = false

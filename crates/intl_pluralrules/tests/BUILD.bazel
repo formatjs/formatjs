@@ -91,3 +91,24 @@ formatjs_test(
         "//:node_modules/vitest",
     ],
 )
+
+formatjs_test(
+    name = "icu_compact_conformance_test",
+    srcs = ["icu-compact.test.ts"],
+    data = [
+        "//conformance-tests/icu4j:plural_rules_compact_fixtures",
+        "//conformance-tests/icu4j:plural_rules_compact_range_fixtures",
+        "//crates/intl_pluralrules:conformance",
+        "//crates/intl_pluralrules:locale_data",
+        "//packages/intl-pluralrules:cldr-raw",
+    ],
+    no_copy_to_bin = ["//:package.json"],
+    tsconfig_types = ["node"],
+    deps = [
+        "//:node_modules/@bazel/runfiles",
+        "//:node_modules/@formatjs/intl-getcanonicallocales",
+        "//:node_modules/@formatjs/intl-pluralrules",
+        "//:node_modules/@types/node",
+        "//:node_modules/vitest",
+    ],
+)

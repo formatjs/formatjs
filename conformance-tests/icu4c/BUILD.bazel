@@ -203,3 +203,23 @@ cc_test(
     ],
     deps = ["@icu4c79_linux_x86_64//:icu"],
 )
+
+cc_test(
+    name = "intl_pluralrules_compact_conformance_test",
+    size = "small",
+    srcs = ["pluralrules_compact.cc"],
+    data = [
+        "//conformance-tests/icu4j:plural_rules_compact_fixtures",
+        "//conformance-tests/icu4j:plural_rules_compact_range_fixtures",
+    ],
+    env = {
+        "PLURAL_RULES_COMPACT_FIXTURES": "$(rootpath //conformance-tests/icu4j:plural_rules_compact_fixtures)",
+        "PLURAL_RULES_COMPACT_RANGE_FIXTURES": "$(rootpath //conformance-tests/icu4j:plural_rules_compact_range_fixtures)",
+    },
+    exec_properties = {"container-image": "docker://ubuntu:24.04"},
+    target_compatible_with = [
+        "@platforms//cpu:x86_64",
+        "@platforms//os:linux",
+    ],
+    deps = ["@icu4c79_linux_x86_64//:icu"],
+)

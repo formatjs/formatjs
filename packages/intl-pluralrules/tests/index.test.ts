@@ -512,7 +512,7 @@ describe('PluralRules', function () {
         'other'
       )
       // de: non-compact-sensitive locale omits compactExponents and still selects accurately
-      expect(PluralRules.localeData.de.compactExponents).toBeUndefined()
+      expect(de.data.compactExponents).toBeUndefined()
       expect(new PluralRules('de', {notation: 'compact'}).select(1)).toBe('one')
       expect(new PluralRules('de', {notation: 'compact'}).select(1000)).toBe(
         'other'
@@ -585,13 +585,13 @@ describe('PluralRules', function () {
     })
 
     it('deduplicates compactExponents to change points', () => {
-      expect(PluralRules.localeData.fr.compactExponents?.short).toEqual({
+      expect(fr.data.compactExponents?.short).toEqual({
         3: 3,
         6: 6,
         9: 9,
         12: 12,
       })
-      expect(PluralRules.localeData.gl.compactExponents?.short).toEqual({
+      expect(gl.data.compactExponents?.short).toEqual({
         6: 6,
         12: 12,
       })
