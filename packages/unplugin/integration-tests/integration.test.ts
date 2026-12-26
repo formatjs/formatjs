@@ -118,7 +118,6 @@ async function buildWithWebpack(
         filename: 'bundle.js',
         library: {type: 'module'},
       },
-      experiments: {outputModule: true},
       optimization: {minimize: false},
       plugins: [webpackPlugin(options)],
     })
