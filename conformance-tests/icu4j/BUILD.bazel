@@ -216,6 +216,32 @@ genrule(
     visibility = ["//visibility:public"],
 )
 
+java_binary(
+    name = "intl_pluralrules_compact_oracle",
+    testonly = True,
+    srcs = ["IntlPluralRulesCompactOracle.java"],
+    main_class = "IntlPluralRulesCompactOracle",
+    deps = [":icu4j79"],
+)
+
+genrule(
+    name = "plural_rules_compact_fixtures",
+    testonly = True,
+    outs = ["plural-rules-compact-fixtures.tsv"],
+    cmd = "$(execpath :intl_pluralrules_compact_oracle) $@",
+    tools = [":intl_pluralrules_compact_oracle"],
+    visibility = ["//visibility:public"],
+)
+
+genrule(
+    name = "plural_rules_compact_range_fixtures",
+    testonly = True,
+    outs = ["plural-rules-compact-range-fixtures.tsv"],
+    cmd = "$(execpath :intl_pluralrules_compact_oracle) $@ --ranges",
+    tools = [":intl_pluralrules_compact_oracle"],
+    visibility = ["//visibility:public"],
+)
+
 exports_files([
     "canonical-private-fixtures.tsv",
     "locale-extension-options-fixtures.tsv",

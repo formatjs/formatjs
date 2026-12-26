@@ -129,7 +129,17 @@ When `selectRange(start, end)` is called:
 
 `notation` accepts `standard`, `scientific`, `engineering`, and `compact`.
 `compactDisplay` is validated for every notation and reported only for `compact`.
-Compact notation uses the shared compact digit defaults. `resolvedOptions()`
+Compact notation uses the shared compact digit defaults. For locales whose
+plural rules can change under compact scaling (rules using `%`, `c`/`e`, or
+unbounded fractional operands `v`/`w`/`f`/`t`), build scripts emit
+change-point-deduplicated `compactExponents` tables from CLDR number patterns
+(with CLDR alias/parent fallback to `und`). At runtime, compact selection scales
+by `10^-exp` before rounding, checks for a magnitude carry to the next compact
+unit, then shifts the rounded decimal left by `exp` (LDML TR35 §5.1.1) before
+evaluating plural operands and passes `exp` separately for `c`/`e`.
+`selectRange()` compares both the formatted string and the compact exponent so
+values like `1` (`exp=0`) and `1000` (`"1"`, `exp=3`) do not collapse as equal.
+`resolvedOptions()`
 returns an ordinary object, reports notation and rounding settings, and lists
 plural categories in the order `zero`, `one`, `two`, `few`, `many`, `other`.
 `selectRange()` accepts infinite endpoints; NaN still throws `RangeError`.

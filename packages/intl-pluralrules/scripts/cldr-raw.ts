@@ -1,16 +1,19 @@
 import {join} from 'path'
 import {outputFileSync} from 'fs-extra/esm'
 import serialize from 'serialize-javascript'
-import {
-  type CompactExponentData,
-  type LDMLPluralRule,
+import type {
+  CompactExponentData,
+  LDMLPluralRule,
 } from '#packages/ecma402-abstract/types/plural-rules.js'
 import plurals from 'cldr-core/supplemental/plurals.json' with {type: 'json'}
 import ordinals from 'cldr-core/supplemental/ordinals.json' with {type: 'json'}
 import pluralRanges from 'cldr-core/supplemental/pluralRanges.json' with {type: 'json'}
 import minimist from 'minimist'
 import {PluralRulesCompiler} from './plural-rules-compiler.ts'
-import {loadCompactExponents} from './compact-exponents.ts'
+import {
+  loadCompactExponents,
+  needsCompactExponents,
+} from './compact-exponents.ts'
 
 const cardinalsData = plurals.supplemental['plurals-type-cardinal']
 const ordinalsData = ordinals.supplemental['plurals-type-ordinal']
@@ -72,7 +75,15 @@ async function generateLocaleData(
 
   // Implementation: Compile CLDR plural rules to optimized JavaScript function
   const compiler = new PluralRulesCompiler(locale, cardinalRules, ordinalRules)
-  const compactExponents = compiler.usesCompactExponent()
+  const conditions = [
+    ...Object.entries(cardinalRules || {})
+      .filter(([key]) => !key.endsWith('-other'))
+      .map(([, condition]) => condition),
+    ...Object.entries(ordinalRules || {})
+      .filter(([key]) => !key.endsWith('-other'))
+      .map(([, condition]) => condition),
+  ]
+  const compactExponents = needsCompactExponents(conditions)
     ? await loadCompactExponents(locale)
     : undefined
   const fnCode = compiler.compile() // Returns JavaScript function code string
