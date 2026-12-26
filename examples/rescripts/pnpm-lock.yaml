@@ -200,8 +200,8 @@ importers:
         specifier: 13.0.12
         version: 13.0.12
       eslint-plugin-formatjs:
-        specifier: 8.6.0
-        version: 8.6.0(eslint@10.17.0(jiti@1.21.7)(supports-color@8.1.1))
+        specifier: 8.6.1
+        version: 8.6.1(eslint@10.17.0(jiti@1.21.7)(supports-color@8.1.1))
       react:
         specifier: 19.3.1
         version: 19.3.1
@@ -1169,15 +1169,6 @@ packages:
 
   '@formatjs/intl@6.2.2':
     resolution: {integrity: sha512-ZWewwBd+9gEnRr14FJ6JQmt7eg09XpGSbBQffVfVmsvFrh3vuk0STnLm8cg11YNOSJIPUsnbwCV7tD3o3ehbTQ==}
-
-  '@formatjs/ts-transformer@4.5.3':
-    resolution: {integrity: sha512-QaxIG1ycc3CG4TNNJenmuqm1KRdLBCdw+cXo9YzaJKNbBeKXuwTm3NbI2EjtF/MBYznnb5lJGb4+txbgaKqpzA==}
-    engines: {node: '>= 20.12.0'}
-    peerDependencies:
-      ts-jest: '29'
-    peerDependenciesMeta:
-      ts-jest:
-        optional: true
 
   '@formatjs/ts-transformer@5.0.0':
     resolution: {integrity: sha512-dhIYJdgQQRbjIgBrhVCRi9eLxFuXhC9GC//ah0C8i0RS2EXqCFRFvkd301FIRms7xS/X71UljL93a9XXfwJ2OA==}
@@ -3045,8 +3036,8 @@ packages:
       '@babel/plugin-transform-react-jsx': ^7.14.9
       eslint: ^8.1.0
 
-  eslint-plugin-formatjs@8.6.0:
-    resolution: {integrity: sha512-QghFb8dSRGAI2k4yWYD3+pM6j0kQtW9imiLWCdAAV25g4F5ZK4fufpyRNR5ef57l2uMRc4qZ16YlJWH3OOeLsg==}
+  eslint-plugin-formatjs@8.6.1:
+    resolution: {integrity: sha512-v3IXOuQ/ua/jUUvNab5yOu4yd48ZsB7qj/DPP5FgfrTrSebT4FYRRJvDb0HNBYOmMEF/oUGfxHRMdJ/rucsvqg==}
     peerDependencies:
       eslint: 9 || 10
 
@@ -7691,14 +7682,6 @@ snapshots:
       '@formatjs/icu-messageformat-parser': 3.5.23
       intl-messageformat: 12.2.2
 
-  '@formatjs/ts-transformer@4.5.3':
-    dependencies:
-      '@formatjs/icu-messageformat-parser': 3.5.23
-      '@types/babel__core': 7.20.5
-      '@types/node': 24.12.4
-      json-stable-stringify: 1.3.0
-      typescript: 7.1.2
-
   '@formatjs/ts-transformer@5.0.0':
     dependencies:
       '@formatjs/icu-messageformat-parser': 3.5.23
@@ -9863,18 +9846,16 @@ snapshots:
       lodash: 4.18.1
       string-natural-compare: 3.0.1
 
-  eslint-plugin-formatjs@8.6.0(eslint@10.17.0(jiti@1.21.7)(supports-color@8.1.1)):
+  eslint-plugin-formatjs@8.6.1(eslint@10.17.0(jiti@1.21.7)(supports-color@8.1.1)):
     dependencies:
       '@formatjs/icu-messageformat-parser': 3.5.23
-      '@formatjs/ts-transformer': 4.5.3
+      '@formatjs/ts-transformer': 5.0.0
       '@types/estree-jsx': 1.0.5
       '@types/picomatch': 4.0.3
       '@unicode/unicode-17.0.0': 2.0.5
       eslint: 10.17.0(jiti@1.21.7)(supports-color@8.1.1)
       magic-string: 1.2.2
       picomatch: 4.0.4
-    transitivePeerDependencies:
-      - ts-jest
 
   eslint-plugin-import@2.32.0(@typescript-eslint/parser@5.62.0(eslint@10.17.0(jiti@1.21.7)(supports-color@8.1.1))(supports-color@8.1.1)(typescript@7.1.2))(eslint@10.17.0(jiti@1.21.7)(supports-color@8.1.1))(supports-color@8.1.1):
     dependencies:
