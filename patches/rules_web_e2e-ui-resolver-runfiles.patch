@@ -1,0 +1,12 @@
+Resolve the UI helper relative to its runfiles location. The launcher runs from
+runfiles, where external repositories are siblings of the main repository.
+
+--- a/internal/ui.bzl
++++ b/internal/ui.bzl
+@@ -171,5 +171,5 @@
+         output = launcher,
+         substitutions = {
+             "%{bundle}": json.encode(to_rlocation_path(ctx, bundle)),
+-            "%{resolver}": json.encode("./" + relative_file(ctx.file._resolver.path, launcher.path)),
++            "%{resolver}": json.encode("./" + relative_file(to_rlocation_path(ctx, ctx.file._resolver), to_rlocation_path(ctx, launcher))),
+             "%{workspace}": json.encode(ctx.workspace_name),
