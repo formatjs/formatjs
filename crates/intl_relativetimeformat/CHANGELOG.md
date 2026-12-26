@@ -1,5 +1,15 @@
 # Changelog
 
+## [0.2.8](https://github.com/formatjs/formatjs/compare/formatjs_intl_relativetimeformat_v0.2.7...formatjs_intl_relativetimeformat_v0.2.8) (2026-12-26)
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * formatjs_intl_numberformat bumped from 0.3.5 to 0.3.6
+    * formatjs_intl_pluralrules bumped from 0.3.5 to 0.3.6
+
 ## [0.2.7](https://github.com/formatjs/formatjs/compare/formatjs_intl_relativetimeformat_v0.2.6...formatjs_intl_relativetimeformat_v0.2.7) (2026-12-12)
 
 

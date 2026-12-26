@@ -1,6 +1,6 @@
 {
   "name": "@formatjs/intl-datetimeformat-calendar-japanese",
-  "version": "1.1.13",
+  "version": "1.1.14",
   "description": "japanese calendar data for the Intl.DateTimeFormat polyfill",
   "license": "MIT",
   "repository": {

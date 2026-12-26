@@ -3,6 +3,15 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [1.8.2](https://github.com/formatjs/formatjs/compare/@formatjs/editor@1.8.1...@formatjs/editor@1.8.2) (2026-12-26)
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @formatjs/icu-messageformat-parser bumped to 3.5.24
+
 ## [1.8.1](https://github.com/formatjs/formatjs/compare/@formatjs/editor@1.8.0...@formatjs/editor@1.8.1) (2026-11-08)
 
 

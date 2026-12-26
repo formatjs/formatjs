@@ -3,6 +3,23 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [13.0.1](https://github.com/formatjs/formatjs/compare/react-intl@13.0.0...react-intl@13.0.1) (2026-12-26)
+
+
+### Bug Fixes
+
+* **deps:** update dependency @formatjs/intl to v6.2.3 ([#8626](https://github.com/formatjs/formatjs/issues/8626)) ([08e9225](https://github.com/formatjs/formatjs/commit/08e92252b964358f2146bb1ec5b48138d9a74d2b))
+* **deps:** update formatjs monorepo ([#8619](https://github.com/formatjs/formatjs/issues/8619)) ([4416543](https://github.com/formatjs/formatjs/commit/441654383c2804c23f3f00fc251e2294259b64e5))
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @formatjs/icu-messageformat-parser bumped to 3.5.24
+    * @formatjs/intl bumped to 6.2.4
+    * intl-messageformat bumped to 13.1.0
+
 ## [13.0.0](https://github.com/formatjs/formatjs/compare/react-intl@12.2.4...react-intl@13.0.0) (2026-12-19)
 
 

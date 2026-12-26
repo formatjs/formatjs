@@ -1,5 +1,14 @@
 # Changelog
 
+## [1.1.5](https://github.com/formatjs/formatjs/compare/formatjs_intl_macros_v1.1.4...formatjs_intl_macros_v1.1.5) (2026-12-26)
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * formatjs_icu_messageformat_parser bumped from 2.0.2 to 2.0.3
+
 ## [1.1.4](https://github.com/formatjs/formatjs/compare/formatjs_intl_macros_v1.1.3...formatjs_intl_macros_v1.1.4) (2026-11-26)
 
 

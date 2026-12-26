@@ -3,6 +3,20 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [3.5.24](https://github.com/formatjs/formatjs/compare/@formatjs/icu-messageformat-parser@3.5.23...@formatjs/icu-messageformat-parser@3.5.24) (2026-12-26)
+
+
+### Bug Fixes
+
+* **@formatjs/icu-skeleton-parser:** accept * wildcard for significant digits ([#8595](https://github.com/formatjs/formatjs/issues/8595)) ([518311c](https://github.com/formatjs/formatjs/commit/518311caca19c1e7af0e8811fcab9da2fa8fe601))
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @formatjs/icu-skeleton-parser bumped to 2.2.0
+
 ## [3.5.23](https://github.com/formatjs/formatjs/compare/@formatjs/icu-messageformat-parser@3.5.22...@formatjs/icu-messageformat-parser@3.5.23) (2026-11-08)
 
 

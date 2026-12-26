@@ -1,5 +1,22 @@
 # Changelog
 
+## [1.20.3](https://github.com/formatjs/formatjs/compare/formatjs_cli_v1.20.2...formatjs_cli_v1.20.3) (2026-12-26)
+
+
+### Bug Fixes
+
+* **deps:** update ruff to v0.17.8 ([#8608](https://github.com/formatjs/formatjs/issues/8608)) ([d4c4056](https://github.com/formatjs/formatjs/commit/d4c4056734cc7d26748743a0b588cdb8a40bc7a1))
+* **deps:** update rust crate walkdir to v3 ([#8464](https://github.com/formatjs/formatjs/issues/8464)) ([e632386](https://github.com/formatjs/formatjs/commit/e6323867c2d0c2320a6b80fd994841419396a4b7))
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * formatjs_icu_messageformat_parser bumped from 2.0.1 to 2.0.3
+    * formatjs_icu_skeleton_parser bumped from 0.1.3 to 0.2.0
+    * formatjs_linter bumped from 0.8.1 to 0.8.2
+
 ## [1.20.2](https://github.com/formatjs/formatjs/compare/formatjs_cli_v1.20.1...formatjs_cli_v1.20.2) (2026-12-22)
 
 

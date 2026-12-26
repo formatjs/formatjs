@@ -1,6 +1,6 @@
 {
   "name": "@formatjs/svelte-intl",
-  "version": "2.1.10",
+  "version": "2.1.11",
   "description": "formatjs intl binding for svelte",
   "keywords": [
     "formatjs",

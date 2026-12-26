@@ -1,5 +1,14 @@
 # Changelog
 
+## [1.1.14](https://github.com/formatjs/formatjs/compare/@formatjs/intl-datetimeformat-calendar-coptic@1.1.13...@formatjs/intl-datetimeformat-calendar-coptic@1.1.14) (2026-12-26)
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * peerDependencies
+    * @formatjs/intl-datetimeformat bumped to 9.0.2
+
 ## [1.1.13](https://github.com/formatjs/formatjs/compare/@formatjs/intl-datetimeformat-calendar-coptic@1.1.12...@formatjs/intl-datetimeformat-calendar-coptic@1.1.13) (2026-12-21)
 
 

@@ -30,7 +30,7 @@ formatjs_library(
         "directory": "packages/svelte-intl",
     },
     type = "module",
-    version = "2.1.10",  # x-release-please-version
+    version = "2.1.11",  # x-release-please-version
     visibility = ["//visibility:public"],
     exports = {
         ".": "./index.js",

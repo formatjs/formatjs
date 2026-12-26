@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.0.1](https://github.com/formatjs/formatjs/compare/py_intl@1.0.0...py_intl@1.0.1) (2026-12-26)
+
+
+### Bug Fixes
+
+* **@formatjs/intl-pluralrules:** round compact values before plural selection ([#8620](https://github.com/formatjs/formatjs/issues/8620)) ([0ced968](https://github.com/formatjs/formatjs/commit/0ced968ca76f3f0ccacabc046c9e94331bd3e042))
+
 ## [1.0.0](https://github.com/formatjs/formatjs/compare/py_intl@0.8.0...py_intl@1.0.0) (2026-12-05)
 
 

@@ -32,7 +32,7 @@ formatjs_library(
         "directory": "packages/vue-intl",
     },
     type = "module",
-    version = "8.1.10",  # x-release-please-version
+    version = "8.1.11",  # x-release-please-version
     visibility = ["//visibility:public"],
     exports = {
         ".": "./index.js",

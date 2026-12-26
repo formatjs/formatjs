@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.3.6](https://github.com/formatjs/formatjs/compare/formatjs_intl_pluralrules_v0.3.5...formatjs_intl_pluralrules_v0.3.6) (2026-12-26)
+
+
+### Bug Fixes
+
+* **@formatjs/intl-pluralrules:** round compact values before plural selection ([#8620](https://github.com/formatjs/formatjs/issues/8620)) ([0ced968](https://github.com/formatjs/formatjs/commit/0ced968ca76f3f0ccacabc046c9e94331bd3e042))
+
 ## [0.3.5](https://github.com/formatjs/formatjs/compare/formatjs_intl_pluralrules_v0.3.4...formatjs_intl_pluralrules_v0.3.5) (2026-12-12)
 
 
