@@ -117,6 +117,47 @@ describe('emit asserts for', function () {
     ])
   })
 
+  it('defineMessages keeps each message with its own key', function () {
+    const code = transform(
+      `defineMessages({
+        ...shared,
+        foo: {id: 'foo', defaultMessage: 'Foo'},
+        other,
+        bar: {id: 'bar', defaultMessage: 'Bar'} as const,
+        baz: messages.baz,
+        qux: {id: 'qux', defaultMessage: 'Qux'},
+      })`,
+      {api: tsApi, removeDefaultMessage: true}
+    )
+    expect(code.trim()).toBe(
+      'defineMessages({ ...shared, foo: { id: "foo" }, other, bar: { id: "bar" }, baz: messages.baz, qux: { id: "qux" } });'
+    )
+  })
+
+  it.each([
+    [
+      `{...shared, id: 'foo', defaultMessage: 'Foo'}`,
+      '{ ...shared, id: "foo", defaultMessage: "Foo" }',
+    ],
+    [`{id: 'foo', defaultMessage}`, '{ id: "foo", defaultMessage }'],
+    [`{id, defaultMessage: 'Foo'}`, '{ defaultMessage: "Foo", id }'],
+    [
+      `{...shared, defaultMessage: 'Foo'}`,
+      '{ ...shared, defaultMessage: "Foo" }',
+    ],
+    [
+      `{id: 'foo', defaultMessage: 'Foo', get bar() { return 1 }}`,
+      '{ id: "foo", defaultMessage: "Foo", get bar() { return 1; } }',
+    ],
+  ])('keeps properties it cannot extract from %s', (input, expected) => {
+    expect(
+      transform(`defineMessages({foo: ${input} as const})`, {api: tsApi}).trim()
+    ).toBe(`defineMessages({ foo: ${expected} });`)
+    expect(transform(`formatMessage(${input})`, {api: tsApi}).trim()).toBe(
+      `formatMessage(${expected});`
+    )
+  })
+
   it('extractFromFormatMessage', async function () {
     const output = await compile(
       join(FIXTURES_DIR, 'extractFromFormatMessage.tsx'),

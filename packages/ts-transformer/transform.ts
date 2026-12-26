@@ -22,6 +22,7 @@ import {
   isPropertyAccessExpression,
   isPropertyAssignment,
   isSatisfiesExpression,
+  isSpreadAssignment,
   isStringLiteral,
   isTaggedTemplateExpression,
   isTypeAssertion,
@@ -750,41 +751,60 @@ function setAttributesInObject(
   msg: MessageDescriptor,
   ast?: boolean
 ): ObjectLiteralExpression {
-  const newProps: PropertyAssignment[] = [
-    f.createPropertyAssignment(
-      undefined,
-      f.createIdentifier('id'),
-      undefined,
-      undefined,
-      f.createStringLiteral(msg.id, TokenFlags.None)
-    ),
-    ...(msg.defaultMessage
-      ? [
-          f.createPropertyAssignment(
-            undefined,
-            f.createIdentifier('defaultMessage'),
-            undefined,
-            undefined,
-            ast
-              ? messageASTToTSNode(parse(msg.defaultMessage))
-              : f.createStringLiteral(msg.defaultMessage, TokenFlags.None)
-          ),
-        ]
-      : []),
-  ]
+  const newProps: ObjectLiteralElementLike[] = []
+  let insertAt = 0
+  let hasRuntimeId = false
 
   for (const prop of node.properties) {
-    if (
-      isPropertyAssignment(prop) &&
-      isIdentifier(prop.name) &&
-      MESSAGE_DESC_KEYS.includes(prop.name.text as keyof MessageDescriptor)
-    ) {
+    if (isSpreadAssignment(prop)) {
+      newProps.push(prop)
+      // Extracted values must win over whatever the spread contains
+      insertAt = newProps.length
+      hasRuntimeId = true
       continue
     }
-    if (isPropertyAssignment(prop)) {
-      newProps.push(prop)
+    const key = prop.name && isIdentifier(prop.name) ? prop.name.text : ''
+    if (MESSAGE_DESC_KEYS.includes(key as keyof MessageDescriptor)) {
+      // `{id}` and `{defaultMessage}` are not extracted, so keep them unless
+      // there is an extracted value to replace them with
+      if (
+        isPropertyAssignment(prop) ||
+        key === 'description' ||
+        msg[key as keyof MessageDescriptor]
+      ) {
+        continue
+      }
+      hasRuntimeId ||= key === 'id'
     }
+    newProps.push(prop)
   }
+
+  const msgProps: PropertyAssignment[] = []
+  if (msg.id || !hasRuntimeId) {
+    msgProps.push(
+      f.createPropertyAssignment(
+        undefined,
+        f.createIdentifier('id'),
+        undefined,
+        undefined,
+        f.createStringLiteral(msg.id, TokenFlags.None)
+      )
+    )
+  }
+  if (msg.defaultMessage) {
+    msgProps.push(
+      f.createPropertyAssignment(
+        undefined,
+        f.createIdentifier('defaultMessage'),
+        undefined,
+        undefined,
+        ast
+          ? messageASTToTSNode(parse(msg.defaultMessage))
+          : f.createStringLiteral(msg.defaultMessage, TokenFlags.None)
+      )
+    )
+  }
+  newProps.splice(insertAt, 0, ...msgProps)
   return f.createObjectLiteralExpression(newProps)
 }
 
@@ -838,15 +858,16 @@ function extractMessagesFromCallExpression(
     const descriptorsObj = unwrapObjectLiteralExpression(arg)
     if (descriptorsObj) {
       const properties = descriptorsObj.properties
-      const msgs = properties
-        .filter((prop): prop is PropertyAssignment =>
-          isPropertyAssignment(prop)
-        )
-        .map(prop => {
-          const descriptor = unwrapObjectLiteralExpression(prop.initializer)
-          return descriptor && extractMessageDescriptor(descriptor, opts, sf)
-        })
-        .filter((msg): msg is MessageDescriptor => !!msg)
+      // Not every property is a message, so keep the result at the index of its property
+      const msgByProp = properties.map(prop => {
+        const descriptor =
+          isPropertyAssignment(prop) &&
+          unwrapObjectLiteralExpression(prop.initializer)
+        return descriptor
+          ? extractMessageDescriptor(descriptor, opts, sf)
+          : undefined
+      })
+      const msgs = msgByProp.filter((msg): msg is MessageDescriptor => !!msg)
       if (!msgs.length) {
         return node
       }
@@ -856,10 +877,12 @@ function extractMessagesFromCallExpression(
       }
 
       const clonedProperties = properties.map((prop, i) => {
-        if (
-          !isPropertyAssignment(prop) ||
-          !isObjectLiteralExpression(prop.initializer)
-        ) {
+        const msg = msgByProp[i]
+        const descriptor =
+          msg &&
+          isPropertyAssignment(prop) &&
+          unwrapObjectLiteralExpression(prop.initializer)
+        if (!descriptor) {
           return prop
         }
 
@@ -869,12 +892,12 @@ function extractMessagesFromCallExpression(
           undefined,
           undefined,
           setAttributesInObject(
-            prop.initializer,
+            descriptor,
             {
               defaultMessage: opts.removeDefaultMessage
                 ? undefined
-                : msgs[i].defaultMessage,
-              id: msgs[i] ? msgs[i].id : '',
+                : msg.defaultMessage,
+              id: msg.id,
             },
             opts.ast
           )
