@@ -3,6 +3,14 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [11.0.1](https://github.com/formatjs/formatjs/compare/@formatjs/intl-numberformat@11.0.0...@formatjs/intl-numberformat@11.0.1) (2026-12-26)
+
+
+### Bug Fixes
+
+* **@formatjs/intl-numberformat:** select currency name patterns by plural ([#8603](https://github.com/formatjs/formatjs/issues/8603)) ([ea38052](https://github.com/formatjs/formatjs/commit/ea38052a3d4b107879ac19321ad512a3bb666dfc))
+* **@formatjs/intl-numberformat:** use CLDR's exact pattern for compact 1 ([#8602](https://github.com/formatjs/formatjs/issues/8602)) ([f9a587f](https://github.com/formatjs/formatjs/commit/f9a587f41cc73b97ef5d90fd796b22b723f14b71))
+
 ## [11.0.0](https://github.com/formatjs/formatjs/compare/@formatjs/intl-numberformat@10.2.2...@formatjs/intl-numberformat@11.0.0) (2026-12-19)
 
 

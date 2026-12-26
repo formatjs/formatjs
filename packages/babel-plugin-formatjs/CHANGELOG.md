@@ -3,6 +3,16 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [13.0.13](https://github.com/formatjs/formatjs/compare/babel-plugin-formatjs@13.0.12...babel-plugin-formatjs@13.0.13) (2026-12-26)
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @formatjs/icu-messageformat-parser bumped to 3.5.24
+    * @formatjs/ts-transformer bumped to 5.0.1
+
 ## [13.0.12](https://github.com/formatjs/formatjs/compare/babel-plugin-formatjs@13.0.11...babel-plugin-formatjs@13.0.12) (2026-12-19)
 
 

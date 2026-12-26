@@ -3,6 +3,20 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [5.0.1](https://github.com/formatjs/formatjs/compare/@formatjs/ts-transformer@5.0.0...@formatjs/ts-transformer@5.0.1) (2026-12-26)
+
+
+### Bug Fixes
+
+* **@formatjs/ts-transformer:** keep defineMessages ids with their own keys ([#8623](https://github.com/formatjs/formatjs/issues/8623)) ([c749723](https://github.com/formatjs/formatjs/commit/c74972346d204b5d1f09b45ee06ee361f227e47f))
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @formatjs/icu-messageformat-parser bumped to 3.5.24
+
 ## [5.0.0](https://github.com/formatjs/formatjs/compare/@formatjs/ts-transformer@4.5.3...@formatjs/ts-transformer@5.0.0) (2026-12-19)
 
 

@@ -168,7 +168,7 @@ formatjs_library(
     side_effects = False,
     type = "module",
     types = True,
-    version = "13.0.0",  # x-release-please-version
+    version = "13.0.1",  # x-release-please-version
     visibility = ["//visibility:public"],
     exports = {
         ".": "./index.js",
