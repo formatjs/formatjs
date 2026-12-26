@@ -28,6 +28,7 @@ formatjs_library(
         "abstract/types.ts",
         "abstract/utils.ts",
         "index.ts",
+        "locale-matcher.ts",
     ],
     author = "Long Ho <holevietlong@gmail.com>",
     bugs = "https://github.com/formatjs/formatjs/issues",
@@ -59,6 +60,7 @@ formatjs_library(
     deps = [
         "//:node_modules/@formatjs/fast-memoize",
         "//:node_modules/@formatjs_generated/cldr.core",
+        "//packages/ecma262-abstract",
         "//packages/ecma402-abstract/Locale",
     ],
 )
@@ -74,6 +76,7 @@ formatjs_test(
         "tests/benchmark.test.ts",
         "tests/conformance.test.ts",
         "tests/index.test.ts",
+        "tests/locale-matcher.test.ts",
         "tests/utils.test.ts",
     ],
     data = [

@@ -5,6 +5,33 @@
 Best fit uses CLDR language distances, requested-locale ordering and supported
 locale preferences. Lookup uses RFC 4647 prefix matching.
 
+## `Intl.LocaleMatcher`
+
+`LocaleMatcher` implements the stage 1
+[Intl.LocaleMatcher proposal](https://github.com/tc39/proposal-intl-localematcher).
+It prepares the available locales once and separates the selected resource from
+the user preference that selected it. The stateless `match()` export above is
+unchanged.
+
+```ts
+import {LocaleMatcher} from '@formatjs/intl-localematcher'
+
+const matcher = new LocaleMatcher(['fr', 'en'], {algorithm: 'lookup'})
+matcher.match(['fr-CA', 'en']) // {locale: 'fr', requestedLocale: 'fr-CA'}
+matcher.match(['ja']) // undefined
+```
+
+| Method                | Result                               | Use case                   |
+| --------------------- | ------------------------------------ | -------------------------- |
+| `match(requested)`    | One result or `undefined`            | App translation            |
+| `matchAll(requested)` | One winner per request, deduplicated | Multilingual spellchecking |
+| `filter(requested)`   | All acceptable available locales     | Locale picker              |
+
+The constructor canonicalizes and snapshots `availableLocales`, rejects
+available Unicode locale extensions, and reads `algorithm` (`'lookup'` or
+`'best fit'`, the default) once. Requested Unicode extensions never take part in
+matching; they stay on `requestedLocale`. Best fit remains implementation-defined.
+
 ## Performance
 
 Canonical tags, maximized locales and supported-list indexes are cached for
