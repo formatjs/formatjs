@@ -840,3 +840,36 @@ test('text-month requests prefer a text-month pattern over a numeric-month patte
     expect(selected.weekday).toBe('long')
   }
 })
+
+test('bestFitFormatMatcherScore distinguishes extended timeZoneName widths', () => {
+  const shortGeneric = parseDateTimeSkeleton('Hmmssv', 'vHH:mm:ss')
+  const shortOffset = parseDateTimeSkeleton('HmmssO', 'O HH:mm:ss')
+  const longGeneric = parseDateTimeSkeleton('Hmmvvvv', 'H:mm (vvvv)')
+  const shortGenericHm = parseDateTimeSkeleton('Hmmv', 'H:mm v')
+
+  const offsetOpts = {
+    hour: '2-digit',
+    minute: '2-digit',
+    second: '2-digit',
+    timeZoneName: 'shortOffset',
+  } as const
+  expect(bestFitFormatMatcherScore(offsetOpts, shortOffset)).toBeGreaterThan(
+    bestFitFormatMatcherScore(offsetOpts, shortGeneric)
+  )
+  expect(
+    BestFitFormatMatcher(offsetOpts, [shortGeneric, shortOffset]).rawPattern
+  ).toBe('O HH:mm:ss')
+
+  const longGenericOpts = {
+    hour: '2-digit',
+    minute: '2-digit',
+    timeZoneName: 'longGeneric',
+  } as const
+  expect(
+    bestFitFormatMatcherScore(longGenericOpts, longGeneric)
+  ).toBeGreaterThan(bestFitFormatMatcherScore(longGenericOpts, shortGenericHm))
+  expect(
+    BestFitFormatMatcher(longGenericOpts, [shortGenericHm, longGeneric])
+      .rawPattern
+  ).toBe('H:mm (vvvv)')
+})

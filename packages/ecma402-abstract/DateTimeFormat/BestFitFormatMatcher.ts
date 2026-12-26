@@ -68,8 +68,31 @@ export function bestFitFormatMatcherScore(
     } else if (optionsProp !== undefined && formatProp === undefined) {
       score -= removalPenalty
     } else if (optionsProp !== formatProp) {
-      // extra penalty for numeric vs non-numeric
-      if (
+      if (prop === 'timeZoneName') {
+        const requestedLong =
+          optionsProp === 'long' ||
+          optionsProp === 'longOffset' ||
+          optionsProp === 'longGeneric'
+        const formatLong =
+          formatProp === 'long' ||
+          formatProp === 'longOffset' ||
+          formatProp === 'longGeneric'
+        const sameFamily =
+          ((optionsProp === 'short' || optionsProp === 'long') &&
+            (formatProp === 'short' || formatProp === 'long')) ||
+          ((optionsProp === 'shortOffset' || optionsProp === 'longOffset') &&
+            (formatProp === 'shortOffset' || formatProp === 'longOffset')) ||
+          ((optionsProp === 'shortGeneric' || optionsProp === 'longGeneric') &&
+            (formatProp === 'shortGeneric' || formatProp === 'longGeneric'))
+        if (sameFamily) {
+          score -= formatLong ? shortMorePenalty : shortLessPenalty
+        } else if (requestedLong === formatLong) {
+          score -= longMorePenalty + longLessPenalty
+        } else {
+          score -= differentNumericTypePenalty
+        }
+      } else if (
+        // extra penalty for numeric vs non-numeric
         isNumericType(optionsProp as 'numeric') !==
         isNumericType(formatProp as 'short')
       ) {

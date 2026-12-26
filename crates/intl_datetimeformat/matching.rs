@@ -121,6 +121,27 @@ pub fn basic_score(options: Components, format: Components) -> i32 {
     }
     score
 }
+fn best_fit_zone_penalty(requested: ZoneWidth, actual: ZoneWidth) -> i32 {
+    use ZoneWidth::*;
+    if requested == actual {
+        return 0;
+    }
+    let requested_long = matches!(requested, Long | LongOffset | LongGeneric);
+    let actual_long = matches!(actual, Long | LongOffset | LongGeneric);
+    let same_family = matches!(
+        (requested, actual),
+        (Short | Long, Short | Long)
+            | (ShortOffset | LongOffset, ShortOffset | LongOffset)
+            | (ShortGeneric | LongGeneric, ShortGeneric | LongGeneric)
+    );
+    if same_family {
+        if actual_long { 3 } else { 6 }
+    } else if requested_long == actual_long {
+        14
+    } else {
+        15
+    }
+}
 pub fn best_fit_score(options: Components, format: Components) -> i32 {
     let format = with_requested_precision(options, format);
     let mut score = 0;
@@ -135,6 +156,9 @@ pub fn best_fit_score(options: Components, format: Components) -> i32 {
         match (options.get(field), format.get(field)) {
             (None, Some(_)) => score -= 20,
             (Some(_), None) => score -= 120,
+            (Some(Value::Zone(requested)), Some(Value::Zone(actual))) => {
+                score -= best_fit_zone_penalty(requested, actual);
+            }
             (Some(requested), Some(actual)) if requested != actual => {
                 score -= if requested.numeric() != actual.numeric() {
                     15

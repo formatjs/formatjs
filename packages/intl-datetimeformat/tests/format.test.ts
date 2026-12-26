@@ -6,20 +6,52 @@ import {
   toLocaleString,
   toLocaleTimeString,
 } from '#packages/intl-datetimeformat/to_locale_string'
+import bg from '#packages/intl-datetimeformat/tests/locale-data/bg.json' with {type: 'json'}
 import bs from '#packages/intl-datetimeformat/tests/locale-data/bs.json' with {type: 'json'}
+import ca from '#packages/intl-datetimeformat/tests/locale-data/ca.json' with {type: 'json'}
+import cs from '#packages/intl-datetimeformat/tests/locale-data/cs.json' with {type: 'json'}
 import de from '#packages/intl-datetimeformat/tests/locale-data/de.json' with {type: 'json'}
 import en from '#packages/intl-datetimeformat/tests/locale-data/en.json' with {type: 'json'}
 import enGB from '#packages/intl-datetimeformat/tests/locale-data/en-GB.json' with {type: 'json'}
+import eu from '#packages/intl-datetimeformat/tests/locale-data/eu.json' with {type: 'json'}
+import fa from '#packages/intl-datetimeformat/tests/locale-data/fa.json' with {type: 'json'}
 import fi from '#packages/intl-datetimeformat/tests/locale-data/fi.json' with {type: 'json'}
 import hiLatn from '#packages/intl-datetimeformat/tests/locale-data/hi-Latn.json' with {type: 'json'}
+import hr from '#packages/intl-datetimeformat/tests/locale-data/hr.json' with {type: 'json'}
 import ja from '#packages/intl-datetimeformat/tests/locale-data/ja.json' with {type: 'json'}
 import ko from '#packages/intl-datetimeformat/tests/locale-data/ko.json' with {type: 'json'}
 import ptPT from '#packages/intl-datetimeformat/tests/locale-data/pt-PT.json' with {type: 'json'}
 import ru from '#packages/intl-datetimeformat/tests/locale-data/ru.json' with {type: 'json'}
+import sq from '#packages/intl-datetimeformat/tests/locale-data/sq.json' with {type: 'json'}
 import th from '#packages/intl-datetimeformat/tests/locale-data/th.json' with {type: 'json'}
+import yue from '#packages/intl-datetimeformat/tests/locale-data/yue.json' with {type: 'json'}
+import zhHans from '#packages/intl-datetimeformat/tests/locale-data/zh-Hans.json' with {type: 'json'}
+import zhHant from '#packages/intl-datetimeformat/tests/locale-data/zh-Hant.json' with {type: 'json'}
 import {describe, expect, it} from 'vitest'
 DateTimeFormat.__addLocaleData(
-  ...([bs, de, en, enGB, fi, hiLatn, ja, ko, ptPT, ru, th] as any[])
+  ...([
+    bg,
+    bs,
+    ca,
+    cs,
+    de,
+    en,
+    enGB,
+    eu,
+    fa,
+    fi,
+    hiLatn,
+    hr,
+    ja,
+    ko,
+    ptPT,
+    ru,
+    sq,
+    th,
+    yue,
+    zhHans,
+    zhHant,
+  ] as any[])
 )
 DateTimeFormat.__addTZData(allData)
 
@@ -1094,3 +1126,364 @@ it.each([
     ).toBe(expected)
   }
 )
+
+describe('timeZoneName punctuation and template precedence (#8613)', () => {
+  const date = Date.UTC(2026, 6, 4, 18, 59, 5)
+  const nextDay = Date.UTC(2026, 6, 5, 20, 15, 30)
+  const baseOptions: Intl.DateTimeFormatOptions = {
+    calendar: 'gregory',
+    numberingSystem: 'latn',
+    timeZone: 'Asia/Tokyo',
+    hourCycle: 'h23',
+  }
+  const allTimeZoneNames = [
+    'short',
+    'long',
+    'shortGeneric',
+    'longGeneric',
+    'shortOffset',
+    'longOffset',
+  ] as const
+
+  it.each([
+    ['zh-Hant', 'short', '03:59 [GMT+9]', '03:59:05 [GMT+9]'],
+    ['zh-Hant', 'long', '03:59 [日本標準時間]', '03:59:05 [日本標準時間]'],
+    ['zh-Hant', 'shortGeneric', '03:59 [日本時間]', '03:59:05 [日本時間]'],
+    ['zh-Hant', 'longGeneric', '03:59 [日本時間]', '03:59:05 [日本時間]'],
+    ['zh-Hant', 'shortOffset', '03:59 [GMT+9]', '03:59:05 [GMT+9]'],
+    ['zh-Hant', 'longOffset', '03:59 [GMT+09:00]', '03:59:05 [GMT+09:00]'],
+    ['yue', 'short', '03:59 [GMT+9]', '03:59:05 [GMT+9]'],
+    ['yue', 'long', '03:59 [日本標準時間]', '03:59:05 [日本標準時間]'],
+    ['yue', 'shortGeneric', '03:59 [日本時間]', '03:59:05 [日本時間]'],
+    ['yue', 'longGeneric', '03:59 [日本時間]', '03:59:05 [日本時間]'],
+    ['yue', 'shortOffset', '03:59 [GMT+9]', '03:59:05 [GMT+9]'],
+    ['yue', 'longOffset', '03:59 [GMT+09:00]', '03:59:05 [GMT+09:00]'],
+    ['sq', 'short', '03:59, GMT+9', '03:59:05, GMT+9'],
+    [
+      'sq',
+      'long',
+      '03:59, Ora standarde e Japonisë',
+      '03:59:05, Ora standarde e Japonisë',
+    ],
+    ['sq', 'shortGeneric', '03:59, Ora: Japoni', '03:59:05, Ora: Japoni'],
+    ['sq', 'longGeneric', '03:59, Ora e Japonisë', '03:59:05, Ora e Japonisë'],
+    ['sq', 'shortOffset', '03:59, GMT+9', '03:59:05, GMT+9'],
+    ['sq', 'longOffset', '03:59, GMT+09:00', '03:59:05, GMT+09:00'],
+    ['bg', 'short', '03:59 ч. Гринуич+9', '03:59:05 ч. Гринуич+9'],
+    [
+      'bg',
+      'long',
+      '03:59 ч. Японско стандартно време',
+      '03:59:05 ч. Японско стандартно време',
+    ],
+    ['bg', 'shortGeneric', '03:59 ч. Япония', '03:59:05 ч. Япония'],
+    [
+      'bg',
+      'longGeneric',
+      '03:59 ч. Японско време',
+      '03:59:05 ч. Японско време',
+    ],
+    ['bg', 'shortOffset', '03:59 ч. Гринуич+9', '03:59:05 ч. Гринуич+9'],
+    ['bg', 'longOffset', '03:59 ч. Гринуич+09:00', '03:59:05 ч. Гринуич+09:00'],
+  ] as const)(
+    'preserves zone punctuation without stray literals for %s (%s)',
+    (locale, timeZoneName, expectedHm, expectedHms) => {
+      const hm = new DateTimeFormat(locale, {
+        ...baseOptions,
+        hour: '2-digit',
+        minute: '2-digit',
+        timeZoneName,
+      })
+      const hms = new DateTimeFormat(locale, {
+        ...baseOptions,
+        hour: '2-digit',
+        minute: '2-digit',
+        second: '2-digit',
+        timeZoneName,
+      })
+      expect(hm.format(date)).toBe(expectedHm)
+      expect(hms.format(date)).toBe(expectedHms)
+      expect(
+        hm
+          .formatToParts(date)
+          .map(p => p.value)
+          .join('')
+      ).toBe(expectedHm)
+      expect(
+        hms
+          .formatToParts(date)
+          .map(p => p.value)
+          .join('')
+      ).toBe(expectedHms)
+    }
+  )
+
+  it.each([
+    [
+      'zh-Hans',
+      {hour: '2-digit', minute: '2-digit', second: '2-digit'},
+      'short',
+      'GMT+9 03:59:05',
+    ],
+    [
+      'zh-Hans',
+      {hour: '2-digit', minute: '2-digit', second: '2-digit'},
+      'long',
+      '日本标准时间 03:59:05',
+    ],
+    [
+      'zh-Hans',
+      {hour: '2-digit', minute: '2-digit', second: '2-digit'},
+      'shortOffset',
+      'GMT+9 03:59:05',
+    ],
+    [
+      'zh-Hans',
+      {hour: '2-digit', minute: '2-digit', second: '2-digit'},
+      'longOffset',
+      'GMT+09:00 03:59:05',
+    ],
+    ['zh-Hans', {hour: '2-digit', minute: '2-digit'}, 'short', 'GMT+9 03:59'],
+    [
+      'fa',
+      {hour: 'numeric', minute: '2-digit'},
+      'short',
+      '3:59 (\u200e+9 گرینویچ)',
+    ],
+    [
+      'fa',
+      {hour: 'numeric', minute: '2-digit'},
+      'long',
+      '3:59 (وقت عادی ژاپن)',
+    ],
+    [
+      'fa',
+      {hour: 'numeric', minute: '2-digit'},
+      'shortGeneric',
+      '3:59 (وقت ژاپن)',
+    ],
+    [
+      'fa',
+      {hour: 'numeric', minute: '2-digit'},
+      'longGeneric',
+      '3:59 (وقت ژاپن)',
+    ],
+    [
+      'fa',
+      {hour: 'numeric', minute: '2-digit'},
+      'shortOffset',
+      '3:59 (\u200e+9 گرینویچ)',
+    ],
+    [
+      'fa',
+      {hour: 'numeric', minute: '2-digit'},
+      'longOffset',
+      '3:59 (\u200e+09:00 گرینویچ)',
+    ],
+    [
+      'fa',
+      {hour: 'numeric', minute: '2-digit', second: '2-digit'},
+      'short',
+      '3:59:05 (\u200e+9 گرینویچ)',
+    ],
+    [
+      'fa',
+      {hour: 'numeric', minute: '2-digit', second: '2-digit'},
+      'long',
+      '3:59:05 (وقت عادی ژاپن)',
+    ],
+    [
+      'eu',
+      {hour: '2-digit', minute: '2-digit', second: '2-digit'},
+      'short',
+      '03:59:05 (GMT+9)',
+    ],
+    [
+      'eu',
+      {hour: '2-digit', minute: '2-digit', second: '2-digit'},
+      'long',
+      '03:59:05 (Japoniako ordu estandarra)',
+    ],
+    [
+      'eu',
+      {hour: '2-digit', minute: '2-digit', second: '2-digit'},
+      'shortOffset',
+      '03:59:05 (GMT+9)',
+    ],
+    ['eu', {hour: '2-digit', minute: '2-digit'}, 'short', '03:59 GMT+9'],
+    [
+      'hr',
+      {hour: '2-digit', minute: '2-digit', second: '2-digit'},
+      'short',
+      '03:59:05 GMT+9',
+    ],
+    [
+      'hr',
+      {hour: '2-digit', minute: '2-digit', second: '2-digit'},
+      'long',
+      '03:59:05 (japansko standardno vrijeme)',
+    ],
+    [
+      'hr',
+      {hour: '2-digit', minute: '2-digit', second: '2-digit'},
+      'shortOffset',
+      '03:59:05 (GMT+9)',
+    ],
+    [
+      'hr',
+      {hour: '2-digit', minute: '2-digit', second: '2-digit'},
+      'longOffset',
+      '03:59:05 (GMT+09:00)',
+    ],
+    [
+      'zh-Hans',
+      {hour: 'numeric', minute: 'numeric', second: 'numeric'},
+      'short',
+      'GMT+9 03:59:05',
+    ],
+    [
+      'zh-Hans',
+      {hour: 'numeric', minute: 'numeric', second: 'numeric'},
+      'shortOffset',
+      'GMT+9 03:59:05',
+    ],
+    [
+      'ca',
+      {hour: '2-digit', minute: '2-digit'},
+      'longGeneric',
+      '03:59 (Hora del Japó)',
+    ],
+    [
+      'ca',
+      {hour: '2-digit', minute: '2-digit', second: '2-digit'},
+      'longGeneric',
+      '03:59:05 (Hora del Japó)',
+    ],
+    [
+      'ca',
+      {hour: '2-digit', minute: '2-digit', second: '2-digit'},
+      'long',
+      '03:59:05 (Hora estàndard del Japó)',
+    ],
+    [
+      'ca',
+      {hour: '2-digit', minute: '2-digit', second: '2-digit'},
+      'short',
+      '03:59:05 GMT+9',
+    ],
+    [
+      'cs',
+      {hour: '2-digit', minute: '2-digit'},
+      'longGeneric',
+      '03:59, japonský čas',
+    ],
+    [
+      'cs',
+      {hour: '2-digit', minute: '2-digit', second: '2-digit'},
+      'longGeneric',
+      '03:59:05, japonský čas',
+    ],
+    [
+      'cs',
+      {hour: '2-digit', minute: '2-digit', second: '2-digit'},
+      'long',
+      '03:59:05, japonský standardní čas',
+    ],
+    [
+      'cs',
+      {hour: '2-digit', minute: '2-digit', second: '2-digit'},
+      'short',
+      '03:59:05 GMT+9',
+    ],
+  ] as Array<
+    [
+      string,
+      Intl.DateTimeFormatOptions,
+      Intl.DateTimeFormatOptions['timeZoneName'],
+      string,
+    ]
+  >)(
+    'matches ICU template precedence for %s (%j, %s)',
+    (locale, timeOptions, timeZoneName, expected) => {
+      const formatter = new DateTimeFormat(locale, {
+        ...baseOptions,
+        ...timeOptions,
+        timeZoneName,
+      })
+      expect(formatter.format(date)).toBe(expected)
+    }
+  )
+
+  it.each([
+    'zh-Hant',
+    'yue',
+    'sq',
+    'bg',
+    'fa',
+    'zh-Hans',
+    'eu',
+    'hr',
+    'ca',
+    'cs',
+  ])(
+    'avoids stray punctuation in formatRange across all timeZoneName values for %s',
+    locale => {
+      for (const timeZoneName of allTimeZoneNames) {
+        for (const second of [undefined, '2-digit'] as const) {
+          const formatter = new DateTimeFormat(locale, {
+            ...baseOptions,
+            month: 'short',
+            day: 'numeric',
+            hour: '2-digit',
+            minute: '2-digit',
+            ...(second ? {second} : {}),
+            timeZoneName,
+          })
+          const formatted = formatter.formatRange(date, nextDay)
+          expect(formatted).not.toMatch(/\[\]|,,|ч\.\s*ч\./)
+          const parts = formatter.formatRangeToParts(date, nextDay)
+          expect(parts.map(p => p.value).join('')).toBe(formatted)
+          expect(parts.some(p => p.type === 'timeZoneName')).toBe(true)
+        }
+      }
+    }
+  )
+
+  it('keeps spacing in zh-Hans Hms formatRange with short timeZoneName', () => {
+    const formatter = new DateTimeFormat('zh-Hans', {
+      ...baseOptions,
+      month: 'short',
+      day: 'numeric',
+      hour: '2-digit',
+      minute: '2-digit',
+      second: '2-digit',
+      timeZoneName: 'short',
+    })
+    const formatted = formatter.formatRange(date, nextDay)
+    expect(formatted).toContain('GMT+9 03:59:05')
+    expect(formatted).toContain('GMT+9 05:15:30')
+  })
+
+  it('preserves zone punctuation in zh-Hant, yue, sq, and bg formatRange', () => {
+    const opts: Intl.DateTimeFormatOptions = {
+      ...baseOptions,
+      month: 'short',
+      day: 'numeric',
+      hour: '2-digit',
+      minute: '2-digit',
+      timeZoneName: 'short',
+    }
+    expect(
+      new DateTimeFormat('zh-Hant', opts).formatRange(date, nextDay)
+    ).toContain('03:59 [GMT+9]')
+    expect(
+      new DateTimeFormat('yue', opts).formatRange(date, nextDay)
+    ).toContain('03:59 [GMT+9]')
+    expect(new DateTimeFormat('sq', opts).formatRange(date, nextDay)).toContain(
+      '03:59, GMT+9'
+    )
+    expect(new DateTimeFormat('bg', opts).formatRange(date, nextDay)).toContain(
+      '03:59 ч. Гринуич+9'
+    )
+  })
+})
