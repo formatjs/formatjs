@@ -197,8 +197,8 @@ importers:
         specifier: 0.0.11
         version: 0.0.11(react-scripts@5.0.1(@babel/plugin-syntax-flow@7.29.7(@babel/core@7.29.7(supports-color@8.1.1)))(@babel/plugin-transform-react-jsx@7.29.7(@babel/core@7.29.7(supports-color@8.1.1))(supports-color@8.1.1))(@types/babel__core@7.20.5)(clean-css@5.3.3)(cssnano@5.1.15(postcss@8.5.15))(csso@4.2.0)(debug@4.4.3(supports-color@8.1.1))(eslint@10.17.0(jiti@1.21.7)(supports-color@8.1.1))(html-minifier-terser@6.1.0)(react@19.3.1)(supports-color@8.1.1)(type-fest@0.21.3)(typescript@7.1.2))
       babel-plugin-formatjs:
-        specifier: 13.0.11
-        version: 13.0.11
+        specifier: 13.0.12
+        version: 13.0.12
       eslint-plugin-formatjs:
         specifier: 8.6.0
         version: 8.6.0(eslint@10.17.0(jiti@1.21.7)(supports-color@8.1.1))
@@ -1178,6 +1178,10 @@ packages:
     peerDependenciesMeta:
       ts-jest:
         optional: true
+
+  '@formatjs/ts-transformer@5.0.0':
+    resolution: {integrity: sha512-dhIYJdgQQRbjIgBrhVCRi9eLxFuXhC9GC//ah0C8i0RS2EXqCFRFvkd301FIRms7xS/X71UljL93a9XXfwJ2OA==}
+    engines: {node: '>= 20.12.0'}
 
   '@humanfs/core@0.19.2':
     resolution: {integrity: sha512-UhXNm+CFMWcbChXywFwkmhqjs3PRCmcSa/hfBgLIb7oQ5HNb1wS0icWsGtSAUNgefHeI+eBrA8I1fxmbHsGdvA==}
@@ -2176,8 +2180,8 @@ packages:
       '@babel/core': ^7.0.0
       webpack: '>=2'
 
-  babel-plugin-formatjs@13.0.11:
-    resolution: {integrity: sha512-V60v3YR+nUxX5OkHCQsiyEgiZ4j6qDRej/2qUronh3ne4PyTbVbomigl3zhxv42YXD8AJ8pOb72ozYFFjdbDNQ==}
+  babel-plugin-formatjs@13.0.12:
+    resolution: {integrity: sha512-+EMjl9WFAiv0IqHOfPxXGVADRb3/ml2wMrjikUctFJXxRQVVCV0RFJkEVVzZYOxRTp/f2wDRuajrekwqbsfjDg==}
 
   babel-plugin-istanbul@6.1.1:
     resolution: {integrity: sha512-Y1IQok9821cC9onCx5otgFfRm7Lm+I+wwxOx738M/WLPZ9Q42m4IG5W0FNX8WLL2gYMZo3JkuXIH2DOpWM+qwA==}
@@ -7695,6 +7699,13 @@ snapshots:
       json-stable-stringify: 1.3.0
       typescript: 7.1.2
 
+  '@formatjs/ts-transformer@5.0.0':
+    dependencies:
+      '@formatjs/icu-messageformat-parser': 3.5.23
+      '@types/node': 24.12.4
+      json-stable-stringify: 1.3.0
+      typescript: 7.1.2
+
   '@humanfs/core@0.19.2':
     dependencies:
       '@humanfs/types': 0.15.0
@@ -8831,18 +8842,16 @@ snapshots:
       schema-utils: 2.7.1
       webpack: 5.107.2(clean-css@5.3.3)(cssnano@5.1.15(postcss@8.5.15))(csso@4.2.0)(html-minifier-terser@6.1.0)(postcss@8.5.15)
 
-  babel-plugin-formatjs@13.0.11:
+  babel-plugin-formatjs@13.0.12:
     dependencies:
       '@babel/core': 8.0.1
       '@babel/helper-plugin-utils': 8.0.1(@babel/core@8.0.1)
       '@babel/types': 8.0.4
       '@formatjs/icu-messageformat-parser': 3.5.23
-      '@formatjs/ts-transformer': 4.5.3
+      '@formatjs/ts-transformer': 5.0.0
       '@types/babel__core': 7.20.5
       '@types/babel__helper-plugin-utils': 7.10.3
       '@types/convert-source-map': 2.0.3
-    transitivePeerDependencies:
-      - ts-jest
 
   babel-plugin-istanbul@6.1.1(supports-color@8.1.1):
     dependencies:
