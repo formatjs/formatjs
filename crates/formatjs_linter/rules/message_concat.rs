@@ -1,8 +1,10 @@
 use crate::config::Settings;
 use crate::diagnostic::{LintDiagnostic, Severity};
 use crate::rules::LintContext;
+use crate::rules::usage::is_match_text;
 use crate::type_context::FormatMessageCallResolution;
 use oxc::ast_visit::{Visit, walk};
+use oxc_ast::AstKind;
 use oxc_ast::ast::{
     ArrowFunctionExpression, AssignmentExpression, AssignmentOperator, AssignmentTarget,
     BinaryExpression, BinaryOperator, BindingPattern, BlockStatement, CallExpression, CatchClause,
@@ -30,6 +32,7 @@ pub fn check_program_message_concat<'a>(ctx: &mut LintContext<'a>, program: &Pro
         ctx,
         severity,
         scopes: vec![HashMap::new()],
+        ancestors: Vec::new(),
     };
     visitor.visit_program(program);
 }
@@ -41,6 +44,14 @@ struct MessageConcatVisitor<'a, 'b> {
     /// `formatMessage(...)` result. Storing `false` for non-message bindings ensures
     /// inner declarations and parameters cleanly shadow outer message variables.
     scopes: Vec<HashMap<String, bool>>,
+    /// Enclosing AST nodes, outermost first.
+    ancestors: Vec<AstKind<'a>>,
+}
+
+/// One part of a concatenation: static text, or an expression and whether it is a message.
+enum Piece<'r> {
+    Text(&'r str),
+    Expression { is_message: bool },
 }
 
 impl<'a, 'b> MessageConcatVisitor<'a, 'b> {
@@ -166,6 +177,21 @@ impl<'a, 'b> MessageConcatVisitor<'a, 'b> {
         }
     }
 
+    /// Reports a `+` expression or template literal unless its parts are independent of each
+    /// other's grammar or its text is never displayed.
+    fn check_pieces(&mut self, pieces: &[Piece<'_>], span: Span) {
+        let has_message = pieces
+            .iter()
+            .any(|piece| matches!(piece, Piece::Expression { is_message: true }));
+        if has_message
+            && !is_separated_list(pieces)
+            && !is_url_query(pieces)
+            && !is_match_text(&self.ancestors, span)
+        {
+            self.report(span);
+        }
+    }
+
     fn report(&mut self, span: Span) {
         self.ctx
             .report(LintDiagnostic::new(RULE, self.severity, MESSAGE, span));
@@ -173,6 +199,14 @@ impl<'a, 'b> MessageConcatVisitor<'a, 'b> {
 }
 
 impl<'a, 'b> Visit<'a> for MessageConcatVisitor<'a, 'b> {
+    fn enter_node(&mut self, kind: AstKind<'a>) {
+        self.ancestors.push(kind);
+    }
+
+    fn leave_node(&mut self, _kind: AstKind<'a>) {
+        self.ancestors.pop();
+    }
+
     fn visit_block_statement(&mut self, block: &BlockStatement<'a>) {
         self.push_scope();
         walk::walk_block_statement(self, block);
@@ -288,12 +322,25 @@ impl<'a, 'b> Visit<'a> for MessageConcatVisitor<'a, 'b> {
             collect_add_operands(&bin.left, &mut operands);
             collect_add_operands(&bin.right, &mut operands);
 
-            if operands.iter().any(|op| self.is_message_expr(op)) {
-                self.report(bin.span);
-            }
+            let pieces: Vec<Piece<'_>> = operands
+                .iter()
+                .map(|op| match op {
+                    Expression::StringLiteral(text) => {
+                        Piece::Text(text.value.as_str().unwrap_or_default())
+                    }
+                    _ => Piece::Expression {
+                        is_message: self.is_message_expr(op),
+                    },
+                })
+                .collect();
+            self.check_pieces(&pieces, bin.span);
+
+            let kind = AstKind::BinaryExpression(self.alloc(bin));
+            self.enter_node(kind);
             for op in operands {
                 self.visit_expression(op);
             }
+            self.leave_node(kind);
             return;
         }
         walk::walk_binary_expression(self, bin);
@@ -307,20 +354,75 @@ impl<'a, 'b> Visit<'a> for MessageConcatVisitor<'a, 'b> {
     }
 
     fn visit_template_literal(&mut self, tpl: &TemplateLiteral<'a>) {
-        let has_surrounding_or_multiple =
-            tpl.expressions.len() > 1 || tpl.quasis.iter().any(|q| !q.value.raw.is_empty());
-
-        if has_surrounding_or_multiple
-            && tpl
-                .expressions
-                .iter()
-                .any(|expr| self.is_message_expr(expr))
-        {
-            self.report(tpl.span);
+        let mut pieces = Vec::with_capacity(tpl.quasis.len() + tpl.expressions.len());
+        for (index, quasi) in tpl.quasis.iter().enumerate() {
+            let cooked = quasi.value.cooked.as_ref().and_then(|text| text.as_str());
+            pieces.push(Piece::Text(cooked.unwrap_or(quasi.value.raw.as_str())));
+            if let Some(expr) = tpl.expressions.get(index) {
+                pieces.push(Piece::Expression {
+                    is_message: self.is_message_expr(expr),
+                });
+            }
         }
+        self.check_pieces(&pieces, tpl.span);
 
         walk::walk_template_literal(self, tpl);
     }
+}
+
+/// `true` if every expression is set apart by a line break or a neutral mark (`·`, `•`, `|`), so
+/// the parts never form one sentence. Also true for a lone expression without any text.
+fn is_separated_list(pieces: &[Piece<'_>]) -> bool {
+    let mut separated = true;
+    for piece in pieces {
+        match piece {
+            Piece::Text(text) => {
+                if text.is_empty() {
+                    continue;
+                }
+                if !text.contains(['\n', '·', '•', '|'])
+                    || !text
+                        .chars()
+                        .all(|c| c.is_whitespace() || matches!(c, '·' | '•' | '|'))
+                {
+                    return false;
+                }
+                separated = true;
+            }
+            Piece::Expression { .. } => {
+                if !separated {
+                    return false;
+                }
+                separated = false;
+            }
+        }
+    }
+    true
+}
+
+/// `true` if every message is a URL query parameter value (`?q=${message}`).
+fn is_url_query(pieces: &[Piece<'_>]) -> bool {
+    let mut preceding = "";
+    for piece in pieces {
+        match piece {
+            Piece::Text(text) => preceding = text,
+            Piece::Expression { is_message } => {
+                if *is_message && !ends_with_query_parameter(preceding) {
+                    return false;
+                }
+                preceding = "";
+            }
+        }
+    }
+    true
+}
+
+fn ends_with_query_parameter(text: &str) -> bool {
+    let Some(head) = text.strip_suffix('=') else {
+        return false;
+    };
+    let name = head.trim_end_matches(|c: char| c.is_ascii_alphanumeric() || "_-.[]".contains(c));
+    name.len() < head.len() && name.ends_with(['?', '&'])
 }
 
 fn unwrap_expr<'r, 'a>(mut expr: &'r Expression<'a>) -> &'r Expression<'a> {
@@ -470,6 +572,43 @@ const ok = reassigned + '!';
 "#;
         let diags = lint_source(source, SourceType::ts(), &concat_config());
         assert!(diags.is_empty(), "expected no diagnostics, got: {diags:#?}");
+    }
+
+    #[test]
+    fn allows_separated_query_and_match_text_but_not_sentences() {
+        let source = r#"
+const msg = intl.formatMessage({ defaultMessage: 'Draft' });
+
+// Independent parts, URL values, and text that is never displayed.
+const lines = `${msg}\n${name}`;
+const dotted = `${msg} · ${name}`;
+const piped = msg + ' | ' + name;
+const url = `/search?sort=new&q=${msg}`;
+const found = `${msg} ${name}`.toLowerCase().includes(query);
+const same = `${msg} ${name}` === previous;
+console.log(`status: ${msg}`);
+"#;
+        let diags = lint_source(source, SourceType::ts(), &concat_config());
+        assert!(diags.is_empty(), "expected no diagnostics, got: {diags:#?}");
+
+        for expression in [
+            "`${msg} ${name}`",
+            "`${msg}, ${name}`",
+            "`${msg} (${count})`",
+            "`${msg}: ${name}`",
+            "`${msg} `",
+            "`${msg}${name}`",
+            "`${msg} · ${name} ${count}`",
+            "`${msg} · by ${name}`",
+            "`Search?q=${name} ${msg}`",
+            "`${msg} ${name}`.toUpperCase()",
+        ] {
+            let source = format!(
+                "const msg = intl.formatMessage({{ defaultMessage: 'Draft' }});\nconst out = {expression};\n"
+            );
+            let diags = lint_source(&source, SourceType::ts(), &concat_config());
+            assert_eq!(diags.len(), 1, "{expression}: {diags:#?}");
+        }
     }
 
     #[test]

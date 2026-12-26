@@ -150,17 +150,32 @@ Flags calls to `Date.prototype.toLocaleString()`,
 classes or plain objects defining similarly named methods are not flagged, and
 the rule is a graceful no-op when type-aware linting is disabled.
 
+`toLocale*String()` calls with a locale chosen at runtime are already localized
+and are not flagged. `toFixed()` is flagged only when the same expression shows
+the result to people: as JSX text, in an attribute such as `title` or
+`aria-label`, in a component's `value`, as a `formatMessage()` or
+`<FormattedMessage>` value, or as an element's `textContent`. Rounding, CSS, and
+SVG are not flagged. Neither is a result that is first stored in a variable,
+passed to another function, or returned from one, even if it is displayed later.
+
 ```ts
 // Invalid
 const label = createdAt.toLocaleDateString()
-const total = price.toFixed(2)
+const total = <p>{price.toFixed(2)}</p>
 
 // Valid
 const label = intl.formatDate(createdAt)
-const total = intl.formatNumber(price, {
-  minimumFractionDigits: 2,
-  maximumFractionDigits: 2,
-})
+const day = createdAt.toLocaleDateString(intl.locale)
+const rounded = Number(price.toFixed(2))
+const transform = `translateX(${offset.toFixed(1)}px)`
+const total = (
+  <p>
+    {intl.formatNumber(price, {
+      minimumFractionDigits: 2,
+      maximumFractionDigits: 2,
+    })}
+  </p>
+)
 ```
 
 ### `formatjs/no-message-concat`
@@ -175,6 +190,11 @@ flagging unrelated `formatMessage` methods on custom classes; without type
 information it falls back to syntactic `formatMessage` / `$formatMessage` /
 `$t` (and `settings.formatjs.additionalFunctionNames`) matching.
 
+Messages are not flagged when they are separated from other parts only by a line
+break or a neutral mark (`·`, `•`, `|`), used as a URL query value, or only
+searched, compared, or logged. Spaces, commas, colons, and parentheses are still
+flagged because their use differs between languages.
+
 ```ts
 // Invalid
 const heading = intl.formatMessage({defaultMessage: 'Hello'}) + ' ' + userName
@@ -186,6 +206,7 @@ const heading = intl.formatMessage(
   {defaultMessage: 'Hello {userName}'},
   {userName}
 )
+const details = `${intl.formatMessage({defaultMessage: 'Draft'})} · ${userName}`
 ```
 
 ### `formatjs/no-hardcoded-locale`
@@ -226,14 +247,22 @@ array, readonly array, or tuple of `string` and either no comparator is provided
 `Intl.Collator` or `localeCompare` are not flagged, and the rule is a graceful
 no-op when type-aware linting is disabled.
 
+Code-unit order is fine when it only has to be stable. The rule therefore skips
+sorts of `Object.keys()`, `Object.getOwnPropertyNames()`, and `readdir()`
+results, and sorts that are passed to `JSON.stringify()`, logged, compared with
+another array, or joined with a separator that has no whitespace. If you show
+object keys to people, sort them with a collator.
+
 ```ts
 // Invalid
 names.sort()
+names.sort().join(', ')
 names.toSorted((a, b) => (a < b ? -1 : a > b ? 1 : 0))
 
 // Valid
 names.sort(new Intl.Collator(intl.locale).compare)
 names.toSorted((a, b) => a.localeCompare(b, intl.locale))
+const cacheKey = ids.sort().join(',')
 ```
 
 ### `formatjs/no-manual-plural`

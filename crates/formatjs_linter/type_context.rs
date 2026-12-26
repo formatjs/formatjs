@@ -2927,11 +2927,11 @@ const a = importedDate.toLocaleString();
 const b = importedDate.toLocaleDateString();
 const c = importedDate.toLocaleTimeString();
 const d = importedPrice.toLocaleString();
-const e = importedPrice.toFixed(2);
+document.body.textContent = importedPrice.toFixed(2);
 const f = maybeDate?.toLocaleDateString();
-const g = maybeNum?.toFixed(1);
+document.body.textContent = maybeNum?.toFixed(1);
 const h = dateOrNum.toLocaleString();
-const i = (42).toFixed(0);
+document.body.textContent = (42).toFixed(0);
 // Plus formatGeneric above -> 10 diagnostics total!
 
 // Negative cases (must produce 0 diagnostics):
@@ -2939,21 +2939,21 @@ const custom = new CustomFormatter();
 custom.toLocaleString();
 custom.toLocaleDateString();
 custom.toLocaleTimeString();
-custom.toFixed(2);
+document.body.textContent = custom.toFixed(2);
 
 const plainObj = {
   toLocaleString: () => "ok",
   toFixed: () => "0",
 };
 plainObj.toLocaleString();
-plainObj.toFixed();
+document.body.textContent = plainObj.toFixed();
 
 const arr = [1, 2, 3];
 arr.toLocaleString();
 
 big.toLocaleString();
 anyVal.toLocaleString();
-anyVal.toFixed(2);
+document.body.textContent = anyVal.toFixed(2);
 (unknownVal as any).toLocaleString();
 numOrStr.toLocaleString();
 dateOrCustom.toLocaleString();
@@ -2999,6 +2999,167 @@ const suppressed = new Date().toLocaleString();
                 .iter()
                 .any(|d| d.rule == "no-native-locale-format"),
             "strict should not enable no-native-locale-format"
+        );
+    }
+
+    /// Lints `prelude` followed by each statement on its own and returns the statements that
+    /// `rule` reported.
+    fn reported_statements<'s>(
+        prelude: &str,
+        statements: &[&'s str],
+        cfg: &LintConfig,
+        rule: &str,
+    ) -> Vec<&'s str> {
+        let mut source = format!("{prelude}\n");
+        let mut ranges = Vec::new();
+        for statement in statements {
+            let start = source.len();
+            source.push_str(statement);
+            ranges.push(start..source.len());
+            source.push('\n');
+        }
+        let (dir, project) = create_ts_project(&[("app.tsx", &source)]);
+        let diags = lint_project_file(&dir, &project, "app.tsx", cfg);
+        assert!(diags.iter().all(|diag| diag.rule == rule), "{diags:#?}");
+        statements
+            .iter()
+            .zip(ranges)
+            .filter(|(_, range)| {
+                diags
+                    .iter()
+                    .any(|diag| range.contains(&(diag.span().start as usize)))
+            })
+            .map(|(statement, _)| *statement)
+            .collect()
+    }
+
+    #[test]
+    fn no_native_locale_format_reports_only_displayed_numbers() {
+        let prelude = r#"
+declare const n: number;
+declare const m: number;
+declare const first: boolean;
+declare const date: Date;
+declare const message: any;
+declare const intl: { locale: string; formatMessage(message: any, values?: any): string };
+declare const element: any;
+declare const points: { x: number; y: number }[];
+declare function Meter(props: any): any;
+declare function FormattedMessage(props: any): any;
+declare function show(value: string): void;
+"#;
+        let mut cfg = LintConfig::default();
+        cfg.rules.no_native_locale_format = RuleEntry::error();
+        let rule = "no-native-locale-format";
+
+        let allowed = [
+            // Rounding, comparison, and logging.
+            "Number(n.toFixed(2));",
+            "n.toFixed(2) === m.toFixed(2);",
+            "console.log(`took ${n.toFixed(1)} ms`);",
+            // CSS and SVG.
+            "`translate(${n.toFixed(1)}%, ${m.toFixed(1)}%)`;",
+            "element.style.opacity = n.toFixed(2);",
+            "element.setAttribute('cx', n.toFixed(1));",
+            "<div style={{ width: `${n.toFixed(1)}%` }} />;",
+            "<style>{`.bar { width: ${n.toFixed(1)}%; }`}</style>;",
+            "<path d={`M${n.toFixed(1)} ${m.toFixed(1)}`} />;",
+            "<Meter points={points.map((p) => p.x.toFixed(1)).join(' ')} />;",
+            // Machine-readable form values.
+            "<input value={n.toFixed(1)} />;",
+            // The message or component can still format a number.
+            "intl.formatMessage(message, { share: Number(n.toFixed(1)) });",
+            "<Meter value={Number(n.toFixed(1))} />;",
+            "<p>{n.toFixed(1) === '0.0' ? null : 'Some'}</p>;",
+            // The consumer is not part of the expression.
+            "const rounded = n.toFixed(1);",
+            "show(n.toFixed(2));",
+            "const format = (value: number) => `${value.toFixed(1)}%`;",
+            // Already localized.
+            "date.toLocaleDateString(intl.locale);",
+            "n.toLocaleString([intl.locale, 'en']);",
+        ];
+        assert_eq!(
+            reported_statements(prelude, &allowed, &cfg, rule),
+            Vec::<&str>::new()
+        );
+
+        let displayed = [
+            "<p>{n.toFixed(1)}</p>;",
+            "<>{first && `${n.toFixed(1)}%`}</>;",
+            "<p>{first ? n.toFixed(1) + ' MB' : null}</p>;",
+            "<p>{n.toFixed(1).replace('.0', '')}</p>;",
+            "<p>{Number(n.toFixed(1))}</p>;",
+            "<p>{`${+n.toFixed(1)}%`}</p>;",
+            "<p>{points.map((p) => p.x.toFixed(1)).join(' / ')}</p>;",
+            "<p>{points.map((p) => <b>{p.x.toFixed(1)}</b>)}</p>;",
+            "<p title={`${n.toFixed(1)}, ${m.toFixed(1)}`} />;",
+            "<Meter value={n.toFixed(1)} />;",
+            "intl.formatMessage(message, { share: n.toFixed(1) });",
+            "<FormattedMessage id=\"share\" values={{ share: `${n.toFixed(1)}%` }} />;",
+            "element.textContent = n.toFixed(1);",
+            "element.setAttribute('aria-label', n.toFixed(1));",
+            "date.toLocaleDateString();",
+            "date.toLocaleDateString(undefined, { month: 'short' });",
+            "date.toLocaleDateString('en-US');",
+            "n.toLocaleString(['en-US']);",
+        ];
+        assert_eq!(
+            reported_statements(prelude, &displayed, &cfg, rule),
+            displayed
+        );
+    }
+
+    #[test]
+    fn no_unlocalized_sort_skips_order_that_only_has_to_be_stable() {
+        let prelude = r#"
+declare const names: string[];
+declare const others: string[];
+declare const record: Record<string, number>;
+declare const first: boolean;
+declare function readdirSync(path: string): string[];
+declare function readdir(path: string): Promise<string[]>;
+declare function isEqual(a: unknown, b: unknown): boolean;
+declare function expect(value: unknown): any;
+declare function show(value: unknown): void;
+"#;
+        let mut cfg = LintConfig::default();
+        cfg.rules.no_unlocalized_sort = RuleEntry::error();
+        let rule = "no-unlocalized-sort";
+
+        let stable = [
+            "JSON.stringify([...names].sort());",
+            "JSON.stringify({ names: first ? names.toSorted() : null });",
+            "names.sort().join(',');",
+            "names.sort().map((name) => name.trim()).join('|');",
+            "names.sort().join();",
+            "names.toSorted().every((name, index) => name === others[index]);",
+            "isEqual(names.toSorted(), others.toSorted());",
+            "expect(names.sort()).toEqual(others.sort());",
+            "console.log(names.sort());",
+            "Object.keys(record).sort();",
+            "Object.keys(record).filter((key) => key !== 'id').sort();",
+            "readdirSync('.').sort();",
+            "async function list() { return (await readdir('.')).sort(); }",
+        ];
+        assert_eq!(
+            reported_statements(prelude, &stable, &cfg, rule),
+            Vec::<&str>::new()
+        );
+
+        let displayed = [
+            "show(names.sort());",
+            "names.sort().join(', ');",
+            "names.sort().join('\\n');",
+            "names.sort().map((name) => `<li>${name}</li>`).join('');",
+            "names.sort().map((name) => <li>{name}</li>);",
+            "Object.values({ name: 'value' }).sort();",
+            "Object.keys(record).map((key) => key.toUpperCase()).sort();",
+            "const sorted = names.toSorted();",
+        ];
+        assert_eq!(
+            reported_statements(prelude, &displayed, &cfg, rule),
+            displayed
         );
     }
 
