@@ -49,7 +49,14 @@ const LOCATION_TIMEZONE_RE =
 
 const territoryToTimezonesMap = Object.keys(tz).reduce(
   (all: Record<string, string[]>, zone: string) => {
-    const timezone = tz[zone as keyof typeof tz]
+    const timezone: TzEntry = tz[zone as keyof typeof tz]
+
+    // A deprecated ID can name a zone in another region: "umjon" (Johnston
+    // Atoll) prefers "ushnl", but Pacific/Honolulu is not a zone of "um".
+    if (timezone._deprecated) {
+      return all
+    }
+
     const territory = getTimezoneTerritory(zone, timezone)
     const val = getTimezoneAlias(timezone)
 

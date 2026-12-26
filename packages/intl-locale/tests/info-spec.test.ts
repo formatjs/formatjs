@@ -80,6 +80,7 @@ describe('Locale information follows script metadata and formatter defaults', ()
     ['JE', ['Europe/Jersey']],
     ['MF', ['America/Marigot']],
     ['PS', ['Asia/Gaza', 'Asia/Hebron']],
+    ['UM', ['Pacific/Midway', 'Pacific/Wake']],
   ] as const) {
     it(`returns the time zones of ${region} by CLDR region`, () => {
       expect(new Locale(`und-${region}`).getTimeZones()).toEqual(zones)

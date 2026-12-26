@@ -58,6 +58,23 @@ script-directions.ts → script-directions.ts
 - Static lookups via helper functions: `getCalendarPreferenceDataForRegion()`, `getWeekDataForRegion()`, `getHourCyclesPreferenceDataForLocaleOrRegion()`, `getTimeZonePreferenceForRegion()`
 - Region is resolved from the locale tag (e.g., `en-US` → `US`)
 
+## Time zone regions
+
+`timezones.ts` takes a zone's region from `_region`, or from the first two
+letters of a five-letter ID. It skips deprecated IDs: `umjon` prefers `ushnl`,
+which would put `Pacific/Honolulu` in `UM`. Region `001` maps to `UTC`.
+
+`//conformance-tests/icu4j:locale_time_zone_fixtures` lists ICU 79's
+`CANONICAL_LOCATION` zones for every `AA`-`ZZ` and `000`-`999` region.
+TypeScript, Rust and ICU4C are all checked against it. `001` is the only
+exception, because ICU has no location zones for the world.
+
+```bash
+bazel test //packages/intl-locale:icu_time_zones_test \
+  //crates/intl_locale:intl_locale_test \
+  //conformance-tests/icu4c:locale_time_zones_conformance_test
+```
+
 ## Weekday and numeric options
 
 `firstDayOfWeek` accepts Unicode type identifiers such as `mon`. Numeric strings

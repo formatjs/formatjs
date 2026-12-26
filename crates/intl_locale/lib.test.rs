@@ -315,3 +315,30 @@ fn unicode_keywords_preserve_empty_types_and_private_subtags() {
     );
     assert!(!model.numeric());
 }
+
+#[test]
+fn time_zones_match_icu_for_every_region_code() {
+    let fixtures =
+        std::fs::read_to_string(std::env::var("ICU_TIME_ZONE_FIXTURES").unwrap()).unwrap();
+    let mut icu: std::collections::HashMap<&str, Vec<&str>> = fixtures
+        .lines()
+        .map(|row| {
+            let (region, zones) = row.split_once('\t').unwrap();
+            (region, zones.split_terminator(' ').collect())
+        })
+        .collect();
+    assert_eq!(icu.len(), 26 * 26 + 1000);
+    // ICU has no location zones for the world. ECMA-402 TG2 chose UTC.
+    icu.insert("001", vec!["UTC"]);
+    let mut differences = Vec::new();
+    for region in icu.keys() {
+        // A deprecated region such as "BU" is replaced before the lookup.
+        let value = locale(&format!("und-{region}"));
+        let actual = value.time_zones().unwrap();
+        let expected = &icu[value.region().unwrap()];
+        if actual != *expected {
+            differences.push(format!("{region}: {actual:?} != {expected:?}"));
+        }
+    }
+    assert!(differences.is_empty(), "{differences:#?}");
+}
