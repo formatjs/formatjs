@@ -602,7 +602,7 @@ importers:
         version: 0.163.0
       oxfmt:
         specifier: ^0.83.0
-        version: 0.83.0(svelte@5.61.1)
+        version: 0.83.0(svelte@5.62.0)
       oxlint:
         specifier: ^1.64.0
         version: 1.98.0
@@ -671,7 +671,7 @@ importers:
         version: 7.1.5
       svelte:
         specifier: ^5.0.0
-        version: 5.61.1
+        version: 5.62.0
       tailwind-merge:
         specifier: ^3.4.0
         version: 3.7.3
@@ -1138,7 +1138,7 @@ importers:
         version: link:../intl
       svelte:
         specifier: '5'
-        version: 5.61.1
+        version: 5.62.0
 
   packages/temporal: {}
 
@@ -6904,8 +6904,8 @@ packages:
     resolution: {integrity: sha512-ot0WnXS9fgdkgIcePe6RHNk1WA8+muPa6cSjeR3V8K27q9BB1rTE3R1p7Hv0z1ZyAc8s6Vvv8DIyWf681MAt0w==}
     engines: {node: '>= 0.4'}
 
-  svelte@5.61.1:
-    resolution: {integrity: sha512-2YU/U7NOZETqZwyug2CM/tGF361yMEq6XwRvs1pArKGUixpLTbPKUN8oFuDi26Vtzj0QDuullT3NEAuRW4j0FQ==}
+  svelte@5.62.0:
+    resolution: {integrity: sha512-L1nb+G4M1A5+1K6SPoCyTlW7wXLnt8TtwZQ9s2bUFetWw1ydMzMFpjeQNuGPetUfkV54c4z9IBw1Yf/2ZrvIzA==}
     engines: {node: '>=18'}
 
   tailwind-merge@3.7.3:
@@ -12531,7 +12531,7 @@ snapshots:
       '@oxc-transform/binding-win32-ia32-msvc': 0.163.0
       '@oxc-transform/binding-win32-x64-msvc': 0.163.0
 
-  oxfmt@0.83.0(svelte@5.61.1):
+  oxfmt@0.83.0(svelte@5.62.0):
     dependencies:
       tinypool: 2.2.0
     optionalDependencies:
@@ -12554,7 +12554,7 @@ snapshots:
       '@oxfmt/binding-win32-arm64-msvc': 0.83.0
       '@oxfmt/binding-win32-ia32-msvc': 0.83.0
       '@oxfmt/binding-win32-x64-msvc': 0.83.0
-      svelte: 5.61.1
+      svelte: 5.62.0
 
   oxlint@1.98.0:
     optionalDependencies:
@@ -13434,7 +13434,7 @@ snapshots:
 
   supports-preserve-symlinks-flag@1.0.0: {}
 
-  svelte@5.61.1:
+  svelte@5.62.0:
     dependencies:
       '@jridgewell/remapping': 2.3.5
       '@jridgewell/sourcemap-codec': 1.6.0
@@ -13443,7 +13443,6 @@ snapshots:
       acorn: 8.18.0
       aria-query: 5.3.1
       axobject-query: 4.1.0
-      clsx: 2.1.1
       devalue: 6.0.4
       esm-env: 1.2.2
       esrap: 2.4.2
