@@ -45,11 +45,11 @@ versions are duplicated in the VRT setup.
 
 E2E, component interactions, and VRT use `:browser`, with Chromium 161.0.8219.4
 pinned in `MODULE.bazel` for Playwright 1.66.1. Node comes from the versioned
-`20260921` Linux amd64 preset; libraries and fonts use `noble_20260901`.
-No host browser cache, FFmpeg download, apt setup, or container image is needed.
+`20260921` Linux amd64 preset; libraries and fonts use `jammy_20260901`.
+No host browser cache, FFmpeg download, or apt setup is needed.
 All four targets (`e2e_test`, `component_test`, `visual_test`, and
-`e2e_visual_test`) run with `execution = "local"` inside unprivileged Linux
-namespaces via static Bubblewrap (`bwrap`). See
+`e2e_visual_test`) run on remote workers with
+`executor = "@rules_web_e2e//execution:rbe"`. See
 [browser setup](../packages/editor/vrt/README.md) for individual tests and updates.
 The custom `server.ts` adapter serves built assets; `shell.tsx` owns the IntlProvider.
 CI runs the standard VRT comparison with `matching.ts`; it captures screenshots
@@ -107,10 +107,10 @@ Release Please updates the manifest after the release PR lands.
 Write native Playwright `*.spec.ts` files in `packages/editor/vrt/`. The
 runner supplies `baseURL`, so specs can use `page.goto('/')`,
 accessible locators, clicks, and web-first assertions. Component VRT captures come from `.visual.tsx`; E2E VRT uses native
-`toHaveScreenshot()` specs. All targets use the built application. E2E, component tests, and VRT use the same declared Linux runtime with `execution = "local"` namespaces; provisioning is documented in the browser setup guide.
+`toHaveScreenshot()` specs. All targets use the built application. E2E, component tests, and VRT use the same declared Linux runtime on remote workers; provisioning is documented in the browser setup guide.
 
 ```sh
-bazel test //packages/editor/vrt:browser_tests
+bazel test --config=rbe //packages/editor/vrt:browser_tests
 ```
 
 E2E covers editing, search, selection, copy/clear, ICU error recovery, locale
@@ -157,22 +157,23 @@ package links, disables dotenv discovery, and depends on strict typechecks.
 The browser runtime never transpiles source or starts a bundler. See
 `packages/editor/vrt/README.md` for commands and migration details.
 
-`rules_web_e2e` 3.9.0 executes caller packages unchanged. The compiled graph owns
+`rules_web_e2e` executes caller packages unchanged. The compiled graph owns
 all dependencies and ESM markers; the runtime does not repair npm links or rewrite
 executables. The explicit Playwright runtime references the same root packages as
-the specs. Browser actions request the worker's glibc 2.39 and Bash.
+the specs. Browser actions run only on the
+`//platforms/browser:buildbuddy_linux_x86_64` execution platform.
 
 Bazel's native test-launcher utilities are built from pinned sources with hermetic
 LLVM and musl by rules_web_e2e; they require no Ubuntu test-tools package bundle.
 
 ## Browser execution modes
 
-`rules_web_e2e` 3.9.0 supplies local Linux namespace, host interaction, and
-aggregate Playwright UI execution. Chromium 161.0.8219.4 and Playwright
+`rules_web_e2e` supplies remote Linux, host interaction, and aggregate Playwright
+UI execution. `MODULE.bazel` pins it by commit and registers its browser toolchains. Chromium 161.0.8219.4 and Playwright
 1.66.1 remain pinned. `browser_tests` (`e2e_test`, `component_test`,
-`visual_test`, and `e2e_visual_test`) runs with `execution = "local"`, which
-needs Linux x64 user/mount/PID/network namespaces (not KVM) and compares the
-committed PNGs.
+`visual_test`, and `e2e_visual_test`) runs with
+`executor = "@rules_web_e2e//execution:rbe"`, which requires remote execution
+(`--config=rbe`) and compares the committed PNGs.
 
 `host_browser_tests` groups `e2e_tests` and host component interactions. Provision
 Chromium with `:install_browsers` and an absolute `PLAYWRIGHT_BROWSERS_PATH`.
@@ -186,8 +187,8 @@ suites are excluded because upstream UI supports managed E2E suites only.
 Rebuild/relaunch after source edits; `--list` checks aggregate discovery.
 
 `browser_tests` (`e2e_test`, `component_test`, `visual_test`, and
-`e2e_visual_test`) are non-manual so BuildBuddy `Test all targets` runs Linux
-namespace browser and VRT tests on every PR with BuildBuddy remote caching.
+`e2e_visual_test`) are non-manual so BuildBuddy `Test all targets` runs browser
+and VRT tests on RBE for every PR with BuildBuddy remote caching.
 Host (`host_browser_tests`, `install_browsers`, `e2e_ui`, `e2e_tests`) targets
 carry `manual` tags. The GitHub Actions browser workflow covers macOS host
 interactions and UI discovery.

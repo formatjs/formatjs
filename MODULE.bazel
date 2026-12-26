@@ -7,7 +7,7 @@ module(
 
 bazel_dep(name = "platforms", version = "1.1.0")
 bazel_dep(name = "apple_support", version = "2.9.1")
-bazel_dep(name = "rules_cc", version = "0.2.27")
+bazel_dep(name = "rules_cc", version = "0.2.29")
 bazel_dep(name = "bazel_skylib", version = "1.9.0")
 bazel_dep(name = "hermes")
 
@@ -190,6 +190,7 @@ single_version_override(
     ],
     version = "0.0.111",
 )
+
 bazel_dep(name = "llvm", version = "0.8.11")
 single_version_override(
     module_name = "llvm",
@@ -220,7 +221,7 @@ toolchains.toolchain(
     edition = "2024",
     version = "1.100.1",
 )
-use_repo(toolchains, "default_rust_toolchains", "rs")
+use_repo(toolchains, "default_rust_toolchains", "rs", "rules_web_e2e_rust_toolchains")
 
 # Optional rules_rust facade — keeps existing @rules_rust references working
 # (rules_rust_wasm_bindgen, downstream BUILDs that load @rules_rust//... etc.).
@@ -290,6 +291,7 @@ crate.annotation(
     patches = ["//:patches/stacker-0.1.25-windows-x86_64.patch"],
     version = "0.1.25",
 )
+
 # tsrs_vfs::bundled::testing_lib_path embeds env!("CARGO_MANIFEST_DIR") in compiled output,
 # which triggers rules_rs's hermetic working-directory check.
 crate.annotation(
@@ -581,6 +583,27 @@ http_archive(
 )
 
 bazel_dep(name = "rules_web_e2e", version = "3.12.0", dev_dependency = True)
+
+# Pinned to an unreleased commit until 4.0.0 is available in the Bazel Central Registry.
+archive_override(
+    module_name = "rules_web_e2e",
+    integrity = "sha256-u+dSDn/AlR9lE5AEBppceOSg/Y06Sms9ygeZ96SMRKQ=",
+    patch_strip = 1,
+    patches = ["//:patches/rules_web_e2e-ui-resolver-runfiles.patch"],
+    strip_prefix = "rules_web_e2e-7cd64ac2830d0b203fa02f5b35d411fd4626972d",
+    urls = ["https://github.com/perplexityai/rules_web_e2e/archive/7cd64ac2830d0b203fa02f5b35d411fd4626972d.tar.gz"],
+)
+
+register_toolchains(
+    "@rules_web_e2e//execution:all",
+    dev_dependency = True,
+)
+
+register_execution_platforms(
+    "//platforms/browser:buildbuddy_linux_x86_64",
+    dev_dependency = True,
+)
+
 bazel_dep(name = "rules_formatjs", version = "0.13.0", dev_dependency = True)
 
 browsers = use_extension("@rules_web_e2e//playwright:extensions.bzl", "browser_presets", dev_dependency = True)
