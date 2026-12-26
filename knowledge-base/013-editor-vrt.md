@@ -43,8 +43,8 @@ separate npm workspace or lockfile. The root lock and `:playwright` version matc
 Chromium archive in `MODULE.bazel`. Bazel workspace npm links supply current package builds; no published formatter
 versions are duplicated in the VRT setup.
 
-E2E, component interactions, and VRT use `:browser`, with Chromium 160.0.8195.19
-pinned in `MODULE.bazel` for Playwright 1.66.0. Node comes from the versioned
+E2E, component interactions, and VRT use `:browser`, with Chromium 161.0.8219.4
+pinned in `MODULE.bazel` for Playwright 1.66.1. Node comes from the versioned
 `20260921` Linux amd64 preset; libraries and fonts use `noble_20260901`.
 No host browser cache, FFmpeg download, apt setup, or container image is needed.
 All four targets (`e2e_test`, `component_test`, `visual_test`, and
@@ -168,8 +168,8 @@ LLVM and musl by rules_web_e2e; they require no Ubuntu test-tools package bundle
 ## Browser execution modes
 
 `rules_web_e2e` 3.9.0 supplies local Linux namespace, host interaction, and
-aggregate Playwright UI execution. Chromium 160.0.8195.19 and Playwright
-1.66.0 remain pinned. `browser_tests` (`e2e_test`, `component_test`,
+aggregate Playwright UI execution. Chromium 161.0.8219.4 and Playwright
+1.66.1 remain pinned. `browser_tests` (`e2e_test`, `component_test`,
 `visual_test`, and `e2e_visual_test`) runs with `execution = "local"`, which
 needs Linux x64 user/mount/PID/network namespaces (not KVM) and compares the
 committed PNGs.
