@@ -9,7 +9,7 @@ builds the gallery with Vite/StyleX before any browser test starts.
 E2E, component interactions, E2E VRT, and component VRT all run on Linux x64
 using `execution = "local"` with unprivileged user, mount, PID, and network
 namespaces via static Bubblewrap (`bwrap`). `:browser` pins Chromium
-160.0.8195.19 alongside Node from the `20260921` preset plus bundled libraries
+161.0.8219.4 alongside Node from the `20260921` preset plus bundled libraries
 and fonts. No host browser cache, KVM, or apt-installed libraries are needed.
 Fixture servers and browsers share namespace-local loopback networking with
 Chromium's sandbox enabled; external services must be replaced with declared
@@ -22,7 +22,7 @@ checksum-pinned utilities built from source. VRT comparison and capture remain
 artifact-producing build actions.
 
 Upgrades align Playwright npm packages, the `:playwright` version, and the Chromium
-archive in `MODULE.bazel`. Playwright 1.66.0 uses Chromium 160.0.8195.19; the runner
+archive in `MODULE.bazel`. Playwright 1.66.1 uses Chromium 161.0.8219.4; the runner
 checks the actual browser version. Re-run CI and review intentional screenshot changes.
 
 ```sh
