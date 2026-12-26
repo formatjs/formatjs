@@ -6,14 +6,16 @@ builds the gallery with Vite/StyleX before any browser test starts.
 
 ## Isolated browser tests
 
-E2E, component interactions, E2E VRT, and component VRT all run on Linux x64
-using `execution = "local"` with unprivileged user, mount, PID, and network
-namespaces via static Bubblewrap (`bwrap`). `:browser` pins Chromium
+E2E, component interactions, E2E VRT, and component VRT all run on remote Linux
+x64 workers using `executor = "@rules_web_e2e//execution:rbe"`. `MODULE.bazel`
+registers the browser toolchains and the
+`//platforms/browser:buildbuddy_linux_x86_64` execution platform. The launcher
+uses Linux namespaces via static Bubblewrap (`bwrap`) when the worker allows them,
+and the worker's filesystem otherwise. `:browser` pins Chromium
 161.0.8219.4 alongside Node from the `20260921` preset plus bundled libraries
 and fonts. No host browser cache, KVM, or apt-installed libraries are needed.
-Fixture servers and browsers share namespace-local loopback networking with
-Chromium's sandbox enabled; external services must be replaced with declared
-fixtures.
+Fixture servers and browsers communicate over loopback; external services must be
+replaced with declared fixtures.
 
 E2E and component targets are native Bazel tests: failures return nonzero, reports
 use standard test outputs, and retries, `--runs_per_test`, and
@@ -26,24 +28,21 @@ archive in `MODULE.bazel`. Playwright 1.66.1 uses Chromium 161.0.8219.4; the run
 checks the actual browser version. Re-run CI and review intentional screenshot changes.
 
 ```sh
-bazel test //packages/editor/vrt:browser_tests
-bazel test //packages/editor/vrt:e2e_test --test_arg=--grep=translation
-bazel test //packages/editor/vrt:component_test
-bazel run //packages/editor/vrt:visual_test.update
-bazel run //packages/editor/vrt:e2e_visual_test.update
+bazel test --config=rbe //packages/editor/vrt:browser_tests
+bazel test --config=rbe //packages/editor/vrt:e2e_test --test_arg=--grep=translation
+bazel test --config=rbe //packages/editor/vrt:component_test
+bazel run --config=rbe //packages/editor/vrt:visual_test.update
+bazel run --config=rbe //packages/editor/vrt:e2e_visual_test.update
 ```
 
 `browser_tests` (`e2e_test`, `component_test`, `visual_test`, and
-`e2e_visual_test`) are non-manual so `bazel test //...` and BuildBuddy
-`Test all targets` run Linux namespace browser and VRT tests on every PR (with
-prerequisites built on RBE and test results cached in BuildBuddy's remote
-cache). Host (`host_browser_tests`, `install_browsers`, `e2e_ui`, `e2e_tests`)
+`e2e_visual_test`) are non-manual so BuildBuddy `Test all targets` runs browser
+and VRT tests on RBE for every PR and caches their results. Host (`host_browser_tests`, `install_browsers`, `e2e_ui`, `e2e_tests`)
 targets carry `manual` tags; the GitHub Actions browser workflow covers macOS
 host interactions and UI discovery.
 
-Namespace restrictions must permit the launcher; there is no host-browser
-fallback. This preset requires Linux x64; macOS developers need a Linux runner
-or the host interaction suite below. `visual_test` and `e2e_visual_test` compare
+Browser actions never run on the local machine. Without remote execution access,
+use the host interaction suite below. `visual_test` and `e2e_visual_test` compare
 committed baselines without updating them. `.update` applies only successful
 captures; review intentional pixel changes before committing.
 
@@ -135,8 +134,7 @@ explicit in the visual declarations.
 Comparison never changes source baselines. Run `.update` only for intentional
 visual changes and review the resulting PNG diff before committing.
 
-The browser preset comes from the released `rules_web_e2e` 3.9.0 module in Bazel
-Central Registry.
+The browser preset comes from the `rules_web_e2e` commit pinned in `MODULE.bazel`.
 
 Bazel's native test-launcher utilities are built from pinned sources with hermetic
 LLVM and musl by rules_web_e2e; they require no Ubuntu test-tools package bundle.

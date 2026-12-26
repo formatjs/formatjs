@@ -1,0 +1,18 @@
+load("@rules_web_e2e//execution:platforms.bzl", "browser_platform")
+
+package(default_visibility = ["//visibility:public"])
+
+# Browser actions use the same worker image and settings as
+# @toolchains_buildbuddy//platforms:linux_x86_64. browser_platform cannot inherit
+# another platform's exec_properties, so keep them in sync.
+browser_platform(
+    name = "buildbuddy_linux_x86_64",
+    cpu = "x64",
+    exec_properties = {
+        "Arch": "amd64",
+        "OSFamily": "Linux",
+        "container-image": "docker://gcr.io/flame-public/rbe-ubuntu22-04:latest",
+        "dockerNetwork": "off",
+    },
+    executor = "rbe",
+)
