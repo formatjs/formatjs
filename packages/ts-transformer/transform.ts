@@ -838,15 +838,16 @@ function extractMessagesFromCallExpression(
     const descriptorsObj = unwrapObjectLiteralExpression(arg)
     if (descriptorsObj) {
       const properties = descriptorsObj.properties
-      const msgs = properties
-        .filter((prop): prop is PropertyAssignment =>
-          isPropertyAssignment(prop)
-        )
-        .map(prop => {
-          const descriptor = unwrapObjectLiteralExpression(prop.initializer)
-          return descriptor && extractMessageDescriptor(descriptor, opts, sf)
-        })
-        .filter((msg): msg is MessageDescriptor => !!msg)
+      // Not every property is a message, so keep the result at the index of its property
+      const msgByProp = properties.map(prop => {
+        const descriptor =
+          isPropertyAssignment(prop) &&
+          unwrapObjectLiteralExpression(prop.initializer)
+        return descriptor
+          ? extractMessageDescriptor(descriptor, opts, sf)
+          : undefined
+      })
+      const msgs = msgByProp.filter((msg): msg is MessageDescriptor => !!msg)
       if (!msgs.length) {
         return node
       }
@@ -856,10 +857,12 @@ function extractMessagesFromCallExpression(
       }
 
       const clonedProperties = properties.map((prop, i) => {
-        if (
-          !isPropertyAssignment(prop) ||
-          !isObjectLiteralExpression(prop.initializer)
-        ) {
+        const msg = msgByProp[i]
+        const descriptor =
+          msg &&
+          isPropertyAssignment(prop) &&
+          unwrapObjectLiteralExpression(prop.initializer)
+        if (!descriptor) {
           return prop
         }
 
@@ -869,12 +872,12 @@ function extractMessagesFromCallExpression(
           undefined,
           undefined,
           setAttributesInObject(
-            prop.initializer,
+            descriptor,
             {
               defaultMessage: opts.removeDefaultMessage
                 ? undefined
-                : msgs[i].defaultMessage,
-              id: msgs[i] ? msgs[i].id : '',
+                : msg.defaultMessage,
+              id: msg.id,
             },
             opts.ast
           )

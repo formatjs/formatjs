@@ -117,6 +117,23 @@ describe('emit asserts for', function () {
     ])
   })
 
+  it('defineMessages keeps each message with its own key', function () {
+    const code = transform(
+      `defineMessages({
+        ...shared,
+        foo: {id: 'foo', defaultMessage: 'Foo'},
+        other,
+        bar: {id: 'bar', defaultMessage: 'Bar'} as const,
+        baz: messages.baz,
+        qux: {id: 'qux', defaultMessage: 'Qux'},
+      })`,
+      {api: tsApi, removeDefaultMessage: true}
+    )
+    expect(code.trim()).toBe(
+      'defineMessages({ ...shared, foo: { id: "foo" }, other, bar: { id: "bar" }, baz: messages.baz, qux: { id: "qux" } });'
+    )
+  })
+
   it('extractFromFormatMessage', async function () {
     const output = await compile(
       join(FIXTURES_DIR, 'extractFromFormatMessage.tsx'),
