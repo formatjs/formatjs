@@ -200,6 +200,18 @@ fn info_uses_explicit_regions_and_script_metadata_not_extension_spelling() {
         locale("en-GM").time_zones(),
         Some(vec!["Africa/Banjul".to_owned()])
     );
+    assert_eq!(
+        locale("he-IL").time_zones(),
+        Some(vec!["Asia/Jerusalem".to_owned()])
+    );
+    assert_eq!(
+        locale("en-JE").time_zones(),
+        Some(vec!["Europe/Jersey".to_owned()])
+    );
+    assert_eq!(
+        locale("ar-PS").time_zones(),
+        Some(vec!["Asia/Gaza".to_owned(), "Asia/Hebron".to_owned()])
+    );
     assert_eq!(locale("ar").time_zones(), None);
     assert_eq!(locale("ar-u-rg-egzzzz").time_zones(), None);
     assert_eq!(

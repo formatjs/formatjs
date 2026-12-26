@@ -34,7 +34,7 @@ This package has seven extraction scripts for its CLDR preference data.
 | `calendars.ts`         | calendarPreferenceData.json        | `calendars.generated.ts` — Region → preferred calendar list                         |
 | `week-data.ts`         | territoryInfo.json + weekData.json | `week-data.generated.ts` — Territory → {firstDay, weekendStart/End, minimalDays}    |
 | `hour-cycles.ts`       | timeData.json                      | `hour-cycles.generated.ts` — Territory → hour cycle preference (h11/h12/h23/h24)    |
-| `timezones.ts`         | cldr-bcp47 timezone.json           | `timezones.generated.ts` — Territory → timezone list (deduplicated)                 |
+| `timezones.ts`         | cldr-bcp47 timezone.json           | `timezones.generated.ts` — Territory → timezone list by CLDR region (deduplicated)  |
 | `character-orders.ts`  | cldr-localenames-full (glob)       | `character-orders.generated.ts` — Locale → character order                          |
 | `numbering-systems.ts` | cldr-numbers-full (all locales)    | `numbering-systems.generated.ts` — Locale → default + alternative numbering systems |
 

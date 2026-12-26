@@ -14,6 +14,7 @@ type TzEntry = {
   _description: string
   _preferred?: string
   _deprecated?: boolean
+  _region?: string
 }
 
 const tz = rawTimezones.keyword.u.tz as Tz
@@ -33,19 +34,28 @@ function getTimezoneAlias(timezone: TzEntry): string | null {
   return val
 }
 
+// An explicit region wins. Otherwise only the IDs of length 5 (UN/LOCODE) start
+// with their region: https://unicode.org/reports/tr35/#Time_Zone_Identifiers
+function getTimezoneTerritory(id: string, timezone: TzEntry): string | null {
+  if (timezone._region) {
+    return timezone._region.toLowerCase()
+  }
+
+  return id.length === 5 ? id.slice(0, 2) : null
+}
+
 const LOCATION_TIMEZONE_RE =
   /^(?:Africa|America|Antarctica|Arctic|Asia|Atlantic|Australia|Europe|Indian|Pacific)\//
 
 const territoryToTimezonesMap = Object.keys(tz).reduce(
   (all: Record<string, string[]>, zone: string) => {
-    const territory = zone.slice(0, 2) as string
-
     const timezone = tz[zone as keyof typeof tz]
+    const territory = getTimezoneTerritory(zone, timezone)
     const val = getTimezoneAlias(timezone)
 
     // Exclude non-location entries (gmt, unk, utc, utce*, utcw*) so e.g.
     // "gmt" does not leak Etc/GMT into Gambia ("gm").
-    if (!val || !LOCATION_TIMEZONE_RE.test(val)) {
+    if (!territory || !val || !LOCATION_TIMEZONE_RE.test(val)) {
       return all
     }
 
