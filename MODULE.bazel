@@ -182,6 +182,14 @@ bazel_dep(name = "gazelle_rs", version = "1.2.1")
 ######### Rust rules #########
 
 bazel_dep(name = "rules_rs", version = "0.0.111")
+single_version_override(
+    module_name = "rules_rs",
+    patch_strip = 1,
+    patches = [
+        "//:patches/rules_rs-0.0.111-wasip1-cfg.patch",
+    ],
+    version = "0.0.111",
+)
 bazel_dep(name = "llvm", version = "0.8.11")
 single_version_override(
     module_name = "llvm",

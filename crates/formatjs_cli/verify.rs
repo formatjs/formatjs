@@ -4,7 +4,6 @@ use serde::Serialize;
 use serde_json::Value;
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::path::{Path, PathBuf};
-use walkdir::WalkDir;
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -104,8 +103,7 @@ fn expand_translation_files(
 
         let base_dir = crate::extract::extract_base_dir(pattern_str);
         if base_dir.exists() {
-            for entry in WalkDir::new(&base_dir)
-                .follow_links(follow_links)
+            for entry in crate::walk_dir(&base_dir, follow_links)
                 .into_iter()
                 .filter_map(|e| e.ok())
             {

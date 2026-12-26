@@ -4,7 +4,6 @@ use rayon::prelude::*;
 use serde_json::{Map, Value, json};
 use std::collections::BTreeMap;
 use std::path::PathBuf;
-use walkdir::WalkDir;
 
 use crate::formatters::Formatter;
 
@@ -163,8 +162,7 @@ pub fn compile_to_string(
 
         let base_dir = crate::extract::extract_base_dir(pattern_str);
         if base_dir.exists() {
-            for entry in WalkDir::new(&base_dir)
-                .follow_links(follow_links)
+            for entry in crate::walk_dir(&base_dir, follow_links)
                 .into_iter()
                 .filter_map(|e| e.ok())
             {
