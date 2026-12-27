@@ -227,3 +227,71 @@ fn converts_epoch_milliseconds_to_utc() {
         }
     );
 }
+
+#[test]
+fn gives_instants_and_wall_clock_values_to_different_formatters() {
+    struct Recorder;
+    impl Formatters for Recorder {
+        fn format_number(
+            &self,
+            _: &Locale,
+            _: NumericValue,
+            _: &ExtendedNumberFormatOptions,
+        ) -> Result<String> {
+            unreachable!()
+        }
+        fn format_datetime(
+            &self,
+            _: &Locale,
+            value: DateTimeValue,
+            _: DateTimeKind,
+            _: &DateTimeFormatOptions,
+        ) -> Result<String> {
+            Ok(format!("wall clock {}", value.hour))
+        }
+        fn format_instant(
+            &self,
+            _: &Locale,
+            epoch_milliseconds: f64,
+            _: DateTimeKind,
+            _: &DateTimeFormatOptions,
+        ) -> Result<String> {
+            Ok(format!("instant {epoch_milliseconds}"))
+        }
+        fn plural_category(
+            &self,
+            _: &Locale,
+            _: NumericValue,
+            _: PluralType,
+        ) -> Result<PluralCategory> {
+            unreachable!()
+        }
+    }
+
+    let formatter = IcuMessageFormat::try_new_with_options(
+        "{v, time, short}",
+        Options::with_formatters(Arc::new(Recorder)),
+    )
+    .unwrap();
+    let wall_clock = DateTimeValue::try_new(2026, 1, 1, 13, 5, 0, 0).unwrap();
+    for (value, expected) in [
+        (Value::DateTime(wall_clock), "wall clock 13"),
+        (Value::Instant(1.5), "instant 1.5"),
+        (Value::Number(1.5), "instant 1.5"),
+        (Value::Integer(-2), "instant -2"),
+        (Value::Unsigned(2), "instant 2"),
+    ] {
+        let values: Values = HashMap::from([("v".to_owned(), value)]);
+        assert_eq!(formatter.format_to_string("en", &values).unwrap(), expected);
+    }
+}
+
+#[test]
+fn formats_instants_in_utc_by_default() {
+    let formatter = IcuMessageFormat::try_new("{v, date, medium}").unwrap();
+    let values: Values = HashMap::from([("v".to_owned(), Value::Instant(0.0))]);
+    assert_eq!(
+        formatter.format_to_string("en", &values).unwrap(),
+        "Jan 1, 1970"
+    );
+}

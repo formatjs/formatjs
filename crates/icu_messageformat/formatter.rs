@@ -41,6 +41,19 @@ pub trait Formatters: Send + Sync {
         options: &DateTimeFormatOptions,
     ) -> Result<String>;
 
+    /// Formats Unix epoch milliseconds. The default shows UTC fields;
+    /// override it to convert to a time zone.
+    fn format_instant(
+        &self,
+        locale: &Locale,
+        epoch_milliseconds: f64,
+        kind: DateTimeKind,
+        options: &DateTimeFormatOptions,
+    ) -> Result<String> {
+        let value = DateTimeValue::from_unix_millis(epoch_milliseconds as i64);
+        self.format_datetime(locale, value, kind, options)
+    }
+
     fn plural_category(
         &self,
         locale: &Locale,

@@ -1,4 +1,5 @@
 mod format;
+mod message;
 mod utils;
 
 use base64::Engine;
@@ -52,7 +53,11 @@ fn value_from_python(value: &Bound<'_, PyAny>) -> PyResult<Value<String>> {
     if value.is_none() {
         return Ok(Value::Null);
     }
+    // datetime subclasses date, so it has to be checked first.
     if let Ok(value) = value.cast::<PyDateTime>() {
+        if let Some(epoch_milliseconds) = format::aware_epoch_milliseconds(value)? {
+            return Ok(Value::Instant(epoch_milliseconds));
+        }
         return DateTimeValue::try_new(
             value.getattr("year")?.extract()?,
             value.getattr("month")?.extract()?,
@@ -160,7 +165,9 @@ struct PyIntl {
 
 fn cache() -> Arc<IntlCache> {
     static CACHE: OnceLock<Arc<IntlCache>> = OnceLock::new();
-    CACHE.get_or_init(|| Arc::new(IntlCache::new())).clone()
+    CACHE
+        .get_or_init(|| Arc::new(IntlCache::with_options(message::options())))
+        .clone()
 }
 
 fn source_name(source: MessageSource) -> &'static str {
@@ -270,9 +277,10 @@ impl PyIntl {
             }
             None => MessageDescriptorRef::new(&id, default_message),
         };
-        let formatted = self
-            .intl
-            .format_message_to_string_or_default_ref(descriptor, &values);
+        let formatted = message::with_time_zone(self.time_zone.as_deref(), || {
+            self.intl
+                .format_message_to_string_or_default_ref(descriptor, &values)
+        });
         if let Some(error) = self
             .callback_error
             .lock()

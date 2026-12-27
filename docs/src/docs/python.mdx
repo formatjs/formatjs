@@ -78,8 +78,9 @@ created = intl.format_message(
 )
 ```
 
-Datetime fields are formatted as supplied. Convert timezone-aware values to the
-desired presentation timezone before formatting.
+Timezone-aware datetimes and epoch milliseconds convert to the `time_zone` passed
+to `Intl`, or the host's when it is not set. A `date` or naive `datetime` has no
+time zone and formats with the fields it holds.
 
 Like `@formatjs/intl`, formatting returns the formatted value directly.
 Recovered missing translations and formatting failures are sent to `on_error`.

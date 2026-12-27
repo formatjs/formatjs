@@ -77,8 +77,9 @@ created = intl.format_message(
 )
 ```
 
-Os campos de data e hora são formatados como fornecidos. Antes de formatar valores com
-informações de fuso horário, converta-os para o fuso desejado na apresentação.
+Valores `datetime` com fuso horário e milissegundos epoch são convertidos para o `time_zone`
+passado a `Intl` ou, se não for informado, para o fuso do host. Um `date` ou um `datetime` sem
+fuso horário é formatado com os campos que contém.
 
 Assim como em `@formatjs/intl`, a formatação retorna diretamente o valor formatado. O
 callback `on_error` recebe avisos sobre traduções ausentes e falhas de formatação, mesmo

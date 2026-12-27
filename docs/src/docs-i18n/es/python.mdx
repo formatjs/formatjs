@@ -78,8 +78,9 @@ created = intl.format_message(
 )
 ```
 
-Los campos de fecha y hora se formatean tal como se proporcionan. Convierte los valores con zona horaria a la
-zona horaria de presentación deseada antes de darles formato.
+Los valores `datetime` con zona horaria y los milisegundos epoch se convierten a la `time_zone`
+indicada en `Intl` o, si no se indica, a la del host. Un `date` o un `datetime` sin zona horaria
+se formatea con los campos que contiene.
 
 Al igual que `@formatjs/intl`, el formato devuelve directamente el valor formateado.
 Los casos de traducciones ausentes y errores de formato de los que se recupera el sistema se notifican a `on_error`.

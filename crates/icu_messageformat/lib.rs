@@ -293,7 +293,7 @@ impl IcuMessageFormat {
                         Value::Boolean(true) => Part::Literal("true".to_owned()),
                         Value::Null => Part::Literal(String::new()),
                         Value::Object(value) => Part::Object(value.clone()),
-                        Value::DateTime(_) => {
+                        Value::DateTime(_) | Value::Instant(_) => {
                             return Err(Error::invalid_value_type(
                                 &argument.value,
                                 "string, number, boolean, null, or object",
@@ -335,43 +335,21 @@ impl IcuMessageFormat {
                     ));
                 }
                 MessageFormatElement::Date(date) => {
-                    let value = self
-                        .required_value(values, &date.value)?
-                        .datetime()
-                        .ok_or_else(|| {
-                            Error::invalid_value_type(
-                                &date.value,
-                                "date/time or Unix epoch milliseconds",
-                                self.message.as_deref(),
-                            )
-                        })?;
-                    let style =
-                        self.datetime_style(locale, date.style.as_ref(), DateTimeKind::Date)?;
-                    result.push(Part::Literal(self.formatters.format_datetime(
+                    result.push(Part::Literal(self.format_datetime_argument(
                         locale,
-                        value,
+                        values,
+                        &date.value,
+                        date.style.as_ref(),
                         DateTimeKind::Date,
-                        &style,
                     )?));
                 }
                 MessageFormatElement::Time(time) => {
-                    let value = self
-                        .required_value(values, &time.value)?
-                        .datetime()
-                        .ok_or_else(|| {
-                            Error::invalid_value_type(
-                                &time.value,
-                                "date/time or Unix epoch milliseconds",
-                                self.message.as_deref(),
-                            )
-                        })?;
-                    let style =
-                        self.datetime_style(locale, time.style.as_ref(), DateTimeKind::Time)?;
-                    result.push(Part::Literal(self.formatters.format_datetime(
+                    result.push(Part::Literal(self.format_datetime_argument(
                         locale,
-                        value,
+                        values,
+                        &time.value,
+                        time.style.as_ref(),
                         DateTimeKind::Time,
-                        &style,
                     )?));
                 }
                 MessageFormatElement::Select(select) => {
@@ -446,6 +424,33 @@ impl IcuMessageFormat {
         values
             .get(variable)
             .ok_or_else(|| Error::missing_value(variable, self.message.as_deref()))
+    }
+
+    fn format_datetime_argument<T>(
+        &self,
+        locale: &Locale,
+        values: &Values<T>,
+        variable: &str,
+        style: Option<&DateTimeSkeletonOrStyle>,
+        kind: DateTimeKind,
+    ) -> Result<String> {
+        let value = self.required_value(values, variable)?;
+        if let Value::DateTime(value) = value {
+            let style = self.datetime_style(locale, style, kind)?;
+            return self
+                .formatters
+                .format_datetime(locale, *value, kind, &style);
+        }
+        let epoch_milliseconds = value.epoch_milliseconds().ok_or_else(|| {
+            Error::invalid_value_type(
+                variable,
+                "date/time or Unix epoch milliseconds",
+                self.message.as_deref(),
+            )
+        })?;
+        let style = self.datetime_style(locale, style, kind)?;
+        self.formatters
+            .format_instant(locale, epoch_milliseconds, kind, &style)
     }
 
     fn datetime_style(

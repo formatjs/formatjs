@@ -26,9 +26,11 @@ Messages are parsed once without a locale. Pass each request's locale to
 `format`, `format_to_parts`, or `format_to_string`; one compiled message can be
 shared across requests with different locales.
 
-Unix epoch millisecond values are formatted in UTC. ICU4X currently lacks full
+`Value::DateTime` fields are formatted as they are. `Value::Instant` and numbers
+are Unix epoch milliseconds and are formatted in UTC. ICU4X currently lacks full
 ECMA-402 currency, unit, and time-zone formatting parity; custom implementations
-can be supplied through the `Formatters` trait.
+can be supplied through the `Formatters` trait. Override
+`Formatters::format_instant` to convert instants to another time zone.
 
 Weekday-only skeletons (`EEE`, `EEEE`, `EEEEE`) render stand-alone abbreviated,
 wide, and narrow names without adding date fields. Python bindings share this

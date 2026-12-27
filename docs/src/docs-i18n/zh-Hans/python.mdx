@@ -70,7 +70,7 @@ created = intl.format_message(
 )
 ```
 
-日期时间字段会按传入的原样格式化。格式化之前，请先将带时区信息的值转换为目标展示时区。
+带时区信息的 `datetime` 和 epoch 毫秒值会转换为传给 `Intl` 的 `time_zone`；未设置时使用主机时区。`date` 和不带时区信息的 `datetime` 按其自身字段格式化。
 
 与 `@formatjs/intl` 一样，格式化会直接返回格式化后的结果。已恢复的缺失翻译和格式化失败会发送给 `on_error`。
 

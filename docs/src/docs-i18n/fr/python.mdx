@@ -78,8 +78,9 @@ created = intl.format_message(
 )
 ```
 
-Les champs datetime sont formatés tels que fournis. Convertissez les valeurs avec fuseau horaire vers le
-fuseau horaire de présentation souhaité avant le formatage.
+Les valeurs `datetime` avec fuseau horaire et les millisecondes epoch sont converties vers le
+`time_zone` passé à `Intl` ou, à défaut, vers celui de l'hôte. Un `date` ou un `datetime` sans
+fuseau horaire est formaté avec les champs qu'il contient.
 
 Comme `@formatjs/intl`, le formatage renvoie directement la valeur formatée.
 Les traductions manquantes récupérées et les échecs de formatage sont envoyés à `on_error`.
