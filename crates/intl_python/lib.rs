@@ -149,10 +149,12 @@ impl PyMessageCatalog {
     }
 }
 
-#[pyclass(name = "Intl", unsendable)]
+#[pyclass(name = "Intl", frozen)]
 struct PyIntl {
     intl: Intl,
     time_zone: Option<String>,
+    // Shared by all threads. The GIL stays held from the callback storing an error until
+    // `format_message` takes it, so callers never see each other's.
     callback_error: Arc<Mutex<Option<PyErr>>>,
 }
 

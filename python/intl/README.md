@@ -86,10 +86,12 @@ assert catalog.negotiate(["fr-CA"], "en") == "fr"
 
 `MessageCatalog` takes an immutable snapshot, normalizes locale keys, and converts
 messages to native storage once. Later changes to the input mapping have no effect.
-It can be shared across threads; create and use each `Intl` on its own thread.
-Each instance keeps its own error callback. Passing a mapping to `Intl` remains
-supported and converts it on every construction. Message compilation stays lazy
-and uses the shared process-wide cache with either input.
+`MessageCatalog` and `Intl` instances can both be shared across threads. Each
+`Intl` keeps its own error callback, which runs on the thread that called
+`format_message`, so a callback on a shared instance must be thread-safe.
+Passing a mapping to `Intl` remains supported and converts it on every
+construction. Message compilation stays lazy and uses the shared process-wide
+cache with either input.
 
 Compare construction costs with
 `bazel run -c opt //python/intl:constructor_bench`.

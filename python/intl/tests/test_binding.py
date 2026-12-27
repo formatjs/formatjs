@@ -1,9 +1,11 @@
+import asyncio
 import base64
 import hashlib
 from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import FrozenInstanceError
 from datetime import date, datetime, timedelta, timezone, tzinfo
+from threading import Barrier
 
 from intl import (
     Intl,
@@ -93,6 +95,84 @@ def test_shared_catalog_supports_thread_local_formatters() -> None:
         ] * 8
     assert main.format_message("hello") == "Hello"
     assert main_errors == []
+
+
+def shared_intl_and_formatter() -> tuple[Intl, Callable[[int], tuple[str, ...]]]:
+    runtime = Intl(
+        ["fr"],
+        "en",
+        {"en": {}, "fr": {"tasks": "{count, plural, one {# tâche} other {# tâches}}"}},
+    )
+
+    def format_all(count: int) -> tuple[str, ...]:
+        return (
+            runtime.format_message("tasks", values={"count": count}),
+            runtime.format_date(date(2024, 1, count), date_style="long"),
+            runtime.format_number(count + 0.5),
+            runtime.format_plural(count),
+        )
+
+    return runtime, format_all
+
+
+def expected_formats(count: int) -> tuple[str, ...]:
+    return (
+        f"{count} tâches", f"{count} janvier 2024", f"{count},5", "other"
+    )
+
+
+def test_intl_is_shared_across_thread_pool() -> None:
+    runtime, format_all = shared_intl_and_formatter()
+    barrier = Barrier(4)
+
+    def format_on_worker(count: int) -> tuple[str, ...]:
+        # Every worker must hold the instance at once, so none runs them all.
+        barrier.wait(timeout=30)
+        return format_all(count)
+
+    counts = range(2, 26)
+    with ThreadPoolExecutor(max_workers=4) as executor:
+        assert list(executor.map(format_on_worker, counts)) == [
+            expected_formats(count) for count in counts
+        ]
+    assert format_all(2) == expected_formats(2)
+    assert runtime.locale == "fr"
+
+
+def test_intl_is_shared_across_asyncio_to_thread() -> None:
+    _, format_all = shared_intl_and_formatter()
+    counts = range(2, 26)
+
+    async def format_concurrently() -> list[tuple[str, ...]]:
+        return await asyncio.gather(
+            *(asyncio.to_thread(format_all, count) for count in counts)
+        )
+
+    assert asyncio.run(format_concurrently()) == [
+        expected_formats(count) for count in counts
+    ]
+
+
+def test_shared_intl_raises_callback_errors_on_the_calling_thread() -> None:
+    barrier = Barrier(4)
+
+    def reject(error: IntlError) -> None:
+        # Overlap the callbacks so a misrouted exception would reach another caller.
+        barrier.wait(timeout=30)
+        raise RuntimeError(error.descriptor.id)
+
+    runtime = Intl(["fr"], "en", {"en": {}, "fr": {}}, on_error=reject)
+
+    def format_missing(message_id: str) -> str:
+        try:
+            runtime.format_message(message_id, default_message="Fallback")
+        except RuntimeError as error:
+            return str(error)
+        raise AssertionError("on_error exception should propagate")
+
+    ids = [f"missing-{index}" for index in range(24)]
+    with ThreadPoolExecutor(max_workers=4) as executor:
+        assert list(executor.map(format_missing, ids)) == ids
 
 
 def test_shared_catalog_validates_locales_without_compiling_messages() -> None:
@@ -642,6 +722,9 @@ if __name__ == "__main__":
     test_shared_catalog_preserves_fallback_and_errors()
     test_shared_catalog_is_an_immutable_snapshot()
     test_shared_catalog_supports_thread_local_formatters()
+    test_intl_is_shared_across_thread_pool()
+    test_intl_is_shared_across_asyncio_to_thread()
+    test_shared_intl_raises_callback_errors_on_the_calling_thread()
     test_shared_catalog_validates_locales_without_compiling_messages()
     test_formats_translation_and_fallback()
     test_reports_fallback_and_formats_python_dates()
