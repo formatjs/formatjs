@@ -88,7 +88,8 @@ ISO weekday numbers (Monday = 1, Sunday = 7) and a fresh weekend array per call.
 **Breaking change:** the earlier proposal's `minimalDays` property is removed.
 Consumers that calculate local week numbers must obtain that value separately.
 Week data honors available `rg` region overrides, `sd` subdivision preferences
-when no region is explicit, and recognized `fw` first-day overrides.
+when no region is explicit, and recognized `fw` first-day overrides. The
+`iso8601` calendar starts the week on Monday unless `fw` or `rg` says otherwise.
 
 ### Receiver validation
 

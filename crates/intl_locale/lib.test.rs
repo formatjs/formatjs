@@ -190,6 +190,26 @@ fn preferences_respect_region_override_subdivision_and_explicit_region() {
 }
 
 #[test]
+fn iso8601_calendar_starts_the_week_on_monday_unless_overridden() {
+    for (tag, first_day) in [
+        ("en-US-u-ca-iso8601", 1),
+        ("en-u-ca-iso8601-sd-usca", 1),
+        ("ar-EG-u-ca-iso8601", 1),
+        ("en-US-u-ca-gregory", 7),
+        ("en-AU-u-ca-iso8601-rg-afzzzz", 6),
+        ("en-AU-u-ca-iso8601-fw-tue-rg-afzzzz", 2),
+        ("en-US-u-ca-iso8601-rg-qqzzzz", 1),
+        ("en-US-u-ca-iso8601-fw-foo", 1),
+    ] {
+        assert_eq!(locale(tag).week_info().first_day, first_day, "{tag}");
+    }
+    assert_eq!(
+        locale("ar-EG-u-ca-iso8601").week_info().weekend,
+        locale("ar-EG").week_info().weekend
+    );
+}
+
+#[test]
 fn info_uses_explicit_regions_and_script_metadata_not_extension_spelling() {
     assert_eq!(
         locale("ar-EG").time_zones(),

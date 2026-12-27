@@ -279,6 +279,30 @@ test('getWeekInfo', function () {
   })
 })
 
+test.each([
+  ['en-US-u-ca-iso8601', 1],
+  ['en-u-ca-iso8601-sd-usca', 1],
+  ['ar-EG-u-ca-iso8601', 1],
+  ['en-US-u-ca-gregory', 7],
+  ['en-AU-u-ca-iso8601-rg-afzzzz', 6],
+  ['en-AU-u-ca-iso8601-fw-tue-rg-afzzzz', 2],
+  ['en-US-u-ca-iso8601-rg-qqzzzz', 1],
+  ['en-US-u-ca-iso8601-fw-foo', 1],
+])('getWeekInfo starts the week of %s on day %i', (tag, firstDay) => {
+  const {weekend} = new Locale(tag.split('-u-')[0]).getWeekInfo()
+  expect(new Locale(tag).getWeekInfo().firstDay).toBe(firstDay)
+  if (!tag.includes('-rg-')) {
+    expect(new Locale(tag).getWeekInfo().weekend).toEqual(weekend)
+  }
+})
+
+test('getWeekInfo uses the calendar option', () => {
+  expect(new Locale('en-US', {calendar: 'iso8601'}).getWeekInfo()).toEqual({
+    firstDay: 1,
+    weekend: [6, 7],
+  })
+})
+
 test('GH #4575', function () {
   expect(new Locale('ar-sa').getTextInfo()).toEqual({
     direction: 'rtl',

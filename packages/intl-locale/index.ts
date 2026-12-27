@@ -42,9 +42,8 @@ import {
   getHourCyclesPreferenceDataForLocaleOrRegion,
   getTimeZonePreferenceForRegion,
   getWeekDataForRegion,
+  hasWeekDataForRegion,
 } from '#packages/intl-locale/preference-data.js'
-
-import type {WeekInfoInternal} from '#packages/intl-locale/preference-data.js'
 
 const apply = Reflect.apply
 const createObject = Object.create
@@ -626,9 +625,18 @@ function regionPreference(loc: Locale): {
   }
 }
 
-function weekInfoOfLocale(loc: Locale): WeekInfoInternal {
+function weekInfoOfLocale(loc: Locale): {
+  firstDay: number
+  weekend: readonly number[]
+} {
   const {region, regionOverride} = regionPreference(loc)
-  return getWeekDataForRegion(region, regionOverride)
+  const {firstDay, weekend} = getWeekDataForRegion(region, regionOverride)
+  // The ISO 8601 calendar starts weeks on Monday, unless `rg` selects a region.
+  // https://unicode.org/reports/tr35/tr35-dates.html#first-day-overrides
+  const isISOWeek =
+    getInternalSlots(loc).calendar === 'iso8601' &&
+    (regionOverride === undefined || !hasWeekDataForRegion(regionOverride))
+  return {firstDay: isISOWeek ? 1 : firstDay, weekend}
 }
 
 const TABLE_1 = ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'] as const

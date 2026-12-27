@@ -1110,9 +1110,14 @@ impl Locale {
         // WeekInfoOfLocale 1–9: available override, region, world, then fw.
         // https://tc39.es/ecma402/#sec-weekinfooflocale
         let fallback = (1u8, &[6u8, 7u8][..]);
-        let (first_day, weekend) = region_override
+        let override_week = region_override
             .as_deref()
-            .and_then(|region| lookup_week(&WEEK_DATA, region))
+            .and_then(|region| lookup_week(&WEEK_DATA, region));
+        // The ISO 8601 calendar starts weeks on Monday, unless `rg` selects a region.
+        // https://unicode.org/reports/tr35/tr35-dates.html#first-day-overrides
+        let calendar_day =
+            (override_week.is_none() && self.keyword("ca") == Some("iso8601")).then_some(1);
+        let (first_day, weekend) = override_week
             .or_else(|| lookup_week(&WEEK_DATA, region.as_str()))
             .or_else(|| lookup_week(&WEEK_DATA, "001"))
             .unwrap_or(fallback);
@@ -1128,7 +1133,7 @@ impl Locale {
             "sun" => Some(7),
             _ => None,
         });
-        (day.unwrap_or(first_day), weekend)
+        (day.or(calendar_day).unwrap_or(first_day), weekend)
     }
 
     pub fn week_info(&self) -> WeekInfo {
