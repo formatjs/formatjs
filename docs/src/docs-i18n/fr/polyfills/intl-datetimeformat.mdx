@@ -49,8 +49,8 @@ Pour les runtimes sans Temporal natif, installez [`@formatjs/temporal`](/docs/po
 
 ```js
 import '@formatjs/temporal/polyfill.js'
-import '@formatjs/intl-datetimeformat/polyfill-force'
-import '@formatjs/intl-datetimeformat/locale-data/en'
+import '@formatjs/intl-datetimeformat/polyfill-force.js'
+import '@formatjs/intl-datetimeformat/locale-data/en.js'
 ```
 
 Les options ne sélectionnent que les champs pertinents pour le type d'entrée. Les options sans chevauchement lèvent `TypeError` ; les calendriers incompatibles lèvent `RangeError`. Les calendriers pris en charge sont `gregory`, `iso8601`, `buddhist`, `coptic`, `ethiopic`, `ethioaa`, `roc`, `indian`, `islamic-civil`, `islamic-tbla`, `islamic-umalqura`, `persian`, `japanese`, `hebrew`, `chinese` et `dangi`. `PlainYearMonth` et `PlainMonthDay` exigent que le calendrier du formateur corresponde exactement, y compris `iso8601`. Les alias de calendrier sont canonisés ; `calendar: 'islamicc'` sélectionne `islamic-civil`.

@@ -82,10 +82,10 @@ Pacotes de polyfill (por exemplo, `@formatjs/intl-numberformat`) distribuem dado
 
 ```ts
 // Good — only loads the locales you need
-import '@formatjs/intl-numberformat/polyfill'
-import '@formatjs/intl-numberformat/locale-data/en'
-import '@formatjs/intl-numberformat/locale-data/fr'
-import '@formatjs/intl-numberformat/locale-data/de'
+import '@formatjs/intl-numberformat/polyfill.js'
+import '@formatjs/intl-numberformat/locale-data/en.js'
+import '@formatjs/intl-numberformat/locale-data/fr.js'
+import '@formatjs/intl-numberformat/locale-data/de.js'
 ```
 
 Nunca use importações curinga como `@formatjs/intl-numberformat/locale-data/all` em produção — isso inclui todas as localidades e pode adicionar centenas de kilobytes ao seu bundle.
@@ -94,7 +94,7 @@ Para aplicações que oferecem suporte a muitas localidades, carregue os dados d
 
 ```ts
 async function loadLocaleData(locale: string) {
-  await import(`@formatjs/intl-numberformat/locale-data/${locale}`)
+  await import(`@formatjs/intl-numberformat/locale-data/${locale}.js`)
 }
 ```
 
@@ -103,17 +103,17 @@ async function loadLocaleData(locale: string) {
 Nem todos os ambientes precisam de todos os polyfills. Verifique o que seu runtime de destino já suporta e aplique polyfill apenas ao que estiver ausente:
 
 ```ts
-import {shouldPolyfill as shouldPolyfillNumberFormat} from '@formatjs/intl-numberformat/should-polyfill'
-import {shouldPolyfill as shouldPolyfillPluralRules} from '@formatjs/intl-pluralrules/should-polyfill'
+import {shouldPolyfill as shouldPolyfillNumberFormat} from '@formatjs/intl-numberformat/should-polyfill.js'
+import {shouldPolyfill as shouldPolyfillPluralRules} from '@formatjs/intl-pluralrules/should-polyfill.js'
 
 async function polyfill(locale: string) {
   if (shouldPolyfillPluralRules(locale)) {
-    await import('@formatjs/intl-pluralrules/polyfill-force')
-    await import(`@formatjs/intl-pluralrules/locale-data/${locale}`)
+    await import('@formatjs/intl-pluralrules/polyfill-force.js')
+    await import(`@formatjs/intl-pluralrules/locale-data/${locale}.js`)
   }
   if (shouldPolyfillNumberFormat(locale)) {
-    await import('@formatjs/intl-numberformat/polyfill-force')
-    await import(`@formatjs/intl-numberformat/locale-data/${locale}`)
+    await import('@formatjs/intl-numberformat/polyfill-force.js')
+    await import(`@formatjs/intl-numberformat/locale-data/${locale}.js`)
   }
 }
 ```
