@@ -45,7 +45,7 @@ All 6 code types are supported:
 
 - **`'long'`** (default) - Full display name (e.g., "United States")
 - **`'short'`** - Abbreviated display name (e.g., "US")
-- **`'narrow'`** - Most compact form (e.g., "U")
+- **`'narrow'`** - Most compact form (e.g., "US")
 
 #### Language Display Options
 
@@ -107,7 +107,7 @@ const narrowRegions = new Intl.DisplayNames(['en'], {
   type: 'region',
   style: 'narrow',
 })
-narrowRegions.of('US') // "🇺🇸" (or similar compact form)
+narrowRegions.of('US') // "US"
 
 // Language display options
 const dialectNames = new Intl.DisplayNames(['en'], {

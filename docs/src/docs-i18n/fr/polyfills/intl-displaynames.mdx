@@ -45,14 +45,14 @@ Les 6 types de codes sont tous pris en charge :
 
 - **`'long'`** (par défaut) - Nom d'affichage complet (par exemple, « United States »)
 - **`'short'`** - Nom d'affichage abrégé (par exemple, « US »)
-- **`'narrow'`** - Forme la plus compacte (par exemple, « U »)
+- **`'narrow'`** - Forme la plus compacte (par exemple, « US »)
 
 #### Options d'affichage des langues
 
 Pour `type: 'language'`, l'option `languageDisplay` contrôle le formatage des dialectes :
 
 - **`'dialect'`** (par défaut) - Affiche le dialecte (par exemple, « Canadian French »)
-- **`'standard'`** - Affiche la forme standard (par exemple, « French »)
+- **`'standard'`** - Affiche la forme standard (par exemple, « French (Canada) »)
 
 ### Exemples d'utilisation
 
@@ -83,12 +83,12 @@ currencyNames.of('JPY') // "Japanese Yen"
 const scriptNames = new Intl.DisplayNames(['en'], {type: 'script'})
 scriptNames.of('Latn') // "Latin"
 scriptNames.of('Arab') // "Arabic"
-scriptNames.of('Hans') // "Simplified Chinese"
+scriptNames.of('Hans') // "Simplified"
 
 // Calendar names
 const calendarNames = new Intl.DisplayNames(['en'], {type: 'calendar'})
 calendarNames.of('gregory') // "Gregorian Calendar"
-calendarNames.of('islamic') // "Islamic Calendar"
+calendarNames.of('islamic') // "Hijri Calendar"
 
 // Date/time field names
 const fieldNames = new Intl.DisplayNames(['en'], {type: 'dateTimeField'})
@@ -107,7 +107,7 @@ const narrowRegions = new Intl.DisplayNames(['en'], {
   type: 'region',
   style: 'narrow',
 })
-narrowRegions.of('US') // "🇺🇸" (or similar compact form)
+narrowRegions.of('US') // "US"
 
 // Language display options
 const dialectNames = new Intl.DisplayNames(['en'], {
@@ -120,7 +120,7 @@ const standardNames = new Intl.DisplayNames(['en'], {
   type: 'language',
   languageDisplay: 'standard',
 })
-standardNames.of('en-CA') // "English"
+standardNames.of('en-CA') // "English (Canada)"
 ```
 
 <Admonition type="info">

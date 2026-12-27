@@ -45,14 +45,14 @@
 
 - **`'long'`** (افتراضي) - اسم العرض الكامل (مثل "United States")
 - **`'short'`** - اسم العرض المختصر (مثل "US")
-- **`'narrow'`** - الصيغة الأكثر إيجازًا (مثل "U")
+- **`'narrow'`** - الصيغة الأكثر إيجازًا (مثل "US")
 
 #### خيارات عرض اللغة
 
 مع `type: 'language'`، يتحكم الخيار `languageDisplay` في تنسيق اللهجات:
 
 - **`'dialect'`** (افتراضي) - عرض اللهجة (مثل "Canadian French")
-- **`'standard'`** - عرض الصيغة القياسية (مثل "French")
+- **`'standard'`** - عرض الصيغة القياسية (مثل "French (Canada)")
 
 ### مثال على الاستخدام
 
@@ -83,12 +83,12 @@ currencyNames.of('JPY') // "Japanese Yen"
 const scriptNames = new Intl.DisplayNames(['en'], {type: 'script'})
 scriptNames.of('Latn') // "Latin"
 scriptNames.of('Arab') // "Arabic"
-scriptNames.of('Hans') // "Simplified Chinese"
+scriptNames.of('Hans') // "Simplified"
 
 // Calendar names
 const calendarNames = new Intl.DisplayNames(['en'], {type: 'calendar'})
 calendarNames.of('gregory') // "Gregorian Calendar"
-calendarNames.of('islamic') // "Islamic Calendar"
+calendarNames.of('islamic') // "Hijri Calendar"
 
 // Date/time field names
 const fieldNames = new Intl.DisplayNames(['en'], {type: 'dateTimeField'})
@@ -107,7 +107,7 @@ const narrowRegions = new Intl.DisplayNames(['en'], {
   type: 'region',
   style: 'narrow',
 })
-narrowRegions.of('US') // "🇺🇸" (or similar compact form)
+narrowRegions.of('US') // "US"
 
 // Language display options
 const dialectNames = new Intl.DisplayNames(['en'], {
@@ -120,7 +120,7 @@ const standardNames = new Intl.DisplayNames(['en'], {
   type: 'language',
   languageDisplay: 'standard',
 })
-standardNames.of('en-CA') // "English"
+standardNames.of('en-CA') // "English (Canada)"
 ```
 
 <Admonition type="info">
