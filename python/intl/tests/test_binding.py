@@ -1,3 +1,4 @@
+import ast
 import asyncio
 import base64
 import hashlib
@@ -5,8 +6,11 @@ from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import FrozenInstanceError
 from datetime import date, datetime, time, timedelta, timezone, tzinfo
+from decimal import Decimal
+from pathlib import Path
 from threading import Barrier
 
+import intl
 from intl import (
     Intl,
     IntlError,
@@ -462,6 +466,136 @@ def test_format_number_and_parts() -> None:
     assert_raises(ValueError, "currency", lambda: en.format_number(1, style="currency"))
 
 
+def test_decimal_and_big_int_keep_every_digit() -> None:
+    en = Intl(["en-US"], "en-US", {"en-US": {}})
+    for value, expected in [
+        (Decimal("12345678901234567890.123456789"), "12,345,678,901,234,567,890.123456789"),
+        (Decimal("0.1000000000000000000000001"), "0.1000000000000000000000001"),
+        (Decimal("1E+3"), "1,000"),
+        (Decimal("-1.5E-7"), "-0.00000015"),
+        (Decimal("0E-10"), "0"),
+        (Decimal("-0"), "-0"),
+        (Decimal("NaN"), "NaN"),
+        (Decimal("-NaN123"), "NaN"),
+        (Decimal("sNaN"), "NaN"),
+        (Decimal("Infinity"), "\u221e"),
+        (Decimal("-Infinity"), "-\u221e"),
+        (2**64, "18,446,744,073,709,551,616"),
+        (-(2**64) - 1, "-18,446,744,073,709,551,617"),
+    ]:
+        assert en.format_number(value, maximum_fraction_digits=30) == expected, value
+        parts = en.format_number_to_parts(value, maximum_fraction_digits=30)
+        assert "".join(part["value"] for part in parts) == expected, value
+
+    # Beyond the range of a float.
+    for value in (10**400, Decimal("1E+400")):
+        assert en.format_number(value, use_grouping=False) == "1" + "0" * 400
+    # The nearest float is just below the tie and would round down.
+    assert en.format_number(Decimal("1.005"), style="currency", currency="USD") == "$1.01"
+
+    assert en.format_plural(Decimal("1")) == "one"
+    assert en.format_plural(Decimal("1E+3")) == "other"
+    assert en.format_plural(Decimal("NaN")) == "other"
+    assert en.format_plural(Decimal("-Infinity")) == "other"
+    # As a float, 2**64 + 5 would end in 6 and select "other".
+    assert en.format_plural(2**64 + 5, type="ordinal") == "one"
+    assert en.format_plural(Decimal(2**64 + 5), type="ordinal") == "one"
+    assert en.format_plural(10**400 + 1, type="ordinal") == "one"
+
+    for value in (Decimal("1E+999999999"), Decimal("1E-999999999")):
+        for method in (en.format_number, en.format_number_to_parts, en.format_plural):
+            assert_raises(ValueError, "exponent is out of range", lambda: method(value))
+
+    # Messages format numbers as 64-bit values, so exact text goes in as a string.
+    for value in (2**64 + 1, Decimal(2**64 + 1)):
+        assert en.format_message(default_message="{n, number}", values={"n": value}) == (
+            "18,446,744,073,709,552,000"
+        )
+    assert_raises(
+        TypeError,
+        "",
+        lambda: en.format_message(default_message="{n, number}", values={"n": 10**400}),
+    )
+    assert en.format_message(
+        default_message="Total: {total}", values={"total": en.format_number(2**64)}
+    ) == "Total: 18,446,744,073,709,551,616"
+
+
+def test_unicode_locale_keywords_reach_formatters() -> None:
+    messages = {"en-US": {}, "ar-EG": {"n": "{n, number}"}, "th": {}}
+
+    arabic = Intl(["ar-EG"], "en-US", messages)
+    latin = Intl(["ar-EG-u-nu-latn"], "en-US", messages)
+    assert latin.locale == "ar-EG-u-nu-latn"
+    assert arabic.format_number(123) == "\u0661\u0662\u0663"
+    assert latin.format_number(123) == "123"
+    assert arabic.format_message("n", values={"n": 123}) == "\u0661\u0662\u0663"
+    assert latin.format_message("n", values={"n": 123}) == "123"
+    assert latin.format_number(123, numbering_system="arab") == "\u0661\u0662\u0663"
+    # Formatters without Unicode keywords still find their data.
+    assert latin.format_plural(2) == "two"
+    assert latin.format_list(["a", "b"]) == arabic.format_list(["a", "b"])
+    assert latin.format_display_name("US", type="region") == arabic.format_display_name(
+        "US", type="region"
+    )
+    assert latin.format_duration({"hours": 3}).startswith("3")
+    assert "3" in latin.format_relative_time(-3, "day")
+
+    errors: list[IntlError] = []
+    catalog = MessageCatalog(messages)
+    h23 = Intl(["en-US-u-hc-h23"], "en-US", catalog, on_error=errors.append)
+    moment = datetime(2024, 1, 2, 15, 30)
+    assert h23.locale == "en-US-u-hc-h23"
+    assert h23.format_time(moment) == "15:30"
+    assert h23.format_time(moment, hour_cycle="h12") == "3:30\u202fPM"
+    # The default locale's catalog is still the default, so nothing is missing.
+    assert h23.format_message("time", default_message="{t, time, short}", values={"t": moment}) == (
+        "15:30"
+    )
+    assert errors == []
+
+    # Keywords follow the request that matched, and negotiation still returns catalog keys.
+    assert Intl(["th-TH-u-nu-thai"], "en-US", catalog).locale == "th-u-nu-thai"
+    assert Intl(["ja-u-nu-latn", "th"], "en-US", catalog).locale == "th"
+    assert Intl(["ja-u-nu-latn"], "en-US", catalog).locale == "en-US"
+    assert catalog.negotiate(["ar-EG-u-nu-latn"], "en-US") == "ar-EG"
+    assert negotiate(["ar-EG-u-nu-latn"], "en", ["en", "ar-EG"]) == "ar-EG"
+
+    # Unknown values are ignored rather than breaking formatting.
+    unknown = Intl(["en-US-u-ca-bogus-hc-bogus-nu-bogus"], "en-US", catalog, on_error=errors.append)
+    assert unknown.format_number(1234) == "1,234"
+    assert unknown.format_time(moment, hour_cycle="h23") == "15:30"
+    assert unknown.format_message(
+        default_message="{n, number} {t, date, medium}", values={"n": 1234, "t": moment}
+    ) == "1,234 Jan 2, 2024"
+    assert errors == []
+
+
+def test_stub_names_exist_at_runtime() -> None:
+    stub = Path(intl.__file__).with_suffix(".pyi").read_text()
+    names = set()
+    for node in ast.parse(stub).body:
+        if isinstance(node, ast.Assign):
+            names.update(target.id for target in node.targets if isinstance(target, ast.Name))
+        elif isinstance(node, (ast.ClassDef, ast.FunctionDef)):
+            names.add(node.name)
+    assert "RoundingMode" in names
+    assert names == set(intl.__all__)
+
+    # The stub is valid Python, so run it to compare each type with its runtime copy.
+    declared: dict[str, object] = {"__name__": "intl"}
+    exec(compile(stub, "__init__.pyi", "exec"), declared)
+    for name in names:
+        expected, actual = declared[name], getattr(intl, name)
+        if hasattr(expected, "__required_keys__"):
+            assert actual.__annotations__ == expected.__annotations__, name
+            assert actual.__required_keys__ == expected.__required_keys__, name
+        elif not callable(expected) or not hasattr(expected, "__module__") or (
+            expected.__module__ != "intl"
+        ):
+            assert repr(actual) == repr(expected), name
+
+
 def test_format_date_time_and_range() -> None:
     en = Intl(["en-US"], "en-US", {"en-US": {}})
     utc = Intl(["en-US"], "en-US", {"en-US": {}}, time_zone="UTC")
@@ -814,6 +948,9 @@ if __name__ == "__main__":
     test_formats_standalone_weekdays()
     test_rejects_invalid_calls_and_values()
     test_format_number_and_parts()
+    test_decimal_and_big_int_keep_every_digit()
+    test_unicode_locale_keywords_reach_formatters()
+    test_stub_names_exist_at_runtime()
     test_format_date_time_and_range()
     test_plain_dates_keep_their_day_in_every_zone()
     test_plain_dates_have_no_time_fields()

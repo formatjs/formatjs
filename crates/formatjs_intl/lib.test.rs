@@ -115,6 +115,31 @@ fn catalog() -> Arc<MessageCatalog> {
 }
 
 #[test]
+fn requested_unicode_keywords_apply_without_changing_the_catalog() {
+    let errors = Arc::new(Mutex::new(Vec::new()));
+    let values: Values = HashMap::from([("n".to_owned(), Value::from(12_i64))]);
+    for (requested, locale, expected) in [
+        // Falls back to the default message, which formats in the default locale.
+        ("fr-CA-u-nu-arab", "fr-u-nu-arab", "12"),
+        ("en-u-nu-arab", "en-u-nu-arab", "١٢"),
+        ("de-u-nu-arab", "en", "12"),
+    ] {
+        let recorded = errors.clone();
+        let intl = Intl::try_new([requested], "en", catalog(), Arc::new(IntlCache::new()))
+            .unwrap()
+            .with_on_error(move |error| recorded.lock().unwrap().push(error.locale.clone()));
+        assert_eq!(intl.locale().to_string(), locale);
+        assert_eq!(
+            intl.format_message_to_string(MessageDescriptor::new("n", "{n, number}"), &values)
+                .unwrap(),
+            expected
+        );
+    }
+    // Only French lacks the message; `en` with keywords is still the default locale.
+    assert_eq!(*errors.lock().unwrap(), ["fr-u-nu-arab"]);
+}
+
+#[test]
 fn negotiates_with_icu4x_fallback() {
     let catalog = catalog();
     let default_locale: Locale = "en".parse().unwrap();

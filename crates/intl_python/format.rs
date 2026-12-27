@@ -25,8 +25,9 @@ use formatjs_intl_relativetimeformat::{
 };
 use pyo3::exceptions::{PyTypeError, PyValueError};
 use pyo3::prelude::*;
+use pyo3::sync::PyOnceLock;
 use pyo3::types::{
-    PyAny, PyBool, PyDate, PyDateTime, PyDelta, PyDict, PyFloat, PyInt, PyString, PyTime,
+    PyAny, PyBool, PyDate, PyDateTime, PyDelta, PyDict, PyFloat, PyInt, PyString, PyTime, PyType,
 };
 use pythonize::{depythonize, pythonize};
 use serde::{Deserialize, Serialize};
@@ -81,10 +82,33 @@ fn to_py<T: Serialize>(py: Python<'_>, value: &T) -> PyResult<Py<PyAny>> {
     pythonize(py, value).map(Bound::unbind).map_err(value_err)
 }
 
+fn is_decimal(value: &Bound<'_, PyAny>) -> PyResult<bool> {
+    static DECIMAL: PyOnceLock<Py<PyType>> = PyOnceLock::new();
+    value.is_instance(DECIMAL.import(value.py(), "decimal", "Decimal")?)
+}
+
+// The largest exponent Python's default decimal context produces. Formatting writes out
+// every digit, so a literal like Decimal("1e999999999") would exhaust memory.
+const MAX_DECIMAL_EXPONENT: u64 = 999_999;
+
+fn decimal_string_from_python(value: &Bound<'_, PyAny>) -> PyResult<String> {
+    // str() may add a sign, an "s" prefix, or a payload to NaN.
+    if value.call_method0("is_nan")?.extract()? {
+        return Ok("NaN".to_owned());
+    }
+    // adjusted() is 0 for infinities.
+    let exponent = value.call_method0("adjusted")?.extract::<i64>()?;
+    if exponent.unsigned_abs() > MAX_DECIMAL_EXPONENT {
+        return Err(PyValueError::new_err("Decimal exponent is out of range"));
+    }
+    // Plain notation keeps every digit, and the plural rules parser rejects "1E+3".
+    value.call_method1("__format__", ("f",))?.extract()
+}
+
 fn number_string_from_python(value: &Bound<'_, PyAny>) -> PyResult<String> {
     if value.is_instance_of::<PyBool>() {
         return Err(PyTypeError::new_err(
-            "number value must be int, float, or str, not bool",
+            "number value must be int, float, Decimal, or str, not bool",
         ));
     }
     if value.is_instance_of::<PyInt>() {
@@ -111,8 +135,11 @@ fn number_string_from_python(value: &Bound<'_, PyAny>) -> PyResult<String> {
     if value.is_instance_of::<PyString>() {
         return value.extract::<String>();
     }
+    if is_decimal(value)? {
+        return decimal_string_from_python(value);
+    }
     Err(PyTypeError::new_err(
-        "number value must be int, float, or str",
+        "number value must be int, float, Decimal, or str",
     ))
 }
 

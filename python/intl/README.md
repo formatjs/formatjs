@@ -74,6 +74,16 @@ only date fields, raises `ValueError`. So does a `time` with `tzinfo`, because
 converting it needs a date: use an aware `datetime` instead. Both ends of a range
 must be the same kind: `date`, `time`, naive `datetime`, or instant.
 
+`format_number`, `format_number_to_parts`, and `format_plural` accept `Decimal` and
+integers of any size without rounding through a float. `format_message` does not:
+it formats a `Decimal` or an integer outside 64 bits as a float, and an integer
+too large for a float raises `TypeError`. To keep every digit in a message, pass the
+output of `format_number` as a string value.
+
+Unicode keywords on the requested locale apply to every formatter. For example,
+`ar-EG-u-nu-latn` uses Latin digits and `en-US-u-hc-h23` a 24-hour clock. They do
+not affect which catalog is chosen, and formatter options override them.
+
 ## Reusing catalogs
 
 Build a `MessageCatalog` once, then share it across request-scoped `Intl` instances:

@@ -25,7 +25,7 @@ start = ZonedDateTime.from_str("2025-01-15T10:00:00Z[UTC]")
 end = ZonedDateTime.from_str("2026-03-20T14:30:00Z[UTC]")
 delta = end.since(start, largest_unit="year", smallest_unit="hour", rounding_mode="halfExpand")
 
-intl = Intl(["en-US"], "en-US", {})
+intl = Intl(["en-US"], "en-US", {"en-US": {}})
 print(intl.format_duration(delta.to_dict(), style="long"))
 # 1 year, 2 months, 5 days, 5 hours
 ```
