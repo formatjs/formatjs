@@ -92,6 +92,10 @@ export function getTimeZonePreferenceForRegion(region: string): string[] {
   return result
 }
 
+export function hasWeekDataForRegion(region: string): boolean {
+  return ownEntry(weekData, apply(upperCase, region, [])) !== undefined
+}
+
 // ECMA-402 §15.5.17 steps 4–7 prefer override and region data, then world data.
 // https://tc39.es/ecma402/#sec-weekinfooflocale
 export function getWeekDataForRegion(
