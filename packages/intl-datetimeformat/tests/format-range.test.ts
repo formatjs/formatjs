@@ -76,6 +76,86 @@ describe('range parity', () => {
     ).toBe('6/5/2026\u2009–\u20096/9/2026')
   })
 
+  it.each([
+    [
+      'en',
+      'Dec 29, 2025\u2009–\u2009Jan 4, 2026',
+      'Dec 29, 2025, 22:00\u2009–\u2009Jan 4, 2026, 02:00',
+    ],
+    [
+      'nl',
+      '29 dec 2025\u2009–\u20094 jan 2026',
+      '29 dec 2025, 22:00\u2009–\u20094 jan 2026, 02:00',
+    ],
+    ['zh-Hans', '2025/12/29 – 2026/1/4', '2025/12/29 22:00 – 2026/1/4 02:00'],
+  ])(
+    'adds the year in %s when a month and day range spans years',
+    (locale, dates, datesAndTimes) => {
+      const options = {timeZone: 'UTC', month: 'short', day: 'numeric'} as const
+      const start = Date.UTC(2025, 11, 29, 22)
+      const end = Date.UTC(2026, 0, 4, 2)
+      expect(new DateTimeFormat(locale, options).formatRange(start, end)).toBe(
+        dates
+      )
+      expect(
+        new DateTimeFormat(locale, {
+          ...options,
+          hour: '2-digit',
+          minute: '2-digit',
+          hour12: false,
+        }).formatRange(start, end)
+      ).toBe(datesAndTimes)
+    }
+  )
+
+  it('leaves the year out of ranges with seconds, as ICU does', () => {
+    expect(
+      new DateTimeFormat('en', {
+        timeZone: 'UTC',
+        month: 'short',
+        day: 'numeric',
+        hour: '2-digit',
+        minute: '2-digit',
+        second: '2-digit',
+        hour12: false,
+      }).formatRange(Date.UTC(2025, 11, 29, 22), Date.UTC(2026, 0, 4, 2))
+    ).toBe('Dec 29, 22:00:00\u2009–\u2009Jan 4, 02:00:00')
+  })
+
+  it('adds the year to a range of long months without a yMMMMd interval', () => {
+    const options = {timeZone: 'UTC', month: 'long', day: 'numeric'} as const
+    const start = Date.UTC(2025, 11, 29, 22)
+    const end = Date.UTC(2026, 0, 4, 2)
+    expect(new DateTimeFormat('en', options).formatRange(start, end)).toBe(
+      'December 29, 2025\u2009–\u2009January 4, 2026'
+    )
+    expect(new DateTimeFormat('nl', options).formatRange(start, end)).toBe(
+      '29 december 2025\u2009–\u20094 januari 2026'
+    )
+  })
+
+  it('keeps a long weekday when it adds the year', () => {
+    const options = {timeZone: 'UTC', weekday: 'long', day: 'numeric'} as const
+    const start = Date.UTC(2025, 11, 29, 22)
+    const end = Date.UTC(2026, 0, 4, 2)
+    expect(
+      new DateTimeFormat('ru', {...options, month: 'long'}).formatRange(
+        start,
+        end
+      )
+    ).toBe(
+      'понедельник, 29 декабря 2025\u202fг. — воскресенье, 4 января 2026\u202fг.'
+    )
+    expect(
+      new DateTimeFormat('ru', {
+        ...options,
+        month: 'numeric',
+        hour: '2-digit',
+        minute: '2-digit',
+      }).formatRange(start, end)
+    ).toBe('понедельник, 29.12.2025, 22:00 — воскресенье, 04.01.2026, 02:00')
+  })
+
   it('expands short era to long in ranges while preserving narrow interval eras', () => {
     const start = Date.UTC(2026, 5, 20)
     const end = Date.UTC(2026, 5, 27)
@@ -1411,6 +1491,60 @@ test('compact interval templates preserve connectors and endpoint order', () => 
       .map(part => part.source)
   ).toEqual(['endRange', 'startRange'])
 })
+
+it.each([
+  [
+    'long',
+    'MMMM d',
+    'December 29',
+    'December 30',
+    'December 29, 2025',
+    'January 4, 2026',
+  ],
+  ['2-digit', 'MM/dd', '12/29', '12/30', '12/29/2025', '1/4/2026'],
+] as const)(
+  'adds the year to %s month and time ranges without a yearly pattern of that width',
+  (month, pattern, day, nextDay, dayAndYear, nextYear) => {
+    const base = en as unknown as Parameters<
+      typeof DateTimeFormat.__addLocaleData
+    >[0]
+    const key = pattern.replace(/[^Md]/g, '')
+    DateTimeFormat.__addLocaleData({
+      ...base,
+      locale: 'en-XC',
+      data: {
+        ...base.data,
+        calendarData: {},
+        ca: ['gregory'],
+        formats: {gregory: {[`${key}, Hm`]: `${pattern}, HH:mm`}},
+        intervalFormats: {intervalFormatFallback: '{0} – {1}'},
+        intervalFormatTemplates: {
+          dates: [
+            [key, pattern, '{1}, {0}', '{1}, {0}'],
+            ['yMMMd', 'MMM d, y', '{1}, {0}', '{1}, {0}'],
+            ['yMd', 'M/d/y', '{1}, {0}', '{1}, {0}'],
+          ],
+          times: [['Hm', 'HH:mm', {H: 'HH:mm–HH:mm'}]],
+        },
+      },
+    })
+    const formatter = new DateTimeFormat('en-XC', {
+      timeZone: 'UTC',
+      month,
+      day: 'numeric',
+      hour: '2-digit',
+      minute: '2-digit',
+      hourCycle: 'h23',
+    })
+    const start = Date.UTC(2025, 11, 29, 22)
+    expect(formatter.formatRange(start, Date.UTC(2025, 11, 30, 2))).toBe(
+      `${day}, 22:00 – ${nextDay}, 02:00`
+    )
+    expect(formatter.formatRange(start, Date.UTC(2026, 0, 4, 2))).toBe(
+      `${dayAndYear}, 22:00 – ${nextYear}, 02:00`
+    )
+  }
+)
 
 it.each(['h11', 'h12'] as const)(
   'keeps default CLDR spacing for en-GB %s',

@@ -531,6 +531,115 @@ fn requested_two_digit_year_is_kept_in_ranges() {
 }
 
 #[test]
+fn month_day_ranges_across_years_show_the_year() {
+    use formatjs_intl_datetimeformat::{
+        DateTimeValue,
+        fields::{Components, NumericWidth, TextWidth, Width},
+        registry::ResolutionOptions,
+        selection::Options,
+    };
+
+    let runtime = Runtime::with_compiled_data();
+    let month_day = Components {
+        month: Some(Width::Short),
+        day: Some(NumericWidth::Numeric),
+        ..Components::default()
+    };
+    let with_time = Components {
+        hour: Some(NumericWidth::TwoDigit),
+        minute: Some(NumericWidth::TwoDigit),
+        hour12: Some(false),
+        ..month_day
+    };
+    let long_month = |components: Components| Components {
+        month: Some(Width::Long),
+        ..components
+    };
+    for (locale, components, expected) in [
+        ("en", month_day, "Dec 29, 2025\u{2009}–\u{2009}Jan 4, 2026"),
+        // CLDR has no yMMMMd interval in en.
+        (
+            "en",
+            long_month(month_day),
+            "December 29, 2025\u{2009}–\u{2009}January 4, 2026",
+        ),
+        (
+            "ru",
+            Components {
+                weekday: Some(TextWidth::Long),
+                ..long_month(month_day)
+            },
+            "понедельник, 29 декабря 2025\u{202f}г. — воскресенье, 4 января 2026\u{202f}г.",
+        ),
+        (
+            "ru",
+            Components {
+                month: Some(Width::Numeric),
+                weekday: Some(TextWidth::Long),
+                ..with_time
+            },
+            "понедельник, 29.12.2025, 22:00 — воскресенье, 04.01.2026, 02:00",
+        ),
+        // CLDR has MMdd but no yMMdd in pt.
+        (
+            "pt",
+            Components {
+                month: Some(Width::Numeric),
+                ..with_time
+            },
+            "29/12/2025, 22:00\u{2009}–\u{2009}04/01/2026, 02:00",
+        ),
+        ("nl", month_day, "29 dec 2025\u{2009}–\u{2009}4 jan 2026"),
+        ("zh-Hans", month_day, "2025/12/29 – 2026/1/4"),
+        (
+            "en",
+            with_time,
+            "Dec 29, 2025, 22:00\u{2009}–\u{2009}Jan 4, 2026, 02:00",
+        ),
+        (
+            "nl",
+            with_time,
+            "29 dec 2025, 22:00\u{2009}–\u{2009}4 jan 2026, 02:00",
+        ),
+        ("zh-Hans", with_time, "2025/12/29 22:00 – 2026/1/4 02:00"),
+        // ICU has no intervals with seconds and repeats the pattern without a year.
+        (
+            "en",
+            Components {
+                second: Some(NumericWidth::TwoDigit),
+                ..with_time
+            },
+            "Dec 29, 22:00:00\u{2009}–\u{2009}Jan 4, 02:00:00",
+        ),
+        (
+            "en",
+            Components {
+                year: Some(NumericWidth::Numeric),
+                ..with_time
+            },
+            "Dec 29, 2025, 22:00\u{2009}–\u{2009}Jan 4, 2026, 02:00",
+        ),
+    ] {
+        let construction = runtime.begin();
+        let resolution = construction
+            .resolve(&[locale.into()], &ResolutionOptions::default())
+            .unwrap();
+        let zone = construction.time_zone(Some("UTC")).unwrap();
+        let config = construction
+            .capture(resolution, components)
+            .unwrap()
+            .select(&Options::default())
+            .unwrap();
+        // 2025-12-29T22:00Z to 2026-01-04T02:00Z
+        let range = construction.finish(config, zone).format_range(
+            &DateTimeValue::Number(1_767_045_600_000.0),
+            &DateTimeValue::Number(1_767_492_000_000.0),
+        );
+        assert_eq!(range.unwrap(), expected, "{locale}");
+    }
+}
+
+#[test]
 fn range_widths_for_date_style_short_parts_numeric_md_and_long_era() {
     use formatjs_intl_datetimeformat::{
         DateTimeValue,

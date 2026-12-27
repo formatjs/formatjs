@@ -713,6 +713,22 @@ async function loadDatesFields(
     }
   }
   addRequiredDatePatterns(dateFormats, allFormats)
+  // CLDR has no year difference for a month and day without a year, such as MMMd.
+  // Like ICU, take it from the same skeleton with a year. Most locales have no
+  // yMMMMd; matching adapts the month width, so yMMMd serves MMMMd.
+  for (const [skeleton, ranges] of Object.entries(intervalFormats)) {
+    if (!/^M+E*d+$/.test(skeleton)) continue
+    if (typeof ranges !== 'object' || ranges.y) continue
+    const yearRanges =
+      intervalFormats[`y${skeleton}`] ??
+      intervalFormats[`y${skeleton.replace('MMMM', 'MMM')}`]
+    if (typeof yearRanges !== 'object' || !yearRanges.y) continue
+    // A standalone ccc would lose the weekday width that E adapts, as in ru.
+    const y = ranges.M?.includes('E')
+      ? yearRanges.y.replace(/ccc/g, 'E')
+      : yearRanges.y
+    intervalFormats[skeleton] = {...ranges, y}
+  }
   // Explicit minute/second widths can require a zoned template rather than an
   // availableFormats entry whose skeleton has different widths. Mirror ICU
   // DateTimePatternGenerator template precedence and replace the zone token in

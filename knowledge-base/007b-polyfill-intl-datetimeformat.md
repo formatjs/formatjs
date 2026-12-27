@@ -311,6 +311,8 @@ locale fallback patterns unchanged across formatter instances.
 AM/PM and flexible day periods participate only when their tokens appear in the
 selected pattern. Hidden day-period boundaries must not force a fallback that
 repeats the date. Larger calendar fields still participate, even when omitted.
+CLDR has no year difference for a month and day without a year, such as `MMMd`.
+Ranges across years take it from the skeleton with a year, as ICU does.
 Intervals missing displayed date fields use the locale fallback rather than
 silently dropping those fields, including malformed combined-style intervals.
 Range rendering reads field widths from the selected interval record, as required
