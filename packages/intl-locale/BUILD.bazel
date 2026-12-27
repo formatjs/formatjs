@@ -99,6 +99,21 @@ formatjs_test(
     ],
 )
 
+# gazelle:exclude tests/icu-time-zones.test.ts
+formatjs_test(
+    name = "icu_time_zones_test",
+    srcs = ["tests/icu-time-zones.test.ts"],
+    data = ["//conformance-tests/icu4j:locale_time_zone_fixtures"],
+    no_copy_to_bin = ["//:package.json"],
+    tsconfig_types = ["node"],
+    deps = [
+        ":intl-locale",
+        "//:node_modules/@bazel/runfiles",
+        "//:node_modules/@types/node",
+        "//:node_modules/vitest",
+    ],
+)
+
 formatjs_test(
     name = "rust_conformance_test",
     srcs = ["tests/rust-conformance.test.ts"],
