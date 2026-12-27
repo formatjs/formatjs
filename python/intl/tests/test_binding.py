@@ -3,7 +3,7 @@ import hashlib
 from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import FrozenInstanceError
-from datetime import date, datetime, timedelta, timezone
+from datetime import date, datetime, timedelta, timezone, tzinfo
 
 from intl import (
     Intl,
@@ -384,6 +384,7 @@ def test_format_number_and_parts() -> None:
 
 def test_format_date_time_and_range() -> None:
     en = Intl(["en-US"], "en-US", {"en-US": {}})
+    utc = Intl(["en-US"], "en-US", {"en-US": {}}, time_zone="UTC")
     ny = Intl(["en-US"], "en-US", {"en-US": {}}, time_zone="America/New_York")
     fr = Intl(["fr-FR"], "en-US", {"en-US": {}, "fr-FR": {}})
 
@@ -397,8 +398,8 @@ def test_format_date_time_and_range() -> None:
 
     assert en.format_date(plain_date, date_style="medium") == "Jan 2, 2024"
     assert fr.format_date(plain_date, date_style="long") == "2 janvier 2024"
-    assert en.format_date(utc_dt, year="numeric", month="short", day="numeric") == "Jan 2, 2024"
-    assert en.format_date(epoch_ms, date_style="medium") == "Jan 2, 2024"
+    assert utc.format_date(utc_dt, year="numeric", month="short", day="numeric") == "Jan 2, 2024"
+    assert utc.format_date(epoch_ms, date_style="medium") == "Jan 2, 2024"
 
     date_parts = en.format_date_to_parts(plain_date, year="numeric", month="short", day="numeric")
     assert "".join(part["value"] for part in date_parts) == "Jan 2, 2024"
@@ -428,6 +429,106 @@ def test_format_date_time_and_range() -> None:
         "time zone",
         lambda: Intl(["en-US"], "en-US", {"en-US": {}}, time_zone="Not/A_Zone"),
     )
+
+
+def test_plain_dates_keep_their_day_in_every_zone() -> None:
+    day = date(2024, 1, 2)
+    for time_zone in (
+        None, "America/New_York", "Pacific/Honolulu", "UTC", "Pacific/Kiritimati"
+    ):
+        runtime = Intl(["en-US"], "en-US", {"en-US": {}}, time_zone=time_zone)
+        assert runtime.format_date(day) == "1/2/2024", time_zone
+        assert runtime.format_date(day, date_style="medium") == "Jan 2, 2024", time_zone
+        assert runtime.format_date(day, weekday="long") == "Tuesday", time_zone
+        parts = runtime.format_date_to_parts(day, date_style="medium")
+        assert [part["value"] for part in parts if part["type"] != "literal"] == [
+            "Jan", "2", "2024"
+        ], time_zone
+        assert runtime.format_date_time_range(
+            day, date(2024, 1, 5), date_style="medium"
+        ) == "Jan 2\u2009\u2013\u20095, 2024", time_zone
+        assert runtime.format_message(
+            default_message="{d, date, medium}", values={"d": day}
+        ) == "Jan 2, 2024", time_zone
+
+    ny = Intl(["en-US"], "en-US", {"en-US": {}}, time_zone="America/New_York")
+    assert ny.format_date(day, date_style="medium", time_zone="Pacific/Honolulu") == "Jan 2, 2024"
+    assert ny.format_date(date(1, 1, 1), year="numeric", month="short", day="numeric") == "Jan 1, 1"
+    assert ny.format_date(date(9999, 12, 31), date_style="medium") == "Dec 31, 9999"
+
+
+def test_plain_dates_have_no_time_fields() -> None:
+    ny = Intl(["en-US"], "en-US", {"en-US": {}}, time_zone="America/New_York")
+    day = date(2024, 1, 2)
+    assert ny.format_date(day, date_style="medium", time_style="short") == "Jan 2, 2024"
+    for callback in (
+        lambda: ny.format_time(day),
+        lambda: ny.format_time_to_parts(day),
+        lambda: ny.format_date(day, time_style="short"),
+        lambda: ny.format_date(day, hour="numeric"),
+    ):
+        assert_raises(ValueError, "do not overlap", callback)
+
+
+def test_naive_datetimes_are_wall_clock_and_aware_are_instants() -> None:
+    class NoOffset(tzinfo):
+        def utcoffset(self, _value: datetime | None) -> None:
+            return None
+
+    naive = datetime(2024, 1, 2, 0, 30)
+    aware = naive.replace(tzinfo=timezone.utc)
+    for time_zone, instant_date, instant_time in (
+        ("America/New_York", "Jan 1, 2024", "19:30"),
+        ("UTC", "Jan 2, 2024", "00:30"),
+        ("Pacific/Kiritimati", "Jan 2, 2024", "14:30"),
+    ):
+        runtime = Intl(["en-US"], "en-US", {"en-US": {}}, time_zone=time_zone)
+        for value, day, clock in (
+            (naive, "Jan 2, 2024", "00:30"),
+            (naive.replace(tzinfo=NoOffset()), "Jan 2, 2024", "00:30"),
+            (aware, instant_date, instant_time),
+            (int(aware.timestamp() * 1000), instant_date, instant_time),
+            (aware.timestamp() * 1000, instant_date, instant_time),
+        ):
+            assert runtime.format_date(value, date_style="medium") == day, (time_zone, value)
+            assert runtime.format_time(value, hour_cycle="h23") == clock, (time_zone, value)
+            for parts, expected in (
+                (runtime.format_date_to_parts(value, date_style="medium"), day),
+                (runtime.format_time_to_parts(value, hour_cycle="h23"), clock),
+            ):
+                assert "".join(part["value"] for part in parts) == expected, (time_zone, value)
+            assert runtime.format_date_time_range(value, value, date_style="medium") == day
+        assert runtime.format_message(
+            default_message="{d, date, medium}", values={"d": naive}
+        ) == "Jan 2, 2024"
+
+    ny = Intl(["en-US"], "en-US", {"en-US": {}}, time_zone="America/New_York")
+    # The default stays date-only, as it is for instants.
+    assert ny.format_date(naive) == "1/2/2024"
+    assert ny.format_date(aware) == "1/1/2024"
+    # A naive datetime has no zone to name.
+    assert ny.format_time(naive, hour_cycle="h23", time_zone_name="short") == "00:30"
+    assert ny.format_time(aware, hour_cycle="h23", time_zone_name="short") == "19:30 EST"
+    assert ny.format_time(
+        naive.replace(microsecond=123456),
+        hour_cycle="h23",
+        minute="2-digit",
+        second="2-digit",
+        fractional_second_digits=3,
+    ) == "30:00.123"
+
+
+def test_ranges_reject_mixed_date_kinds() -> None:
+    ny = Intl(["en-US"], "en-US", {"en-US": {}}, time_zone="America/New_York")
+    day = date(2024, 1, 2)
+    naive = datetime(2024, 1, 5)
+    aware = naive.replace(tzinfo=timezone.utc)
+    for start, end in ((day, naive), (day, aware), (naive, aware), (day, 0)):
+        assert_raises(
+            ValueError,
+            "same Temporal type",
+            lambda: ny.format_date_time_range(start, end, date_style="medium"),
+        )
 
 
 def test_format_relative_time() -> None:
@@ -552,6 +653,10 @@ if __name__ == "__main__":
     test_rejects_invalid_calls_and_values()
     test_format_number_and_parts()
     test_format_date_time_and_range()
+    test_plain_dates_keep_their_day_in_every_zone()
+    test_plain_dates_have_no_time_fields()
+    test_naive_datetimes_are_wall_clock_and_aware_are_instants()
+    test_ranges_reject_mixed_date_kinds()
     test_format_relative_time()
     test_format_plural()
     test_format_list_and_parts()

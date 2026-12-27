@@ -33,6 +33,23 @@ py_test(
     deps = [":intl"],
 )
 
+# Without a time_zone, Intl uses the host's, so check hosts on both sides of UTC.
+[
+    py_test(
+        name = "python_%s_test" % name,
+        size = "small",
+        srcs = ["tests/test_binding.py"],
+        data = [":native_for_test"],
+        env = {"TZ": time_zone},
+        main = "tests/test_binding.py",
+        deps = [":intl"],
+    )
+    for name, time_zone in [
+        ("new_york", "America/New_York"),
+        ("tokyo", "Asia/Tokyo"),
+    ]
+]
+
 py_test(
     name = "utils_test",
     size = "small",
