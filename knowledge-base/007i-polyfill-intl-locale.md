@@ -91,6 +91,24 @@ Week data honors available `rg` region overrides, `sd` subdivision preferences
 when no region is explicit, and recognized `fw` first-day overrides. The
 `iso8601` calendar starts the week on Monday unless `fw` or `rg` says otherwise.
 
+`//conformance-tests/icu4j:locale_week_info_fixtures` lists ICU 79's first day
+and weekend for every `AA`-`ZZ` region, alone, with `ca-iso8601` and as `rg`, and
+for combinations of `ca`, `fw`, `rg` and `sd`. TypeScript, Rust and ICU4C are all
+checked against it. `packages/intl-locale/tests/icu-week-info.test.ts` lists the
+intentional differences from ICU:
+
+- An unusable `fw` or `rg`, such as `fw-xyz` or `rg-qqzzzz`, does not cancel the
+  `iso8601` Monday. UTS #35 only gives valid values priority over the calendar.
+- Replaced region codes use the data of their replacement, such as `MM` for `BU`,
+  because ECMA-402 canonicalizes them. This includes numeric codes such as `840`.
+- `rg-001zzzz` and `rg-zzzzzz` use the world's data, because the CLDR table has
+  those regions. ICU ignores both.
+
+```bash
+bazel test //packages/intl-locale:icu_week_info_test \
+  //conformance-tests/icu4c:locale_week_info_conformance_test
+```
+
 ### Receiver validation
 
 Locale getters and methods require a genuine initialized Locale instance.

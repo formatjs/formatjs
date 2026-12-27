@@ -99,6 +99,23 @@ genrule(
     visibility = ["//visibility:public"],
 )
 
+java_binary(
+    name = "locale_week_info_oracle",
+    testonly = True,
+    srcs = ["LocaleWeekInfoOracle.java"],
+    main_class = "LocaleWeekInfoOracle",
+    deps = [":icu4j79"],
+)
+
+genrule(
+    name = "locale_week_info_fixtures",
+    testonly = True,
+    outs = ["locale-week-info-fixtures.tsv"],
+    cmd = "$(execpath :locale_week_info_oracle) $@",
+    tools = [":locale_week_info_oracle"],
+    visibility = ["//visibility:public"],
+)
+
 java_test(
     name = "icu_conformance_test",
     size = "small",

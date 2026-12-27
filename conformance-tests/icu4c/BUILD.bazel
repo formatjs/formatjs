@@ -36,6 +36,20 @@ cc_test(
     deps = ["@icu4c79_linux_x86_64//:icu"],
 )
 
+cc_test(
+    name = "locale_week_info_conformance_test",
+    size = "small",
+    srcs = ["locale_week_info.cc"],
+    data = ["//conformance-tests/icu4j:locale_week_info_fixtures"],
+    env = {"LOCALE_WEEK_INFO_FIXTURES": "$(rootpath //conformance-tests/icu4j:locale_week_info_fixtures)"},
+    exec_properties = {"container-image": "docker://ubuntu:24.04"},
+    target_compatible_with = [
+        "@platforms//cpu:x86_64",
+        "@platforms//os:linux",
+    ],
+    deps = ["@icu4c79_linux_x86_64//:icu"],
+)
+
 cc_binary(
     name = "displaynames_oracle",
     testonly = True,
