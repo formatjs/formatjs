@@ -25,7 +25,9 @@ use formatjs_intl_relativetimeformat::{
 };
 use pyo3::exceptions::{PyTypeError, PyValueError};
 use pyo3::prelude::*;
-use pyo3::types::{PyAny, PyBool, PyDate, PyDateTime, PyDelta, PyDict, PyFloat, PyInt, PyString};
+use pyo3::types::{
+    PyAny, PyBool, PyDate, PyDateTime, PyDelta, PyDict, PyFloat, PyInt, PyString, PyTime,
+};
 use pythonize::{depythonize, pythonize};
 use serde::{Deserialize, Serialize};
 use std::cell::RefCell;
@@ -125,6 +127,8 @@ fn f64_from_python(value: &Bound<'_, PyAny>, name: &str) -> PyResult<f64> {
         .map_err(|_| PyTypeError::new_err(format!("{name} must be int or float")))
 }
 
+const MICROSECONDS_PER_DAY: i64 = 86_400_000_000;
+
 // Howard Hinnant's civil-to-days algorithm (days since 1970-01-01).
 fn days_from_civil(year: i64, month: i64, day: i64) -> i64 {
     let adjusted_year = year - i64::from(month <= 2);
@@ -143,51 +147,75 @@ fn days_from_python_date(value: &Bound<'_, PyAny>) -> PyResult<i64> {
     ))
 }
 
-fn plain_value(kind: TemporalKind, days: i64, nanoseconds_of_day: i128) -> DateTimeValue {
+fn microseconds_of_day(value: &Bound<'_, PyAny>) -> PyResult<i64> {
+    let hour = value.getattr("hour")?.extract::<i64>()?;
+    let minute = value.getattr("minute")?.extract::<i64>()?;
+    let second = value.getattr("second")?.extract::<i64>()?;
+    let microsecond = value.getattr("microsecond")?.extract::<i64>()?;
+    Ok((hour * 3_600 + minute * 60 + second) * 1_000_000 + microsecond)
+}
+
+fn microseconds_from_delta(value: &Bound<'_, PyAny>) -> PyResult<i64> {
+    let days = value.getattr("days")?.extract::<i64>()?;
+    let seconds = value.getattr("seconds")?.extract::<i64>()?;
+    let microseconds = value.getattr("microseconds")?.extract::<i64>()?;
+    Ok((days * 86_400 + seconds) * 1_000_000 + microseconds)
+}
+
+fn plain_value(kind: TemporalKind, epoch_microseconds: i64) -> DateTimeValue {
     DateTimeValue::Temporal {
         kind,
         calendar: None,
-        epoch_nanoseconds: i128::from(days) * 86_400_000_000_000 + nanoseconds_of_day,
+        epoch_nanoseconds: i128::from(epoch_microseconds) * 1_000,
     }
 }
 
 // Aware datetimes and epoch numbers are instants, shown in the formatter's zone.
-// Plain dates and naive datetimes have no zone, so their fields must not shift.
+// Plain dates, plain times and naive datetimes have no zone, so their fields must not shift.
 fn datetime_value_from_python(value: &Bound<'_, PyAny>) -> PyResult<DateTimeValue> {
     // datetime subclasses date, so it has to be checked first.
     if let Ok(dt) = value.cast::<PyDateTime>() {
+        let wall_microseconds =
+            days_from_python_date(dt.as_any())? * MICROSECONDS_PER_DAY + microseconds_of_day(dt)?;
         // Python treats a datetime as naive when utcoffset() is None, even with tzinfo set.
-        if !dt.call_method0("utcoffset")?.is_none() {
-            let seconds = dt.call_method0("timestamp")?.extract::<f64>()?;
-            return Ok(DateTimeValue::Number(seconds * 1_000.0));
+        let offset = dt.call_method0("utcoffset")?;
+        if offset.is_none() {
+            return Ok(plain_value(TemporalKind::PlainDateTime, wall_microseconds));
         }
-        let hour = dt.getattr("hour")?.extract::<i128>()?;
-        let minute = dt.getattr("minute")?.extract::<i128>()?;
-        let second = dt.getattr("second")?.extract::<i128>()?;
-        let microsecond = dt.getattr("microsecond")?.extract::<i128>()?;
-        return Ok(plain_value(
-            TemporalKind::PlainDateTime,
-            days_from_python_date(dt.as_any())?,
-            (hour * 3_600 + minute * 60 + second) * 1_000_000_000 + microsecond * 1_000,
-        ));
+        // timestamp() is a float too coarse for microseconds in far years, and the
+        // formatter truncates toward zero, so floor to whole milliseconds here.
+        let milliseconds =
+            (wall_microseconds - microseconds_from_delta(&offset)?).div_euclid(1_000);
+        return Ok(DateTimeValue::Number(milliseconds as f64));
     }
     if let Ok(d) = value.cast::<PyDate>() {
         return Ok(plain_value(
             TemporalKind::PlainDate,
-            days_from_python_date(d.as_any())?,
-            0,
+            days_from_python_date(d.as_any())? * MICROSECONDS_PER_DAY,
+        ));
+    }
+    if let Ok(time) = value.cast::<PyTime>() {
+        // Without a date the offset may be unknown (ZoneInfo) and conversion is ambiguous.
+        if !time.getattr("tzinfo")?.is_none() {
+            return Err(PyValueError::new_err(
+                "time value must not have tzinfo; combine it with a date into an aware datetime",
+            ));
+        }
+        return Ok(plain_value(
+            TemporalKind::PlainTime,
+            microseconds_of_day(time)?,
         ));
     }
     if value.is_instance_of::<PyBool>() {
         return Err(PyTypeError::new_err(
-            "date/time value must be date, datetime, int, or float, not bool",
+            "date/time value must be date, datetime, time, int, or float, not bool",
         ));
     }
     if let Ok(ms) = value.extract::<f64>() {
         return Ok(DateTimeValue::Number(ms));
     }
     Err(PyTypeError::new_err(
-        "date/time value must be date, datetime, int, or float",
+        "date/time value must be date, datetime, time, int, or float",
     ))
 }
 
@@ -370,7 +398,15 @@ pub(crate) fn format_date_time_range(
 ) -> PyResult<String> {
     let start = datetime_value_from_python(start)?;
     let end = datetime_value_from_python(end)?;
-    let formatter = build_datetime_formatter(locale, default_time_zone, options, false)?;
+    // Plain times have no date fields, so they take format_time's defaults.
+    let default_to_time = matches!(
+        start,
+        DateTimeValue::Temporal {
+            kind: TemporalKind::PlainTime,
+            ..
+        }
+    );
+    let formatter = build_datetime_formatter(locale, default_time_zone, options, default_to_time)?;
     formatter.format_range(&start, &end).map_err(value_err)
 }
 

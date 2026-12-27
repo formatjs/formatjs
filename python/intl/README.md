@@ -45,7 +45,7 @@ formatting when another presentation timezone is required.
 negotiated locale (and optional default `time_zone`):
 
 ```python
-from datetime import date, datetime, timedelta, timezone
+from datetime import date, datetime, time, timedelta, timezone
 
 intl = Intl(["en-US"], "en-US", {"en-US": {}}, time_zone="America/New_York")
 
@@ -54,6 +54,7 @@ intl.format_number_to_parts(1234.5, style="currency", currency="USD")
 intl.format_date(date(2024, 1, 2), date_style="medium")              # "Jan 2, 2024"
 intl.format_date_to_parts(date(2024, 1, 2), year="numeric", month="short", day="numeric")
 intl.format_time(datetime(2024, 1, 2, 15, 30, tzinfo=timezone.utc))  # "10:30 AM"
+intl.format_time(time(14, 30))                                        # "2:30 PM"
 intl.format_time_to_parts(datetime(2024, 1, 2, 15, 30, tzinfo=timezone.utc))
 intl.format_date_time_range(date(2024, 1, 2), date(2024, 1, 5), date_style="medium")
 intl.format_relative_time(-1, "day", numeric="auto")                 # "yesterday"
@@ -65,11 +66,13 @@ intl.format_duration(timedelta(hours=1, minutes=30), style="short")  # "1 hr, 30
 intl.format_duration_to_parts({"hours": 1, "minutes": 30}, style="short")
 ```
 
-In these date and time formatters, a `date` or naive `datetime` has no time zone,
-so it formats with the fields it holds whatever the `time_zone`. Timezone-aware
-datetimes and epoch milliseconds are instants and convert to the formatter's
-`time_zone`. Asking a `date` for only time fields raises `ValueError`, and both
-ends of a range must be the same kind: `date`, naive `datetime`, or instant.
+In these date and time formatters, a `date`, `time` or naive `datetime` has no time
+zone, so it formats with the fields it holds whatever the `time_zone`.
+Timezone-aware datetimes and epoch milliseconds are instants and convert to the
+formatter's `time_zone`. Asking a `date` for only time fields, or a `time` for
+only date fields, raises `ValueError`. So does a `time` with `tzinfo`, because
+converting it needs a date: use an aware `datetime` instead. Both ends of a range
+must be the same kind: `date`, `time`, naive `datetime`, or instant.
 
 ## Reusing catalogs
 

@@ -4,7 +4,7 @@ import hashlib
 from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import FrozenInstanceError
-from datetime import date, datetime, timedelta, timezone, tzinfo
+from datetime import date, datetime, time, timedelta, timezone, tzinfo
 from threading import Barrier
 
 from intl import (
@@ -598,12 +598,91 @@ def test_naive_datetimes_are_wall_clock_and_aware_are_instants() -> None:
     ) == "30:00.123"
 
 
+def test_plain_times_keep_their_clock_in_every_zone() -> None:
+    clock = time(14, 30, 5, 123999)
+    for time_zone in (None, "America/New_York", "UTC", "Pacific/Kiritimati"):
+        runtime = Intl(["en-US"], "en-US", {"en-US": {}}, time_zone=time_zone)
+        assert runtime.format_time(clock, hour_cycle="h23") == "14:30", time_zone
+        assert runtime.format_time(clock, time_style="medium") == "2:30:05\u202fPM", time_zone
+        parts = runtime.format_time_to_parts(clock, hour_cycle="h23")
+        assert parts == [
+            {"type": "hour", "value": "14"},
+            {"type": "literal", "value": ":"},
+            {"type": "minute", "value": "30"},
+        ], time_zone
+        # A range of times defaults to hour and minute, like format_time.
+        for options in ({}, {"hour": "2-digit", "minute": "2-digit"}):
+            assert runtime.format_date_time_range(
+                time(9), clock, hour_cycle="h23", **options
+            ) == "09:00\u2009\u2013\u200914:30", time_zone
+
+    en = Intl(["en-US"], "en-US", {"en-US": {}}, time_zone="America/New_York")
+    assert en.format_time(time.min, hour_cycle="h23") == "00:00"
+    assert en.format_time(
+        time.max, hour_cycle="h23", minute="2-digit", second="2-digit", fractional_second_digits=3
+    ) == "59:59.999"
+    # A time has no zone to name.
+    assert en.format_time(clock, hour_cycle="h23", time_zone_name="short") == "14:30"
+
+
+def test_plain_times_reject_dates_and_time_zones() -> None:
+    # ZoneInfo gives a time no offset, because it needs a date to pick one.
+    class NoOffset(tzinfo):
+        def utcoffset(self, _value: datetime | None) -> None:
+            return None
+
+    en = Intl(["en-US"], "en-US", {"en-US": {}}, time_zone="America/New_York")
+    clock = time(14, 30)
+    for callback in (
+        lambda: en.format_date(clock),
+        lambda: en.format_date(clock, date_style="medium"),
+        lambda: en.format_date_time_range(clock, clock, date_style="medium"),
+    ):
+        assert_raises(ValueError, "do not overlap", callback)
+    for zone in (timezone.utc, NoOffset()):
+        aware = clock.replace(tzinfo=zone)
+        for callback in (
+            lambda: en.format_time(aware),
+            lambda: en.format_time_to_parts(aware),
+            lambda: en.format_date_time_range(clock, aware),
+        ):
+            assert_raises(ValueError, "time value must not have tzinfo", callback)
+
+
+def test_aware_and_naive_datetimes_floor_microseconds() -> None:
+    utc = Intl(["en-US"], "en-US", {"en-US": {}}, time_zone="UTC")
+    for naive, day, clock in (
+        (datetime(1969, 12, 31, 23, 59, 59, 999999), "12/31/1969", "59:59.999"),
+        (datetime(1969, 12, 31, 23, 59, 59, 1), "12/31/1969", "59:59.000"),
+        (datetime(1970, 1, 1, 0, 0, 0, 999), "1/1/1970", "00:00.000"),
+        (datetime(2024, 1, 2, 3, 4, 5, 123999), "1/2/2024", "04:05.123"),
+        (datetime.min, "1/1/1", "00:00.000"),
+        (datetime.max, "12/31/9999", "59:59.999"),
+    ):
+        values = [naive, naive.replace(tzinfo=timezone.utc)]
+        if naive not in (datetime.min, datetime.max):
+            offset = timezone(timedelta(hours=-5, minutes=-30, microseconds=-7))
+            values.append(values[1].astimezone(offset))
+        for value in values:
+            assert utc.format_date(value) == day, value
+            assert utc.format_time(
+                value,
+                hour_cycle="h23",
+                minute="2-digit",
+                second="2-digit",
+                fractional_second_digits=3,
+            ) == clock, value
+
+
 def test_ranges_reject_mixed_date_kinds() -> None:
     ny = Intl(["en-US"], "en-US", {"en-US": {}}, time_zone="America/New_York")
     day = date(2024, 1, 2)
     naive = datetime(2024, 1, 5)
     aware = naive.replace(tzinfo=timezone.utc)
-    for start, end in ((day, naive), (day, aware), (naive, aware), (day, 0)):
+    clock = time(14, 30)
+    for start, end in (
+        (day, naive), (day, aware), (naive, aware), (day, 0), (clock, naive), (day, clock)
+    ):
         assert_raises(
             ValueError,
             "same Temporal type",
@@ -739,6 +818,9 @@ if __name__ == "__main__":
     test_plain_dates_keep_their_day_in_every_zone()
     test_plain_dates_have_no_time_fields()
     test_naive_datetimes_are_wall_clock_and_aware_are_instants()
+    test_plain_times_keep_their_clock_in_every_zone()
+    test_plain_times_reject_dates_and_time_zones()
+    test_aware_and_naive_datetimes_floor_microseconds()
     test_ranges_reject_mixed_date_kinds()
     test_format_relative_time()
     test_format_plural()
