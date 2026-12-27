@@ -704,7 +704,7 @@ def test_naive_datetimes_are_wall_clock_and_aware_are_instants() -> None:
             (int(aware.timestamp() * 1000), instant_date, instant_time),
             (aware.timestamp() * 1000, instant_date, instant_time),
         ):
-            assert runtime.format_date(value, date_style="medium") == day, (time_zone, value)
+            assert runtime.format_date(value, date_style="medium") == day, (time_zone, value, format_argument(runtime, ", date, medium", value))
             assert runtime.format_time(value, hour_cycle="h23") == clock, (time_zone, value)
             for parts, expected in (
                 (runtime.format_date_to_parts(value, date_style="medium"), day),
@@ -799,6 +799,7 @@ def test_aware_and_naive_datetimes_floor_microseconds() -> None:
             values.append(values[1].astimezone(offset))
         for value in values:
             assert utc.format_date(value) == day, value
+            assert format_argument(utc, ", date", value) == day, value
             assert utc.format_time(
                 value,
                 hour_cycle="h23",
@@ -930,6 +931,174 @@ def test_format_methods_negotiate_regional_locales() -> None:
         assert runtime.format_duration({"hours": 1})
 
 
+def format_argument(runtime: Intl, argument: str, value: object) -> str:
+    """Format one message argument, failing on any recovered error."""
+    return runtime.format_message("value", default_message=f"{{v{argument}}}", values={"v": value})
+
+
+def strict_intl(locale: str = "en-US", time_zone: str | None = None) -> Intl:
+    def fail(error: IntlError) -> None:
+        if error.code != IntlErrorCode.MISSING_TRANSLATION:
+            raise AssertionError(str(error))
+
+    return Intl([locale], locale, {locale: {}}, time_zone=time_zone, on_error=fail)
+
+
+def test_message_instants_convert_to_the_time_zone() -> None:
+    # 02:30 UTC on January 2 is still January 1 in New York.
+    instant = datetime(2024, 1, 2, 2, 30, tzinfo=timezone.utc)
+    epoch = int(instant.timestamp() * 1000)
+    same_instant = instant.astimezone(timezone(timedelta(hours=9)))
+
+    for time_zone, day, time in [
+        ("America/New_York", "Jan 1, 2024", "9:30\u202fPM"),
+        ("UTC", "Jan 2, 2024", "2:30\u202fAM"),
+        ("Asia/Kolkata", "Jan 2, 2024", "8:00\u202fAM"),
+        ("Asia/Tokyo", "Jan 2, 2024", "11:30\u202fAM"),
+    ]:
+        # Every zone formats the same message sources, so a shared cache must not keep a zone.
+        runtime = strict_intl(time_zone=time_zone)
+        for value in [instant, same_instant, epoch, float(epoch)]:
+            assert format_argument(runtime, ", date, medium", value) == day, (time_zone, value)
+            assert format_argument(runtime, ", time, short", value) == time, (time_zone, value)
+            assert runtime.format_date(value, date_style="medium") == day
+            assert runtime.format_time(value) == time
+
+    # Without a time zone, both APIs use the host's.
+    host = strict_intl()
+    for value in [instant, epoch]:
+        assert format_argument(host, ", time, short", value) == host.format_time(value)
+        assert format_argument(host, ", date, ::yMMMd", value) == host.format_date(
+            value, year="numeric", month="short", day="numeric"
+        )
+
+
+def test_message_dates_and_naive_datetimes_do_not_shift() -> None:
+    class NoOffset(tzinfo):
+        def utcoffset(self, _value: datetime | None) -> timedelta | None:
+            return None
+
+    for time_zone in [None, "America/Los_Angeles", "UTC", "Pacific/Kiritimati"]:
+        runtime = strict_intl(time_zone=time_zone)
+        assert format_argument(runtime, ", date, medium", date(2024, 1, 2)) == "Jan 2, 2024"
+        # 02:30 does not exist on this day in Los Angeles or New York.
+        for value in [
+            datetime(2024, 3, 10, 2, 30),
+            datetime(2024, 3, 10, 2, 30, tzinfo=NoOffset()),
+        ]:
+            assert format_argument(runtime, ", date, medium", value) == "Mar 10, 2024"
+            assert format_argument(runtime, ", time, short", value) == "2:30\u202fAM"
+            assert format_argument(runtime, ", time, ::HHmm", value) == "02:30"
+
+
+def test_message_zone_survives_nested_formatting() -> None:
+    instant = datetime(2024, 1, 2, 2, 30, tzinfo=timezone.utc)
+    tokyo = strict_intl(time_zone="Asia/Tokyo")
+    nested: list[str] = []
+
+    def format_elsewhere(_error: IntlError) -> None:
+        nested.append(format_argument(tokyo, ", time, short", instant))
+
+    new_york = Intl(
+        ["en-US"],
+        "en",
+        {"en": {}, "en-US": {}},
+        time_zone="America/New_York",
+        on_error=format_elsewhere,
+    )
+    # The missing translation runs the callback before the default message formats.
+    assert format_argument(new_york, ", time, short", instant) == "9:30\u202fPM"
+    assert nested == ["11:30\u202fAM"]
+
+
+def test_message_number_skeletons_match_format_number() -> None:
+    cases: list[tuple[str, dict[str, object]]] = [
+        (", number", {}),
+        (", number, ::currency/USD", {"style": "currency", "currency": "USD"}),
+        (
+            ", number, ::compact-short",
+            {"notation": "compact", "compact_display": "short"},
+        ),
+        (
+            ", number, ::unit/kilometer",
+            {"style": "unit", "unit": "kilometer"},
+        ),
+        (", number, ::percent", {"style": "percent"}),
+        (
+            ", number, ::.00",
+            {"minimum_fraction_digits": 2, "maximum_fraction_digits": 2},
+        ),
+    ]
+    values = [0, 1, -0.0, 19.99, 1234.5, 1234567, 1e21, float("nan"), float("inf"), float("-inf")]
+    for locale in ["en-US", "de-DE", "ja-JP", "ar-EG", "hi-IN"]:
+        runtime = strict_intl(locale)
+        for argument, options in cases:
+            for value in values:
+                expected = runtime.format_number(value, **options)  # type: ignore[arg-type]
+                assert format_argument(runtime, argument, value) == expected, (
+                    locale,
+                    argument,
+                    value,
+                )
+
+    en = strict_intl()
+    assert format_argument(en, ", number, ::currency/USD", 19.99) == "$19.99"
+    assert format_argument(en, ", number, ::compact-short", 1234567) == "1.2M"
+    assert format_argument(en, ", number, ::unit/kilometer", 5) == "5 km"
+    assert format_argument(en, ", number", float("nan")) == "NaN"
+    assert format_argument(en, ", number", float("inf")) == "∞"
+    assert format_argument(en, ", plural, one {one} other {#}", float("nan")) == "NaN"
+
+
+def test_message_date_skeletons_match_standalone_formatters() -> None:
+    values = [
+        datetime(2024, 7, 4, 17, 5, 9, tzinfo=timezone.utc),
+        datetime(2024, 7, 4, 17, 5, 9),
+    ]
+    for locale in ["en-US", "de-DE", "ja-JP", "ar-EG"]:
+        runtime = strict_intl(locale, "America/New_York")
+        for value in values:
+            assert format_argument(runtime, ", date", value) == runtime.format_date(value)
+            # Like FormatJS in JavaScript, a time without a style is medium, with seconds.
+            assert format_argument(runtime, ", time", value) == runtime.format_time(
+                value, hour="numeric", minute="numeric", second="numeric"
+            )
+            assert format_argument(runtime, ", date, ::MMMd", value) == runtime.format_date(
+                value, month="short", day="numeric"
+            )
+            assert format_argument(runtime, ", time, ::HHmm", value) == runtime.format_time(
+                value, hour="2-digit", minute="2-digit", hour_cycle="h23"
+            )
+            assert format_argument(runtime, ", time, long", value) == runtime.format_time(
+                value,
+                hour="numeric",
+                minute="numeric",
+                second="numeric",
+                time_zone_name="short",
+            )
+
+    en = strict_intl(time_zone="America/New_York")
+    aware, naive = values
+    assert format_argument(en, ", date", aware) == "7/4/2024"
+    assert format_argument(en, ", date, ::MMMd", aware) == "Jul 4"
+    assert format_argument(en, ", time, ::HHmm", aware) == "13:05"
+    assert format_argument(en, ", time, long", aware) == "1:05:09\u202fPM EDT"
+    assert format_argument(en, ", time, long", naive) == "5:05:09\u202fPM"
+
+
+def test_message_arguments_support_uncommon_locales() -> None:
+    for locale in ["und", "mi", "tlh", "en-ZZ", "zh-Hant-HK"]:
+        runtime = strict_intl(locale, "UTC")
+        for argument, value in [
+            (", number", 1234.5),
+            (", date, long", 0),
+            (", time, short", 0),
+            (", plural, other {#}", 2),
+            (", selectordinal, other {#}", 2),
+        ]:
+            assert format_argument(runtime, argument, value), (locale, argument)
+
+
 if __name__ == "__main__":
     test_negotiates_locale()
     test_shared_catalog_preserves_fallback_and_errors()
@@ -965,3 +1134,9 @@ if __name__ == "__main__":
     test_format_display_name()
     test_format_duration_and_parts()
     test_format_methods_negotiate_regional_locales()
+    test_message_instants_convert_to_the_time_zone()
+    test_message_dates_and_naive_datetimes_do_not_shift()
+    test_message_zone_survives_nested_formatting()
+    test_message_number_skeletons_match_format_number()
+    test_message_date_skeletons_match_standalone_formatters()
+    test_message_arguments_support_uncommon_locales()

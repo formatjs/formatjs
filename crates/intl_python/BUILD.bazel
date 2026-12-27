@@ -27,6 +27,7 @@ pyo3_extension(
     srcs = [
         "format.rs",
         "lib.rs",
+        "message.rs",
         "utils.rs",
     ],
     compile_data = [":currency_data"],

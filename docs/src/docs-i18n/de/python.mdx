@@ -77,8 +77,9 @@ created = intl.format_message(
 )
 ```
 
-Datums- und Zeitfelder werden wie angegeben formatiert. Konvertieren Sie Werte mit
-Zeitzoneninformationen vor dem Formatieren in die gewünschte Anzeigezeitzone.
+`datetime`-Werte mit Zeitzone und Epoch-Millisekunden werden in die an `Intl` übergebene
+`time_zone` umgerechnet oder, wenn keine angegeben ist, in die Zeitzone des Hosts. Ein `date`
+oder ein `datetime` ohne Zeitzone wird mit den enthaltenen Feldern formatiert.
 
 Wie bei `@formatjs/intl` gibt die Formatierung den formatierten Wert direkt zurück. Fehlende
 Übersetzungen und Formatierungsfehler, die per Fallback abgefangen wurden, werden an `on_error`

@@ -158,7 +158,11 @@ pub enum Value<T = String> {
     Unsigned(u64),
     Boolean(bool),
     Null,
+    /// Calendar and clock fields without a time zone, formatted as they are.
     DateTime(DateTimeValue),
+    /// Unix epoch milliseconds, formatted in the formatter's time zone.
+    /// Date and time arguments also read numbers this way.
+    Instant(f64),
     Object(T),
     Tag(TagFunction<T>),
 }
@@ -173,6 +177,7 @@ impl<T: fmt::Debug> fmt::Debug for Value<T> {
             Self::Boolean(value) => formatter.debug_tuple("Boolean").field(value).finish(),
             Self::Null => formatter.write_str("Null"),
             Self::DateTime(value) => formatter.debug_tuple("DateTime").field(value).finish(),
+            Self::Instant(value) => formatter.debug_tuple("Instant").field(value).finish(),
             Self::Object(value) => formatter.debug_tuple("Object").field(value).finish(),
             Self::Tag(_) => formatter.write_str("Tag(<function>)"),
         }
@@ -207,16 +212,11 @@ impl<T> Value<T> {
         }
     }
 
-    pub(crate) fn datetime(&self) -> Option<DateTimeValue> {
+    pub(crate) fn epoch_milliseconds(&self) -> Option<f64> {
         match self {
-            Self::DateTime(value) => Some(*value),
-            Self::Integer(value) => Some(DateTimeValue::from_unix_millis(*value)),
-            Self::Unsigned(value) => i64::try_from(*value)
-                .ok()
-                .map(DateTimeValue::from_unix_millis),
-            Self::Number(value) if value.is_finite() => {
-                Some(DateTimeValue::from_unix_millis(*value as i64))
-            }
+            Self::Integer(value) => Some(*value as f64),
+            Self::Unsigned(value) => i64::try_from(*value).ok().map(|value| value as f64),
+            Self::Number(value) | Self::Instant(value) if value.is_finite() => Some(*value),
             _ => None,
         }
     }

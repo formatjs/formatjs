@@ -483,8 +483,9 @@ impl IntlCache {
         Self::default()
     }
 
+    /// Creates a cache that compiles messages with `options`, such as custom formatters.
     /// Options are fixed for the lifetime of this cache.
-    fn with_options(options: Options) -> Self {
+    pub fn with_options(options: Options) -> Self {
         Self {
             state: RwLock::new(CacheState {
                 options,
