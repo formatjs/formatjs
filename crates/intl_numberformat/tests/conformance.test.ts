@@ -147,6 +147,18 @@ it('matches compact currency fallback across numbering systems', () => {
   )
 })
 
+it('matches the compact units above 10^14, which only Japanese has', () => {
+  const options = {notation: 'compact'} as const
+  compare(
+    ['ja', 'ko', 'en'].map(locale => ({
+      locales: [locale],
+      options,
+      values: ['1e15', '1e16', '-2.5e17', '99999999999999999999', '1e21'],
+    }))
+  )
+  expect(new NumberFormat('ja', options).format(1e16)).toBe('1京')
+})
+
 it('uses exact rounded operands for Russian unit, currency and compact plurals', () => {
   const values = [9007199254741021n, '9007199254741021', '9007199254741022']
   const cases: Case[] = [
