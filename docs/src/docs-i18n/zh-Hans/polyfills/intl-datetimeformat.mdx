@@ -48,8 +48,8 @@ TypeScript 和 Rust 版本还在 Bazel CI 中运行独立的 ICU4J 79.1 快照�
 
 ```js
 import '@formatjs/temporal/polyfill.js'
-import '@formatjs/intl-datetimeformat/polyfill-force'
-import '@formatjs/intl-datetimeformat/locale-data/en'
+import '@formatjs/intl-datetimeformat/polyfill-force.js'
+import '@formatjs/intl-datetimeformat/locale-data/en.js'
 ```
 
 选项仅选择与输入类型相关的字段。无重叠的选项会抛出 `TypeError`；不兼容的日历会抛出 `RangeError`。支持的日历包括 `gregory`、`iso8601`、`buddhist`、`coptic`、`ethiopic`、`ethioaa`、`roc`、`indian`、`islamic-civil`、`islamic-tbla`、`islamic-umalqura`、`persian`、`japanese`、`hebrew`、`chinese` 和 `dangi`。`PlainYearMonth` 和 `PlainMonthDay` 要求格式化器的日历精确匹配，包括 `iso8601`。日历别名会被规范化；例如 `calendar: 'islamicc'` 会选择 `islamic-civil`。

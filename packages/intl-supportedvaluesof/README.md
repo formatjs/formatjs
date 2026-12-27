@@ -25,7 +25,7 @@ npm install @formatjs/intl-supportedvaluesof
 Import the polyfill to make `Intl.supportedValuesOf` available globally:
 
 ```javascript
-import '@formatjs/intl-supportedvaluesof/polyfill'
+import '@formatjs/intl-supportedvaluesof/polyfill.js'
 
 // Now available on the global Intl object
 const calendars = Intl.supportedValuesOf('calendar')
@@ -141,7 +141,7 @@ This ensures that only calendars **actually supported** by your runtime are retu
 This package includes TypeScript type definitions. When using as a polyfill, the global `Intl` namespace is automatically augmented:
 
 ```typescript
-import '@formatjs/intl-supportedvaluesof/polyfill'
+import '@formatjs/intl-supportedvaluesof/polyfill.js'
 
 // TypeScript knows about Intl.supportedValuesOf
 const calendars: string[] = Intl.supportedValuesOf('calendar')

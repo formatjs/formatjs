@@ -78,10 +78,10 @@ Polyfill 包（例如 `@formatjs/intl-numberformat`）附带了 700 多个区域
 
 ```ts
 // Good — only loads the locales you need
-import '@formatjs/intl-numberformat/polyfill'
-import '@formatjs/intl-numberformat/locale-data/en'
-import '@formatjs/intl-numberformat/locale-data/fr'
-import '@formatjs/intl-numberformat/locale-data/de'
+import '@formatjs/intl-numberformat/polyfill.js'
+import '@formatjs/intl-numberformat/locale-data/en.js'
+import '@formatjs/intl-numberformat/locale-data/fr.js'
+import '@formatjs/intl-numberformat/locale-data/de.js'
 ```
 
 切勿在生产环境中使用 `@formatjs/intl-numberformat/locale-data/all` 这样的通配导入——这会引入所有区域设置的数据，可能使你的包体积增加数百 KB。
@@ -90,7 +90,7 @@ import '@formatjs/intl-numberformat/locale-data/de'
 
 ```ts
 async function loadLocaleData(locale: string) {
-  await import(`@formatjs/intl-numberformat/locale-data/${locale}`)
+  await import(`@formatjs/intl-numberformat/locale-data/${locale}.js`)
 }
 ```
 
@@ -99,17 +99,17 @@ async function loadLocaleData(locale: string) {
 并非所有环境都需要全部 Polyfill。请先检查目标运行时已经支持哪些功能，只为缺失的部分添加 Polyfill：
 
 ```ts
-import {shouldPolyfill as shouldPolyfillNumberFormat} from '@formatjs/intl-numberformat/should-polyfill'
-import {shouldPolyfill as shouldPolyfillPluralRules} from '@formatjs/intl-pluralrules/should-polyfill'
+import {shouldPolyfill as shouldPolyfillNumberFormat} from '@formatjs/intl-numberformat/should-polyfill.js'
+import {shouldPolyfill as shouldPolyfillPluralRules} from '@formatjs/intl-pluralrules/should-polyfill.js'
 
 async function polyfill(locale: string) {
   if (shouldPolyfillPluralRules(locale)) {
-    await import('@formatjs/intl-pluralrules/polyfill-force')
-    await import(`@formatjs/intl-pluralrules/locale-data/${locale}`)
+    await import('@formatjs/intl-pluralrules/polyfill-force.js')
+    await import(`@formatjs/intl-pluralrules/locale-data/${locale}.js`)
   }
   if (shouldPolyfillNumberFormat(locale)) {
-    await import('@formatjs/intl-numberformat/polyfill-force')
-    await import(`@formatjs/intl-numberformat/locale-data/${locale}`)
+    await import('@formatjs/intl-numberformat/polyfill-force.js')
+    await import(`@formatjs/intl-numberformat/locale-data/${locale}.js`)
   }
 }
 ```
