@@ -27,7 +27,7 @@ const DATE_TIME_FORMAT_OPTIONS: Array<keyof Intl.DateTimeFormatOptions> = [
   'dateStyle',
   'timeStyle',
   'calendar',
-  // 'dayPeriod',
+  'dayPeriod',
   'numberingSystem',
   'fractionalSecondDigits',
 ]
