@@ -797,6 +797,44 @@ test('GH issue #4168', function () {
   ).toBe('16 okt 2023, 10:00:00 – 14:00:00')
 })
 
+test('shares the date of a same-day range when timeStyle shows seconds', () => {
+  const start = Date.UTC(2026, 0, 5, 9)
+  const sameDay = Date.UTC(2026, 0, 5, 10, 30)
+  const nextDay = Date.UTC(2026, 0, 6, 9)
+
+  const en = new DateTimeFormat('en', {
+    timeZone: 'UTC',
+    dateStyle: 'short',
+    timeStyle: 'medium',
+  })
+  expect(en.formatRange(start, start + 30_000)).toBe(
+    '1/5/26, 9:00:00\u202fAM\u2009–\u20099:00:30\u202fAM'
+  )
+  expect(en.formatRange(start, sameDay)).toBe(
+    '1/5/26, 9:00:00\u202fAM\u2009–\u200910:30:00\u202fAM'
+  )
+  expect(en.formatRange(start, nextDay)).toBe(
+    '1/5/26, 9:00:00\u202fAM\u2009–\u20091/6/26, 9:00:00\u202fAM'
+  )
+
+  const enGB = new DateTimeFormat('en-GB', {
+    timeZone: 'UTC',
+    dateStyle: 'long',
+    timeStyle: 'medium',
+  })
+  expect(enGB.formatRange(start, sameDay)).toBe(
+    '5 January 2026, 09:00:00\u2009–\u200910:30:00'
+  )
+  const parts = enGB.formatRangeToParts(start, sameDay)
+  expect(
+    parts.filter(part => part.type === 'day' || part.type === 'hour')
+  ).toEqual([
+    {type: 'day', value: '5', source: 'shared'},
+    {type: 'hour', value: '09', source: 'startRange'},
+    {type: 'hour', value: '10', source: 'endRange'},
+  ])
+})
+
 test('GH issue #4535 - same day range should not duplicate date', function () {
   const dtf = new DateTimeFormat('en-GB', {
     weekday: 'short',

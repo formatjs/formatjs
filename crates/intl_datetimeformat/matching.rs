@@ -3,7 +3,7 @@ use crate::{
     data::CalendarLocale,
     fields::{Components, Field, TextWidth, Value, Width, ZoneWidth},
     locale_patterns::FormatSummary,
-    pattern::{self, Format, RangePattern, Source},
+    pattern::{self, Format, PatternPart, RangePattern, Source},
 };
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
@@ -478,6 +478,15 @@ pub fn style(
     }
 }
 
+const TIME_RANGE_FIELDS: [&str; 6] = [
+    "ampm",
+    "dayPeriod",
+    "hour",
+    "minute",
+    "second",
+    "fractionalSecondDigits",
+];
+
 fn combine_style_ranges(
     data: &StyleData,
     date: Style,
@@ -485,7 +494,21 @@ fn combine_style_ranges(
     ranges: BTreeMap<String, RangePattern>,
     time_pattern: &str,
 ) -> BTreeMap<String, RangePattern> {
-    ranges
+    // CLDR has no interval formats for times with seconds, so only the fallback
+    // is left. When just the time differs, apply it to the time and share the date.
+    // https://unicode.org/reports/tr35/tr35-dates.html#intervalFormats
+    let shared_date = ranges.get("default").and_then(|fallback| {
+        let (before, after) = data.range_connector.get(date).split_once("{0}")?;
+        let shared = |text: &str| PatternPart {
+            source: Source::Shared,
+            pattern: text.replacen("{1}", &range_date.pattern, 1),
+        };
+        let mut parts = vec![shared(before)];
+        parts.extend(fallback.pattern_parts.iter().cloned());
+        parts.push(shared(after));
+        pattern::expand_fallback(&parts, time_pattern)
+    });
+    let mut result: BTreeMap<String, RangePattern> = ranges
         .into_iter()
         .filter(|(field, _)| !matches!(field.as_str(), "era" | "year" | "month" | "day"))
         .map(|(field, mut range)| {
@@ -540,7 +563,16 @@ fn combine_style_ranges(
                 .or(range_date.components.weekday_standalone);
             (field, range)
         })
-        .collect()
+        .collect();
+    if let (Some(pattern_parts), Some(fallback)) = (shared_date, result.get("default").cloned()) {
+        for field in TIME_RANGE_FIELDS {
+            result.entry(field.into()).or_insert_with(|| RangePattern {
+                pattern_parts: pattern_parts.clone(),
+                ..fallback.clone()
+            });
+        }
+    }
+    result
 }
 
 fn date_with_time_zone_calendar(
