@@ -77,7 +77,24 @@ describe('Locale information follows script metadata and formatter defaults', ()
   it('honors explicit Latin script over Arabic language', () => {
     expect(new Locale('ar-Latn').getTextInfo()).toEqual({direction: 'ltr'})
   })
-  for (const tag of ['und-Zzzz', 'abcde']) {
+  for (const [tag, direction] of [
+    ['ur-Aran', 'rtl'],
+    ['syr-Syre', 'rtl'],
+    ['syr-Syrj', 'rtl'],
+    ['syr-Syrn', 'rtl'],
+    ['cu-Cyrs', 'ltr'],
+    ['de-Latf', 'ltr'],
+    ['ga-Latg', 'ltr'],
+    ['gml', 'ltr'], // likely script: Latf
+    ['ka-Geok', 'ltr'],
+    ['ja-Hrkt', 'ltr'],
+    ['zh-Hntl', 'ltr'],
+  ]) {
+    it(`returns ${direction} for ${tag}`, () => {
+      expect(new Locale(tag).getTextInfo()).toEqual({direction})
+    })
+  }
+  for (const tag of ['und-Zzzz', 'und-Zyyy', 'en-Zxxx', 'en-Brai', 'abcde']) {
     it(`preserves an own undefined direction for ${tag}`, () => {
       expect(
         Object.getOwnPropertyDescriptor(
