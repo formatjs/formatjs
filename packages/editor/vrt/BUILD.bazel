@@ -123,11 +123,11 @@ component_visual_test(
         allow_empty = True,
     ),
     browser = ":browser",
-    execution = "rbe",
+    executor = "@rules_web_e2e//execution:rbe",
     matching = ":vrt_matching",
+    platform = "//platforms:linux_x86_64_gnu",
     playwright = ":playwright",
     shell = ":editor_shell",
-    target_platform = "//platforms:linux_x86_64_gnu",
 )
 
 visual_test(
@@ -135,31 +135,31 @@ visual_test(
     baseline_dir = "__e2e_screenshots__",
     baselines = glob(["__e2e_screenshots__/*.png"]),
     browser = ":browser",
-    execution = "rbe",
+    executor = "@rules_web_e2e//execution:rbe",
     matching = ":vrt_matching",
+    platform = "//platforms:linux_x86_64_gnu",
     playwright = ":playwright",
     server = ":editor_server",
-    target_platform = "//platforms:linux_x86_64_gnu",
     tests = ":e2e_visual_specs",
 )
 
 web_e2e_test(
     name = "e2e_test",
     browser = ":browser",
-    execution = "rbe",
+    executor = "@rules_web_e2e//execution:rbe",
+    platform = "//platforms:linux_x86_64_gnu",
     playwright = ":playwright",
     server = ":editor_server",
-    target_platform = "//platforms:linux_x86_64_gnu",
     tests = ":e2e_specs",
 )
 
 component_browser_test(
     name = "component_test",
     browser = ":browser",
-    execution = "rbe",
+    executor = "@rules_web_e2e//execution:rbe",
+    platform = "//platforms:linux_x86_64_gnu",
     playwright = ":playwright",
     shell = ":editor_shell",
-    target_platform = "//platforms:linux_x86_64_gnu",
     tests = ":component_specs",
 )
 
