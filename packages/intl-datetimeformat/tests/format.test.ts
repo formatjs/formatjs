@@ -812,6 +812,29 @@ it('formats flexible day periods at exact and wrapping boundaries', () => {
   expect(russian.format(date(23))).toBe('ночи')
 })
 
+it.each(['narrow', 'short', 'long'] as const)(
+  'keeps a 2-digit hour with a %s day period on a 24-hour clock',
+  dayPeriod => {
+    const morning = Date.UTC(2020, 0, 2, 7)
+    const options = {timeZone: 'UTC', hour: '2-digit', dayPeriod} as const
+    const german = new DateTimeFormat('de', options)
+    expect(german.format(morning)).toBe('07 Uhr')
+    expect(german.formatRange(morning, morning + 7_200_000)).toBe('07–09 Uhr')
+    expect(german.resolvedOptions()).toMatchObject({
+      hour: '2-digit',
+      hourCycle: 'h23',
+    })
+    expect(german.resolvedOptions().dayPeriod).toBeUndefined()
+
+    const english = {hourCycle: 'h23', ...options} as const
+    expect(new DateTimeFormat('en', english).format(morning)).toBe('07')
+    // A 12-hour clock shows both.
+    expect(new DateTimeFormat('en', options).format(morning)).toBe(
+      '07 in the morning'
+    )
+  }
+)
+
 it('selects noon using the displayed time precision', () => {
   const hour = new DateTimeFormat('en', {
     timeZone: 'UTC',
