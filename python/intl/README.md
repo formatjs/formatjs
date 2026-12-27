@@ -65,6 +65,12 @@ intl.format_duration(timedelta(hours=1, minutes=30), style="short")  # "1 hr, 30
 intl.format_duration_to_parts({"hours": 1, "minutes": 30}, style="short")
 ```
 
+In these date and time formatters, a `date` or naive `datetime` has no time zone,
+so it formats with the fields it holds whatever the `time_zone`. Timezone-aware
+datetimes and epoch milliseconds are instants and convert to the formatter's
+`time_zone`. Asking a `date` for only time fields raises `ValueError`, and both
+ends of a range must be the same kind: `date`, naive `datetime`, or instant.
+
 ## Reusing catalogs
 
 Build a `MessageCatalog` once, then share it across request-scoped `Intl` instances:

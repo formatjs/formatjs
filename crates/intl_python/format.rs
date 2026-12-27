@@ -2,7 +2,7 @@ use formatjs_intl_datetimeformat::{
     DateTimeFormat, DateTimeValue, Runtime as DateTimeRuntime,
     fields::{Components, FractionalDigits, NumericWidth, TextWidth, Width, ZoneWidth},
     registry::ResolutionOptions as DateTimeResolutionOptions,
-    selection::Options as DateTimeSelectionOptions,
+    selection::{Kind as TemporalKind, Options as DateTimeSelectionOptions},
 };
 use formatjs_intl_displaynames::{
     Options as DisplayNamesOptions, registry::Registry as DisplayNamesRegistry,
@@ -135,30 +135,48 @@ fn days_from_civil(year: i64, month: i64, day: i64) -> i64 {
     era * 146_097 + doe - 719_468
 }
 
+fn days_from_python_date(value: &Bound<'_, PyAny>) -> PyResult<i64> {
+    Ok(days_from_civil(
+        value.getattr("year")?.extract()?,
+        value.getattr("month")?.extract()?,
+        value.getattr("day")?.extract()?,
+    ))
+}
+
+fn plain_value(kind: TemporalKind, days: i64, nanoseconds_of_day: i128) -> DateTimeValue {
+    DateTimeValue::Temporal {
+        kind,
+        calendar: None,
+        epoch_nanoseconds: i128::from(days) * 86_400_000_000_000 + nanoseconds_of_day,
+    }
+}
+
+// Aware datetimes and epoch numbers are instants, shown in the formatter's zone.
+// Plain dates and naive datetimes have no zone, so their fields must not shift.
 fn datetime_value_from_python(value: &Bound<'_, PyAny>) -> PyResult<DateTimeValue> {
+    // datetime subclasses date, so it has to be checked first.
     if let Ok(dt) = value.cast::<PyDateTime>() {
-        if !dt.getattr("tzinfo")?.is_none() {
+        // Python treats a datetime as naive when utcoffset() is None, even with tzinfo set.
+        if !dt.call_method0("utcoffset")?.is_none() {
             let seconds = dt.call_method0("timestamp")?.extract::<f64>()?;
             return Ok(DateTimeValue::Number(seconds * 1_000.0));
         }
-        let year = dt.getattr("year")?.extract::<i64>()?;
-        let month = dt.getattr("month")?.extract::<i64>()?;
-        let day = dt.getattr("day")?.extract::<i64>()?;
-        let hour = dt.getattr("hour")?.extract::<i64>()?;
-        let minute = dt.getattr("minute")?.extract::<i64>()?;
-        let second = dt.getattr("second")?.extract::<i64>()?;
-        let microsecond = dt.getattr("microsecond")?.extract::<i64>()?;
-        let days = days_from_civil(year, month, day);
-        let millis = ((days * 86_400 + hour * 3_600 + minute * 60 + second) * 1_000) as f64
-            + (microsecond as f64 / 1_000.0);
-        return Ok(DateTimeValue::Number(millis));
+        let hour = dt.getattr("hour")?.extract::<i128>()?;
+        let minute = dt.getattr("minute")?.extract::<i128>()?;
+        let second = dt.getattr("second")?.extract::<i128>()?;
+        let microsecond = dt.getattr("microsecond")?.extract::<i128>()?;
+        return Ok(plain_value(
+            TemporalKind::PlainDateTime,
+            days_from_python_date(dt.as_any())?,
+            (hour * 3_600 + minute * 60 + second) * 1_000_000_000 + microsecond * 1_000,
+        ));
     }
     if let Ok(d) = value.cast::<PyDate>() {
-        let year = d.getattr("year")?.extract::<i64>()?;
-        let month = d.getattr("month")?.extract::<i64>()?;
-        let day = d.getattr("day")?.extract::<i64>()?;
-        let millis = (days_from_civil(year, month, day) * 86_400_000) as f64;
-        return Ok(DateTimeValue::Number(millis));
+        return Ok(plain_value(
+            TemporalKind::PlainDate,
+            days_from_python_date(d.as_any())?,
+            0,
+        ));
     }
     if value.is_instance_of::<PyBool>() {
         return Err(PyTypeError::new_err(
@@ -223,6 +241,24 @@ fn build_datetime_formatter(
     {
         parsed.hour = Some(NumericWidth::Numeric);
         parsed.minute = Some(NumericWidth::Numeric);
+    }
+    // Temporal PlainDateTime defaults to date and time; keep naive datetimes on the
+    // date-only default that aware datetimes and epoch numbers get.
+    if parsed.weekday.is_none()
+        && parsed.year.is_none()
+        && parsed.month.is_none()
+        && parsed.day.is_none()
+        && parsed.day_period.is_none()
+        && parsed.hour.is_none()
+        && parsed.minute.is_none()
+        && parsed.second.is_none()
+        && parsed.fractional_second_digits.is_none()
+        && parsed.date_style.is_none()
+        && parsed.time_style.is_none()
+    {
+        parsed.year = Some(NumericWidth::Numeric);
+        parsed.month = Some(Width::Numeric);
+        parsed.day = Some(NumericWidth::Numeric);
     }
 
     let resolution_options = DateTimeResolutionOptions {
