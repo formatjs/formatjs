@@ -725,14 +725,14 @@ By allowing embedding XML tag we want to make sure contextual information is not
   values={{
     a: chunks => (
       <a
-        class="external_link"
+        className="external_link"
         target="_blank"
         href="https://www.example.com/shoe"
       >
         {chunks}
       </a>
     ),
-    cta: chunks => <strong class="important">{chunks}</strong>,
+    cta: chunks => <strong className="important">{chunks}</strong>,
   }}
 />
 ```
@@ -748,14 +748,14 @@ Since rich text formatting allows embedding `ReactElement`, in function as the c
   values={{
     a: chunks => (
       <a
-        class="external_link"
+        className="external_link"
         target="_blank"
         href="https://www.example.com/shoe"
       >
         {chunks}
       </a>
     ),
-    cta: chunks => <strong class="important">{chunks}</strong>,
+    cta: chunks => <strong className="important">{chunks}</strong>,
   }}
 >
   {chunks => <h2>{chunks}</h2>}
