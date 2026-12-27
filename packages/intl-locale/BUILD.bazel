@@ -130,6 +130,24 @@ formatjs_test(
     ],
 )
 
+# gazelle:exclude tests/icu-text-info.test.ts
+formatjs_test(
+    name = "icu_text_info_test",
+    srcs = ["tests/icu-text-info.test.ts"],
+    data = [
+        "//conformance-tests/icu4j:locale_text_info_fixtures",
+        "//crates/intl_locale:conformance",
+    ],
+    no_copy_to_bin = ["//:package.json"],
+    tsconfig_types = ["node"],
+    deps = [
+        ":intl-locale",
+        "//:node_modules/@bazel/runfiles",
+        "//:node_modules/@types/node",
+        "//:node_modules/vitest",
+    ],
+)
+
 # Test262
 rolldown_bundle(
     name = "test262-polyfill",

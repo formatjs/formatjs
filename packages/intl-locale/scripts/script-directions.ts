@@ -7,6 +7,21 @@ interface Args extends minimist.ParsedArgs {
   out: string
 }
 
+// ISO 15924 codes for which CLDR has no direction. The variant and alias codes
+// name the scripts that they are written in: https://www.unicode.org/iso15924/
+const BASE_SCRIPTS: Record<string, readonly string[]> = {
+  Aran: ['Arab'],
+  Cyrs: ['Cyrl'],
+  Geok: ['Geor'],
+  Hntl: ['Hant', 'Latn'],
+  Hrkt: ['Hira', 'Kana'],
+  Latf: ['Latn'],
+  Latg: ['Latn'],
+  Syre: ['Syrc'],
+  Syrj: ['Syrc'],
+  Syrn: ['Syrc'],
+}
+
 function main(args: Args) {
   const directions: Record<string, 'ltr' | 'rtl'> = {}
   for (const source of readFileSync(args.input, 'utf8').split('\n')) {
@@ -23,6 +38,13 @@ function main(args: Args) {
   }
   if (directions.Arab !== 'rtl' || directions.Latn !== 'ltr') {
     throw new Error('Incomplete CLDR script metadata')
+  }
+  for (const [script, bases] of Object.entries(BASE_SCRIPTS)) {
+    const [direction, ...others] = new Set(bases.map(base => directions[base]))
+    if (!direction || others.length) {
+      throw new Error(`No single base direction for ${script}`)
+    }
+    directions[script] ??= direction
   }
   const sorted = Object.fromEntries(
     Object.keys(directions)

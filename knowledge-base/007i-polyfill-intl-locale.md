@@ -131,6 +131,20 @@ own `direction: undefined` property; its return type reflects this possibility.
 The direction table comes from the pinned CLDR common archive's
 `common/properties/scriptMetadata.txt` through `scripts/script-directions.ts`.
 
+CLDR has no direction for ISO 15924 variants such as `Aran` or `Latf`, so the
+script gives them the direction of their base script. `Brai` stays `undefined`:
+CLDR marks it `UNKNOWN` and Test262 requires that, but ICU returns `ltr`.
+ICU has no properties for the variants either: `isRightToLeft` returns
+its default `false`, even for `Aran`. The oracle records a direction only when
+ICU's sample character is strongly directional, and
+`packages/intl-locale/tests/icu-text-info.test.ts` lists the variants that ICU
+cannot check. That test covers TypeScript and Rust.
+
+```bash
+bazel test //packages/intl-locale:icu_text_info_test \
+  //conformance-tests/icu4c:locale_text_info_conformance_test
+```
+
 `getNumberingSystems()` returns an explicit `nu` restriction, otherwise only the
 matched NumberFormat locale's default system. Missing support falls back to
 `latn`. It no longer returns every CLDR alternative numbering system.

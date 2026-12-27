@@ -231,6 +231,31 @@ fn info_uses_explicit_regions_and_script_metadata_not_extension_spelling() {
 }
 
 #[test]
+fn text_info_covers_script_variants() {
+    for (tag, direction) in [
+        ("ur-Aran", Some("rtl")),
+        ("syr-Syre", Some("rtl")),
+        ("syr-Syrj", Some("rtl")),
+        ("syr-Syrn", Some("rtl")),
+        ("cu-Cyrs", Some("ltr")),
+        ("de-Latf", Some("ltr")),
+        ("ga-Latg", Some("ltr")),
+        ("gml", Some("ltr")),
+        ("ka-Geok", Some("ltr")),
+        ("ja-Hrkt", Some("ltr")),
+        ("zh-Hntl", Some("ltr")),
+        ("en-Brai", None),
+        ("en-Zxxx", None),
+    ] {
+        assert_eq!(
+            locale(tag).text_info().direction.as_deref(),
+            direction,
+            "{tag}"
+        );
+    }
+}
+
+#[test]
 fn runtime_preferences_are_uncached_and_owned() {
     let value = locale("en");
     assert_eq!(value.numbering_systems(Some("arab")), ["arab"]);

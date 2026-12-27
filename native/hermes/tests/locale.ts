@@ -400,6 +400,13 @@ check(
   Object.hasOwn(info, 'direction') && info.direction === undefined,
   'own unknown direction'
 )
+equal(
+  ['ur-Aran', 'syr-Syre', 'de-Latf', 'ka-Geok'].map(
+    tag => new NativeLocale(tag).getTextInfo().direction
+  ),
+  ['rtl', 'rtl', 'ltr', 'ltr'],
+  'script variant directions'
+)
 const NumberFormat = Intl.NumberFormat
 ;(Intl as any).NumberFormat = undefined
 equal(locale.getNumberingSystems(), ['latn'], 'missing formatter fallback')
