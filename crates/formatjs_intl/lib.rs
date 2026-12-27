@@ -3,6 +3,7 @@ use formatjs_icu_messageformat::{
 };
 use formatjs_icu_messageformat::{Formatters, Options, ProviderFormatters};
 use icu_locale::Locale;
+use icu_locale::extensions::unicode::Keywords;
 use icu_locale::fallback::LocaleFallbacker;
 use icu_provider::buf::{BufferMarker, BufferProvider};
 use icu_provider::prelude::{
@@ -576,6 +577,8 @@ pub struct Intl {
 }
 
 impl Intl {
+    /// Unicode keywords on the matched request, such as `-u-nu-latn` or `-u-hc-h23`,
+    /// carry over to [`Self::locale`] and formatting. They do not affect catalog matching.
     #[cfg(feature = "compiled_data")]
     pub fn try_new<I, S>(
         requested_locales: I,
@@ -593,9 +596,12 @@ impl Intl {
             catalog,
             cache,
             &LocaleFallbacker::new().static_to_owned(),
+            true,
         )
     }
 
+    /// Unicode keywords on requested locales are dropped: they can select numbering systems
+    /// or calendars that the context's data lacks, which would fail formatting.
     pub fn try_new_with_context<I, S>(
         requested_locales: I,
         default_locale: impl AsRef<str>,
@@ -612,6 +618,7 @@ impl Intl {
             catalog,
             context.cache.clone(),
             &context.fallbacker,
+            false,
         )
     }
 
@@ -621,6 +628,7 @@ impl Intl {
         catalog: Arc<MessageCatalog>,
         cache: Arc<IntlCache>,
         fallbacker: &LocaleFallbacker,
+        keep_keywords: bool,
     ) -> Result<Self>
     where
         I: IntoIterator<Item = S>,
@@ -630,17 +638,23 @@ impl Intl {
         let default_messages = catalog
             .bundle(&default_locale, &cache)?
             .ok_or_else(|| Error::MissingDefaultLocale(default_locale.to_string()))?;
-        let locale = negotiate_locale_with_fallbacker(
-            requested_locales,
-            &default_locale,
-            &catalog,
-            fallbacker,
-        )?;
+        let (mut locale, keywords) =
+            negotiate_with_keywords(requested_locales, &default_locale, &catalog, fallbacker)?;
         let messages = catalog
             .bundle(&locale, &cache)?
             .unwrap_or_else(|| default_messages.clone());
+        let uses_default_catalog = locale == default_locale;
+        if keep_keywords && !keywords.is_empty() {
+            locale.extensions.unicode.keywords = keywords;
+        }
         let locale_string = locale.to_string();
-        let default_locale_string = default_locale.to_string();
+        // Keep these equal when they share a catalog, so keywords alone never make the
+        // default locale look like a translation.
+        let default_locale_string = if uses_default_catalog {
+            locale_string.clone()
+        } else {
+            default_locale.to_string()
+        };
 
         Ok(Self {
             locale,
@@ -930,8 +944,24 @@ where
     I: IntoIterator<Item = S>,
     S: AsRef<str>,
 {
+    negotiate_with_keywords(requested_locales, default_locale, catalog, fallbacker)
+        .map(|(locale, _)| locale)
+}
+
+/// Returns the catalog locale and the Unicode keywords of the request that matched it.
+fn negotiate_with_keywords<I, S>(
+    requested_locales: I,
+    default_locale: &Locale,
+    catalog: &MessageCatalog,
+    fallbacker: &LocaleFallbacker,
+) -> Result<(Locale, Keywords)>
+where
+    I: IntoIterator<Item = S>,
+    S: AsRef<str>,
+{
     for requested in requested_locales {
         let requested = parse_locale(requested.as_ref())?;
+        let keywords = requested.extensions.unicode.keywords.clone();
         let mut fallback = fallbacker
             .for_config(Default::default())
             .fallback_for(requested.into());
@@ -939,7 +969,7 @@ where
         loop {
             let candidate = fallback.get();
             if catalog.contains_locale(candidate) {
-                return parse_locale(&candidate.to_string());
+                return Ok((parse_locale(&candidate.to_string())?, keywords));
             }
             if candidate.is_unknown() {
                 break;
@@ -948,7 +978,7 @@ where
         }
     }
 
-    Ok(default_locale.clone())
+    Ok((default_locale.clone(), Keywords::new()))
 }
 
 fn parse_locale(locale: &str) -> Result<Locale> {

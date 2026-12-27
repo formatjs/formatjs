@@ -5,7 +5,9 @@ import hashlib
 from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass
 from datetime import date, datetime, time, timedelta
+from decimal import Decimal
 from enum import StrEnum
+from typing import Literal, NotRequired, TypedDict
 
 from intl._native import Intl as _NativeIntl
 from intl._native import MessageCatalog as _NativeMessageCatalog
@@ -13,8 +15,82 @@ from intl._native import negotiate
 
 MessageValue = str | bool | int | float | date | datetime | None
 DateTimeInput = date | datetime | time | int | float
-NumberInput = int | float | str
-DurationInput = Mapping[str, int | float] | timedelta
+NumberInput = int | float | str | Decimal
+
+
+class DurationDict(TypedDict, total=False):
+    years: int | float
+    months: int | float
+    weeks: int | float
+    days: int | float
+    hours: int | float
+    minutes: int | float
+    seconds: int | float
+    milliseconds: int | float
+    microseconds: int | float
+    nanoseconds: int | float
+
+
+DurationInput = DurationDict | Mapping[str, int | float] | timedelta
+
+
+class NumberFormatPart(TypedDict):
+    type: str
+    value: str
+    source: NotRequired[str]
+
+
+class DateTimeFormatPart(TypedDict):
+    type: str
+    value: str
+    source: NotRequired[str]
+
+
+class ListFormatPart(TypedDict):
+    type: Literal["element", "literal"]
+    value: str
+
+
+class DurationFormatPart(TypedDict):
+    type: str
+    value: str
+    unit: NotRequired[str]
+
+
+PluralCategory = Literal["zero", "one", "two", "few", "many", "other"]
+RelativeTimeUnit = Literal[
+    "year",
+    "years",
+    "quarter",
+    "quarters",
+    "month",
+    "months",
+    "week",
+    "weeks",
+    "day",
+    "days",
+    "hour",
+    "hours",
+    "minute",
+    "minutes",
+    "second",
+    "seconds",
+]
+RoundingMode = Literal[
+    "ceil",
+    "floor",
+    "expand",
+    "trunc",
+    "halfCeil",
+    "halfFloor",
+    "halfExpand",
+    "halfTrunc",
+    "halfEven",
+]
+DateTimeStyle = Literal["full", "long", "medium", "short"]
+DurationUnitStyle = Literal["long", "short", "narrow", "numeric", "2-digit"]
+DurationSubsecondStyle = Literal["long", "short", "narrow", "numeric"]
+DurationDisplay = Literal["always", "auto"]
 
 
 def _to_camel(name: str) -> str:
@@ -720,16 +796,28 @@ class Intl:
 
 
 __all__ = [
+    "DateTimeFormatPart",
     "DateTimeInput",
+    "DateTimeStyle",
+    "DurationDict",
+    "DurationDisplay",
+    "DurationFormatPart",
     "DurationInput",
+    "DurationSubsecondStyle",
+    "DurationUnitStyle",
     "Intl",
     "IntlError",
     "IntlErrorCode",
+    "ListFormatPart",
     "MessageCatalog",
     "MessageDescriptor",
     "MessageSource",
     "MessageValue",
+    "NumberFormatPart",
     "NumberInput",
+    "PluralCategory",
+    "RelativeTimeUnit",
+    "RoundingMode",
     "define_message",
     "negotiate",
 ]
