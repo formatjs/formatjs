@@ -52,7 +52,7 @@ All 6 code types are supported:
 For `type: 'language'`, the `languageDisplay` option controls dialect formatting:
 
 - **`'dialect'`** (default) - Show dialect (e.g., "Canadian French")
-- **`'standard'`** - Show standard form (e.g., "French")
+- **`'standard'`** - Show standard form (e.g., "French (Canada)")
 
 ### Example Usage
 
@@ -83,12 +83,12 @@ currencyNames.of('JPY') // "Japanese Yen"
 const scriptNames = new Intl.DisplayNames(['en'], {type: 'script'})
 scriptNames.of('Latn') // "Latin"
 scriptNames.of('Arab') // "Arabic"
-scriptNames.of('Hans') // "Simplified Chinese"
+scriptNames.of('Hans') // "Simplified"
 
 // Calendar names
 const calendarNames = new Intl.DisplayNames(['en'], {type: 'calendar'})
 calendarNames.of('gregory') // "Gregorian Calendar"
-calendarNames.of('islamic') // "Islamic Calendar"
+calendarNames.of('islamic') // "Hijri Calendar"
 
 // Date/time field names
 const fieldNames = new Intl.DisplayNames(['en'], {type: 'dateTimeField'})
@@ -120,7 +120,7 @@ const standardNames = new Intl.DisplayNames(['en'], {
   type: 'language',
   languageDisplay: 'standard',
 })
-standardNames.of('en-CA') // "English"
+standardNames.of('en-CA') // "English (Canada)"
 ```
 
 <Admonition type="info">
