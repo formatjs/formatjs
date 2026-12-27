@@ -1,11 +1,11 @@
 from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass
-from datetime import date, datetime, timedelta
+from datetime import date, datetime, time, timedelta
 from enum import StrEnum
 from typing import Literal, NotRequired, TypedDict
 
 MessageValue = str | bool | int | float | date | datetime | None
-DateTimeInput = date | datetime | int | float
+DateTimeInput = date | datetime | time | int | float
 NumberInput = int | float | str
 
 class DurationDict(TypedDict, total=False):

@@ -4,7 +4,7 @@ import base64
 import hashlib
 from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass
-from datetime import date, datetime, timedelta
+from datetime import date, datetime, time, timedelta
 from enum import StrEnum
 
 from intl._native import Intl as _NativeIntl
@@ -12,7 +12,7 @@ from intl._native import MessageCatalog as _NativeMessageCatalog
 from intl._native import negotiate
 
 MessageValue = str | bool | int | float | date | datetime | None
-DateTimeInput = date | datetime | int | float
+DateTimeInput = date | datetime | time | int | float
 NumberInput = int | float | str
 DurationInput = Mapping[str, int | float] | timedelta
 
