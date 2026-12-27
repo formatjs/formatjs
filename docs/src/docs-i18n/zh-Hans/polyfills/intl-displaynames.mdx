@@ -44,14 +44,14 @@ CLDR 的方言名称和标准名称查找规则，并采用特定于区域设置
 
 - **`'long'`**（默认）- 完整显示名称（例如 "United States"）
 - **`'short'`** - 缩写显示名称（例如 "US"）
-- **`'narrow'`** - 最紧凑的形式（例如 "U"）
+- **`'narrow'`** - 最紧凑的形式（例如 "US"）
 
 #### 语言显示选项
 
 对于 `type: 'language'`，`languageDisplay` 选项用于控制方言的格式：
 
 - **`'dialect'`**（默认）- 显示方言（例如 "Canadian French"）
-- **`'standard'`** - 显示标准形式（例如 "French"）
+- **`'standard'`** - 显示标准形式（例如 "French (Canada)"）
 
 ### 使用示例
 
@@ -82,12 +82,12 @@ currencyNames.of('JPY') // "Japanese Yen"
 const scriptNames = new Intl.DisplayNames(['en'], {type: 'script'})
 scriptNames.of('Latn') // "Latin"
 scriptNames.of('Arab') // "Arabic"
-scriptNames.of('Hans') // "Simplified Chinese"
+scriptNames.of('Hans') // "Simplified"
 
 // Calendar names
 const calendarNames = new Intl.DisplayNames(['en'], {type: 'calendar'})
 calendarNames.of('gregory') // "Gregorian Calendar"
-calendarNames.of('islamic') // "Islamic Calendar"
+calendarNames.of('islamic') // "Hijri Calendar"
 
 // Date/time field names
 const fieldNames = new Intl.DisplayNames(['en'], {type: 'dateTimeField'})
@@ -106,7 +106,7 @@ const narrowRegions = new Intl.DisplayNames(['en'], {
   type: 'region',
   style: 'narrow',
 })
-narrowRegions.of('US') // "🇺🇸" (or similar compact form)
+narrowRegions.of('US') // "US"
 
 // Language display options
 const dialectNames = new Intl.DisplayNames(['en'], {
@@ -119,7 +119,7 @@ const standardNames = new Intl.DisplayNames(['en'], {
   type: 'language',
   languageDisplay: 'standard',
 })
-standardNames.of('en-CA') // "English"
+standardNames.of('en-CA') // "English (Canada)"
 ```
 
 <Admonition type="info">

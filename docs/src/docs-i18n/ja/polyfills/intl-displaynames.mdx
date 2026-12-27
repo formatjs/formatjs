@@ -41,14 +41,14 @@
 
 - **`'long'`**（デフォルト）- 省略しない表示名（例: "United States"）
 - **`'short'`** - 省略形の表示名（例: "US"）
-- **`'narrow'`** - 最も短い形式（例: "U"）
+- **`'narrow'`** - 最も短い形式（例: "US"）
 
 #### 言語の表示オプション
 
 `type: 'language'` の場合、`languageDisplay` オプションで方言名のフォーマットを制御します。
 
 - **`'dialect'`**（デフォルト）- 方言名を表示（例: "Canadian French"）
-- **`'standard'`** - 標準名を表示（例: "French"）
+- **`'standard'`** - 標準名を表示（例: "French (Canada)"）
 
 ### 使用例
 
@@ -79,12 +79,12 @@ currencyNames.of('JPY') // "Japanese Yen"
 const scriptNames = new Intl.DisplayNames(['en'], {type: 'script'})
 scriptNames.of('Latn') // "Latin"
 scriptNames.of('Arab') // "Arabic"
-scriptNames.of('Hans') // "Simplified Chinese"
+scriptNames.of('Hans') // "Simplified"
 
 // Calendar names
 const calendarNames = new Intl.DisplayNames(['en'], {type: 'calendar'})
 calendarNames.of('gregory') // "Gregorian Calendar"
-calendarNames.of('islamic') // "Islamic Calendar"
+calendarNames.of('islamic') // "Hijri Calendar"
 
 // Date/time field names
 const fieldNames = new Intl.DisplayNames(['en'], {type: 'dateTimeField'})
@@ -103,7 +103,7 @@ const narrowRegions = new Intl.DisplayNames(['en'], {
   type: 'region',
   style: 'narrow',
 })
-narrowRegions.of('US') // "🇺🇸" (or similar compact form)
+narrowRegions.of('US') // "US"
 
 // Language display options
 const dialectNames = new Intl.DisplayNames(['en'], {
@@ -116,7 +116,7 @@ const standardNames = new Intl.DisplayNames(['en'], {
   type: 'language',
   languageDisplay: 'standard',
 })
-standardNames.of('en-CA') // "English"
+standardNames.of('en-CA') // "English (Canada)"
 ```
 
 <Admonition type="info">
