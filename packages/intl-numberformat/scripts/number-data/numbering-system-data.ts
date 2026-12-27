@@ -17,6 +17,7 @@ import {
   type NumberPathPart,
 } from '#packages/intl-numberformat/scripts/number-data/number-data.js'
 import {
+  COMPACT_THRESHOLDS,
   collapseCompactPatterns,
   currencyUnitPatterns,
   PLURAL_RULES,
@@ -32,10 +33,6 @@ const NUMERIC_SYSTEMS = Object.keys(
   name =>
     numberingSystems.supplemental.numberingSystems[name as 'latn']._type ===
     'numeric'
-)
-const COUNTS = Array.from(
-  {length: 12},
-  (_, i) => String(10 ** (i + 3)) as DecimalFormatNum
 )
 type SystemData = {
   symbols: SymbolsData
@@ -136,13 +133,11 @@ function readSystem(
       part('decimalFormat'),
     ]
     const result = {} as Record<DecimalFormatNum, CompactPatternMap>
-    for (const count of COUNTS) {
-      const rules = {
-        other: required(
-          ...base,
-          part('pattern', {type: count, count: 'other'})
-        ),
-      } as LDMLPluralRuleMap<string>
+    for (const count of COMPACT_THRESHOLDS) {
+      const path = [...base, part('pattern', {type: count, count: 'other'})]
+      // Only Japanese has thresholds above 10^14.
+      if (count.length > 15 && get(...path) === undefined) continue
+      const rules = {other: required(...path)} as LDMLPluralRuleMap<string>
       for (const plural of PLURAL_RULES) {
         const value = get(
           ...base,

@@ -16,6 +16,7 @@ import {
 import {invariant} from '#packages/ecma402-abstract/utils.js'
 import AVAILABLE_LOCALES from 'cldr-core/availableLocales.json' with {type: 'json'}
 import {
+  COMPACT_THRESHOLDS,
   collapseCompactPatterns,
   currencyUnitPatterns,
   PLURAL_RULES,
@@ -23,34 +24,22 @@ import {
 
 export type Numbers = (typeof NumbersData)['main']['ar']['numbers']
 
-const COUNTS = [
-  '1000',
-  '10000',
-  '100000',
-  '1000000',
-  '10000000',
-  '100000000',
-  '1000000000',
-  '10000000000',
-  '100000000000',
-  '1000000000000',
-  '10000000000000',
-  '100000000000000',
-] as Array<DecimalFormatNum>
-
 function reduceNumCount<
   T extends
     Numbers['decimalFormats-numberSystem-latn']['long']['decimalFormat'],
 >(d: T): Record<DecimalFormatNum, CompactPatternMap> {
-  return COUNTS.reduce(
+  return COMPACT_THRESHOLDS.reduce(
     (all: Record<DecimalFormatNum, CompactPatternMap>, num) => {
+      const other = d[`${num}-count-other` as '1000-count-other']
+      // Only Japanese has thresholds above 10^14.
+      if (num.length > 15 && other === undefined) return all
       all[num] = collapseCompactPatterns(
         PLURAL_RULES.reduce(
           (all: LDMLPluralRuleMap<string>, pl) => {
             all[pl] = d[`${num}-count-${pl}` as '1000-count-one']
             return all
           },
-          {other: d[`${num}-count-other` as '1000-count-other']}
+          {other}
         ),
         (d as Record<string, string | undefined>)[`${num}-count-1`]
       )
