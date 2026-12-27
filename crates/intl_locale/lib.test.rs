@@ -198,6 +198,8 @@ fn iso8601_calendar_starts_the_week_on_monday_unless_overridden() {
         ("en-US-u-ca-gregory", 7),
         ("en-AU-u-ca-iso8601-rg-afzzzz", 6),
         ("en-AU-u-ca-iso8601-fw-tue-rg-afzzzz", 2),
+        ("en-US-u-ca-iso8601-rg-qqzzzz", 1),
+        ("en-US-u-ca-iso8601-fw-foo", 1),
     ] {
         assert_eq!(locale(tag).week_info().first_day, first_day, "{tag}");
     }

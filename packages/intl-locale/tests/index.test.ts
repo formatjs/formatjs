@@ -286,6 +286,8 @@ test.each([
   ['en-US-u-ca-gregory', 7],
   ['en-AU-u-ca-iso8601-rg-afzzzz', 6],
   ['en-AU-u-ca-iso8601-fw-tue-rg-afzzzz', 2],
+  ['en-US-u-ca-iso8601-rg-qqzzzz', 1],
+  ['en-US-u-ca-iso8601-fw-foo', 1],
 ])('getWeekInfo starts the week of %s on day %i', (tag, firstDay) => {
   const {weekend} = new Locale(tag.split('-u-')[0]).getWeekInfo()
   expect(new Locale(tag).getWeekInfo().firstDay).toBe(firstDay)
