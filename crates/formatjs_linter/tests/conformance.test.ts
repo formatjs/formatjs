@@ -908,6 +908,11 @@ defineMessage({
     code: `<FormattedMessage defaultMessage='a   thing'/>`,
   },
   {
+    name: 'invalid + autofix: multiple spaces after a tag',
+    checkFix: true,
+    code: `<FormattedMessage defaultMessage='<b>a</b> b   c'/>`,
+  },
+  {
     name: 'invalid + autofix: multiple spaces in defineMessage',
     checkFix: true,
     code: `import {defineMessage} from 'react-intl'

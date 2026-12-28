@@ -43,6 +43,15 @@ ruleTester.run(name, rule, {
       output: `import {defineMessage} from 'react-intl';defineMessage({defaultMessage: "a {placeHolder}"})`,
     },
     {
+      code: "<FormattedMessage defaultMessage='<b>a</b> b   c'/>",
+      errors: [
+        {
+          messageId: 'noMultipleWhitespaces',
+        },
+      ],
+      output: `<FormattedMessage defaultMessage="<b>a</b> b c"/>`,
+    },
+    {
       code: "<FormattedMessage defaultMessage='a   thing'/>",
       errors: [
         {
