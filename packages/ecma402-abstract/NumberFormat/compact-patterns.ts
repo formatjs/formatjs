@@ -1,10 +1,10 @@
 import {invariant} from '#packages/ecma402-abstract/utils.js'
 import type {
   CompactPatternMap,
+  CompactPatterns,
   DecimalFormatNum,
 } from '#packages/ecma402-abstract/types/number.js'
 
-type Patterns = Record<DecimalFormatNum, CompactPatternMap>
 interface Entry {
   rules: CompactPatternMap
   exponent: number
@@ -13,7 +13,7 @@ interface Index {
   maximum: number
   entries: Map<number, Entry>
 }
-const indexes = new WeakMap<Patterns, Index>()
+const indexes = new WeakMap<CompactPatterns, Index>()
 const readIndex = indexes.get.bind(indexes)
 const storeIndex = indexes.set.bind(indexes)
 const deleteIndex = indexes.delete.bind(indexes)
@@ -24,7 +24,7 @@ const storeEntry = Map.prototype.set
 const keys = Object.keys
 const indexOf = String.prototype.indexOf
 
-function prepareCompactPatterns(patterns: Patterns): void {
+function prepareCompactPatterns(patterns: CompactPatterns): void {
   const entries = new createEntries<number, Entry>()
   let maximum = -1
   const thresholds = keys(patterns) as DecimalFormatNum[]
@@ -34,7 +34,7 @@ function prepareCompactPatterns(patterns: Patterns): void {
     for (let digit = 1; digit < key.length; digit++)
       invariant(key[digit] === '0', 'Invalid compact magnitude')
     const magnitude = key.length - 1
-    const rules = patterns[key]
+    const rules = patterns[key]!
     const pattern = rules.other
     const start = apply(indexOf, pattern, ['0']) as number
     let end = start
@@ -54,12 +54,12 @@ function prepareCompactPatterns(patterns: Patterns): void {
   storeIndex(patterns, {maximum, entries})
 }
 
-export function invalidateCompactPatterns(patterns: Patterns): void {
+export function invalidateCompactPatterns(patterns: CompactPatterns): void {
   deleteIndex(patterns)
 }
 
 export function getCompactPattern(
-  patterns: Patterns | undefined,
+  patterns: CompactPatterns | undefined,
   magnitude: number
 ): Entry | undefined {
   if (!patterns || magnitude < 0) return undefined

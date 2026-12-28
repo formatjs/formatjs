@@ -8,9 +8,8 @@ import numberingSystems from 'cldr-core/supplemental/numberingSystems.json' with
 import {
   type RawNumberData,
   type SymbolsData,
-  type CompactPatternMap,
+  type CompactPatterns,
   type LDMLPluralRuleMap,
-  type DecimalFormatNum,
   type RawCurrencyData,
 } from '#packages/ecma402-abstract/types/number.js'
 import {invariant} from '#packages/ecma402-abstract/utils.js'
@@ -27,9 +26,9 @@ export type Numbers = (typeof NumbersData)['main']['ar']['numbers']
 function reduceNumCount<
   T extends
     Numbers['decimalFormats-numberSystem-latn']['long']['decimalFormat'],
->(d: T): Record<DecimalFormatNum, CompactPatternMap> {
+>(d: T): CompactPatterns {
   return COMPACT_THRESHOLDS.reduce(
-    (all: Record<DecimalFormatNum, CompactPatternMap>, num) => {
+    (all: CompactPatterns, num) => {
       const other = d[`${num}-count-other` as '1000-count-other']
       // Only Japanese has thresholds above 10^14.
       if (num.length > 15 && other === undefined) return all
@@ -45,7 +44,7 @@ function reduceNumCount<
       )
       return all
     },
-    {} as Record<DecimalFormatNum, CompactPatternMap>
+    {} as CompactPatterns
   )
 }
 

@@ -7,9 +7,8 @@ import {isEqual} from 'lodash-es'
 import {
   type RawNumberData,
   type SymbolsData,
-  type DecimalFormatNum,
   type RawCurrencyData,
-  type CompactPatternMap,
+  type CompactPatterns,
   type LDMLPluralRuleMap,
 } from '#packages/ecma402-abstract/types/number.js'
 import {
@@ -132,7 +131,7 @@ function readSystem(
       part('decimalFormatLength', {type: length}),
       part('decimalFormat'),
     ]
-    const result = {} as Record<DecimalFormatNum, CompactPatternMap>
+    const result = {} as CompactPatterns
     for (const count of COMPACT_THRESHOLDS) {
       const path = [...base, part('pattern', {type: count, count: 'other'})]
       // Only Japanese has thresholds above 10^14.
