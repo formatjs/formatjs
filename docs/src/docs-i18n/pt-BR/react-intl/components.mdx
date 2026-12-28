@@ -734,14 +734,14 @@ Ao permitir incorporar tags XML, queremos garantir que as informações contextu
   values={{
     a: chunks => (
       <a
-        class="external_link"
+        className="external_link"
         target="_blank"
         href="https://www.example.com/shoe"
       >
         {chunks}
       </a>
     ),
-    cta: chunks => <strong class="important">{chunks}</strong>,
+    cta: chunks => <strong className="important">{chunks}</strong>,
   }}
 />
 ```
@@ -757,14 +757,14 @@ Como a formatação de texto rico permite incorporar `ReactElement`, no cenário
   values={{
     a: chunks => (
       <a
-        class="external_link"
+        className="external_link"
         target="_blank"
         href="https://www.example.com/shoe"
       >
         {chunks}
       </a>
     ),
-    cta: chunks => <strong class="important">{chunks}</strong>,
+    cta: chunks => <strong className="important">{chunks}</strong>,
   }}
 >
   {chunks => <h2>{chunks}</h2>}
