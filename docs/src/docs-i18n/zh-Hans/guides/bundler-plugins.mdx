@@ -112,7 +112,7 @@ pnpm add -D @formatjs/ts-transformer
 </TabItem>
 </Tabs>
 
-如果你使用 TypeScript，要启用自定义 AST 转换器，可以考虑使用 [ts-patch](https://github.com/nonara/ts-patch)、[ts-loader](https://github.com/TypeStrong/ts-loader) 或类似工具。
+如果你在 webpack 中使用 TypeScript，可以在 [ts-loader](https://github.com/TypeStrong/ts-loader) 之前通过一个小型 loader 运行我们的转换器。
 
 我们来看这个简单的示例：
 
@@ -131,30 +131,38 @@ pnpm add -D @formatjs/ts-transformer
 你可以在 webpack 配置的 `ts-loader` 中添加以下内容。
 
 ```js
+// formatjs-loader.mjs
+import {transform} from '@formatjs/ts-transformer'
+
+export default function formatjsLoader(source) {
+  return transform(source, {
+    fileName: this.resourcePath,
+    ...this.getOptions(),
+  })
+}
+```
+
+```js
 // webpack config
 module.exports = {
-  rules: [
-    {
-      test: /\.tsx?$/,
-      use: [
-        {
-          loader: 'ts-loader',
-          options: {
-            getCustomTransformers() {
-              return {
-                before: [
-                  transform({
-                    overrideIdFn: '[sha512:contenthash:base64:6]',
-                  }),
-                ],
-              }
+  module: {
+    rules: [
+      {
+        test: /\.tsx?$/,
+        // loader 按从后到前的顺序执行
+        use: [
+          'ts-loader',
+          {
+            loader: './formatjs-loader.mjs',
+            options: {
+              overrideIdFn: '[sha512:contenthash:base64:6]',
             },
           },
-        },
-      ],
-      exclude: /node_modules/,
-    },
-  ],
+        ],
+        exclude: /node_modules/,
+      },
+    ],
+  },
 }
 ```
 

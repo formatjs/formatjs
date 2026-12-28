@@ -46,6 +46,18 @@ pnpm add @formatjs/ts-transformer
 
 ### `ts-loader` 사용
 
+```js
+// formatjs-loader.mjs
+import {transform} from '@formatjs/ts-transformer'
+
+export default function formatjsLoader(source) {
+  return transform(source, {
+    fileName: this.resourcePath,
+    ...this.getOptions(),
+  })
+}
+```
+
 ```tsx
 module.exports = {
   ...otherConfigs,
@@ -53,19 +65,13 @@ module.exports = {
     rules: [
       {
         test: /\.tsx?$/,
+        // 로더는 마지막부터 역순으로 실행됩니다
         use: [
+          'ts-loader',
           {
-            loader: 'ts-loader',
+            loader: './formatjs-loader.mjs',
             options: {
-              getCustomTransformers() {
-                return {
-                  before: [
-                    transform({
-                      overrideIdFn: '[sha512:contenthash:base64:6]',
-                    }),
-                  ],
-                }
-              },
+              overrideIdFn: '[sha512:contenthash:base64:6]',
             },
           },
         ],
@@ -75,76 +81,7 @@ module.exports = {
 }
 ```
 
-### `ts-jest` 사용을 위한 `jest.config.js` 설정
-
-<Admonition type="caution">`ts-jest@26.4.0` 이상이 필요합니다.</Admonition>
-
-```js
-// jest.config.js
-module.exports = {
-  // [...]
-  transform: {
-    '^.+\\.(ts|tsx)?$': [
-      'ts-jest',
-      {
-        astTransformers: {
-          before: [
-            {
-              path: '@formatjs/ts-transformer/ts-jest-integration.js',
-              options: {
-                // options
-                overrideIdFn: '[sha512:contenthash:base64:6]',
-                ast: true,
-              },
-            },
-          ],
-        },
-      },
-    ],
-  },
-}
-```
-
-### `ts-patch` 사용
-
-```json
-{
-  "compilerOptions": {
-    "plugins": [
-      {
-        "transform": "@formatjs/ts-transformer",
-        "import": "transform",
-        "type": "config",
-        "overrideIdFn": "[sha512:contenthash:base64:6]",
-        "ast": true
-      }
-    ]
-  }
-}
-```
-
-### `rollup-plugin-typescript2` 사용
-
-```ts
-// rollup.config.js
-
-export default {
-  input: './main.ts',
-
-  plugins: [
-    typescript({
-      transformers: () => ({
-        before: [
-          transform({
-            overrideIdFn: '[sha512:contenthash:base64:6]',
-            ast: true,
-          }),
-        ],
-      }),
-    }),
-  ],
-}
-```
+버전 5부터 이 패키지는 소스 텍스트를 변환하며 더 이상 TypeScript 사용자 지정 트랜스포머가 아닙니다. 따라서 `ts-jest`, `ts-patch`, `rollup-plugin-typescript2`에서는 이 패키지를 로드할 수 없습니다. Rollup 및 기타 번들러에서는 [@formatjs/unplugin](/docs/tooling/unplugin)을 사용하세요.
 
 ## 옵션
 
@@ -195,20 +132,14 @@ module.exports = {
     rules: [
       {
         test: /\.tsx?$/,
+        // 로더는 마지막부터 역순으로 실행됩니다
         use: [
+          'ts-loader',
           {
-            loader: 'ts-loader',
+            loader: './formatjs-loader.mjs',
             options: {
-              getCustomTransformers() {
-                return {
-                  before: [
-                    transform({
-                      overrideIdFn: '[sha512:contenthash:base64:6]',
-                      additionalComponentNames: ['CustomButton'],
-                    }),
-                  ],
-                }
-              },
+              overrideIdFn: '[sha512:contenthash:base64:6]',
+              additionalComponentNames: ['CustomButton'],
             },
           },
         ],
@@ -253,20 +184,14 @@ module.exports = {
     rules: [
       {
         test: /\.tsx?$/,
+        // 로더는 마지막부터 역순으로 실행됩니다
         use: [
+          'ts-loader',
           {
-            loader: 'ts-loader',
+            loader: './formatjs-loader.mjs',
             options: {
-              getCustomTransformers() {
-                return {
-                  before: [
-                    transform({
-                      overrideIdFn: '[sha512:contenthash:base64:6]',
-                      additionalFunctionNames: ['t', '$formatMessage'],
-                    }),
-                  ],
-                }
-              },
+              overrideIdFn: '[sha512:contenthash:base64:6]',
+              additionalFunctionNames: ['t', '$formatMessage'],
             },
           },
         ],

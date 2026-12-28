@@ -254,55 +254,39 @@ Pour [@formatjs/ts-transformer](/docs/tooling/ts-transformer), configurez-le dan
 
 **webpack avec ts-loader :**
 
+```js
+// formatjs-loader.mjs
+import {transform} from '@formatjs/ts-transformer'
+
+export default function formatjsLoader(source) {
+  return transform(source, {
+    fileName: this.resourcePath,
+    ...this.getOptions(),
+  })
+}
+```
+
 ```tsx
 module.exports = {
   module: {
     rules: [
       {
         test: /\.tsx?$/,
+        // Les loaders s'exécutent du dernier au premier
         use: [
+          'ts-loader',
           {
-            loader: 'ts-loader',
+            loader: './formatjs-loader.mjs',
             options: {
-              getCustomTransformers() {
-                return {
-                  before: [
-                    transform({
-                      overrideIdFn: '[sha512:contenthash:base64:6]',
-                      additionalComponentNames: [
-                        'CustomButton',
-                        'TranslatableButton',
-                      ],
-                      additionalFunctionNames: ['t', '$formatMessage'],
-                    }),
-                  ],
-                }
-              },
+              overrideIdFn: '[sha512:contenthash:base64:6]',
+              additionalComponentNames: ['CustomButton', 'TranslatableButton'],
+              additionalFunctionNames: ['t', '$formatMessage'],
             },
           },
         ],
       },
     ],
   },
-}
-```
-
-**ts-patch dans tsconfig.json :**
-
-```json
-{
-  "compilerOptions": {
-    "plugins": [
-      {
-        "transform": "@formatjs/ts-transformer",
-        "import": "transform",
-        "type": "config",
-        "overrideIdFn": "[sha512:contenthash:base64:6]",
-        "additionalComponentNames": ["CustomButton", "TranslatableButton"],
-        "additionalFunctionNames": ["t", "$formatMessage"]
-      }
-    ]
-  }
 }
 ```
 

@@ -46,6 +46,18 @@ Los descriptores de mensaje predeterminados del idioma predeterminado de la apli
 
 ### Mediante `ts-loader`
 
+```js
+// formatjs-loader.mjs
+import {transform} from '@formatjs/ts-transformer'
+
+export default function formatjsLoader(source) {
+  return transform(source, {
+    fileName: this.resourcePath,
+    ...this.getOptions(),
+  })
+}
+```
+
 ```tsx
 module.exports = {
   ...otherConfigs,
@@ -53,19 +65,13 @@ module.exports = {
     rules: [
       {
         test: /\.tsx?$/,
+        // Los loaders se ejecutan del último al primero
         use: [
+          'ts-loader',
           {
-            loader: 'ts-loader',
+            loader: './formatjs-loader.mjs',
             options: {
-              getCustomTransformers() {
-                return {
-                  before: [
-                    transform({
-                      overrideIdFn: '[sha512:contenthash:base64:6]',
-                    }),
-                  ],
-                }
-              },
+              overrideIdFn: '[sha512:contenthash:base64:6]',
             },
           },
         ],
@@ -75,76 +81,7 @@ module.exports = {
 }
 ```
 
-### Mediante `ts-jest` en `jest.config.js`
-
-<Admonition type="caution">Se requiere `ts-jest@26.4.0` o posterior</Admonition>
-
-```js
-// jest.config.js
-module.exports = {
-  // [...]
-  transform: {
-    '^.+\\.(ts|tsx)?$': [
-      'ts-jest',
-      {
-        astTransformers: {
-          before: [
-            {
-              path: '@formatjs/ts-transformer/ts-jest-integration.js',
-              options: {
-                // options
-                overrideIdFn: '[sha512:contenthash:base64:6]',
-                ast: true,
-              },
-            },
-          ],
-        },
-      },
-    ],
-  },
-}
-```
-
-### Mediante `ts-patch`
-
-```json
-{
-  "compilerOptions": {
-    "plugins": [
-      {
-        "transform": "@formatjs/ts-transformer",
-        "import": "transform",
-        "type": "config",
-        "overrideIdFn": "[sha512:contenthash:base64:6]",
-        "ast": true
-      }
-    ]
-  }
-}
-```
-
-### Mediante `rollup-plugin-typescript2`
-
-```ts
-// rollup.config.js
-
-export default {
-  input: './main.ts',
-
-  plugins: [
-    typescript({
-      transformers: () => ({
-        before: [
-          transform({
-            overrideIdFn: '[sha512:contenthash:base64:6]',
-            ast: true,
-          }),
-        ],
-      }),
-    }),
-  ],
-}
-```
+Desde la versión 5, este paquete transforma el texto fuente y ya no es un transformador personalizado de TypeScript, por lo que `ts-jest`, `ts-patch` y `rollup-plugin-typescript2` no pueden cargarlo. Para Rollup y otros bundlers, usa [@formatjs/unplugin](/docs/tooling/unplugin).
 
 ## Opciones
 
@@ -195,20 +132,14 @@ module.exports = {
     rules: [
       {
         test: /\.tsx?$/,
+        // Los loaders se ejecutan del último al primero
         use: [
+          'ts-loader',
           {
-            loader: 'ts-loader',
+            loader: './formatjs-loader.mjs',
             options: {
-              getCustomTransformers() {
-                return {
-                  before: [
-                    transform({
-                      overrideIdFn: '[sha512:contenthash:base64:6]',
-                      additionalComponentNames: ['CustomButton'],
-                    }),
-                  ],
-                }
-              },
+              overrideIdFn: '[sha512:contenthash:base64:6]',
+              additionalComponentNames: ['CustomButton'],
             },
           },
         ],
@@ -253,20 +184,14 @@ module.exports = {
     rules: [
       {
         test: /\.tsx?$/,
+        // Los loaders se ejecutan del último al primero
         use: [
+          'ts-loader',
           {
-            loader: 'ts-loader',
+            loader: './formatjs-loader.mjs',
             options: {
-              getCustomTransformers() {
-                return {
-                  before: [
-                    transform({
-                      overrideIdFn: '[sha512:contenthash:base64:6]',
-                      additionalFunctionNames: ['t', '$formatMessage'],
-                    }),
-                  ],
-                }
-              },
+              overrideIdFn: '[sha512:contenthash:base64:6]',
+              additionalFunctionNames: ['t', '$formatMessage'],
             },
           },
         ],

@@ -254,55 +254,39 @@ function MyComponent() {
 
 **ts-loader를 사용하는 webpack:**
 
+```js
+// formatjs-loader.mjs
+import {transform} from '@formatjs/ts-transformer'
+
+export default function formatjsLoader(source) {
+  return transform(source, {
+    fileName: this.resourcePath,
+    ...this.getOptions(),
+  })
+}
+```
+
 ```tsx
 module.exports = {
   module: {
     rules: [
       {
         test: /\.tsx?$/,
+        // 로더는 마지막부터 역순으로 실행됩니다
         use: [
+          'ts-loader',
           {
-            loader: 'ts-loader',
+            loader: './formatjs-loader.mjs',
             options: {
-              getCustomTransformers() {
-                return {
-                  before: [
-                    transform({
-                      overrideIdFn: '[sha512:contenthash:base64:6]',
-                      additionalComponentNames: [
-                        'CustomButton',
-                        'TranslatableButton',
-                      ],
-                      additionalFunctionNames: ['t', '$formatMessage'],
-                    }),
-                  ],
-                }
-              },
+              overrideIdFn: '[sha512:contenthash:base64:6]',
+              additionalComponentNames: ['CustomButton', 'TranslatableButton'],
+              additionalFunctionNames: ['t', '$formatMessage'],
             },
           },
         ],
       },
     ],
   },
-}
-```
-
-**tsconfig.json의 ts-patch:**
-
-```json
-{
-  "compilerOptions": {
-    "plugins": [
-      {
-        "transform": "@formatjs/ts-transformer",
-        "import": "transform",
-        "type": "config",
-        "overrideIdFn": "[sha512:contenthash:base64:6]",
-        "additionalComponentNames": ["CustomButton", "TranslatableButton"],
-        "additionalFunctionNames": ["t", "$formatMessage"]
-      }
-    ]
-  }
 }
 ```
 

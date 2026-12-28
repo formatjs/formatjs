@@ -254,55 +254,39 @@ function MyComponent() {
 
 **webpack 配合 ts-loader**：
 
+```js
+// formatjs-loader.mjs
+import {transform} from '@formatjs/ts-transformer'
+
+export default function formatjsLoader(source) {
+  return transform(source, {
+    fileName: this.resourcePath,
+    ...this.getOptions(),
+  })
+}
+```
+
 ```tsx
 module.exports = {
   module: {
     rules: [
       {
         test: /\.tsx?$/,
+        // loader 按从后到前的顺序执行
         use: [
+          'ts-loader',
           {
-            loader: 'ts-loader',
+            loader: './formatjs-loader.mjs',
             options: {
-              getCustomTransformers() {
-                return {
-                  before: [
-                    transform({
-                      overrideIdFn: '[sha512:contenthash:base64:6]',
-                      additionalComponentNames: [
-                        'CustomButton',
-                        'TranslatableButton',
-                      ],
-                      additionalFunctionNames: ['t', '$formatMessage'],
-                    }),
-                  ],
-                }
-              },
+              overrideIdFn: '[sha512:contenthash:base64:6]',
+              additionalComponentNames: ['CustomButton', 'TranslatableButton'],
+              additionalFunctionNames: ['t', '$formatMessage'],
             },
           },
         ],
       },
     ],
   },
-}
-```
-
-**在 tsconfig.json 中使用 ts-patch**：
-
-```json
-{
-  "compilerOptions": {
-    "plugins": [
-      {
-        "transform": "@formatjs/ts-transformer",
-        "import": "transform",
-        "type": "config",
-        "overrideIdFn": "[sha512:contenthash:base64:6]",
-        "additionalComponentNames": ["CustomButton", "TranslatableButton"],
-        "additionalFunctionNames": ["t", "$formatMessage"]
-      }
-    ]
-  }
 }
 ```
 
