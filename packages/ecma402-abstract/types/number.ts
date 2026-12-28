@@ -115,6 +115,19 @@ export type DecimalFormatNum =
   | '1000000000000'
   | '10000000000000'
   | '100000000000000'
+  | LargeDecimalFormatNum
+export type LargeDecimalFormatNum =
+  | '1000000000000000'
+  | '10000000000000000'
+  | '100000000000000000'
+  | '1000000000000000000'
+  | '10000000000000000000'
+/** Every locale has the thresholds up to 10^14. Only Japanese has the larger ones. */
+export type CompactPatterns<T = CompactPatternMap> = Record<
+  Exclude<DecimalFormatNum, LargeDecimalFormatNum>,
+  T
+> &
+  Partial<Record<LargeDecimalFormatNum, T>>
 export type NumberingSystem = string
 
 /**
@@ -134,7 +147,7 @@ export interface RawCurrencyData {
   standard: string
   accounting: string
   /** Legacy CLDR payloads; notation now uses decimal compact patterns for every style. */
-  short?: Record<DecimalFormatNum, LDMLPluralRuleMap<string>>
+  short?: CompactPatterns<LDMLPluralRuleMap<string>>
   /** The `other` pattern. */
   unitPattern: string
   /** Patterns by plural category, only for locales where they differ. */
@@ -189,8 +202,8 @@ export interface RawNumberData {
       // The standard number pattern of the decimal.
       standard: string
       // These two are compact notation mappings.
-      long: Record<DecimalFormatNum, CompactPatternMap>
-      short: Record<DecimalFormatNum, CompactPatternMap>
+      long: CompactPatterns
+      short: CompactPatterns
     }
   >
   percent: Record<NumberingSystem, string>

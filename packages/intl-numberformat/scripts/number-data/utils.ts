@@ -1,5 +1,6 @@
 import {
   type CompactPatternMap,
+  type DecimalFormatNum,
   type LDMLPluralRuleMap,
   type RawCurrencyData,
 } from '#packages/ecma402-abstract/types/number.js'
@@ -45,6 +46,13 @@ export function currencyUnitPatterns(
     ? {unitPattern: rules.other, unitPatterns}
     : {unitPattern: rules.other}
 }
+
+// CLDR's compact thresholds, 10^3 to 10^19. Every locale has the first 12. Only
+// Japanese has the others, for 京 (10^16).
+export const COMPACT_THRESHOLDS: Array<DecimalFormatNum> = Array.from(
+  {length: 17},
+  (_, i) => String(10 ** (i + 3)) as DecimalFormatNum
+)
 
 export const PLURAL_RULES: Array<LDMLPluralRule> = [
   'other',

@@ -366,6 +366,24 @@ test('fraction digit limits expose positive zero for negative zero inputs', () =
   expect(maximumFractionDigits).toBe(0)
 })
 
+// CLDR has patterns above 10^14 only for Japanese, whose next unit is 京 (10^16).
+it('uses the largest Japanese compact unit', () => {
+  for (const compactDisplay of ['short', 'long'] as const) {
+    const {format} = new NumberFormat('ja', {
+      notation: 'compact',
+      compactDisplay,
+    })
+    expect(format(9999e12)).toBe('9999兆')
+    expect(format(1e16)).toBe('1京')
+    expect(format(-2.5e17)).toBe('-25京')
+    expect(format(9999.9e16)).toBe('10,000京')
+    expect(format(1e21)).toBe('100,000京')
+  }
+  expect(new NumberFormat('ko', {notation: 'compact'}).format(1e16)).toBe(
+    '10,000조'
+  )
+})
+
 describe('For wrong options NumberFormat correctly throws exception', () => {
   it.each([1, 3])(
     'checks rounding increment %i without public collection methods',
