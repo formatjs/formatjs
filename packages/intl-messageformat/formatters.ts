@@ -112,6 +112,23 @@ export function isFormatXMLElementFn<T>(
   return typeof el === 'function'
 }
 
+// ES2026 lets `Intl.PluralRules#select` take a bigint, but current engines such
+// as Node still throw a TypeError, so convert to a number first. CLDR integer
+// rules depend only on the magnitude's trailing digits and whether it is small,
+// so a large bigint keeps its last 15 digits below a leading 1 that stays exact.
+function toPluralOperand(value: number | bigint): number {
+  if (typeof value === 'number') {
+    return value
+  }
+  const zero = BigInt(0)
+  const abs = value < zero ? -value : value
+  if (abs <= BigInt(Number.MAX_SAFE_INTEGER)) {
+    return Number(value)
+  }
+  const modulus = BigInt(1e15)
+  return Number(modulus + (abs % modulus))
+}
+
 // TODO(skeleton): add skeleton support
 export function formatToParts<T>(
   els: MessageFormatElement[],
@@ -119,7 +136,7 @@ export function formatToParts<T>(
   formatters: Formatters,
   formats: Formats,
   values?: Record<string, PrimitiveType | T | FormatXMLElementFn<T>>,
-  currentPluralValue?: number,
+  currentPluralValue?: number | bigint,
   // For debugging
   originalMessage?: string
 ): MessageFormatPart<T>[] {
@@ -145,7 +162,10 @@ export function formatToParts<T>(
     // TODO: should this part be literal type?
     // Replace `#` in plural rules with the actual numeric value.
     if (isPoundElement(el)) {
-      if (typeof currentPluralValue === 'number') {
+      if (
+        typeof currentPluralValue === 'number' ||
+        typeof currentPluralValue === 'bigint'
+      ) {
         result.push({
           type: PART_TYPE.literal,
           value: formatters.getNumberFormat(locales).format(currentPluralValue),
@@ -296,6 +316,11 @@ export function formatToParts<T>(
       continue
     }
     if (isPluralElement(el)) {
+      // Subtract in bigint so `#` keeps every digit of a large value.
+      const pluralValue =
+        typeof value === 'bigint'
+          ? value - BigInt(el.offset || 0)
+          : (value as number) - (el.offset || 0)
       // GH #4490: Use hasOwnProperty to avoid prototype chain issues
       const exactKey = `=${value}`
       let opt = Object.prototype.hasOwnProperty.call(el.options, exactKey)
@@ -311,12 +336,9 @@ Try polyfilling it using "@formatjs/intl-pluralrules"
             originalMessage
           )
         }
-        // Convert bigint to number for PluralRules (which only accepts number)
-        const numericValue =
-          typeof value === 'bigint' ? Number(value) : (value as number)
         const rule = formatters
           .getPluralRules(locales, {type: el.pluralType})
-          .select(numericValue - (el.offset || 0))
+          .select(toPluralOperand(pluralValue))
         opt =
           (Object.prototype.hasOwnProperty.call(el.options, rule)
             ? el.options[rule]
@@ -330,9 +352,6 @@ Try polyfilling it using "@formatjs/intl-pluralrules"
           originalMessage
         )
       }
-      // Convert bigint to number for currentPluralValue
-      const numericValue =
-        typeof value === 'bigint' ? Number(value) : (value as number)
       result.push(
         ...formatToParts(
           opt.value,
@@ -340,7 +359,7 @@ Try polyfilling it using "@formatjs/intl-pluralrules"
           formatters,
           formats,
           values,
-          numericValue - (el.offset || 0)
+          pluralValue
         )
       )
       continue
