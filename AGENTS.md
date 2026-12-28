@@ -135,6 +135,10 @@ When adding generated data:
 Generated packages are bundled inline into published packages; they should not
 be externalized by Rolldown.
 
+- Derive keys and thresholds in CLDR extraction scripts from the CLDR data; do
+  not hardcode upper bounds. Keep the TypeScript types aligned with the
+  extracted shape without casts.
+
 ## Polyfills And ECMA-402
 
 Polyfills should follow ECMA-402 and the relevant LDML/CLDR behavior. Check the
@@ -160,6 +164,10 @@ Shared expectations:
   example `bazel run //crates/intl_supportedvaluesof:values`,
   `bazel run //crates/intl_locale:data`), update unit/conformance tests across
   every implementation exposing the API, and run their Bazel test targets.
+- For `Intl.*` behavior fixes, check both the TypeScript (`packages/`) and Rust
+  (`crates/`) implementations and verify against ICU/Node across locales,
+  including non-Gregorian calendars for `DateTimeFormat`. Lock in regressions
+  with the ICU4J/ICU4C conformance oracle tests when applicable.
 
 ## Rust And CLI
 
@@ -249,3 +257,7 @@ When a shipped API, workflow, generated-data model, or CLI behavior changes,
 update both public docs and the relevant `knowledge-base/` page. For docs-page
 additions, remember that `docs:sitemap_test` may require regenerating the
 sitemap with `bazel run //docs:sitemap`.
+
+- Apply code-snippet and example fixes in `docs/src/docs/` to all 8 translated
+  locales under `docs/src/docs-i18n/<locale>/` too. English is only a fallback
+  when a translated file is missing.
