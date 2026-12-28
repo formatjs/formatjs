@@ -1142,6 +1142,60 @@ describe('IntlMessageFormat', function () {
       expect(msg.format({count: BigInt(5)})).toBe('4 items')
     })
 
+    it('should keep every digit of a large bigint in plural #', function () {
+      const count = BigInt('9007199254740993')
+      const plural = new IntlMessageFormat(
+        '{count, plural, one {# token} other {# tokens}}',
+        'en-US'
+      )
+      const offset = new IntlMessageFormat(
+        '{count, plural, offset:1 other {# more tokens}}',
+        'en-US'
+      )
+      const nestedInTag = new IntlMessageFormat(
+        '{count, plural, other {<b>#</b> tokens}}',
+        'en-US'
+      )
+
+      expect(plural.format({count})).toBe('9,007,199,254,740,993 tokens')
+      expect(offset.format({count})).toBe('9,007,199,254,740,992 more tokens')
+      expect(
+        nestedInTag.format({count, b: chunks => `*${chunks.join('')}*`})
+      ).toBe('*9,007,199,254,740,993* tokens')
+    })
+
+    it('should select the plural category from the exact digits of a large bigint', function () {
+      const ordinal = new IntlMessageFormat(
+        '{n, selectordinal, one {#st} two {#nd} few {#rd} other {#th}}',
+        'en'
+      )
+      const ordinalWithOffset = new IntlMessageFormat(
+        '{n, selectordinal, offset:1 one {#st} two {#nd} few {#rd} other {#th}}',
+        'en'
+      )
+      const russian = new IntlMessageFormat(
+        '{n, plural, one {one} few {few} many {many} other {other}}',
+        'ru'
+      )
+      const french = new IntlMessageFormat(
+        '{n, plural, one {one} many {many} other {other}}',
+        'fr'
+      )
+
+      expect(ordinal.format({n: BigInt('9007199254740993')})).toBe(
+        '9,007,199,254,740,993rd'
+      )
+      expect(ordinal.format({n: BigInt('-9007199254740993')})).toBe(
+        '-9,007,199,254,740,993rd'
+      )
+      expect(ordinalWithOffset.format({n: BigInt('9007199254740994')})).toBe(
+        '9,007,199,254,740,993rd'
+      )
+      expect(russian.format({n: BigInt('9007199254741001')})).toBe('one')
+      expect(russian.format({n: BigInt('-9007199254741001')})).toBe('one')
+      expect(french.format({n: BigInt('1000000000000000000000')})).toBe('many')
+    })
+
     it('should handle bigint in selectordinal', function () {
       const msg = new IntlMessageFormat(
         '{place, selectordinal, one {#st} two {#nd} few {#rd} other {#th}}',
