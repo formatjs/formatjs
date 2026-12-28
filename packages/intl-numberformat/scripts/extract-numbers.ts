@@ -27,25 +27,22 @@ function reduceNumCount<
   T extends
     Numbers['decimalFormats-numberSystem-latn']['long']['decimalFormat'],
 >(d: T): CompactPatterns {
-  return COMPACT_THRESHOLDS.reduce(
-    (all: CompactPatterns, num) => {
-      const other = d[`${num}-count-other` as '1000-count-other']
-      // Only Japanese has thresholds above 10^14.
-      if (num.length > 15 && other === undefined) return all
-      all[num] = collapseCompactPatterns(
-        PLURAL_RULES.reduce(
-          (all: LDMLPluralRuleMap<string>, pl) => {
-            all[pl] = d[`${num}-count-${pl}` as '1000-count-one']
-            return all
-          },
-          {other}
-        ),
-        (d as Record<string, string | undefined>)[`${num}-count-1`]
-      )
-      return all
-    },
-    {} as CompactPatterns
-  )
+  return COMPACT_THRESHOLDS.reduce((all: CompactPatterns, num) => {
+    const other = d[`${num}-count-other` as '1000-count-other']
+    // Only Japanese has thresholds above 10^14.
+    if (num.length > 15 && other === undefined) return all
+    all[num] = collapseCompactPatterns(
+      PLURAL_RULES.reduce(
+        (all: LDMLPluralRuleMap<string>, pl) => {
+          all[pl] = d[`${num}-count-${pl}` as '1000-count-one']
+          return all
+        },
+        {other}
+      ),
+      (d as Record<string, string | undefined>)[`${num}-count-1`]
+    )
+    return all
+  }, {} as CompactPatterns)
 }
 
 function extractNumbers(d: Numbers): RawNumberData {
