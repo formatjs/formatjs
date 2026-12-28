@@ -6,6 +6,12 @@ on:
       - main # The branch where updates are made in the source repo
   workflow_dispatch:
 
+# Every run pushes to the same branch of the site repository, so deploy one at a
+# time. Newer pushes supersede runs that are still waiting.
+concurrency:
+  group: ${{ github.workflow }}
+  cancel-in-progress: false
+
 jobs:
   deploy:
     runs-on: ubuntu-latest
@@ -32,6 +38,7 @@ jobs:
             --config=ci \
             --remote_download_outputs=all \
             --remote_header=x-buildbuddy-api-key=${{ secrets.BUILDBUDDY_ORG_API_KEY }} \
+            --bes_header=x-buildbuddy-api-key=${{ secrets.BUILDBUDDY_ORG_API_KEY }} \
             //docs:dist
           BUILD_PATH=$(readlink -f bazel-bin)/docs/dist/client
           echo "BUILD_PATH=$BUILD_PATH" >> $GITHUB_OUTPUT
