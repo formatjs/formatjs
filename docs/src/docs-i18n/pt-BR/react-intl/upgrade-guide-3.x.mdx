@@ -224,11 +224,11 @@ Na v2, para fazer formatação de texto rico (incorporando um `ReactElement`), v
   defaultMessage="To buy a shoe, { link } and { cta }"
   values={{
     link: (
-      <a class="external_link" target="_blank" href="https://www.shoe.com/">
+      <a className="external_link" target="_blank" href="https://www.shoe.com/">
         visit our website
       </a>
     ),
-    cta: <strong class="important">eat a shoe</strong>,
+    cta: <strong className="important">eat a shoe</strong>,
   }}
 />
 ```
@@ -240,11 +240,11 @@ Agora você pode fazer:
   defaultMessage="To buy a shoe, <a>visit our website</a> and <cta>eat a shoe</cta>"
   values={{
     a: msg => (
-      <a class="external_link" target="_blank" href="https://www.shoe.com/">
+      <a className="external_link" target="_blank" href="https://www.shoe.com/">
         {msg}
       </a>
     ),
-    cta: msg => <strong class="important">{msg}</strong>,
+    cta: msg => <strong className="important">{msg}</strong>,
   }}
 />
 ```

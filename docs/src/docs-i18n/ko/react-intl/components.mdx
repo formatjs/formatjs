@@ -723,14 +723,14 @@ XML 태그를 삽입할 수 있도록 한 이유는 문자열의 일부에만 �
   values={{
     a: chunks => (
       <a
-        class="external_link"
+        className="external_link"
         target="_blank"
         href="https://www.example.com/shoe"
       >
         {chunks}
       </a>
     ),
-    cta: chunks => <strong class="important">{chunks}</strong>,
+    cta: chunks => <strong className="important">{chunks}</strong>,
   }}
 />
 ```
@@ -746,14 +746,14 @@ XML 태그를 삽입할 수 있도록 한 이유는 문자열의 일부에만 �
   values={{
     a: chunks => (
       <a
-        class="external_link"
+        className="external_link"
         target="_blank"
         href="https://www.example.com/shoe"
       >
         {chunks}
       </a>
     ),
-    cta: chunks => <strong class="important">{chunks}</strong>,
+    cta: chunks => <strong className="important">{chunks}</strong>,
   }}
 >
   {chunks => <h2>{chunks}</h2>}

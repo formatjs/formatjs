@@ -735,14 +735,14 @@ Durch das Einbetten von XML-Tags möchten wir sicherstellen, dass Kontextinforma
   values={{
     a: chunks => (
       <a
-        class="external_link"
+        className="external_link"
         target="_blank"
         href="https://www.example.com/shoe"
       >
         {chunks}
       </a>
     ),
-    cta: chunks => <strong class="important">{chunks}</strong>,
+    cta: chunks => <strong className="important">{chunks}</strong>,
   }}
 />
 ```
@@ -758,14 +758,14 @@ Da die Rich-Text-Formatierung das Einbetten eines `ReactElement` ermöglicht, er
   values={{
     a: chunks => (
       <a
-        class="external_link"
+        className="external_link"
         target="_blank"
         href="https://www.example.com/shoe"
       >
         {chunks}
       </a>
     ),
-    cta: chunks => <strong class="important">{chunks}</strong>,
+    cta: chunks => <strong className="important">{chunks}</strong>,
   }}
 >
   {chunks => <h2>{chunks}</h2>}
