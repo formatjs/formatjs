@@ -1,6 +1,8 @@
 import {
   type MessageFormatElement,
   isPluralElement,
+  isSelectElement,
+  isTagElement,
   parse,
 } from '@formatjs/icu-messageformat-parser'
 import type {Node} from 'estree-jsx'
@@ -23,10 +25,13 @@ function verifyAst(ast: MessageFormatElement[]) {
       if (el.offset) {
         errors.push({messageId: 'noOffset', data: {}})
       }
-      const {options} = el
-      for (const selector of Object.keys(options)) {
-        errors.push(...verifyAst(options[selector].value))
+    }
+    if (isPluralElement(el) || isSelectElement(el)) {
+      for (const {value} of Object.values(el.options)) {
+        errors.push(...verifyAst(value))
       }
+    } else if (isTagElement(el)) {
+      errors.push(...verifyAst(el.children))
     }
   }
 

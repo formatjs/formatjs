@@ -1,6 +1,8 @@
 import {
   type MessageFormatElement,
   isPluralElement,
+  isSelectElement,
+  isTagElement,
   parse,
 } from '@formatjs/icu-messageformat-parser'
 import type {Node} from 'estree-jsx'
@@ -40,10 +42,13 @@ function verifyAst(plConfig: PluralConfig, ast: MessageFormatElement[]) {
           errors.push({messageId: 'forbidden', data: {rule}})
         }
       }
-      const {options} = el
-      for (const selector of Object.keys(options)) {
-        errors.push(...verifyAst(plConfig, options[selector].value))
+    }
+    if (isPluralElement(el) || isSelectElement(el)) {
+      for (const {value} of Object.values(el.options)) {
+        errors.push(...verifyAst(plConfig, value))
       }
+    } else if (isTagElement(el)) {
+      errors.push(...verifyAst(plConfig, el.children))
     }
   }
 

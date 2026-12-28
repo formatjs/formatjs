@@ -92,5 +92,33 @@ ruleTester.run(name, rule, {
         },
       ],
     },
+    {
+      code: `<FormattedMessage defaultMessage='{gender, select, male {{count, plural, one {#} other {# more}}} other {none}}'/>`,
+      options: [
+        {
+          one: false,
+        },
+      ],
+      errors: [
+        {
+          messageId: 'forbidden',
+          data: {rule: 'one'},
+        },
+      ],
+    },
+    {
+      code: `<FormattedMessage defaultMessage='<b>{count, plural, one {#} other {# more}}</b>'/>`,
+      options: [
+        {
+          one: false,
+        },
+      ],
+      errors: [
+        {
+          messageId: 'forbidden',
+          data: {rule: 'one'},
+        },
+      ],
+    },
   ],
 })

@@ -531,6 +531,16 @@ defineMessage({
   defaultMessage: '{count, plural, one {#} other {other}}'
 })`,
   },
+  {
+    name: 'invalid: plural inside a select',
+    options: [{one: false}],
+    code: `<FormattedMessage defaultMessage='{gender, select, male {{count, plural, one {#} other {# more}}} other {none}}'/>`,
+  },
+  {
+    name: 'invalid: plural inside a tag',
+    options: [{one: false}],
+    code: `<FormattedMessage defaultMessage='<b>{count, plural, one {#} other {# more}}</b>'/>`,
+  },
 ])
 
 // 8. no-camel-case
@@ -938,6 +948,14 @@ defineMessage({
 defineMessage({
   defaultMessage: '{count, plural, offset:1 one {#} other {# more}}'
 })`,
+  },
+  {
+    name: 'invalid: plural inside a select',
+    code: `<FormattedMessage defaultMessage='{gender, select, male {{count, plural, offset:1 one {#} other {# more}}} other {none}}'/>`,
+  },
+  {
+    name: 'invalid: plural inside a tag',
+    code: `<FormattedMessage defaultMessage='<b>{count, plural, offset:1 one {#} other {# more}}</b>'/>`,
   },
 ])
 
