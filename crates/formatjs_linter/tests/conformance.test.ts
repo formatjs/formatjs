@@ -930,6 +930,27 @@ defineMessage({
   defaultMessage: 'a   {placeHolder}'
 })`,
   },
+  {
+    name: 'invalid + autofix: quotes, backslashes and newlines in a string literal',
+    checkFix: true,
+    code: `import {defineMessage} from 'react-intl'
+defineMessage({
+  defaultMessage: 'Say "hi"  to\\n"a\\\\b"'
+})`,
+  },
+  {
+    name: 'invalid + autofix: escaped placeholder in a template literal',
+    checkFix: true,
+    code: `import {defineMessage} from 'react-intl'
+defineMessage({
+  defaultMessage: \`Total:  \\\${amount}\`
+})`,
+  },
+  {
+    name: 'invalid + autofix: quotes and backslashes in a JSX attribute',
+    checkFix: true,
+    code: `<FormattedMessage defaultMessage='Say "hi"  &quot;a\\b&quot; & c' />`,
+  },
 ])
 
 // 21. no-offset
