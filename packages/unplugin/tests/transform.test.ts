@@ -235,6 +235,35 @@ describe('@formatjs/unplugin transform', () => {
       )
     })
 
+    test.each([
+      [`id='Say "hi"'`, `id={"Say \\"hi\\""}`],
+      [`id={'Say "hi"'}`, `id={"Say \\"hi\\""}`],
+      [`id="a\\b"`, `id={"a\\\\b"}`],
+      [`id="Terms &amp;amp; conditions"`, `id={"Terms &amp; conditions"}`],
+      [`id={'two\\nlines'}`, `id={"two\\nlines"}`],
+      [`id="It's <b>ok</b>"`, `id="It's <b>ok</b>"`],
+    ])('keeps the value of the JSX attribute %s', (attribute, expected) => {
+      expect(t(`<FormattedMessage ${attribute} />`)).toBe(
+        `<FormattedMessage ${expected} />`
+      )
+    })
+
+    test('writes a generated JSX id that contains quotes as an expression', () => {
+      const output = t(`<FormattedMessage defaultMessage='Say "hi"' />`, {
+        overrideIdFn: (_id, defaultMessage) => defaultMessage ?? '',
+      })
+      expect(output).toBe(
+        `<FormattedMessage id={"Say \\"hi\\""} defaultMessage='Say "hi"' />`
+      )
+    })
+
+    test('inserts the id after the type arguments of a JSX element', () => {
+      const output = t(`<FormattedMessage<Values> defaultMessage="Hello" />`)
+      expect(output).toMatch(
+        /^<FormattedMessage<Values> id="[^"]+" defaultMessage="Hello" \/>$/
+      )
+    })
+
     test('overrideIdFn takes precedence over idInterpolationPattern', () => {
       const input = `intl.formatMessage({defaultMessage: 'Hello', description: 'greeting'})`
       expect(
