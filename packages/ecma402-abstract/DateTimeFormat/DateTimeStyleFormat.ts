@@ -1,4 +1,7 @@
-import {arrayIncludes} from '#packages/ecma262-abstract/intrinsics.js'
+import {
+  arrayIncludes,
+  setDataProperty,
+} from '#packages/ecma262-abstract/intrinsics.js'
 import {HasOwnProperty} from '#packages/ecma262-abstract/HasOwnProperty.js'
 import {
   type DateTimeFormatLocaleInternalData,
@@ -20,6 +23,14 @@ import {
 } from '#packages/ecma402-abstract/DateTimeFormat/skeleton.js'
 
 const styleRangeKeys = Object.keys
+const TIME_RANGE_FIELDS: TABLE_2[] = [
+  'ampm',
+  'dayPeriod',
+  'hour',
+  'minute',
+  'second',
+  'fractionalSecondDigits',
+]
 const styleIndexOf = Function.prototype.call.bind(String.prototype.indexOf) as (
   value: string,
   search: string
@@ -141,6 +152,53 @@ function combineStyleRanges(
       ...range,
       patternParts,
     } as RangePatterns
+  }
+
+  // CLDR has no interval formats for times with seconds, so only the fallback
+  // is left. When just the time differs, apply it to the time and share the date.
+  // https://unicode.org/reports/tr35/tr35-dates.html#intervalFormats
+  const fallback = ranges.default
+  const timeIndex = styleIndexOf(connector, '{0}')
+  if (fallback && timeIndex >= 0) {
+    const sharedParts: RangePatterns['patternParts'] = [
+      {
+        source: RangePatternType.shared,
+        pattern: replaceStyleToken(
+          styleSlice(connector, 0, timeIndex),
+          '{1}',
+          date.pattern
+        ),
+      },
+    ]
+    for (let index = 0; index < fallback.patternParts.length; index++) {
+      setDataProperty(
+        sharedParts,
+        sharedParts.length,
+        fallback.patternParts[index]
+      )
+    }
+    setDataProperty(sharedParts, sharedParts.length, {
+      source: RangePatternType.shared,
+      pattern: replaceStyleToken(
+        styleSlice(connector, timeIndex + '{0}'.length),
+        '{1}',
+        date.pattern
+      ),
+    })
+    const patternParts = expandFallbackRangePattern(sharedParts, timePattern)
+    // The parts come back untouched when the fallback has no endpoints to fill.
+    if (patternParts !== sharedParts) {
+      for (let index = 0; index < TIME_RANGE_FIELDS.length; index++) {
+        const field = TIME_RANGE_FIELDS[index]
+        if (result[field] !== undefined) continue
+        result[field] = {
+          __proto__: null,
+          ...fields,
+          ...fallback,
+          patternParts,
+        } as RangePatterns
+      }
+    }
   }
   return result
 }
