@@ -126,11 +126,12 @@ React Intl verwendet das Provider-Muster, um einen i18n-Kontext auf einen Kompon
 Üblicherweise umschließen Sie die Wurzelkomponente Ihrer React-App mit `<IntlProvider>` und konfigurieren den Provider mit dem aktuellen Gebietsschema des Benutzers und den zugehörigen übersetzten Zeichenketten bzw. Nachrichten:
 
 ```tsx
-ReactDOM.render(
+import {createRoot} from 'react-dom/client'
+
+createRoot(document.getElementById('container')!).render(
   <IntlProvider locale={usersLocale} messages={translationsForUsersLocale}>
     <App />
-  </IntlProvider>,
-  document.getElementById('container')
+  </IntlProvider>
 )
 ```
 
@@ -145,6 +146,8 @@ Auf die imperative API von React Intl greifen Sie über den Hook [**`useIntl`**]
 Dieses Beispiel zeigt, wie Sie mit `<IntlProvider>`, `<Formatted*>`-Komponenten und der imperativen API einen i18n-Kontext einrichten und Daten formatieren:
 
 ```tsx
+import {createRoot} from 'react-dom/client'
+
 const MS_IN_DAY = 1e3 * 3600 * 24
 
 const PostDate = ({date}) => {
@@ -169,7 +172,7 @@ const App = ({post}) => (
   </div>
 )
 
-ReactDOM.render(
+createRoot(document.getElementById('container')!).render(
   <IntlProvider locale={navigator.language}>
     <App
       post={{
@@ -178,8 +181,7 @@ ReactDOM.render(
         body: 'Amazing content.',
       }}
     />
-  </IntlProvider>,
-  document.getElementById('container')
+  </IntlProvider>
 )
 ```
 

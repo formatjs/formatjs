@@ -126,11 +126,12 @@ O React Intl usa o padrão de provedor para limitar o escopo de um contexto de i
 O uso mais comum é envolver o componente raiz do React com `<IntlProvider>` e configurá-lo com a localidade atual do usuário e as respectivas strings ou mensagens traduzidas:
 
 ```tsx
-ReactDOM.render(
+import {createRoot} from 'react-dom/client'
+
+createRoot(document.getElementById('container')!).render(
   <IntlProvider locale={usersLocale} messages={translationsForUsersLocale}>
     <App />
-  </IntlProvider>,
-  document.getElementById('container')
+  </IntlProvider>
 )
 ```
 
@@ -145,6 +146,8 @@ O acesso à API imperativa do React Intl se dá pelo hook [**`useIntl`**](/docs/
 Veja um exemplo que usa `<IntlProvider>`, componentes `<Formatted*>` e a API imperativa para configurar um contexto de i18n e formatar dados:
 
 ```tsx
+import {createRoot} from 'react-dom/client'
+
 const MS_IN_DAY = 1e3 * 3600 * 24
 
 const PostDate = ({date}) => {
@@ -169,7 +172,7 @@ const App = ({post}) => (
   </div>
 )
 
-ReactDOM.render(
+createRoot(document.getElementById('container')!).render(
   <IntlProvider locale={navigator.language}>
     <App
       post={{
@@ -178,8 +181,7 @@ ReactDOM.render(
         body: 'Amazing content.',
       }}
     />
-  </IntlProvider>,
-  document.getElementById('container')
+  </IntlProvider>
 )
 ```
 

@@ -125,11 +125,12 @@ React Intl は、プロバイダーパターンを使って i18n コンテキス
 最も一般的な使い方は、ルートの React コンポーネントを `<IntlProvider>` でラップし、ユーザーの現在のロケールと、対応する翻訳済みの文字列/メッセージで設定することです。
 
 ```tsx
-ReactDOM.render(
+import {createRoot} from 'react-dom/client'
+
+createRoot(document.getElementById('container')!).render(
   <IntlProvider locale={usersLocale} messages={translationsForUsersLocale}>
     <App />
-  </IntlProvider>,
-  document.getElementById('container')
+  </IntlProvider>
 )
 ```
 
@@ -144,6 +145,8 @@ React Intl の命令型 API には [**`useIntl`**](/docs/react-intl/api#useintl-
 次の例では、`<IntlProvider>`、`<Formatted*>` コンポーネント、命令型 API を使って、i18n コンテキストをセットアップし、データをフォーマットしています。
 
 ```tsx
+import {createRoot} from 'react-dom/client'
+
 const MS_IN_DAY = 1e3 * 3600 * 24
 
 const PostDate = ({date}) => {
@@ -168,7 +171,7 @@ const App = ({post}) => (
   </div>
 )
 
-ReactDOM.render(
+createRoot(document.getElementById('container')!).render(
   <IntlProvider locale={navigator.language}>
     <App
       post={{
@@ -177,8 +180,7 @@ ReactDOM.render(
         body: 'Amazing content.',
       }}
     />
-  </IntlProvider>,
-  document.getElementById('container')
+  </IntlProvider>
 )
 ```
 

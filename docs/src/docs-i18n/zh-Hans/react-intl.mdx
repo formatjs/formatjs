@@ -121,11 +121,12 @@ React Intl 使用 Provider 模式将 i18n 上下文的作用域限定到一棵�
 最常见的用法是用 `<IntlProvider>` 包裹你的根 React 组件，并为其配置用户的当前区域设置和对应的翻译字符串/消息：
 
 ```tsx
-ReactDOM.render(
+import {createRoot} from 'react-dom/client'
+
+createRoot(document.getElementById('container')!).render(
   <IntlProvider locale={usersLocale} messages={translationsForUsersLocale}>
     <App />
-  </IntlProvider>,
-  document.getElementById('container')
+  </IntlProvider>
 )
 ```
 
@@ -140,6 +141,8 @@ React Intl 的命令式 API 通过 [**`useIntl`**](/docs/react-intl/api#useintl-
 下面是一个同时使用 `<IntlProvider>`、`<Formatted*>` 组件和命令式 API 来设置 i18n 上下文并格式化数据的示例：
 
 ```tsx
+import {createRoot} from 'react-dom/client'
+
 const MS_IN_DAY = 1e3 * 3600 * 24
 
 const PostDate = ({date}) => {
@@ -164,7 +167,7 @@ const App = ({post}) => (
   </div>
 )
 
-ReactDOM.render(
+createRoot(document.getElementById('container')!).render(
   <IntlProvider locale={navigator.language}>
     <App
       post={{
@@ -173,8 +176,7 @@ ReactDOM.render(
         body: 'Amazing content.',
       }}
     />
-  </IntlProvider>,
-  document.getElementById('container')
+  </IntlProvider>
 )
 ```
 
