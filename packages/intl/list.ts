@@ -94,7 +94,8 @@ Try polyfilling it using "@formatjs/intl-listformat"
   ) as Intl.ListFormatOptions
 
   try {
-    const richValues: Record<string, T> = {}
+    // No prototype, so an item such as "constructor" can't match an inherited key
+    const richValues: Record<string, T> = Object.create(null)
     const serializedValues = Array.from(values).map((v, i) => {
       if (typeof v === 'object' && v !== null) {
         const id = generateToken(i)
