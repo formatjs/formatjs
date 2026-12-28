@@ -74,7 +74,8 @@ function verifyAst(
             next.type === TYPE.literal &&
             next.value === ' ' &&
             nextNext.type === TYPE.plural &&
-            nextNext.value === current.value
+            nextNext.value === current.value &&
+            !nextNext.offset
           ) {
             // `{A} {A, plural, one {B} other {Bs}}` => `{A, plural, one {# B} other {# Bs}}`
             _removeRangeAndPrependPluralClauses(
@@ -86,7 +87,8 @@ function verifyAst(
           } else if (
             next &&
             next.type === TYPE.plural &&
-            next.value === current.value
+            next.value === current.value &&
+            !next.offset
           ) {
             // `{A}{A, plural, one {B} other {Bs}}` => `{A, plural, one {#B} other {#Bs}}`
             _removeRangeAndPrependPluralClauses(
@@ -99,6 +101,10 @@ function verifyAst(
           break
         }
         case TYPE.plural: {
+          // With an offset, `#` is the count minus the offset, not the argument.
+          if (current.offset) {
+            break
+          }
           // `{A, plural, one {{A} B} other {{A} Bs}}` => `{A, plural, one {# B} other {# Bs}}`
           const name = current.value
           for (const {value} of Object.values(current.options)) {

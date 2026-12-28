@@ -1054,6 +1054,14 @@ defineMessage({
 })`,
   },
   {
+    name: 'valid: argument repeated in plural with offset',
+    expectValid: true,
+    code: `import {defineMessage} from 'react-intl'
+defineMessage({
+  defaultMessage: '{count, plural, offset:1 one {{count} guests} other {{count} guests}}'
+})`,
+  },
+  {
     name: 'invalid + autofix: argument before plural',
     checkFix: true,
     code: `import {defineMessage} from 'react-intl'
