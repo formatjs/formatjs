@@ -71,13 +71,13 @@ function verifyAst(
       } else if (isTagElement(el)) {
         _verifyAstAndReplace(el.children, root)
       } else if (!root && isLiteralElement(el)) {
-        const match = el.value.match(/\b1\b/)
-        if (match && el.location) {
+        const content = el.value.replace(/\b1\b/, '#')
+        if (content !== el.value && el.location) {
           patches.push({
             type: 'update',
             start: el.location!.start.offset,
             end: el.location!.end.offset,
-            content: el.value.replace(match[0], '#'),
+            content,
           })
         }
       }

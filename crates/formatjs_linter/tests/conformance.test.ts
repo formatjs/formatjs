@@ -873,6 +873,15 @@ defineMessage({
   description: 'asd'
 })`,
   },
+  {
+    name: 'invalid + autofix: digit 1 in another number stays',
+    checkFix: true,
+    code: `import {defineMessage} from 'react-intl'
+defineMessage({
+  defaultMessage: "{0, plural, one {Save 10% on 1 item} other {Save 10% on # items}}",
+  description: 'asd'
+})`,
+  },
 ])
 
 // 19. no-multiple-plurals

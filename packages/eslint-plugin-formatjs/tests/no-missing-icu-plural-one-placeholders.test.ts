@@ -136,5 +136,24 @@ ruleTester.run(name, rule, {
                 description: 'asd'
             })`,
     },
+    // The digit 1 in another number stays
+    {
+      code: `import {defineMessage} from 'react-intl'
+            defineMessage({
+                defaultMessage: "{0, plural, one {Save 10% on 1 item} other {Save 10% on # items}}",
+                description: 'asd'
+            })`,
+
+      errors: [
+        {
+          messageId: 'noMissingIcuPluralOnePlaceholders',
+        },
+      ],
+      output: `import {defineMessage} from 'react-intl'
+            defineMessage({
+                defaultMessage: "{0, plural, one {Save 10% on # item} other {Save 10% on # items}}",
+                description: 'asd'
+            })`,
+    },
   ],
 })
