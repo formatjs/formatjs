@@ -2,7 +2,9 @@ use crate::config::{LiteralMode, NoLiteralStringInJsxOptions, NoLiteralStringInO
 use crate::diagnostic::{Fix, LintDiagnostic, Severity};
 use crate::id_generator::generate_id;
 use crate::rules::LintContext;
-use crate::util::{MessageDescriptorNodeInfo, jsx_element_name_to_string};
+use crate::util::{
+    MessageDescriptorNodeInfo, PropertyInfo, decode_jsx_string, jsx_element_name_to_string,
+};
 use oxc_ast::ast::{
     BinaryOperator, Expression, JSXAttribute, JSXAttributeItem, JSXAttributeName,
     JSXAttributeValue, JSXChild, JSXElement, ObjectExpression, ObjectPropertyKind, PropertyKey,
@@ -105,6 +107,19 @@ fn check_enforce_description(ctx: &mut LintContext<'_>, info: &MessageDescriptor
     }
 }
 
+/// The value of a descriptor property as the compiled code sees it, with the entities of
+/// `prop="..."` decoded.
+fn compiled_string(prop: Option<&PropertyInfo>) -> Option<String> {
+    let prop = prop?;
+    let value = prop.static_string.as_deref()?;
+    // `prop="..."` ends with its value. `prop={"..."}` has a closing brace after it.
+    if prop.is_jsx_attr && prop.prop_span.end == prop.value_span.end {
+        decode_jsx_string(value)
+    } else {
+        Some(value.to_string())
+    }
+}
+
 fn check_enforce_id(ctx: &mut LintContext<'_>, info: &MessageDescriptorNodeInfo) {
     let entry = &ctx.config.rules.enforce_id;
     if !entry.severity.is_enabled() {
@@ -129,11 +144,10 @@ fn check_enforce_id(ctx: &mut LintContext<'_>, info: &MessageDescriptorNodeInfo)
         return;
     };
 
-    let Some(default_message) = info
-        .message
-        .default_message
-        .as_deref()
-        .filter(|s| !s.is_empty())
+    let id = compiled_string(info.id_prop.as_ref());
+
+    let Some(default_message) =
+        compiled_string(info.default_message_prop.as_ref()).filter(|s| !s.is_empty())
     else {
         ctx.report(LintDiagnostic::new(
             RULE_ENFORCE_ID,
@@ -144,11 +158,7 @@ fn check_enforce_id(ctx: &mut LintContext<'_>, info: &MessageDescriptorNodeInfo)
         return;
     };
 
-    let description = info
-        .message
-        .description
-        .as_deref()
-        .filter(|s| !s.is_empty());
+    let description = compiled_string(info.description_prop.as_ref()).filter(|s| !s.is_empty());
     if description.is_none() && info.description_prop.is_some() {
         ctx.report(LintDiagnostic::new(
             RULE_ENFORCE_ID,
@@ -173,23 +183,23 @@ fn check_enforce_id(ctx: &mut LintContext<'_>, info: &MessageDescriptorNodeInfo)
                 .collect()
         });
 
-    if let (Some(regexes), Some(actual_id)) = (&whitelist_regexes, info.message.id.as_deref())
+    if let (Some(regexes), Some(actual_id)) = (&whitelist_regexes, id.as_deref())
         && !actual_id.is_empty()
         && regexes.iter().any(|(_, re)| re.is_match(actual_id))
     {
         return;
     }
 
-    let desc_value = description.map(|d| Value::String(d.to_string()));
-    let Ok(correct_id) = generate_id(pattern, Some(default_message), &desc_value, None) else {
+    let desc_value = description.map(Value::String);
+    let Ok(correct_id) = generate_id(pattern, Some(&default_message), &desc_value, None) else {
         return;
     };
 
-    if info.message.id.as_deref() == Some(correct_id.as_str()) {
+    if id.as_deref() == Some(correct_id.as_str()) {
         return;
     }
 
-    let actual_display = info.message.id.as_deref().unwrap_or("undefined");
+    let actual_display = id.as_deref().unwrap_or("undefined");
     let message = if let Some(regexes) = &whitelist_regexes {
         let allowlist = regexes
             .iter()
@@ -976,6 +986,14 @@ mod tests {
         assert_eq!(
             fixed,
             r#"<FormattedMessage id="/e77jM" defaultMessage="{count, plural, one {#} other {# more}}" values={{foo: 1}} />"#
+        );
+
+        // Entities in JSX strings are decoded, so the ID is the one of `Fish & chips`
+        let src = r#"<FormattedMessage id="bas" defaultMessage="Fish &amp; chips" description="a &lt; b" />"#;
+        let decoded = r#"<FormattedMessage id="bas" defaultMessage={"Fish & chips"} description={"a < b"} />"#;
+        assert_eq!(
+            lint_tsx(src, &cfg)[0].message,
+            lint_tsx(decoded, &cfg)[0].message
         );
 
         // Missing ID in JSX -> inserts after defaultMessage

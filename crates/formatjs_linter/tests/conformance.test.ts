@@ -414,6 +414,12 @@ runConformanceCases('enforce-id', [
     code: `<FormattedMessage id="manual id" defaultMessage="Hello" />`,
   },
   {
+    name: 'invalid + autofix: hash id of a JSX message with entities',
+    options: [{idInterpolationPattern: '[sha512:contenthash:base64:6]'}],
+    checkFix: true,
+    code: `<FormattedMessage id="foo" defaultMessage="Fish &amp; chips&nbsp;&#8217;n&apos; peas" description="a &lt; b" />`,
+  },
+  {
     name: 'invalid: missing id without pattern',
     code: `intl.formatMessage({defaultMessage: 'Hello', description: 'asd'})`,
   },

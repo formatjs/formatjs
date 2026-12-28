@@ -125,6 +125,47 @@ fn test_get_line_col_uses_utf16_columns() {
 }
 
 #[test]
+fn jsx_attribute_strings_decode_entities() {
+    let source = r##"
+            <FormattedMessage id="a&amp;b" defaultMessage="Fish &amp; chips&nbsp;&#8217;n&apos; &#x1F600;" description="1 &lt; 2" />;
+            <FormattedMessage defaultMessage="AT&T &unknown; &amp;lt;" />;
+            <FormattedMessage defaultMessage={"raw &amp; text"} />;
+        "##;
+
+    let messages = extract_messages_from_source(
+        source,
+        &PathBuf::from("test.tsx"),
+        SourceType::default().with_typescript(true).with_jsx(true),
+        false,
+        &["FormattedMessage".to_string()],
+        &["formatMessage".to_string()],
+        HashMap::new(),
+        false,
+        false,
+        false,
+    )
+    .unwrap();
+
+    assert_eq!(messages[0].id.as_deref(), Some("a&b"));
+    assert_eq!(
+        messages[0].default_message.as_deref(),
+        Some("Fish & chips \u{2019}n' \u{1F600}")
+    );
+    assert_eq!(
+        messages[0].description,
+        Some(Value::String("1 < 2".to_string()))
+    );
+    assert_eq!(
+        messages[1].default_message.as_deref(),
+        Some("AT&T &unknown; &lt;")
+    );
+    assert_eq!(
+        messages[2].default_message.as_deref(),
+        Some("raw &amp; text")
+    );
+}
+
+#[test]
 fn test_extract_formatted_message_jsx() {
     let source = r#"
             import { FormattedMessage } from 'react-intl';
