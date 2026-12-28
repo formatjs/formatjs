@@ -119,11 +119,7 @@ function findBraceSyntaxEnd(message: string, index: number): number {
   return closingIndex === -1 ? index + 1 : closingIndex + 1
 }
 
-function printEscapedMessage(
-  message: string,
-  isInPlural = false,
-  preserveApostrophes = false
-): string {
+function printEscapedMessage(message: string, isInPlural = false): string {
   let result = ''
   let literalStart = 0
   let quotedStart = -1
@@ -134,11 +130,7 @@ function printEscapedMessage(
       return
     }
 
-    const literal = message.slice(literalStart, quotedStart)
-    result += preserveApostrophes ? literal : literal.replace(/'/g, "''")
-    if (preserveApostrophes && literal.endsWith("'")) {
-      result += "'"
-    }
+    result += message.slice(literalStart, quotedStart).replace(/'/g, "''")
     result += quoteSyntaxToken(message.slice(quotedStart, quotedEnd))
     literalStart = quotedEnd
     quotedStart = -1
@@ -147,8 +139,7 @@ function printEscapedMessage(
   function quoteToken(start: number, end: number) {
     if (
       quotedStart !== -1 &&
-      (start === quotedEnd ||
-        (!preserveApostrophes && /^'*$/.test(message.slice(quotedEnd, start))))
+      (start === quotedEnd || /^'*$/.test(message.slice(quotedEnd, start)))
     ) {
       quotedEnd = end
       return
@@ -177,8 +168,7 @@ function printEscapedMessage(
   }
 
   flushQuotedToken()
-  const tail = message.slice(literalStart)
-  return result + (preserveApostrophes ? tail : tail.replace(/'/g, "''"))
+  return result + message.slice(literalStart).replace(/'/g, "''")
 }
 
 function validatedRawValue(
@@ -280,7 +270,8 @@ function printNumberSkeletonToken(token: NumberSkeletonToken): string {
 
 function printArgumentStyle(style: string | Skeleton) {
   if (typeof style === 'string') {
-    return printEscapedMessage(style, false, true)
+    // The parser keeps the quotes of a style, so it must not be escaped again
+    return style
   } else if (style.type === SKELETON_TYPE.dateTime) {
     return `::${printDateTimeSkeleton(style)}`
   } else {

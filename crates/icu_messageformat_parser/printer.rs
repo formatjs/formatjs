@@ -149,46 +149,28 @@ fn flush_quoted_syntax_token(
     literal_start: &mut usize,
     quoted_start: &mut Option<usize>,
     quoted_end: usize,
-    preserve_apostrophes: bool,
 ) {
     let Some(start) = *quoted_start else {
         return;
     };
 
-    let literal = &message[*literal_start..start];
-    write_plain_text(out, literal, preserve_apostrophes);
-    if preserve_apostrophes && literal.ends_with('\'') {
-        out.push('\'');
-    }
+    write_plain_text(out, &message[*literal_start..start]);
     write_quoted_syntax_token(out, &message[start..quoted_end]);
     *literal_start = quoted_end;
     *quoted_start = None;
 }
 
-/// Escapes ICU syntax tokens in a literal message string.
-fn write_escaped_message(out: &mut String, message: &str, is_in_plural: bool) {
-    write_escaped_text(out, message, is_in_plural, false);
-}
-
-fn write_plain_text(out: &mut String, text: &str, preserve_apostrophes: bool) {
-    if preserve_apostrophes {
-        out.push_str(text);
-    } else {
-        for ch in text.chars() {
+fn write_plain_text(out: &mut String, text: &str) {
+    for ch in text.chars() {
+        out.push(ch);
+        if ch == '\'' {
             out.push(ch);
-            if ch == '\'' {
-                out.push(ch);
-            }
         }
     }
 }
 
-fn write_escaped_text(
-    out: &mut String,
-    message: &str,
-    is_in_plural: bool,
-    preserve_apostrophes: bool,
-) {
+/// Escapes ICU syntax tokens in a literal message string.
+fn write_escaped_message(out: &mut String, message: &str, is_in_plural: bool) {
     let bytes = message.as_bytes();
     let mut literal_start = 0;
     let mut quoted_start = None;
@@ -206,8 +188,7 @@ fn write_escaped_text(
 
         if let Some(end) = end {
             if quoted_start.is_some()
-                && (i == quoted_end
-                    || (!preserve_apostrophes && bytes[quoted_end..i].iter().all(|b| *b == b'\'')))
+                && (i == quoted_end || bytes[quoted_end..i].iter().all(|b| *b == b'\''))
             {
                 quoted_end = end;
             } else {
@@ -217,7 +198,6 @@ fn write_escaped_text(
                     &mut literal_start,
                     &mut quoted_start,
                     quoted_end,
-                    preserve_apostrophes,
                 );
                 quoted_start = Some(i);
                 quoted_end = end;
@@ -234,9 +214,8 @@ fn write_escaped_text(
         &mut literal_start,
         &mut quoted_start,
         quoted_end,
-        preserve_apostrophes,
     );
-    write_plain_text(out, &message[literal_start..], preserve_apostrophes);
+    write_plain_text(out, &message[literal_start..]);
 }
 
 fn validated_raw_value<'a>(
@@ -435,7 +414,8 @@ fn write_number_skeleton_token(out: &mut String, token: &NumberSkeletonToken) {
 /// A string like `percent` or `::currency/USD`
 fn write_argument_style_number(out: &mut String, style: &NumberSkeletonOrStyle) {
     match style {
-        NumberSkeletonOrStyle::String(s) => write_escaped_text(out, s, false, true),
+        // The parser keeps the quotes of a style, so it must not be escaped again
+        NumberSkeletonOrStyle::String(s) => out.push_str(s),
         NumberSkeletonOrStyle::Skeleton(skeleton) => {
             out.push_str("::");
             for (index, token) in skeleton.tokens.iter().enumerate() {
@@ -462,7 +442,8 @@ fn write_argument_style_number(out: &mut String, style: &NumberSkeletonOrStyle) 
 /// A string like `short` or `::yMMMd`
 fn write_argument_style_datetime(out: &mut String, style: &DateTimeSkeletonOrStyle) {
     match style {
-        DateTimeSkeletonOrStyle::String(s) => write_escaped_text(out, s, false, true),
+        // The parser keeps the quotes of a style, so it must not be escaped again
+        DateTimeSkeletonOrStyle::String(s) => out.push_str(s),
         DateTimeSkeletonOrStyle::Skeleton(skeleton) => {
             out.push_str("::");
             out.push_str(&skeleton.pattern);

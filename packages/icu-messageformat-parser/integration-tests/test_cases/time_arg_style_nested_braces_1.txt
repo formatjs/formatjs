@@ -1,0 +1,26 @@
+{0, time, {hh}:mm}
+---
+{}
+---
+{
+  "val": [
+    {
+      "type": 4,
+      "value": "0",
+      "location": {
+        "start": {
+          "offset": 0,
+          "line": 1,
+          "column": 1
+        },
+        "end": {
+          "offset": 18,
+          "line": 1,
+          "column": 19
+        }
+      },
+      "style": "{hh}:mm"
+    }
+  ],
+  "err": null
+}

@@ -35,6 +35,16 @@ test.each(escapedMessages)(
   }
 )
 
+test.each([
+  "{today, date, 'y{m}'}",
+  "{today, date, yyyy 'o''clock {x}'}",
+  '{today, time, {hh}:mm}',
+  "{count, number, '{'#,##0'}'}",
+  "{count, number, #,##0 '<b>'}",
+])('prints a style with quotes or braces unchanged: %s', input => {
+  expect(printAST(parse(input))).toBe(input)
+})
+
 test('round-trips combinations of literal syntax and apostrophes', () => {
   const parts = ['a', "'", "''", '{', '}', '<b>', '#']
   for (const a of parts)
