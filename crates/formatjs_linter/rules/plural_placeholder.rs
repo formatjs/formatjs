@@ -503,7 +503,8 @@ fn collect_prefer_pound_patches(ast: &[MessageFormatElement], patches: &mut Vec<
                     patches,
                 );
             }
-            MessageFormatElement::Plural(pl) => {
+            // With an offset, `#` is the count minus the offset, not the argument.
+            MessageFormatElement::Plural(pl) if pl.offset == 0 => {
                 for opt in pl.options.values() {
                     replace_argument_with_pound(&pl.value, &opt.value, patches);
                 }
@@ -536,6 +537,7 @@ fn check_preceding_arg_for_plural(
         (next, next_next)
         && lit.value == " "
         && pl.value == arg_name
+        && pl.offset == 0
         && let Some(lit_loc) = lit.location
     {
         // `{A} {A, plural, one {B} other {Bs}}` => `{A, plural, one {# B} other {# Bs}}`
@@ -548,6 +550,7 @@ fn check_preceding_arg_for_plural(
         );
     } else if let Some(MessageFormatElement::Plural(pl)) = next
         && pl.value == arg_name
+        && pl.offset == 0
     {
         // `{A}{A, plural, one {B} other {Bs}}` => `{A, plural, one {#B} other {#Bs}}`
         remove_range_and_prepend_plural_clauses(
@@ -1204,6 +1207,16 @@ mod tests {
             &cfg,
         );
         assert!(diags.is_empty());
+
+        // With an offset, `#` is not the argument value
+        for message in [
+            "{count, plural, offset:1 one {{count} guests} other {{count} guests}}",
+            "{count} {count, plural, offset:1 one {guest} other {guests}}",
+            "{count}{count, plural, offset:1 one {st} other {th}}",
+        ] {
+            let src = format!("defineMessage({{ defaultMessage: '{message}' }})");
+            assert!(lint_source(&src, tsx(), &cfg).is_empty(), "{message}");
+        }
     }
 
     #[test]

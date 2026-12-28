@@ -18,6 +18,10 @@ ruleTester.run(name, rule, {
     noMatch,
     spreadJsx,
     emptyFnCall,
+    // With an offset, `#` is not the argument value
+    `defineMessage({defaultMessage: '{count, plural, offset:1 one {{count} guests} other {{count} guests}}'})`,
+    `defineMessage({defaultMessage: '{count} {count, plural, offset:1 one {guest} other {guests}}'})`,
+    `defineMessage({defaultMessage: '{count}{count, plural, offset:1 one {st} other {th}}'})`,
     {
       code: `
       import {defineMessage} from 'react-intl'
