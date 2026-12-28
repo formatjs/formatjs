@@ -119,10 +119,11 @@ fn build_template_ranges(
     fallback: &str,
     time_entry: &(String, String, RawPatterns),
     date_entry: &(String, String, String, String),
+    dates: &[(String, String, String, String)],
 ) -> RawPatterns {
-    let (_, time, time_ranges) = time_entry;
-    let (_, date, connector, fallback_connector) = date_entry;
-    let mut ranges = Vec::with_capacity(time_ranges.0.len() + 1);
+    let (time_key, time, time_ranges) = time_entry;
+    let (date_key, date, connector, fallback_connector) = date_entry;
+    let mut ranges = Vec::with_capacity(time_ranges.0.len() + 2);
     for (field, raw) in &time_ranges.0 {
         let (pattern, reversed) = pattern::range_pattern_info(raw);
         let combined = connector
@@ -135,15 +136,46 @@ fn build_template_ranges(
         };
         ranges.push((field.clone(), value));
     }
-    let endpoint = fallback_connector
-        .replacen("{0}", time, 1)
-        .replacen("{1}", date, 1);
-    ranges.push((
-        "date".into(),
+    let date_range = |date: &str| {
+        let endpoint = fallback_connector
+            .replacen("{0}", time, 1)
+            .replacen("{1}", date, 1);
         fallback
             .replacen("{0}", &endpoint, 1)
-            .replacen("{1}", &endpoint, 1),
-    ));
+            .replacen("{1}", &endpoint, 1)
+    };
+    ranges.push(("date".into(), date_range(date)));
+    // CLDR often has only the short widths with a year: yMMMd, yMd.
+    let short_day = date_key.replacen("dd", "d", 1);
+    let short_key = if short_day.contains("MMM") {
+        short_day.replacen("MMMM", "MMM", 1)
+    } else {
+        short_day.replacen("MM", "M", 1)
+    };
+    // A month and day in different years need the year, even when omitted.
+    // With seconds ICU has no intervals and repeats the pattern without it.
+    if date_key.starts_with('M')
+        && date_key.contains('d')
+        && !time_key.contains('s')
+        && !ranges.iter().any(|(field, _)| field == "y")
+        && let Some((_, year_date, _, _)) = [date_key, &short_key].into_iter().find_map(|wanted| {
+            // Calendars with eras have yyyyMMMd rather than yMMMd. Where both exist, CLDR's
+            // own yMd precedes yyyyMd, and a yMd derived without an era comes last.
+            dates.iter().find(|(key, _, _, _)| {
+                key.strip_prefix("yyyy").or_else(|| key.strip_prefix('y')) == Some(wanted)
+            })
+        })
+    {
+        // A standalone ccc would lose the weekday width that E adapts, as in ru.
+        ranges.push((
+            "y".into(),
+            if date.contains('E') {
+                date_range(&year_date.replacen("ccc", "E", 1))
+            } else {
+                date_range(year_date)
+            },
+        ));
+    }
     RawPatterns(ranges)
 }
 
@@ -450,6 +482,7 @@ impl CalendarPatterns {
             &interval_formats.interval_format_fallback,
             &templates.times[time_idx],
             &templates.dates[date_idx],
+            &templates.dates,
         ))
     }
 
@@ -530,6 +563,7 @@ impl CalendarPatterns {
                 &interval_formats.interval_format_fallback,
                 &templates.times[time_idx],
                 &templates.dates[date_idx],
+                &templates.dates,
             ))));
         }
         Ok(base_best.map(|(index, _)| Cow::Borrowed(&interval_formats.patterns.0[index].1)))

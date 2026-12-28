@@ -66,6 +66,17 @@ export function expandIntervalFormatTemplates(
 ): IntervalFormatsData {
   if (!templates) return data
   const expanded = {...data}
+  // Calendars with eras have yyyyMMMd rather than yMMMd. Where both exist, CLDR's
+  // own yMd precedes yyyyMd, and a yMd we derive without an era comes last.
+  const yearDates = skeletonCreate(null) as Record<string, string>
+  for (const [dateKey, date] of templates.dates) {
+    if (dateKey[0] !== 'y') continue
+    const monthDay = skeletonSlice(
+      dateKey,
+      skeletonStartsWith(dateKey, 'yyyy') ? 4 : 1
+    )
+    yearDates[monthDay] ??= date
+  }
   for (const [timeKey, time, timeRanges] of templates.times) {
     for (const [
       dateKey,
@@ -92,16 +103,40 @@ export function expandIntervalFormatTemplates(
             ? pattern
             : `${info.reversed ? 'latestFirst' : 'earliestFirst'}:${pattern}`
       }
-      const endpoint = replaceIntervalToken(
-        replaceIntervalToken(fallbackConnector, '{0}', time),
-        '{1}',
-        date
-      )
-      ranges.date = replaceIntervalToken(
-        replaceIntervalToken(data.intervalFormatFallback, '{0}', endpoint),
-        '{1}',
-        endpoint
-      )
+      const dateRange = (date: string) => {
+        const endpoint = replaceIntervalToken(
+          replaceIntervalToken(fallbackConnector, '{0}', time),
+          '{1}',
+          date
+        )
+        return replaceIntervalToken(
+          replaceIntervalToken(data.intervalFormatFallback, '{0}', endpoint),
+          '{1}',
+          endpoint
+        )
+      }
+      ranges.date = dateRange(date)
+      // A month and day in different years need the year, even when omitted.
+      // With seconds ICU has no intervals and repeats the pattern without it.
+      if (
+        dateKey[0] === 'M' &&
+        skeletonIncludes(dateKey, 'd') &&
+        !skeletonIncludes(timeKey, 's')
+      ) {
+        // CLDR often has only the short widths with a year: yMMMd, yMd.
+        const shortDay = replaceIntervalToken(dateKey, 'dd', 'd')
+        const shortKey = skeletonIncludes(shortDay, 'MMM')
+          ? replaceIntervalToken(shortDay, 'MMMM', 'MMM')
+          : replaceIntervalToken(shortDay, 'MM', 'M')
+        const yearDate = yearDates[dateKey] ?? yearDates[shortKey]
+        // A standalone ccc would lose the weekday width that E adapts, as in ru.
+        if (yearDate !== undefined && ranges.y === undefined)
+          ranges.y = dateRange(
+            skeletonIncludes(date, 'E')
+              ? replaceIntervalToken(yearDate, 'ccc', 'E')
+              : yearDate
+          )
+      }
       expanded[key] = ranges
     }
   }
