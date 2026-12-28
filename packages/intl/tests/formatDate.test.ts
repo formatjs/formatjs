@@ -107,6 +107,17 @@ describe('format API', () => {
         expect(() => formatDate(0, {year: 'numeric'})).not.toThrow()
       })
 
+      it('passes dayPeriod to Intl.DateTimeFormat', () => {
+        expect(
+          formatDate(Date.UTC(2024, 0, 1, 22), {
+            hour: 'numeric',
+            dayPeriod: 'long',
+            timeZone: 'UTC',
+          })
+        ).toBe('10 at night')
+        expect(config.onError).not.toHaveBeenCalled()
+      })
+
       it('falls back and warns on invalid Intl.DateTimeFormat options', () => {
         // @ts-expect-error invalid year just for testing
         expect(formatDate(0, {year: 'invalid'})).toBe('0')

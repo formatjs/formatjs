@@ -24,7 +24,7 @@ export function invariant(
 
 export function filterProps<T extends Record<string, any>, K extends string>(
   props: T,
-  allowlist: Array<K>,
+  allowlist: ReadonlyArray<K>,
   defaults: Partial<T> = {}
 ): Pick<T, K> {
   return allowlist.reduce(
