@@ -83,12 +83,30 @@ const messages = defineMessages({
 
 ### Node API を使う
 
-抽出されたメッセージディスクリプターは、Babel の `transform()` API が返すオブジェクトの `metadata` プロパティから取得できます。
+このプラグインは、抽出したメッセージディスクリプターを `onMsgExtracted` オプションに、`pragma` のメタデータを `onMetaExtracted` オプションに渡します。
 
 ```javascript
-transform('code', {
-  plugins: ['formatjs'],
-}) // => { code, map, ast, metadata['formatjs'].messages, metadata['formatjs'].meta };
+import {transformSync} from '@babel/core'
+
+const code = `
+  import {defineMessage} from 'react-intl'
+  defineMessage({defaultMessage: 'Hello'})
+`
+
+const messages = []
+const meta = {} // filled when the `pragma` option is set
+
+transformSync(code, {
+  plugins: [
+    [
+      'formatjs',
+      {
+        onMsgExtracted: (filename, msgs) => messages.push(...msgs),
+        onMetaExtracted: (filename, data) => Object.assign(meta, data),
+      },
+    ],
+  ],
+})
 ```
 
 ## オプション

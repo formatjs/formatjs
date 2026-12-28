@@ -85,12 +85,30 @@ const messages = defineMessages({
 
 ### Node API 사용
 
-추출된 메시지 설명자는 Babel의 `transform()` API가 반환하는 객체의 `metadata` 속성을 통해 사용할 수 있습니다.
+플러그인은 추출된 메시지 설명자를 `onMsgExtracted` 옵션에 전달하고, `pragma` 메타데이터를 `onMetaExtracted` 옵션에 전달합니다:
 
 ```javascript
-transform('code', {
-  plugins: ['formatjs'],
-}) // => { code, map, ast, metadata['formatjs'].messages, metadata['formatjs'].meta };
+import {transformSync} from '@babel/core'
+
+const code = `
+  import {defineMessage} from 'react-intl'
+  defineMessage({defaultMessage: 'Hello'})
+`
+
+const messages = []
+const meta = {} // filled when the `pragma` option is set
+
+transformSync(code, {
+  plugins: [
+    [
+      'formatjs',
+      {
+        onMsgExtracted: (filename, msgs) => messages.push(...msgs),
+        onMetaExtracted: (filename, data) => Object.assign(meta, data),
+      },
+    ],
+  ],
+})
 ```
 
 ## 옵션

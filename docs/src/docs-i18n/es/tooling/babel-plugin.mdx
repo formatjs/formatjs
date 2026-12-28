@@ -85,12 +85,30 @@ y `removeDefaultMessage: true` elimina la propiedad o el atributo.
 
 ### Mediante la API de Node
 
-Los descriptores de mensaje extraídos están disponibles mediante la propiedad `metadata` del objeto que devuelve la API `transform()` de Babel:
+El plugin pasa los descriptores de mensaje extraídos a la opción `onMsgExtracted`, y los metadatos de `pragma` a la opción `onMetaExtracted`:
 
 ```javascript
-transform('code', {
-  plugins: ['formatjs'],
-}) // => { code, map, ast, metadata['formatjs'].messages, metadata['formatjs'].meta };
+import {transformSync} from '@babel/core'
+
+const code = `
+  import {defineMessage} from 'react-intl'
+  defineMessage({defaultMessage: 'Hello'})
+`
+
+const messages = []
+const meta = {} // filled when the `pragma` option is set
+
+transformSync(code, {
+  plugins: [
+    [
+      'formatjs',
+      {
+        onMsgExtracted: (filename, msgs) => messages.push(...msgs),
+        onMetaExtracted: (filename, data) => Object.assign(meta, data),
+      },
+    ],
+  ],
+})
 ```
 
 ## Opciones
