@@ -37,7 +37,10 @@ function isAstValid(ast: MessageFormatElement[]): boolean {
         break
       }
       case TYPE.tag:
-        return isAstValid(element.children)
+        if (!isAstValid(element.children)) {
+          return false
+        }
+        break
     }
   }
   return true
