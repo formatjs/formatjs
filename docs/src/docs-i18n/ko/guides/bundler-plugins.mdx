@@ -113,7 +113,7 @@ pnpm add -D @formatjs/ts-transformer
 </TabItem>
 </Tabs>
 
-TypeScript에서 사용자 지정 AST 트랜스포머를 활성화하려면 [ts-patch](https://github.com/nonara/ts-patch)나 [ts-loader](https://github.com/TypeStrong/ts-loader) 같은 도구를 사용하는 것이 좋습니다.
+webpack에서 TypeScript를 사용한다면 [ts-loader](https://github.com/TypeStrong/ts-loader) 앞에 작은 로더를 두어 FormatJS 트랜스포머를 실행할 수 있습니다.
 
 다음과 같은 간단한 예제를 살펴보겠습니다.
 
@@ -132,30 +132,38 @@ TypeScript에서 사용자 지정 AST 트랜스포머를 활성화하려면 [ts-
 webpack 설정의 `ts-loader` 항목에 다음 내용을 추가할 수 있습니다.
 
 ```js
+// formatjs-loader.mjs
+import {transform} from '@formatjs/ts-transformer'
+
+export default function formatjsLoader(source) {
+  return transform(source, {
+    fileName: this.resourcePath,
+    ...this.getOptions(),
+  })
+}
+```
+
+```js
 // webpack config
 module.exports = {
-  rules: [
-    {
-      test: /\.tsx?$/,
-      use: [
-        {
-          loader: 'ts-loader',
-          options: {
-            getCustomTransformers() {
-              return {
-                before: [
-                  transform({
-                    overrideIdFn: '[sha512:contenthash:base64:6]',
-                  }),
-                ],
-              }
+  module: {
+    rules: [
+      {
+        test: /\.tsx?$/,
+        // 로더는 마지막부터 역순으로 실행됩니다
+        use: [
+          'ts-loader',
+          {
+            loader: './formatjs-loader.mjs',
+            options: {
+              overrideIdFn: '[sha512:contenthash:base64:6]',
             },
           },
-        },
-      ],
-      exclude: /node_modules/,
-    },
-  ],
+        ],
+        exclude: /node_modules/,
+      },
+    ],
+  },
 }
 ```
 

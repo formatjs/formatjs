@@ -244,7 +244,7 @@ app.use(VueIntl, {
 
 ## إضافة إضافة babel أو محوّل TypeScript الخاص بنا للتصريف
 
-تدعم أدواتنا `babel` و`ts-loader` و`ts-jest` و`rollup-plugin-typescript2` و`ts-patch` لتصريف الرسائل:
+تدعم أدواتنا `babel` و`ts-loader` لتصريف الرسائل. أما مع Rollup وVite وأدوات التجميع الأخرى، فاستخدم [@formatjs/unplugin](/docs/tooling/unplugin).
 
 ### Babel
 
@@ -330,6 +330,18 @@ pnpm add -D @formatjs/ts-transformer
 </TabItem>
 </Tabs>
 
+```js
+// formatjs-loader.mjs
+import {transform} from '@formatjs/ts-transformer'
+
+export default function formatjsLoader(source) {
+  return transform(source, {
+    fileName: this.resourcePath,
+    ...this.getOptions(),
+  })
+}
+```
+
 ```tsx
 module.exports = {
   ...otherConfigs,
@@ -337,162 +349,18 @@ module.exports = {
     rules: [
       {
         test: /\.tsx?$/,
+        // تعمل المُحمِّلات من الأخير إلى الأول
         use: [
+          'ts-loader',
           {
-            loader: 'ts-loader',
+            loader: './formatjs-loader.mjs',
             options: {
-              getCustomTransformers() {
-                return {
-                  before: [
-                    transform({
-                      overrideIdFn: '[sha512:contenthash:base64:6]',
-                    }),
-                  ],
-                }
-              },
+              overrideIdFn: '[sha512:contenthash:base64:6]',
             },
           },
         ],
       },
     ],
   },
-}
-```
-
-### `ts-jest` في `jest.config.js`
-
-<Tabs
-groupId="npm"
-defaultValue="npm"
-values={[
-{label: 'npm', value: 'npm'},
-{label: 'yarn', value: 'yarn'},
-{label: 'pnpm', value: 'pnpm'},
-]}>
-<TabItem value="npm">
-
-```sh
-npm i -D @formatjs/ts-transformer
-```
-
-</TabItem>
-<TabItem value="yarn">
-
-```sh
-yarn add -D @formatjs/ts-transformer
-```
-
-</TabItem>
-<TabItem value="pnpm">
-
-```sh
-pnpm add -D @formatjs/ts-transformer
-```
-
-</TabItem>
-</Tabs>
-
-اطّلع على [دليل `ts-jest`](https://kulshekhar.github.io/ts-jest/docs/getting-started/options/astTransformers) لمعرفة كيفية دمج محوّلات AST المخصّصة.
-
-### `ts-patch`
-
-<Tabs
-groupId="npm"
-defaultValue="npm"
-values={[
-{label: 'npm', value: 'npm'},
-{label: 'yarn', value: 'yarn'},
-{label: 'pnpm', value: 'pnpm'},
-]}>
-<TabItem value="npm">
-
-```sh
-npm i -D @formatjs/ts-transformer
-```
-
-</TabItem>
-<TabItem value="yarn">
-
-```sh
-yarn add -D @formatjs/ts-transformer
-```
-
-</TabItem>
-<TabItem value="pnpm">
-
-```sh
-pnpm add -D @formatjs/ts-transformer
-```
-
-</TabItem>
-</Tabs>
-
-```json
-{
-  "compilerOptions": {
-    "plugins": [
-      {
-        "transform": "@formatjs/ts-transformer",
-        "import": "transform",
-        "type": "config",
-        "overrideIdFn": "[sha512:contenthash:base64:6]",
-        "ast": true
-      }
-    ]
-  }
-}
-```
-
-### `rollup-plugin-typescript2`
-
-<Tabs
-groupId="npm"
-defaultValue="npm"
-values={[
-{label: 'npm', value: 'npm'},
-{label: 'yarn', value: 'yarn'},
-{label: 'pnpm', value: 'pnpm'},
-]}>
-<TabItem value="npm">
-
-```sh
-npm i -D @formatjs/ts-transformer
-```
-
-</TabItem>
-<TabItem value="yarn">
-
-```sh
-yarn add -D @formatjs/ts-transformer
-```
-
-</TabItem>
-<TabItem value="pnpm">
-
-```sh
-pnpm add -D @formatjs/ts-transformer
-```
-
-</TabItem>
-</Tabs>
-
-```ts
-// rollup.config.js
-
-export default {
-  input: './main.ts',
-
-  plugins: [
-    typescript({
-      transformers: () => ({
-        before: [
-          transform({
-            overrideIdFn: '[sha512:contenthash:base64:6]',
-            ast: true,
-          }),
-        ],
-      }),
-    }),
-  ],
 }
 ```

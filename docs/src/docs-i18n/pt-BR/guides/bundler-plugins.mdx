@@ -113,7 +113,7 @@ pnpm add -D @formatjs/ts-transformer
 </TabItem>
 </Tabs>
 
-Se você usa TypeScript, para ativar um transformador de AST personalizado, considere usar [ts-patch](https://github.com/nonara/ts-patch), [ts-loader](https://github.com/TypeStrong/ts-loader) ou similar.
+Se você usa TypeScript com webpack, pode executar nosso transformador em um pequeno loader antes do [ts-loader](https://github.com/TypeStrong/ts-loader).
 
 Vamos usar este exemplo simples:
 
@@ -132,30 +132,38 @@ Vamos usar este exemplo simples:
 Você pode adicionar isso à configuração `ts-loader` do seu webpack.
 
 ```js
+// formatjs-loader.mjs
+import {transform} from '@formatjs/ts-transformer'
+
+export default function formatjsLoader(source) {
+  return transform(source, {
+    fileName: this.resourcePath,
+    ...this.getOptions(),
+  })
+}
+```
+
+```js
 // webpack config
 module.exports = {
-  rules: [
-    {
-      test: /\.tsx?$/,
-      use: [
-        {
-          loader: 'ts-loader',
-          options: {
-            getCustomTransformers() {
-              return {
-                before: [
-                  transform({
-                    overrideIdFn: '[sha512:contenthash:base64:6]',
-                  }),
-                ],
-              }
+  module: {
+    rules: [
+      {
+        test: /\.tsx?$/,
+        // Os loaders são executados do último para o primeiro
+        use: [
+          'ts-loader',
+          {
+            loader: './formatjs-loader.mjs',
+            options: {
+              overrideIdFn: '[sha512:contenthash:base64:6]',
             },
           },
-        },
-      ],
-      exclude: /node_modules/,
-    },
-  ],
+        ],
+        exclude: /node_modules/,
+      },
+    ],
+  },
 }
 ```
 

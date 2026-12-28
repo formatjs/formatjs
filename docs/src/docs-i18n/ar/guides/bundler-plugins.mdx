@@ -113,7 +113,7 @@ pnpm add -D @formatjs/ts-transformer
 </TabItem>
 </Tabs>
 
-إذا كنت تستخدم TypeScript، فلتفعيل محوّل AST مخصّص، ينبغي أن تفكّر في استخدام [ts-patch](https://github.com/nonara/ts-patch) أو [ts-loader](https://github.com/TypeStrong/ts-loader) أو ما يشبهها.
+إذا كنت تستخدم TypeScript مع webpack، فيمكنك تشغيل المحوّل الخاص بنا في مُحمِّل (loader) صغير قبل [ts-loader](https://github.com/TypeStrong/ts-loader).
 
 لنأخذ هذا المثال البسيط:
 
@@ -132,30 +132,38 @@ pnpm add -D @formatjs/ts-transformer
 يمكنك إضافة ما يلي في إعداد `ts-loader` ضمن إعدادات webpack.
 
 ```js
+// formatjs-loader.mjs
+import {transform} from '@formatjs/ts-transformer'
+
+export default function formatjsLoader(source) {
+  return transform(source, {
+    fileName: this.resourcePath,
+    ...this.getOptions(),
+  })
+}
+```
+
+```js
 // webpack config
 module.exports = {
-  rules: [
-    {
-      test: /\.tsx?$/,
-      use: [
-        {
-          loader: 'ts-loader',
-          options: {
-            getCustomTransformers() {
-              return {
-                before: [
-                  transform({
-                    overrideIdFn: '[sha512:contenthash:base64:6]',
-                  }),
-                ],
-              }
+  module: {
+    rules: [
+      {
+        test: /\.tsx?$/,
+        // تعمل المُحمِّلات من الأخير إلى الأول
+        use: [
+          'ts-loader',
+          {
+            loader: './formatjs-loader.mjs',
+            options: {
+              overrideIdFn: '[sha512:contenthash:base64:6]',
             },
           },
-        },
-      ],
-      exclude: /node_modules/,
-    },
-  ],
+        ],
+        exclude: /node_modules/,
+      },
+    ],
+  },
 }
 ```
 
