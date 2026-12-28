@@ -61,6 +61,21 @@ describe('format API', () => {
       expect(formatTime()).toBe(df.format())
     })
 
+    it('passes dayPeriod to Intl.DateTimeFormat', function () {
+      const date = new Date(Date.UTC(2024, 0, 1, 22))
+      const opts: Intl.DateTimeFormatOptions = {
+        hour: 'numeric',
+        dayPeriod: 'long',
+        timeZone: 'UTC',
+      }
+
+      expect(formatTime(date, opts)).toBe('10 at night')
+      expect(formatTime(date, opts)).toBe(
+        new Intl.DateTimeFormat(config.locale, opts).format(date)
+      )
+      expect(config.onError).not.toHaveBeenCalled()
+    })
+
     it('should not inject additional hour/minute when dateStyle are used', function () {
       expect(config.onError).not.toHaveBeenCalled()
       formatTimeFn(config as any, getDateTimeFormat, new Date(), {

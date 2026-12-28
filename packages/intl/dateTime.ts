@@ -8,7 +8,7 @@ import {
 import {IntlFormatError} from '#packages/intl/error.js'
 import {filterProps, getNamedFormat} from '#packages/intl/utils.js'
 
-const DATE_TIME_FORMAT_OPTIONS: Array<keyof Intl.DateTimeFormatOptions> = [
+const DATE_TIME_FORMAT_OPTIONS = [
   'formatMatcher',
 
   'timeZone',
@@ -27,10 +27,18 @@ const DATE_TIME_FORMAT_OPTIONS: Array<keyof Intl.DateTimeFormatOptions> = [
   'dateStyle',
   'timeStyle',
   'calendar',
-  // 'dayPeriod',
+  'dayPeriod',
   'numberingSystem',
   'fractionalSecondDigits',
-]
+] as const satisfies ReadonlyArray<keyof Intl.DateTimeFormatOptions>
+
+// Options missing from the list are silently dropped, so fail the build when
+// TypeScript knows one we don't forward. `localeMatcher` is left out on purpose.
+type MissingDateTimeFormatOption = Exclude<
+  keyof Omit<Intl.DateTimeFormatOptions, 'localeMatcher'>,
+  (typeof DATE_TIME_FORMAT_OPTIONS)[number]
+>
+;({}) satisfies Record<MissingDateTimeFormatOption, never>
 
 export function getFormatter(
   {
