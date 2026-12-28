@@ -48,6 +48,15 @@ describe('format API', () => {
         ', and I',
       ])
     })
+    it('should keep items named like Object.prototype keys', function () {
+      expect(formatList(['constructor', 'toString', '__proto__'])).toBe(
+        'constructor, toString, and __proto__'
+      )
+      expect(formatList(['constructor', {foo: 'myself'}])).toEqual([
+        'constructor and ',
+        {foo: 'myself'},
+      ])
+    })
     it('should format [] as ""', function () {
       expect(formatList([])).toBe('')
     })
