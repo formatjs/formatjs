@@ -66,8 +66,17 @@ export function expandIntervalFormatTemplates(
 ): IntervalFormatsData {
   if (!templates) return data
   const expanded = {...data}
-  const datePatterns = skeletonCreate(null) as Record<string, string>
-  for (const [dateKey, date] of templates.dates) datePatterns[dateKey] = date
+  // Calendars with eras have yyyyMMMd rather than yMMMd. Where both exist, CLDR's
+  // own yMd precedes yyyyMd, and a yMd we derive without an era comes last.
+  const yearDates = skeletonCreate(null) as Record<string, string>
+  for (const [dateKey, date] of templates.dates) {
+    if (dateKey[0] !== 'y') continue
+    const monthDay = skeletonSlice(
+      dateKey,
+      skeletonStartsWith(dateKey, 'yyyy') ? 4 : 1
+    )
+    yearDates[monthDay] ??= date
+  }
   for (const [timeKey, time, timeRanges] of templates.times) {
     for (const [
       dateKey,
@@ -119,8 +128,7 @@ export function expandIntervalFormatTemplates(
         const shortKey = skeletonIncludes(shortDay, 'MMM')
           ? replaceIntervalToken(shortDay, 'MMMM', 'MMM')
           : replaceIntervalToken(shortDay, 'MM', 'M')
-        const yearDate =
-          datePatterns[`y${dateKey}`] ?? datePatterns[`y${shortKey}`]
+        const yearDate = yearDates[dateKey] ?? yearDates[shortKey]
         // A standalone ccc would lose the weekday width that E adapts, as in ru.
         if (yearDate !== undefined && ranges.y === undefined)
           ranges.y = dateRange(

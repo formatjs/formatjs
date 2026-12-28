@@ -2,15 +2,20 @@ import '@formatjs/intl-getcanonicallocales/polyfill.js'
 import '@formatjs/intl-locale/polyfill.js'
 import {DateTimeFormat} from '#packages/intl-datetimeformat/core'
 import allData from '@formatjs_generated/tz/all-tz.js'
+import buddhist from '#packages/intl-datetimeformat/calendars/implementations/buddhist.js'
+import hebrew from '#packages/intl-datetimeformat/calendars/implementations/hebrew.js'
+import japanese from '#packages/intl-datetimeformat/calendars/implementations/japanese.js'
 import enGB from '#packages/intl-datetimeformat/tests/locale-data/en-GB.json' with {type: 'json'}
 import en from '#packages/intl-datetimeformat/tests/locale-data/en.json' with {type: 'json'}
 import ru from '#packages/intl-datetimeformat/tests/locale-data/ru.json' with {type: 'json'}
+import ja from '#packages/intl-datetimeformat/tests/locale-data/ja.json' with {type: 'json'}
 import fa from '#packages/intl-datetimeformat/tests/locale-data/fa.json' with {type: 'json'}
 import nl from '#packages/intl-datetimeformat/tests/locale-data/nl.json' with {type: 'json'}
 import zhHans from '#packages/intl-datetimeformat/tests/locale-data/zh-Hans.json' with {type: 'json'}
 import {describe, expect, it, test} from 'vitest'
 // @ts-ignore
-DateTimeFormat.__addLocaleData(en, enGB, zhHans, fa, nl, ru)
+DateTimeFormat.__addLocaleData(en, enGB, zhHans, fa, ja, nl, ru)
+DateTimeFormat.__addCalendarData(buddhist, hebrew, japanese)
 DateTimeFormat.__addTZData(allData)
 describe('range parity', () => {
   it.each([
@@ -105,6 +110,48 @@ describe('range parity', () => {
           hour12: false,
         }).formatRange(start, end)
       ).toBe(datesAndTimes)
+    }
+  )
+
+  it.each([
+    [
+      'en-u-ca-buddhist',
+      Date.UTC(2025, 11, 29, 22),
+      Date.UTC(2026, 0, 4, 2),
+      'Dec 29, 2568 BE, 10:00\u202fPM\u2009–\u2009Jan 4, 2569 BE, 2:00\u202fAM',
+    ],
+    [
+      'ja-u-ca-japanese',
+      Date.UTC(2025, 11, 29, 22),
+      Date.UTC(2026, 0, 4, 2),
+      'R7/12/29 22:00～R8/1/4 2:00',
+    ],
+    // yyyyMd and GyMd differ here, and ICU uses yyyyMd.
+    [
+      'ja-u-ca-buddhist',
+      Date.UTC(2025, 11, 29, 22),
+      Date.UTC(2026, 0, 4, 2),
+      'BE2568/12/29 22:00～BE2569/1/4 2:00',
+    ],
+    // CLDR has yMMMd without an era, and ICU prefers it to yyyyMMMd.
+    [
+      'en-u-ca-hebrew',
+      Date.UTC(2025, 8, 20, 22),
+      Date.UTC(2025, 8, 26, 2),
+      '27 Elul 5785, 10:00\u202fPM\u2009–\u20094 Tishri 5786, 2:00\u202fAM',
+    ],
+  ])(
+    'adds the year of the calendar in %s when a range with a time spans years',
+    (locale, start, end, expected) => {
+      expect(
+        new DateTimeFormat(locale, {
+          timeZone: 'UTC',
+          month: 'short',
+          day: 'numeric',
+          hour: 'numeric',
+          minute: '2-digit',
+        }).formatRange(start, end)
+      ).toBe(expected)
     }
   )
 

@@ -159,9 +159,11 @@ fn build_template_ranges(
         && !time_key.contains('s')
         && !ranges.iter().any(|(field, _)| field == "y")
         && let Some((_, year_date, _, _)) = [date_key, &short_key].into_iter().find_map(|wanted| {
-            dates
-                .iter()
-                .find(|(key, _, _, _)| key.strip_prefix('y') == Some(wanted))
+            // Calendars with eras have yyyyMMMd rather than yMMMd. Where both exist, CLDR's
+            // own yMd precedes yyyyMd, and a yMd derived without an era comes last.
+            dates.iter().find(|(key, _, _, _)| {
+                key.strip_prefix("yyyy").or_else(|| key.strip_prefix('y')) == Some(wanted)
+            })
         })
     {
         // A standalone ccc would lose the weekday width that E adapts, as in ru.

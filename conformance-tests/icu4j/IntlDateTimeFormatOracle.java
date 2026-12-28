@@ -289,8 +289,22 @@ public final class IntlDateTimeFormatOracle {
                         new Profile("\"weekday\":\"short\",\"year\":\"numeric\",\"month\":\"numeric\",\"day\":\"numeric\",\"timeZoneName\":\"short\"", "yMEdz"),
                     }) rows(rows, locale, "gregory", "latn", zone, profile, false, DATES);
         }
+        // A month and day in different years take the year from the skeleton with one.
+        if (args.length == 1) {
+            long[][] years = {{java.time.Instant.parse("2024-12-29T22:00:00Z").toEpochMilli(), java.time.Instant.parse("2026-01-04T02:00:00Z").toEpochMilli()}};
+            for (String calendar : new String[]{"gregory","buddhist","coptic","ethiopic","ethioaa","roc","japanese","indian","islamic-civil","islamic-tbla","persian","hebrew","islamic-umalqura","chinese","dangi","iso8601"})
+                for (String locale : new String[]{"en","ja"})
+                    for (Profile profile : new Profile[]{
+                        new Profile("\"month\":\"short\",\"day\":\"numeric\"", "MMMd"),
+                        new Profile("\"month\":\"short\",\"day\":\"numeric\",\"hour\":\"numeric\",\"minute\":\"2-digit\"", "MMMdjmm"),
+                    }) {
+                        // ICU joins this date and time with a comma, but CLDR's iso8601 data has a space.
+                        if (calendar.equals("iso8601") && profile.skeleton().equals("MMMdjmm")) continue;
+                        rows(rows, locale, calendar, "latn", "UTC", profile, true, new long[]{}, years);
+                    }
+        }
         rows = new ArrayList<>(new LinkedHashSet<>(rows));
-        if (rows.size() != (args.length == 1 ? 18377 : 146)) throw new AssertionError("Incomplete DateTimeFormat matrix " + rows.size());
+        if (rows.size() != (args.length == 1 ? 18439 : 146)) throw new AssertionError("Incomplete DateTimeFormat matrix " + rows.size());
         for (String row : rows) if (!StandardCharsets.UTF_8.newEncoder().canEncode(row)) throw new AssertionError("Invalid ICU UTF-16");
         Files.write(Path.of(args[0]), rows, StandardCharsets.UTF_8);
         System.out.println((rows.size()-1) + " ICU 79 DateTimeFormat fixtures");
