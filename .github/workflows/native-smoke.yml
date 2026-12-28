@@ -129,8 +129,11 @@ jobs:
           copyback: false
           prepare: |
             package_path=pub/pkgsrc/packages/NetBSD/amd64/10.0/All/
-            # Try the JAIST mirror first to avoid truncated CDN downloads.
-            PKG_PATH="https://ftp.jaist.ac.jp/$package_path;https://cdn.netbsd.org/$package_path" /usr/sbin/pkg_add nodejs
+            # Try the JAIST mirror first to avoid truncated CDN downloads. pkg_add
+            # queries every PKG_PATH entry for each package, so keep the CDN out of
+            # the first attempt: an unresponsive entry stalls it for minutes.
+            PKG_PATH="https://ftp.jaist.ac.jp/$package_path" /usr/sbin/pkg_add nodejs ||
+              PKG_PATH="https://cdn.netbsd.org/$package_path" /usr/sbin/pkg_add nodejs
           run: ${{ env.WASI_SMOKE_COMMAND }}
 
       - name: Smoke Test on OpenBSD

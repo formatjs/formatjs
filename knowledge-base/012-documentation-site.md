@@ -57,6 +57,11 @@ The GitHub Pages deployment in `.github/workflows/website.yml` publishes
 `bazel-bin/docs/dist/client`. Preserve that output path when changing the
 build.
 
+`website.yml` and `typesense-index.yml` each run one at a time because they write
+to shared destinations. In `typesense-index.yml`, keep the same remote cache
+options on every Bazel command: external repository files may exist only in that
+cache.
+
 ## Generated Documentation
 
 ### Recent updates

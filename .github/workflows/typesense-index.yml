@@ -11,6 +11,12 @@ on:
       - '.github/workflows/typesense-index.yml'
   workflow_dispatch:
 
+# The upload deletes and recreates one live collection, so never overlap runs
+# or cancel one midway. Newer pushes supersede runs that are still waiting.
+concurrency:
+  group: ${{ github.workflow }}
+  cancel-in-progress: false
+
 jobs:
   update-index:
     runs-on: ubuntu-latest
@@ -28,17 +34,29 @@ jobs:
           # Share repository cache between workflows.
           repository-cache: true
 
-      # Build the Typesense index
+      # Build the index and prepare the uploader with the same Bazel options.
+      # Bazel may leave external repository files in the remote cache, so a later
+      # command without that cache cannot read them. Writing a launcher script
+      # also keeps the Typesense key out of Bazel.
       - name: Build Typesense Index
         id: build_index
+        env:
+          BUILDBUDDY_ORG_API_KEY: ${{ secrets.BUILDBUDDY_ORG_API_KEY }}
         run: |
-          bazel build \
-            --config=ci \
-            --remote_download_outputs=all \
-            --remote_header=x-buildbuddy-api-key=${{ secrets.BUILDBUDDY_ORG_API_KEY }} \
-            //docs:typesense_index
+          bazel_args=(
+            --config=ci
+            --remote_download_outputs=all
+            "--remote_header=x-buildbuddy-api-key=$BUILDBUDDY_ORG_API_KEY"
+            "--bes_header=x-buildbuddy-api-key=$BUILDBUDDY_ORG_API_KEY"
+          )
+          bazel build "${bazel_args[@]}" //docs:typesense_index
           INDEX_PATH=$(readlink -f bazel-bin)/docs/typesense-index.jsonl
           echo "INDEX_PATH=$INDEX_PATH" >> $GITHUB_OUTPUT
+
+          UPLOAD_SCRIPT="$RUNNER_TEMP/upload-typesense-index.sh"
+          bazel run "${bazel_args[@]}" --script_path="$UPLOAD_SCRIPT" \
+            //docs:upload_typesense_index_tool
+          echo "UPLOAD_SCRIPT=$UPLOAD_SCRIPT" >> $GITHUB_OUTPUT
 
       # Verify index file exists
       - name: Verify Index File
@@ -55,7 +73,7 @@ jobs:
       # Upload to Typesense
       - name: Upload to Typesense
         run: |
-          bazel run --action_env=TYPESENSE_ADMIN_API_KEY //docs:upload_typesense_index_tool -- \
+          "${{ steps.build_index.outputs.UPLOAD_SCRIPT }}" \
             --file="${{ steps.build_index.outputs.INDEX_PATH }}"
         env:
           TYPESENSE_ADMIN_API_KEY: ${{ secrets.TYPESENSE_ADMIN_API_KEY }}
