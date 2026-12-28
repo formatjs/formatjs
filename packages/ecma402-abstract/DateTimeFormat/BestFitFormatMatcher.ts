@@ -53,6 +53,11 @@ export function bestFitFormatMatcherScore(
     } else if (!options.hour12 && format.hour12) {
       score -= additionPenalty
     }
+    // A day period only qualifies an hour, so a pattern that shows the period
+    // alone must not beat one that shows the requested hour.
+    if (format.hour === undefined && format.dayPeriod !== undefined) {
+      score -= removalPenalty
+    }
   }
   for (let propIndex = 0; propIndex < DATE_TIME_PROPS.length; propIndex++) {
     const prop = DATE_TIME_PROPS[propIndex]

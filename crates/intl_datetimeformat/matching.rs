@@ -151,6 +151,11 @@ pub fn best_fit_score(options: Components, format: Components) -> i32 {
         } else if options.hour12 != Some(true) && format.hour12 == Some(true) {
             score -= 20;
         }
+        // A day period only qualifies an hour, so a pattern that shows the period
+        // alone must not beat one that shows the requested hour.
+        if format.hour.is_none() && format.day_period.is_some() {
+            score -= 120;
+        }
     }
     for field in Field::ALL {
         match (options.get(field), format.get(field)) {
