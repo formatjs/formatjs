@@ -1,7 +1,9 @@
 use crate::config::Settings;
 use crate::diagnostic::{Fix, TextEdit};
+use oxc_allocator::Allocator;
 use oxc_ast::ast::*;
 use oxc_span::{GetSpan, Span};
+use oxc_syntax::xml_entities::decode_entities;
 
 /// Extracted FormatJS message descriptor values.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
@@ -85,6 +87,18 @@ pub fn get_static_string(expr: &Expression<'_>) -> Option<String> {
             Some(format!("{left}{right}"))
         }
         _ => None,
+    }
+}
+
+/// Decode the HTML entities in the source text of a JSX attribute string, as JSX compilers do.
+/// Returns `None` if the result has a lone surrogate.
+pub fn decode_jsx_string(text: &str) -> Option<String> {
+    let allocator = Allocator::default();
+    let mut decoded = None;
+    decode_entities(text, &mut decoded, text.len(), &allocator);
+    match decoded {
+        Some(decoded) => decoded.into_js_str().as_str().map(str::to_string),
+        None => Some(text.to_string()),
     }
 }
 
