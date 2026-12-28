@@ -32,5 +32,21 @@ ruleTester.run(name, rule, {
         },
       ],
     },
+    {
+      code: `<FormattedMessage defaultMessage='{gender, select, male {{count, plural, offset:1 one {#} other {# more}}} other {none}}'/>`,
+      errors: [
+        {
+          messageId: 'noOffset',
+        },
+      ],
+    },
+    {
+      code: `<FormattedMessage defaultMessage='<b>{count, plural, offset:1 one {#} other {# more}}</b>'/>`,
+      errors: [
+        {
+          messageId: 'noOffset',
+        },
+      ],
+    },
   ],
 })
