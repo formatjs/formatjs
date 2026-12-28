@@ -446,7 +446,8 @@ pub fn extract_message_from_jsx_opening(
 /// Build a `Fix` that replaces a string/template literal value span with a new message string,
 /// matching `patchMessage` in `eslint-plugin-formatjs`: double quotes (`"`) for string literals
 /// and backticks (`` ` ``) for template literals.
-pub fn patch_message_fix(source: &str, value_span: Span, new_message: &str) -> Option<Fix> {
+pub fn patch_message_fix(source: &str, prop: &PropertyInfo, new_message: &str) -> Option<Fix> {
+    let value_span = prop.value_span;
     let start = value_span.start as usize;
     let end = value_span.end as usize;
     if start >= end
@@ -463,7 +464,12 @@ pub fn patch_message_fix(source: &str, value_span: Span, new_message: &str) -> O
         '`' => '`',
         _ => return None,
     };
-    let escaped = escape_for_quote(new_message, out_quote);
+    // `prop="..."` has no backslash escapes. `prop={"..."}` does, and ends before the closing brace.
+    let escaped = if prop.is_jsx_attr && prop.prop_span.end == value_span.end {
+        new_message.replace('"', "&quot;")
+    } else {
+        escape_for_quote(new_message, out_quote)
+    };
     Some(Fix {
         edits: vec![TextEdit::new(
             value_span,
@@ -474,9 +480,11 @@ pub fn patch_message_fix(source: &str, value_span: Span, new_message: &str) -> O
 
 fn escape_for_quote(s: &str, quote: char) -> String {
     let mut out = String::with_capacity(s.len());
-    for ch in s.chars() {
+    let mut chars = s.chars().peekable();
+    while let Some(ch) = chars.next() {
         match ch {
             '\\' => out.push_str("\\\\"),
+            '$' if quote == '`' && chars.peek() == Some(&'{') => out.push_str("\\$"),
             '\n' if quote != '`' => out.push_str("\\n"),
             '\r' if quote != '`' => out.push_str("\\r"),
             '\t' if quote != '`' => out.push_str("\\t"),

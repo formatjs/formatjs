@@ -383,13 +383,9 @@ fn check_no_missing_icu_plural_one_placeholders(
         target_span,
     );
 
-    let value_span = info
-        .default_message_prop
-        .as_ref()
-        .map(|p| p.value_span)
-        .unwrap_or(target_span);
-    if let Some(patched) = apply_message_patches(default_msg, &patches)
-        && let Some(fix) = patch_message_fix(ctx.source, value_span, &patched)
+    if let Some(prop) = &info.default_message_prop
+        && let Some(patched) = apply_message_patches(default_msg, &patches)
+        && let Some(fix) = patch_message_fix(ctx.source, prop, &patched)
     {
         diag = diag.with_fix(fix);
     }
@@ -468,13 +464,9 @@ fn check_prefer_pound_in_plural(
         target_span,
     );
 
-    let value_span = info
-        .default_message_prop
-        .as_ref()
-        .map(|p| p.value_span)
-        .unwrap_or(target_span);
-    if let Some(patched) = apply_message_patches(default_msg, &patches)
-        && let Some(fix) = patch_message_fix(ctx.source, value_span, &patched)
+    if let Some(prop) = &info.default_message_prop
+        && let Some(patched) = apply_message_patches(default_msg, &patches)
+        && let Some(fix) = patch_message_fix(ctx.source, prop, &patched)
     {
         diag = diag.with_fix(fix);
     }

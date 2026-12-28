@@ -431,9 +431,11 @@ export function patchMessage(
     messageNode.value &&
     typeof messageNode.value === 'string'
   ) {
-    return (
-      '"' + patcher(messageNode.value as string, ast).replace('"', '\\"') + '"'
-    )
+    const message = patcher(messageNode.value, ast)
+    // JSX attribute strings have no backslash escapes
+    return (messageNode as Rule.Node).parent?.type === 'JSXAttribute'
+      ? `"${message.replace(/"/g, '&quot;')}"`
+      : JSON.stringify(message)
   } else if (
     messageNode.type === 'TemplateLiteral' &&
     messageNode.quasis.length === 1 &&
@@ -443,7 +445,7 @@ export function patchMessage(
       '`' +
       patcher(messageNode.quasis[0].value.cooked!, ast)
         .replace(/\\/g, '\\\\')
-        .replace(/`/g, '\\`') +
+        .replace(/`|\$\{/g, '\\$&') +
       '`'
     )
   }

@@ -340,14 +340,10 @@ fn check_no_multiple_whitespaces(
         target_span,
     );
 
-    let value_span = info
-        .default_message_prop
-        .as_ref()
-        .map(|p| p.value_span)
-        .unwrap_or(target_span);
     if let Some(default_msg) = info.message.default_message.as_deref()
+        && let Some(prop) = &info.default_message_prop
         && let Some(trimmed) = trim_multi_whitespaces(default_msg, ctx.config)
-        && let Some(fix) = patch_message_fix(ctx.source, value_span, &trimmed)
+        && let Some(fix) = patch_message_fix(ctx.source, prop, &trimmed)
     {
         diag = diag.with_fix(fix);
     }

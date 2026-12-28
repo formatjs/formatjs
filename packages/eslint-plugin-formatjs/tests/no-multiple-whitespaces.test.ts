@@ -110,6 +110,24 @@ ruleTester.run(name, rule, {
       output:
         "import {defineMessage} from 'react-intl';defineMessage({defaultMessage: `<em>a b</em>`})",
     },
+    {
+      code: "import {defineMessage} from 'react-intl';defineMessage({defaultMessage: `Total:  \\${amount}`})",
+      errors: [{messageId: 'noMultipleWhitespaces'}],
+      output:
+        "import {defineMessage} from 'react-intl';defineMessage({defaultMessage: `Total: \\${amount}`})",
+    },
+    // Quotes, backslashes and newlines in string literals
+    {
+      code: `import {defineMessage} from 'react-intl';defineMessage({defaultMessage: 'Say "hi"  to\\n"a\\\\b"'})`,
+      errors: [{messageId: 'noMultipleWhitespaces'}],
+      output: `import {defineMessage} from 'react-intl';defineMessage({defaultMessage: "Say \\"hi\\" to\\n\\"a\\\\b\\""})`,
+    },
+    // JSX attributes have no backslash escapes
+    {
+      code: `<FormattedMessage defaultMessage='Say "hi"  &quot;a\\b&quot; & c' />`,
+      errors: [{messageId: 'noMultipleWhitespaces'}],
+      output: `<FormattedMessage defaultMessage="Say &quot;hi&quot; &quot;a\\b&quot; & c" />`,
+    },
     // Multi-line JSX attribute
     {
       code: `<FormattedMessage defaultMessage="a\n  b" />`,
