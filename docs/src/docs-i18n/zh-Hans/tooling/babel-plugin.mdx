@@ -81,12 +81,30 @@ const messages = defineMessages({
 
 ### 通过 Node API
 
-提取出的消息描述符可通过 Babel `transform()` API 返回对象上的 `metadata` 属性获取：
+插件会将提取出的消息描述符传给 `onMsgExtracted` 选项，并将 `pragma` 元数据传给 `onMetaExtracted` 选项：
 
 ```javascript
-transform('code', {
-  plugins: ['formatjs'],
-}) // => { code, map, ast, metadata['formatjs'].messages, metadata['formatjs'].meta };
+import {transformSync} from '@babel/core'
+
+const code = `
+  import {defineMessage} from 'react-intl'
+  defineMessage({defaultMessage: 'Hello'})
+`
+
+const messages = []
+const meta = {} // filled when the `pragma` option is set
+
+transformSync(code, {
+  plugins: [
+    [
+      'formatjs',
+      {
+        onMsgExtracted: (filename, msgs) => messages.push(...msgs),
+        onMetaExtracted: (filename, data) => Object.assign(meta, data),
+      },
+    ],
+  ],
+})
 ```
 
 ## 选项
