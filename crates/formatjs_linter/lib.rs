@@ -1,3 +1,11 @@
+//! Native Rust linter for FormatJS message descriptors.
+//!
+//! # Migrating from 0.8 to 1.0
+//!
+//! `enforce-id` now decodes HTML entities in JSX attributes before it computes an ID, as JSX
+//! compilers do. The expected ID of a message such as `defaultMessage="Fish &amp; chips"`
+//! changes. Run the autofix, then extract your messages again.
+
 pub mod config;
 pub mod diagnostic;
 pub mod directives;

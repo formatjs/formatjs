@@ -168,3 +168,14 @@ formatjs({
 ```ts
 formatjs({flatten: true})
 ```
+
+## Migrating from v2 to v3
+
+JSX attributes now decode only the entities that JSX compilers decode, instead of
+all HTML5 entities. For example, `&amp;` and `&nbsp;` are still decoded, but the
+HTML5-only `&check;` is kept as written, and `&lang;` and `&rang;` decode to the
+characters JSX uses (U+2329 and U+232A). The generated IDs of messages with these
+entities change.
+
+Upgrade `@formatjs/cli` at the same time, then extract your messages again and
+update the IDs in your translation catalogs.
