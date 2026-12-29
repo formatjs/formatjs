@@ -78,6 +78,8 @@ props: IntlConfig &
 **例:**
 
 ```tsx
+import {createRoot} from 'react-dom/client'
+
 const App = ({importantDate}) => (
   <div>
     <FormattedDate
@@ -90,11 +92,10 @@ const App = ({importantDate}) => (
   </div>
 )
 
-ReactDOM.render(
+createRoot(document.getElementById('container')!).render(
   <IntlProvider locale={navigator.language}>
     <App importantDate={new Date(1459913574887)} />
-  </IntlProvider>,
-  document.getElementById('container')
+  </IntlProvider>
 )
 ```
 

@@ -127,11 +127,12 @@ React Intl은 프로바이더 패턴을 사용하여 i18n 컨텍스트의 범위
 가장 일반적인 사용법은 루트 React 컴포넌트를 `<IntlProvider>`로 감싸고 사용자의 현재 로케일과 그에 해당하는 번역된 문자열/메시지로 구성하는 것입니다.
 
 ```tsx
-ReactDOM.render(
+import {createRoot} from 'react-dom/client'
+
+createRoot(document.getElementById('container')!).render(
   <IntlProvider locale={usersLocale} messages={translationsForUsersLocale}>
     <App />
-  </IntlProvider>,
-  document.getElementById('container')
+  </IntlProvider>
 )
 ```
 
@@ -146,6 +147,8 @@ React Intl의 명령형 API는 모든 포맷팅 메서드를 갖춘 `intl` 객�
 다음은 `<IntlProvider>`, `<Formatted*>` 컴포넌트, 명령형 API를 사용하여 i18n 컨텍스트를 설정하고 데이터를 포맷하는 예제입니다.
 
 ```tsx
+import {createRoot} from 'react-dom/client'
+
 const MS_IN_DAY = 1e3 * 3600 * 24
 
 const PostDate = ({date}) => {
@@ -170,7 +173,7 @@ const App = ({post}) => (
   </div>
 )
 
-ReactDOM.render(
+createRoot(document.getElementById('container')!).render(
   <IntlProvider locale={navigator.language}>
     <App
       post={{
@@ -179,8 +182,7 @@ ReactDOM.render(
         body: 'Amazing content.',
       }}
     />
-  </IntlProvider>,
-  document.getElementById('container')
+  </IntlProvider>
 )
 ```
 

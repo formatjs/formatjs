@@ -128,11 +128,12 @@ pnpm add react-intl
 الاستخدام الأكثر شيوعاً هو تغليف مكوّن React الجذري بـ `<IntlProvider>` وتهيئته باللغة المحلية الحالية للمستخدم والسلاسل/الرسائل المترجمة المقابلة:
 
 ```tsx
-ReactDOM.render(
+import {createRoot} from 'react-dom/client'
+
+createRoot(document.getElementById('container')!).render(
   <IntlProvider locale={usersLocale} messages={translationsForUsersLocale}>
     <App />
-  </IntlProvider>,
-  document.getElementById('container')
+  </IntlProvider>
 )
 ```
 
@@ -147,6 +148,8 @@ ReactDOM.render(
 فيما يلي مثال يستخدم `<IntlProvider>` ومكوّنات `<Formatted*>` وواجهة البرمجة الأمرية لإعداد سياق تدويل وتنسيق البيانات:
 
 ```tsx
+import {createRoot} from 'react-dom/client'
+
 const MS_IN_DAY = 1e3 * 3600 * 24
 
 const PostDate = ({date}) => {
@@ -171,7 +174,7 @@ const App = ({post}) => (
   </div>
 )
 
-ReactDOM.render(
+createRoot(document.getElementById('container')!).render(
   <IntlProvider locale={navigator.language}>
     <App
       post={{
@@ -180,8 +183,7 @@ ReactDOM.render(
         body: 'Amazing content.',
       }}
     />
-  </IntlProvider>,
-  document.getElementById('container')
+  </IntlProvider>
 )
 ```
 

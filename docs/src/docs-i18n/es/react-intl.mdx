@@ -128,11 +128,12 @@ React Intl usa el patrón de proveedor para limitar un contexto de i18n a un ár
 El uso más habitual es envolver el componente raíz de React con `<IntlProvider>` y configurarlo con la configuración regional actual del usuario y las cadenas/mensajes traducidos correspondientes:
 
 ```tsx
-ReactDOM.render(
+import {createRoot} from 'react-dom/client'
+
+createRoot(document.getElementById('container')!).render(
   <IntlProvider locale={usersLocale} messages={translationsForUsersLocale}>
     <App />
-  </IntlProvider>,
-  document.getElementById('container')
+  </IntlProvider>
 )
 ```
 
@@ -147,6 +148,8 @@ A la API imperativa de React Intl se accede mediante el hook [**`useIntl`**](/do
 Este es un ejemplo que usa `<IntlProvider>`, los componentes `<Formatted*>` y la API imperativa para configurar un contexto de i18n y dar formato a los datos:
 
 ```tsx
+import {createRoot} from 'react-dom/client'
+
 const MS_IN_DAY = 1e3 * 3600 * 24
 
 const PostDate = ({date}) => {
@@ -171,7 +174,7 @@ const App = ({post}) => (
   </div>
 )
 
-ReactDOM.render(
+createRoot(document.getElementById('container')!).render(
   <IntlProvider locale={navigator.language}>
     <App
       post={{
@@ -180,8 +183,7 @@ ReactDOM.render(
         body: 'Amazing content.',
       }}
     />
-  </IntlProvider>,
-  document.getElementById('container')
+  </IntlProvider>
 )
 ```
 

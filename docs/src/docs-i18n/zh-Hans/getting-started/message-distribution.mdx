@@ -160,6 +160,8 @@ async function bootstrapApplication(locale) {
 <TabItem value="react">
 
 ```tsx
+import {createRoot} from 'react-dom/client'
+
 function loadLocaleData(locale: string) {
   switch (locale) {
     case 'fr':
@@ -183,7 +185,7 @@ function App(props) {
 
 async function bootstrapApplication(locale, mainDiv) {
   const messages = await loadLocaleData(locale)
-  ReactDOM.render(<App locale={locale} messages={messages} />, mainDiv)
+  createRoot(mainDiv).render(<App locale={locale} messages={messages} />)
 }
 ```
 
