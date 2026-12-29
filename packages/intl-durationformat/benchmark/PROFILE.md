@@ -300,7 +300,7 @@ if (value === 0 && display !== 'always') {
 ## Related Documentation
 
 - [Benchmark README](./README.md) - Full benchmark suite documentation
-- [DurationFormat core implementation](../src/core.ts)
+- [DurationFormat core implementation](../core.ts)
 - [Node.js Profiling Guide](https://nodejs.org/en/docs/guides/simple-profiling)
 - [Chrome DevTools Profiling](https://developer.chrome.com/docs/devtools/performance/)
 

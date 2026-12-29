@@ -131,7 +131,6 @@ The conformance tests focus on the **JSON output structure and content** for sha
 
 - [`conformance.test.ts`](./conformance.test.ts) - Test runner
 - [`../rust-binary-utils.ts`](../rust-binary-utils.ts) - Utility to locate Rust binary
-- [`../extract/integration.test.ts`](../extract/integration.test.ts) - Original integration tests
 
 ## Contributing
 
