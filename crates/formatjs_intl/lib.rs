@@ -847,10 +847,10 @@ impl Intl {
         if self.on_error.is_none() {
             return;
         }
-        let missing = matches!(
-            self.messages.get(descriptor.id),
-            None | Some(CatalogMessage::Source(""))
-        );
+        let missing = self
+            .messages
+            .get(descriptor.id)
+            .is_none_or(CatalogMessage::is_empty);
         if missing
             && (self.locale_string != self.default_locale_string
                 || descriptor.default_message.is_empty())
@@ -886,13 +886,22 @@ enum CatalogMessage<'a> {
     Precompiled(&'a IcuMessageFormat),
 }
 
+impl CatalogMessage<'_> {
+    fn is_empty(self) -> bool {
+        match self {
+            Self::Source(source) => source.is_empty(),
+            Self::Precompiled(message) => message.get_ast().is_empty(),
+        }
+    }
+}
+
 fn push_candidate<'a>(
     candidates: &mut Vec<MessageCandidate<'a>>,
     message: CatalogMessage<'a>,
     locale: &'a str,
     source: MessageSource,
 ) {
-    if matches!(message, CatalogMessage::Source("")) {
+    if message.is_empty() {
         return;
     }
     let duplicate = candidates.iter().any(|candidate| {
