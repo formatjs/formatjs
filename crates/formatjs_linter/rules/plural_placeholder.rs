@@ -365,9 +365,9 @@ fn check_no_missing_icu_plural_one_placeholders(
     };
 
     let mut patches = Vec::new();
-    collect_plural_one_patches(&ast, true, &mut patches);
+    let has_one_in_select = collect_plural_one_patches(&ast, true, false, &mut patches);
 
-    if patches.is_empty() {
+    if patches.is_empty() && !has_one_in_select {
         return;
     }
 
@@ -393,25 +393,34 @@ fn check_no_missing_icu_plural_one_placeholders(
     ctx.report(diag);
 }
 
+/// Returns whether a nested select has a `1`. `#` is plain text there, so it gets no patch.
 fn collect_plural_one_patches(
     ast: &[MessageFormatElement],
     root: bool,
+    in_select: bool,
     patches: &mut Vec<MessagePatch>,
-) {
+) -> bool {
+    let mut has_one_in_select = false;
     for el in ast {
         match el {
             MessageFormatElement::Plural(p) => {
                 if let Some(one_opt) = p.options.get(&ValidPluralRule::One) {
-                    collect_plural_one_patches(&one_opt.value, false, patches);
+                    has_one_in_select |=
+                        collect_plural_one_patches(&one_opt.value, false, false, patches);
                 }
             }
             MessageFormatElement::Select(s) => {
                 for opt in s.options.values() {
-                    collect_plural_one_patches(&opt.value, root, patches);
+                    has_one_in_select |=
+                        collect_plural_one_patches(&opt.value, root, true, patches);
                 }
             }
             MessageFormatElement::Tag(t) => {
-                collect_plural_one_patches(&t.children, root, patches);
+                has_one_in_select |=
+                    collect_plural_one_patches(&t.children, root, in_select, patches);
+            }
+            MessageFormatElement::Literal(lit) if !root && in_select => {
+                has_one_in_select |= WORD_BOUNDARY_ONE.is_match(&lit.value);
             }
             MessageFormatElement::Literal(lit) if !root => {
                 if let Some(m) = WORD_BOUNDARY_ONE.find(&lit.value)
@@ -431,6 +440,7 @@ fn collect_plural_one_patches(
             _ => {}
         }
     }
+    has_one_in_select
 }
 
 // ============================================================================
@@ -607,12 +617,8 @@ fn replace_argument_with_pound(
             MessageFormatElement::Tag(tag) => {
                 replace_argument_with_pound(name, &tag.children, patches);
             }
-            MessageFormatElement::Select(sel) => {
-                for opt in sel.options.values() {
-                    replace_argument_with_pound(name, &opt.value, patches);
-                }
-            }
-            // Intentionally do not descend into nested PluralElement (`#` would bind to inner plural).
+            // Intentionally do not descend into nested PluralElement (`#` would bind to inner plural)
+            // or SelectElement (`#` is plain text there).
             _ => {}
         }
     }
@@ -1167,6 +1173,21 @@ mod tests {
             fixed,
             r#"intl.formatMessage({ defaultMessage: "{count, plural, one {# item} other {# items}}" })"#
         );
+
+        // Invalid without an autofix: `#` is plain text inside a nested select
+        let src = r#"intl.formatMessage({ defaultMessage: '{count, plural, one {{gender, select, male {1 man} other {<b>1</b> person}}} other {# people}}' })"#;
+        let diags = lint_source(src, tsx(), &cfg);
+        assert_eq!(diags.len(), 1);
+        assert_eq!(apply_fixes(src, &diags).1, 0);
+
+        // Only the `1` outside of the nested select is fixed
+        let src = r#"intl.formatMessage({ defaultMessage: '{count, plural, one {1 item {more, select, yes {and 1 box} other {}}} other {# items}}' })"#;
+        let (fixed, count) = apply_fixes(src, &lint_source(src, tsx(), &cfg));
+        assert_eq!(count, 1);
+        assert_eq!(
+            fixed,
+            r#"intl.formatMessage({ defaultMessage: "{count, plural, one {# item {more, select, yes {and 1 box} other {}}} other {# items}}" })"#
+        );
     }
 
     // ---- prefer-pound-in-plural ----
@@ -1209,6 +1230,14 @@ mod tests {
             let src = format!("defineMessage({{ defaultMessage: '{message}' }})");
             assert!(lint_source(&src, tsx(), &cfg).is_empty(), "{message}");
         }
+
+        // Inside a nested select, `#` is plain text
+        let diags = lint_source(
+            r#"defineMessage({ defaultMessage: '{count, plural, one {# man} other {{gender, select, male {{count} men} other {<b>{count}</b> people}}}}' })"#,
+            tsx(),
+            &cfg,
+        );
+        assert!(diags.is_empty());
     }
 
     #[test]

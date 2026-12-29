@@ -22,6 +22,8 @@ ruleTester.run(name, rule, {
     `defineMessage({defaultMessage: '{count, plural, offset:1 one {{count} guests} other {{count} guests}}'})`,
     `defineMessage({defaultMessage: '{count} {count, plural, offset:1 one {guest} other {guests}}'})`,
     `defineMessage({defaultMessage: '{count}{count, plural, offset:1 one {st} other {th}}'})`,
+    // Inside a nested select, `#` is plain text
+    `defineMessage({defaultMessage: '{count, plural, one {# man} other {{gender, select, male {{count} men} other {<b>{count}</b> people}}}}'})`,
     {
       code: `
       import {defineMessage} from 'react-intl'
@@ -237,7 +239,7 @@ ruleTester.run(name, rule, {
         })
       `,
     },
-    // Complex example with tags and select argument
+    // Complex example with tags and select argument, where `#` is plain text
     {
       code: `
         import {defineMessage} from 'react-intl'
@@ -262,8 +264,8 @@ ruleTester.run(name, rule, {
               one {<b>#</b> apple}
               other {{
                 hasPears, select,
-                  true {<b>#</b> apples and some pears}
-                  other {<b>#</b> apples}
+                  true {<b>{count}</b> apples and some pears}
+                  other {<b>{count}</b> apples}
               }}
           }.\`
         })
