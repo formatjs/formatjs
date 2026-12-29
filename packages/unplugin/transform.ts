@@ -88,6 +88,14 @@ function decodeJSXAttributeValue(value: string): string {
   )
 }
 
+function printJSXAttributeValue(value: string): string {
+  const quoted = JSON.stringify(value)
+  // JSX strings have no backslash escapes, and they decode entities.
+  return quoted === `"${value}"` && !value.includes('&')
+    ? quoted
+    : `{${quoted}}`
+}
+
 export function transform(
   code: string,
   id: string,
@@ -244,9 +252,10 @@ export function transform(
     const descriptor: MessageDescriptor = {}
     const locations: DescriptorLocation = {}
 
-    // Always insert after the element name so the id survives even when the
-    // first attribute (e.g. description) is removed.
-    locations.insertionPoint = elementNode.name.end
+    // Always insert after the element name and its type arguments so the id
+    // survives even when the first attribute (e.g. description) is removed.
+    locations.insertionPoint =
+      elementNode.typeArguments?.end ?? elementNode.name.end
 
     for (const attr of attributes) {
       if (attr.type !== 'JSXAttribute') continue
@@ -332,12 +341,17 @@ export function transform(
         s.overwrite(
           locations.id.start,
           locations.id.end,
-          `${locations.id.shorthand ? 'id: ' : ''}${JSON.stringify(newId)}`
+          isJSX
+            ? printJSXAttributeValue(newId)
+            : `${locations.id.shorthand ? 'id: ' : ''}${JSON.stringify(newId)}`
         )
       } else if (locations.insertionPoint != null) {
         // Insert id at a stable position (after `{` for objects, before first attr for JSX)
         if (isJSX) {
-          s.appendLeft(locations.insertionPoint, ` id=${JSON.stringify(newId)}`)
+          s.appendLeft(
+            locations.insertionPoint,
+            ` id=${printJSXAttributeValue(newId)}`
+          )
         } else {
           s.appendRight(
             locations.insertionPoint,
