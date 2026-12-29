@@ -212,7 +212,10 @@ export function formatToParts<T>(
           ? formats.date[el.style]
           : isDateTimeSkeleton(el.style)
             ? el.style.parsedOptions
-            : undefined
+            : // The formats carry the configured time zone
+              formats.date.medium?.timeZone
+              ? {timeZone: formats.date.medium.timeZone}
+              : undefined
       result.push({
         type: PART_TYPE.literal,
         value: formatters
