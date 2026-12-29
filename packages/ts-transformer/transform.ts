@@ -828,38 +828,50 @@ function generateNewProperties(
   node: JsxAttributes,
   msg: MessageDescriptor,
   ast?: boolean
-): JsxAttribute[] {
-  const newProps: JsxAttribute[] = [
-    f.createJsxAttribute(
-      f.createIdentifier('id'),
-      createJsxAttributeValue(msg.id)
-    ),
-    ...(msg.defaultMessage
-      ? [
-          f.createJsxAttribute(
-            f.createIdentifier('defaultMessage'),
-            ast
-              ? f.createJsxExpression(
-                  undefined,
-                  messageASTToTSNode(parse(msg.defaultMessage))
-                )
-              : createJsxAttributeValue(msg.defaultMessage)
-          ),
-        ]
-      : []),
-  ]
+): JsxAttributeLike[] {
+  const newProps: JsxAttributeLike[] = []
+  let insertAt = 0
+
   for (const prop of node.properties) {
+    if (!isJsxAttribute(prop)) {
+      newProps.push(prop)
+      // Extracted values must win over whatever the spread contains
+      insertAt = newProps.length
+      continue
+    }
     if (
-      isJsxAttribute(prop) &&
       isIdentifier(prop.name) &&
       MESSAGE_DESC_KEYS.includes(prop.name.text as keyof MessageDescriptor)
     ) {
       continue
     }
-    if (isJsxAttribute(prop)) {
-      newProps.push(prop)
-    }
+    newProps.push(prop)
   }
+
+  const msgProps: JsxAttribute[] = []
+  // Without an extracted id, the spread may be what provides it
+  if (msg.id || !insertAt) {
+    msgProps.push(
+      f.createJsxAttribute(
+        f.createIdentifier('id'),
+        createJsxAttributeValue(msg.id)
+      )
+    )
+  }
+  if (msg.defaultMessage) {
+    msgProps.push(
+      f.createJsxAttribute(
+        f.createIdentifier('defaultMessage'),
+        ast
+          ? f.createJsxExpression(
+              undefined,
+              messageASTToTSNode(parse(msg.defaultMessage))
+            )
+          : createJsxAttributeValue(msg.defaultMessage)
+      )
+    )
+  }
+  newProps.splice(insertAt, 0, ...msgProps)
   return newProps
 }
 
