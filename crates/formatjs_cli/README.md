@@ -372,6 +372,16 @@ formatjs lint "src/**/*.{ts,tsx}" --no-type-aware
 - `--report-unused-disable-directives <off|warn|error>` - Severity for unused `formatjs-disable*` directives (overrides config; default: `error`)
 - `--list-rules` - Print all 32 supported rule names and exit
 
+## Migrating from v1 to v2
+
+`formatjs extract` now decodes HTML entities in JSX attributes, as JSX compilers
+do. `defaultMessage="Fish &amp; chips"` is extracted as `Fish & chips`, so the
+generated ID of such a message changes.
+
+Extract your messages again and update the IDs in your translation catalogs. If
+you use `@formatjs/ts-transformer` or `@formatjs/unplugin`, upgrade them at the
+same time so that build-time and extracted IDs match.
+
 ## Compatibility Notes
 
 `formatjs_cli` is intended to match `@formatjs/cli` where the Rust implementation supports the same feature. Known differences include:
