@@ -38,21 +38,7 @@ function setTimeZoneInOptions(
   )
 }
 
-function deepMergeOptions(
-  opts1: Record<string, Intl.DateTimeFormatOptions>,
-  opts2: Record<string, Intl.DateTimeFormatOptions>
-): Record<string, Intl.DateTimeFormatOptions> {
-  const keys = Object.keys({...opts1, ...opts2})
-  return keys.reduce((all: Record<string, Intl.DateTimeFormatOptions>, k) => {
-    all[k] = {
-      ...opts1[k],
-      ...opts2[k],
-    }
-    return all
-  }, {})
-}
-
-function deepMergeFormatsAndSetTimeZone(
+function mergeFormatsAndSetTimeZone(
   f1: CustomFormats,
   timeZone?: string
 ): CustomFormats {
@@ -63,14 +49,9 @@ function deepMergeFormatsAndSetTimeZone(
   return {
     ...mfFormats,
     ...f1,
-    date: deepMergeOptions(
-      setTimeZoneInOptions(mfFormats.date, timeZone),
-      setTimeZoneInOptions(f1.date || {}, timeZone)
-    ),
-    time: deepMergeOptions(
-      setTimeZoneInOptions(mfFormats.time, timeZone),
-      setTimeZoneInOptions(f1.time || {}, timeZone)
-    ),
+    // IntlMessageFormat merges each custom format with the default of the same name
+    date: setTimeZoneInOptions({...mfFormats.date, ...f1.date}, timeZone),
+    time: setTimeZoneInOptions({...mfFormats.time, ...f1.time}, timeZone),
   }
 }
 
@@ -171,8 +152,8 @@ to autofix this issue${getMessageDescriptorContext(messageDescriptor)}`
     ...defaultRichTextElements,
     ...values,
   }
-  formats = deepMergeFormatsAndSetTimeZone(formats, timeZone)
-  defaultFormats = deepMergeFormatsAndSetTimeZone(defaultFormats, timeZone)
+  formats = mergeFormatsAndSetTimeZone(formats, timeZone)
+  defaultFormats = mergeFormatsAndSetTimeZone(defaultFormats, timeZone)
 
   if (!message) {
     if (fallbackOnEmptyString === false && message === '') {

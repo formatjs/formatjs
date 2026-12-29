@@ -38,8 +38,10 @@ function mergeConfig(c1: Record<string, object>, c2?: Record<string, object>) {
     ...c1,
     ...c2,
     ...Object.keys(c1).reduce((all: Record<string, object>, k) => {
+      const {dateStyle, timeStyle}: Intl.DateTimeFormatOptions = c2[k] ?? {}
       all[k] = {
-        ...c1[k],
+        // Intl throws if dateStyle or timeStyle is combined with the default fields
+        ...(dateStyle || timeStyle ? {} : c1[k]),
         ...c2[k],
       }
       return all

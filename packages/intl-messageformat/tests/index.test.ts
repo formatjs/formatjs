@@ -881,6 +881,28 @@ describe('IntlMessageFormat', function () {
     )
   })
 
+  it('custom formats can replace a default format with dateStyle or timeStyle', function () {
+    const date = {dateStyle: 'medium', timeZone: 'UTC'} as const
+    const time = {timeStyle: 'medium', timeZone: 'UTC'} as const
+    const mf = new IntlMessageFormat(
+      '{ts, date, short}, {ts, time, short}',
+      'en',
+      {date: {short: date}, time: {short: time}}
+    )
+    expect(mf.format({ts: 0})).toBe(
+      [date, time]
+        .map(opts => new Intl.DateTimeFormat('en', opts).format(0))
+        .join(', ')
+    )
+  })
+
+  it('custom formats should keep the other fields of a default format', function () {
+    const mf = new IntlMessageFormat('{ts, date, short}', 'en', {
+      date: {short: {year: 'numeric', dateStyle: undefined, timeZone: 'UTC'}},
+    })
+    expect(mf.format({ts: 0})).toBe('1/1/1970')
+  })
+
   it('custom formats should work for number', function () {
     const msg = 'Today is {time, number, verbose}'
     const mf = new IntlMessageFormat(msg, 'en', {
