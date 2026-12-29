@@ -129,6 +129,16 @@ function toPluralOperand(value: number | bigint): number {
   return Number(modulus + (abs % modulus))
 }
 
+// The formats carry the configured time zone. Dates and times without a named
+// format have to take it from there.
+function withTimeZone(
+  formats: Record<string, Intl.DateTimeFormatOptions>,
+  options?: Intl.DateTimeFormatOptions
+): Intl.DateTimeFormatOptions | undefined {
+  const timeZone = formats.medium?.timeZone
+  return timeZone ? {timeZone, ...options} : options
+}
+
 // TODO(skeleton): add skeleton support
 export function formatToParts<T>(
   els: MessageFormatElement[],
@@ -211,11 +221,8 @@ export function formatToParts<T>(
         typeof el.style === 'string'
           ? formats.date[el.style]
           : isDateTimeSkeleton(el.style)
-            ? el.style.parsedOptions
-            : // The formats carry the configured time zone
-              formats.date.medium?.timeZone
-              ? {timeZone: formats.date.medium.timeZone}
-              : undefined
+            ? withTimeZone(formats.date, el.style.parsedOptions)
+            : withTimeZone(formats.date)
       result.push({
         type: PART_TYPE.literal,
         value: formatters
@@ -229,7 +236,7 @@ export function formatToParts<T>(
         typeof el.style === 'string'
           ? formats.time[el.style]
           : isDateTimeSkeleton(el.style)
-            ? el.style.parsedOptions
+            ? withTimeZone(formats.time, el.style.parsedOptions)
             : formats.time.medium
       result.push({
         type: PART_TYPE.literal,
