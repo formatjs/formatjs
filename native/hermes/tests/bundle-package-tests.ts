@@ -8,7 +8,7 @@ import {
 } from 'node:fs'
 import {resolve, basename, join} from 'node:path'
 import {runInNewContext} from 'node:vm'
-import minimist from 'minimist'
+import {parseArgs} from 'node:util'
 
 const packages: Record<string, {constructor: string; files: string[]}> = {
   getcanonicallocales: {
@@ -62,10 +62,17 @@ const packages: Record<string, {constructor: string; files: string[]}> = {
 }
 
 async function main() {
-  const args = minimist(process.argv.slice(2))
-  const kind = args.kind as string,
-    output = args.out as string
-  if (!Object.hasOwn(packages, kind) || !output)
+  const {values: args} = parseArgs({
+    options: {
+      kind: {type: 'string'},
+      out: {type: 'string'},
+      GraphemeBreakTest: {type: 'string'},
+      SentenceBreakTest: {type: 'string'},
+      WordBreakTest: {type: 'string'},
+    },
+  })
+  const {kind, out: output} = args
+  if (!kind || !Object.hasOwn(packages, kind) || !output)
     throw Error('--kind and --out required')
   const root =
     process.env.JS_BINARY__EXECROOT && process.env.BAZEL_BINDIR
@@ -271,9 +278,11 @@ Intl.DateTimeFormat.__addTZData(timezone);
       'GraphemeBreakTest',
       'SentenceBreakTest',
       'WordBreakTest',
-    ]) {
+    ] as const) {
+      const path = args[name]
+      if (!path) throw Error(`--${name} required`)
       ucd[`+http_file+${name}/file/downloaded`] = readFileSync(
-        resolve(process.env.JS_BINARY__EXECROOT || root, args[name]),
+        resolve(process.env.JS_BINARY__EXECROOT || root, path),
         'utf8'
       )
     }

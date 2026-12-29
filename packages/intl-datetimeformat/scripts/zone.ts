@@ -1,7 +1,12 @@
-import minimist from 'minimist'
+import {parseArgs} from 'node:util'
 import {readFileSync} from 'fs'
 import {outputFileSync} from 'fs-extra/esm'
-function main(args: minimist.ParsedArgs) {
+interface Args {
+  input: string
+  output: string
+}
+
+function main(args: Args) {
   const {input, output} = args
   const zones = new Set(
     readFileSync(input, 'utf8')
@@ -20,5 +25,8 @@ export default ${JSON.stringify(Array.from(zones), undefined, 2)}`
 }
 
 if (import.meta.filename === process.argv[1]) {
-  main(minimist(process.argv))
+  const {values} = parseArgs({
+    options: {input: {type: 'string'}, output: {type: 'string'}},
+  })
+  main(values as Args)
 }

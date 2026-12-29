@@ -2,10 +2,10 @@
 import {writeFileSync, mkdirSync} from 'fs'
 import {join, dirname} from 'path'
 import glob from 'fast-glob'
-import minimist from 'minimist'
+import {parseArgs} from 'node:util'
 
-const argv = minimist(process.argv.slice(2))
-const outputPath = argv.out
+const {values} = parseArgs({options: {out: {type: 'string'}}})
+const outputPath = values.out
 
 if (!outputPath) {
   console.error('--out parameter is required')

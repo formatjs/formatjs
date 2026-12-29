@@ -1,11 +1,11 @@
 import {existsSync, readFileSync} from 'fs'
 import {join} from 'path'
-import minimist from 'minimist'
+import {parseArgs} from 'node:util'
 import {valid} from 'semver'
 
-interface Args extends minimist.ParsedArgs {
+interface Args {
   dist?: string
-  package?: string | string[]
+  package?: string[]
 }
 
 interface PackageJson {
@@ -74,11 +74,7 @@ function main(args: Args): void {
     process.exit(1)
   }
 
-  const packageArgs = Array.isArray(args.package)
-    ? args.package
-    : args.package
-      ? [args.package]
-      : []
+  const packageArgs = args.package ?? []
   if (packageArgs.length === 0) {
     console.error('FAIL: at least one --package must be provided')
     process.exit(1)
@@ -164,5 +160,11 @@ function main(args: Args): void {
 }
 
 if (import.meta.filename === process.argv[1]) {
-  main(minimist<Args>(process.argv.slice(2)))
+  const {values} = parseArgs({
+    options: {
+      dist: {type: 'string'},
+      package: {type: 'string', multiple: true},
+    },
+  })
+  main(values as Args)
 }

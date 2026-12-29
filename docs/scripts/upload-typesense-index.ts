@@ -1,10 +1,10 @@
 #!/usr/bin/env node
 import {readFileSync} from 'fs'
 import Typesense from 'typesense'
-import minimist from 'minimist'
+import {parseArgs} from 'node:util'
 
-const argv = minimist(process.argv.slice(2))
-const indexFile = argv.file
+const {values} = parseArgs({options: {file: {type: 'string'}}})
+const indexFile = values.file
 
 if (!indexFile) {
   console.error('--file parameter is required')

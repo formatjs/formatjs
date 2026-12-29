@@ -1,9 +1,9 @@
-import minimist from 'minimist'
+import {parseArgs} from 'node:util'
 import {outputFileSync} from 'fs-extra/esm'
 import {SIMPLE_UNITS} from '../../ecma402-abstract/IsSanctionedSimpleUnitIdentifier.js'
 
-interface Args extends minimist.ParsedArgs {
-  zone: string[]
+interface Args {
+  out: string
 }
 
 function main(args: Args) {
@@ -19,5 +19,6 @@ export type Unit = typeof units[number]`
 }
 
 if (import.meta.filename === process.argv[1]) {
-  main(minimist<Args>(process.argv))
+  const {values} = parseArgs({options: {out: {type: 'string'}}})
+  main(values as Args)
 }

@@ -69,7 +69,6 @@ def calendar_package(calendar, version):
         name = "locale-data-json",
         srcs = [
             "//:node_modules/fs-extra",
-            "//:node_modules/minimist",
             "//packages/intl-datetimeformat:calendar_cldr_raw",
         ],
         outs = ["locale-data-json/%s.json" % locale for locale in ALL_LOCALES],

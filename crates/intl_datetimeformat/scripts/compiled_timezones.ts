@@ -1,5 +1,5 @@
 import {writeFileSync} from 'node:fs'
-import minimist from 'minimist'
+import {parseArgs} from 'node:util'
 import packed from '@formatjs_generated/tz/all-tz.js'
 import type {
   PackedTimeZoneData,
@@ -7,7 +7,7 @@ import type {
   TimeZoneTransitionRule,
 } from '#packages/ecma402-abstract/types/date-time.js'
 
-interface Args extends minimist.ParsedArgs {
+interface Args {
   out: string
 }
 
@@ -319,5 +319,7 @@ function main(args: Args): void {
   writeFileSync(args.out, blob)
 }
 
-if (import.meta.filename === process.argv[1])
-  main(minimist<Args>(process.argv.slice(2)))
+if (import.meta.filename === process.argv[1]) {
+  const {values} = parseArgs({options: {out: {type: 'string'}}})
+  main(values as Args)
+}

@@ -1,8 +1,8 @@
 import {_Parser} from '@formatjs/icu-messageformat-parser'
 import {readFileSync, writeFileSync} from 'fs'
-import minimist from 'minimist'
+import {parseArgs} from 'node:util'
 
-interface Args extends minimist.ParsedArgs {
+interface Args {
   input: string
   out: string
 }
@@ -34,5 +34,8 @@ function run({input, out}: Args) {
 }
 
 if (import.meta.filename === process.argv[1]) {
-  run(minimist<Args>(process.argv.slice(2)))
+  const {values} = parseArgs({
+    options: {input: {type: 'string'}, out: {type: 'string'}},
+  })
+  run(values as Args)
 }

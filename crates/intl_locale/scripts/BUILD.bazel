@@ -8,6 +8,5 @@ ts_binary(
     deps = [
         "//:node_modules/@formatjs_generated/cldr.core",
         "//:node_modules/@formatjs_generated/cldr.locale",
-        "//:node_modules/minimist",
     ],
 )

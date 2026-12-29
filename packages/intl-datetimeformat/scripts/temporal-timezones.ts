@@ -1,5 +1,5 @@
 import {readFile, writeFile} from 'node:fs/promises'
-import minimist from 'minimist'
+import {parseArgs} from 'node:util'
 import {UnpackTimeZoneData} from '#packages/ecma402-abstract/DateTimeFormat/UnpackTimeZoneData.js'
 import {TimeZoneRuleTransition} from '#packages/ecma402-abstract/DateTimeFormat/TimeZoneOffset.js'
 import type {
@@ -8,7 +8,7 @@ import type {
   TimeZoneTransitionRule,
 } from '#packages/ecma402-abstract/types/date-time.js'
 
-interface Args extends minimist.ParsedArgs {
+interface Args {
   input: string
   out: string
   namesOnly?: boolean
@@ -244,5 +244,13 @@ async function main(args: Args) {
     `// Generated from pinned IANA transitions; every finite offset event is verified.\nimport type {TimeZoneFutureRule, TimeZoneTransitionRule} from '#packages/ecma402-abstract/types/date-time.js';\nexport const compact: {offsets: number[]; rules: TimeZoneTransitionRule[]; futures: TimeZoneFutureRule[]; zones: Record<string, [number, number, number[], number[]]>; stats: {zones: number; sourceRows: number; offsetRows: number; fixedEvents: number; spans: number}} = ${JSON.stringify({offsets, rules, futures, zones, stats})};\n`
   )
 }
-if (import.meta.filename === process.argv[1])
-  await main(minimist(process.argv.slice(2)) as Args)
+if (import.meta.filename === process.argv[1]) {
+  const {values} = parseArgs({
+    options: {
+      input: {type: 'string'},
+      out: {type: 'string'},
+      namesOnly: {type: 'boolean'},
+    },
+  })
+  await main(values as Args)
+}

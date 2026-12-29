@@ -1,13 +1,13 @@
 import {mkdirSync, readFileSync, readdirSync, writeFileSync} from 'node:fs'
 import {basename, join} from 'node:path'
-import minimist from 'minimist'
+import {parseArgs} from 'node:util'
 import {getCanonicalLocales} from '@formatjs/intl-getcanonicallocales'
 import {ResolveLocale} from '@formatjs/intl-localematcher'
 
-interface Args extends minimist.ParsedArgs {
+interface Args {
   outDir: string
   numberDir: string
-  cldrFile: string | string[]
+  cldrFile?: string[]
 }
 interface IndexedPack {
   locale: string
@@ -34,7 +34,7 @@ function main(args: Args) {
   if (!numbers.has('en')) throw new Error('English number fallback missing')
   const available = [...numbers.keys()]
   mkdirSync(args.outDir, {recursive: true})
-  for (const file of ([] as string[]).concat(args.cldrFile || [])) {
+  for (const file of args.cldrFile ?? []) {
     const raw = JSON.parse(readFileSync(file, 'utf8')) as DatePack
     const locale = getCanonicalLocales(raw.locale)[0]
     const number =
@@ -56,5 +56,13 @@ function main(args: Args) {
     )
   }
 }
-if (import.meta.filename === process.argv[1])
-  main(minimist(process.argv.slice(2)) as Args)
+if (import.meta.filename === process.argv[1]) {
+  const {values} = parseArgs({
+    options: {
+      outDir: {type: 'string'},
+      numberDir: {type: 'string'},
+      cldrFile: {type: 'string', multiple: true},
+    },
+  })
+  main(values as Args)
+}

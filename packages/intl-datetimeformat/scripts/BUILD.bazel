@@ -83,7 +83,6 @@ ts_binary(
 ts_binary(
     name = "temporal-timezones",
     data = [
-        "//:node_modules/minimist",
         "//:root_package_json",
         "//packages/ecma402-abstract/DateTimeFormat",
         "//packages/ecma402-abstract/types",
@@ -99,9 +98,7 @@ formatjs_library(
     tsconfig = packages_tsconfig(ESNEXT_TSCONFIG),
     tsconfig_types = ["node"],
     deps = [
-        "//:node_modules/@types/minimist",
         "//:node_modules/@types/node",
-        "//:node_modules/minimist",
         "//packages/ecma402-abstract/DateTimeFormat",
         "//packages/ecma402-abstract/types",
     ],
@@ -133,7 +130,6 @@ ts_binary(
     name = "emit-locale-data",
     data = [
         "//:node_modules/fs-extra",
-        "//:node_modules/minimist",
         "//:node_modules/typescript",
     ],
     entry_point = "emit-locale-data.ts",

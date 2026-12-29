@@ -1,8 +1,12 @@
 import {outputFileSync} from 'fs-extra/esm'
-import minimist from 'minimist'
+import {parseArgs} from 'node:util'
 import likelySubtags from 'cldr-core/supplemental/likelySubtags.json' with {type: 'json'}
 import stringify from 'json-stable-stringify'
-function main({out}: minimist.ParsedArgs) {
+interface Args {
+  out: string
+}
+
+function main({out}: Args) {
   outputFileSync(
     out,
     `/* @generated */	
@@ -16,5 +20,6 @@ export const likelySubtags: Record<string, string> = ${stringify(
 }
 
 if (import.meta.filename === process.argv[1]) {
-  main(minimist(process.argv))
+  const {values} = parseArgs({options: {out: {type: 'string'}}})
+  main(values as Args)
 }

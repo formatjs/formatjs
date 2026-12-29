@@ -1,6 +1,6 @@
 import rawTimeData from 'cldr-core/supplemental/timeData.json' with {type: 'json'}
 import {outputFileSync} from 'fs-extra/esm'
-import minimist from 'minimist'
+import {parseArgs} from 'node:util'
 import stringify from 'json-stable-stringify'
 
 function generateTypeScript(data: Record<string, string[]>): string {
@@ -33,7 +33,11 @@ ${entries}
 `
 }
 
-function main(args: minimist.ParsedArgs) {
+interface Args {
+  out: string
+}
+
+function main(args: Args) {
   const {timeData} = rawTimeData.supplemental
   const data = Object.keys(timeData).reduce(
     (all: Record<string, string[]>, k) => {
@@ -44,7 +48,7 @@ function main(args: minimist.ParsedArgs) {
     {}
   )
 
-  const outFile = typeof args.out === 'string' ? args.out : args.out?.[0]
+  const outFile = args.out
   if (!outFile) {
     throw new Error('--out parameter is required')
   }
@@ -55,4 +59,5 @@ function main(args: minimist.ParsedArgs) {
   outputFileSync(outFile, content)
 }
 
-main(minimist(process.argv))
+const {values} = parseArgs({options: {out: {type: 'string'}}})
+main(values as Args)

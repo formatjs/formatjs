@@ -13,7 +13,6 @@ ts_binary(
         "//:node_modules/@formatjs_generated/cldr.supported-locales",
         "//:node_modules/cldr-core",
         "//:node_modules/cldr-numbers-full",
-        "//:node_modules/minimist",
         "//packages/intl-pluralrules/scripts:compact_exponents",
     ],
 )

@@ -9,6 +9,5 @@ ts_binary(
         "//:node_modules/@formatjs_generated/cldr.collation",
         "//:node_modules/@formatjs_generated/cldr.number",
         "//:node_modules/@formatjs_generated/cldr.supported-values",
-        "//:node_modules/minimist",
     ],
 )

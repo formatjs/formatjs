@@ -4,6 +4,7 @@ load("//tools:index.bzl", "ts_binary")
 ts_binary(
     name = "digit-mapping",
     entry_point = "digit-mapping.ts",
+    tsconfig_types = ["node"],
     visibility = [
         "//packages/ecma402-abstract:__subpackages__",
         "//packages/generated/unicode:__pkg__",
@@ -32,12 +33,10 @@ formatjs_library(
     visibility = ["//visibility:public"],
     deps = [
         "//:node_modules/@types/fs-extra",
-        "//:node_modules/@types/minimist",
         "//:node_modules/@types/node",
         "//:node_modules/@unicode/unicode-17.0.0",
         "//:node_modules/cldr-core",
         "//:node_modules/fs-extra",
         "//:node_modules/json-stable-stringify",
-        "//:node_modules/minimist",
     ],
 )

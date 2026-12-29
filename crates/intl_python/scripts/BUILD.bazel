@@ -18,9 +18,7 @@ formatjs_library(
     tsconfig_types = ["node"],
     visibility = ["//visibility:public"],
     deps = [
-        "//:node_modules/@types/minimist",
         "//:node_modules/@types/node",
         "//:node_modules/cldr-core",
-        "//:node_modules/minimist",
     ],
 )

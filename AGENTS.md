@@ -234,10 +234,11 @@ without replacing changelog notes. Keep `crates/formatjs_cli/Cargo.toml`,
 For TypeScript scripts in `tools/` or `packages/*/scripts/`:
 
 - Keep build-time scripts in their own Bazel package.
-- Define a typed `Args` interface extending `minimist.ParsedArgs`.
+- Define a typed `Args` interface and parse flags with `parseArgs` from
+  `node:util`. Declare every flag callers pass; unknown flags are errors.
 - Put logic in `main(args: Args)`.
 - Use an `import.meta.filename === process.argv[1]` entrypoint guard.
-- Normalize repeatable flags with `[].concat(args.flag || [])`.
+- Declare repeatable flags with `multiple: true` and type them as `string[]`.
 - Use real parsers for structured formats such as XML. Do not parse XML with
   tag or attribute regexes.
 

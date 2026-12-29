@@ -10,6 +10,5 @@ ts_binary(
     visibility = ["//crates/formatjs_cli:__pkg__"],
     deps = [
         "//:node_modules/cldr-core",
-        "//:node_modules/minimist",
     ],
 )

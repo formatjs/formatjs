@@ -1,9 +1,9 @@
 import {readFileSync, readdirSync, writeFileSync} from 'node:fs'
 import {dirname, join} from 'node:path'
 import {createRequire} from 'node:module'
-import minimist from 'minimist'
+import {parseArgs} from 'node:util'
 
-interface Args extends minimist.ParsedArgs {
+interface Args {
   out: string
 }
 function main(args: Args) {
@@ -56,5 +56,7 @@ function main(args: Args) {
     `export const beforeHijrah: Record<string, readonly string[]> = ${JSON.stringify(labels)};\n`
   )
 }
-if (import.meta.filename === process.argv[1])
-  main(minimist<Args>(process.argv.slice(2)))
+if (import.meta.filename === process.argv[1]) {
+  const {values} = parseArgs({options: {out: {type: 'string'}}})
+  main(values as Args)
+}

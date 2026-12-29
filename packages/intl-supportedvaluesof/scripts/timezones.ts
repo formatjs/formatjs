@@ -1,4 +1,4 @@
-import minimist from 'minimist'
+import {parseArgs} from 'node:util'
 import {outputFileSync} from 'fs-extra/esm'
 import primary from '@formatjs_generated/tz/primary.js'
 
@@ -11,12 +11,12 @@ import primary from '@formatjs_generated/tz/primary.js'
 const LOCATION_TIMEZONE_RE =
   /^(?:Africa|America|Antarctica|Arctic|Asia|Atlantic|Australia|Europe|Indian|Pacific)\//
 
-interface Args extends minimist.ParsedArgs {
+interface Args {
   out: string
   zone: string[]
 }
 function main(args: Args) {
-  const timezones = new Set<string>(([] as string[]).concat(args.zone || []))
+  const timezones = new Set<string>(args.zone ?? [])
   // DateTimeFormat preserves aliases; enumeration must contain only primary
   // location-based identifiers plus UTC.
   const primaries = new Set<string>(['UTC'])
@@ -37,5 +37,8 @@ export type Timezone = typeof timezones[number]
 }
 
 if (import.meta.filename === process.argv[1]) {
-  main(minimist<Args>(process.argv))
+  const {values} = parseArgs({
+    options: {out: {type: 'string'}, zone: {type: 'string', multiple: true}},
+  })
+  main(values as Args)
 }

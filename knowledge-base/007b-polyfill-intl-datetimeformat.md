@@ -428,7 +428,7 @@ A calendar is available only after both are loaded. Provider callbacks receive
 timezone-adjusted milliseconds; registration preserves existing locale formats.
 
 `cldr.ts` prepares base JSON; `cldr-calendar.ts` prepares one calendar's JSON.
-Both use `emit-locale-data.ts`, a minimist CLI with a TypeScript AST printer.
+Both use `emit-locale-data.ts`, a `parseArgs` CLI with a TypeScript AST printer.
 `calendar_package.bzl` generates package contents. Each package checks in only
 its BUILD version declaration and synced manifest. Base releases bump all
 calendar packages through their release dependency.

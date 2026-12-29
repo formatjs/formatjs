@@ -1,16 +1,16 @@
 import {join, basename} from 'path'
 import {outputFileSync} from 'fs-extra/esm'
-import minimist from 'minimist'
+import {parseArgs} from 'node:util'
 
 import {readFileSync} from 'fs'
-interface Args extends minimist.ParsedArgs {
-  cldrFile: string | string[]
+interface Args {
+  cldrFile?: string[]
   outDir: string
 }
 
 function main(args: Args) {
   const {outDir} = args
-  const cldrFiles = ([] as string[]).concat(args.cldrFile || [])
+  const cldrFiles = args.cldrFile ?? []
   cldrFiles.sort()
   cldrFiles.forEach(cldrFile => {
     const locale = basename(cldrFile, '.json')
@@ -34,5 +34,11 @@ function main(args: Args) {
 }
 
 if (import.meta.filename === process.argv[1]) {
-  main(minimist<Args>(process.argv.slice(2)))
+  const {values} = parseArgs({
+    options: {
+      cldrFile: {type: 'string', multiple: true},
+      outDir: {type: 'string'},
+    },
+  })
+  main(values as Args)
 }

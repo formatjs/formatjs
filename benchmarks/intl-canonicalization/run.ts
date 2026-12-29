@@ -1,11 +1,11 @@
-import minimist from 'minimist'
+import {parseArgs} from 'node:util'
 import {runfiles} from '@bazel/runfiles'
 import {spawnSync} from 'node:child_process'
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 
-interface Args extends minimist.ParsedArgs {
+interface Args {
   oracle?: boolean
   test?: boolean
 }
@@ -104,5 +104,8 @@ function main(args: Args) {
 }
 
 if (import.meta.filename === process.argv[1]) {
-  main(minimist<Args>(process.argv.slice(2)))
+  const {values} = parseArgs({
+    options: {oracle: {type: 'boolean'}, test: {type: 'boolean'}},
+  })
+  main(values as Args)
 }

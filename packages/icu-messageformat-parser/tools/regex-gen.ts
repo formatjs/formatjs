@@ -1,5 +1,5 @@
 import {outputFileSync} from 'fs-extra/esm'
-import minimist from 'minimist'
+import {parseArgs} from 'node:util'
 import regenerate from 'regenerate'
 import spaceSeparatorCodePoints from '@unicode/unicode-17.0.0/General_Category/Space_Separator/code-points.mjs'
 import patternWhiteSpaceCodePoints from '@unicode/unicode-17.0.0/Binary_Property/Pattern_White_Space/code-points.mjs'
@@ -43,8 +43,8 @@ pub static WHITE_SPACE_REGEX: Lazy<Regex> = Lazy::new(|| {
 `
 }
 
-interface Args extends minimist.ParsedArgs {
-  out?: string | string[]
+interface Args {
+  out?: string
 }
 
 function main(args: Args) {
@@ -61,7 +61,7 @@ function main(args: Args) {
     .add(whiteSpaceCodePoints)
     .add(patternSyntaxCodePoints)
 
-  const outFile = typeof args.out === 'string' ? args.out : args.out?.[0]
+  const outFile = args.out
   if (!outFile) {
     throw new Error('--out parameter is required')
   }
@@ -75,5 +75,6 @@ function main(args: Args) {
 }
 
 if (import.meta.filename === process.argv[1]) {
-  main(minimist(process.argv))
+  const {values} = parseArgs({options: {out: {type: 'string'}}})
+  main(values as Args)
 }

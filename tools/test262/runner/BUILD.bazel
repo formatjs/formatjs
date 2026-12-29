@@ -34,8 +34,6 @@ formatjs_library(
     tsconfig_types = ["node"],
     visibility = ["//tools/test262:__pkg__"],
     deps = [
-        "//:node_modules/@types/minimist",
         "//:node_modules/@types/node",
-        "//:node_modules/minimist",
     ],
 )

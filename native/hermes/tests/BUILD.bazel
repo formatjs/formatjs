@@ -524,7 +524,6 @@ js_test(
 ts_binary(
     name = "bundle_package_tests",
     data = [
-        "//:node_modules/minimist",
         "//:node_modules/rolldown",
     ],
     entry_point = "bundle-package-tests.ts",
@@ -550,9 +549,7 @@ ts_project(
     tsconfig = ESNEXT_TSCONFIG,
     deps = [
         "//:node_modules/@bazel/runfiles",
-        "//:node_modules/@types/minimist",
         "//:node_modules/@types/node",
-        "//:node_modules/minimist",
         "//:node_modules/rolldown",
     ],
 )

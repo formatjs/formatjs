@@ -1,6 +1,6 @@
 import {mkdirSync, writeFileSync} from 'node:fs'
 import {dirname, join} from 'node:path'
-import minimist from 'minimist'
+import {parseArgs} from 'node:util'
 import plurals from 'cldr-core/supplemental/plurals.json' with {type: 'json'}
 import ordinals from 'cldr-core/supplemental/ordinals.json' with {type: 'json'}
 import pluralRanges from 'cldr-core/supplemental/pluralRanges.json' with {type: 'json'}
@@ -11,9 +11,9 @@ import {
 import {getCanonicalLocales} from '@formatjs/intl-getcanonicallocales'
 import {defaultContent} from '@formatjs_generated/cldr.supported-locales/default-content.js'
 
-interface Args extends minimist.ParsedArgs {
+interface Args {
   outDir: string
-  locale: string | string[]
+  locale?: string[]
 }
 const cardinal = plurals.supplemental['plurals-type-cardinal'] as Record<
   string,
@@ -38,7 +38,7 @@ function rules(input: Record<string, string> = {}): Record<string, string> {
   return result
 }
 async function main(args: Args) {
-  const locales = ([] as string[]).concat(args.locale || [])
+  const locales = args.locale ?? []
   if (!args.outDir || !locales.length)
     throw new Error('--outDir and --locale are required')
   for (const locale of locales) {
@@ -75,5 +75,12 @@ async function main(args: Args) {
     writeFileSync(output, JSON.stringify(pack) + '\n')
   }
 }
-if (import.meta.filename === process.argv[1])
-  await main(minimist<Args>(process.argv.slice(2)))
+if (import.meta.filename === process.argv[1]) {
+  const {values} = parseArgs({
+    options: {
+      outDir: {type: 'string'},
+      locale: {type: 'string', multiple: true},
+    },
+  })
+  await main(values as Args)
+}

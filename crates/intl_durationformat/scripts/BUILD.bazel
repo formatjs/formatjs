@@ -16,8 +16,6 @@ formatjs_library(
     visibility = ["//visibility:public"],
     deps = [
         "//:node_modules/@formatjs_generated/cldr.number",
-        "//:node_modules/@types/minimist",
         "//:node_modules/@types/node",
-        "//:node_modules/minimist",
     ],
 )

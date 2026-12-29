@@ -1,8 +1,8 @@
 import {createHash} from 'node:crypto'
 import {mkdirSync, readFileSync, writeFileSync} from 'node:fs'
 import {join} from 'node:path'
-import minimist from 'minimist'
-interface Args extends minimist.ParsedArgs {
+import {parseArgs} from 'node:util'
+interface Args {
   sourceDir: string
   manifest: string
   out: string
@@ -81,5 +81,15 @@ async function main(args: Args) {
     `HKO: ${count} month starts from 200 pinned annual files\n`
   )
 }
-if (import.meta.filename === process.argv[1])
-  main(minimist(process.argv.slice(2)) as Args)
+if (import.meta.filename === process.argv[1]) {
+  const {values} = parseArgs({
+    options: {
+      sourceDir: {type: 'string'},
+      manifest: {type: 'string'},
+      out: {type: 'string'},
+      fetch: {type: 'boolean'},
+      updateHashes: {type: 'boolean'},
+    },
+  })
+  main(values as Args)
+}

@@ -1,9 +1,9 @@
 import {readFileSync, readdirSync, statSync} from 'fs'
 import {join} from 'path'
-import minimist from 'minimist'
+import {parseArgs} from 'node:util'
 
-interface Args extends minimist.ParsedArgs {
-  _: string[]
+interface Args {
+  paths: string[]
 }
 
 const PATTERN = /#packages\//
@@ -39,8 +39,7 @@ export function checkPath(targetPath: string): string[] {
   return []
 }
 
-function main(args: Args): void {
-  const paths: string[] = args._
+function main({paths}: Args): void {
   if (paths.length === 0) {
     console.error('FAIL: No files or directories provided to check')
     process.exit(1)
@@ -62,5 +61,6 @@ function main(args: Args): void {
 }
 
 if (import.meta.filename === process.argv[1]) {
-  main(minimist<Args>(process.argv.slice(2)))
+  const {positionals} = parseArgs({allowPositionals: true})
+  main({paths: positionals})
 }

@@ -198,7 +198,7 @@ def generate_src_file(name, src, entry_point = None, tool = None, chdir = None, 
         entry_point = entry_point,
         tool = tool,
         # NOTE: assumes that all scripts called here accept `--out` and
-        # also uses fs-extra + minimist.
+        # also uses fs-extra.
         args = args + [
             "--out",
             "$(rootpath %s)" % tmp_filename,
@@ -206,7 +206,6 @@ def generate_src_file(name, src, entry_point = None, tool = None, chdir = None, 
         chdir = chdir,
         srcs = data + [
             "//:node_modules/fs-extra",
-            "//:node_modules/minimist",
         ],
     )
 
@@ -404,7 +403,7 @@ def no_internal_imports_test(name, data):
         name = name,
         size = "small",
         args = ["$(rootpath %s)" % d for d in data],
-        data = data + ["//:node_modules/minimist"],
+        data = data,
         entry_point = "//tools:check_no_internal_imports",
         node_options = ["--experimental-transform-types"],
     )
@@ -421,7 +420,7 @@ def package_exports_test(name, pkg, target_compatible_with = []):
         name = name,
         size = "small",
         args = ["$(rootpath %s)" % pkg],
-        data = [pkg, "//:node_modules/minimist"],
+        data = [pkg],
         entry_point = "//tools:check_package_exports",
         node_options = ["--experimental-transform-types"],
         target_compatible_with = target_compatible_with,
@@ -447,7 +446,6 @@ def package_json_test(name, bundles, package_json = "package.json"):
         args = ["--pkg", "$(rootpath %s)" % package_json] +
                ["--bundle=$(rootpath %s)" % b for b in bundles],
         data = [package_json] + bundles + [
-            "//:node_modules/minimist",
             "//:node_modules/oxc-parser",
         ],
         entry_point = "//tools:check_package_json",

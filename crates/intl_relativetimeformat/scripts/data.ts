@@ -1,15 +1,15 @@
 import {mkdirSync, readFileSync, readdirSync, writeFileSync} from 'node:fs'
 import {basename, join} from 'node:path'
-import minimist from 'minimist'
+import {parseArgs} from 'node:util'
 import {getCanonicalLocales} from '@formatjs/intl-getcanonicallocales'
 import {ResolveLocale} from '@formatjs/intl-localematcher'
 import {defaultContent} from '@formatjs_generated/cldr.supported-locales/default-content.js'
 import type {RelativeTimeLocaleData} from '#packages/ecma402-abstract/types/relative-time.js'
-interface Args extends minimist.ParsedArgs {
+interface Args {
   outDir: string
   numberDir: string
   pluralDir: string
-  cldrFile: string | string[]
+  cldrFile?: string[]
 }
 interface IndexedPack {
   locale: string
@@ -39,7 +39,7 @@ function main(args: Args) {
   const numberLocales = [...numbers.keys()],
     pluralLocales = [...plurals.keys()]
   mkdirSync(args.outDir, {recursive: true})
-  for (const file of ([] as string[]).concat(args.cldrFile || [])) {
+  for (const file of args.cldrFile ?? []) {
     const raw = JSON.parse(readFileSync(file, 'utf8')) as RelativeTimeLocaleData
     const locale = getCanonicalLocales(raw.locale)[0]
     const number =
@@ -81,5 +81,14 @@ function main(args: Args) {
     )
   }
 }
-if (import.meta.filename === process.argv[1])
-  main(minimist(process.argv.slice(2)) as Args)
+if (import.meta.filename === process.argv[1]) {
+  const {values} = parseArgs({
+    options: {
+      outDir: {type: 'string'},
+      numberDir: {type: 'string'},
+      pluralDir: {type: 'string'},
+      cldrFile: {type: 'string', multiple: true},
+    },
+  })
+  main(values as Args)
+}

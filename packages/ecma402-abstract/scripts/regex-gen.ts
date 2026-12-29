@@ -1,10 +1,10 @@
 import process from 'node:process'
 import {outputFileSync} from 'fs-extra/esm'
-import minimist from 'minimist'
+import {parseArgs} from 'node:util'
 import symbolCodePoints from '@unicode/unicode-17.0.0/General_Category/Symbol/code-points.mjs'
 import hebrewCodePoints from '@unicode/unicode-17.0.0/Script/Hebrew/code-points.mjs'
 
-interface Args extends minimist.ParsedArgs {
+interface Args {
   out: string
 }
 
@@ -29,5 +29,6 @@ export const HEBREW_SCRIPT_RANGES = ${JSON.stringify(ranges(hebrewCodePoints))} 
 }
 
 if (import.meta.filename === process.argv[1]) {
-  main(minimist<Args>(process.argv))
+  const {values} = parseArgs({options: {out: {type: 'string'}}})
+  main(values as Args)
 }

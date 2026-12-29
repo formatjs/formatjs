@@ -1,8 +1,7 @@
 import {readFile as _readFile} from 'fs'
 import {outputFileSync} from 'fs-extra/esm'
 import stringify from 'json-stable-stringify'
-import minimist from 'minimist'
-import {promisify} from 'util'
+import {parseArgs, promisify} from 'node:util'
 import metaZones from 'cldr-core/supplemental/metaZones.json' with {type: 'json'}
 import {pack} from './packer.ts'
 import {type UnpackedData, type ZoneData} from '../types.ts'
@@ -174,7 +173,8 @@ export function applyMetaZoneOverrides(
 }
 
 const readFile = promisify(_readFile)
-interface Args extends minimist.ParsedArgs {
+interface Args {
+  files: string[]
   polyfill?: boolean
   golden?: boolean
   json?: boolean
@@ -556,8 +556,7 @@ const SPECIAL_CASES = [
 })
 
 async function main(args: Args) {
-  const {_: files, polyfill, out, golden} = args
-  const inputs = files.slice(2)
+  const {files: inputs, polyfill, out, golden} = args
   inputs.sort() // sort so result is stable
 
   const zones: Record<string, ZoneData[]> = {}
@@ -638,7 +637,14 @@ export default data`
 }
 
 if (import.meta.filename === process.argv[1]) {
-  main(
-    minimist(process.argv, {boolean: ['polyfill', 'golden', 'json']}) as Args
-  )
+  const {values, positionals} = parseArgs({
+    options: {
+      polyfill: {type: 'boolean'},
+      golden: {type: 'boolean'},
+      json: {type: 'boolean'},
+      out: {type: 'string'},
+    },
+    allowPositionals: true,
+  })
+  main({...values, files: positionals} as Args)
 }

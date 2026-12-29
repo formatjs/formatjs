@@ -8,7 +8,6 @@ ts_run_binary(
     name = "cases",
     srcs = [
         "//:node_modules/cldr-core",
-        "//:node_modules/minimist",
     ],
     outs = ["cases.tsv"],
     args = [

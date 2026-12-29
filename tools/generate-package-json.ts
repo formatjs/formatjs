@@ -1,10 +1,10 @@
 import {mkdirSync, readFileSync, writeFileSync} from 'node:fs'
 import {dirname} from 'node:path'
 
-import minimist from 'minimist'
+import {parseArgs} from 'node:util'
 import {minVersion, toComparators} from 'semver'
 
-interface Args extends minimist.ParsedArgs {
+interface Args {
   'root-package-json'?: string
   metadata?: string
   out?: string
@@ -335,5 +335,12 @@ function main(args: Args): void {
 }
 
 if (import.meta.filename === process.argv[1]) {
-  main(minimist<Args>(process.argv.slice(2)))
+  const {values} = parseArgs({
+    options: {
+      'root-package-json': {type: 'string'},
+      metadata: {type: 'string'},
+      out: {type: 'string'},
+    },
+  })
+  main(values as Args)
 }

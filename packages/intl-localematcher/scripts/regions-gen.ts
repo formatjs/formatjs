@@ -1,9 +1,9 @@
 import rawData from 'cldr-core/supplemental/territoryContainment.json' with {type: 'json'}
 import {outputFileSync} from 'fs-extra/esm'
 import stringify from 'json-stable-stringify'
-import minimist from 'minimist'
+import {parseArgs} from 'node:util'
 
-interface Args extends minimist.ParsedArgs {
+interface Args {
   out: string
 }
 
@@ -67,5 +67,6 @@ export const regions: Record<string, string[]> = ${stringify(data, {
   )
 }
 if (import.meta.filename === process.argv[1]) {
-  main(minimist<Args>(process.argv))
+  const {values} = parseArgs({options: {out: {type: 'string'}}})
+  main(values as Args)
 }

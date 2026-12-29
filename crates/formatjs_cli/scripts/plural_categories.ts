@@ -1,9 +1,9 @@
 import {writeFileSync} from 'node:fs'
-import minimist from 'minimist'
+import {parseArgs} from 'node:util'
 import plurals from 'cldr-core/supplemental/plurals.json' with {type: 'json'}
 import cldrPackage from 'cldr-core/package.json' with {type: 'json'}
 
-interface Args extends minimist.ParsedArgs {
+interface Args {
   out: string
 }
 
@@ -42,4 +42,5 @@ ${rows.join('\n')}
   )
 }
 
-main(minimist<Args>(process.argv.slice(2)))
+const {values} = parseArgs({options: {out: {type: 'string'}}})
+main(values as Args)

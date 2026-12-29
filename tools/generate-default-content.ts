@@ -1,9 +1,9 @@
 import {outputFileSync} from 'fs-extra/esm'
-import minimist from 'minimist'
+import {parseArgs} from 'node:util'
 import localeData from 'cldr-core/availableLocales.json' with {type: 'json'}
 import content from 'cldr-core/defaultContent.json' with {type: 'json'}
 
-interface Args extends minimist.ParsedArgs {
+interface Args {
   out: string
 }
 
@@ -41,5 +41,6 @@ function main(args: Args) {
 }
 
 if (import.meta.filename === process.argv[1]) {
-  main(minimist<Args>(process.argv.slice(2)))
+  const {values} = parseArgs({options: {out: {type: 'string'}}})
+  main(values as Args)
 }

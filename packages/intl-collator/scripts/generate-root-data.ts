@@ -1,4 +1,4 @@
-import minimist from 'minimist'
+import {parseArgs} from 'node:util'
 import {readFileSync} from 'node:fs'
 import {outputFileSync} from 'fs-extra/esm'
 import decompositionMappings from '@unicode/unicode-17.0.0/Decomposition_Mapping/Canonical/code-points.mjs'
@@ -203,8 +203,12 @@ function primaryReordering(source: string, entries: readonly ParsedUCAEntry[]) {
   return {starts, codes, trailing}
 }
 
-const argv = minimist(process.argv.slice(2), {
-  string: ['ucaPath', 'combiningClassPath', 'out'],
+const {values: argv} = parseArgs({
+  options: {
+    ucaPath: {type: 'string'},
+    combiningClassPath: {type: 'string'},
+    out: {type: 'string'},
+  },
 })
 
 if (!argv.ucaPath) {

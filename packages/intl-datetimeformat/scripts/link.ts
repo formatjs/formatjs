@@ -1,10 +1,10 @@
-import minimist from 'minimist'
+import {parseArgs} from 'node:util'
 import {readFileSync} from 'fs'
 import {outputFileSync} from 'fs-extra/esm'
 import stringify from 'json-stable-stringify'
 
-interface Args extends minimist.ParsedArgs {
-  input: string | string[]
+interface Args {
+  input?: string[]
   out: string
 }
 export function parseLinks(source: string): Record<string, string> {
@@ -16,8 +16,7 @@ export function parseLinks(source: string): Record<string, string> {
   return links
 }
 function main(args: Args) {
-  const {input, out} = args
-  const inputs = ([] as string[]).concat(input || [])
+  const {input: inputs = [], out} = args
   const linkMap = parseLinks(
     inputs.map(path => readFileSync(path, 'utf8')).join('\n')
   )
@@ -30,5 +29,8 @@ export default ${stringify(linkMap, {space: 2})}`
 }
 
 if (import.meta.filename === process.argv[1]) {
-  main(minimist(process.argv.slice(2)) as Args)
+  const {values} = parseArgs({
+    options: {input: {type: 'string', multiple: true}, out: {type: 'string'}},
+  })
+  main(values as Args)
 }

@@ -1,10 +1,10 @@
 import {readFileSync} from 'node:fs'
-import minimist from 'minimist'
+import {parseArgs} from 'node:util'
 import {outputFileSync} from 'fs-extra/esm'
 import raw from 'cldr-bcp47/bcp47/timezone.json' with {type: 'json'}
 
-interface Args extends minimist.ParsedArgs {
-  source: string | string[]
+interface Args {
+  source?: string[]
   tab: string
   out: string
 }
@@ -74,7 +74,7 @@ export function primaryZones(
   return result
 }
 function main(args: Args): void {
-  const paths = ([] as string[]).concat(args.source || [])
+  const paths = args.source ?? []
   const entries: Record<string, ZoneEntry> = {}
   for (const [key, value] of Object.entries(raw.keyword.u.tz)) {
     if (typeof value === 'object') entries[key] = value
@@ -89,5 +89,13 @@ function main(args: Args): void {
     `// @generated from pinned IANA and CLDR timezone identities.\nexport default ${JSON.stringify(aliases, null, 2)} as const\n`
   )
 }
-if (import.meta.filename === process.argv[1])
-  main(minimist<Args>(process.argv.slice(2)))
+if (import.meta.filename === process.argv[1]) {
+  const {values} = parseArgs({
+    options: {
+      source: {type: 'string', multiple: true},
+      tab: {type: 'string'},
+      out: {type: 'string'},
+    },
+  })
+  main(values as Args)
+}

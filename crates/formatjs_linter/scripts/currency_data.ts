@@ -1,10 +1,10 @@
 import {writeFileSync} from 'node:fs'
-import minimist from 'minimist'
+import {parseArgs} from 'node:util'
 import currencyData from 'cldr-core/supplemental/currencyData.json' with {type: 'json'}
 import cldrPackage from 'cldr-core/package.json' with {type: 'json'}
 import enCurrencies from 'cldr-numbers-full/main/en/currencies.json' with {type: 'json'}
 
-interface Args extends minimist.ParsedArgs {
+interface Args {
   out: string
 }
 
@@ -169,4 +169,5 @@ ${dollarPrefixRows}
   )
 }
 
-main(minimist<Args>(process.argv.slice(2)))
+const {values} = parseArgs({options: {out: {type: 'string'}}})
+main(values as Args)

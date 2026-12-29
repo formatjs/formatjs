@@ -228,11 +228,9 @@ test_suite(
 ts_binary(
     name = "build_typesense_index_tool",
     data = [
-        "//:node_modules/@types/minimist",
         "//:node_modules/@types/node",
         "//:node_modules/fast-glob",
         "//:node_modules/gray-matter",
-        "//:node_modules/minimist",
     ],
     entry_point = "scripts/build-typesense-index.ts",
 )
@@ -241,9 +239,7 @@ ts_binary(
 ts_binary(
     name = "upload_typesense_index_tool",
     data = [
-        "//:node_modules/@types/minimist",
         "//:node_modules/@types/node",
-        "//:node_modules/minimist",
         "//:node_modules/typesense",
     ],
     entry_point = "scripts/upload-typesense-index.ts",
@@ -265,10 +261,8 @@ ts_run_binary(
 ts_binary(
     name = "generate_sitemap_tool",
     data = [
-        "//:node_modules/@types/minimist",
         "//:node_modules/@types/node",
         "//:node_modules/fast-glob",
-        "//:node_modules/minimist",
     ],
     entry_point = "scripts/generate-sitemap.ts",
 )
@@ -285,10 +279,8 @@ generate_src_file(
 ts_binary(
     name = "extract_metadata_tool",
     data = [
-        "//:node_modules/@types/minimist",
         "//:node_modules/@types/node",
         "//:node_modules/fast-glob",
-        "//:node_modules/minimist",
     ],
     entry_point = "scripts/extract-metadata.ts",
 )

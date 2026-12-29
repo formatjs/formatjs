@@ -8,6 +8,5 @@ ts_binary(
     deps = [
         "//:node_modules/@formatjs_generated/cldr.collation",
         "//:node_modules/@types/node",
-        "//:node_modules/minimist",
     ],
 )

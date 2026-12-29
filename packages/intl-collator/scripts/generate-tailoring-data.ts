@@ -2,7 +2,7 @@ import {canonicalCollation} from './canonical-collation.js'
 import {basename} from 'node:path'
 import {readdirSync, readFileSync, statSync} from 'node:fs'
 import {outputFileSync} from 'fs-extra/esm'
-import minimist from 'minimist'
+import {parseArgs} from 'node:util'
 import {
   parseLDMLCollations,
   type CollationRule,
@@ -98,8 +98,13 @@ function serialize(value: unknown): string {
   return JSON.stringify(value)
 }
 
-const argv = minimist(process.argv.slice(2), {
-  string: ['collationDir', 'collationPath', 'collationPaths', 'out'],
+const {values: argv} = parseArgs({
+  options: {
+    collationDir: {type: 'string'},
+    collationPath: {type: 'string'},
+    collationPaths: {type: 'string'},
+    out: {type: 'string'},
+  },
 })
 
 if (!argv.collationDir && !argv.collationPath && !argv.collationPaths) {

@@ -1,9 +1,9 @@
 import {readFileSync, existsSync, statSync, readdirSync} from 'fs'
 import {join} from 'path'
-import minimist from 'minimist'
+import {parseArgs} from 'node:util'
 
-interface Args extends minimist.ParsedArgs {
-  _: string[]
+interface Args {
+  pkgDir?: string
 }
 
 export function collectPaths(
@@ -81,8 +81,7 @@ export function validatePackageExports(pkgDir: string): string[] {
   return errors
 }
 
-function main(args: Args): void {
-  const pkgDir = args._[0]
+function main({pkgDir}: Args): void {
   if (!pkgDir) {
     console.error('Usage: check_package_exports <pkg-dir>')
     process.exit(1)
@@ -100,5 +99,6 @@ function main(args: Args): void {
 }
 
 if (import.meta.filename === process.argv[1]) {
-  main(minimist<Args>(process.argv.slice(2)))
+  const {positionals} = parseArgs({allowPositionals: true})
+  main({pkgDir: positionals[0]})
 }

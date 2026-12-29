@@ -8,7 +8,7 @@ import type {
 import plurals from 'cldr-core/supplemental/plurals.json' with {type: 'json'}
 import ordinals from 'cldr-core/supplemental/ordinals.json' with {type: 'json'}
 import pluralRanges from 'cldr-core/supplemental/pluralRanges.json' with {type: 'json'}
-import minimist from 'minimist'
+import {parseArgs} from 'node:util'
 import {PluralRulesCompiler} from './plural-rules-compiler.ts'
 import {
   loadCompactExponents,
@@ -107,7 +107,7 @@ async function generateLocaleData(
   }
 }
 
-interface Args extends minimist.ParsedArgs {
+interface Args {
   outDir: string
   out: string
 }
@@ -148,5 +148,8 @@ export const supportedLocales: string[] = ${JSON.stringify(locales)}
   }
 }
 if (import.meta.filename === process.argv[1]) {
-  main(minimist<Args>(process.argv))
+  const {values} = parseArgs({
+    options: {outDir: {type: 'string'}, out: {type: 'string'}},
+  })
+  main(values as Args)
 }

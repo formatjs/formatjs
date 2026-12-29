@@ -1,4 +1,4 @@
-import minimist from 'minimist'
+import {parseArgs} from 'node:util'
 import {outputFileSync} from 'fs-extra/esm'
 import stringify from 'json-stable-stringify'
 
@@ -56,5 +56,6 @@ export type NumberingSystemsKey = keyof typeof numberingSystems`
 }
 
 if (import.meta.filename === process.argv[1]) {
-  main(minimist<Args>(process.argv))
+  const {values} = parseArgs({options: {out: {type: 'string'}}})
+  main(values as Args)
 }
