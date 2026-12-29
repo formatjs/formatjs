@@ -2,6 +2,7 @@ use anyhow::Result;
 use formatjs_icu_messageformat_parser::{
     Parser as IcuParser, ParserOptions, print_ast, try_hoist_selectors,
 };
+use formatjs_linter::util::decode_jsx_string;
 use oxc::ast_visit::{Visit, walk};
 use oxc_allocator::Allocator;
 use oxc_ast::ast::*;
@@ -582,10 +583,12 @@ impl<'a> MessageExtractor<'a> {
                     if let Some(value) = &jsx_attr.value {
                         match value {
                             JSXAttributeValue::StringLiteral(lit) => {
-                                let Some(val) = lit.value.as_str() else {
+                                // The parser keeps entities such as `&nbsp;`, but the JSX compiler
+                                // decodes them, so decode them to extract the message it renders.
+                                let Some(val) = lit.value.as_str().and_then(decode_jsx_string)
+                                else {
                                     return;
                                 };
-                                let val = val.to_owned();
                                 match attr_name {
                                     "id" => descriptor.id = Some(val),
                                     "defaultMessage" => {

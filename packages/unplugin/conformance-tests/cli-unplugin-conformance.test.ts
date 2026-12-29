@@ -110,6 +110,20 @@ describe('formatjs_cli vs @formatjs/unplugin conformance', () => {
     )
   })
 
+  test('entities in JSX attributes produce the same IDs', async () => {
+    await assertConformance(
+      `import {FormattedMessage} from 'react-intl';
+       const messages = <>
+         <FormattedMessage defaultMessage="Fish &amp; chips" />
+         <FormattedMessage defaultMessage="a&nbsp;b" description="1 &lt; 2" />
+         <FormattedMessage defaultMessage="It&#8217;s &#x1F600; &quot;ok&quot;" />
+         <FormattedMessage defaultMessage="AT&T &unknown; &amp;lt;" />
+         <FormattedMessage defaultMessage={'raw &amp; text'} />
+       </>;`,
+      'jsx-entities.tsx'
+    )
+  })
+
   test('empty descriptions preserve generated IDs', async () => {
     await assertConformance(
       `import {FormattedMessage, defineMessage} from 'react-intl';

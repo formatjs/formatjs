@@ -645,6 +645,18 @@ describe('@formatjs/unplugin transform', () => {
         `<FormattedMessage id="${expectedId}" defaultMessage="&copy; &hellip; &mdash;" />`
       )
     })
+
+    test('keeps HTML entities JSX compilers do not decode', () => {
+      const expectedId = interpolateName(
+        {resourcePath: '/path/to/file.tsx'} as any,
+        '[sha512:contenthash:base64:6]',
+        {content: '&check; \u2329'}
+      )
+
+      expect(t(`<FormattedMessage defaultMessage="&check; &lang;" />`)).toBe(
+        `<FormattedMessage id="${expectedId}" defaultMessage="&check; &lang;" />`
+      )
+    })
   })
 
   describe('member expressions', () => {
