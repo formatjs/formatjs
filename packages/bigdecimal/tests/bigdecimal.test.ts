@@ -109,6 +109,32 @@ describe('BigDecimal', () => {
       expect(new BigDecimal('NaN').isNaN()).toBe(true)
     })
 
+    it('rejects malformed decimal strings instead of silently misparsing them', () => {
+      for (const input of [
+        '',
+        '.',
+        '+',
+        '-',
+        'e5',
+        '1e',
+        '1e+',
+        '1e1.5',
+        '1.2.3',
+        '0x10',
+        '1_000',
+        'abc',
+      ]) {
+        expect(() => new BigDecimal(input), input).toThrow(
+          `Invalid argument: ${input}`
+        )
+      }
+      // Valid forms keep parsing exactly.
+      expect(new BigDecimal('.5').toString()).toBe('0.5')
+      expect(new BigDecimal('5.').toString()).toBe('5')
+      expect(new BigDecimal('+5e+2').toString()).toBe('500')
+      expect(new BigDecimal(' 12.5 ').toString()).toBe('12.5')
+    })
+
     it('handles string "Infinity"', () => {
       expect(new BigDecimal('Infinity').isFinite()).toBe(false)
       expect(new BigDecimal('Infinity').isPositive()).toBe(true)
