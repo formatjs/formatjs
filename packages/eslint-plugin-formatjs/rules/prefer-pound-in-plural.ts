@@ -194,7 +194,8 @@ function verifyAst(
 }
 
 function checkNode(context: Rule.RuleContext, node: Node) {
-  const msgs = extractMessages(node, getSettings(context))
+  const settings = getSettings(context)
+  const msgs = extractMessages(node, settings)
 
   for (const [
     {
@@ -208,7 +209,10 @@ function checkNode(context: Rule.RuleContext, node: Node) {
 
     let ast: MessageFormatElement[]
     try {
-      ast = parse(defaultMessage, {captureLocation: true})
+      ast = parse(defaultMessage, {
+        ignoreTag: settings.ignoreTag,
+        captureLocation: true,
+      })
     } catch (e) {
       context.report({
         node: messageNode,
