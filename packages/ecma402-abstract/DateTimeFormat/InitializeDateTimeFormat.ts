@@ -54,6 +54,25 @@ const rangePatternStartsWith = String.prototype.startsWith
 const rangePatternEndsWith = String.prototype.endsWith
 const rangeTextWidthFields = ['weekday', 'month'] as const
 
+// Ranges with a time repeat the single date pattern, so its year width and its
+// 2-digit month and day apply. Date-only ranges keep the interval's numeric month and day.
+// https://unicode.org/reports/tr35/tr35-dates.html#intervalFormats
+function matchDateWidths(
+  field: TABLE_2 | 'default',
+  range: RangePatterns,
+  format: IntlDateTimeFormatInternal
+): Partial<RangePatterns> {
+  const widths = {__proto__: null} as unknown as Partial<RangePatterns>
+  if (range.hour === undefined) return widths
+  if (range.year && format.year) widths.year = format.year
+  // With seconds ICU has no intervals and writes a shared date without 2-digit widths.
+  if (field === 'default' && range.second !== undefined) return widths
+  if (range.month === 'numeric' && format.month === '2-digit')
+    widths.month = '2-digit'
+  if (range.day && format.day === '2-digit') widths.day = '2-digit'
+  return widths
+}
+
 function matchRangeWidths(
   ranges: Formats['rangePatterns'],
   format: IntlDateTimeFormatInternal,
@@ -79,6 +98,10 @@ function matchRangeWidths(
   if (format.year === '2-digit') widths.year = '2-digit'
   if (
     !objectKeys(widths).length &&
+    (format.hour === undefined ||
+      (format.year === undefined &&
+        format.month !== '2-digit' &&
+        format.day !== '2-digit')) &&
     format.era !== 'long' &&
     format.timeZoneName === undefined &&
     options.dayPeriod === undefined &&
@@ -139,6 +162,7 @@ function matchRangeWidths(
       ...(range.month === 'numeric' || range.month === '2-digit'
         ? {month: range.month}
         : {}),
+      ...matchDateWidths(field, range, format),
       ...(timeZoneName ? {timeZoneName} : {}),
       ...(options.fractionalSecondDigits !== undefined
         ? {fractionalSecondDigits: options.fractionalSecondDigits}

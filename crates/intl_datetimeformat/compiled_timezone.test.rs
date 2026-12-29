@@ -640,6 +640,77 @@ fn month_day_ranges_across_years_show_the_year() {
 }
 
 #[test]
+fn requested_date_widths_are_kept_in_ranges_with_a_time() {
+    use formatjs_intl_datetimeformat::{
+        DateTimeValue,
+        fields::{Components, NumericWidth, Width},
+        registry::ResolutionOptions,
+        selection::Options,
+    };
+
+    let runtime = Runtime::with_compiled_data();
+    for (locale, second, same_day, cross_month) in [
+        (
+            "en",
+            None,
+            "01/05/2026, 9:00\u{2009}–\u{2009}10:00\u{202f}AM",
+            "01/05/2026, 9:00\u{202f}AM\u{2009}–\u{2009}02/08/2026, 9:00\u{202f}AM",
+        ),
+        // With seconds ICU has no intervals and writes a shared date without 2-digit widths.
+        (
+            "en",
+            Some(NumericWidth::TwoDigit),
+            "1/5/2026, 9:00:00\u{202f}AM\u{2009}–\u{2009}10:00:00\u{202f}AM",
+            "01/05/2026, 9:00:00\u{202f}AM\u{2009}–\u{2009}02/08/2026, 9:00:00\u{202f}AM",
+        ),
+        // The closest cs interval date is dd.MM.yy.
+        (
+            "cs",
+            None,
+            "05.01.2026 9:00–10:00",
+            "05.01.2026 9:00\u{2009}–\u{2009}08.02.2026 9:00",
+        ),
+        (
+            "zh-Hans",
+            None,
+            "2026/01/05 09:00–10:00",
+            "2026/01/05 09:00 – 2026/02/08 09:00",
+        ),
+    ] {
+        let construction = runtime.begin();
+        let resolution = construction
+            .resolve(&[locale.into()], &ResolutionOptions::default())
+            .unwrap();
+        let zone = construction.time_zone(Some("UTC")).unwrap();
+        let config = construction
+            .capture(
+                resolution,
+                Components {
+                    year: Some(NumericWidth::Numeric),
+                    month: Some(Width::TwoDigit),
+                    day: Some(NumericWidth::TwoDigit),
+                    hour: Some(NumericWidth::TwoDigit),
+                    minute: Some(NumericWidth::TwoDigit),
+                    second,
+                    ..Components::default()
+                },
+            )
+            .unwrap()
+            .select(&Options::default())
+            .unwrap();
+        let dtf = construction.finish(config, zone);
+        let range = |start, end| {
+            dtf.format_range(&DateTimeValue::Number(start), &DateTimeValue::Number(end))
+                .unwrap()
+        };
+        // 2026-01-05T09:00Z to 2026-01-05T10:00Z
+        assert_eq!(range(1_767_603_600_000.0, 1_767_607_200_000.0), same_day);
+        // 2026-01-05T09:00Z to 2026-02-08T09:00Z
+        assert_eq!(range(1_767_603_600_000.0, 1_770_541_200_000.0), cross_month);
+    }
+}
+
+#[test]
 fn range_widths_for_date_style_short_parts_numeric_md_and_long_era() {
     use formatjs_intl_datetimeformat::{
         DateTimeValue,
