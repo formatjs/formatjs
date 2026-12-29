@@ -65,9 +65,10 @@ pr.selectRange(1, 5) // "other" (1-5 items)
 #### ES モジュール
 
 ```js
-import {PluralRules} from '@formatjs/intl-pluralrules'
+import '@formatjs/intl-pluralrules/polyfill-force.js'
+import '@formatjs/intl-pluralrules/locale-data/en.js'
 
-const pr = new PluralRules('en')
+const pr = new Intl.PluralRules('en')
 pr.select(0) // "other"
 ```
 

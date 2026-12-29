@@ -226,10 +226,11 @@ range.formatRange(0.2, 0.3) // "20% – 30%"
 #### ES 모듈
 
 ```js
-import {NumberFormat} from '@formatjs/intl-numberformat'
+import '@formatjs/intl-numberformat/polyfill-force.js'
+import '@formatjs/intl-numberformat/locale-data/en.js'
 
 // Currency with accounting sign
-const currency = new NumberFormat('en', {
+const currency = new Intl.NumberFormat('en', {
   style: 'currency',
   currency: 'USD',
   currencySign: 'accounting',
