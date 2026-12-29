@@ -297,6 +297,23 @@ describe('format API', () => {
       ).toBe('1/6/2026, 12:10:00 AM')
     })
 
+    it.each(['message', 'default message'])(
+      'formats date and time skeletons of a %s in the configured time zone',
+      kind => {
+        config.timeZone = 'Pacific/Kiritimati'
+        const text = '{now, date, ::yMMdd}, {now, time, ::Hmm}'
+        config.messages!.skeleton = kind === 'message' ? text : undefined
+
+        // It is the 6th in this time zone only
+        expect(
+          formatMessage(
+            {id: 'skeleton', defaultMessage: text},
+            {now: Date.UTC(2026, 0, 5, 10, 10)}
+          )
+        ).toBe('01/06/2026, 00:10')
+      }
+    )
+
     describe('fallbacks', () => {
       it('formats message with missing named formats', () => {
         const {locale, messages} = config
