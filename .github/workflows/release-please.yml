@@ -34,6 +34,12 @@ jobs:
           disk-cache: ${{ github.workflow }}
           repository-cache: true
 
+      # Only the graph build below uses the remote cache. Later Bazel commands
+      # crash on repository files that were left there:
+      # https://github.com/bazelbuild/bazel/issues/31197
+      - name: Disable the remote repo contents cache
+        run: echo 'startup --noexperimental_remote_repo_contents_cache' >> .bazelrc.user
+
       - name: Setup Node.js
         uses: actions/setup-node@v7
         with:

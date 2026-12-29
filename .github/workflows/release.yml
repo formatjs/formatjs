@@ -30,6 +30,11 @@ jobs:
           disk-cache: ${{ github.workflow }}-native-packages
           repository-cache: true
 
+      # Avoid Bazel crashes on repository files that were left in the remote
+      # cache: https://github.com/bazelbuild/bazel/issues/31197
+      - name: Disable the remote repo contents cache
+        run: echo 'startup --noexperimental_remote_repo_contents_cache' >> .bazelrc.user
+
       - name: Build Packages
         env:
           DARWIN_X64_SELECTED: ${{ contains(fromJSON(inputs.npm_paths), 'packages/cli-native-darwin-x64') }}
@@ -317,6 +322,12 @@ jobs:
           bazelisk-cache: true
           disk-cache: ${{ github.workflow }}
           repository-cache: true
+
+      # Some Bazel commands below have no remote cache key and can crash on
+      # repository files that were left in the remote cache:
+      # https://github.com/bazelbuild/bazel/issues/31197
+      - name: Disable the remote repo contents cache
+        run: echo 'startup --noexperimental_remote_repo_contents_cache' >> .bazelrc.user
 
       - name: Setup pnpm
         uses: pnpm/action-setup@v6
