@@ -954,6 +954,7 @@ export class Parser {
         case 125 /* `}` */: {
           if (nestedBraces > 0) {
             nestedBraces -= 1
+            this.bump()
           } else {
             return {
               val: this.message.slice(startPosition.offset, this.offset()),

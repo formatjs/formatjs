@@ -242,6 +242,19 @@ fn test_print_number() {
 }
 
 #[test]
+fn test_print_style_with_quotes_or_braces() {
+    for input in [
+        "{today, date, 'y{m}'}",
+        "{today, date, yyyy 'o''clock {x}'}",
+        "{today, time, {hh}:mm}",
+        "{count, number, '{'#,##0'}'}",
+        "{count, number, #,##0 '<b>'}",
+    ] {
+        assert_eq!(print_ast(&parse_message(input)), input);
+    }
+}
+
+#[test]
 fn test_print_date() {
     let elem = DateElement {
         value: "today".to_string(),
