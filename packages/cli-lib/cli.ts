@@ -124,6 +124,7 @@ sentences are not translator-friendly.`
       `Whether to follow symbolic links when traversing directories. Defaults to true for compatibility with pnpm symlinked node_modules. Use --no-follow-links to disable.`,
       true
     )
+    .addOption(new Option('--no-follow-links').hideHelp())
     .action(async (filePatterns: string[], cmdObj: ExtractCLIOptions) => {
       debug('File pattern:', filePatterns)
       debug('Options:', cmdObj)
@@ -198,6 +199,7 @@ sentences are not translator-friendly.`
       `Whether to follow symbolic links when traversing directories. Defaults to true for compatibility with pnpm symlinked node_modules. Use --no-follow-links to disable.`,
       true
     )
+    .addOption(new Option('--no-follow-links').hideHelp())
     .action(async (filePatterns: string[], opts: CompileCLIOpts) => {
       debug('File pattern:', filePatterns)
       debug('Options:', opts)
@@ -294,6 +296,7 @@ sentences are not translator-friendly.`
       `Whether to follow symbolic links when traversing directories. Defaults to true for compatibility with pnpm symlinked node_modules. Use --no-follow-links to disable.`,
       true
     )
+    .addOption(new Option('--no-follow-links').hideHelp())
     .action(async (filePatterns: string[], opts: VerifyOpts) => {
       debug('File pattern:', filePatterns)
       debug('Options:', opts)

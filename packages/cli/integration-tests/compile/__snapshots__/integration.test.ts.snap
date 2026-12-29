@@ -186,7 +186,7 @@ Options:
       --ignore-tag
           Treat HTML/XML tags as string literals instead of parsing them as tag tokens
 
-      --follow-links <FOLLOW_LINKS>
+      --follow-links [<FOLLOW_LINKS>]
           Whether to follow symbolic links when traversing directories. Defaults to true for compatibility with fast-glob behavior (e.g., pnpm symlinked node_modules). Use --no-follow-links to disable
           
           [default: true]
