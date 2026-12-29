@@ -1,13 +1,27 @@
 import {ErrorCode, FormatError} from 'intl-messageformat'
 import {IntlFormatError} from '#packages/intl/error.js'
 import {
+  type FormatPluralOptions,
   type Formatters,
   type IntlFormatters,
   type OnErrorFn,
 } from '#packages/intl/types.js'
 import {filterProps} from '#packages/intl/utils.js'
 
-const PLURAL_FORMAT_OPTIONS: Array<keyof Intl.PluralRulesOptions> = ['type']
+const PLURAL_FORMAT_OPTIONS: Array<keyof FormatPluralOptions> = [
+  'type',
+  'minimumIntegerDigits',
+  'minimumFractionDigits',
+  'maximumFractionDigits',
+  'minimumSignificantDigits',
+  'maximumSignificantDigits',
+  'roundingPriority',
+  'roundingIncrement',
+  'roundingMode',
+  'trailingZeroDisplay',
+  'notation',
+  'compactDisplay',
+]
 
 export function formatPlural(
   {

@@ -339,6 +339,26 @@ intl.formatNumber(1000, {
 ```ts
 type PluralFormatOptions = {
   type?: 'cardinal' | 'ordinal' = 'cardinal'
+  minimumIntegerDigits?: number
+  minimumFractionDigits?: number
+  maximumFractionDigits?: number
+  minimumSignificantDigits?: number
+  maximumSignificantDigits?: number
+  roundingPriority?: 'auto' | 'morePrecision' | 'lessPrecision'
+  roundingIncrement?: number
+  roundingMode?:
+    | 'ceil'
+    | 'floor'
+    | 'expand'
+    | 'trunc'
+    | 'halfCeil'
+    | 'halfFloor'
+    | 'halfExpand'
+    | 'halfTrunc'
+    | 'halfEven'
+  trailingZeroDisplay?: 'auto' | 'stripIfInteger'
+  notation?: 'standard' | 'scientific' | 'engineering' | 'compact'
+  compactDisplay?: 'short' | 'long'
 }
 
 function formatPlural(
