@@ -558,7 +558,7 @@ export class BigDecimal {
     // Use log laws: log10(leading × 10^shift) = log10(leading) + shift
     // This avoids Math.pow(10, shift) overflow for shift > 308
     let log10Mantissa: number
-    if (digits <= 15) {
+    if (digits <= 17) {
       log10Mantissa = mathLog10(NumberConstructor(absMantissa))
     } else {
       const shift = digits - 17

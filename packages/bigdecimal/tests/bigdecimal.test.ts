@@ -523,6 +523,18 @@ describe('BigDecimal', () => {
       expect(new BigDecimal('0.0099').log(10).floor().toString()).toBe('-3')
     })
 
+    it.each([
+      ['123456789012345', 14], // 15 digits
+      ['1234567890123456', 15],
+      ['12345678901234567', 16],
+      ['123456789012345678', 17],
+      ['1.234567890123456', 0],
+    ])('log10(%s).floor() = %i', (value, expected) => {
+      expect(new BigDecimal(value).log(10).floor().toString()).toBe(
+        String(expected)
+      )
+    })
+
     it('log10 handles very large mantissa (>10^325) without overflow', () => {
       // Regression: Math.pow(10, shift) overflows to Infinity for shift > 308
       const big = '1' + '0'.repeat(350)
