@@ -3,6 +3,24 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [8.6.2](https://github.com/formatjs/formatjs/compare/eslint-plugin-formatjs@8.6.1...eslint-plugin-formatjs@8.6.2) (2026-12-29)
+
+
+### Bug Fixes
+
+* **eslint-plugin-formatjs:** check plurals inside select and tags in no-offset and enforce-plural-rules ([#8663](https://github.com/formatjs/formatjs/issues/8663)) ([2ddf5f6](https://github.com/formatjs/formatjs/commit/2ddf5f6e3d95fc0be0f18720358c6818d99f8335))
+* **eslint-plugin-formatjs:** check text after a tag in no-multiple-whitespaces ([#8662](https://github.com/formatjs/formatjs/issues/8662)) ([4759259](https://github.com/formatjs/formatjs/commit/4759259a7b08bb1a98c8104ecc39e07e77d45712))
+* **eslint-plugin-formatjs:** ignore plurals with an offset in prefer-pound-in-plural ([#8659](https://github.com/formatjs/formatjs/issues/8659)) ([35c8bc2](https://github.com/formatjs/formatjs/commit/35c8bc2983b2294e58495f1921c92b6acf84de06))
+* **eslint-plugin-formatjs:** replace the right 1 in no-missing-icu-plural-one-placeholders ([#8670](https://github.com/formatjs/formatjs/issues/8670)) ([8a0c774](https://github.com/formatjs/formatjs/commit/8a0c7741b0104f3b1edf1e52b1776f819345025a))
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @formatjs/icu-messageformat-parser bumped to 3.5.24
+    * @formatjs/ts-transformer bumped to 6.0.0
+
 ## [8.6.1](https://github.com/formatjs/formatjs/compare/eslint-plugin-formatjs@8.6.0...eslint-plugin-formatjs@8.6.1) (2026-12-19)
 
 

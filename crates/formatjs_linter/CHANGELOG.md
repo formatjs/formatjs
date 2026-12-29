@@ -1,5 +1,32 @@
 # Changelog
 
+## [1.0.0](https://github.com/formatjs/formatjs/compare/formatjs_linter_v0.8.1...formatjs_linter_v1.0.0) (2026-12-29)
+
+
+### ⚠ BREAKING CHANGES
+
+* HTML entities in JSX attributes, such as `defaultMessage="Fish &amp; chips"`, are now decoded the way JSX compilers decode them before message IDs are generated ([#8682](https://github.com/formatjs/formatjs/issues/8682)). Generated IDs change for messages with such entities. Upgrade `formatjs extract` (`@formatjs/cli`, `@formatjs/cli-lib` or `formatjs_cli`), `@formatjs/ts-transformer` and `@formatjs/unplugin` together, then extract messages again and update translation catalogs. The `enforce-id` rule in `formatjs_linter` expects the new IDs.
+
+### Bug Fixes
+
+* **@formatjs/ts-transformer:** decode entities in JSX attributes in all extractors ([#8682](https://github.com/formatjs/formatjs/issues/8682)) ([50dede0](https://github.com/formatjs/formatjs/commit/50dede02c241015ae751d624667803176d4a7182)), closes [#8671](https://github.com/formatjs/formatjs/issues/8671)
+* **eslint-plugin-formatjs:** check plurals inside select and tags in no-offset and enforce-plural-rules ([#8663](https://github.com/formatjs/formatjs/issues/8663)) ([2ddf5f6](https://github.com/formatjs/formatjs/commit/2ddf5f6e3d95fc0be0f18720358c6818d99f8335))
+* **eslint-plugin-formatjs:** check text after a tag in no-multiple-whitespaces ([#8662](https://github.com/formatjs/formatjs/issues/8662)) ([4759259](https://github.com/formatjs/formatjs/commit/4759259a7b08bb1a98c8104ecc39e07e77d45712))
+* **eslint-plugin-formatjs:** ignore plurals with an offset in prefer-pound-in-plural ([#8659](https://github.com/formatjs/formatjs/issues/8659)) ([35c8bc2](https://github.com/formatjs/formatjs/commit/35c8bc2983b2294e58495f1921c92b6acf84de06))
+* **eslint-plugin-formatjs:** replace the right 1 in no-missing-icu-plural-one-placeholders ([#8670](https://github.com/formatjs/formatjs/issues/8670)) ([8a0c774](https://github.com/formatjs/formatjs/commit/8a0c7741b0104f3b1edf1e52b1776f819345025a))
+
+
+### Documentation
+
+* add migration notes for JSX entity decoding in message IDs ([#8684](https://github.com/formatjs/formatjs/issues/8684)) ([eb39aaa](https://github.com/formatjs/formatjs/commit/eb39aaa130c6b3bebe1603a632da7188245614e2))
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * formatjs_icu_messageformat_parser bumped from 2.0.1 to 2.0.3
+
 ## [0.8.1](https://github.com/formatjs/formatjs/compare/formatjs_linter_v0.8.0...formatjs_linter_v0.8.1) (2026-12-22)
 
 

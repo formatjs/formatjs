@@ -3,6 +3,25 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [13.0.1](https://github.com/formatjs/formatjs/compare/react-intl@13.0.0...react-intl@13.0.1) (2026-12-29)
+
+
+### Bug Fixes
+
+* **deps:** update dependency @formatjs/intl to v6.2.3 ([#8626](https://github.com/formatjs/formatjs/issues/8626)) ([08e9225](https://github.com/formatjs/formatjs/commit/08e92252b964358f2146bb1ec5b48138d9a74d2b))
+* **deps:** update formatjs monorepo ([#8619](https://github.com/formatjs/formatjs/issues/8619)) ([4416543](https://github.com/formatjs/formatjs/commit/441654383c2804c23f3f00fc251e2294259b64e5))
+* **react-intl:** allow plural units with updateIntervalInSeconds ([#8693](https://github.com/formatjs/formatjs/issues/8693)) ([32dad10](https://github.com/formatjs/formatjs/commit/32dad1088620c0894fb4198d468a0d1faee6e745))
+* **react-intl:** do not loop when FormattedRelativeTime gets NaN or null ([#8691](https://github.com/formatjs/formatjs/issues/8691)) ([b26ab62](https://github.com/formatjs/formatjs/commit/b26ab624384c36009cdcf111c6dda7b99e292020))
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @formatjs/icu-messageformat-parser bumped to 3.5.24
+    * @formatjs/intl bumped to 6.2.4
+    * intl-messageformat bumped to 13.1.0
+
 ## [13.0.0](https://github.com/formatjs/formatjs/compare/react-intl@12.2.4...react-intl@13.0.0) (2026-12-19)
 
 

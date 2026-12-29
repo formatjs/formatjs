@@ -1,5 +1,16 @@
 # Changelog
 
+## [1.1.4](https://github.com/formatjs/formatjs/compare/formatjs_intl_durationformat_v1.1.3...formatjs_intl_durationformat_v1.1.4) (2026-12-29)
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * formatjs_intl_locale bumped from 1.1.0 to 1.1.1
+    * formatjs_intl_numberformat bumped from 0.3.5 to 0.3.6
+    * formatjs_intl_listformat bumped from 1.0.5 to 1.0.6
+
 ## [1.1.3](https://github.com/formatjs/formatjs/compare/formatjs_intl_durationformat_v1.1.2...formatjs_intl_durationformat_v1.1.3) (2026-12-12)
 
 

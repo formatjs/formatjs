@@ -3,6 +3,15 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [5.6.2](https://github.com/formatjs/formatjs/compare/@formatjs/intl-locale@5.6.1...@formatjs/intl-locale@5.6.2) (2026-12-29)
+
+
+### Bug Fixes
+
+* **@formatjs/intl-locale:** return text direction for script variants ([#8632](https://github.com/formatjs/formatjs/issues/8632)) ([975710c](https://github.com/formatjs/formatjs/commit/975710c976daf3fe902c6774020a4505c02b030a))
+* **@formatjs/intl-locale:** return time zones by CLDR region ([#8628](https://github.com/formatjs/formatjs/issues/8628)) ([8aabd4c](https://github.com/formatjs/formatjs/commit/8aabd4cfbef9a2375210dfe41d69a00d27a42778))
+* **@formatjs/intl-locale:** start ISO 8601 weeks on Monday ([#8634](https://github.com/formatjs/formatjs/issues/8634)) ([9379a8d](https://github.com/formatjs/formatjs/commit/9379a8deea03646cd8dee2fc6486c19de454197f))
+
 ## [5.6.1](https://github.com/formatjs/formatjs/compare/@formatjs/intl-locale@5.6.0...@formatjs/intl-locale@5.6.1) (2026-12-18)
 
 

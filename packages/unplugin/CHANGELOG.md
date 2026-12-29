@@ -3,6 +3,32 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [3.0.0](https://github.com/formatjs/formatjs/compare/@formatjs/unplugin@2.1.13...@formatjs/unplugin@3.0.0) (2026-12-29)
+
+
+### ⚠ BREAKING CHANGES
+
+* HTML entities in JSX attributes, such as `defaultMessage="Fish &amp; chips"`, are now decoded the way JSX compilers decode them before message IDs are generated ([#8682](https://github.com/formatjs/formatjs/issues/8682)). Generated IDs change for messages with such entities. Upgrade `formatjs extract` (`@formatjs/cli`, `@formatjs/cli-lib` or `formatjs_cli`), `@formatjs/ts-transformer` and `@formatjs/unplugin` together, then extract messages again and update translation catalogs. The `enforce-id` rule in `formatjs_linter` expects the new IDs.
+
+### Bug Fixes
+
+* **@formatjs/ts-transformer:** decode entities in JSX attributes in all extractors ([#8682](https://github.com/formatjs/formatjs/issues/8682)) ([50dede0](https://github.com/formatjs/formatjs/commit/50dede02c241015ae751d624667803176d4a7182)), closes [#8671](https://github.com/formatjs/formatjs/issues/8671)
+* **@formatjs/unplugin:** write message ids as valid JSX attributes ([#8672](https://github.com/formatjs/formatjs/issues/8672)) ([9f35a43](https://github.com/formatjs/formatjs/commit/9f35a437d8ffe36bb37407d4ce10d17b7806b286))
+
+
+### Documentation
+
+* add migration notes for JSX entity decoding in message IDs ([#8684](https://github.com/formatjs/formatjs/issues/8684)) ([eb39aaa](https://github.com/formatjs/formatjs/commit/eb39aaa130c6b3bebe1603a632da7188245614e2))
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @formatjs/cli-lib bumped to 11.0.0
+    * @formatjs/icu-messageformat-parser bumped to 3.5.24
+    * @formatjs/ts-transformer bumped to 6.0.0
+
 ## [2.1.13](https://github.com/formatjs/formatjs/compare/@formatjs/unplugin@2.1.12...@formatjs/unplugin@2.1.13) (2026-12-22)
 
 

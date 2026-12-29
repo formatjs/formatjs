@@ -27,7 +27,7 @@ generate_package_json(
         "url": "https://github.com/formatjs/formatjs.git",
         "directory": "packages/cli-native-darwin-x64",
     },
-    version = "1.1.23",  # x-release-please-version
+    version = "1.1.24",  # x-release-please-version
     exports = {
         ".": "./formatjs_cli_napi.node",
     },
