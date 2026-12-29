@@ -94,6 +94,12 @@ describe('<FormattedRelativeTime>', () => {
     expect(onError.mock.calls[0][0].code).toBe('FORMAT_ERROR')
   })
 
+  it.each([NaN, null])('does not crash when `value` is %s', value => {
+    const {getByTestId} = mountWithProvider({value: value as any}, intlConfig)
+
+    expect(getByTestId('comp')).toHaveTextContent(intl.formatRelativeTime(0))
+  })
+
   it('accepts `format` prop', () => {
     const format = 'seconds'
     const config: IntlConfig = {
