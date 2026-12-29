@@ -81,10 +81,11 @@ const parts = conjunctionFormatter.formatToParts(['A', 'B', 'C'])
 #### ES モジュール
 
 ```js
-import ListFormat from '@formatjs/intl-listformat'
+import '@formatjs/intl-listformat/polyfill-force.js'
+import '@formatjs/intl-listformat/locale-data/en.js'
 
 // Conjunction (and)
-const conjunctionFormatter = new ListFormat('en', {
+const conjunctionFormatter = new Intl.ListFormat('en', {
   style: 'long',
   type: 'conjunction',
 })
