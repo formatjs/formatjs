@@ -18,6 +18,7 @@ pub struct CompileOptions {
     pub pseudo_locale: Option<String>,
     pub ignore_tag: Option<bool>,
     pub follow_links: Option<bool>,
+    pub source_catalog: Option<String>,
 }
 
 #[napi(object)]
@@ -233,6 +234,7 @@ pub fn compile(
         .into_iter()
         .map(PathBuf::from)
         .collect::<Vec<_>>();
+    let source_catalog = load_source_catalog(opts.source_catalog)?;
 
     cli_compile::compile_to_string(
         &files,
@@ -242,6 +244,7 @@ pub fn compile(
         parse_pseudo_locale(opts.pseudo_locale)?,
         opts.ignore_tag.unwrap_or(false),
         opts.follow_links.unwrap_or(true),
+        source_catalog.as_ref(),
     )
     .map_err(to_napi_error)
 }
@@ -255,6 +258,7 @@ pub fn compile_folder(
     let opts = opts.unwrap_or_default();
     let files = files.into_iter().map(PathBuf::from).collect::<Vec<_>>();
     let out_folder = PathBuf::from(out_folder);
+    let source_catalog = load_source_catalog(opts.source_catalog)?;
 
     cli_compile_folder::compile_files_to_folder(
         &files,
@@ -265,6 +269,7 @@ pub fn compile_folder(
         parse_pseudo_locale(opts.pseudo_locale)?,
         opts.ignore_tag.unwrap_or(false),
         opts.follow_links.unwrap_or(true),
+        source_catalog.as_ref(),
     )
     .map_err(to_napi_error)
 }
@@ -452,6 +457,7 @@ impl Default for CompileOptions {
             pseudo_locale: None,
             ignore_tag: None,
             follow_links: None,
+            source_catalog: None,
         }
     }
 }
@@ -472,6 +478,14 @@ fn parse_formatter(format: Option<String>) -> napi::Result<Option<Formatter>> {
     format
         .map(|name| Formatter::from_str(&name).map_err(to_napi_error))
         .transpose()
+}
+
+fn load_source_catalog(path: Option<String>) -> napi::Result<Option<cli_compile::SourceCatalog>> {
+    path.map(|path| {
+        cli_compile::SourceCatalog::load(std::path::Path::new(&path))
+            .map_err(|error| Error::from_reason(format!("{error:#}")))
+    })
+    .transpose()
 }
 
 fn parse_pseudo_locale(pseudo_locale: Option<String>) -> napi::Result<Option<PseudoLocale>> {

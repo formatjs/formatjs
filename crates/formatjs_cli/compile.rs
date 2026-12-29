@@ -2,12 +2,36 @@ use anyhow::{Context, Result};
 use formatjs_icu_messageformat_parser::MessageFormatElement;
 use rayon::prelude::*;
 use serde_json::{Map, Value, json};
-use std::collections::BTreeMap;
-use std::path::PathBuf;
+use std::collections::{BTreeMap, HashSet};
+use std::path::{Path, PathBuf};
 
 use crate::formatters::Formatter;
 
 pub type CompiledInputMessages = BTreeMap<String, (String, PathBuf)>;
+
+/// Message IDs declared by a source catalog, used to drop stale translations.
+#[derive(Debug)]
+pub struct SourceCatalog(HashSet<String>);
+
+impl SourceCatalog {
+    /// Every built-in format keys messages by ID at the top level, so the source
+    /// catalog doesn't need to use the same format as the translation files.
+    pub fn load(path: &Path) -> Result<Self> {
+        let content = std::fs::read_to_string(path)
+            .with_context(|| format!("Failed to read source catalog: {}", path.display()))?;
+        let messages: Map<String, Value> = serde_json::from_str(&content).with_context(|| {
+            format!(
+                "Source catalog must be a JSON object keyed by message ID: {}",
+                path.display()
+            )
+        })?;
+        Ok(Self(messages.into_iter().map(|(id, _)| id).collect()))
+    }
+
+    fn contains(&self, id: &str) -> bool {
+        self.0.contains(id)
+    }
+}
 
 /// Pseudo-locale variants for testing and expanding translations
 #[derive(Clone, Copy, Debug)]
@@ -66,6 +90,7 @@ const FLIPPED_SMALL: [u32; 26] = [
 /// * `skip_errors` - Whether to continue compiling after errors (excludes keys with errors from output)
 /// * `pseudo_locale` - Optional pseudo-locale to generate for testing (requires `ast` to be true)
 /// * `ignore_tag` - Whether to treat HTML/XML tags as string literals instead of parsing them
+/// * `source_catalog` - Optional source catalog; messages whose IDs it lacks are dropped
 ///
 /// # Pseudo-Locales
 ///
@@ -90,6 +115,7 @@ const FLIPPED_SMALL: [u32; 26] = [
 ///     Some(PseudoLocale::EnXa),
 ///     false,
 ///     true,
+///     None,
 /// ).unwrap();
 /// ```
 #[allow(clippy::too_many_arguments)]
@@ -102,6 +128,7 @@ pub fn compile(
     pseudo_locale: Option<PseudoLocale>,
     ignore_tag: bool,
     follow_links: bool,
+    source_catalog: Option<&SourceCatalog>,
 ) -> Result<()> {
     let output = compile_to_string(
         translation_files,
@@ -111,6 +138,7 @@ pub fn compile(
         pseudo_locale,
         ignore_tag,
         follow_links,
+        source_catalog,
     )?;
 
     if let Some(out_path) = out_file {
@@ -135,20 +163,10 @@ pub fn compile(
     Ok(())
 }
 
-#[allow(clippy::too_many_arguments)]
-pub fn compile_to_string(
+pub(crate) fn expand_translation_files(
     translation_files: &[PathBuf],
-    format: Option<Formatter>,
-    ast: bool,
-    skip_errors: bool,
-    pseudo_locale: Option<PseudoLocale>,
-    ignore_tag: bool,
     follow_links: bool,
-) -> Result<String> {
-    // Default to "default" formatter if none provided (matches TypeScript CLI)
-    let formatter = format.unwrap_or(Formatter::Default);
-
-    // Step 1: Expand glob patterns to actual file paths
+) -> Result<Vec<PathBuf>> {
     let mut expanded_files = Vec::new();
     for pattern in translation_files {
         if pattern.is_file() {
@@ -175,6 +193,26 @@ pub fn compile_to_string(
             }
         }
     }
+
+    Ok(expanded_files)
+}
+
+#[allow(clippy::too_many_arguments)]
+pub fn compile_to_string(
+    translation_files: &[PathBuf],
+    format: Option<Formatter>,
+    ast: bool,
+    skip_errors: bool,
+    pseudo_locale: Option<PseudoLocale>,
+    ignore_tag: bool,
+    follow_links: bool,
+    source_catalog: Option<&SourceCatalog>,
+) -> Result<String> {
+    // Default to "default" formatter if none provided (matches TypeScript CLI)
+    let formatter = format.unwrap_or(Formatter::Default);
+
+    // Step 1: Expand glob patterns to actual file paths
+    let expanded_files = expand_translation_files(translation_files, follow_links)?;
 
     if expanded_files.is_empty() {
         anyhow::bail!("No translation files found matching the patterns");
@@ -211,6 +249,10 @@ pub fn compile_to_string(
         // Merge messages, checking for conflicts
         // Convert to BTreeMap for sorted iteration
         for (key, message_str) in file_messages {
+            if source_catalog.is_some_and(|source| !source.contains(&key)) {
+                continue;
+            }
+
             // Check for conflicts - same ID with different message
             if let Some((existing, existing_file)) = messages.get(&key) {
                 if existing != &message_str {

@@ -21,6 +21,7 @@ export default async function compileFolder(
       ignoreTag: opts.ignoreTag,
       pseudoLocale: opts.pseudoLocale,
       skipErrors: opts.skipErrors,
+      sourceCatalog: opts.sourceCatalog,
     })
     return files.map(() => undefined)
   }

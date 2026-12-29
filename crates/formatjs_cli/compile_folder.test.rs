@@ -1,3 +1,4 @@
+use formatjs_cli::compile::SourceCatalog;
 use formatjs_cli::compile_folder::*;
 use formatjs_cli::formatters::Formatter;
 use serde_json::json;
@@ -31,6 +32,7 @@ fn test_compile_folder_simple() {
         false,
         None,
         false,
+        None,
     )
     .unwrap();
 
@@ -79,6 +81,7 @@ fn test_compile_folder_preserves_structure() {
         false,
         None,
         false,
+        None,
     )
     .unwrap();
 
@@ -119,6 +122,7 @@ fn test_compile_folder_with_formatter() {
         false,
         None,
         false,
+        None,
     )
     .unwrap();
 
@@ -149,6 +153,7 @@ fn test_compile_folder_to_ast() {
         false,
         None,
         false,
+        None,
     )
     .unwrap();
 
@@ -172,6 +177,7 @@ fn test_compile_folder_source_not_exists() {
         false,
         None,
         false,
+        None,
     );
 
     assert!(result.is_err());
@@ -196,6 +202,7 @@ fn test_compile_folder_source_not_directory() {
         false,
         None,
         false,
+        None,
     );
 
     assert!(result.is_err());
@@ -219,6 +226,7 @@ fn test_compile_folder_no_json_files() {
         false,
         None,
         false,
+        None,
     );
 
     assert!(result.is_ok());
@@ -250,6 +258,7 @@ fn test_compile_folder_partial_failure() {
         false,
         None,
         false,
+        None,
     );
 
     assert!(result.is_err());
@@ -278,6 +287,7 @@ fn test_compile_folder_multiple_files() {
         false,
         None,
         false,
+        None,
     )
     .unwrap();
 
@@ -309,10 +319,127 @@ fn test_compile_folder_creates_output_dir() {
         false,
         None,
         false,
+        None,
     )
     .unwrap();
 
     // Verify output directory was created
     assert!(out_dir.exists());
     assert!(out_dir.join("messages.json").exists());
+}
+
+#[test]
+fn source_catalog_drops_stale_messages_before_parsing() {
+    let dir = tempdir().unwrap();
+    let source = dir.path().join("source.json");
+    // The source uses the default format while the translations use the simple one.
+    fs::write(
+        &source,
+        json!({"greeting": {"defaultMessage": "Hello!"}, "new": {"defaultMessage": "New"}})
+            .to_string(),
+    )
+    .unwrap();
+    let lang = dir.path().join("lang");
+    fs::create_dir(&lang).unwrap();
+    fs::write(
+        lang.join("fr.json"),
+        json!({"greeting": "Bonjour!", "stale": "{broken"}).to_string(),
+    )
+    .unwrap();
+    let catalog = SourceCatalog::load(&source).unwrap();
+    let expected = json!({"greeting": "Bonjour!"});
+    let read = |path: PathBuf| -> serde_json::Value {
+        serde_json::from_str(&fs::read_to_string(path).unwrap()).unwrap()
+    };
+
+    let from_folder = dir.path().join("from-folder");
+    compile_folder(
+        &lang,
+        &from_folder,
+        Some(Formatter::Simple),
+        false,
+        false,
+        None,
+        false,
+        Some(&catalog),
+    )
+    .unwrap();
+    assert_eq!(read(from_folder.join("fr.json")), expected);
+
+    let from_files = dir.path().join("from-files");
+    compile_files_to_folder(
+        &[lang.join("*.json")],
+        &from_files,
+        Some(Formatter::Simple),
+        false,
+        false,
+        None,
+        false,
+        true,
+        Some(&catalog),
+    )
+    .unwrap();
+    assert_eq!(read(from_files.join("fr.json")), expected);
+}
+
+#[test]
+fn source_catalog_must_be_an_object() {
+    let dir = tempdir().unwrap();
+    let source = dir.path().join("source.json");
+    fs::write(&source, r#"["greeting"]"#).unwrap();
+    let error = SourceCatalog::load(&source).unwrap_err();
+    assert!(error.to_string().contains("keyed by message ID"));
+}
+
+fn compile_simple_files(files: &[PathBuf], out: &std::path::Path) -> anyhow::Result<()> {
+    compile_files_to_folder(
+        files,
+        out,
+        Some(Formatter::Simple),
+        false,
+        false,
+        None,
+        false,
+        true,
+        None,
+    )
+}
+
+#[test]
+fn compile_files_rejects_colliding_names() {
+    let dir = tempdir().unwrap();
+    let files = ["a", "b"].map(|name| {
+        let folder = dir.path().join(name);
+        fs::create_dir(&folder).unwrap();
+        let file = folder.join("fr.json");
+        fs::write(&file, "{}").unwrap();
+        file
+    });
+    let error = compile_simple_files(&files, &dir.path().join("out")).unwrap_err();
+    assert!(error.to_string().contains("would both be written to"));
+}
+
+#[test]
+fn compile_files_reports_every_broken_file() {
+    let dir = tempdir().unwrap();
+    let files = ["de.json", "fr.json"].map(|name| {
+        let file = dir.path().join(name);
+        fs::write(&file, r#"{"greeting":"{broken"}"#).unwrap();
+        file
+    });
+    let error = compile_simple_files(&files, &dir.path().join("out"))
+        .unwrap_err()
+        .to_string();
+    assert!(error.contains("de.json: SyntaxError"), "{error}");
+    assert!(error.contains("fr.json: SyntaxError"), "{error}");
+}
+
+#[test]
+fn compile_files_rejects_a_missing_file() {
+    let dir = tempdir().unwrap();
+    let present = dir.path().join("fr.json");
+    fs::write(&present, "{}").unwrap();
+    let files = [present, dir.path().join("de.json")];
+    let error = compile_simple_files(&files, &dir.path().join("out")).unwrap_err();
+    assert!(error.to_string().contains("de.json"));
 }

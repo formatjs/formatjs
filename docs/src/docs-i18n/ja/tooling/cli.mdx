@@ -694,6 +694,18 @@ type CompileFn = <T = Record<string, MessageDescriptor>>(
 
 コンパイルされたメッセージを含む出力先のファイルです。
 
+### `--out-folder <path>`
+
+翻訳ファイルを 1 つの出力に統合せず、ファイル名を保ったまま、それぞれ個別にこのフォルダーへコンパイルします。ファイル名は一意である必要があります。組み込みのフォーマッターが必要で、`--out-file` とは併用できません。
+
+```sh
+formatjs compile lang/fr.json lang/de.json --out-folder dist/lang --source-catalog lang/en.json
+```
+
+### `--source-catalog <path>`
+
+`formatjs extract` の出力などのソースカタログへのパスです。このファイルに ID がないメッセージはコンパイル前に除外されるため、古い翻訳が出荷されたり、ビルドが失敗したりすることはありません。最上位のキーだけを読み取るため、ソースカタログには翻訳ファイルと異なる形式を使用できます。
+
 ### `--ast`
 
 メッセージを単なる文字列ではなく AST にコンパイルするかどうかを指定します。[応用的な使い方](/docs/guides/advanced-usage)を参照してください。
@@ -842,6 +854,10 @@ type CompileFn = <T = Record<string, MessageDescriptor>>(
 ```
 
 これは従来、TMS 固有の形式を react-intl の形式に戻すのに便利でした。組み込みのフォーマッター名を使うか、`formatjs compile-folder` を実行する前に翻訳ファイルを前処理することをおすすめします。
+
+### `--source-catalog <path>`
+
+`formatjs extract` の出力などのソースカタログへのパスです。このファイルに ID がないメッセージはコンパイル前に除外されるため、古い翻訳が出荷されたり、ビルドが失敗したりすることはありません。最上位のキーだけを読み取るため、ソースカタログには翻訳ファイルと異なる形式を使用できます。
 
 ### `--ast`
 

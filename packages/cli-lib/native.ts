@@ -35,6 +35,7 @@ export interface NativeCompileOptions {
   pseudoLocale?: string
   skipErrors?: boolean
   followLinks?: boolean
+  sourceCatalog?: string
 }
 
 export interface NativeCompileMessage {
@@ -222,16 +223,26 @@ function loadWasi(): NativeBinding {
     return toWasiPath(pattern)
   }
 
+  const toWasiCompileOptions = (
+    options?: NativeCompileOptions
+  ): NativeCompileOptions | undefined =>
+    options?.sourceCatalog
+      ? {...options, sourceCatalog: toWasiPath(options.sourceCatalog)}
+      : options
+
   return {
     ...binding,
     compile(files, options) {
-      return binding.compile(files.map(toWasiPath), options)
+      return binding.compile(
+        files.map(toWasiPath),
+        toWasiCompileOptions(options)
+      )
     },
     compileFolder(files, outFolder, options) {
       return binding.compileFolder(
         files.map(toWasiPath),
         toWasiPath(outFolder),
-        options
+        toWasiCompileOptions(options)
       )
     },
     extract(files, options) {
@@ -351,6 +362,7 @@ export function compileWithNative(
     ignoreTag: opts.ignoreTag,
     pseudoLocale: opts.pseudoLocale,
     skipErrors: opts.skipErrors,
+    sourceCatalog: opts.sourceCatalog,
   })
 }
 
@@ -372,6 +384,7 @@ export function compileFolderWithNative(
     ignoreTag: opts.ignoreTag,
     pseudoLocale: opts.pseudoLocale,
     skipErrors: opts.skipErrors,
+    sourceCatalog: opts.sourceCatalog,
   })
 }
 

@@ -749,6 +749,18 @@ type CompileFn = <T = Record<string, MessageDescriptor>>(
 
 컴파일된 메시지가 담길 대상 파일입니다.
 
+### `--out-folder <path>`
+
+번역 파일을 하나의 출력으로 병합하지 않고, 파일 이름을 유지한 채 각각 이 폴더에 컴파일합니다. 파일 이름은 고유해야 합니다. 내장 포매터가 필요하며 `--out-file`과 함께 사용할 수 없습니다.
+
+```sh
+formatjs compile lang/fr.json lang/de.json --out-folder dist/lang --source-catalog lang/en.json
+```
+
+### `--source-catalog <path>`
+
+`formatjs extract`의 출력과 같은 소스 카탈로그의 경로입니다. 이 파일에 ID가 없는 메시지는 컴파일 전에 제외되므로, 오래된 번역이 배포되거나 빌드를 실패하게 만들지 않습니다. 최상위 키만 읽으므로 소스 카탈로그는 번역 파일과 다른 포맷을 사용할 수 있습니다.
+
 ### `--ast`
 
 메시지를 단순 문자열 대신 AST로 컴파일할지 여부입니다. [고급 사용법](/docs/guides/advanced-usage)을 참고하세요.
@@ -897,6 +909,10 @@ type CompileFn = <T = Record<string, MessageDescriptor>>(
 ```
 
 이 방식은 예전에 TMS 전용 포맷을 react-intl 포맷으로 다시 변환할 때 유용했습니다. `formatjs compile-folder`를 실행하기 전에 내장 포매터 이름을 사용하거나 번역 파일을 전처리하는 것을 권장합니다.
+
+### `--source-catalog <path>`
+
+`formatjs extract`의 출력과 같은 소스 카탈로그의 경로입니다. 이 파일에 ID가 없는 메시지는 컴파일 전에 제외되므로, 오래된 번역이 배포되거나 빌드를 실패하게 만들지 않습니다. 최상위 키만 읽으므로 소스 카탈로그는 번역 파일과 다른 포맷을 사용할 수 있습니다.
 
 ### `--ast`
 

@@ -254,6 +254,16 @@ enum Commands {
         #[arg(long, value_name = "PATH")]
         out_file: Option<PathBuf>,
 
+        /// Compile each translation file separately into this folder, keeping its file name,
+        /// instead of merging them into one output.
+        #[arg(long, value_name = "PATH", conflicts_with = "out_file")]
+        out_folder: Option<PathBuf>,
+
+        /// Source catalog, such as the output of `formatjs extract`. Messages whose IDs are not
+        /// in this file are left out before compiling.
+        #[arg(long, value_name = "PATH")]
+        source_catalog: Option<PathBuf>,
+
         /// Whether to compile to AST instead of strings
         #[arg(long)]
         ast: bool,
@@ -290,6 +300,11 @@ enum Commands {
         /// Available: default, simple, transifex, smartling, lokalise, crowdin
         #[arg(long, value_name = "FORMATTER")]
         format: Option<FormatterType>,
+
+        /// Source catalog, such as the output of `formatjs extract`. Messages whose IDs are not
+        /// in this file are left out before compiling.
+        #[arg(long, value_name = "PATH")]
+        source_catalog: Option<PathBuf>,
 
         /// Whether to compile to AST
         #[arg(long)]
@@ -440,32 +455,58 @@ fn main() -> Result<()> {
             translation_files,
             format,
             out_file,
+            out_folder,
+            source_catalog,
             ast,
             skip_errors,
             pseudo_locale,
             ignore_tag,
             follow_links,
         } => {
-            compile::compile(
-                translation_files,
-                format.map(|f| f.into()),
-                out_file.as_ref(),
-                *ast,
-                *skip_errors,
-                pseudo_locale.map(|p| p.into()),
-                *ignore_tag,
-                follow_links.enabled(),
-            )?;
+            let source_catalog = source_catalog
+                .as_deref()
+                .map(compile::SourceCatalog::load)
+                .transpose()?;
+            if let Some(out_folder) = out_folder {
+                compile_folder::compile_files_to_folder(
+                    translation_files,
+                    out_folder,
+                    format.map(|f| f.into()),
+                    *ast,
+                    *skip_errors,
+                    pseudo_locale.map(|p| p.into()),
+                    *ignore_tag,
+                    follow_links.enabled(),
+                    source_catalog.as_ref(),
+                )?;
+            } else {
+                compile::compile(
+                    translation_files,
+                    format.map(|f| f.into()),
+                    out_file.as_ref(),
+                    *ast,
+                    *skip_errors,
+                    pseudo_locale.map(|p| p.into()),
+                    *ignore_tag,
+                    follow_links.enabled(),
+                    source_catalog.as_ref(),
+                )?;
+            }
         }
         Commands::CompileFolder {
             folder,
             out_folder,
             format,
+            source_catalog,
             ast,
             skip_errors,
             pseudo_locale,
             ignore_tag,
         } => {
+            let source_catalog = source_catalog
+                .as_deref()
+                .map(compile::SourceCatalog::load)
+                .transpose()?;
             compile_folder::compile_folder(
                 folder,
                 out_folder,
@@ -474,6 +515,7 @@ fn main() -> Result<()> {
                 *skip_errors,
                 pseudo_locale.map(|p| p.into()),
                 *ignore_tag,
+                source_catalog.as_ref(),
             )?;
         }
         Commands::Verify {

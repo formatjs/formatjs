@@ -85,6 +85,7 @@ fn test_compile_simple_messages() {
         None,  // no pseudo-locale
         false, // don't ignore tags
         true,  // follow links
+        None,
     )
     .unwrap();
 
@@ -125,6 +126,7 @@ fn test_compile_with_default_formatter() {
         None,
         false,
         true, // follow links
+        None,
     )
     .unwrap();
 
@@ -163,6 +165,7 @@ fn test_compile_to_ast() {
         None,
         false,
         true, // follow links
+        None,
     )
     .unwrap();
 
@@ -202,6 +205,7 @@ fn test_compile_invalid_icu_message() {
         None,
         false,
         true, // follow links
+        None,
     );
 
     assert!(result.is_err());
@@ -238,6 +242,7 @@ fn test_compile_skip_errors() {
         None,
         false,
         true, // follow links
+        None,
     )
     .unwrap();
 
@@ -278,6 +283,7 @@ fn test_compile_multiple_files() {
         None,
         false,
         true, // follow links
+        None,
     )
     .unwrap();
 
@@ -318,6 +324,7 @@ fn test_compile_conflict_detection() {
         None,
         false,
         true, // follow links
+        None,
     );
 
     assert!(result.is_err());
@@ -353,6 +360,7 @@ fn test_compile_with_glob_pattern() {
         None,
         false,
         true, // follow links
+        None,
     )
     .unwrap();
 
@@ -392,6 +400,7 @@ fn test_compile_icu_plural() {
         None,
         false,
         true, // follow links
+        None,
     )
     .unwrap();
 
@@ -434,6 +443,7 @@ fn test_compile_with_transifex_formatter() {
         None,
         false,
         true, // follow links
+        None,
     )
     .unwrap();
 
@@ -462,6 +472,7 @@ fn test_compile_pseudo_locale_requires_ast() {
         Some(PseudoLocale::EnXa), // pseudo-locale specified
         false,
         true, // follow links
+        None,
     );
 
     assert!(result.is_err());
@@ -566,6 +577,7 @@ fn test_compile_sorted_keys() {
         None,
         false,
         true, // follow links
+        None,
     )
     .unwrap();
 
@@ -625,6 +637,7 @@ fn test_compile_sorted_keys_multiple_files() {
         None,
         false,
         true, // follow links
+        None,
     )
     .unwrap();
 
@@ -674,6 +687,7 @@ fn test_compile_sorted_keys_with_ast() {
         None,
         false,
         true, // follow links
+        None,
     )
     .unwrap();
 
@@ -726,6 +740,7 @@ fn test_compile_with_crowdin_formatter() {
         None,
         false,
         true, // follow links
+        None,
     )
     .unwrap();
 
@@ -766,6 +781,7 @@ fn test_compile_with_crowdin_formatter_icu_plural() {
         None,
         false,
         true, // follow links
+        None,
     )
     .unwrap();
 
@@ -813,6 +829,7 @@ fn test_compile_with_crowdin_formatter_skips_smartling_key() {
         None,
         false,
         true, // follow links
+        None,
     )
     .unwrap();
 
@@ -853,6 +870,7 @@ fn test_compile_with_crowdin_formatter_to_ast() {
         None,
         false,
         true, // follow links
+        None,
     )
     .unwrap();
 
@@ -895,6 +913,7 @@ fn test_compile_with_crowdin_formatter_missing_message_field() {
         None,
         false,
         true, // follow links
+        None,
     )
     .unwrap();
 
@@ -946,6 +965,7 @@ fn test_compile_with_crowdin_formatter_multiple_files() {
         None,
         false,
         true, // follow links
+        None,
     )
     .unwrap();
 
@@ -989,6 +1009,7 @@ fn test_compile_with_brace_expansion_glob() {
         None,
         false,
         true, // follow links
+        None,
     )
     .unwrap();
 
@@ -1030,6 +1051,7 @@ fn test_compile_with_nested_directory_glob() {
         None,
         false,
         true, // follow links
+        None,
     )
     .unwrap();
 
@@ -1062,6 +1084,7 @@ fn test_compile_with_literal_file_path() {
         None,
         false,
         true, // follow links
+        None,
     )
     .unwrap();
 
@@ -1095,6 +1118,7 @@ fn test_compile_with_literal_file_path_containing_glob_metacharacters() {
         None,
         false,
         true, // follow links
+        None,
     )
     .unwrap();
 
@@ -1133,6 +1157,7 @@ fn test_compile_with_node_modules_glob() {
         None,
         false,
         true, // follow links
+        None,
     )
     .unwrap();
 
