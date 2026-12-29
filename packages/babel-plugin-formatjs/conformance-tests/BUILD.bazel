@@ -2,7 +2,10 @@ load("//tools:test.bzl", "formatjs_test")
 
 formatjs_test(
     name = "conformance-tests_test",
-    srcs = ["typescript-wrappers.test.ts"],
+    srcs = [
+        "jsx-entities.test.ts",
+        "typescript-wrappers.test.ts",
+    ],
     data = [
         "//crates/formatjs_cli",
         "//packages/cli-lib:native_test_binary",
@@ -11,6 +14,7 @@ formatjs_test(
     deps = [
         "//:node_modules/@babel/core",
         "//:node_modules/@bazel/runfiles",
+        "//:node_modules/@formatjs/ts-transformer",
         "//:node_modules/@formatjs/unplugin",
         "//:node_modules/@types/babel__core",
         "//:node_modules/@types/node",

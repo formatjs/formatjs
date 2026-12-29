@@ -3,8 +3,8 @@ import {parseSync, Visitor} from 'oxc-parser'
 import type {CallExpression, JSXOpeningElement} from 'oxc-parser'
 import type {TransformHookFilter} from 'unplugin'
 import MagicString from 'magic-string'
-import {decodeNamedCharacterReference} from 'decode-named-character-reference'
 import {
+  decodeJsxEntities,
   interpolateName,
   normalizeMessageWhitespace,
 } from '@formatjs/ts-transformer'
@@ -65,30 +65,6 @@ interface DescriptorLocation {
   description?: ValueLocation
   /** Position right after the opening `{` or element name — stable insertion point for `id` */
   insertionPoint?: number
-}
-
-function decodeJSXAttributeValue(value: string): string {
-  return value.replace(
-    /&(#(?:x[0-9a-fA-F]+|\d+)|[a-zA-Z][\w.-]*);/g,
-    (match, entity: string) => {
-      if (entity[0] === '#') {
-        const radix = entity[1]?.toLowerCase() === 'x' ? 16 : 10
-        const digits = radix === 16 ? entity.slice(2) : entity.slice(1)
-        const codePoint = Number.parseInt(digits, radix)
-        if (
-          !Number.isFinite(codePoint) ||
-          codePoint <= 0 ||
-          codePoint > 0x10ffff
-        ) {
-          return match
-        }
-        return String.fromCodePoint(codePoint)
-      }
-
-      const decoded = decodeNamedCharacterReference(entity)
-      return decoded === false ? match : decoded
-    }
-  )
 }
 
 function printJSXAttributeValue(value: string): string {
@@ -273,7 +249,7 @@ export function transform(
       if (!valueNode) continue
 
       if (valueNode.type === 'StringLiteral' || valueNode.type === 'Literal') {
-        val = decodeJSXAttributeValue(valueNode.value as string)
+        val = decodeJsxEntities(valueNode.value as string)
       } else if (valueNode.type === 'JSXExpressionContainer') {
         val = getStaticValue(valueNode.expression)
       }

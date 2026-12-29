@@ -45,10 +45,12 @@ import {
   type ObjectLiteralExpression,
   type PropertyAssignment,
   type SourceFile,
+  type StringLiteral,
 } from 'typescript/ast'
 import * as f from 'typescript/ast/factory'
 import {API, type ScriptKind} from 'typescript/sync'
 import {debug} from '#packages/ts-transformer/console_utils.js'
+import {decodeJsxEntities} from '#packages/ts-transformer/jsx-entities.js'
 import {interpolateName} from '#packages/ts-transformer/interpolate-name.js'
 import {normalizeMessageWhitespace} from '#packages/ts-transformer/normalize-whitespace.js'
 import {type MessageDescriptor} from '#packages/ts-transformer/types.js'
@@ -384,15 +386,20 @@ function extractMessageDescriptor(
         : initializer
       // {id: 'id'}
       if (isStringLiteral(value)) {
+        // The parser keeps entities such as `&amp;` in JSX attribute strings,
+        // but the JSX compiler decodes them.
+        const text = isJsxAttribute(prop)
+          ? decodeJsxEntities(value.text)
+          : value.text
         switch (name.text) {
           case 'id':
-            msg.id = value.text
+            msg.id = text
             break
           case 'defaultMessage':
-            msg.defaultMessage = value.text
+            msg.defaultMessage = text
             break
           case 'description':
-            msg.description = value.text
+            msg.description = text
             break
         }
       }
@@ -808,6 +815,15 @@ function setAttributesInObject(
   return f.createObjectLiteralExpression(newProps)
 }
 
+// JSX attribute strings have entities but no backslash escapes, while the printer
+// escapes them like JS strings. Print anything it could change as `{"..."}`.
+function createJsxAttributeValue(text: string): StringLiteral | JsxExpression {
+  const literal = f.createStringLiteral(text, TokenFlags.None)
+  return /[&"\\]|[^ -~]/.test(text)
+    ? f.createJsxExpression(undefined, literal)
+    : literal
+}
+
 function generateNewProperties(
   node: JsxAttributes,
   msg: MessageDescriptor,
@@ -816,7 +832,7 @@ function generateNewProperties(
   const newProps: JsxAttribute[] = [
     f.createJsxAttribute(
       f.createIdentifier('id'),
-      f.createStringLiteral(msg.id, TokenFlags.None)
+      createJsxAttributeValue(msg.id)
     ),
     ...(msg.defaultMessage
       ? [
@@ -827,7 +843,7 @@ function generateNewProperties(
                   undefined,
                   messageASTToTSNode(parse(msg.defaultMessage))
                 )
-              : f.createStringLiteral(msg.defaultMessage, TokenFlags.None)
+              : createJsxAttributeValue(msg.defaultMessage)
           ),
         ]
       : []),
