@@ -3,6 +3,14 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [0.2.13](https://github.com/formatjs/formatjs/compare/@formatjs/bigdecimal@0.2.12...@formatjs/bigdecimal@0.2.13) (2026-12-29)
+
+
+### Bug Fixes
+
+* **@formatjs/bigdecimal:** correct log10 of numbers with 16 digits ([#8690](https://github.com/formatjs/formatjs/issues/8690)) ([6a6ffbf](https://github.com/formatjs/formatjs/commit/6a6ffbfaa408200fba8946484d68e711fad25e30))
+* **@formatjs/bigdecimal:** reject malformed decimal strings instead of silently misparsing them ([#8683](https://github.com/formatjs/formatjs/issues/8683)) ([5fa12cc](https://github.com/formatjs/formatjs/commit/5fa12cc5bc2ab11af19ae695c616ebdd56add2d6))
+
 ## [0.2.12](https://github.com/formatjs/formatjs/compare/@formatjs/bigdecimal@0.2.11...@formatjs/bigdecimal@0.2.12) (2026-11-26)
 
 

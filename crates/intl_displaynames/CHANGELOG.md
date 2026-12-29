@@ -1,5 +1,20 @@
 # Changelog
 
+## [0.2.8](https://github.com/formatjs/formatjs/compare/formatjs_intl_displaynames_v0.2.7...formatjs_intl_displaynames_v0.2.8) (2026-12-29)
+
+
+### Bug Fixes
+
+* **@formatjs/intl-displaynames:** use short names when narrow ones are missing ([#8585](https://github.com/formatjs/formatjs/issues/8585)) ([5727cb6](https://github.com/formatjs/formatjs/commit/5727cb6a9327970b4a86d3691ecad6f2c2bc98f7))
+* close skeleton and display name gaps found by ICU oracles ([#8606](https://github.com/formatjs/formatjs/issues/8606)) ([2574447](https://github.com/formatjs/formatjs/commit/25744475ef4e5bced15bfc737eade04498c331bb))
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * formatjs_intl_locale bumped from 1.1.0 to 1.1.1
+
 ## [0.2.7](https://github.com/formatjs/formatjs/compare/formatjs_intl_displaynames_v0.2.6...formatjs_intl_displaynames_v0.2.7) (2026-12-12)
 
 

@@ -1,5 +1,37 @@
 # Changelog
 
+## [2.0.0](https://github.com/formatjs/formatjs/compare/formatjs_cli_v1.20.2...formatjs_cli_v2.0.0) (2026-12-29)
+
+
+### ⚠ BREAKING CHANGES
+
+* HTML entities in JSX attributes, such as `defaultMessage="Fish &amp; chips"`, are now decoded the way JSX compilers decode them before message IDs are generated ([#8682](https://github.com/formatjs/formatjs/issues/8682)). Generated IDs change for messages with such entities. Upgrade `formatjs extract` (`@formatjs/cli`, `@formatjs/cli-lib` or `formatjs_cli`), `@formatjs/ts-transformer` and `@formatjs/unplugin` together, then extract messages again and update translation catalogs. The `enforce-id` rule in `formatjs_linter` expects the new IDs.
+
+### Features
+
+* **@formatjs/cli-lib:** support --no-follow-links in both CLIs ([#8666](https://github.com/formatjs/formatjs/issues/8666)) ([baca3c6](https://github.com/formatjs/formatjs/commit/baca3c641affd1185be08ff9832ea1b586af5555))
+
+
+### Bug Fixes
+
+* **@formatjs/ts-transformer:** decode entities in JSX attributes in all extractors ([#8682](https://github.com/formatjs/formatjs/issues/8682)) ([50dede0](https://github.com/formatjs/formatjs/commit/50dede02c241015ae751d624667803176d4a7182)), closes [#8671](https://github.com/formatjs/formatjs/issues/8671)
+* **deps:** update ruff to v0.17.8 ([#8608](https://github.com/formatjs/formatjs/issues/8608)) ([d4c4056](https://github.com/formatjs/formatjs/commit/d4c4056734cc7d26748743a0b588cdb8a40bc7a1))
+* **deps:** update rust crate walkdir to v3 ([#8464](https://github.com/formatjs/formatjs/issues/8464)) ([e632386](https://github.com/formatjs/formatjs/commit/e6323867c2d0c2320a6b80fd994841419396a4b7))
+
+
+### Documentation
+
+* add migration notes for JSX entity decoding in message IDs ([#8684](https://github.com/formatjs/formatjs/issues/8684)) ([eb39aaa](https://github.com/formatjs/formatjs/commit/eb39aaa130c6b3bebe1603a632da7188245614e2))
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * formatjs_icu_messageformat_parser bumped from 2.0.1 to 2.0.3
+    * formatjs_icu_skeleton_parser bumped from 0.1.3 to 0.2.0
+    * formatjs_linter bumped from 0.8.1 to 1.0.0
+
 ## [1.20.2](https://github.com/formatjs/formatjs/compare/formatjs_cli_v1.20.1...formatjs_cli_v1.20.2) (2026-12-22)
 
 

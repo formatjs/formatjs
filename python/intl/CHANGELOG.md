@@ -1,5 +1,20 @@
 # Changelog
 
+## [1.1.0](https://github.com/formatjs/formatjs/compare/py_intl@1.0.0...py_intl@1.1.0) (2026-12-29)
+
+
+### Features
+
+* **intl_python:** format message arguments like the standalone formatters ([#8641](https://github.com/formatjs/formatjs/issues/8641)) ([1c5a609](https://github.com/formatjs/formatjs/commit/1c5a609e129ad366dddf1ce1ec96c303ba499fdf))
+
+
+### Bug Fixes
+
+* **@formatjs/intl-pluralrules:** round compact values before plural selection ([#8620](https://github.com/formatjs/formatjs/issues/8620)) ([0ced968](https://github.com/formatjs/formatjs/commit/0ced968ca76f3f0ccacabc046c9e94331bd3e042))
+* **intl_python:** format plain times and floor aware microseconds ([#8637](https://github.com/formatjs/formatjs/issues/8637)) ([849049a](https://github.com/formatjs/formatjs/commit/849049a8ddd0116e86c2aded7347d7aca583e2c5))
+* **intl_python:** keep Decimal digits and Unicode locale keywords ([#8638](https://github.com/formatjs/formatjs/issues/8638)) ([3aea512](https://github.com/formatjs/formatjs/commit/3aea512a8f8b55cc6fdddb49df1c3e7ca692738b))
+* **intl_python:** let threads share one Intl instance ([#8639](https://github.com/formatjs/formatjs/issues/8639)) ([f10b94c](https://github.com/formatjs/formatjs/commit/f10b94cf816f447ea1fac11e47ac766a082ec569))
+
 ## [1.0.0](https://github.com/formatjs/formatjs/compare/py_intl@0.8.0...py_intl@1.0.0) (2026-12-05)
 
 

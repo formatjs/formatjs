@@ -1,5 +1,20 @@
 # Changelog
 
+## [0.4.0](https://github.com/formatjs/formatjs/compare/formatjs_icu_messageformat_v0.3.4...formatjs_icu_messageformat_v0.4.0) (2026-12-29)
+
+
+### Features
+
+* **intl_python:** format message arguments like the standalone formatters ([#8641](https://github.com/formatjs/formatjs/issues/8641)) ([1c5a609](https://github.com/formatjs/formatjs/commit/1c5a609e129ad366dddf1ce1ec96c303ba499fdf))
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * formatjs_icu_messageformat_parser bumped from 2.0.2 to 2.0.3
+    * formatjs_icu_skeleton_parser bumped from 0.1.3 to 0.2.0
+
 ## [0.3.4](https://github.com/formatjs/formatjs/compare/formatjs_icu_messageformat_v0.3.3...formatjs_icu_messageformat_v0.3.4) (2026-11-26)
 
 

@@ -3,6 +3,36 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [7.0.0](https://github.com/formatjs/formatjs/compare/@formatjs/cli@6.24.8...@formatjs/cli@7.0.0) (2026-12-29)
+
+
+### ⚠ BREAKING CHANGES
+
+* HTML entities in JSX attributes, such as `defaultMessage="Fish &amp; chips"`, are now decoded the way JSX compilers decode them before message IDs are generated ([#8682](https://github.com/formatjs/formatjs/issues/8682)). Generated IDs change for messages with such entities. Upgrade `formatjs extract` (`@formatjs/cli`, `@formatjs/cli-lib` or `formatjs_cli`), `@formatjs/ts-transformer` and `@formatjs/unplugin` together, then extract messages again and update translation catalogs. The `enforce-id` rule in `formatjs_linter` expects the new IDs.
+
+### Features
+
+* **@formatjs/cli-lib:** support --no-follow-links in both CLIs ([#8666](https://github.com/formatjs/formatjs/issues/8666)) ([baca3c6](https://github.com/formatjs/formatjs/commit/baca3c641affd1185be08ff9832ea1b586af5555))
+
+
+### Documentation
+
+* add migration notes for JSX entity decoding in message IDs ([#8684](https://github.com/formatjs/formatjs/issues/8684)) ([eb39aaa](https://github.com/formatjs/formatjs/commit/eb39aaa130c6b3bebe1603a632da7188245614e2))
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * optionalDependencies
+    * @formatjs/cli-native-darwin-arm64 bumped to 1.1.56
+    * @formatjs/cli-native-darwin-x64 bumped to 1.1.24
+    * @formatjs/cli-native-linux-arm64 bumped to 1.2.56
+    * @formatjs/cli-native-linux-arm64-musl bumped to 1.1.8
+    * @formatjs/cli-native-linux-x64 bumped to 1.1.56
+    * @formatjs/cli-native-linux-x64-musl bumped to 1.1.8
+    * @formatjs/cli-native-win32-arm64 bumped to 1.1.24
+    * @formatjs/cli-native-win32-x64 bumped to 1.1.57
+
 ## [6.24.8](https://github.com/formatjs/formatjs/compare/@formatjs/cli@6.24.7...@formatjs/cli@6.24.8) (2026-12-22)
 
 

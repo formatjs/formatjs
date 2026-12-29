@@ -1,5 +1,25 @@
 # Changelog
 
+## [2.3.0](https://github.com/formatjs/formatjs/compare/formatjs_intl_v2.2.4...formatjs_intl_v2.3.0) (2026-12-29)
+
+
+### Features
+
+* **intl_python:** format message arguments like the standalone formatters ([#8641](https://github.com/formatjs/formatjs/issues/8641)) ([1c5a609](https://github.com/formatjs/formatjs/commit/1c5a609e129ad366dddf1ce1ec96c303ba499fdf))
+
+
+### Bug Fixes
+
+* **intl_python:** keep Decimal digits and Unicode locale keywords ([#8638](https://github.com/formatjs/formatjs/issues/8638)) ([3aea512](https://github.com/formatjs/formatjs/commit/3aea512a8f8b55cc6fdddb49df1c3e7ca692738b))
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * formatjs_icu_messageformat bumped from 0.3.4 to 0.4.0
+    * formatjs_intl_macros bumped from 1.1.4 to 1.1.5
+
 ## [2.2.4](https://github.com/formatjs/formatjs/compare/formatjs_intl_v2.2.3...formatjs_intl_v2.2.4) (2026-11-26)
 
 

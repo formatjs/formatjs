@@ -1,5 +1,13 @@
 # Changelog
 
+## [3.0.1](https://github.com/formatjs/formatjs/compare/formatjs-hermes-intl_v3.0.0...formatjs-hermes-intl_v3.0.1) (2026-12-29)
+
+
+### Bug Fixes
+
+* **@formatjs/intl-locale:** return text direction for script variants ([#8632](https://github.com/formatjs/formatjs/issues/8632)) ([975710c](https://github.com/formatjs/formatjs/commit/975710c976daf3fe902c6774020a4505c02b030a))
+* **@formatjs/intl-pluralrules:** round compact values before plural selection ([#8620](https://github.com/formatjs/formatjs/issues/8620)) ([0ced968](https://github.com/formatjs/formatjs/commit/0ced968ca76f3f0ccacabc046c9e94331bd3e042))
+
 ## [3.0.0](https://github.com/formatjs/formatjs/compare/formatjs-hermes-intl_v2.3.3...formatjs-hermes-intl_v3.0.0) (2026-12-19)
 
 

@@ -1,5 +1,14 @@
 # Changelog
 
+## [1.0.5](https://github.com/formatjs/formatjs/compare/formatjs_intl_segmenter_v1.0.4...formatjs_intl_segmenter_v1.0.5) (2026-12-29)
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * formatjs_intl_locale bumped from 1.1.0 to 1.1.1
+
 ## [1.0.4](https://github.com/formatjs/formatjs/compare/formatjs_intl_segmenter_v1.0.3...formatjs_intl_segmenter_v1.0.4) (2026-12-12)
 
 

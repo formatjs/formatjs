@@ -1,5 +1,19 @@
 # Changelog
 
+## [1.0.10](https://github.com/formatjs/formatjs/compare/formatjs_intl_datetimeformat_calendars_v1.0.9...formatjs_intl_datetimeformat_calendars_v1.0.10) (2026-12-29)
+
+
+### Bug Fixes
+
+* **@formatjs/intl-datetimeformat:** show the year in month and day ranges across years ([9bd27da](https://github.com/formatjs/formatjs/commit/9bd27da36664c1c2a073e058d14379c5c3dd6368))
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * formatjs_intl_datetimeformat bumped from 1.2.6 to 1.2.7
+
 ## [1.0.9](https://github.com/formatjs/formatjs/compare/formatjs_intl_datetimeformat_calendars_v1.0.8...formatjs_intl_datetimeformat_calendars_v1.0.9) (2026-12-21)
 
 
