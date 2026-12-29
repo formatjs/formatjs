@@ -17,7 +17,15 @@ function main(args: Args) {
         regionObj &&
         Object.values(regionObj).every(c => '_from' in c && !('_to' in c))
     )
-    const defaultCurrencyData = currencyList[currencyList.length - 1]
+    // CLDR lists the primary currency of a region first and moves
+    // non-tender currencies (e.g. CNH) to the end, so take the first
+    // current legal tender rather than the last current entry.
+    const defaultCurrencyData =
+      currencyList.find(regionObj =>
+        Object.values(regionObj).every(
+          c => !('_tender' in c) || c._tender !== 'false'
+        )
+      ) ?? currencyList[0]
     if (defaultCurrencyData) {
       all[k] = Object.keys(defaultCurrencyData)[0]
     }
