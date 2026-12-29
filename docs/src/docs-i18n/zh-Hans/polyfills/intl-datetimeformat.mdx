@@ -78,9 +78,10 @@ new Intl.DateTimeFormat('en', {dateStyle: 'long', timeStyle: 'short'})
 #### ES 模块
 
 ```js
-import {DateTimeFormat} from '@formatjs/intl-datetimeformat'
+import '@formatjs/intl-datetimeformat/polyfill-force.js'
+import '@formatjs/intl-datetimeformat/locale-data/en.js'
 
-new DateTimeFormat('en', {dateStyle: 'long', timeStyle: 'short'})
+new Intl.DateTimeFormat('en', {dateStyle: 'long', timeStyle: 'short'})
 // "January 1, 2024 at 12:00 PM"
 ```
 
