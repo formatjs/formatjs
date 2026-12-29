@@ -324,6 +324,43 @@ describe('@formatjs/unplugin transform', () => {
     })
   })
 
+  describe('comments and formatting around removed values', () => {
+    test.each([
+      [
+        'a block comment before the comma',
+        `defineMessage({id: 'a', description: 'x' /* note */, defaultMessage: 'y'})`,
+        `defineMessage({id: "a",defaultMessage: 'y'})`,
+      ],
+      [
+        'a line comment before the comma',
+        `defineMessage({id: 'a', description: 'x' // note\n, defaultMessage: 'y'})`,
+        `defineMessage({id: "a",defaultMessage: 'y'})`,
+      ],
+      [
+        'commas at the start of the line',
+        `defineMessage({\n  id: 'a'\n, description: 'x'\n, defaultMessage: 'y'\n})`,
+        `defineMessage({\n  id: "a"\n,defaultMessage: 'y'\n})`,
+      ],
+      [
+        'a comment after the last value',
+        `defineMessage({id: 'a', description: 'x' /* one, two */})`,
+        `defineMessage({id: "a",/* one, two */})`,
+      ],
+      [
+        'spaces around the equals sign',
+        `<FormattedMessage id="a" description = "x" defaultMessage="y" />`,
+        `<FormattedMessage id="a" defaultMessage="y" />`,
+      ],
+      [
+        'a line comment above a JSX attribute',
+        `<FormattedMessage\n  id="a" // note\n  description="x" defaultMessage="y" />`,
+        `<FormattedMessage\n  id="a" // note\n defaultMessage="y" />`,
+      ],
+    ])('%s', (_name, source, expected) => {
+      expect(t(source)).toBe(expected)
+    })
+  })
+
   describe('removeDefaultMessage', () => {
     test('removes defaultMessage when option is true', () => {
       const input = `intl.formatMessage({id: 'test', defaultMessage: 'Hello', description: 'greeting'})`

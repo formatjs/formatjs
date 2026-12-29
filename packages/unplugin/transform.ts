@@ -56,6 +56,9 @@ interface ValueLocation {
   shorthand?: string
 }
 
+// Whitespace and comments between a property and its comma
+const TRAILING_COMMA_REGEX = /(?:\s|\/\/[^\n]*\n|\/\*(?:[^*]|\*(?!\/))*\*\/)*,/y
+
 interface DescriptorLocation {
   id?: ValueLocation
   defaultMessage?: ValueLocation
@@ -282,6 +285,7 @@ export function transform(
         start: attr.value.start,
         end: attr.value.end,
         value: val,
+        propertyStart: attr.start,
       }
     }
 
@@ -414,8 +418,9 @@ export function transform(
     // Walk forward past trailing comma and whitespace
     let j = loc.end
     while (j < code.length && (code[j] === ' ' || code[j] === '\t')) j++
-    if (j < code.length && code[j] === ',') {
-      j++
+    TRAILING_COMMA_REGEX.lastIndex = j
+    if (TRAILING_COMMA_REGEX.test(code)) {
+      j = TRAILING_COMMA_REGEX.lastIndex
       // Also skip whitespace after comma
       while (j < code.length && (code[j] === ' ' || code[j] === '\t')) j++
       // Skip one newline
@@ -437,16 +442,15 @@ export function transform(
     s.remove(propStart, propEnd)
   }
 
-  function removeJSXAttribute(loc: {start: number; end: number}): void {
-    if (!s) return
-    // Walk backward from the value to find attribute name
-    let i = loc.start - 1
-    // Skip the `=`
-    if (i >= 0 && code[i] === '=') i--
-    // Walk backward through attribute name
-    while (i >= 0 && /[a-zA-Z0-9_$]/.test(code[i])) i--
-    const attrStart = i + 1
+  function isAtLineEnd(position: number): boolean {
+    let i = position
+    while (code[i] === ' ' || code[i] === '\t') i++
+    return code[i] === '\n' || code[i] === '\r'
+  }
 
+  function removeJSXAttribute(loc: ValueLocation): void {
+    if (!s) return
+    const attrStart = loc.propertyStart ?? loc.start
     const attrEnd = loc.end
 
     // Remove leading whitespace/newline before attribute name.
@@ -455,9 +459,12 @@ export function transform(
     // e.g. `<FM description="x" defaultMessage="y" />` → `<FM defaultMessage="y" />`
     let k = attrStart - 1
     while (k >= 0 && (code[k] === ' ' || code[k] === '\t')) k--
-    // Also include the preceding newline for multi-line JSX so the whole line is removed.
-    if (k >= 0 && code[k] === '\n') k--
-    if (k >= 0 && code[k] === '\r') k--
+    // Also include the preceding newline for multi-line JSX so the whole line is
+    // removed. Keep it when more code follows, as a comment may end at it.
+    if (isAtLineEnd(attrEnd)) {
+      if (k >= 0 && code[k] === '\n') k--
+      if (k >= 0 && code[k] === '\r') k--
+    }
     const removeStart = k + 1
 
     s.remove(removeStart, attrEnd)
