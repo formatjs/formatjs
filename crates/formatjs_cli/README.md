@@ -268,6 +268,7 @@ formatjs extract "src/**/*.{js,ts,tsx}" \
 - `--pragma <PRAGMA>` - Parse custom pragma for file metadata (e.g., `@intl-meta`)
 - `--preserve-whitespace` - Preserve whitespace and newlines
 - `--flatten` - Hoist selectors and flatten sentences
+- `--no-follow-links` - Do not follow symbolic links when traversing directories (followed by default)
 
 ### Compile Command
 
@@ -295,6 +296,7 @@ formatjs compile "lang/*.json" \
 - `--pseudo-locale <LOCALE>` - Generate pseudo-locale AST output; requires `--ast`
   - Values: `xx-LS`, `xx-AC`, `xx-HA`, `en-XA`, `en-XB`
 - `--ignore-tag` - Treat HTML/XML tags as string literals
+- `--no-follow-links` - Do not follow symbolic links when traversing directories (followed by default)
 
 ### Compile-Folder Command
 
@@ -343,6 +345,7 @@ formatjs verify "lang/*.json" \
 - `--missing-keys` - Check for missing keys in target locales
 - `--extra-keys` - Check for extra keys not in source locale
 - `--structural-equality` - Check structural equality of messages
+- `--no-follow-links` - Do not follow symbolic links when traversing directories (followed by default)
 
 ### Lint Command
 

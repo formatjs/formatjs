@@ -1,5 +1,5 @@
 use anyhow::Result;
-use clap::{Parser, Subcommand, ValueEnum};
+use clap::{Args, Parser, Subcommand, ValueEnum};
 use formatjs_cli::{compile, compile_folder, extract, formatters, lint, verify};
 use std::path::PathBuf;
 
@@ -143,6 +143,34 @@ impl From<ReportUnusedDisableDirectivesType> for lint::Severity {
     }
 }
 
+// Not a doc comment: clap would use it as the help text of every flattening command.
+// The two flags override each other so the last one wins, as in the TypeScript CLI.
+#[derive(Args)]
+struct FollowLinksArgs {
+    /// Whether to follow symbolic links when traversing directories.
+    /// Defaults to true for compatibility with fast-glob behavior (e.g., pnpm symlinked node_modules).
+    /// Use --no-follow-links to disable.
+    #[arg(
+        long,
+        default_value_t = true,
+        default_missing_value = "true",
+        num_args = 0..=1,
+        action = clap::ArgAction::Set,
+        overrides_with = "no_follow_links"
+    )]
+    follow_links: bool,
+
+    // Hidden because the --follow-links help already names it.
+    #[arg(long, hide = true, overrides_with = "follow_links")]
+    no_follow_links: bool,
+}
+
+impl FollowLinksArgs {
+    fn enabled(&self) -> bool {
+        self.follow_links && !self.no_follow_links
+    }
+}
+
 #[derive(Subcommand)]
 enum Commands {
     /// Extract messages from JavaScript, TypeScript, Rust, and Python source files.
@@ -206,11 +234,8 @@ enum Commands {
         #[arg(long)]
         flatten: bool,
 
-        /// Whether to follow symbolic links when traversing directories.
-        /// Defaults to true for compatibility with fast-glob behavior (e.g., pnpm symlinked node_modules).
-        /// Use --no-follow-links to disable.
-        #[arg(long, default_value_t = true, action = clap::ArgAction::Set)]
-        follow_links: bool,
+        #[command(flatten)]
+        follow_links: FollowLinksArgs,
     },
 
     /// Compile extracted translation files into react-intl consumable JSON.
@@ -245,11 +270,8 @@ enum Commands {
         #[arg(long)]
         ignore_tag: bool,
 
-        /// Whether to follow symbolic links when traversing directories.
-        /// Defaults to true for compatibility with fast-glob behavior (e.g., pnpm symlinked node_modules).
-        /// Use --no-follow-links to disable.
-        #[arg(long, default_value_t = true, action = clap::ArgAction::Set)]
-        follow_links: bool,
+        #[command(flatten)]
+        follow_links: FollowLinksArgs,
     },
 
     /// Batch compile all extracted translation JSON files in a folder.
@@ -317,11 +339,8 @@ enum Commands {
         #[arg(long, value_enum, default_value = "icu")]
         message_syntax: MessageSyntaxType,
 
-        /// Whether to follow symbolic links when traversing directories.
-        /// Defaults to true for compatibility with fast-glob behavior (e.g., pnpm symlinked node_modules).
-        /// Use --no-follow-links to disable.
-        #[arg(long, default_value_t = true, action = clap::ArgAction::Set)]
-        follow_links: bool,
+        #[command(flatten)]
+        follow_links: FollowLinksArgs,
     },
 
     /// Lint JavaScript and TypeScript source files for FormatJS / ICU issues
@@ -414,7 +433,7 @@ fn main() -> Result<()> {
                 pragma.as_deref(),
                 *preserve_whitespace,
                 *flatten,
-                *follow_links,
+                follow_links.enabled(),
             )?;
         }
         Commands::Compile {
@@ -435,7 +454,7 @@ fn main() -> Result<()> {
                 *skip_errors,
                 pseudo_locale.map(|p| p.into()),
                 *ignore_tag,
-                *follow_links,
+                follow_links.enabled(),
             )?;
         }
         Commands::CompileFolder {
@@ -474,7 +493,7 @@ fn main() -> Result<()> {
                 *missing_keys,
                 *extra_keys,
                 *structural_equality,
-                *follow_links,
+                follow_links.enabled(),
                 (*message_syntax).into(),
             )?;
         }

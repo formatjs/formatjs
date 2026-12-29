@@ -149,3 +149,78 @@ fn lint_cli_report_unused_disable_directives_flag() {
     assert!(off_out.status.success());
     assert!(String::from_utf8_lossy(&off_out.stdout).trim().is_empty());
 }
+
+#[cfg(unix)]
+#[test]
+fn follow_links_flags_control_symlink_traversal() {
+    let directory = tempfile::tempdir().unwrap();
+    let root = directory.path();
+    for folder in ["real", "src", "lang"] {
+        std::fs::create_dir(root.join(folder)).unwrap();
+    }
+    std::fs::write(
+        root.join("real/app.ts"),
+        "intl.formatMessage({id: 'linked', defaultMessage: 'Linked'});",
+    )
+    .unwrap();
+    std::fs::write(root.join("real/fr.json"), "{}").unwrap();
+    std::fs::write(
+        root.join("lang/en.json"),
+        r#"{"local":{"defaultMessage":"Local"}}"#,
+    )
+    .unwrap();
+    std::fs::write(
+        root.join("real/extra.json"),
+        r#"{"linked":{"defaultMessage":"Linked"}}"#,
+    )
+    .unwrap();
+    for folder in ["src", "lang"] {
+        std::os::unix::fs::symlink(root.join("real"), root.join(folder).join("linked")).unwrap();
+    }
+
+    // Absolute because the commands below run from the temp directory.
+    let binary = std::fs::canonicalize(std::env::var("FORMATJS_TEST_CLI").unwrap()).unwrap();
+    let run = |args: &[&str], flags: &[&str]| {
+        Command::new(&binary)
+            .args(args)
+            .args(flags)
+            .current_dir(root)
+            .output()
+            .unwrap()
+    };
+    let cases: [(&[&str], bool); 8] = [
+        (&[], true),
+        (&["--follow-links"], true),
+        (&["--follow-links", "true"], true),
+        (&["--no-follow-links", "--follow-links"], true),
+        (&["--no-follow-links"], false),
+        (&["--follow-links", "false"], false),
+        (&["--follow-links", "--no-follow-links"], false),
+        (&["--follow-links", "true", "--no-follow-links"], false),
+    ];
+    for (flags, follows) in cases {
+        for args in [["extract", "src/**/*.ts"], ["compile", "lang/**/*.json"]] {
+            let output = run(&args, flags);
+            assert!(output.status.success(), "{args:?} {flags:?}: {output:?}");
+            assert_eq!(
+                String::from_utf8(output.stdout).unwrap().contains("linked"),
+                follows,
+                "{args:?} {flags:?}"
+            );
+        }
+        // The symlinked fr.json lacks the source key, so verify fails only when it is read.
+        let verify = [
+            "verify",
+            "lang/**/*.json",
+            "--source-locale",
+            "en",
+            "--missing-keys",
+        ];
+        let output = run(&verify, flags);
+        assert_eq!(
+            output.status.success(),
+            !follows,
+            "verify {flags:?}: {output:?}"
+        );
+    }
+}

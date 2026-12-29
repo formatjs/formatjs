@@ -293,6 +293,26 @@ describe.each([
     }
   }, 20000)
 
+  test('--no-follow-links skips symlinked directories', async () => {
+    const tmp = mkdtempSync(join(tmpdir(), 'formatjs-no-follow-'))
+    try {
+      mkdirSync(join(tmp, 'real'))
+      mkdirSync(join(tmp, 'lang'))
+      writeFileSync(
+        join(tmp, 'real', 'en.json'),
+        JSON.stringify({hello: {defaultMessage: 'Hello'}})
+      )
+      symlinkSync(join(tmp, 'real'), join(tmp, 'lang', 'linked'))
+      await expect(
+        exec(
+          `${binPath} compile "${join(tmp, 'lang/**/*.json')}" --no-follow-links`
+        )
+      ).rejects.toThrowError('No translation files found')
+    } finally {
+      rmSync(tmp, {recursive: true, force: true})
+    }
+  }, 20000)
+
   test('compile glob with node_modules structure', async () => {
     // Create a temp dir with node_modules structure on the fly
     // to avoid Bazel glob() excluding node_modules directories.
