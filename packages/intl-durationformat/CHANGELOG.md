@@ -3,6 +3,15 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [0.13.4](https://github.com/formatjs/formatjs/compare/@formatjs/intl-durationformat@0.13.3...@formatjs/intl-durationformat@0.13.4) (2026-12-29)
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @formatjs/bigdecimal bumped to 0.2.13
+
 ## [0.13.3](https://github.com/formatjs/formatjs/compare/@formatjs/intl-durationformat@0.13.2...@formatjs/intl-durationformat@0.13.3) (2026-12-04)
 
 

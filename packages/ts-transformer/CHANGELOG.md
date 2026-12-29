@@ -3,6 +3,30 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [6.0.0](https://github.com/formatjs/formatjs/compare/@formatjs/ts-transformer@5.0.0...@formatjs/ts-transformer@6.0.0) (2026-12-29)
+
+
+### ⚠ BREAKING CHANGES
+
+* HTML entities in JSX attributes, such as `defaultMessage="Fish &amp; chips"`, are now decoded the way JSX compilers decode them before message IDs are generated ([#8682](https://github.com/formatjs/formatjs/issues/8682)). Generated IDs change for messages with such entities. Upgrade `formatjs extract` (`@formatjs/cli`, `@formatjs/cli-lib` or `formatjs_cli`), `@formatjs/ts-transformer` and `@formatjs/unplugin` together, then extract messages again and update translation catalogs. The `enforce-id` rule in `formatjs_linter` expects the new IDs.
+
+### Bug Fixes
+
+* **@formatjs/ts-transformer:** decode entities in JSX attributes in all extractors ([#8682](https://github.com/formatjs/formatjs/issues/8682)) ([50dede0](https://github.com/formatjs/formatjs/commit/50dede02c241015ae751d624667803176d4a7182)), closes [#8671](https://github.com/formatjs/formatjs/issues/8671)
+* **@formatjs/ts-transformer:** keep defineMessages ids with their own keys ([#8623](https://github.com/formatjs/formatjs/issues/8623)) ([c749723](https://github.com/formatjs/formatjs/commit/c74972346d204b5d1f09b45ee06ee361f227e47f))
+
+
+### Documentation
+
+* add migration notes for JSX entity decoding in message IDs ([#8684](https://github.com/formatjs/formatjs/issues/8684)) ([eb39aaa](https://github.com/formatjs/formatjs/commit/eb39aaa130c6b3bebe1603a632da7188245614e2))
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @formatjs/icu-messageformat-parser bumped to 3.5.24
+
 ## [5.0.0](https://github.com/formatjs/formatjs/compare/@formatjs/ts-transformer@4.5.3...@formatjs/ts-transformer@5.0.0) (2026-12-19)
 
 

@@ -3,6 +3,13 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [3.0.1](https://github.com/formatjs/formatjs/compare/@formatjs/utils@3.0.0...@formatjs/utils@3.0.1) (2026-12-29)
+
+
+### Bug Fixes
+
+* **@formatjs/utils:** pick the primary currency in defaultCurrency ([#8676](https://github.com/formatjs/formatjs/issues/8676)) ([a713132](https://github.com/formatjs/formatjs/commit/a7131324e0b43d3a3a57c59efff549506e61754f))
+
 ## [3.0.0](https://github.com/formatjs/formatjs/compare/@formatjs/utils@2.2.13...@formatjs/utils@3.0.0) (2026-12-05)
 
 

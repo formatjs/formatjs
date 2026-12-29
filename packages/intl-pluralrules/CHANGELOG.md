@@ -3,6 +3,20 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [8.0.1](https://github.com/formatjs/formatjs/compare/@formatjs/intl-pluralrules@8.0.0...@formatjs/intl-pluralrules@8.0.1) (2026-12-29)
+
+
+### Bug Fixes
+
+* **@formatjs/intl-pluralrules:** round compact values before plural selection ([#8620](https://github.com/formatjs/formatjs/issues/8620)) ([0ced968](https://github.com/formatjs/formatjs/commit/0ced968ca76f3f0ccacabc046c9e94331bd3e042))
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @formatjs/bigdecimal bumped to 0.2.13
+
 ## [8.0.0](https://github.com/formatjs/formatjs/compare/@formatjs/intl-pluralrules@7.2.2...@formatjs/intl-pluralrules@8.0.0) (2026-12-19)
 
 
