@@ -53,8 +53,10 @@ function valueToSeconds(
   }
   switch (unit) {
     case 'second':
+    case 'seconds':
       return value
     case 'minute':
+    case 'minutes':
       return value * MINUTE
     default:
       return value * HOUR
@@ -70,8 +72,11 @@ export interface Props extends FormatRelativeTimeOptions {
 
 const INCREMENTABLE_UNITS: Intl.RelativeTimeFormatUnit[] = [
   'second',
+  'seconds',
   'minute',
+  'minutes',
   'hour',
+  'hours',
 ]
 function canIncrement(unit: Intl.RelativeTimeFormatUnit = 'second'): boolean {
   return INCREMENTABLE_UNITS.indexOf(unit) > -1
