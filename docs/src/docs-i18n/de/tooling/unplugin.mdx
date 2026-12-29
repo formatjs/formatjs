@@ -7,7 +7,7 @@ Verarbeitet Textnachrichten zur Übersetzung aus Modulen, die react-intl verwend
 - Option zum Entfernen von `defaultMessage` aus dem Nachrichtendeskriptor, um Bytes zu sparen, da sie zur Laufzeit nicht benötigt wird.
 - Injiziert automatisch eine Nachrichten-ID anhand eines festgelegten Musters.
 
-Dieses Plugin bietet dieselben Transformationen wie [babel-plugin-formatjs](/docs/tooling/babel-plugin) und [@formatjs/ts-transformer](/docs/tooling/ts-transformer), ohne Babel oder benutzerdefinierte TypeScript-Transformer zu erfordern. Es nutzt `oxc-parser` + `magic-string` für schnelle, compilerunabhängige Builds.
+Dieses Plugin bietet dieselben Transformationen wie [babel-plugin-formatjs](/docs/tooling/babel-plugin) und [@formatjs/ts-transformer](/docs/tooling/ts-transformer), ohne Babel oder benutzerdefinierte TypeScript-Transformer zu erfordern. Die Transformation läuft in nativem Code (Rust und OXC) für schnelle, compilerunabhängige Builds.
 
 ## Installation
 

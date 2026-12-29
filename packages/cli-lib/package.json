@@ -33,7 +33,8 @@
   "types": "index.d.ts",
   "exports": {
     ".": "./index.js",
-    "./static-evaluation": "./static-evaluation.js"
+    "./static-evaluation": "./static-evaluation.js",
+    "./transform": "./transform.js"
   },
   "dependencies": {
     "@bazel/runfiles": "6",

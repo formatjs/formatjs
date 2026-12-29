@@ -1156,9 +1156,6 @@ importers:
       '@formatjs/cli-lib':
         specifier: workspace:*
         version: link:../cli-lib
-      '@formatjs/icu-messageformat-parser':
-        specifier: workspace:*
-        version: link:../icu-messageformat-parser
       '@formatjs/ts-transformer':
         specifier: workspace:*
         version: link:../ts-transformer
@@ -1171,12 +1168,6 @@ importers:
       esbuild:
         specifier: '>=0.17'
         version: 0.28.2
-      magic-string:
-        specifier: '1'
-        version: 1.5.3
-      oxc-parser:
-        specifier: '0'
-        version: 0.163.0
       rollup:
         specifier: '>=3'
         version: 5.2.1

@@ -36,4 +36,16 @@ assert.deepEqual(compiled.hello, [
   {type: 0, value: 'Hello '},
   {type: 1, value: 'name'},
 ])
-console.log('Native evaluation, extraction and compilation passed')
+const transformed = native.transform(
+  source,
+  'smoke.js',
+  {ast: true, sourceMap: true},
+  id => `${id}.v2`
+)
+assert.ok(
+  transformed.code.endsWith(
+    'defineMessage({id: "greeting.v2", defaultMessage: [{"type":0,"value":"Hello world"}]})'
+  )
+)
+assert.ok(transformed.mappings.startsWith('AAAA'))
+console.log('Native evaluation, extraction, compilation and transform passed')

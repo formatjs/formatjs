@@ -18,6 +18,7 @@ pub mod python_extractor;
 pub mod rust_extractor;
 pub mod static_evaluation;
 pub mod svelte_extractor;
+pub mod transform;
 pub mod verify;
 pub mod vue_extractor;
 pub mod xcstrings;

@@ -7,7 +7,7 @@ Traite les messages textuels destinés à la traduction dans les modules qui uti
 - Propose de supprimer `defaultMessage` du descripteur de message pour gagner des octets, puisqu'il n'est pas utilisé à l'exécution.
 - Injecte automatiquement l'ID du message selon un motif donné.
 
-Ce plugin applique les mêmes transformations que [babel-plugin-formatjs](/docs/tooling/babel-plugin) et [@formatjs/ts-transformer](/docs/tooling/ts-transformer), sans nécessiter Babel ni de transformateurs TypeScript personnalisés. Il utilise `oxc-parser` + `magic-string` pour des builds rapides et indépendants du compilateur.
+Ce plugin applique les mêmes transformations que [babel-plugin-formatjs](/docs/tooling/babel-plugin) et [@formatjs/ts-transformer](/docs/tooling/ts-transformer), sans nécessiter Babel ni de transformateurs TypeScript personnalisés. La transformation s'exécute en code natif (Rust et OXC) pour des builds rapides et indépendants du compilateur.
 
 ## Installation
 

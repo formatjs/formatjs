@@ -10,6 +10,11 @@ import type {
   EvaluationSpan,
   EvaluatedString,
 } from '#packages/cli-lib/static-evaluation.js'
+import type {
+  ResolveMessageId,
+  TransformMessagesOptions,
+  TransformMessagesResult,
+} from '#packages/cli-lib/transform.js'
 
 const require = createRequire(import.meta.url)
 
@@ -110,6 +115,12 @@ export interface NativeBinding {
     filename: string,
     spans: EvaluationSpan[]
   ): EvaluatedString[]
+  transform?(
+    source: string,
+    moduleId: string,
+    opts?: TransformMessagesOptions,
+    resolveId?: ResolveMessageId
+  ): TransformMessagesResult | null
   compile(inputFiles: string[], opts?: NativeCompileOptions): string
   compileFolder(
     files: string[],

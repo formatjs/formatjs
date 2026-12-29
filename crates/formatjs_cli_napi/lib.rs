@@ -6,8 +6,10 @@ use formatjs_cli::compile_folder as cli_compile_folder;
 use formatjs_cli::extract as cli_extract;
 use formatjs_cli::formatters::Formatter;
 use formatjs_cli::id_generator::IdGenerator;
+use formatjs_cli::transform as cli_transform;
 use formatjs_cli::verify as cli_verify;
 use napi::Error;
+use napi::bindgen_prelude::{FnArgs, Function};
 use napi_derive::napi;
 
 #[napi(object)]
@@ -529,4 +531,81 @@ pub fn evaluate_strings(
                 .collect()
         })
         .map_err(to_napi_error)
+}
+
+#[napi(object)]
+#[derive(Default)]
+pub struct TransformOptions {
+    pub additional_component_names: Option<Vec<String>>,
+    pub additional_function_names: Option<Vec<String>>,
+    pub ast: Option<bool>,
+    pub flatten: Option<bool>,
+    /// Pattern for messages without an ID. Not used with `resolve_id`.
+    pub id_interpolation_pattern: Option<String>,
+    pub preserve_whitespace: Option<bool>,
+    pub remove_default_message: Option<bool>,
+    pub source_map: Option<bool>,
+}
+
+#[napi(object)]
+pub struct TransformResult {
+    pub code: String,
+    /// Source map v3 `mappings`.
+    pub mappings: Option<String>,
+}
+
+type ResolveId<'a> =
+    Function<'a, FnArgs<(Option<String>, Option<String>, Option<String>)>, Option<String>>;
+
+/// Rewrite the message descriptors in a source file. Returns null when there are none.
+///
+/// `resolve_id` gets the ID, default message and description, and returns the new ID.
+#[napi]
+pub fn transform(
+    source: String,
+    module_id: String,
+    opts: Option<TransformOptions>,
+    resolve_id: Option<ResolveId>,
+) -> napi::Result<Option<TransformResult>> {
+    let opts = opts.unwrap_or_default();
+    let options = cli_transform::TransformOptions {
+        additional_component_names: opts.additional_component_names.unwrap_or_default(),
+        additional_function_names: opts.additional_function_names.unwrap_or_default(),
+        remove_default_message: opts.remove_default_message.unwrap_or(false),
+        ast: opts.ast.unwrap_or(false),
+        preserve_whitespace: opts.preserve_whitespace.unwrap_or(false),
+        flatten: opts.flatten.unwrap_or(false),
+        source_map: opts.source_map.unwrap_or(false),
+    };
+    let mut messages =
+        cli_transform::collect_messages(&source, &module_id, &options).map_err(to_napi_error)?;
+    if let Some(resolve_id) = resolve_id {
+        for message in &mut messages {
+            message.id = resolve_id.call(FnArgs::from((
+                message.id.clone(),
+                message.default_message.clone(),
+                message.description.clone(),
+            )))?;
+        }
+    } else if let Some(pattern) = opts.id_interpolation_pattern {
+        cli_transform::generate_ids(&mut messages, &pattern, &module_id).map_err(to_napi_error)?;
+    }
+    cli_transform::print_messages(&source, &messages, &options)
+        .map(|output| {
+            output.map(|output| TransformResult {
+                code: output.code,
+                mappings: output.mappings,
+            })
+        })
+        // JSON, so that JavaScript can rebuild the parser's own error.
+        .map_err(|error| {
+            Error::new(
+                napi::Status::InvalidArg,
+                serde_json::json!({
+                    "kind": error.kind.to_string(),
+                    "location": error.location,
+                    "message": error.message,
+                }),
+            )
+        })
 }

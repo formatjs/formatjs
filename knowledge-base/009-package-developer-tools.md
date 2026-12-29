@@ -35,13 +35,15 @@
 
 **Design decisions:**
 
-- Uses `oxc-parser` for AST analysis (faster than Babel/TypeScript parser)
-- Uses `magic-string` for source map-preserving transformations
+- `transform.ts` is a thin wrapper over `@formatjs/cli-lib/transform`. One native call per file parses the source, finds descriptors, evaluates and prints messages, generates IDs, and writes the edits and source map (`crates/formatjs_cli/transform.rs`)
+- Uses the `formatjs_cli_napi` binding and its WASI fallback, so there is no separate native package
+- `overrideIdFn` is a synchronous JavaScript callback from native code. ID patterns that Rust `IdGenerator` does not match exactly also use it, through `interpolateName`
+- Source maps match `magic-string` with `hires: 'boundary'`: one segment per word and per other character, with UTF-16 columns
 - Single codebase for all bundlers via `unplugin` >=3.4.0; transform filters use its `TransformHookFilter` type
 - Replicates babel-plugin-formatjs + ts-transformer functionality without Babel/TS dependency
 - Unwraps parentheses and TypeScript wrappers around descriptors and declaration maps
 - Resolves preceding local `const` strings and aliases using OXC semantic analysis and constant evaluation through the existing `formatjs_cli_napi` binding; parameters, imports, mutable bindings, and later declarations block outer values
-- String literals stay in JavaScript; other descriptor expressions are evaluated once per file through `@formatjs/cli-lib/static-evaluation`. Requests/results use UTF-16 offsets, converted to OXC UTF-8 spans in Rust
+- Semantic analysis is built only when a descriptor value is not a literal. `@formatjs/cli-lib/static-evaluation` exposes the same evaluator for spans in UTF-16 offsets
 - Rewrites shorthand descriptor properties when inserting IDs or precompiled ASTs; imported, destructured, cyclic, and dynamic values remain unresolved
 - Separate entry points per bundler: `vite.ts`, `webpack.ts`, `rollup.ts`, `esbuild.ts`, `rspack.ts`
 

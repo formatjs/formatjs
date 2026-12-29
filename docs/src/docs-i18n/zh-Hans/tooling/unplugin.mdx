@@ -7,7 +7,7 @@ FormatJS 的通用构建插件——只需一套代码即可支持 **Vite**、**
 - 可选择从消息描述符中移除 `defaultMessage` 以节省字节，因为它在运行时不会被使用。
 - 根据指定的模式自动注入消息 ID。
 
-该插件提供与 [babel-plugin-formatjs](/docs/tooling/babel-plugin) 和 [@formatjs/ts-transformer](/docs/tooling/ts-transformer) 相同的转换，且无需 Babel 或 TypeScript 自定义转换器。它使用 `oxc-parser` + `magic-string`，以实现快速且不依赖特定编译器的构建。
+该插件提供与 [babel-plugin-formatjs](/docs/tooling/babel-plugin) 和 [@formatjs/ts-transformer](/docs/tooling/ts-transformer) 相同的转换，且无需 Babel 或 TypeScript 自定义转换器。转换在原生代码（Rust 和 OXC）中运行，以实现快速且不依赖特定编译器的构建。
 
 ## 安装
 

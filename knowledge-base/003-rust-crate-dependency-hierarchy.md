@@ -248,6 +248,7 @@ automatic fallback.
 - Structured `extractSources` accepts in-memory virtual sources and returns
   per-file messages, pragma metadata, and diagnostics.
 - `generateId` exposes Rust ID interpolation for JavaScript container adapters.
+- `transform` rewrites the message descriptors in one source file for `@formatjs/unplugin`.
 - Vue, Svelte, Handlebars, and GTS stay JavaScript adapters; all embedded
   JavaScript/TypeScript parsing uses `formatjs_cli`.
 

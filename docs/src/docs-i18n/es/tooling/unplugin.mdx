@@ -7,7 +7,7 @@ Procesa los mensajes de texto de los módulos que usan react-intl para su traduc
 - Ofrece la opción de eliminar `defaultMessage` del descriptor de mensaje para ahorrar espacio, ya que no se usa durante la ejecución.
 - Inserta automáticamente un ID de mensaje según un patrón específico.
 
-Este plugin ofrece las mismas transformaciones que [babel-plugin-formatjs](/docs/tooling/babel-plugin) y [@formatjs/ts-transformer](/docs/tooling/ts-transformer) sin necesidad de Babel ni de transformadores personalizados de TypeScript. Usa `oxc-parser` y `magic-string` para realizar compilaciones rápidas e independientes del compilador.
+Este plugin ofrece las mismas transformaciones que [babel-plugin-formatjs](/docs/tooling/babel-plugin) y [@formatjs/ts-transformer](/docs/tooling/ts-transformer) sin necesidad de Babel ni de transformadores personalizados de TypeScript. La transformación se ejecuta en código nativo (Rust y OXC) para realizar compilaciones rápidas e independientes del compilador.
 
 ## Instalación
 

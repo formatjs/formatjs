@@ -89,6 +89,7 @@ formatjs_library(
         "main.ts",
         "native.ts",
         "static-evaluation.ts",
+        "transform.ts",
         "types.ts",
         "verify/index.ts",
     ],
@@ -101,6 +102,7 @@ formatjs_library(
     entry_points = [
         "index.ts",
         "static-evaluation.ts",
+        "transform.ts",
     ],
     extra_npm_srcs = [":wasi_binary"],
     homepage = "https://github.com/formatjs/formatjs",
@@ -151,6 +153,7 @@ formatjs_library(
     exports = {
         ".": "./index.js",
         "./static-evaluation": "./static-evaluation.js",
+        "./transform": "./transform.js",
     },
     deps = [
         "//:node_modules/@bazel/runfiles",
@@ -177,6 +180,7 @@ formatjs_test(
         "tests/unit/native.test.ts",
         "tests/unit/pseudo_locale.test.ts",
         "tests/unit/svelte_extractor.test.ts",
+        "tests/unit/transform.test.ts",
         "tests/unit/vue_extractor.test.ts",
     ],
     data = [

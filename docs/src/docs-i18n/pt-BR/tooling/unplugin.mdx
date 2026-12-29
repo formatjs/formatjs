@@ -7,7 +7,7 @@ Processa mensagens de string para tradução a partir de módulos que usam react
 - Opção para remover `defaultMessage` do descritor de mensagem para economizar bytes, já que não é usada em tempo de execução.
 - Injeta automaticamente o ID da mensagem com base em um padrão específico.
 
-Este plugin fornece as mesmas transformações de [babel-plugin-formatjs](/docs/tooling/babel-plugin) e [@formatjs/ts-transformer](/docs/tooling/ts-transformer) sem exigir Babel ou transformadores personalizados do TypeScript. Ele usa `oxc-parser` + `magic-string` para builds rápidos e independentes de compilador.
+Este plugin fornece as mesmas transformações de [babel-plugin-formatjs](/docs/tooling/babel-plugin) e [@formatjs/ts-transformer](/docs/tooling/ts-transformer) sem exigir Babel ou transformadores personalizados do TypeScript. A transformação é executada em código nativo (Rust e OXC) para builds rápidos e independentes de compilador.
 
 ## Instalação
 

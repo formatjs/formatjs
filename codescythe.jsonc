@@ -21,6 +21,7 @@
     "packages/cli-lib/index.ts",
     "packages/cli-lib/main.ts",
     "packages/cli-lib/static-evaluation.ts",
+    "packages/cli-lib/transform.ts",
     "packages/ecma376/index.ts",
     "packages/editor/index.ts",
     "packages/editor/ui.tsx",
