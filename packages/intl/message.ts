@@ -131,13 +131,18 @@ to autofix this issue${getMessageDescriptorContext(messageDescriptor)}`
     )
   }
   const id = String(msgId)
-  const message =
+  let message =
     // In case messages is Object.create(null)
     // e.g import('foo.json') from webpack)
     // See https://github.com/formatjs/formatjs/issues/1914
     messages &&
     Object.prototype.hasOwnProperty.call(messages, id) &&
     messages[id]
+
+  // `formatjs compile --ast` turns an empty string into an empty AST
+  if (Array.isArray(message) && message.length === 0) {
+    message = ''
+  }
 
   // IMPORTANT: Hot path if `message` is AST with a single literal node
   if (

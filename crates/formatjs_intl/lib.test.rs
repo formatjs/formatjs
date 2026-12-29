@@ -374,6 +374,35 @@ fn falls_back_on_empty_translation() {
 }
 
 #[test]
+fn falls_back_on_empty_precompiled_translation() {
+    let mut catalog = MessageCatalog::new();
+    catalog
+        .insert_precompiled(
+            "fr",
+            PrecompiledMessages::from([("fallback".to_owned(), Vec::new())]),
+        )
+        .unwrap();
+    catalog.insert("en", Messages::new()).unwrap();
+    let errors = Arc::new(Mutex::new(Vec::new()));
+    let captured = errors.clone();
+    let intl = Intl::try_new(["fr"], "en", Arc::new(catalog), Arc::new(IntlCache::new()))
+        .unwrap()
+        .with_on_error(move |error| {
+            captured
+                .lock()
+                .unwrap()
+                .push(matches!(error.error, Error::MissingTranslation { .. }));
+        });
+    let values: Values = HashMap::from([("count".to_owned(), Value::from(1_i64))]);
+
+    assert_eq!(
+        intl.format_message_to_string(FALLBACK, &values).unwrap(),
+        "default one"
+    );
+    assert_eq!(*errors.lock().unwrap(), [true]);
+}
+
+#[test]
 fn falls_back_to_id_without_message_source() {
     let mut catalog = MessageCatalog::new();
     catalog.insert("en", Messages::new()).unwrap();

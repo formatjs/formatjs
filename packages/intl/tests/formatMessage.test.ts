@@ -498,6 +498,26 @@ describe('format API', () => {
         expect(formatMessage({id})).toBe(id)
       })
 
+      it('falls back to `defaultMessage` when the compiled message is empty', () => {
+        config.locale = 'fr'
+        config.messages = {empty: []}
+
+        expect(formatMessage({id: 'empty', defaultMessage: 'Hello'})).toBe(
+          'Hello'
+        )
+        expect(
+          (config.onError as any).mock.calls.map((c: any) => c[0].code)
+        ).toEqual(['MISSING_TRANSLATION'])
+      })
+
+      it('returns an empty string for an empty compiled message when `fallbackOnEmptyString` is false', () => {
+        config.fallbackOnEmptyString = false
+        config.messages = {empty: []}
+
+        expect(formatMessage({id: 'empty', defaultMessage: 'Hello'})).toBe('')
+        expect(config.onError).not.toHaveBeenCalled()
+      })
+
       it('returns message `id` when message and `defaultMessage` are empty', () => {
         const {messages} = config
         const id = 'empty'
