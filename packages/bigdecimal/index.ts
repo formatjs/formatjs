@@ -142,7 +142,11 @@ function parseDecimalString(s: string): {
   let sciExp = 0
   let numPart: string
   if (eIdx !== -1) {
-    sciExp = parseInteger(apply(stringSlice, s, [eIdx + 1]), 10)
+    const expPart = apply(stringSlice, s, [eIdx + 1])
+    if (!isValidExponent(expPart)) {
+      throw new Error(`Invalid argument: ${s}`)
+    }
+    sciExp = parseInteger(expPart, 10)
     numPart = apply(stringSlice, s, [idx, eIdx])
   } else {
     numPart = apply(stringSlice, s, [idx])
@@ -158,6 +162,14 @@ function parseDecimalString(s: string): {
   } else {
     intPart = numPart
     fracPart = ''
+  }
+
+  if (
+    !isDigitString(intPart) ||
+    !isDigitString(fracPart) ||
+    intPart.length + fracPart.length === 0
+  ) {
+    throw new Error(`Invalid argument: ${s}`)
   }
 
   // Combine into mantissa
@@ -186,6 +198,18 @@ function parseDecimalString(s: string): {
     special: SpecialValue.NONE,
     negativeZero: false,
   }
+}
+
+function isDigitString(s: string): boolean {
+  for (let i = 0; i < s.length; i++) {
+    if (s[i] < '0' || s[i] > '9') return false
+  }
+  return true
+}
+
+function isValidExponent(s: string): boolean {
+  const start = s[0] === '-' || s[0] === '+' ? 1 : 0
+  return s.length > start && isDigitString(apply(stringSlice, s, [start]))
 }
 
 export class BigDecimal {
