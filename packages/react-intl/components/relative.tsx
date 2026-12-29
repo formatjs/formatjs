@@ -113,7 +113,9 @@ const FormattedRelativeTime: React.FC<Props> = ({
     React.useState<number>(0)
   const updateTimer = React.useRef<number | undefined>(undefined)
 
-  if (unit !== prevUnit || value !== prevValue) {
+  // Compare what gets stored: `NaN` or `null` would never equal `prevValue`
+  // and set state on every render.
+  if (unit !== prevUnit || (value || 0) !== prevValue) {
     setPrevValue(value || 0)
     setPrevUnit(unit)
     setCurrentValueInSeconds(
