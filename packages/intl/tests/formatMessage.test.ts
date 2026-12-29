@@ -302,7 +302,9 @@ describe('format API', () => {
       kind => {
         config.timeZone = 'Pacific/Kiritimati'
         const text = '{now, date, ::yMMdd}, {now, time, ::Hmm}'
-        config.messages!.skeleton = kind === 'message' ? text : undefined
+        if (kind === 'message') {
+          config.messages!.skeleton = text
+        }
 
         // It is the 6th in this time zone only
         expect(
