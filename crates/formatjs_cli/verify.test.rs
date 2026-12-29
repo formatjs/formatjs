@@ -365,6 +365,41 @@ fn test_check_structural_equality_with_errors() {
 }
 
 #[test]
+fn test_check_structural_equality_with_conflicting_types() {
+    let locales = HashMap::from([
+        (
+            "en".into(),
+            json!({"items":"{count} of {count, number}","name":"Hello {name}"}),
+        ),
+        (
+            "fr".into(),
+            json!({"items":"{count} sur {count, number}","name":"Bonjour {nom}"}),
+        ),
+    ]);
+
+    let report = verify_icu_catalogs(&locales, "en", false, false, true).unwrap();
+    let errors: Vec<_> = report.structural_errors["fr"]
+        .iter()
+        .map(|e| (e.key.as_str(), e.error.as_str()))
+        .collect();
+
+    // The other messages are still checked.
+    assert_eq!(
+        errors,
+        [
+            (
+                "items",
+                "[items] Variable count has conflicting types: Argument vs number"
+            ),
+            (
+                "name",
+                "[name] Missing variable name of type Argument in message"
+            ),
+        ]
+    );
+}
+
+#[test]
 fn test_verify_with_brace_expansion_glob() {
     use tempfile::tempdir;
 
