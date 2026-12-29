@@ -302,7 +302,7 @@ fn parse_svelte_file(source: &str) -> ParsedSvelte<'_> {
             let tag_lower = tag.name.to_ascii_lowercase();
 
             if tag_lower == "script" && !tag.self_closing {
-                let (content_end, close_end) = find_script_close(source, tag.end);
+                let (content_end, close_end) = find_simple_close(source, tag.end, "script");
                 let is_module = tag.has_attr("module")
                     || tag
                         .get_static_attr("context")
@@ -864,57 +864,8 @@ fn skip_js_template_literal(bytes: &[u8], start: usize) -> usize {
     bytes.len()
 }
 
-fn find_script_close(source: &str, start: usize) -> (usize, usize) {
-    let bytes = source.as_bytes();
-    let len = bytes.len();
-    let mut pos = start;
-
-    while pos < len {
-        let b = bytes[pos];
-        if b == b'\'' || b == b'"' {
-            pos = skip_js_string(bytes, pos);
-            continue;
-        }
-        if b == b'`' {
-            pos = skip_js_template_literal(bytes, pos);
-            continue;
-        }
-        if b == b'/' && pos + 1 < len && bytes[pos + 1] == b'/' {
-            pos += 2;
-            while pos < len && bytes[pos] != b'\n' {
-                pos += 1;
-            }
-            continue;
-        }
-        if b == b'/' && pos + 1 < len && bytes[pos + 1] == b'*' {
-            pos += 2;
-            if let Some(rel) = source[pos..].find("*/") {
-                pos += rel + 2;
-            } else {
-                return (len, len);
-            }
-            continue;
-        }
-        if b == b'<' && pos + 1 < len && bytes[pos + 1] == b'/' {
-            let close_start = pos;
-            let name_start = pos + 2;
-            let mut p = name_start;
-            while p < len && bytes[p].is_ascii_alphabetic() {
-                p += 1;
-            }
-            if source[name_start..p].eq_ignore_ascii_case("script") {
-                while p < len && bytes[p] != b'>' {
-                    p += 1;
-                }
-                return (close_start, if p < len { p + 1 } else { len });
-            }
-        }
-        pos += 1;
-    }
-
-    (len, len)
-}
-
+/// Find the first closing tag, whatever comes before it. Like in HTML, quotes and comments in a
+/// script do not hide its closing tag, and an apostrophe can be part of a regex or JSX text.
 fn find_simple_close(source: &str, start: usize, tag_name: &str) -> (usize, usize) {
     let bytes = source.as_bytes();
     let len = bytes.len();

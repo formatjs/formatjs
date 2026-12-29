@@ -216,7 +216,7 @@ fn parse_vue_sfc(source: &str) -> VueSfc {
             }
 
             if tag_lower == "script" {
-                let (content_end, close_end) = find_script_close(source, content_start);
+                let (content_end, close_end) = find_simple_close(source, content_start, "script");
                 let is_setup = tag.has_attr("setup");
                 let block = SfcBlock {
                     content_start,
@@ -420,6 +420,8 @@ fn find_matching_nested_close(source: &str, start: usize, tag_name: &str) -> (us
     (len, len)
 }
 
+/// Find the first closing tag, whatever comes before it. Like in HTML, quotes and comments in a
+/// script do not hide its closing tag, and an apostrophe can be part of a regex or JSX text.
 fn find_simple_close(source: &str, start: usize, tag_name: &str) -> (usize, usize) {
     let bytes = source.as_bytes();
     let len = bytes.len();
@@ -434,80 +436,6 @@ fn find_simple_close(source: &str, start: usize, tag_name: &str) -> (usize, usiz
                 p += 1;
             }
             if source[name_start..p].eq_ignore_ascii_case(tag_name) {
-                while p < len && bytes[p] != b'>' {
-                    p += 1;
-                }
-                return (close_start, if p < len { p + 1 } else { len });
-            }
-        }
-        pos += 1;
-    }
-
-    (len, len)
-}
-
-fn find_script_close(source: &str, start: usize) -> (usize, usize) {
-    let bytes = source.as_bytes();
-    let len = bytes.len();
-    let mut pos = start;
-
-    while pos < len {
-        let b = bytes[pos];
-        if b == b'\'' || b == b'"' {
-            let quote = b;
-            pos += 1;
-            while pos < len {
-                if bytes[pos] == b'\\' {
-                    pos += 2;
-                    continue;
-                }
-                if bytes[pos] == quote {
-                    pos += 1;
-                    break;
-                }
-                pos += 1;
-            }
-            continue;
-        }
-        if b == b'`' {
-            pos += 1;
-            while pos < len {
-                if bytes[pos] == b'\\' {
-                    pos += 2;
-                    continue;
-                }
-                if bytes[pos] == b'`' {
-                    pos += 1;
-                    break;
-                }
-                pos += 1;
-            }
-            continue;
-        }
-        if b == b'/' && pos + 1 < len && bytes[pos + 1] == b'/' {
-            pos += 2;
-            while pos < len && bytes[pos] != b'\n' {
-                pos += 1;
-            }
-            continue;
-        }
-        if b == b'/' && pos + 1 < len && bytes[pos + 1] == b'*' {
-            pos += 2;
-            if let Some(rel) = source[pos..].find("*/") {
-                pos += rel + 2;
-            } else {
-                return (len, len);
-            }
-            continue;
-        }
-        if b == b'<' && pos + 1 < len && bytes[pos + 1] == b'/' {
-            let close_start = pos;
-            let name_start = pos + 2;
-            let mut p = name_start;
-            while p < len && bytes[p].is_ascii_alphabetic() {
-                p += 1;
-            }
-            if source[name_start..p].eq_ignore_ascii_case("script") {
                 while p < len && bytes[p] != b'>' {
                     p += 1;
                 }

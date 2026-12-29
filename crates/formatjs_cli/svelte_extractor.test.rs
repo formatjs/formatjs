@@ -242,6 +242,45 @@ fn test_svelte_control_flow_const_and_module_script() {
 }
 
 #[test]
+fn test_svelte_script_with_unpaired_quotes() {
+    let source = r#"<script module>
+  const removeQuotes = text => text.replace(/'/g, '')
+  const modMsg = intl.formatMessage({ id: 'mod.msg', defaultMessage: 'Module script' })
+</script>
+
+<script>
+  const removeBackticks = text => text.replace(/`/g, '')
+  const instMsg = intl.formatMessage({ id: 'inst.msg', defaultMessage: 'Instance script' })
+</script>
+
+<p>Don't {intl.formatMessage({ id: 'markup', defaultMessage: 'Markup' })}</p>
+"#;
+
+    let result = extract_sources(
+        &[ExtractSourceInput {
+            filename: "quotes.svelte".into(),
+            source: source.into(),
+        }],
+        Some("[contenthash:5]"),
+        false,
+        &[],
+        &[],
+        true,
+        None,
+        false,
+        true,
+    )
+    .unwrap();
+
+    let ids: Vec<_> = result.files[0]
+        .messages
+        .iter()
+        .filter_map(|m| m.id.as_deref())
+        .collect();
+    assert_eq!(ids, vec!["markup", "inst.msg", "mod.msg"]);
+}
+
+#[test]
 fn test_svelte_source_locations_multiline() {
     let result = extract_sources(
         &[ExtractSourceInput {
