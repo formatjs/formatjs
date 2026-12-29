@@ -41,8 +41,28 @@ CLI 대신 번들러 플러그인을 사용해 빌드 시 미리 컴파일할 �
 ### webpack / Next.js
 
 ```js
-// next.config.js or webpack.config.js
+// webpack.config.js
 module.exports = {
+  resolve: {
+    alias: {
+      '@formatjs/icu-messageformat-parser':
+        '@formatjs/icu-messageformat-parser/no-parser.js',
+    },
+  },
+}
+```
+
+```js
+// next.config.js
+module.exports = {
+  // Turbopack, the default since Next.js 16
+  turbopack: {
+    resolveAlias: {
+      '@formatjs/icu-messageformat-parser':
+        '@formatjs/icu-messageformat-parser/no-parser.js',
+    },
+  },
+  // `next build --webpack`
   webpack(config) {
     config.resolve.alias['@formatjs/icu-messageformat-parser'] =
       '@formatjs/icu-messageformat-parser/no-parser.js'
