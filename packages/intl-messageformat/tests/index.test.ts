@@ -116,6 +116,24 @@ describe('IntlMessageFormat', function () {
     expect(output).toContain(new Intl.DateTimeFormat().format(ts))
   })
 
+  it('keeps the time zone of a custom getDateTimeFormat', function () {
+    const mf = new IntlMessageFormat('{now, date}', 'en', undefined, {
+      formatters: {
+        getNumberFormat: (locales, options) =>
+          new Intl.NumberFormat(locales, options as Intl.NumberFormatOptions),
+        getDateTimeFormat: (locales, options) =>
+          new Intl.DateTimeFormat(locales, {
+            timeZone: 'Pacific/Kiritimati',
+            ...options,
+          }),
+        getPluralRules: (...args) => new Intl.PluralRules(...args),
+      },
+    })
+
+    // It is the 6th in this time zone only
+    expect(mf.format({now: Date.UTC(2026, 0, 5, 10, 10)})).toBe('1/6/2026')
+  })
+
   // INSTANCE METHODS
 
   describe('#resolvedOptions( )', function () {

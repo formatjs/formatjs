@@ -287,6 +287,16 @@ describe('format API', () => {
       )
     })
 
+    it('formats a date and a time without a style in the configured time zone', () => {
+      config.timeZone = 'Pacific/Kiritimati'
+      config.messages!.now = '{now, date}, {now, time}'
+
+      // It is the 6th in this time zone only
+      expect(
+        formatMessage({id: 'now'}, {now: Date.UTC(2026, 0, 5, 10, 10)})
+      ).toBe('1/6/2026, 12:10:00 AM')
+    })
+
     describe('fallbacks', () => {
       it('formats message with missing named formats', () => {
         const {locale, messages} = config
