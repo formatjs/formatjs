@@ -1,6 +1,6 @@
 import {mkdirSync, writeFileSync} from 'node:fs'
 import {dirname} from 'node:path'
-import minimist from 'minimist'
+import {parseArgs} from 'node:util'
 import {calendars} from '@formatjs_generated/cldr.locale/calendars.js'
 import {hourCycles} from '@formatjs_generated/cldr.locale/hour-cycles.js'
 import {numberingSystems} from '@formatjs_generated/cldr.locale/numbering-systems.js'
@@ -9,7 +9,7 @@ import {weekData} from '@formatjs_generated/cldr.locale/week-data.js'
 import {scriptDirections} from '@formatjs_generated/cldr.locale/script-directions.js'
 import {likelySubtags} from '@formatjs_generated/cldr.core/likelySubtags.js'
 
-interface Args extends minimist.ParsedArgs {
+interface Args {
   out: string
 }
 
@@ -129,5 +129,7 @@ async function main(args: Args) {
   writeFileSync(args.out, source)
 }
 
-if (import.meta.filename === process.argv[1])
-  await main(minimist<Args>(process.argv.slice(2)))
+if (import.meta.filename === process.argv[1]) {
+  const {values} = parseArgs({options: {out: {type: 'string'}}})
+  await main(values as Args)
+}

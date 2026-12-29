@@ -3,24 +3,17 @@ import {createRequire} from 'node:module'
 import {readFileSync} from 'fs'
 import {outputFileSync} from 'fs-extra/esm'
 import glob from 'fast-glob'
-import minimist from 'minimist'
+import {parseArgs} from 'node:util'
 
 const require = createRequire(import.meta.url)
 
-interface Args extends minimist.ParsedArgs {
+interface Args {
   baseDir?: string
   cldrPackage: string
-  glob: string | string[]
+  glob?: string[]
   jsonPath?: string
   out: string
   variable?: string
-}
-
-function asArray<T>(value: T | T[] | undefined): T[] {
-  if (value === undefined) {
-    return []
-  }
-  return Array.isArray(value) ? value : [value]
 }
 
 function isCanonicalLocale(locale: string): boolean {
@@ -72,7 +65,7 @@ function formatLocales(variable: string, locales: string[]): string {
 
 function main(args: Args) {
   const {cldrPackage, jsonPath, out, variable = 'ALL_LOCALES'} = args
-  const patterns = asArray(args.glob)
+  const patterns = args.glob ?? []
 
   if (!cldrPackage) {
     throw new Error('--cldrPackage is required')
@@ -97,5 +90,15 @@ function main(args: Args) {
 }
 
 if (import.meta.filename === process.argv[1]) {
-  main(minimist<Args>(process.argv.slice(2)))
+  const {values} = parseArgs({
+    options: {
+      baseDir: {type: 'string'},
+      cldrPackage: {type: 'string'},
+      glob: {type: 'string', multiple: true},
+      jsonPath: {type: 'string'},
+      out: {type: 'string'},
+      variable: {type: 'string'},
+    },
+  })
+  main(values as Args)
 }

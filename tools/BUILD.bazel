@@ -115,9 +115,7 @@ vitest(
         "generate-package-json.ts",
     ],
     deps = [
-        "//:node_modules/@types/minimist",
         "//:node_modules/@types/semver",
-        "//:node_modules/minimist",
         "//:node_modules/semver",
     ],
 )
@@ -126,7 +124,6 @@ ts_binary(
     name = "generate-release-please-npm-workspace-graph",
     data = [
         "release-please/npm-workspace-graph.ts",
-        "//:node_modules/minimist",
     ],
     entry_point = "release-please/generate-npm-workspace-graph.ts",
     visibility = ["//visibility:public"],
@@ -172,7 +169,6 @@ formatjs_package_json(
     type = "module",
     version = "0.0.0",
     deps = [
-        "//:node_modules/minimist",
         "//packages/ecma402-abstract",
     ],
 )
@@ -192,7 +188,6 @@ copy_to_bin(
 ts_binary(
     name = "rolldown-bundle-bin",
     data = [
-        "//:node_modules/minimist",
         "//:node_modules/rolldown",
         "//:node_modules/rolldown-plugin-dts",
     ],
@@ -204,7 +199,6 @@ ts_binary(
     name = "generate-supported-locales",
     data = [
         "//:node_modules/fs-extra",
-        "//:node_modules/minimist",
     ],
     entry_point = "generate-supported-locales.ts",
     visibility = ["//visibility:public"],
@@ -215,7 +209,6 @@ ts_binary(
     data = [
         "//:node_modules/fast-glob",
         "//:node_modules/fs-extra",
-        "//:node_modules/minimist",
     ],
     entry_point = "generate-cldr-locales.ts",
     visibility = ["//visibility:public"],
@@ -225,7 +218,6 @@ ts_binary(
     name = "generate-package-tsconfigs",
     data = [
         "//:node_modules/fs-extra",
-        "//:node_modules/minimist",
     ],
     entry_point = "generate-package-tsconfigs.ts",
     visibility = ["//visibility:public"],
@@ -233,9 +225,6 @@ ts_binary(
 
 ts_binary(
     name = "generate-package-json",
-    data = [
-        "//:node_modules/minimist",
-    ],
     entry_point = "generate-package-json.ts",
     visibility = ["//visibility:public"],
 )
@@ -245,7 +234,6 @@ ts_binary(
     data = [
         "//:node_modules/cldr-core",
         "//:node_modules/fs-extra",
-        "//:node_modules/minimist",
     ],
     entry_point = "generate-default-content.ts",
     visibility = ["//visibility:public"],

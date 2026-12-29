@@ -1,4 +1,4 @@
-import minimist from 'minimist'
+import {parseArgs} from 'node:util'
 import {existsSync, readdirSync, readFileSync} from 'fs'
 
 interface CallFrame {
@@ -101,15 +101,18 @@ function analyzeProfile(profilePath: string): void {
 }
 
 function main(): void {
-  const argv = minimist(process.argv.slice(2), {
-    string: ['profile', 'p'],
-    alias: {p: 'profile'},
-    default: {
-      profile: '/tmp/CPU.*.cpuprofile',
+  const {values, positionals} = parseArgs({
+    options: {
+      profile: {
+        type: 'string',
+        short: 'p',
+        default: '/tmp/CPU.*.cpuprofile',
+      },
     },
+    allowPositionals: true,
   })
 
-  const profilePath = argv.profile || argv._[0]
+  const profilePath = values.profile || positionals[0]
 
   if (!profilePath) {
     console.error('Error: No profile path specified')

@@ -132,7 +132,6 @@ ts_run_binary(
         "//:node_modules/fast-glob",
         "//:node_modules/fs-extra",
         "//:node_modules/json-stable-stringify",
-        "//:node_modules/minimist",
         "//packages/ecma262-abstract",
         "//packages/ecma402-abstract",
         "//packages/ecma402-abstract/types",
@@ -154,7 +153,6 @@ ts_run_binary(
     name = "locale-data",
     srcs = CLDR_RAW_FILES + [
         "//:node_modules/fs-extra",
-        "//:node_modules/minimist",
     ],
     outs = ["locale-data/%s.js" % locale for locale in ALL_LOCALES] + ["locale-data/%s.d.ts" % locale for locale in ALL_LOCALES],
     args = [
@@ -181,7 +179,6 @@ ts_run_binary(
     srcs = [
         ":cldr-raw",
         "//:node_modules/fs-extra",
-        "//:node_modules/minimist",
     ],
     outs = ["test262-main.ts"],
     args = [

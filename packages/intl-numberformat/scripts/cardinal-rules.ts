@@ -2,10 +2,10 @@ import {writeFileSync} from 'node:fs'
 import {getCanonicalLocales} from '@formatjs/intl-getcanonicallocales'
 import {defaultContent} from '@formatjs_generated/cldr.supported-locales/default-content.js'
 import plurals from 'cldr-core/supplemental/plurals.json' with {type: 'json'}
-import minimist from 'minimist'
+import {parseArgs} from 'node:util'
 import {PluralRulesCompiler} from '#packages/intl-pluralrules/scripts/plural-rules-compiler.ts'
 
-interface Args extends minimist.ParsedArgs {
+interface Args {
   out: string
 }
 
@@ -50,5 +50,7 @@ export const cardinalRules: Readonly<Record<string, (decimal: string, ordinal: f
   )
 }
 
-if (import.meta.filename === process.argv[1])
-  main(minimist<Args>(process.argv.slice(2)))
+if (import.meta.filename === process.argv[1]) {
+  const {values} = parseArgs({options: {out: {type: 'string'}}})
+  main(values as Args)
+}

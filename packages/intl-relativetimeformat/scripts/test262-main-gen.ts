@@ -1,9 +1,10 @@
 import {outputFileSync} from 'fs-extra/esm'
-import minimist from 'minimist'
+import {parseArgs} from 'node:util'
 
 import {readFileSync} from 'fs'
-interface Args extends minimist.ParsedArgs {
+interface Args {
   cldrFile: string[]
+  out: string
 }
 
 function main(args: Args) {
@@ -24,4 +25,7 @@ if (Intl.RelativeTimeFormat && typeof Intl.RelativeTimeFormat.__addLocaleData ==
 `
   )
 }
-main(minimist<Args>(process.argv))
+const {values} = parseArgs({
+  options: {cldrFile: {type: 'string', multiple: true}, out: {type: 'string'}},
+})
+main(values as Args)

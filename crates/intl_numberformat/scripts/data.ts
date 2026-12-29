@@ -1,15 +1,15 @@
 import {mkdirSync, readFileSync, readdirSync, writeFileSync} from 'node:fs'
 import {basename, join} from 'node:path'
-import minimist from 'minimist'
+import {parseArgs} from 'node:util'
 import {getCanonicalLocales} from '@formatjs/intl-getcanonicallocales'
 import {ResolveLocale} from '@formatjs/intl-localematcher'
 import {defaultContent} from '@formatjs_generated/cldr.supported-locales/default-content.js'
 import type {RawNumberLocaleData} from '#packages/ecma402-abstract/types/number.js'
 
-interface Args extends minimist.ParsedArgs {
+interface Args {
   outDir: string
   pluralDir: string
-  cldrFile: string | string[]
+  cldrFile?: string[]
 }
 interface PluralPack {
   locale: string
@@ -34,7 +34,7 @@ function main(args: Args) {
   if (!pluralData.has('en')) throw new Error('English plural fallback missing')
   const available = [...pluralData.keys()]
   mkdirSync(args.outDir, {recursive: true})
-  for (const file of ([] as string[]).concat(args.cldrFile || [])) {
+  for (const file of args.cldrFile ?? []) {
     const raw = JSON.parse(readFileSync(file, 'utf8')) as RawNumberLocaleData
     if (!raw.data?.numbers)
       throw new Error('Missing NumberFormat data for ' + raw.locale)
@@ -63,5 +63,13 @@ function main(args: Args) {
     )
   }
 }
-if (import.meta.filename === process.argv[1])
-  main(minimist(process.argv.slice(2)) as Args)
+if (import.meta.filename === process.argv[1]) {
+  const {values} = parseArgs({
+    options: {
+      outDir: {type: 'string'},
+      pluralDir: {type: 'string'},
+      cldrFile: {type: 'string', multiple: true},
+    },
+  })
+  main(values as Args)
+}

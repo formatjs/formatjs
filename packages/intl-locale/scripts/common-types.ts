@@ -1,5 +1,3 @@
-import type {ParsedArgs} from 'minimist'
-
-export interface Args extends ParsedArgs {
-  zone: string[]
+export interface Args {
+  out: string
 }

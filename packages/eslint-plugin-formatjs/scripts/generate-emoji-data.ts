@@ -6,7 +6,7 @@
  */
 
 import {outputFileSync} from 'fs-extra/esm'
-import minimist, {type ParsedArgs} from 'minimist'
+import {parseArgs} from 'node:util'
 import {readFileSync} from 'fs'
 
 interface EmojiRange {
@@ -140,7 +140,7 @@ export const EMOJI_RANGES: readonly EmojiRange[] = [
   return output
 }
 
-interface Args extends ParsedArgs {
+interface Args {
   out: string
   emojiDataPath: string
 }
@@ -163,4 +163,7 @@ function main({out, emojiDataPath}: Args): void {
   outputFileSync(out, tsCode, 'utf-8')
 }
 
-main(minimist<Args>(process.argv.slice(2)))
+const {values} = parseArgs({
+  options: {out: {type: 'string'}, emojiDataPath: {type: 'string'}},
+})
+main(values as Args)

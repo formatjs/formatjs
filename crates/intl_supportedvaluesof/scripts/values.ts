@@ -1,6 +1,6 @@
 import {mkdirSync, writeFileSync} from 'node:fs'
 import {dirname} from 'node:path'
-import minimist from 'minimist'
+import {parseArgs} from 'node:util'
 import {
   calendarCandidateLocales,
   calendars,
@@ -19,7 +19,7 @@ import {
 } from '@formatjs_generated/cldr.number/numbering-systems.js'
 import {collationCandidateLocales} from '@formatjs_generated/cldr.collation/locale-data.js'
 
-interface Args extends minimist.ParsedArgs {
+interface Args {
   out: string
 }
 
@@ -59,5 +59,6 @@ function main(args: Args) {
 }
 
 if (import.meta.filename === process.argv[1]) {
-  main(minimist<Args>(process.argv.slice(2)))
+  const {values} = parseArgs({options: {out: {type: 'string'}}})
+  main(values as Args)
 }

@@ -1,10 +1,10 @@
 import {writeFileSync} from 'node:fs'
-import minimist from 'minimist'
+import {parseArgs} from 'node:util'
 import {currencyDigitsData} from '@formatjs_generated/cldr.number/currency-digits.js'
 import {digitMapping} from '@formatjs_generated/unicode/digit-mapping.js'
 import {SIMPLE_UNITS} from '#packages/ecma402-abstract/IsSanctionedSimpleUnitIdentifier.js'
 
-interface Args extends minimist.ParsedArgs {
+interface Args {
   out: string
 }
 function main(args: Args) {
@@ -18,5 +18,7 @@ function main(args: Args) {
     }) + '\n'
   )
 }
-if (import.meta.filename === process.argv[1])
-  main(minimist(process.argv.slice(2)) as Args)
+if (import.meta.filename === process.argv[1]) {
+  const {values} = parseArgs({options: {out: {type: 'string'}}})
+  main(values as Args)
+}

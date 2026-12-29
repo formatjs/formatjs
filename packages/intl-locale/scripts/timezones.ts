@@ -1,4 +1,4 @@
-import minimist from 'minimist'
+import {parseArgs} from 'node:util'
 import {outputFileSync} from 'fs-extra/esm'
 import stringify from 'json-stable-stringify'
 import rawTimezones from 'cldr-bcp47/bcp47/timezone.json' with {type: 'json'}
@@ -108,5 +108,6 @@ export type TimezonesTerritory = keyof typeof timezones`
 }
 
 if (import.meta.filename === process.argv[1]) {
-  main(minimist<Args>(process.argv))
+  const {values} = parseArgs({options: {out: {type: 'string'}}})
+  main(values as Args)
 }

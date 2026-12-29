@@ -3,9 +3,9 @@ import {join} from 'node:path'
 import {createInterface} from 'node:readline'
 
 import {outputFile} from 'fs-extra/esm'
-import minimist from 'minimist'
+import {parseArgs} from 'node:util'
 
-interface Args extends minimist.ParsedArgs {
+interface Args {
   'workspace-root'?: string
   'dry-run'?: boolean
 }
@@ -78,7 +78,9 @@ function parseTsconfigLine(
 }
 
 async function main(): Promise<void> {
-  const args = minimist<Args>(process.argv.slice(2))
+  const {values: args} = parseArgs({
+    options: {'workspace-root': {type: 'string'}, 'dry-run': {type: 'boolean'}},
+  })
   const dryRun = args['dry-run'] === true
   const workspaceRoot = getWorkspaceRoot(args)
   const header =

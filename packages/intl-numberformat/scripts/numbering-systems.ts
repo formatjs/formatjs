@@ -1,7 +1,11 @@
-import minimist from 'minimist'
+import {parseArgs} from 'node:util'
 import {outputFileSync} from 'fs-extra/esm'
 import {extractNumberingSystemNames} from './extract-numbers.ts'
-async function main(args: minimist.ParsedArgs) {
+interface Args {
+  out: string
+}
+
+async function main(args: Args) {
   const {out} = args
   const {names, numeric, candidates} = await extractNumberingSystemNames()
 
@@ -15,5 +19,6 @@ export const numberingSystemCandidateLocales: Readonly<Record<string, readonly s
 }
 
 if (import.meta.filename === process.argv[1]) {
-  await main(minimist(process.argv))
+  const {values} = parseArgs({options: {out: {type: 'string'}}})
+  await main(values as Args)
 }

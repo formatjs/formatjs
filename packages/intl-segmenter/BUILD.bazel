@@ -129,7 +129,6 @@ ts_run_binary(
     name = "test262-main-gen",
     srcs = [
         "//:node_modules/fs-extra",
-        "//:node_modules/minimist",
     ],
     outs = ["test262-main.ts"],
     args = [

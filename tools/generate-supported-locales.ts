@@ -1,13 +1,13 @@
 import {outputFileSync} from 'fs-extra/esm'
-import minimist from 'minimist'
+import {parseArgs} from 'node:util'
 
-interface Args extends minimist.ParsedArgs {
-  out: string
-  _: string[]
+interface Args {
+  out?: string
+  locales: string[]
 }
 
 function main(args: Args) {
-  const {out, _: locales} = args
+  const {out, locales} = args
 
   if (!out) {
     throw new Error('--out is required')
@@ -23,5 +23,9 @@ function main(args: Args) {
 }
 
 if (import.meta.filename === process.argv[1]) {
-  main(minimist<Args>(process.argv.slice(2)))
+  const {values, positionals} = parseArgs({
+    options: {out: {type: 'string'}},
+    allowPositionals: true,
+  })
+  main({...values, locales: positionals})
 }

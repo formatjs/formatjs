@@ -1,9 +1,9 @@
 import {readFileSync, writeFileSync, mkdirSync} from 'node:fs'
 import {join, resolve} from 'node:path'
-import minimist from 'minimist'
+import {parseArgs} from 'node:util'
 import {summarize, compare, type Baseline} from './results.ts'
 
-interface Args extends minimist.ParsedArgs {
+interface Args {
   suite: string
   report: string
   status: string
@@ -55,5 +55,14 @@ export function main(args: Args): number {
 }
 
 if (import.meta.filename === resolve(process.argv[1])) {
-  process.exitCode = main(minimist<Args>(process.argv.slice(2)))
+  const {values} = parseArgs({
+    options: {
+      suite: {type: 'string'},
+      report: {type: 'string'},
+      status: {type: 'string'},
+      stderr: {type: 'string'},
+      baseline: {type: 'string'},
+    },
+  })
+  process.exitCode = main(values as Args)
 }

@@ -1,8 +1,8 @@
 import {mkdirSync, readFileSync, writeFileSync} from 'node:fs'
 import {dirname} from 'node:path'
-import minimist from 'minimist'
+import {parseArgs} from 'node:util'
 
-interface Args extends minimist.ParsedArgs {
+interface Args {
   input: string
   out: string
 }
@@ -58,5 +58,9 @@ function main(args: Args) {
   )
 }
 
-if (import.meta.filename === process.argv[1])
-  main(minimist<Args>(process.argv.slice(2)))
+if (import.meta.filename === process.argv[1]) {
+  const {values} = parseArgs({
+    options: {input: {type: 'string'}, out: {type: 'string'}},
+  })
+  main(values as Args)
+}

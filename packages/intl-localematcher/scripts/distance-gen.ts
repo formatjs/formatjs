@@ -3,9 +3,9 @@ import containment from 'cldr-core/supplemental/territoryContainment.json' with 
 import likely from 'cldr-core/supplemental/likelySubtags.json' with {type: 'json'}
 import aliases from 'cldr-core/supplemental/aliases.json' with {type: 'json'}
 import {outputFileSync} from 'fs-extra/esm'
-import minimist from 'minimist'
+import {parseArgs} from 'node:util'
 
-interface Args extends minimist.ParsedArgs {
+interface Args {
   out: string
   rust?: boolean
 }
@@ -215,5 +215,8 @@ function main(args: Args) {
 }
 
 if (import.meta.filename === process.argv[1]) {
-  main(minimist<Args>(process.argv.slice(2)))
+  const {values} = parseArgs({
+    options: {out: {type: 'string'}, rust: {type: 'boolean'}},
+  })
+  main(values as Args)
 }

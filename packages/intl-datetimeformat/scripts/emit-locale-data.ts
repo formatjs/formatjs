@@ -1,7 +1,7 @@
 import {basename, join} from 'node:path'
 import {readFileSync} from 'node:fs'
 import {outputFileSync} from 'fs-extra/esm'
-import minimist from 'minimist'
+import {parseArgs} from 'node:util'
 import {
   NodeFlags,
   ScriptKind,
@@ -12,15 +12,15 @@ import {
 import * as f from 'typescript/ast/factory'
 import {API} from 'typescript/sync'
 
-interface Args extends minimist.ParsedArgs {
-  input: string | string[]
+interface Args {
+  input?: string[]
   outDir: string
   method: string
   queue: string
 }
 
 function main(args: Args) {
-  const inputs = ([] as string[]).concat(args.input || []).sort()
+  const inputs = (args.input ?? []).sort()
   if (!inputs.length || !args.outDir || !args.method || !args.queue) {
     throw new Error('--input, --outDir, --method, and --queue are required')
   }
@@ -176,5 +176,13 @@ function main(args: Args) {
 }
 
 if (import.meta.filename === process.argv[1]) {
-  main(minimist<Args>(process.argv.slice(2)))
+  const {values} = parseArgs({
+    options: {
+      input: {type: 'string', multiple: true},
+      outDir: {type: 'string'},
+      method: {type: 'string'},
+      queue: {type: 'string'},
+    },
+  })
+  main(values as Args)
 }

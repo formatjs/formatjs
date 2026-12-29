@@ -1,7 +1,7 @@
 import cldr from 'cldr-core/availableLocales.json' with {type: 'json'}
 import {writeFileSync} from 'node:fs'
-import minimist from 'minimist'
-interface Args extends minimist.ParsedArgs {
+import {parseArgs} from 'node:util'
+interface Args {
   out: string
 }
 function main(args: Args) {
@@ -45,5 +45,7 @@ function main(args: Args) {
   lines.push(`cycle\tfull_unseen\tfull\t${unseen.join(',')}`)
   writeFileSync(args.out, lines.join('\n') + '\n')
 }
-if (import.meta.filename === process.argv[1])
-  main(minimist<Args>(process.argv.slice(2)))
+if (import.meta.filename === process.argv[1]) {
+  const {values} = parseArgs({options: {out: {type: 'string'}}})
+  main(values as Args)
+}

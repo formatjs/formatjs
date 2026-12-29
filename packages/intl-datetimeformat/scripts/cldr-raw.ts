@@ -2,10 +2,10 @@ import {extractDatesFields, getAllLocales} from './extract-dates.ts'
 import {join} from 'path'
 import {outputJSONSync} from 'fs-extra/esm'
 
-import minimist from 'minimist'
+import {parseArgs} from 'node:util'
 import {isoPatternSource} from './iso-patterns.ts'
 
-interface Args extends minimist.ParsedArgs {
+interface Args {
   outDir: string
   calendarXmlDir: string
 }
@@ -27,5 +27,8 @@ async function main(args: Args) {
   }
 }
 if (import.meta.filename === process.argv[1]) {
-  await main(minimist<Args>(process.argv.slice(2)))
+  const {values} = parseArgs({
+    options: {outDir: {type: 'string'}, calendarXmlDir: {type: 'string'}},
+  })
+  await main(values as Args)
 }

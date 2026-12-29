@@ -115,7 +115,6 @@ def rolldown_bundle(name, entry_point, srcs = [], output = None, deps = [], exte
             tool = "//tools:rolldown-bundle-bin",
             srcs = srcs + deps + [
                 "//:node_modules/rolldown",
-                "//:node_modules/minimist",
             ] + dts_deps,
             out_dirs = [name],
             args = dir_args,
@@ -127,7 +126,6 @@ def rolldown_bundle(name, entry_point, srcs = [], output = None, deps = [], exte
             tool = "//tools:rolldown-bundle-bin",
             srcs = srcs + deps + [
                 "//:node_modules/rolldown",
-                "//:node_modules/minimist",
             ],
             outs = [effective_output, effective_output + ".map"],
             args = args,

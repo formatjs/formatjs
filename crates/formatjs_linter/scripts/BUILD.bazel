@@ -11,6 +11,5 @@ ts_binary(
     deps = [
         "//:node_modules/cldr-core",
         "//:node_modules/cldr-numbers-full",
-        "//:node_modules/minimist",
     ],
 )

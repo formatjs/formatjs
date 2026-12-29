@@ -9,7 +9,7 @@ describe('generatePackageJson', () => {
       'babel-plugin-formatjs': 'workspace:*',
       '@types/node': '22 || 24',
       '@types/react': '19',
-      minimist: '^1.2.8',
+      oxlint: '^1.2.8',
       react: '19',
       typescript: '6.0.3',
       vite: '^8.0.0',
@@ -32,7 +32,7 @@ describe('generatePackageJson', () => {
           },
           dependencies: [
             '@formatjs/icu-messageformat-parser',
-            'minimist',
+            'oxlint',
             'typescript',
           ],
           peerDependencies: ['react', '@types/react', 'vite'],
@@ -53,7 +53,7 @@ describe('generatePackageJson', () => {
       },
       dependencies: {
         '@formatjs/icu-messageformat-parser': 'workspace:*',
-        minimist: '1',
+        oxlint: '1',
         typescript: '6',
       },
       peerDependencies: {
@@ -71,9 +71,9 @@ describe('generatePackageJson', () => {
           fields: {
             name: 'react-app-rewired',
           },
-          dependencies: ['minimist', 'react'],
+          dependencies: ['oxlint', 'react'],
           dependencyVersionOverrides: {
-            minimist: '^1.0.0',
+            oxlint: '^1.0.0',
           },
         },
         rootPackageJson
@@ -81,7 +81,7 @@ describe('generatePackageJson', () => {
     ).toEqual({
       name: 'react-app-rewired',
       dependencies: {
-        minimist: '^1.0.0',
+        oxlint: '^1.0.0',
         react: '19',
       },
     })

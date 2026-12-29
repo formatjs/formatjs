@@ -189,7 +189,6 @@ js_test(
     ],
     data = [
         ":dist",
-        "//:node_modules/minimist",
         "//:node_modules/semver",
     ] + [pkg["package_json"] for pkg in DIST_PACKAGES],
     entry_point = "//tools:check_dist_package_json",
@@ -211,7 +210,6 @@ js_test(
     ],
     data = [
         ":release_manifests",
-        "//:node_modules/minimist",
         "//:node_modules/semver",
     ] + [pkg["package_json"] for pkg in RELEASE_PLEASE_NPM_PACKAGES],
     entry_point = "//tools:check_dist_package_json",

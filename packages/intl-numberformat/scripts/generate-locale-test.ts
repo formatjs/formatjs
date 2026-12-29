@@ -1,7 +1,7 @@
 import {outputFileSync} from 'fs-extra/esm'
-import minimist from 'minimist'
+import {parseArgs} from 'node:util'
 
-interface Args extends minimist.ParsedArgs {
+interface Args {
   out: string
   locale: string
   type: string
@@ -34,5 +34,12 @@ test("${locale}", localeData);
 }
 
 if (import.meta.filename === process.argv[1]) {
-  main(minimist<Args>(process.argv))
+  const {values} = parseArgs({
+    options: {
+      out: {type: 'string'},
+      locale: {type: 'string'},
+      type: {type: 'string'},
+    },
+  })
+  main(values as Args)
 }

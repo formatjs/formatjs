@@ -48,7 +48,6 @@ ts_binary(
     data = [
         "suite_bundle.js",
         "//:node_modules/@bazel/runfiles",
-        "//:node_modules/minimist",
         "//native/hermes:hermes_runner",
     ],
     entry_point = "run.ts",
@@ -62,7 +61,6 @@ js_test(
     data = [
         "suite_bundle.js",
         "//:node_modules/@bazel/runfiles",
-        "//:node_modules/minimist",
         "//native/hermes:hermes_runner",
         "//tools/hermes-test262:locale_prelude.js",
     ],

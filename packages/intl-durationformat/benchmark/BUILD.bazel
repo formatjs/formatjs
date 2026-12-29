@@ -50,9 +50,7 @@ ts_binary(
 ts_binary(
     name = "analyze_profile",
     data = [
-        "//:node_modules/@types/minimist",
         "//:node_modules/@types/node",
-        "//:node_modules/minimist",
     ],
     entry_point = "analyze-profile.ts",
 )

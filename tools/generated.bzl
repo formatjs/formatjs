@@ -36,7 +36,6 @@ def generate_package_file(name, src, entry_point = None, tool = None, chdir = No
         chdir = chdir,
         srcs = data + [
             "//:node_modules/fs-extra",
-            "//:node_modules/minimist",
         ],
         tags = tags + ["codegen"],
         **kwargs

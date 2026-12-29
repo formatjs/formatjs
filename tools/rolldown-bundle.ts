@@ -12,14 +12,14 @@ import {dts} from 'rolldown-plugin-dts'
 import path from 'node:path'
 import {mkdtempSync, rmSync, writeFileSync} from 'node:fs'
 import {tmpdir} from 'node:os'
-import minimist from 'minimist'
+import {parseArgs} from 'node:util'
 
-interface Args extends minimist.ParsedArgs {
+interface Args {
   input: string
   output?: string
   outDir?: string
   format?: string
-  external?: string | string[]
+  external?: string[]
   externalPaths?: string
   target?: string
   globalName?: string
@@ -27,7 +27,7 @@ interface Args extends minimist.ParsedArgs {
   jsx?: string
   platform?: string
   entryFileNames?: string
-  define?: string | string[]
+  define?: string[]
   dts?: boolean
 }
 
@@ -50,14 +50,14 @@ async function main(args: Args) {
     args.format === 'esm'
       ? 'es'
       : (args.format as 'es' | 'cjs' | 'iife') || 'es'
-  const externals: string[] = [].concat(args.external || [])
+  const externals: string[] = args.external ?? []
   const externalPaths: Record<string, string> = JSON.parse(
     args.externalPaths || '{}'
   )
   // iife only: global variable to read each external from, e.g. react -> React
   const globals: Record<string, string> = JSON.parse(args.globals || '{}')
   const target: string = args.target || 'es2020'
-  const defines: string[] = [].concat(args.define || [])
+  const defines: string[] = args.define ?? []
 
   if (!input || (!output && !outDir)) {
     throw new Error(
@@ -216,5 +216,23 @@ async function main(args: Args) {
 }
 
 if (import.meta.filename === process.argv[1]) {
-  main(minimist<Args>(process.argv.slice(2)))
+  const {values} = parseArgs({
+    options: {
+      input: {type: 'string'},
+      output: {type: 'string'},
+      outDir: {type: 'string'},
+      format: {type: 'string'},
+      external: {type: 'string', multiple: true},
+      externalPaths: {type: 'string'},
+      target: {type: 'string'},
+      globalName: {type: 'string'},
+      globals: {type: 'string'},
+      jsx: {type: 'string'},
+      platform: {type: 'string'},
+      entryFileNames: {type: 'string'},
+      define: {type: 'string', multiple: true},
+      dts: {type: 'boolean'},
+    },
+  })
+  main(values as Args)
 }

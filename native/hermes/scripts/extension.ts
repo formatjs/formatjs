@@ -1,6 +1,6 @@
 import {mkdirSync, readFileSync, writeFileSync} from 'node:fs'
 import {dirname} from 'node:path'
-import minimist from 'minimist'
+import {parseArgs} from 'node:util'
 import {
   isExpressionStatement,
   isFunctionExpression,
@@ -17,9 +17,9 @@ import {
   ScriptTarget,
 } from 'typescript/sync'
 
-interface Args extends minimist.ParsedArgs {
-  input: string | string[]
-  name?: string | string[]
+interface Args {
+  input?: string[]
+  name?: string[]
   shared?: string
   out: string
   bundle?: boolean
@@ -88,8 +88,8 @@ function transpileFactory(
 }
 
 function main(args: Args) {
-  const inputs = ([] as string[]).concat(args.input || [])
-  const names = ([] as string[]).concat(args.name || 'IntlGetCanonicalLocales')
+  const inputs = args.input ?? []
+  const names = args.name ?? ['IntlGetCanonicalLocales']
   if (!inputs.length || inputs.length !== names.length) {
     throw new Error('Each extension input needs one name')
   }
@@ -130,5 +130,15 @@ function main(args: Args) {
 }
 
 if (import.meta.filename === process.argv[1]) {
-  main(minimist<Args>(process.argv.slice(2)))
+  const {values} = parseArgs({
+    options: {
+      input: {type: 'string', multiple: true},
+      name: {type: 'string', multiple: true},
+      shared: {type: 'string'},
+      out: {type: 'string'},
+      bundle: {type: 'boolean'},
+      factory: {type: 'boolean'},
+    },
+  })
+  main(values as Args)
 }

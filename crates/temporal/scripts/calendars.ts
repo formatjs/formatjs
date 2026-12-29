@@ -1,11 +1,11 @@
 import {writeFileSync} from 'node:fs'
 import {deflateSync} from 'node:zlib'
-import minimist from 'minimist'
+import {parseArgs} from 'node:util'
 import {chinese} from '@formatjs_generated/icu.calendar/chinese.js'
 import {dangi} from '@formatjs_generated/icu.calendar/dangi.js'
 import {ummAlQura} from '@formatjs_generated/icu.calendar/umm-al-qura.js'
 
-interface Args extends minimist.ParsedArgs {
+interface Args {
   out: string
 }
 interface LunarData {
@@ -49,5 +49,7 @@ function main(args: Args): void {
     `// @generated from pinned @formatjs_generated/icu.calendar; do not edit.\n${lunar('CHINESE', chinese)}\n${lunar('DANGI', dangi)}\npub(super) static UMM_AL_QURA: UmmAlQuraData<'static> = UmmAlQuraData { first_year: ${integer(ummAlQura.firstYear)}, start_days: ${numbers(ummAlQura.startDays)}, month_lengths: ${numbers(ummAlQura.monthLengths)} };\n`
   )
 }
-if (import.meta.filename === process.argv[1])
-  main(minimist<Args>(process.argv.slice(2)))
+if (import.meta.filename === process.argv[1]) {
+  const {values} = parseArgs({options: {out: {type: 'string'}}})
+  main(values as Args)
+}

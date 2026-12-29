@@ -1,6 +1,6 @@
 import {outputFileSync} from 'fs-extra/esm'
 import stringify from 'json-stable-stringify'
-import minimist from 'minimist'
+import {parseArgs} from 'node:util'
 import {getAllLocales} from './utils.ts'
 
 import type {Args} from './common-types.ts'
@@ -70,5 +70,6 @@ export type CharacterOrder = '${possibleValues.join("' | '")}'
 }
 
 if (import.meta.filename === process.argv[1]) {
-  main(minimist<Args>(process.argv))
+  const {values} = parseArgs({options: {out: {type: 'string'}}})
+  main(values as Args)
 }

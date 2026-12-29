@@ -1,11 +1,15 @@
-import minimist from 'minimist'
+import {parseArgs} from 'node:util'
 import {outputFileSync} from 'fs-extra/esm'
 import currencyRegistry from 'cldr-bcp47/bcp47/currency.json' with {type: 'json'}
 import availableLocales from 'cldr-core/availableLocales.json' with {type: 'json'}
 import currenciesData from 'cldr-numbers-full/main/en/currencies.json' with {type: 'json'}
 const english = currenciesData.main.en.numbers.currencies
 
-async function main(args: minimist.ParsedArgs) {
+interface Args {
+  out: string
+}
+
+async function main(args: Args) {
   const {out} = args
   // ECMA-402 §6.4 also covers historical codes the active formatter supports.
   // https://tc39.es/ecma402/#sec-availablecanonicalcurrencies
@@ -51,5 +55,6 @@ export const currencyCandidateLocales: Readonly<Record<string, readonly string[]
 }
 
 if (import.meta.filename === process.argv[1]) {
-  await main(minimist(process.argv))
+  const {values} = parseArgs({options: {out: {type: 'string'}}})
+  await main(values as Args)
 }

@@ -1,8 +1,6 @@
 import {outputFileSync} from 'fs-extra/esm'
-import minimist from 'minimist'
-interface Args extends minimist.ParsedArgs {
-  cldrFile: string[]
-  localesToGen: string[]
+import {parseArgs} from 'node:util'
+interface Args {
   out: string
 }
 
@@ -19,4 +17,5 @@ import '#packages/intl-segmenter/polyfill-force.js';
   )
 }
 
-main(minimist<Args>(process.argv))
+const {values} = parseArgs({options: {out: {type: 'string'}}})
+main(values as Args)

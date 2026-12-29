@@ -5,7 +5,7 @@ import rewritePattern from 'regexpu-core'
 
 import {outputFileSync} from 'fs-extra/esm'
 import stringify from 'json-stable-stringify'
-import minimist, {type ParsedArgs} from 'minimist'
+import {parseArgs} from 'node:util'
 import {readFileSync} from 'node:fs'
 
 const SEGMENTATION_LOCALES = [
@@ -711,7 +711,7 @@ const remapSegmentationJson = (
   }
 }
 
-interface Args extends ParsedArgs {
+interface Args {
   out: string
   unicodeFiles: string[]
 }
@@ -790,4 +790,10 @@ async function main({out, unicodeFiles}: Args) {
   )
 }
 
-main(minimist<Args>(process.argv))
+const {values} = parseArgs({
+  options: {
+    out: {type: 'string'},
+    unicodeFiles: {type: 'string', multiple: true},
+  },
+})
+main(values as Args)

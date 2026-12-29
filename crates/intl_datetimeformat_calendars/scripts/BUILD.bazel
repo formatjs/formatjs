@@ -17,8 +17,6 @@ formatjs_library(
     deps = [
         "//:node_modules/@formatjs_generated/datetimeformat.calendars",
         "//:node_modules/@formatjs_generated/icu.calendar",
-        "//:node_modules/@types/minimist",
         "//:node_modules/@types/node",
-        "//:node_modules/minimist",
     ],
 )

@@ -303,7 +303,6 @@ def formatjs_package_json(
         srcs = [
             root_package_json,
             ":%s" % metadata_name,
-            "//:node_modules/minimist",
             "//:node_modules/semver",
         ],
         outs = [out],

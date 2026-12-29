@@ -3,9 +3,13 @@ import {join} from 'path'
 import {outputFileSync} from 'fs-extra/esm'
 import stringify from 'json-stable-stringify'
 
-import minimist from 'minimist'
+import {parseArgs} from 'node:util'
 
-async function main(args: minimist.ParsedArgs) {
+interface Args {
+  outDir: string
+}
+
+async function main(args: Args) {
   const {outDir} = args
   const locales = await getAllLocales()
   const data = await extractRelativeFields(locales)
@@ -23,4 +27,5 @@ async function main(args: minimist.ParsedArgs) {
   )
 }
 
-;(async () => main(minimist(process.argv)))()
+const {values} = parseArgs({options: {outDir: {type: 'string'}}})
+main(values as Args)

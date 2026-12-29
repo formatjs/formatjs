@@ -1,9 +1,9 @@
 import {readFileSync, writeFileSync} from 'node:fs'
 import {resolve} from 'node:path'
-import minimist from 'minimist'
+import {parseArgs} from 'node:util'
 
-interface Args extends minimist.ParsedArgs {
-  input: string | string[]
+interface Args {
+  input?: string[]
   out: string
   sourceOut: string
 }
@@ -26,7 +26,7 @@ export function realmPrelude(sourceFile: string): string {
 }
 
 export function main(args: Args): void {
-  const inputs = ([] as string[]).concat(args.input || [])
+  const inputs = args.input ?? []
   if (!inputs.length) throw new Error('At least one prelude input is required')
   if (!args.sourceOut) throw new Error('--sourceOut is required')
   const source = inputs.map(input => readFileSync(input, 'utf8')).join('\n;\n')
@@ -35,5 +35,12 @@ export function main(args: Args): void {
 }
 
 if (import.meta.filename === resolve(process.argv[1])) {
-  main(minimist<Args>(process.argv.slice(2)))
+  const {values} = parseArgs({
+    options: {
+      input: {type: 'string', multiple: true},
+      out: {type: 'string'},
+      sourceOut: {type: 'string'},
+    },
+  })
+  main(values as Args)
 }

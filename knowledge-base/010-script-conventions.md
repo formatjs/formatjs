@@ -23,15 +23,13 @@ hot parser paths do not recreate them.
 
 ### 1. Typed Args Interface
 
-Define an `Args` interface extending `minimist.ParsedArgs` with typed fields for all CLI arguments:
+Define an `Args` interface with typed fields for all CLI arguments:
 
 ```typescript
-import minimist from 'minimist'
-
-interface Args extends minimist.ParsedArgs {
+interface Args {
   out: string
   format?: string
-  external?: string | string[] // use union for --flag that can repeat
+  external?: string[] // --flag that can repeat
 }
 ```
 
@@ -50,20 +48,40 @@ Use `async function main(args: Args)` if the script uses `await`.
 
 ### 3. Entry Point Guard
 
-Use `import.meta.filename` to guard the entry point:
+Use `import.meta.filename` to guard the entry point, and parse flags with
+Node's built-in `parseArgs`:
 
 ```typescript
+import {parseArgs} from 'node:util'
+
 if (import.meta.filename === process.argv[1]) {
-  main(minimist<Args>(process.argv.slice(2)))
+  const {values} = parseArgs({
+    options: {
+      out: {type: 'string'},
+      format: {type: 'string'},
+      external: {type: 'string', multiple: true},
+    },
+  })
+  main(values as Args)
 }
 ```
 
+`parseArgs` reads `process.argv.slice(2)` and is strict by default:
+
+- Declare every flag that a `BUILD.bazel` or `.bzl` caller passes. Unknown flags
+  and undeclared positionals throw.
+- Use `type: 'boolean'` for flags without a value.
+- Set `allowPositionals: true` and read `positionals` for positional arguments.
+- String values are never coerced; convert numbers with `Number(...)`.
+- `values as Args` does not check that required flags are present. Validate them
+  in `main`.
+
 ### 4. Array Arguments
 
-For CLI flags that can repeat (e.g., `--external foo --external bar`), use `[].concat(args.flag || [])` to normalize:
+For CLI flags that can repeat (e.g., `--external foo --external bar`), set `multiple: true`, which always yields a `string[]`:
 
 ```typescript
-const externals: string[] = [].concat(args.external || [])
+const externals = args.external ?? []
 ```
 
 ### Example

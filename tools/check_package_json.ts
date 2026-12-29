@@ -1,12 +1,12 @@
 import {readFileSync, readdirSync, statSync} from 'fs'
 import {join} from 'path'
 import {builtinModules} from 'module'
-import minimist from 'minimist'
+import {parseArgs} from 'node:util'
 import {parseSync} from 'oxc-parser'
 
-interface Args extends minimist.ParsedArgs {
+interface Args {
   pkg: string
-  bundle?: string | string[]
+  bundle?: string[]
 }
 
 const NODE_BUILTINS = new Set(builtinModules)
@@ -74,11 +74,7 @@ function main(args: Args): void {
     )
     process.exit(1)
   }
-  const bundles = Array.isArray(args.bundle)
-    ? args.bundle
-    : args.bundle
-      ? [args.bundle]
-      : []
+  const bundles = args.bundle ?? []
   if (bundles.length === 0) {
     console.error('FAIL: at least one --bundle must be provided')
     process.exit(1)
@@ -104,5 +100,8 @@ function main(args: Args): void {
 }
 
 if (import.meta.filename === process.argv[1]) {
-  main(minimist<Args>(process.argv.slice(2)))
+  const {values} = parseArgs({
+    options: {pkg: {type: 'string'}, bundle: {type: 'string', multiple: true}},
+  })
+  main(values as Args)
 }

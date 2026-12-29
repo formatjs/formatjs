@@ -1,32 +1,20 @@
 import {mkdirSync, readFileSync, writeFileSync} from 'node:fs'
 import {dirname} from 'node:path'
 
-import minimist from 'minimist'
+import {parseArgs} from 'node:util'
 
 import {normalizePackage} from './npm-workspace-graph.ts'
 
-interface Args extends minimist.ParsedArgs {
+interface Args {
   out?: string
-  package?: string | string[]
-  'release-dependency'?: string | string[]
-  releaseDependency?: string | string[]
+  package?: string[]
+  'release-dependency'?: string[]
 }
 
 interface ValidatedArgs {
   out: string
   packages: string[]
   releaseDependencies: string[]
-}
-
-function packageArgs(args: Args): string[] {
-  return ([] as string[]).concat(args.package || [])
-}
-
-function releaseDependencyArgs(args: Args): string[] {
-  return ([] as string[]).concat(
-    args['release-dependency'] || [],
-    args.releaseDependency || []
-  )
 }
 
 export function validateArgs(args: Args): ValidatedArgs {
@@ -38,8 +26,8 @@ export function validateArgs(args: Args): ValidatedArgs {
 
   return {
     out: args.out,
-    packages: packageArgs(args),
-    releaseDependencies: releaseDependencyArgs(args),
+    packages: args.package ?? [],
+    releaseDependencies: args['release-dependency'] ?? [],
   }
 }
 
@@ -107,5 +95,12 @@ export function main(args: Args) {
 }
 
 if (import.meta.filename === process.argv[1]) {
-  main(minimist<Args>(process.argv.slice(2)))
+  const {values} = parseArgs({
+    options: {
+      out: {type: 'string'},
+      package: {type: 'string', multiple: true},
+      'release-dependency': {type: 'string', multiple: true},
+    },
+  })
+  main(values as Args)
 }

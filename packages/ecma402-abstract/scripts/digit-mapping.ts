@@ -1,9 +1,9 @@
-import minimist, {type ParsedArgs} from 'minimist'
+import {parseArgs} from 'node:util'
 import {outputFileSync} from 'fs-extra/esm'
 import stringify from 'json-stable-stringify'
 import numberingSystems from 'cldr-core/supplemental/numberingSystems.json' with {type: 'json'}
 
-interface Args extends ParsedArgs {
+interface Args {
   out: string
 }
 
@@ -34,5 +34,6 @@ function main(args: Args) {
 }
 
 if (import.meta.filename === process.argv[1]) {
-  main(minimist<Args>(process.argv.slice(2)))
+  const {values} = parseArgs({options: {out: {type: 'string'}}})
+  main(values as Args)
 }

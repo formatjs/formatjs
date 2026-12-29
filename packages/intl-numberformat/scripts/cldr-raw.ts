@@ -11,7 +11,7 @@ import {dirname, join, resolve} from 'path'
 import glob from 'fast-glob'
 import {outputFileSync} from 'fs-extra/esm'
 import stringify from 'json-stable-stringify'
-import minimist from 'minimist'
+import {parseArgs} from 'node:util'
 
 const globSync = glob.sync
 const require = createRequire(import.meta.url)
@@ -34,7 +34,7 @@ function getAllLocales(): string[] {
     })
 }
 
-interface Args extends minimist.ParsedArgs {
+interface Args {
   outDir: string
   cldrRoot: string
 }
@@ -79,5 +79,8 @@ async function main(args: Args) {
 }
 
 if (import.meta.filename === process.argv[1]) {
-  void main(minimist<Args>(process.argv.slice(2)))
+  const {values} = parseArgs({
+    options: {outDir: {type: 'string'}, cldrRoot: {type: 'string'}},
+  })
+  void main(values as Args)
 }
