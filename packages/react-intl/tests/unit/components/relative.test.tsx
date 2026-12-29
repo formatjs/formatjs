@@ -158,6 +158,28 @@ describe('<FormattedRelativeTime>', () => {
     )
   })
 
+  it.each([
+    ['seconds', 2, 1, 'in 1 second'],
+    ['minutes', 1, 1, 'in 59 seconds'],
+    ['hours', 1, 60, 'in 59 minutes'],
+  ] as const)(
+    'updates automatically with unit="%s"',
+    (unit, value, wait, next) => {
+      vi.useFakeTimers()
+      const {getByTestId} = mountWithProvider(
+        {value, unit, updateIntervalInSeconds: 1},
+        {...intlConfig}
+      )
+      expect(getByTestId('comp')).toHaveTextContent(
+        intl.formatRelativeTime(value, unit)
+      )
+      act(() => {
+        vi.advanceTimersByTime(wait * 1000 + 10)
+      })
+      expect(getByTestId('comp')).toHaveTextContent(next)
+    }
+  )
+
   it('updates when the `value` prop changes', () => {
     vi.useFakeTimers()
     const {getByTestId, rerenderProps} = mountWithProvider(
