@@ -135,10 +135,11 @@ rtfAr.format(3, 'day') // "خلال 3 أيام" (plural form)
 #### ES Modules
 
 ```js
-import {RelativeTimeFormat} from '@formatjs/intl-relativetimeformat'
+import '@formatjs/intl-relativetimeformat/polyfill-force.js'
+import '@formatjs/intl-relativetimeformat/locale-data/en.js'
 
 // Basic usage with numeric: 'always' (default)
-const rtf = new RelativeTimeFormat('en', {style: 'long'})
+const rtf = new Intl.RelativeTimeFormat('en', {style: 'long'})
 rtf.format(-1, 'day') // "1 day ago"
 ```
 
