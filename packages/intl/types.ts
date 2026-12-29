@@ -17,7 +17,11 @@ import type {
 } from '#packages/ecma402-abstract/types/duration.js'
 import {type MessageFormatElement} from '@formatjs/icu-messageformat-parser'
 
-import {type NumberFormatOptions} from '#packages/ecma402-abstract/types/number.js'
+import {
+  type NumberFormatDigitOptions,
+  type NumberFormatOptions,
+} from '#packages/ecma402-abstract/types/number.js'
+import {type PluralRulesOptions} from '#packages/ecma402-abstract/types/plural-rules.js'
 import type {
   FormatError,
   FormattedText,
@@ -144,10 +148,8 @@ export type FormatRelativeTimeOptions = Omit<
   'localeMatcher'
 > &
   CustomFormatConfig<'time'>
-export type FormatPluralOptions = Omit<
-  Intl.PluralRulesOptions,
-  'localeMatcher'
-> &
+export type FormatPluralOptions = Omit<PluralRulesOptions, 'localeMatcher'> &
+  Omit<NumberFormatDigitOptions, keyof Intl.PluralRulesOptions> &
   CustomFormatConfig
 
 export type FormatDurationOptions = Omit<

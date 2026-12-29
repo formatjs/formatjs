@@ -2,7 +2,11 @@
 import {describe, it, expect, beforeEach, afterEach, vi} from 'vitest'
 import {formatPlural as formatPluralFn} from '#packages/intl/plural'
 
-import {type IntlFormatters, type IntlConfig} from '#packages/intl/types'
+import {
+  type FormatPluralOptions,
+  type IntlFormatters,
+  type IntlConfig,
+} from '#packages/intl/types'
 
 describe('format API', () => {
   const {NODE_ENV} = process.env
@@ -104,6 +108,40 @@ describe('format API', () => {
 
       it('accepts valid IntlPluralFormat options', () => {
         expect(() => formatPlural(22, {type: 'ordinal'})).not.toThrow()
+      })
+
+      it.each([
+        ['en', 1, {minimumFractionDigits: 1}, 'other'],
+        ['en', 1.2, {maximumFractionDigits: 0}, 'one'],
+        ['en', 1, {minimumSignificantDigits: 2}, 'other'],
+        ['en', 1.2, {maximumSignificantDigits: 1}, 'one'],
+        ['cs', 5, {minimumFractionDigits: 1}, 'many'],
+        ['en', 1.9, {maximumFractionDigits: 0, roundingMode: 'trunc'}, 'one'],
+        [
+          'en',
+          1,
+          {minimumFractionDigits: 1, trailingZeroDisplay: 'stripIfInteger'},
+          'one',
+        ],
+      ] as Array<[string, number, FormatPluralOptions, string]>)(
+        'selects the category of the formatted number: %s %d %o',
+        (locale, value, opts, category) => {
+          config.locale = locale
+          expect(formatPlural(value, opts)).toBe(category)
+        }
+      )
+
+      it('passes compact notation to Intl.PluralRules', () => {
+        const opts = {notation: 'compact', compactDisplay: 'long'} as const
+        formatPlural(1, opts)
+        expect(getPluralRules).toHaveBeenCalledWith('en', opts)
+      })
+
+      it('passes minimumIntegerDigits to Intl.PluralRules', () => {
+        formatPlural(1, {minimumIntegerDigits: 2})
+        expect(getPluralRules).toHaveBeenCalledWith('en', {
+          minimumIntegerDigits: 2,
+        })
       })
 
       describe('ordinals', () => {
