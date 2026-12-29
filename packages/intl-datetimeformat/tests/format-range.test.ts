@@ -5,6 +5,7 @@ import allData from '@formatjs_generated/tz/all-tz.js'
 import buddhist from '#packages/intl-datetimeformat/calendars/implementations/buddhist.js'
 import hebrew from '#packages/intl-datetimeformat/calendars/implementations/hebrew.js'
 import japanese from '#packages/intl-datetimeformat/calendars/implementations/japanese.js'
+import cs from '#packages/intl-datetimeformat/tests/locale-data/cs.json' with {type: 'json'}
 import enGB from '#packages/intl-datetimeformat/tests/locale-data/en-GB.json' with {type: 'json'}
 import en from '#packages/intl-datetimeformat/tests/locale-data/en.json' with {type: 'json'}
 import ru from '#packages/intl-datetimeformat/tests/locale-data/ru.json' with {type: 'json'}
@@ -14,7 +15,7 @@ import nl from '#packages/intl-datetimeformat/tests/locale-data/nl.json' with {t
 import zhHans from '#packages/intl-datetimeformat/tests/locale-data/zh-Hans.json' with {type: 'json'}
 import {describe, expect, it, test} from 'vitest'
 // @ts-ignore
-DateTimeFormat.__addLocaleData(en, enGB, zhHans, fa, ja, nl, ru)
+DateTimeFormat.__addLocaleData(cs, en, enGB, zhHans, fa, ja, nl, ru)
 DateTimeFormat.__addCalendarData(buddhist, hebrew, japanese)
 DateTimeFormat.__addTZData(allData)
 describe('range parity', () => {
@@ -39,6 +40,90 @@ describe('range parity', () => {
       ).toBe(crossYear)
     }
   )
+
+  it.each([
+    [
+      'en',
+      undefined,
+      '01/05/2026, 9:00\u2009–\u200910:00\u202fAM',
+      '01/05/2026, 9:00\u202fAM\u2009–\u200902/08/2026, 9:00\u202fAM',
+    ],
+    // With seconds ICU has no intervals and writes a shared date without 2-digit widths.
+    [
+      'en',
+      '2-digit',
+      '1/5/2026, 9:00:00\u202fAM\u2009–\u200910:00:00\u202fAM',
+      '01/05/2026, 9:00:00\u202fAM\u2009–\u200902/08/2026, 9:00:00\u202fAM',
+    ],
+    // The closest cs interval date is dd.MM.yy.
+    [
+      'cs',
+      undefined,
+      '05.01.2026 9:00–10:00',
+      '05.01.2026 9:00\u2009–\u200908.02.2026 9:00',
+    ],
+    [
+      'zh-Hans',
+      undefined,
+      '2026/01/05 09:00–10:00',
+      '2026/01/05 09:00 – 2026/02/08 09:00',
+    ],
+  ] as const)(
+    'keeps the requested date widths in %s ranges with a time (second: %s)',
+    (locale, second, sameDay, crossMonth) => {
+      const formatter = new DateTimeFormat(locale, {
+        timeZone: 'UTC',
+        year: 'numeric',
+        month: '2-digit',
+        day: '2-digit',
+        hour: '2-digit',
+        minute: '2-digit',
+        second,
+      })
+      const start = Date.UTC(2026, 0, 5, 9)
+      expect(formatter.formatRange(start, Date.UTC(2026, 0, 5, 10))).toBe(
+        sameDay
+      )
+      expect(formatter.formatRange(start, Date.UTC(2026, 1, 8, 9))).toBe(
+        crossMonth
+      )
+    }
+  )
+
+  it.each([
+    [
+      {year: 'numeric', month: '2-digit'},
+      '01/2026, 9:00\u2009–\u200910:00\u202fAM',
+    ],
+    [
+      {month: 'numeric', day: '2-digit'},
+      '1/05, 9:00\u2009–\u200910:00\u202fAM',
+    ],
+  ] as const)(
+    'keeps a single requested 2-digit width in ranges with a time: %j',
+    (date, expected) => {
+      expect(
+        new DateTimeFormat('en', {
+          timeZone: 'UTC',
+          ...date,
+          hour: '2-digit',
+          minute: '2-digit',
+        }).formatRange(Date.UTC(2026, 0, 5, 9), Date.UTC(2026, 0, 5, 10))
+      ).toBe(expected)
+    }
+  )
+
+  it('keeps the numeric month and day of the interval in date-only ranges', () => {
+    expect(
+      new DateTimeFormat('en', {
+        timeZone: 'UTC',
+        weekday: 'short',
+        year: 'numeric',
+        month: '2-digit',
+        day: '2-digit',
+      }).formatRange(Date.UTC(2026, 0, 5), Date.UTC(2026, 1, 8))
+    ).toBe('Mon, 1/5/2026\u2009–\u2009Sun, 2/8/2026')
+  })
 
   it('keeps 2-digit year in formatRangeToParts and dateStyle short without expanding month/day 2-digit', () => {
     const yyFormatter = new DateTimeFormat('en', {
@@ -1586,7 +1671,7 @@ it.each([
     'December 29, 2025',
     'January 4, 2026',
   ],
-  ['2-digit', 'MM/dd', '12/29', '12/30', '12/29/2025', '1/4/2026'],
+  ['2-digit', 'MM/dd', '12/29', '12/30', '12/29/2025', '01/4/2026'],
 ] as const)(
   'adds the year to %s month and time ranges without a yearly pattern of that width',
   (month, pattern, day, nextDay, dayAndYear, nextYear) => {

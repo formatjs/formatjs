@@ -429,6 +429,24 @@ fn adjust_range_patterns(
                 range.components.set_from(field, components);
             }
         }
+        // Ranges with a time repeat the single date pattern, so its year width and its
+        // 2-digit month and day apply. Date-only ranges keep the interval's numeric month and day.
+        // https://unicode.org/reports/tr35/tr35-dates.html#intervalFormats
+        if range.components.hour.is_some() {
+            if range.components.year.is_some() && components.year.is_some() {
+                range.components.year = components.year;
+            }
+            // With seconds ICU has no intervals and writes a shared date without 2-digit widths.
+            if field != "default" || range.components.second.is_none() {
+                for field in [Field::Month, Field::Day] {
+                    if range.components.get(field).is_some_and(Value::numeric)
+                        && components.get(field) == Some(Value::Width(Width::TwoDigit))
+                    {
+                        range.components.set_from(field, components);
+                    }
+                }
+            }
+        }
     }
     Ok(())
 }

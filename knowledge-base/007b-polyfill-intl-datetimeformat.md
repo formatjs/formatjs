@@ -322,6 +322,10 @@ CLDR matching adapts textual date widths (including expanding `short` era to `lo
 without overwriting an interval's `narrow` era) and 2-digit years to the matched format;
 interval time widths remain independent. Thus a 12-hour range can use unpadded
 hours even when single-date formatting and `resolvedOptions()` use `2-digit`.
+Intervals with a time also take the year width and the 2-digit month and day of the
+matched format, because they repeat its date pattern. Date-only intervals keep their
+numeric month and day.
+With seconds ICU has no intervals, so a date shared by both ends takes only the year width.
 Compatible interval lookup requires the same fields and hour-cycle family;
 flexible `B` periods stay distinct from implicit AM/PM.
 Combined date/time styles wrap time intervals with the selected date pattern and
