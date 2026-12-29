@@ -26,6 +26,34 @@ Pull requests are very welcome, but should be within the scope of the project, a
 
 1. Last step, [submit the pull request](https://github.com/formatjs/formatjs/compare/)!
 
+## Pull request and AI-assisted contribution standards
+
+These apply to every pull request, however it was written. You are responsible
+for understanding and testing the code you submit, including AI-generated code.
+
+- **Clean history:** Use [Conventional Commits](https://www.conventionalcommits.org/)
+  for commits and the PR title. PRs are squash-merged, so the title and
+  description become the commit message on `main`. Squash fixup commits and
+  commits made in the GitHub web UI. Leave out AI session links, tool footers,
+  and AI co-author trailers unless a maintainer asks for them.
+- **Verification:** List the Bazel targets and other checks you ran locally, and
+  say what you did not run.
+- **Parity:** Update sibling implementations in the same PR, or explain why a
+  sibling is not affected:
+  - TypeScript packages and their Rust counterparts, including
+    `crates/formatjs_cli`, `crates/formatjs_linter`,
+    `crates/icu_messageformat_parser`, and `crates/intl_*`.
+  - Message extraction and ID generation in all four tools: `cli`,
+    `babel-plugin-formatjs`, `ts-transformer`, and `unplugin`.
+  - Docs snippets in all 8 translated locales under
+    `docs/src/docs-i18n/<locale>/`.
+- **Behavior changes:** Call out anything that changes formatted output,
+  extracted message IDs, or default values, or that reports new lint errors.
+  Mark breaking changes with `!` in the PR title.
+
+Maintainers may close drive-by PRs without review if they fail basic hooks or do
+not meet the verification or parity requirements.
+
 ## Development
 
 ### Requirements

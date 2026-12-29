@@ -180,6 +180,14 @@ The Rust crates mirror key TypeScript functionality:
 - `formatjs_cli` is the Rust CLI implementation for extract, compile,
   compile-folder, verify, and lint.
 
+### Extraction And ID Parity
+
+When changing extraction, JSX parsing, linting, or ID generation, verify that
+`formatjs_cli`, `babel-plugin-formatjs`, `ts-transformer`, `unplugin`, and
+`eslint-plugin-formatjs` / `formatjs_linter` still agree on the same input. Flag
+changes to output, message IDs, or lint errors in the PR description so they
+reach the release notes and get the right semver bump.
+
 ### Linter Parity (`eslint-plugin-formatjs` and `formatjs_linter`)
 
 `packages/eslint-plugin-formatjs` and `crates/formatjs_linter` are paired
@@ -250,6 +258,19 @@ Use the full package name from `package.json` for scopes, a Rust crate name for
 crate changes, or `deps` for repo-wide dependency/internal maintenance.
 `@formatjs/ecma402-abstract` is not a valid commit scope because it is not an
 npm package.
+
+## Reviewing Pull Requests
+
+Hold PRs to the standards in `CONTRIBUTING.md`.
+
+- **CI approval is a trust boundary.** On a fork PR, a GitHub **Approve** review
+  starts BuildBuddy runs with credentials, and **Approve workflows to run**
+  starts GitHub Actions. Do neither until you have read every changed line if
+  the PR touches `.github/`, `BUILD.bazel`, `*.bzl`, `tools/`, `scripts/`,
+  `package.json`, lockfiles, or other build and CI config such as `.bazelrc`,
+  `MODULE.bazel`, `buildbuddy.yaml`, or `patches/`. Read again after new commits.
+- **Verify, don't trust PR prose.** Check claims in the description against the
+  code, ICU/Node oracles, and tests. A claim that tests passed is not evidence.
 
 ## Documentation
 
