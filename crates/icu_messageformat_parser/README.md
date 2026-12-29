@@ -58,7 +58,8 @@ This crate currently exposes a native Rust library. Its BUILD file and Cargo
 manifest do not define a WASM target, `wasm` feature, or wasm-bindgen bindings.
 
 For the repository's working `rules_rs` WASM build, see
-[Temporal](../temporal/README.md) and its [platform transition](../temporal/wasm.bzl).
+[`formatjs_cli_napi`](../formatjs_cli_napi/BUILD.bazel) and its
+[platform transition](../formatjs_cli_napi/release_node.bzl).
 
 ## Dependencies
 
