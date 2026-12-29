@@ -158,6 +158,36 @@ describe('emit asserts for', function () {
     )
   })
 
+  it.each([
+    [
+      '<FormattedMessage defaultMessage="Hi {name}" {...props} />',
+      '<FormattedMessage {...props} id="1iUHR3" defaultMessage="Hi {name}"/>;',
+    ],
+    [
+      '<FormattedMessage {...props} description="Greeting" defaultMessage="Hi {name}" values={values}>{render}</FormattedMessage>',
+      '<FormattedMessage {...props} id="wkp2wa" defaultMessage="Hi {name}" values={values}>{render}</FormattedMessage>;',
+    ],
+    [
+      '<FormattedMessage {...a} tagName="b" {...b} id="hi" defaultMessage="Hi {name}" values={values} />',
+      '<FormattedMessage {...a} tagName="b" {...b} id="hi" defaultMessage="Hi {name}" values={values}/>;',
+    ],
+  ])('keeps spread attributes of %s', (input, expected) => {
+    expect(
+      transform(input, {
+        api: tsApi,
+        overrideIdFn: '[sha512:contenthash:base64:6]',
+      }).trim()
+    ).toBe(expected)
+  })
+
+  it('does not hide the id of a spread attribute with an empty one', () => {
+    expect(
+      transform('<FormattedMessage {...msg} defaultMessage="Hi" />', {
+        api: tsApi,
+      }).trim()
+    ).toBe('<FormattedMessage {...msg} defaultMessage="Hi"/>;')
+  })
+
   it('extractFromFormatMessage', async function () {
     const output = await compile(
       join(FIXTURES_DIR, 'extractFromFormatMessage.tsx'),
