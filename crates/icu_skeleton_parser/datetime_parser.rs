@@ -67,6 +67,8 @@ fn strip_quoted_literals(skeleton: &str) -> String {
 /// - `H` - Hour 0-23 (hourCycle: h23)
 /// - `K` - Hour 0-11 (hourCycle: h11)
 /// - `k` - Hour 1-24 (hourCycle: h24)
+/// - `J` - Hour 0-23 (hourCycle: h23)
+/// - `j`/`C` - Hour in the locale's preferred cycle (hourCycle left unset)
 /// - `m` - Minute (1: numeric, 2: 2-digit)
 /// - `s` - Second (1: numeric, 2: 2-digit)
 /// - `S` - Fractional second digits (1-3)
@@ -79,7 +81,6 @@ fn strip_quoted_literals(skeleton: &str) -> String {
 /// - `q`, `Q` - Quarter patterns
 /// - `w`, `W` - Week patterns
 /// - `D`, `F`, `g` - Alternative day patterns
-/// - `j`, `J`, `C` - Alternative hour patterns
 /// - `A` - Millisecond in day pattern
 /// - `Z`, `V`, `X`, `x` - Alternative timezone patterns
 ///
@@ -235,11 +236,21 @@ pub fn parse_date_time_skeleton(skeleton: &str) -> Result<DateTimeFormatOptions,
                         DateTimeFormatHour::TwoDigit
                     });
                 }
-                'j' | 'J' | 'C' => {
-                    return Err(
-                        "`j/J/C` (hour) patterns are not supported, use `h/H/K/k` instead"
-                            .to_string(),
-                    );
+                'J' => {
+                    result.hour_cycle = Some(DateTimeFormatHourCycle::H23);
+                    result.hour = Some(if len == 1 {
+                        DateTimeFormatHour::Numeric
+                    } else {
+                        DateTimeFormatHour::TwoDigit
+                    });
+                }
+                // The locale picks the hour cycle, so leave it unset.
+                'j' | 'C' => {
+                    result.hour = Some(if len == 1 {
+                        DateTimeFormatHour::Numeric
+                    } else {
+                        DateTimeFormatHour::TwoDigit
+                    });
                 }
                 // Minute
                 'm' => {

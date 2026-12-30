@@ -4,7 +4,7 @@
  * with some tweaks
  */
 const DATE_TIME_REGEX =
-  /(?:[Eec]{1,6}|G{1,5}|[Qq]{1,5}|(?:[yYur]+|U{1,5})|[ML]{1,5}|d{1,2}|D{1,3}|F{1}|[abB]{1,5}|[hkHK]{1,2}|w{1,2}|W{1}|m{1,2}|s{1,2}|S+|A+|[zZOvVxX]{1,4})(?=([^']*'[^']*')*[^']*$)/g
+  /(?:[Eec]{1,6}|G{1,5}|[Qq]{1,5}|(?:[yYur]+|U{1,5})|[ML]{1,5}|d{1,2}|D{1,3}|F{1}|[abB]{1,5}|[hkHKjJC]{1,2}|w{1,2}|W{1}|m{1,2}|s{1,2}|S+|A+|[zZOvVxX]{1,4})(?=([^']*'[^']*')*[^']*$)/g
 
 /**
  * Parse Date time skeleton into Intl.DateTimeFormatOptions
@@ -104,12 +104,15 @@ export function parseDateTimeSkeleton(
         result.hourCycle = 'h24'
         result.hour = ['numeric', '2-digit'][len - 1] as 'numeric'
         break
-      case 'j':
       case 'J':
+        result.hourCycle = 'h23'
+        result.hour = ['numeric', '2-digit'][len - 1] as 'numeric'
+        break
+      // The locale picks the hour cycle, so leave it for `Intl` to resolve.
+      case 'j':
       case 'C':
-        throw new RangeError(
-          '`j/J/C` (hour) patterns are not supported, use `h/H/K/k` instead'
-        )
+        result.hour = ['numeric', '2-digit'][len - 1] as 'numeric'
+        break
       // Minute
       case 'm':
         result.minute = ['numeric', '2-digit'][len - 1] as 'numeric'

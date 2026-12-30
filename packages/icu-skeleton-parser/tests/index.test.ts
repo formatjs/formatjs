@@ -102,6 +102,23 @@ const dateTimeSkeletonResults = {
     second: '2-digit',
     fractionalSecondDigits: 3,
   },
+  jmm: {
+    hour: 'numeric',
+    minute: '2-digit',
+  },
+  jjmm: {
+    hour: '2-digit',
+    minute: '2-digit',
+  },
+  Cmm: {
+    hour: 'numeric',
+    minute: '2-digit',
+  },
+  Jmm: {
+    hour: 'numeric',
+    hourCycle: 'h23',
+    minute: '2-digit',
+  },
   O: {
     timeZoneName: 'shortOffset',
   },

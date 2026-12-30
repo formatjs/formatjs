@@ -81,7 +81,7 @@ names such as `fluid-ounce` and `kilometer-per-hour`. Only `measure-unit/` strip
 the legacy type prefix, such as `volume-` in `volume-fluid-ounce`. TypeScript and
 Rust share this distinction; ICU4J/ICU4C check the corresponding formatted outputs.
 
-Date skeleton `j` resolution prefers an explicit locale `hourCycle`, then `getHourCycles()`, then the legacy `hourCycles` property. Generated CLDR time data remains the fallback when neither API supplies a cycle. Both parsers prefer language-region entries over region defaults and use only the hour symbol from CLDR patterns.
+Date skeleton `j` resolution prefers an explicit locale `hourCycle`, then `getHourCycles()`, then the legacy `hourCycles` property. Generated CLDR time data remains the fallback when neither API supplies a cycle. Both parsers prefer language-region entries over region defaults and use only the hour symbol from CLDR patterns. Without a `locale` option (precompiled ASTs), `j` parses to an hour with no `hourCycle`, so `Intl` picks the cycle when the message is formatted.
 
 ### Rust Mirror + WASM
 

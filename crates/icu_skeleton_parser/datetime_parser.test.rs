@@ -259,10 +259,26 @@ fn test_parse_day_period() {
 }
 
 #[test]
-fn test_unsupported_hour_pattern() {
-    let result = parse_date_time_skeleton("j");
-    assert!(result.is_err());
-    assert!(result.unwrap_err().contains("j/J/C"));
+fn test_locale_dependent_hour_patterns() {
+    for (skeleton, hour, hour_cycle) in [
+        ("jmm", DateTimeFormatHour::Numeric, None),
+        ("jjmm", DateTimeFormatHour::TwoDigit, None),
+        ("Cmm", DateTimeFormatHour::Numeric, None),
+        (
+            "Jmm",
+            DateTimeFormatHour::Numeric,
+            Some(DateTimeFormatHourCycle::H23),
+        ),
+    ] {
+        let result = parse_date_time_skeleton(skeleton).unwrap();
+        assert_eq!(result.hour(), Some(&hour), "{skeleton}");
+        assert_eq!(result.hour_cycle(), hour_cycle.as_ref(), "{skeleton}");
+        assert_eq!(
+            result.minute(),
+            Some(&DateTimeFormatMinute::TwoDigit),
+            "{skeleton}"
+        );
+    }
 }
 
 #[test]
