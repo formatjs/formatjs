@@ -40,6 +40,7 @@ zeros required by `minimumFractionDigits`.
 
 ```js
 import '@formatjs/intl-pluralrules/polyfill.js'
+import '@formatjs/intl-pluralrules/locale-data/en.js'
 
 const pr = new Intl.PluralRules('en')
 pr.select(0) // "other"
