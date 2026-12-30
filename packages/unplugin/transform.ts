@@ -7,6 +7,7 @@ import {
   decodeJsxEntities,
   interpolateName,
   normalizeMessageWhitespace,
+  stringifyDescription,
 } from '@formatjs/ts-transformer'
 import {parse} from '@formatjs/icu-messageformat-parser'
 import {hoistSelectors} from '@formatjs/icu-messageformat-parser/manipulator.js'
@@ -16,7 +17,7 @@ export interface Options {
   overrideIdFn?: (
     id: string | undefined,
     defaultMessage: string | undefined,
-    description: string | undefined,
+    description: string | object | undefined,
     filePath: string
   ) => string
   idInterpolationPattern?: string
@@ -45,7 +46,7 @@ export const DEFAULT_FUNCTION_NAMES: readonly string[] = [
 interface MessageDescriptor {
   id?: string
   defaultMessage?: string
-  description?: string
+  description?: string | object
 }
 
 interface ValueLocation {
@@ -179,6 +180,111 @@ export function transform(
     return evaluatedStrings.get(`${node.start}:${node.end}`)
   }
 
+  // JSON-like literal values in an object description. Anything else
+  // (identifiers, calls, spreads, computed keys, ...) is dropped, matching
+  // the other extractors (#8674).
+  function literalToObj(node: any): unknown {
+    node = unwrapTransparentTypeScriptExpression(node)
+    if (!node) return undefined
+    switch (node.type) {
+      case 'Literal':
+      case 'StringLiteral':
+      case 'NumericLiteral':
+      case 'BooleanLiteral':
+        if (typeof node.value === 'number') {
+          // Match the CLI's JSON extraction: `1e999` is `null`, `-0` is `0`.
+          return Number.isFinite(node.value) ? node.value + 0 : null
+        }
+        return typeof node.value === 'string' ||
+          typeof node.value === 'boolean' ||
+          node.value === null
+          ? node.value
+          : undefined
+      case 'NullLiteral':
+        return null
+      case 'TemplateLiteral':
+        return node.expressions.length === 0
+          ? (node.quasis[0].value.cooked ?? undefined)
+          : undefined
+      case 'TaggedTemplateExpression':
+        return literalToObj(node.quasi)
+      case 'UnaryExpression': {
+        const operand = literalToObj(node.argument)
+        if (typeof operand === 'number') {
+          if (node.operator === '-') return -operand + 0
+          if (node.operator === '+') return operand
+        }
+        const argument = unwrapTransparentTypeScriptExpression(node.argument)
+        if (
+          operand === null &&
+          (node.operator === '-' || node.operator === '+') &&
+          (argument.type === 'NumericLiteral' ||
+            typeof argument.value === 'number' ||
+            argument.type === 'UnaryExpression')
+        ) {
+          // `-1e999` / `+1e999`: the operand already normalized to `null`.
+          return null
+        }
+        return undefined
+      }
+      case 'BinaryExpression': {
+        if (node.operator !== '+') return undefined
+        const left = literalToObj(node.left)
+        const right = literalToObj(node.right)
+        return typeof left === 'string' && typeof right === 'string'
+          ? left + right
+          : undefined
+      }
+      case 'ArrayExpression':
+        return node.elements.map((element: any) =>
+          element ? (literalToObj(element) ?? null) : null
+        )
+      case 'ObjectExpression':
+        return objectExpressionToObj(node)
+      default:
+        return undefined
+    }
+  }
+
+  function objectExpressionToObj(node: any): object {
+    const all: Record<string, unknown> = {}
+    for (const prop of node.properties) {
+      if (
+        (prop.type !== 'Property' && prop.type !== 'ObjectProperty') ||
+        prop.computed ||
+        prop.method ||
+        (prop.kind && prop.kind !== 'init')
+      ) {
+        continue
+      }
+      let key: string | undefined
+      if (prop.key.type === 'Identifier') {
+        key = prop.key.name
+      } else if (
+        prop.key.type === 'Literal' ||
+        prop.key.type === 'StringLiteral' ||
+        prop.key.type === 'NumericLiteral'
+      ) {
+        if (
+          typeof prop.key.value === 'string' ||
+          typeof prop.key.value === 'number'
+        ) {
+          key = String(prop.key.value)
+        }
+      }
+      // A literal `__proto__` key sets the prototype instead of defining a
+      // property, so it never reaches the extracted description.
+      if (key === undefined || key === '__proto__') {
+        continue
+      }
+      const value = literalToObj(prop.value)
+      if (value !== undefined) {
+        all[key] = value
+      }
+    }
+    return all
+  }
+
   function extractDescriptor(
     objNode: any
   ):
@@ -205,14 +311,21 @@ export function transform(
       const keyName: keyof MessageDescriptor = name
 
       const valueNode = unwrapTransparentTypeScriptExpression(prop.value)
-      const val = getStaticValue(valueNode)
+      const val =
+        name === 'description' && valueNode?.type === 'ObjectExpression'
+          ? objectExpressionToObj(valueNode)
+          : getStaticValue(valueNode)
       if (val === undefined) continue
 
-      descriptor[keyName] = val
+      if (keyName === 'description') {
+        descriptor.description = val
+      } else {
+        descriptor[keyName] = val as string
+      }
       locations[keyName] = {
         start: prop.value.start,
         end: prop.value.end,
-        value: val,
+        value: typeof val === 'string' ? val : '',
         propertyStart: prop.start,
         shorthand: prop.shorthand ? name : undefined,
       }
@@ -244,23 +357,33 @@ export function transform(
       if (n !== 'id' && n !== 'defaultMessage' && n !== 'description') continue
       const keyName: keyof MessageDescriptor = n
 
-      let val: string | undefined
+      let val: string | object | undefined
       const valueNode = attr.value
       if (!valueNode) continue
 
       if (valueNode.type === 'StringLiteral' || valueNode.type === 'Literal') {
         val = decodeJsxEntities(valueNode.value as string)
       } else if (valueNode.type === 'JSXExpressionContainer') {
-        val = getStaticValue(valueNode.expression)
+        const expression = unwrapTransparentTypeScriptExpression(
+          valueNode.expression
+        )
+        val =
+          n === 'description' && expression?.type === 'ObjectExpression'
+            ? objectExpressionToObj(expression)
+            : getStaticValue(valueNode.expression)
       }
 
       if (val === undefined) continue
 
-      descriptor[keyName] = val
+      if (keyName === 'description') {
+        descriptor.description = val
+      } else {
+        descriptor[keyName] = val as string
+      }
       locations[keyName] = {
         start: attr.value.start,
         end: attr.value.end,
-        value: val,
+        value: typeof val === 'string' ? val : '',
         propertyStart: attr.start,
       }
     }
@@ -299,12 +422,13 @@ export function transform(
     if (overrideIdFn) {
       newId = overrideIdFn(existingId, defaultMessage, description, id)
     } else if (!existingId && idInterpolationPattern && defaultMessage) {
+      const descriptionText = stringifyDescription(description)
       newId = interpolateName(
         {resourcePath: id} as any,
         idInterpolationPattern,
         {
-          content: description
-            ? `${defaultMessage}#${description}`
+          content: descriptionText
+            ? `${defaultMessage}#${descriptionText}`
             : defaultMessage,
         }
       )

@@ -1,3 +1,4 @@
+use crate::id_generator::format_js_number;
 use anyhow::Result;
 use formatjs_icu_messageformat_parser::{
     Parser as IcuParser, ParserOptions, print_ast, try_hoist_selectors,
@@ -41,6 +42,24 @@ pub struct MessageDescriptor {
 pub struct MessageExtraction {
     pub messages: Vec<MessageDescriptor>,
     pub errors: Vec<String>,
+}
+
+/// A JSON number for a JavaScript numeric literal: integral values are
+/// stored as integers so `10` and `10.0` extract identically, and
+/// non-finite values (`1e999`) become `null` like `JSON.stringify`.
+fn json_number(value: f64) -> Value {
+    if !value.is_finite() {
+        return Value::Null;
+    }
+    if value.fract() == 0.0 {
+        if (-9_223_372_036_854_775_808.0..9_223_372_036_854_775_808.0).contains(&value) {
+            return Value::Number((value as i64).into());
+        }
+        if (0.0..18_446_744_073_709_551_616.0).contains(&value) {
+            return Value::Number((value as u64).into());
+        }
+    }
+    serde_json::Number::from_f64(value).map_or(Value::Null, Value::Number)
 }
 
 /// Normalize whitespace in a string by:
@@ -474,32 +493,119 @@ impl<'a> MessageExtractor<'a> {
         }
 
         let expr = self.unwrap_transparent_ts_expression(expr);
-        // Handle object literal descriptions
         if let Expression::ObjectExpression(obj) = expr {
-            let mut map = serde_json::Map::new();
-            for prop in &obj.properties {
-                if let ObjectPropertyKind::ObjectProperty(p) = prop {
-                    if let PropertyKey::StaticIdentifier(key) = &p.key {
-                        // Try to extract string value (preserve whitespace in description objects too)
-                        if let Some(val) = self.extract_string_literal(&p.value, Some(true)) {
-                            map.insert(key.name.to_string(), Value::String(val));
-                        }
-                        // Try to extract numeric value
-                        else if let Expression::NumericLiteral(num) = &p.value {
-                            // Convert to JSON number (from_f64 returns Option)
-                            if let Some(num_val) = serde_json::Number::from_f64(num.value) {
-                                map.insert(key.name.to_string(), Value::Number(num_val));
-                            }
-                        }
-                    }
-                }
-            }
-            if !map.is_empty() {
-                return Some(Value::Object(map));
-            }
+            return Some(Value::Object(self.extract_description_object(obj)));
         }
 
         None
+    }
+
+    // JSON-like literal values in an object description. Anything else
+    // (identifiers, calls, spreads, computed keys, ...) is dropped, matching
+    // the other extractors (#8674).
+    fn extract_description_object(&self, obj: &ObjectExpression) -> serde_json::Map<String, Value> {
+        let mut map = serde_json::Map::new();
+        for prop in &obj.properties {
+            let ObjectPropertyKind::ObjectProperty(p) = prop else {
+                continue;
+            };
+            // Only `Static*` keys are non-computed; computed keys
+            // (`['computed']`, `[10]`, ...) are dropped like in the
+            // JavaScript extractors.
+            let key = match &p.key {
+                PropertyKey::StaticIdentifier(key) => key.name.to_string(),
+                PropertyKey::StaticStringLiteral(key) => match key.value.as_str() {
+                    Some(name) => name.to_string(),
+                    None => continue,
+                },
+                PropertyKey::StaticNumericLiteral(key) => {
+                    // Keys stringify like JavaScript property keys, where
+                    // an overflowing literal is "Infinity", not "null".
+                    if key.value.is_finite() {
+                        format_js_number(key.value)
+                    } else {
+                        "Infinity".to_string()
+                    }
+                }
+                _ => continue,
+            };
+            // A literal `__proto__` key sets the prototype instead of
+            // defining a property, so it never reaches the extracted
+            // description in the JavaScript extractors.
+            if key == "__proto__" {
+                continue;
+            }
+            if let Some(value) = self.extract_description_value(&p.value) {
+                map.insert(key, value);
+            }
+        }
+        map
+    }
+
+    fn extract_description_value(&self, expr: &Expression) -> Option<Value> {
+        if let Some(string_val) = self.extract_string_literal(expr, Some(true)) {
+            return Some(Value::String(string_val));
+        }
+        let expr = self.unwrap_transparent_ts_expression(expr);
+        match expr {
+            Expression::NumericLiteral(num) => Some(json_number(num.value)),
+            Expression::BooleanLiteral(b) => Some(Value::Bool(b.value)),
+            Expression::NullLiteral(_) => Some(Value::Null),
+            Expression::UnaryExpression(unary)
+                if matches!(
+                    unary.operator,
+                    UnaryOperator::UnaryNegation | UnaryOperator::UnaryPlus
+                ) =>
+            {
+                // Read the operand as a number directly so `-1e999`
+                // (negative infinity) still extracts as `null`.
+                let operand = self.unwrap_transparent_ts_expression(&unary.argument);
+                let value = match operand {
+                    Expression::NumericLiteral(num) => Some(num.value),
+                    // `-(-1e999)` is infinity, which extracts as `null`
+                    // like the JavaScript extractors, not dropped.
+                    Expression::UnaryExpression(inner)
+                        if matches!(
+                            inner.operator,
+                            UnaryOperator::UnaryNegation | UnaryOperator::UnaryPlus
+                        ) =>
+                    {
+                        match self.extract_description_value(operand) {
+                            Some(Value::Null) => Some(f64::INFINITY),
+                            Some(Value::Number(n)) => n.as_f64(),
+                            _ => None,
+                        }
+                    }
+                    _ => match self.extract_description_value(operand) {
+                        Some(Value::Number(n)) => n.as_f64(),
+                        _ => None,
+                    },
+                }?;
+                Some(json_number(
+                    if unary.operator == UnaryOperator::UnaryNegation {
+                        -value
+                    } else {
+                        value
+                    },
+                ))
+            }
+            Expression::ArrayExpression(array) => Some(Value::Array(
+                array
+                    .elements
+                    .iter()
+                    .map(|element| {
+                        element
+                            .as_expression()
+                            .and_then(|expr| self.extract_description_value(expr))
+                            .unwrap_or(Value::Null)
+                    })
+                    .collect(),
+            )),
+            Expression::ObjectExpression(obj) => {
+                Some(Value::Object(self.extract_description_object(obj)))
+            }
+            _ => None,
+        }
     }
 
     fn unwrap_transparent_ts_expression<'b>(

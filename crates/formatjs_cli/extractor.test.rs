@@ -525,6 +525,49 @@ fn test_extract_object_description() {
 }
 
 #[test]
+fn test_extract_nested_object_description() {
+    // Quoted keys, nested objects/arrays, booleans, null, negative numbers
+    // and empty objects are preserved so the generated ID can match the
+    // other extractors (#8674).
+    let source = r#"
+            defineMessage({
+                defaultMessage: "Save",
+                description: {
+                    'quoted key': {nested: [1, -2.5, true, null, 'x']},
+                    empty: {},
+                    maxLength: 10.0,
+                },
+            });
+            defineMessage({defaultMessage: "Open", description: {}});
+        "#;
+
+    let messages = extract_messages_from_source(
+        source,
+        &PathBuf::from("test.ts"),
+        SourceType::default().with_typescript(true),
+        false,
+        &[],
+        &["defineMessage".to_string()],
+        HashMap::new(),
+        false,
+        false,
+        false,
+    )
+    .unwrap();
+
+    assert_eq!(messages.len(), 2);
+    assert_eq!(
+        messages[0].description,
+        Some(serde_json::json!({
+            "quoted key": {"nested": [1, -2.5, true, null, "x"]},
+            "empty": {},
+            "maxLength": 10,
+        }))
+    );
+    assert_eq!(messages[1].description, Some(serde_json::json!({})));
+}
+
+#[test]
 fn test_whitespace_preservation() {
     let source = r#"
             <FormattedMessage defaultMessage="  Hello World  " />
@@ -1198,10 +1241,8 @@ fn test_fixture_no_import() {
     // Expected messages match the TypeScript transformer test expectations
     // These include props.intl.formatMessage, this.props.intl.formatMessage patterns
     let mut obj_desc_1 = serde_json::Map::new();
-    obj_desc_1.insert(
-        "obj1".to_string(),
-        Value::Number(serde_json::Number::from_f64(1.0).unwrap()),
-    );
+    // Integral description numbers extract as integers, not `1.0` (#8674).
+    obj_desc_1.insert("obj1".to_string(), Value::Number(1.into()));
     obj_desc_1.insert("obj2".to_string(), Value::String("123".to_string()));
 
     let mut obj_desc_2 = serde_json::Map::new();

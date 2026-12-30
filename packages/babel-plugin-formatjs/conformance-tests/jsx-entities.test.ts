@@ -132,3 +132,148 @@ test.each([
   expect(ts).toEqual(cli)
   expect(unplugin).toEqual(cli)
 })
+
+test('object descriptions give the same ID in all extractors (#8674)', async () => {
+  const expected = {
+    f3NL2C: {
+      defaultMessage: 'Save',
+      description: {maxLength: 10, text: 'Button in the editor'},
+    },
+  }
+  expect(
+    await extractAll(
+      `<FormattedMessage defaultMessage="Save" description={{text: 'Button in the editor', maxLength: 10}} />`
+    )
+  ).toEqual({
+    cli: expected,
+    babel: expected,
+    ts: expected,
+    unplugin: expected,
+  })
+})
+
+test('nested object descriptions give the same ID in all extractors (#8674)', async () => {
+  const expected = {
+    qOAgMs: {
+      defaultMessage: 'Save',
+      description: {
+        empty: {},
+        'quoted key': {nested: [1, -2.5, true, null, 'x']},
+      },
+    },
+  }
+  expect(
+    await extractAll(
+      `<FormattedMessage defaultMessage="Save" description={{'quoted key': {nested: [1, -2.5, true, null, 'x']}, empty: {}}} />`
+    )
+  ).toEqual({
+    cli: expected,
+    babel: expected,
+    ts: expected,
+    unplugin: expected,
+  })
+})
+
+test('non-literal object description entries are dropped by all extractors (#8674)', async () => {
+  const expected = {
+    WuTgf5: {
+      defaultMessage: 'Save',
+      description: {
+        '10': 'ten',
+        arr: [null, null, 1],
+        paren: 'y',
+        wrapped: 'x',
+      },
+    },
+  }
+  expect(
+    await extractAll(
+      `<FormattedMessage defaultMessage="Save" description={{...{spread: 1}, ['computed']: 2, ident: someVar, call: makeDescription(), __proto__: {polluted: true}, 10: 'ten', arr: [someVar, , 1], wrapped: ('x' as const), paren: ('y')}} />`
+    )
+  ).toEqual({
+    cli: expected,
+    babel: expected,
+    ts: expected,
+    unplugin: expected,
+  })
+})
+
+test('an object description with only non-literal entries hashes as {} (#8674)', async () => {
+  const expected = {
+    '9FDF16': {defaultMessage: 'Save', description: {}},
+  }
+  expect(
+    await extractAll(
+      `<FormattedMessage defaultMessage="Save" description={{text: someVar}} />`
+    )
+  ).toEqual({
+    cli: expected,
+    babel: expected,
+    ts: expected,
+    unplugin: expected,
+  })
+})
+
+test('object description keys sort by UTF-16 code unit in all extractors (#8674)', async () => {
+  const expected = {
+    '7IGIJa': {
+      defaultMessage: 'Save',
+      description: {'😀': 1, '\uE000': 2},
+    },
+  }
+  expect(
+    await extractAll(
+      `<FormattedMessage defaultMessage="Save" description={{'\uE000': 2, '😀': 1}} />`
+    )
+  ).toEqual({
+    cli: expected,
+    babel: expected,
+    ts: expected,
+    unplugin: expected,
+  })
+})
+
+test('string concatenation and templates in object descriptions agree (#8674)', async () => {
+  const expected = {
+    'mPl/eC': {
+      defaultMessage: 'Save',
+      description: {concat: 'ab', tagged: 'c', tpl: 'd'},
+    },
+  }
+  expect(
+    await extractAll(
+      "<FormattedMessage defaultMessage=\"Save\" description={{concat: 'a' + 'b', tagged: dedent`c`, tpl: `d`}} />"
+    )
+  ).toEqual({
+    cli: expected,
+    babel: expected,
+    ts: expected,
+    unplugin: expected,
+  })
+})
+
+test('numeric object description values agree in all extractors (#8674)', async () => {
+  const expected = {
+    eG4q7X: {
+      defaultMessage: 'Save',
+      description: {
+        big: 1e21,
+        inf: null,
+        maxSafe: 9007199254740992,
+        negInf: null,
+        negZero: 0,
+        small: 1e-7,
+      },
+    },
+  }
+  expect(
+    await extractAll(
+      `<FormattedMessage defaultMessage="Save" description={{big: 1e21, small: 1e-7, inf: 1e999, negInf: -(-1e999), negZero: -0, maxSafe: 9007199254740992}} />`
+    )
+  ).toEqual({
+    cli: expected,
+    babel: expected,
+    ts: expected,
+    unplugin: expected,
+  })
+})

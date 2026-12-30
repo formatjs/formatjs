@@ -1,6 +1,6 @@
 import * as path from 'path'
 
-import {transformFileSync, type PluginItem} from '@babel/core'
+import {transformFileSync, transformSync, type PluginItem} from '@babel/core'
 import plugin from '#packages/babel-plugin-formatjs/index.js'
 import {
   type Options,
@@ -47,6 +47,64 @@ test('ast', function () {
 
 test('defineMessage', function () {
   transformAndCheck('defineMessage')
+})
+
+test('object description is hashed as sorted JSON (#8674)', function () {
+  const messages: ExtractedMessageDescriptor[] = []
+  const {code} = transformSync(
+    `defineMessages({save: {defaultMessage: 'Save', description: {text: 'Button in the editor', maxLength: 10}}})`,
+    {
+      configFile: false,
+      babelrc: false,
+      filename: 'messages.js',
+      plugins: [
+        [
+          plugin,
+          {
+            idInterpolationPattern: '[sha512:contenthash:base64:6]',
+            onMsgExtracted: (_: string, msgs: ExtractedMessageDescriptor[]) =>
+              messages.push(...msgs),
+          } as Options,
+        ],
+      ],
+    }
+  )!
+  expect(code).toContain('id: "f3NL2C"')
+  expect(messages).toEqual([
+    {
+      id: 'f3NL2C',
+      defaultMessage: 'Save',
+      description: {text: 'Button in the editor', maxLength: 10},
+    },
+  ])
+})
+
+test('overrideIdFn receives the object description (#8674)', function () {
+  let seen: string | object | undefined
+  transformSync(
+    `defineMessage({defaultMessage: 'Save', description: {text: 'Button', nested: {maxLength: 10}}})`,
+    {
+      configFile: false,
+      babelrc: false,
+      filename: 'messages.js',
+      plugins: [
+        [
+          plugin,
+          {
+            overrideIdFn: (
+              _id?: string,
+              _defaultMessage?: string,
+              description?: string | object
+            ) => {
+              seen = description
+              return 'x'
+            },
+          } as Options,
+        ],
+      ],
+    }
+  )
+  expect(seen).toEqual({text: 'Button', nested: {maxLength: 10}})
 })
 
 test('descriptionsAsObjects', function () {
@@ -213,7 +271,7 @@ test('overrideIdFn', function () {
     overrideIdFn: (
       id?: string,
       defaultMessage?: string,
-      description?: string,
+      description?: string | object,
       filePath?: string
     ) => {
       const filename = path.basename(filePath!)
@@ -232,7 +290,7 @@ test('removeDefaultMessage + overrideIdFn', function () {
     overrideIdFn: (
       id?: string,
       defaultMessage?: string,
-      description?: string,
+      description?: string | object,
       filePath?: string
     ) => {
       const filename = path.basename(filePath!)
@@ -395,7 +453,7 @@ test('GH #3537: flatten with overrideIdFn', function () {
     overrideIdFn: (
       _id?: string,
       defaultMessage?: string,
-      _description?: string
+      _description?: string | object
     ) => {
       // The overrideIdFn should receive the flattened message
       // Generate ID based on message length to verify the message is flattened

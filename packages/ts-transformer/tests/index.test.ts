@@ -374,6 +374,45 @@ describe('emit asserts for', function () {
     })
   })
 
+  it('nested object descriptions are hashed as sorted JSON (#8674)', function () {
+    const msgs: MessageDescriptor[] = []
+    transform(
+      `defineMessage({defaultMessage: 'Save', description: {'quoted key': {nested: [1, -2.5, true, null, 'x']}, empty: {}}})`,
+      {
+        fileName: 'messages.ts',
+        api: tsApi,
+        overrideIdFn: '[sha512:contenthash:base64:6]',
+        onMsgExtracted: (_, extractedMsgs) => msgs.push(...extractedMsgs),
+      }
+    )
+    expect(msgs).toEqual([
+      {
+        id: 'qOAgMs',
+        defaultMessage: 'Save',
+        description: {
+          'quoted key': {nested: [1, -2.5, true, null, 'x']},
+          empty: {},
+        },
+      },
+    ])
+  })
+
+  it('parenthesized description and defaultMessage are extracted (#8674)', function () {
+    const msgs: MessageDescriptor[] = []
+    transform(
+      `defineMessage({defaultMessage: ('Save'), description: ('greeting')})`,
+      {
+        fileName: 'messages.ts',
+        api: tsApi,
+        overrideIdFn: '[sha512:contenthash:base64:6]',
+        onMsgExtracted: (_, extractedMsgs) => msgs.push(...extractedMsgs),
+      }
+    )
+    expect(msgs).toEqual([
+      {id: 't7i3oq', defaultMessage: 'Save', description: 'greeting'},
+    ])
+  })
+
   it('descriptionsAsObjects', async function () {
     const output = await compile(
       join(FIXTURES_DIR, 'descriptionsAsObjects.tsx'),

@@ -8,7 +8,7 @@ import {
 export interface MessageDescriptor {
   id: string
   defaultMessage?: string
-  description?: string
+  description?: string | object
 }
 
 export interface State {
@@ -36,7 +36,7 @@ export interface Options {
   overrideIdFn?: (
     id?: string,
     defaultMessage?: string,
-    description?: string,
+    description?: string | object,
     filePath?: string
   ) => string
   onMsgExtracted?: (filePath: string, msgs: MessageDescriptor[]) => void
