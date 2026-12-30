@@ -16,7 +16,7 @@ Pull requests are very welcome, but should be within the scope of the project, a
 
 1. [Fork](https://github.com/formatjs/formatjs/fork/) the repository.
 
-1. Ensure that all tests are passing prior to submitting.
+1. Run `bazel test` on all affected targets and make sure they pass. This is [required for every PR](#pull-request-and-ai-assisted-contribution-standards).
 
 1. If you are adding new functionality, or fixing a bug, provide test coverage.
 
@@ -36,8 +36,12 @@ for understanding and testing the code you submit, including AI-generated code.
   description become the commit message on `main`. Squash fixup commits and
   commits made in the GitHub web UI. Leave out AI session links, tool footers,
   and AI co-author trailers unless a maintainer asks for them.
-- **Verification:** List the Bazel targets and other checks you ran locally, and
-  say what you did not run.
+- **`bazel test` is mandatory:** Run `bazel test` on all affected targets before
+  opening or updating a PR, and list the exact commands and results in the PR
+  description. If you are unsure what is affected, run `bazel test //...`.
+  - Running `vitest`, `tsc`, `cargo test`, or `node` directly does not count.
+  - Listing affected Bazel targets as "not run" does not count.
+  - PRs without verified `bazel test` runs are blocked from approval and merge.
 - **Parity:** Update sibling implementations in the same PR, or explain why a
   sibling is not affected:
   - TypeScript packages and their Rust counterparts, including
@@ -51,8 +55,8 @@ for understanding and testing the code you submit, including AI-generated code.
   extracted message IDs, or default values, or that reports new lint errors.
   Mark breaking changes with `!` in the PR title.
 
-Maintainers may close drive-by PRs without review if they fail basic hooks or do
-not meet the verification or parity requirements.
+Maintainers may close PRs without review if they did not run `bazel test`, fail
+basic hooks, or do not meet the parity requirements.
 
 ## Development
 
