@@ -32,6 +32,11 @@ live BUILD files confirm that the plan is still current.
 - Use Bazel for builds, tests, generated files, package assembly, and release
   binaries. Do not replace Bazel paths with ad hoc `npm`, `yarn`, `pnpm`,
   Cargo, or shell build paths.
+- Run `bazel test` on all affected targets before opening or updating a PR, and
+  list the exact commands and results in the PR description. If you are unsure
+  what is affected, run `bazel test //...`. Running `vitest`, `tsc`,
+  `cargo test`, or `node` directly does not count, nor does listing targets as
+  "not run". If you cannot run `bazel test`, do not open the PR.
 - Run focused targets first, then broaden validation when the change affects
   shared macros, generated data, package boundaries, or public behavior.
 - Run `bazel run //:gazelle` after TypeScript import graph or BUILD ownership
@@ -264,6 +269,11 @@ npm package.
 
 Hold PRs to the standards in `CONTRIBUTING.md`.
 
+- **Block PRs that did not run `bazel test`.** Do not approve or merge a PR
+  unless `bazel test` ran on all affected targets. Request changes if the runs
+  are missing, partial, listed as "not run", or replaced by direct `vitest`,
+  `tsc`, `cargo test`, or `node` runs. Maintainers may close these PRs without
+  review.
 - **CI approval is a trust boundary.** On a fork PR, a GitHub **Approve** review
   starts BuildBuddy runs with credentials, and **Approve workflows to run**
   starts GitHub Actions. Do neither until you have read every changed line if
