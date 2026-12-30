@@ -20,7 +20,7 @@ use crate::DateTimeFormatYear;
 /// Quoted literal segments are stripped before matching so literal text like `'at'`
 /// is never interpreted as pattern symbols.
 ///
-/// We also include unsupported patterns (j, J, C, A) to explicitly error on them.
+/// We also include unsupported patterns (such as A) to explicitly error on them.
 static DATE_TIME_REGEX: Lazy<regex::Regex> = Lazy::new(|| {
     regex::Regex::new(
         r"[Eec]{1,6}|G{1,5}|[Qq]{1,5}|[yYur]+|U{1,5}|[ML]{1,5}|d{1,2}|D{1,3}|F{1}|[abB]{1,5}|[hkHKjJC]{1,2}|w{1,2}|W{1}|m{1,2}|s{1,2}|S+|A+|[zZOvVxX]{1,4}"
