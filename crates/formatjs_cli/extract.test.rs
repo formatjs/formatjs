@@ -2407,3 +2407,75 @@ fn test_format_extracted_messages_all_builtin_formatters() {
         assert!(parsed.get("b.msg").is_some());
     }
 }
+
+#[test]
+fn test_flatten_error_keeps_other_messages() {
+    const TAGGED: &str = "<b>{n, plural, one {# item} other {# items}}</b>";
+    let js = format!(
+        "intl.formatMessage({{id: 'first', defaultMessage: 'First'}});
+intl.formatMessage({{id: 'tagged', defaultMessage: '{TAGGED}'}});
+intl.formatMessage({{id: 'last', defaultMessage: 'Last'}});"
+    );
+    let sources = [
+        ("a.tsx", js.clone()),
+        ("a.vue", format!("<script>\n{js}\n</script>")),
+        ("a.svelte", format!("<script>\n{js}\n</script>")),
+        ("a.gts", js),
+        (
+            "a.hbs",
+            format!(
+                "{{{{format-message 'First'}}}}
+{{{{format-message '{TAGGED}'}}}}
+{{{{format-message 'Last'}}}}"
+            ),
+        ),
+        (
+            "a.py",
+            format!(
+                "define_message(id='first', default_message='First')
+define_message(id='tagged', default_message='{TAGGED}')
+define_message(id='last', default_message='Last')"
+            ),
+        ),
+        (
+            "a.rs",
+            format!(
+                "fn f() {{
+    message_descriptor!(id: \"first\", default_message: \"First\");
+    message_descriptor!(id: \"tagged\", default_message: \"{TAGGED}\");
+    message_descriptor!(id: \"last\", default_message: \"Last\");
+}}"
+            ),
+        ),
+    ];
+
+    for (name, source) in sources {
+        let dir = tempfile::tempdir().unwrap();
+        let file = dir.path().join(name);
+        fs::write(&file, source).unwrap();
+        let run = |throws| {
+            extract_to_string(
+                std::slice::from_ref(&file),
+                Some(Formatter::Simple),
+                None,
+                "[sha512:contenthash:base64:6]",
+                false,
+                &[],
+                &[],
+                &[],
+                throws,
+                None,
+                false,
+                true,
+                true,
+            )
+        };
+
+        let catalog: std::collections::BTreeMap<String, String> =
+            serde_json::from_str(&run(false).unwrap()).unwrap();
+        let mut messages: Vec<_> = catalog.into_values().collect();
+        messages.sort();
+        assert_eq!(messages, ["First", "Last"], "{name}");
+        assert!(run(true).is_err(), "{name}");
+    }
+}

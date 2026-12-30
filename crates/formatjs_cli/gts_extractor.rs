@@ -90,8 +90,13 @@ pub fn extract_messages_from_gts_source_with_diagnostics(
         messages.extend(hbs_messages);
     }
 
-    let messages = flatten_message_descriptors(messages, source_text, file_path, flatten)?;
-    Ok(MessageExtraction { messages, errors })
+    flatten_message_descriptors(
+        MessageExtraction { messages, errors },
+        source_text,
+        file_path,
+        flatten,
+        throws,
+    )
 }
 
 struct TemplateSpan {

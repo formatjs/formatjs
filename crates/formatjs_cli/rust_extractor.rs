@@ -58,12 +58,16 @@ pub fn extract_messages_from_rust_source_with_diagnostics(
     if throws && let Some(error) = extractor.errors.first() {
         bail!("{error}");
     }
-    let messages =
-        flatten_message_descriptors(extractor.messages, source_text, file_path, flatten)?;
-    Ok(MessageExtraction {
-        messages,
-        errors: extractor.errors,
-    })
+    flatten_message_descriptors(
+        MessageExtraction {
+            messages: extractor.messages,
+            errors: extractor.errors,
+        },
+        source_text,
+        file_path,
+        flatten,
+        throws,
+    )
 }
 
 struct RustMessageExtractor<'a> {

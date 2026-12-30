@@ -133,6 +133,7 @@ pub fn extract_sources(
                     extract_source_location,
                     preserve_whitespace,
                     flatten,
+                    throws,
                 )
                 .map(|extraction| (extraction.messages, extraction.errors)),
                 Some("gts") => extract_messages_from_gts_source_with_diagnostics(
@@ -756,6 +757,7 @@ fn extract_from_file(
             extract_source_location,
             preserve_whitespace,
             flatten,
+            throws,
         )?,
         Some("gts") => extract_messages_from_gts_source(
             &source_text,
