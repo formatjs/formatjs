@@ -186,7 +186,15 @@ pub(crate) fn expand_translation_files(
             {
                 if entry.path().is_file() {
                     let path_str = entry.path().to_string_lossy();
-                    if fast_glob::glob_match(pattern_str, path_str.as_ref()) {
+                    // A pattern without a folder, such as `*.json`, never matches the walked
+                    // path `./en.json`, so match it against the name in the current folder.
+                    let matches_name = !pattern_str.contains('/')
+                        && entry.depth() == 1
+                        && fast_glob::glob_match(
+                            pattern_str,
+                            entry.file_name().to_string_lossy().as_ref(),
+                        );
+                    if matches_name || fast_glob::glob_match(pattern_str, path_str.as_ref()) {
                         expanded_files.push(entry.path().to_path_buf());
                     }
                 }

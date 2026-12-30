@@ -224,3 +224,30 @@ fn follow_links_flags_control_symlink_traversal() {
         );
     }
 }
+
+#[test]
+fn compile_globs_without_a_folder_match_the_current_directory() {
+    let directory = tempfile::tempdir().unwrap();
+    let root = directory.path();
+    std::fs::create_dir(root.join("app")).unwrap();
+    for (file, message) in [("en.json", "root"), ("app/en.json", "nested")] {
+        std::fs::write(
+            root.join(file),
+            format!(r#"{{"id":{{"defaultMessage":"{message}"}}}}"#),
+        )
+        .unwrap();
+    }
+
+    // Absolute because the commands below run from the temp directory.
+    let binary = std::fs::canonicalize(std::env::var("FORMATJS_TEST_CLI").unwrap()).unwrap();
+    for pattern in ["*.json", "{en,fr}.json", "*/en.json"] {
+        let output = Command::new(&binary)
+            .args(["compile", pattern])
+            .current_dir(root)
+            .output()
+            .unwrap();
+        assert!(output.status.success(), "{pattern}: {output:?}");
+        let messages: serde_json::Value = serde_json::from_slice(&output.stdout).unwrap();
+        assert_eq!(messages, serde_json::json!({"id": "root"}), "{pattern}");
+    }
+}
