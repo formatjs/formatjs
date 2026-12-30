@@ -32,13 +32,16 @@ live BUILD files confirm that the plan is still current.
 - Use Bazel for builds, tests, generated files, package assembly, and release
   binaries. Do not replace Bazel paths with ad hoc `npm`, `yarn`, `pnpm`,
   Cargo, or shell build paths.
-- Run `bazel test` on all affected targets before opening or updating a PR, and
-  list the exact commands and results in the PR description. If you are unsure
-  what is affected, run `bazel test //...`. Running `vitest`, `tsc`,
-  `cargo test`, or `node` directly does not count, nor does listing targets as
-  "not run". If you cannot run `bazel test`, do not open the PR.
-- Run focused targets first, then broaden validation when the change affects
-  shared macros, generated data, package boundaries, or public behavior.
+- Run `bazel test //...` (the full repository test suite, not just affected
+  targets or subsets) before opening or updating a PR, and post proof in the PR
+  description by pasting the actual `bazel test //...` summary output
+  (target/test counts, elapsed time, and final pass/build result). A checked box
+  or prose claim like "all tests pass" does not count, nor do partial/affected
+  target runs, direct `vitest`/`tsc`/`cargo test`/`node` runs, or listing
+  targets as "not run". If you cannot run `bazel test //...`, do not open the
+  PR.
+- During local iteration, run focused targets first for faster feedback, then
+  run the full `bazel test //...` before opening or updating the PR.
 - Run `bazel run //:gazelle` after TypeScript import graph or BUILD ownership
   changes.
 - Use `bazel run -c opt` for Rust benchmarks; debug-mode timings are not useful.
@@ -269,11 +272,14 @@ npm package.
 
 Hold PRs to the standards in `CONTRIBUTING.md`.
 
-- **Block PRs that did not run `bazel test`.** Do not approve or merge a PR
-  unless `bazel test` ran on all affected targets. Request changes if the runs
-  are missing, partial, listed as "not run", or replaced by direct `vitest`,
-  `tsc`, `cargo test`, or `node` runs. Maintainers may close these PRs without
-  review.
+- **Block PRs without posted `bazel test //...` proof.** Do not approve or merge
+  a PR unless `bazel test //...` (the full test suite) ran and passed and the PR
+  description includes posted proof (the actual `bazel test //...` summary
+  output with target/test counts, elapsed time, and final pass/build result).
+  Request changes if output proof is missing, replaced by a checkbox or prose
+  claim, partial/affected-targets-only, listed as "not run", or replaced by
+  direct `vitest`, `tsc`, `cargo test`, or `node` runs. Maintainers may close
+  these PRs without review.
 - **CI approval is a trust boundary.** On a fork PR, a GitHub **Approve** review
   starts BuildBuddy runs with credentials, and **Approve workflows to run**
   starts GitHub Actions. Do neither until you have read every changed line if

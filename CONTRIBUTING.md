@@ -16,7 +16,7 @@ Pull requests are very welcome, but should be within the scope of the project, a
 
 1. [Fork](https://github.com/formatjs/formatjs/fork/) the repository.
 
-1. Run `bazel test` on all affected targets and make sure they pass. This is [required for every PR](#pull-request-and-ai-assisted-contribution-standards).
+1. Run `bazel test //...` and make sure the full test suite passes, then post the output proof in the PR description. This is [required for every PR](#pull-request-and-ai-assisted-contribution-standards).
 
 1. If you are adding new functionality, or fixing a bug, provide test coverage.
 
@@ -36,12 +36,18 @@ for understanding and testing the code you submit, including AI-generated code.
   description become the commit message on `main`. Squash fixup commits and
   commits made in the GitHub web UI. Leave out AI session links, tool footers,
   and AI co-author trailers unless a maintainer asks for them.
-- **`bazel test` is mandatory:** Run `bazel test` on all affected targets before
-  opening or updating a PR, and list the exact commands and results in the PR
-  description. If you are unsure what is affected, run `bazel test //...`.
+- **`bazel test //...` is mandatory (with posted proof):** Run `bazel test //...`
+  (the full repository test suite, not just affected targets or subsets) before
+  opening or updating a PR, and post proof in the PR description that it ran and
+  passed.
+  - Paste the actual `bazel test //...` summary output in the PR description
+    (target/test counts, elapsed time, and final pass/build result). A checked
+    box or prose claim like "all tests pass" is not proof.
+  - Running only affected targets or a subset of targets does not count.
   - Running `vitest`, `tsc`, `cargo test`, or `node` directly does not count.
-  - Listing affected Bazel targets as "not run" does not count.
-  - PRs without verified `bazel test` runs are blocked from approval and merge.
+  - Listing targets or `bazel test //...` as "not run" does not count.
+  - PRs without posted `bazel test //...` output proof are blocked from approval
+    and merge.
 - **Parity:** Update sibling implementations in the same PR, or explain why a
   sibling is not affected:
   - TypeScript packages and their Rust counterparts, including
@@ -55,8 +61,8 @@ for understanding and testing the code you submit, including AI-generated code.
   extracted message IDs, or default values, or that reports new lint errors.
   Mark breaking changes with `!` in the PR title.
 
-Maintainers may close PRs without review if they did not run `bazel test`, fail
-basic hooks, or do not meet the parity requirements.
+Maintainers may close PRs without review if they did not run `bazel test //...`
+and post proof, fail basic hooks, or do not meet the parity requirements.
 
 ## Development
 
