@@ -1448,7 +1448,7 @@ export default function Test() {
         HashMap::new(),
         false,
         true, // flatten = true
-        false,
+        true, // throws = true
     );
 
     assert!(

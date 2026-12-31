@@ -11,6 +11,7 @@ pub fn extract_messages_from_hbs_source(
     extract_source_location: bool,
     preserve_whitespace: bool,
     flatten: bool,
+    throws: bool,
 ) -> Result<Vec<MessageDescriptor>> {
     let extraction = extract_messages_from_hbs_source_with_diagnostics(
         source_text,
@@ -18,6 +19,7 @@ pub fn extract_messages_from_hbs_source(
         extract_source_location,
         preserve_whitespace,
         flatten,
+        throws,
     )?;
     for error in extraction.errors {
         eprintln!("{error}");
@@ -31,6 +33,7 @@ pub fn extract_messages_from_hbs_source_with_diagnostics(
     extract_source_location: bool,
     preserve_whitespace: bool,
     flatten: bool,
+    throws: bool,
 ) -> Result<MessageExtraction> {
     let messages = extract_messages_from_hbs_snippet(
         source_text,
@@ -39,11 +42,16 @@ pub fn extract_messages_from_hbs_source_with_diagnostics(
         extract_source_location,
         preserve_whitespace,
     );
-    let messages = flatten_message_descriptors(messages, source_text, file_path, flatten)?;
-    Ok(MessageExtraction {
-        messages,
-        errors: Vec::new(),
-    })
+    flatten_message_descriptors(
+        MessageExtraction {
+            messages,
+            errors: Vec::new(),
+        },
+        source_text,
+        file_path,
+        flatten,
+        throws,
+    )
 }
 
 pub(crate) fn extract_messages_from_hbs_snippet(

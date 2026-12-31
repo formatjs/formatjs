@@ -220,12 +220,7 @@ pub fn extract_messages_from_source_with_diagnostics(
         false,
     )?
     .expect("embedded script extraction without ignore_parse_errors always returns Some");
-    let messages =
-        flatten_message_descriptors(extraction.messages, source_text, file_path, flatten)?;
-    Ok(MessageExtraction {
-        messages,
-        errors: extraction.errors,
-    })
+    flatten_message_descriptors(extraction, source_text, file_path, flatten, throws)
 }
 
 /// Extract messages from an embedded JS/TS snippet (e.g., inside `.vue`, `.svelte`, `.gts`/`.gjs`).
@@ -297,20 +292,25 @@ pub(crate) fn extract_messages_from_embedded_script(
     }))
 }
 
+/// Flatten each message. One that cannot be flattened is an error with `throws`;
+/// otherwise it is reported and left out, and the rest of the file is kept.
 pub(crate) fn flatten_message_descriptors(
-    messages: Vec<MessageDescriptor>,
+    extraction: MessageExtraction,
     source_text: &str,
     file_path: &Path,
     flatten: bool,
-) -> Result<Vec<MessageDescriptor>> {
+    throws: bool,
+) -> Result<MessageExtraction> {
     if !flatten {
-        return Ok(messages);
+        return Ok(extraction);
     }
 
     let source_rope = Rope::from_str(source_text);
-    messages
+    let mut errors = extraction.errors;
+    let results = extraction
+        .messages
         .into_iter()
-        .map(|mut message| {
+        .map(|mut message| -> Result<MessageDescriptor> {
             if let Some(ref default_message) = message.default_message {
                 let parser = IcuParser::new(
                     default_message,
@@ -351,8 +351,17 @@ pub(crate) fn flatten_message_descriptors(
                 }
             }
             Ok(message)
-        })
-        .collect()
+        });
+
+    let mut messages = Vec::new();
+    for result in results {
+        match result {
+            Ok(message) => messages.push(message),
+            Err(error) if throws => return Err(error),
+            Err(error) => errors.push(error.to_string()),
+        }
+    }
+    Ok(MessageExtraction { messages, errors })
 }
 
 /// Determine oxc SourceType from file extension.
