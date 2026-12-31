@@ -291,6 +291,8 @@ formatjs compile "lang/*.json" \
 - `[TRANSLATION_FILES]...` - Glob patterns for translation files (e.g., `foo/**/en.json`)
 - `--format <FORMATTER>` - Built-in formatter that converts input to `Record<string, string>` (`default`, `simple`, `transifex`, `smartling`, `lokalise`, or `crowdin`)
 - `--out-file <PATH>` - Output file path (prints to stdout if not provided)
+- `--out-folder <PATH>` - Compile each translation file separately into this folder, keeping its file name, instead of merging them. File names must be unique; cannot be combined with `--out-file`
+- `--source-catalog <PATH>` - Leave out messages whose IDs are not in this source catalog
 - `--ast` - Compile to AST instead of strings
 - `--skip-errors` - Continue compiling after errors (excludes keys with errors)
 - `--pseudo-locale <LOCALE>` - Generate pseudo-locale AST output; requires `--ast`
@@ -317,6 +319,7 @@ formatjs compile-folder lang/ dist/lang/ --ast
 - `<FOLDER>` - Source directory containing translation JSON files
 - `<OUT_FOLDER>` - Output directory for compiled files
 - `--format <FORMATTER>` - Built-in formatter (`default`, `simple`, `transifex`, `smartling`, `lokalise`, or `crowdin`)
+- `--source-catalog <PATH>` - Leave out messages whose IDs are not in this source catalog
 - `--ast` - Compile to AST
 
 ### Verify Command

@@ -670,6 +670,18 @@ type CompileFn = <T = Record<string, MessageDescriptor>>(
 
 包含编译后消息的目标文件。
 
+### `--out-folder <path>`
+
+将每个翻译文件分别编译到此文件夹并保留其文件名，而不是合并为一个输出。文件名必须唯一。此选项需要使用内置格式化器，且不能与 `--out-file` 同时使用。
+
+```sh
+formatjs compile lang/fr.json lang/de.json --out-folder dist/lang --source-catalog lang/en.json
+```
+
+### `--source-catalog <path>`
+
+源目录文件的路径，例如 `formatjs extract` 的输出。ID 不在此文件中的消息会在编译前被排除，因此过期的翻译既不会被发布，也不会导致构建失败。由于只读取顶层键，源目录文件可以使用与翻译文件不同的格式。
+
 ### `--ast`
 
 是否将消息编译为 AST 而非普通字符串。请参阅[高级用法](/docs/guides/advanced-usage)。
@@ -818,6 +830,10 @@ type CompileFn = <T = Record<string, MessageDescriptor>>(
 ```
 
 这在历史上用于将特定 TMS 的格式转换回 react-intl 格式。请优先使用内置格式化器名称，或在运行 `formatjs compile-folder` 之前预处理翻译文件。
+
+### `--source-catalog <path>`
+
+源目录文件的路径，例如 `formatjs extract` 的输出。ID 不在此文件中的消息会在编译前被排除，因此过期的翻译既不会被发布，也不会导致构建失败。由于只读取顶层键，源目录文件可以使用与翻译文件不同的格式。
 
 ### `--ast`
 

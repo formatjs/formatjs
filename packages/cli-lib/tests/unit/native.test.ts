@@ -358,6 +358,20 @@ describe('native compileFolder', () => {
       expect(
         JSON.parse(readFileSync(join(customOutDir, 'custom.json'), 'utf8'))
       ).toEqual({hello: 'Hi'})
+
+      // The deprecated custom formatter path projects messages in JS
+      const source = join(directory, 'source.json')
+      writeFileSync(source, JSON.stringify({other: {defaultMessage: 'Other'}}))
+      await compileFolder([customFile], customOutDir, {
+        sourceCatalog: source,
+        format: {
+          format: msgs => msgs,
+          compile: () => ({hello: 'Hi', other: 'Autre'}),
+        },
+      })
+      expect(
+        JSON.parse(readFileSync(join(customOutDir, 'custom.json'), 'utf8'))
+      ).toEqual({other: 'Autre'})
     } finally {
       rmSync(directory, {recursive: true, force: true})
       rmSync(srcDir, {recursive: true, force: true})

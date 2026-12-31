@@ -765,6 +765,18 @@ Beispiele finden Sie bei unseren [integrierten Formatierern](https://github.com/
 
 Die Zieldatei mit den kompilierten Nachrichten.
 
+### `--out-folder <path>`
+
+Kompiliert jede Übersetzungsdatei einzeln in diesen Ordner und behält ihren Dateinamen bei, statt alle zu einer Ausgabe zusammenzuführen. Die Dateinamen müssen eindeutig sein. Diese Option erfordert einen integrierten Formatierer und kann nicht mit `--out-file` kombiniert werden.
+
+```sh
+formatjs compile lang/fr.json lang/de.json --out-folder dist/lang --source-catalog lang/en.json
+```
+
+### `--source-catalog <path>`
+
+Pfad zu einem Quellkatalog, zum Beispiel der Ausgabe von `formatjs extract`. Nachrichten, deren IDs nicht in dieser Datei stehen, werden vor der Kompilierung ausgelassen. Veraltete Übersetzungen werden so weder ausgeliefert noch lassen sie den Build fehlschlagen. Es werden nur die Schlüssel der obersten Ebene gelesen, daher kann der Quellkatalog ein anderes Format als die Übersetzungsdateien verwenden.
+
 ### `--ast`
 
 Legt fest, ob Nachrichten zu einem AST statt zu einer einfachen Zeichenkette kompiliert werden. Siehe [Erweiterte Verwendung](/docs/guides/advanced-usage).
@@ -913,6 +925,10 @@ type CompileFn = <T = Record<string, MessageDescriptor>>(
 ```
 
 Früher war dies nützlich, um ein TMS-spezifisches Format wieder ins react-intl-Format zu konvertieren. Verwenden Sie vorzugsweise den Namen eines integrierten Formatierers oder bereiten Sie die Übersetzungsdateien vor dem Aufruf von `formatjs compile-folder` auf.
+
+### `--source-catalog <path>`
+
+Pfad zu einem Quellkatalog, zum Beispiel der Ausgabe von `formatjs extract`. Nachrichten, deren IDs nicht in dieser Datei stehen, werden vor der Kompilierung ausgelassen. Veraltete Übersetzungen werden so weder ausgeliefert noch lassen sie den Build fehlschlagen. Es werden nur die Schlüssel der obersten Ebene gelesen, daher kann der Quellkatalog ein anderes Format als die Übersetzungsdateien verwenden.
 
 ### `--ast`
 

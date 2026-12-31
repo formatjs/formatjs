@@ -1,13 +1,16 @@
 use anyhow::{Context, Result};
 use rayon::prelude::*;
+use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use walkdir::WalkDir;
 
 use crate::compile;
 use crate::formatters::Formatter;
 
-/// Batch compile an explicit list of translation JSON files into `out_folder`,
-/// writing each file using its basename (matching `@formatjs/cli-lib`'s `compileFolder`).
+/// Batch compile translation files or glob patterns into `out_folder`, writing each
+/// file using its basename (matching `@formatjs/cli-lib`'s `compileFolder`).
+///
+/// Every file is attempted so that one run reports all broken catalogs.
 #[allow(clippy::too_many_arguments)]
 pub fn compile_files_to_folder(
     files: &[PathBuf],
@@ -18,9 +21,36 @@ pub fn compile_files_to_folder(
     pseudo_locale: Option<compile::PseudoLocale>,
     ignore_tag: bool,
     follow_links: bool,
+    source_catalog: Option<&compile::SourceCatalog>,
 ) -> Result<()> {
     if files.is_empty() {
-        return Ok(());
+        anyhow::bail!("No translation files found matching the patterns");
+    }
+
+    let mut inputs: HashMap<PathBuf, PathBuf> = HashMap::new();
+    for pattern in files {
+        let matches =
+            compile::expand_translation_files(std::slice::from_ref(pattern), follow_links)?;
+        if matches.is_empty() {
+            anyhow::bail!("No translation files found matching {}", pattern.display());
+        }
+        for file in matches {
+            let filename = file
+                .file_name()
+                .with_context(|| format!("Failed to get filename for {}", file.display()))?;
+            let out_file = out_folder.join(filename);
+            if let Some(existing) = inputs.get(&out_file) {
+                if existing != &file {
+                    anyhow::bail!(
+                        "{} and {} would both be written to {}",
+                        existing.display(),
+                        file.display(),
+                        out_file.display()
+                    );
+                }
+            }
+            inputs.insert(out_file, file);
+        }
     }
 
     std::fs::create_dir_all(out_folder).with_context(|| {
@@ -30,22 +60,31 @@ pub fn compile_files_to_folder(
         )
     })?;
 
-    files.par_iter().try_for_each(|file| -> Result<()> {
-        let filename = file
-            .file_name()
-            .with_context(|| format!("Failed to get filename for {}", file.display()))?;
-        let out_file = out_folder.join(filename);
-        compile::compile(
-            std::slice::from_ref(file),
-            format,
-            Some(&out_file),
-            ast,
-            skip_errors,
-            pseudo_locale,
-            ignore_tag,
-            follow_links,
-        )
-    })
+    let mut errors: Vec<String> = inputs
+        .par_iter()
+        .filter_map(|(out_file, file)| {
+            compile::compile(
+                std::slice::from_ref(file),
+                format,
+                Some(out_file),
+                ast,
+                skip_errors,
+                pseudo_locale,
+                ignore_tag,
+                follow_links,
+                source_catalog,
+            )
+            .err()
+            .map(|error| format!("Failed to compile {}: {error:#}", file.display()))
+        })
+        .collect();
+
+    if !errors.is_empty() {
+        errors.sort();
+        anyhow::bail!(errors.join("\n"));
+    }
+
+    Ok(())
 }
 
 /// Batch compile all extracted translation JSON files in a folder.
@@ -63,6 +102,7 @@ pub fn compile_files_to_folder(
 /// * `skip_errors` - Continue compiling after errors, excluding keys with errors from output
 /// * `pseudo_locale` - Optional pseudo-locale generation
 /// * `ignore_tag` - Treat HTML/XML tags as string literals
+/// * `source_catalog` - Optional source catalog; messages whose IDs it lacks are dropped
 ///
 /// # Example
 ///
@@ -77,8 +117,10 @@ pub fn compile_files_to_folder(
 ///     false,
 ///     None,
 ///     false,
+///     None,
 /// ).unwrap();
 /// ```
+#[allow(clippy::too_many_arguments)]
 pub fn compile_folder(
     folder: &PathBuf,
     out_folder: &PathBuf,
@@ -87,6 +129,7 @@ pub fn compile_folder(
     skip_errors: bool,
     pseudo_locale: Option<compile::PseudoLocale>,
     ignore_tag: bool,
+    source_catalog: Option<&compile::SourceCatalog>,
 ) -> Result<()> {
     use crate::compile::compile;
 
@@ -154,6 +197,7 @@ pub fn compile_folder(
             pseudo_locale,
             ignore_tag,
             true,
+            source_catalog,
         ) {
             Ok(_) => {
                 success_count += 1;

@@ -206,8 +206,8 @@ the crate is not published to crates.io.
 **Commands:**
 
 1. **extract** — Extract messages from JS/TS/JSX/TSX, Rust, and Python source files
-2. **compile** — Compile translation files to ICU format
-3. **compile-folder** — Batch compilation from directories
+2. **compile** — Compile translation files to ICU format, merged or one output per input (`--out-folder`)
+3. **compile-folder** — Batch compilation from directories; like `compile`, accepts `--source-catalog` to drop stale IDs
 4. **verify** — Validate translations (missing keys, extra keys, structural equality)
 
 **Key implementation details:**

@@ -751,6 +751,18 @@ Consulta nuestros [formateadores integrados](https://github.com/formatjs/formatj
 
 Archivo de destino que contiene los mensajes compilados.
 
+### `--out-folder <path>`
+
+Compila cada archivo de traducción por separado en esta carpeta y conserva su nombre, en lugar de combinarlos en una sola salida. Los nombres de archivo deben ser únicos. Esta opción requiere un formateador integrado y no se puede combinar con `--out-file`.
+
+```sh
+formatjs compile lang/fr.json lang/de.json --out-folder dist/lang --source-catalog lang/en.json
+```
+
+### `--source-catalog <path>`
+
+Ruta a un catálogo de origen, como la salida de `formatjs extract`. Los mensajes cuyos ID no estén en este archivo se omiten antes de compilar, de modo que las traducciones obsoletas ni se publican ni hacen fallar la compilación. Solo se leen las claves de nivel superior, por lo que el catálogo de origen puede usar un formato distinto al de los archivos de traducción.
+
 ### `--ast`
 
 Indica si se deben compilar los mensajes en un AST en lugar de en una simple cadena. Consulta [Uso avanzado](/docs/guides/advanced-usage)
@@ -899,6 +911,10 @@ type CompileFn = <T = Record<string, MessageDescriptor>>(
 ```
 
 Históricamente, esto era útil para convertir un formato específico de un TMS de vuelta al formato de react-intl. Es preferible usar el nombre de un formateador integrado o preprocesar los archivos de traducción antes de ejecutar `formatjs compile-folder`.
+
+### `--source-catalog <path>`
+
+Ruta a un catálogo de origen, como la salida de `formatjs extract`. Los mensajes cuyos ID no estén en este archivo se omiten antes de compilar, de modo que las traducciones obsoletas ni se publican ni hacen fallar la compilación. Solo se leen las claves de nivel superior, por lo que el catálogo de origen puede usar un formato distinto al de los archivos de traducción.
 
 ### `--ast`
 

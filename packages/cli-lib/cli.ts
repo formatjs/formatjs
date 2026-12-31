@@ -2,6 +2,7 @@ import {Option, program} from 'commander'
 import compile, {
   type CompileCLIOpts,
   type Opts,
+  isBuiltinFormatter,
 } from '#packages/cli-lib/compile.js'
 import compileFolder from '#packages/cli-lib/compile_folder.js'
 import {debug} from '#packages/cli-lib/console_utils.js'
@@ -178,6 +179,16 @@ sentences are not translator-friendly.`
       '--out-file <path>',
       `Compiled translation output file. If this is not provided, result will be printed to stdout`
     )
+    .addOption(
+      new Option(
+        '--out-folder <path>',
+        `Compile each translation file separately into this folder, keeping its file name, instead of merging them into one output. Requires a built-in formatter.`
+      ).conflicts('outFile')
+    )
+    .option(
+      '--source-catalog <path>',
+      `Source catalog, such as the output of \`formatjs extract\`. Messages whose IDs are not in this file are left out before compiling.`
+    )
     .option(
       '--ast',
       `Whether to compile to AST. See https://formatjs.github.io/docs/guides/advanced-usage#pre-parsing-messages for more information`
@@ -200,11 +211,23 @@ sentences are not translator-friendly.`
       true
     )
     .addOption(new Option('--no-follow-links').hideHelp())
-    .action(async (filePatterns: string[], opts: CompileCLIOpts) => {
-      debug('File pattern:', filePatterns)
-      debug('Options:', opts)
-      await compile(filePatterns, opts)
-    })
+    .action(
+      async (
+        filePatterns: string[],
+        {outFolder, ...opts}: CompileCLIOpts & {outFolder?: string}
+      ) => {
+        debug('File pattern:', filePatterns)
+        debug('Options:', opts)
+        if (outFolder) {
+          if (opts.format && !isBuiltinFormatter(opts.format)) {
+            throw new Error('--out-folder requires a built-in formatter')
+          }
+          await compileFolder(filePatterns, outFolder, opts)
+          return
+        }
+        await compile(filePatterns, opts)
+      }
+    )
 
   program
     .command('compile-folder <folder> <outFolder>')
@@ -214,6 +237,10 @@ sentences are not translator-friendly.`
     .option(
       '--format <name-or-path>',
       `Built-in formatter name that converts JSON files in \`<folder>\` to \`Record<string, string>\` so we can compile. Custom formatter file paths are deprecated. Built-in formatters: default, simple, transifex, smartling, lokalise, crowdin.`
+    )
+    .option(
+      '--source-catalog <path>',
+      `Source catalog, such as the output of \`formatjs extract\`. Messages whose IDs are not in this file are left out before compiling.`
     )
     .option(
       '--ast',

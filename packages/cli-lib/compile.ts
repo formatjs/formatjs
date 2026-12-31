@@ -73,6 +73,11 @@ export interface Opts {
    * Defaults to true for compatibility with pnpm symlinked node_modules.
    */
   followLinks?: boolean
+  /**
+   * Path to a source catalog, such as the output of `formatjs extract`.
+   * Messages whose IDs are not in this file are left out before compiling.
+   */
+  sourceCatalog?: string
 }
 
 /**
@@ -94,6 +99,7 @@ export async function compile(
     ignoreTag,
     signal,
     followLinks,
+    sourceCatalog,
   } = opts
   signal?.throwIfAborted()
 
@@ -108,6 +114,7 @@ export async function compile(
     ignoreTag,
     pseudoLocale,
     skipErrors,
+    sourceCatalog,
   })
 }
 
@@ -134,6 +141,22 @@ async function compileWithCustomFormatter(
     throw new Error('No translation files found matching the patterns')
   }
 
+  let sourceIds: Set<string> | undefined
+  if (opts.sourceCatalog) {
+    const parsed: unknown = JSON.parse(
+      await readFile(opts.sourceCatalog, 'utf8')
+    )
+    if (
+      typeof parsed !== 'object' ||
+      parsed === null ||
+      Array.isArray(parsed)
+    ) {
+      throw new Error(
+        `Source catalog must be a JSON object keyed by message ID: ${opts.sourceCatalog}`
+      )
+    }
+    sourceIds = new Set(Object.keys(parsed))
+  }
   const messages: NativeCompileMessage[] = []
   await Promise.all(
     files.map(async file => {
@@ -144,6 +167,9 @@ async function compileWithCustomFormatter(
       })
       const compiled = formatter.compile(JSON.parse(content))
       for (const id of Object.keys(compiled)) {
+        if (sourceIds && !sourceIds.has(id)) {
+          continue
+        }
         messages.push({
           id,
           message: compiled[id],
