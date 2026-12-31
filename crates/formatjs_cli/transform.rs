@@ -19,9 +19,9 @@ use oxc::ast_visit::{Visit, walk};
 use oxc_allocator::Allocator;
 use oxc_ast::ast::*;
 use oxc_parser::Parser;
-use oxc_span::{GetSpan, SourceType, Span};
+use oxc_span::{GetSpan, Span};
 
-use crate::extractor::normalize_whitespace;
+use crate::extractor::{determine_source_type, normalize_whitespace};
 use crate::id_generator::IdGenerator;
 use crate::static_evaluation::EvaluationContext;
 
@@ -110,9 +110,8 @@ pub fn collect_messages(
     let filename = module_id
         .split_once(['?', '#'])
         .map_or(module_id, |(path, _)| path);
-    let source_type = SourceType::from_path(filename)
-        .unwrap_or_default()
-        .with_module(true);
+    // Same syntax per extension as extraction, so that both see the same messages.
+    let source_type = determine_source_type(Path::new(filename))?;
     let allocator = Allocator::default();
     let parsed = Parser::new(&allocator, source, source_type).parse();
     let mut collector = MessageCollector {

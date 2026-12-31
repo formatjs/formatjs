@@ -30,6 +30,31 @@ describe('@formatjs/unplugin transform', () => {
     )
   })
 
+  test.each(['/src/App.js', '/src/App.js?v=1', '/src/App.mjs', '/src/App.cjs'])(
+    'transforms JSX in %s',
+    filename => {
+      const input = `
+const title = intl.formatMessage({defaultMessage: 'Save changes'})
+const App = () => <FormattedMessage defaultMessage={'Hello ' + '{name}'} description="greeting" />
+`
+      const expected = t(input, {}, '/src/App.jsx')
+
+      expect(expected).toContain(`{id: "X0ha1a", defaultMessage`)
+      expect(expected).toContain(`<FormattedMessage id="5M51BK"`)
+      expect(t(input, {}, filename)).toBe(expected)
+    }
+  )
+
+  test('transforms TypeScript in the script module of a Vue component', () => {
+    const input = `
+const title: string = intl.formatMessage({defaultMessage: 'Save changes'})
+`
+
+    expect(
+      t(input, {}, '/src/App.vue?vue&type=script&setup=true&lang.ts')
+    ).toContain(`{id: "X0ha1a", defaultMessage`)
+  })
+
   describe('local string constants (#7682)', () => {
     const options: Options = {
       ast: true,
