@@ -327,11 +327,7 @@ fn resolve_config_root(config_path: Option<&Path>) -> PathBuf {
 }
 
 fn relative_to_root(path: &Path, root: &Path) -> String {
-    let candidate = if path.is_absolute() {
-        path.to_path_buf()
-    } else {
-        fs::canonicalize(path).unwrap_or_else(|_| path.to_path_buf())
-    };
+    let candidate = fs::canonicalize(path).unwrap_or_else(|_| path.to_path_buf());
     let rel = candidate.strip_prefix(root).unwrap_or(path);
     rel.to_string_lossy().replace('\\', "/")
 }

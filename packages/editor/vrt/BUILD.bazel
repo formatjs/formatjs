@@ -128,6 +128,7 @@ component_visual_test(
     platform = "//platforms:linux_x86_64_gnu",
     playwright = ":playwright",
     shell = ":editor_shell",
+    target_compatible_with = ["@platforms//os:linux"],
 )
 
 visual_test(
@@ -140,6 +141,7 @@ visual_test(
     platform = "//platforms:linux_x86_64_gnu",
     playwright = ":playwright",
     server = ":editor_server",
+    target_compatible_with = ["@platforms//os:linux"],
     tests = ":e2e_visual_specs",
 )
 
@@ -150,6 +152,7 @@ web_e2e_test(
     platform = "//platforms:linux_x86_64_gnu",
     playwright = ":playwright",
     server = ":editor_server",
+    target_compatible_with = ["@platforms//os:linux"],
     tests = ":e2e_specs",
 )
 
@@ -160,6 +163,7 @@ component_browser_test(
     platform = "//platforms:linux_x86_64_gnu",
     playwright = ":playwright",
     shell = ":editor_shell",
+    target_compatible_with = ["@platforms//os:linux"],
     tests = ":component_specs",
 )
 
