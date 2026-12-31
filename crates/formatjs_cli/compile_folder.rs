@@ -24,7 +24,7 @@ pub fn compile_files_to_folder(
     source_catalog: Option<&compile::SourceCatalog>,
 ) -> Result<()> {
     if files.is_empty() {
-        return Ok(());
+        anyhow::bail!("No translation files found matching the patterns");
     }
 
     let mut inputs: HashMap<PathBuf, PathBuf> = HashMap::new();

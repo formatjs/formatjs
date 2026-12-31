@@ -1,6 +1,12 @@
 import assert from 'node:assert/strict'
 import {execFileSync} from 'node:child_process'
-import {mkdirSync, mkdtempSync, rmSync, writeFileSync} from 'node:fs'
+import {
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs'
 import {tmpdir} from 'node:os'
 import {join} from 'node:path'
 import {fileURLToPath} from 'node:url'
@@ -52,6 +58,38 @@ export const message = <FormattedMessage id="hello" defaultMessage="Hello world"
   assert.deepEqual(JSON.parse(runCli('compile', '*.json')), {
     hello: 'Hello world',
   })
+
+  writeFileSync(
+    join(cwd, 'fr.json'),
+    JSON.stringify({hello: 'Bonjour', stale: '{broken'})
+  )
+  assert.deepEqual(
+    JSON.parse(
+      runCli(
+        'compile',
+        'fr.json',
+        '--format',
+        'simple',
+        '--source-catalog',
+        'messages.json'
+      )
+    ),
+    {hello: 'Bonjour'}
+  )
+  runCli(
+    'compile',
+    'fr.json',
+    '--format',
+    'simple',
+    '--out-folder',
+    'compiled',
+    '--source-catalog',
+    'messages.json'
+  )
+  assert.deepEqual(
+    JSON.parse(readFileSync(join(cwd, 'compiled/fr.json'), 'utf8')),
+    {hello: 'Bonjour'}
+  )
 
   mkdirSync(join(cwd, 'values'))
   mkdirSync(join(cwd, 'values-fr'))

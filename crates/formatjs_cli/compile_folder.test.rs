@@ -443,3 +443,12 @@ fn compile_files_rejects_a_missing_file() {
     let error = compile_simple_files(&files, &dir.path().join("out")).unwrap_err();
     assert!(error.to_string().contains("de.json"));
 }
+
+#[test]
+fn compile_files_rejects_empty_input() {
+    let dir = tempdir().unwrap();
+    let out = dir.path().join("out");
+    let error = compile_simple_files(&[], &out).unwrap_err();
+    assert!(error.to_string().contains("No translation files found"));
+    assert!(!out.exists());
+}

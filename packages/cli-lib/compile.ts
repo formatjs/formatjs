@@ -141,11 +141,22 @@ async function compileWithCustomFormatter(
     throw new Error('No translation files found matching the patterns')
   }
 
-  const sourceIds = opts.sourceCatalog
-    ? new Set(
-        Object.keys(JSON.parse(await readFile(opts.sourceCatalog, 'utf8')))
+  let sourceIds: Set<string> | undefined
+  if (opts.sourceCatalog) {
+    const parsed: unknown = JSON.parse(
+      await readFile(opts.sourceCatalog, 'utf8')
+    )
+    if (
+      typeof parsed !== 'object' ||
+      parsed === null ||
+      Array.isArray(parsed)
+    ) {
+      throw new Error(
+        `Source catalog must be a JSON object keyed by message ID: ${opts.sourceCatalog}`
       )
-    : undefined
+    }
+    sourceIds = new Set(Object.keys(parsed))
+  }
   const messages: NativeCompileMessage[] = []
   await Promise.all(
     files.map(async file => {

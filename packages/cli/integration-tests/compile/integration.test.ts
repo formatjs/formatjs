@@ -326,6 +326,59 @@ describe.each([
           `${binPath} compile ${files[0]} --out-folder ${out} --out-file ${join(tmp, 'x.json')}`
         )
       ).rejects.toThrowError('cannot be used with')
+
+      await expect(
+        exec(`${binPath} compile --out-folder ${join(tmp, 'empty-out')}`)
+      ).rejects.toThrowError('No translation files found')
+    } finally {
+      rmSync(tmp, {recursive: true, force: true})
+    }
+  }, 20000)
+
+  test('merged compile and compile-folder with --source-catalog', async () => {
+    const tmp = mkdtempSync(join(tmpdir(), 'formatjs-source-catalog-'))
+    try {
+      const source = join(tmp, 'source.json')
+      const langDir = join(tmp, 'lang')
+      const outDir = join(tmp, 'out')
+      mkdirSync(langDir)
+      writeFileSync(
+        source,
+        JSON.stringify({
+          hello: {defaultMessage: 'Hello'},
+          bye: {defaultMessage: 'Bye'},
+        })
+      )
+      const part1 = join(tmp, 'part1.json')
+      const part2 = join(tmp, 'part2.json')
+      writeFileSync(part1, JSON.stringify({hello: 'Bonjour', stale1: '{bad'}))
+      writeFileSync(part2, JSON.stringify({bye: 'Au revoir', stale2: '{bad'}))
+
+      const merged = await exec(
+        `${binPath} compile ${part1} ${part2} --format simple --source-catalog ${source}`
+      )
+      expect(JSON.parse(merged.stdout)).toEqual({
+        bye: 'Au revoir',
+        hello: 'Bonjour',
+      })
+
+      writeFileSync(
+        join(langDir, 'fr.json'),
+        JSON.stringify({hello: 'Bonjour', stale: '{broken'})
+      )
+      writeFileSync(
+        join(langDir, 'de.json'),
+        JSON.stringify({bye: 'Tschuss', stale: '{broken'})
+      )
+      await exec(
+        `${binPath} compile-folder ${langDir} ${outDir} --format simple --source-catalog ${source}`
+      )
+      expect(JSON.parse(readFileSync(join(outDir, 'fr.json'), 'utf8'))).toEqual(
+        {hello: 'Bonjour'}
+      )
+      expect(JSON.parse(readFileSync(join(outDir, 'de.json'), 'utf8'))).toEqual(
+        {bye: 'Tschuss'}
+      )
     } finally {
       rmSync(tmp, {recursive: true, force: true})
     }

@@ -63,4 +63,35 @@ describe('compile()', () => {
       }
     )
   })
+
+  it.each([
+    ['array', '["hello"]'],
+    ['null', 'null'],
+    ['string', '"hello"'],
+  ])(
+    'rejects non-object sourceCatalog JSON (%s) with a custom formatter',
+    async (_label, content) => {
+      testDir = await mkdtemp(join(tmpdir(), 'formatjs-cli-lib-'))
+      const messagesFile = join(testDir, 'messages.json')
+      const sourceCatalog = join(testDir, 'source.json')
+      await writeFile(messagesFile, JSON.stringify({hello: 'Hello World'}))
+      await writeFile(sourceCatalog, content)
+
+      await expect(
+        compile([messagesFile], {
+          sourceCatalog,
+          format: {
+            format(messages: unknown) {
+              return messages
+            },
+            compile(messages: unknown) {
+              return messages as Record<string, string>
+            },
+          },
+        })
+      ).rejects.toThrow(
+        `Source catalog must be a JSON object keyed by message ID: ${sourceCatalog}`
+      )
+    }
+  )
 })
