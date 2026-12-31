@@ -1,0 +1,46 @@
+name: Darwin Build
+
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: darwin-build-main
+  cancel-in-progress: true
+
+jobs:
+  darwin-build:
+    name: Build all targets (macOS arm64)
+    runs-on: macos-26
+    timeout-minutes: 60
+
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+
+      - name: Setup Bazel
+        uses: bazel-contrib/setup-bazel@0.19.2
+        with:
+          bazelisk-cache: true
+          disk-cache: darwin-build-main
+          repository-cache: true
+
+      - name: Build all targets
+        env:
+          BUILDBUDDY_ORG_API_KEY: ${{ secrets.BUILDBUDDY_ORG_API_KEY }}
+        run: |
+          bazel_args=()
+          if [ -n "$BUILDBUDDY_ORG_API_KEY" ]; then
+            bazel_args+=(
+              --config=ci-darwin
+              "--remote_header=x-buildbuddy-api-key=$BUILDBUDDY_ORG_API_KEY"
+              "--bes_header=x-buildbuddy-api-key=$BUILDBUDDY_ORG_API_KEY"
+            )
+          fi
+
+          bazel build "${bazel_args[@]}" //...
