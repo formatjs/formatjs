@@ -1,3 +1,4 @@
+import {SourceMap} from 'node:module'
 import {describe, expect, test} from 'vitest'
 import {transform, type Options} from '#packages/unplugin/transform.js'
 import {interpolateName} from '@formatjs/ts-transformer'
@@ -860,6 +861,185 @@ const compiled = _jsx(FormattedMessage, {id: "iWft3o", defaultMessage: 'Compiled
         `intl.formatMessage({id: "new-id", defaultMessage: 'Hello'})`
       )
     })
+  })
+})
+
+describe('overrideIdFn contract', () => {
+  test('passes undefined for missing values and the full module id', () => {
+    const calls: unknown[][] = []
+    transform(
+      `$t({defaultMessage: 'Hello   world'}); $t({id: 'a', description: 'd'})`,
+      '/src/a.tsx?query',
+      {
+        overrideIdFn: (...args) => {
+          calls.push(args)
+          return 'x'
+        },
+      }
+    )
+    expect(calls).toEqual([
+      [undefined, 'Hello world', undefined, '/src/a.tsx?query'],
+      ['a', undefined, 'd', '/src/a.tsx?query'],
+    ])
+  })
+
+  test('keeps the source id when the result is empty', () => {
+    expect(
+      t(`$t({id: 'a', defaultMessage: 'Hi'})`, {overrideIdFn: () => ''})
+    ).toBe(`$t({id: 'a', defaultMessage: 'Hi'})`)
+  })
+
+  test.each([new TypeError('no id'), 'no id', null])(
+    'rethrows %s unchanged',
+    thrown => {
+      let caught: unknown = 'nothing'
+      try {
+        t(`$t({defaultMessage: 'Hi'})`, {
+          overrideIdFn: () => {
+            throw thrown
+          },
+        })
+      } catch (error) {
+        caught = error
+      }
+      expect(caught).toBe(thrown)
+    }
+  )
+})
+
+describe('id interpolation patterns', () => {
+  test.each([
+    '[sha512:contenthash:base64:6]',
+    'app.[md5:hash:hex:8]',
+    '[sha1:contenthash:base64url:10]',
+    '[contenthash:5]',
+    '[path][name]-[sha256:hash:base64:4]',
+    'static',
+  ])('%s matches interpolateName', pattern => {
+    const id = '/src/dir/file.tsx'
+    const expected = interpolateName({resourcePath: id} as any, pattern, {
+      content: 'Hi é😀#desc',
+    })
+    expect(
+      t(
+        `$t({defaultMessage: 'Hi é😀', description: 'desc'})`,
+        {idInterpolationPattern: pattern},
+        id
+      )
+    ).toBe(`$t({id: ${JSON.stringify(expected)}, defaultMessage: 'Hi é😀',})`)
+  })
+
+  test('an empty pattern disables id generation', () => {
+    expect(t(`$t({defaultMessage: 'Hi'})`, {idInterpolationPattern: ''})).toBe(
+      `$t({defaultMessage: 'Hi'})`
+    )
+  })
+})
+
+describe('invalid input', () => {
+  test('ast mode throws the message parser error', () => {
+    expect(() =>
+      t(`$t({id: 'a', defaultMessage: 'Hi {name'})`, {ast: true})
+    ).toThrow(
+      expect.objectContaining({
+        name: 'SyntaxError',
+        message: 'EXPECT_ARGUMENT_CLOSING_BRACE',
+        originalMessage: 'Hi {name',
+        location: {
+          start: {offset: 3, line: 1, column: 4},
+          end: {offset: 8, line: 1, column: 9},
+        },
+      })
+    )
+  })
+
+  test('flatten keeps a message that is not valid ICU', () => {
+    expect(
+      t(`$t({id: 'a', defaultMessage: 'Hi {name'})`, {flatten: true})
+    ).toBe(`$t({id: "a", defaultMessage: 'Hi {name'})`)
+  })
+
+  test('a syntax error only matters when a value needs evaluation', () => {
+    expect(t(`$t({id: 'a'}); const a`)).toBe(`$t({id: "a"}); const a`)
+    expect(() =>
+      transform(`$t({id: value}); const a`, '/a.ts?query', {})
+    ).toThrow('Unable to parse /a.ts for static evaluation')
+  })
+})
+
+describe('source maps', () => {
+  function expectMapped(code: string, options: Options, tokens: string[]) {
+    const result = transform(code, '/a.tsx', options)!
+    const map = new SourceMap(JSON.parse(result.map!.toString()))
+    const position = (text: string, offset: number) => {
+      const lines = text.slice(0, offset).split('\n')
+      return [lines.length - 1, lines.at(-1)!.length] as const
+    }
+    for (const token of tokens) {
+      const [line, column] = position(result.code, result.code.indexOf(token))
+      const [originalLine, originalColumn] = position(code, code.indexOf(token))
+      expect(map.findEntry(line, column), token).toMatchObject({
+        generatedLine: line,
+        generatedColumn: column,
+        originalLine,
+        originalColumn,
+      })
+    }
+  }
+
+  test('maps code around inserted, replaced and removed values', () => {
+    expectMapped(
+      `const before = 1
+const a = $t({
+  description: 'gone',
+  defaultMessage: 'Hello   {name}',
+}, sameLine)
+const b = <FormattedMessage
+  description="gone"
+  defaultMessage="Hi"
+  values={after}
+/>
+last()`,
+      {ast: true},
+      ['before', '$t', 'defaultMessage', 'sameLine', 'values', 'after', 'last']
+    )
+  })
+
+  test('uses UTF-16 columns and supports CRLF', () => {
+    expectMapped(
+      `const s = 'é😀'; $t({description: '😀',\r\n  defaultMessage: 'a  b'}); after()\r\nlast()`,
+      {},
+      ['$t', 'defaultMessage', 'after', 'last']
+    )
+  })
+
+  test('counts every ECMAScript line break', () => {
+    const lines = (code: string) =>
+      transform(code, '/a.ts', {})!.map!.mappings.split(';').length
+    expect(lines(`a\r\nb\rc\nd\u2028e\u2029$t({id: 'a'})`)).toBe(6)
+    expect(lines(`$t({id: 'a\u2028b'})`)).toBe(2)
+    // A carriage return before a line feed is part of the line break.
+    expect(transform(`$t({id: 'a'})\r\n`, '/a.ts', {})!.map!.mappings).toBe(
+      `${transform(`$t({id: 'a'})`, '/a.ts', {})!.map!.mappings};`
+    )
+  })
+
+  test('has a stable shape', () => {
+    const {map} = transform(`$t({id: 'a'})`, '/a.ts', {})!
+    expect(map).toEqual({
+      version: 3,
+      sources: [''],
+      names: [],
+      mappings: 'AAAA,CAAC,CAAC,CAAC,CAAC,EAAE,CAAC,CAAC,GAAG,CAAC',
+    })
+    expect(Object.keys(map!)).toEqual([
+      'version',
+      'sources',
+      'names',
+      'mappings',
+    ])
+    const [, base64] = map!.toUrl().split('base64,')
+    expect(Buffer.from(base64, 'base64').toString()).toBe(map!.toString())
   })
 })
 

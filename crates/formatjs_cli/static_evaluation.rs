@@ -25,28 +25,28 @@ pub struct EvaluatedString {
     pub value: String,
 }
 
-struct EvaluationContext<'a, 's> {
+pub(crate) struct EvaluationContext<'a> {
     allocator: &'a Allocator,
     builder: AstBuilder<'a>,
-    semantic: &'s Semantic<'a>,
+    semantic: Semantic<'a>,
     resolving: RefCell<HashSet<SymbolId>>,
     values: RefCell<HashMap<SymbolId, Option<ConstantValue<'a>>>>,
 }
 
-impl<'a> GetAllocator<'a> for EvaluationContext<'a, '_> {
+impl<'a> GetAllocator<'a> for EvaluationContext<'a> {
     fn allocator(&self) -> &'a Allocator {
         self.allocator
     }
 }
 
-impl<'a> GetAstBuilder<'a> for EvaluationContext<'a, '_> {
+impl<'a> GetAstBuilder<'a> for EvaluationContext<'a> {
     type Builder = AstBuilder<'a>;
     fn builder(&self) -> &AstBuilder<'a> {
         &self.builder
     }
 }
 
-impl<'a> GlobalContext<'a> for EvaluationContext<'a, '_> {
+impl<'a> GlobalContext<'a> for EvaluationContext<'a> {
     fn is_global_reference(&self, reference: &IdentifierReference<'a>) -> bool {
         self.semantic.is_reference_to_global_variable(reference)
     }
@@ -111,7 +111,7 @@ impl<'a> GlobalContext<'a> for EvaluationContext<'a, '_> {
     }
 }
 
-impl<'a> MayHaveSideEffectsContext<'a> for EvaluationContext<'a, '_> {
+impl<'a> MayHaveSideEffectsContext<'a> for EvaluationContext<'a> {
     fn annotations(&self) -> bool {
         false
     }
@@ -125,9 +125,29 @@ impl<'a> MayHaveSideEffectsContext<'a> for EvaluationContext<'a, '_> {
         true
     }
 }
-impl<'a> ConstantEvaluationCtx<'a> for EvaluationContext<'a, '_> {}
+impl<'a> ConstantEvaluationCtx<'a> for EvaluationContext<'a> {}
 
-impl<'a> EvaluationContext<'a, '_> {
+impl<'a> EvaluationContext<'a> {
+    pub(crate) fn new(allocator: &'a Allocator, program: &'a Program<'a>) -> Self {
+        Self {
+            allocator,
+            builder: AstBuilder::new(allocator),
+            semantic: SemanticBuilder::new()
+                .with_build_nodes(true)
+                .build(program)
+                .semantic,
+            resolving: RefCell::new(HashSet::new()),
+            values: RefCell::new(HashMap::new()),
+        }
+    }
+
+    pub(crate) fn evaluate_string(&self, expression: &Expression<'a>) -> Option<String> {
+        match self.evaluate(expression)? {
+            ConstantValue::String(value) => value.as_str().map(str::to_owned),
+            _ => None,
+        }
+    }
+
     fn evaluate(&self, expression: &Expression<'a>) -> Option<ConstantValue<'a>> {
         let expression = expression.get_inner_expression();
         if expression.may_have_side_effects(self) {
@@ -173,24 +193,18 @@ impl<'a> EvaluationContext<'a, '_> {
     }
 }
 
-struct StringVisitor<'a, 's> {
-    context: EvaluationContext<'a, 's>,
+struct StringVisitor<'a> {
+    context: EvaluationContext<'a>,
     requests: HashMap<(u32, u32), (u32, u32)>,
     values: Vec<EvaluatedString>,
 }
 
-impl<'a> Visit<'a> for StringVisitor<'a, '_> {
+impl<'a> Visit<'a> for StringVisitor<'a> {
     fn visit_expression(&mut self, expression: &Expression<'a>) {
         let span = expression.span();
         if let Some(&(start, end)) = self.requests.get(&(span.start, span.end)) {
-            if let Some(ConstantValue::String(value)) = self.context.evaluate(expression)
-                && let Some(value) = value.as_str()
-            {
-                self.values.push(EvaluatedString {
-                    start,
-                    end,
-                    value: value.to_owned(),
-                });
+            if let Some(value) = self.context.evaluate_string(expression) {
+                self.values.push(EvaluatedString { start, end, value });
             }
         }
         walk::walk_expression(self, expression);
@@ -215,9 +229,6 @@ pub fn evaluate_strings(
         parsed.diagnostics.is_empty(),
         "Unable to parse {filename} for static evaluation"
     );
-    let result = SemanticBuilder::new()
-        .with_build_nodes(true)
-        .build(&parsed.program);
     let boundaries: HashSet<u32> = requests
         .iter()
         .flat_map(|&(start, end)| [start, end])
@@ -238,13 +249,7 @@ pub fn evaluate_strings(
         })
         .collect();
     let mut visitor = StringVisitor {
-        context: EvaluationContext {
-            allocator: &allocator,
-            builder: AstBuilder::new(&allocator),
-            semantic: &result.semantic,
-            resolving: RefCell::new(HashSet::new()),
-            values: RefCell::new(HashMap::new()),
-        },
+        context: EvaluationContext::new(&allocator, &parsed.program),
         requests,
         values: Vec::new(),
     };

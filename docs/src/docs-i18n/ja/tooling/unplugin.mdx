@@ -7,7 +7,7 @@ react-intl を使うモジュールから翻訳対象の文字列メッセージ
 - 実行時に使わない `defaultMessage` をメッセージディスクリプターから削除してサイズを削減するオプションがあります。
 - 指定したパターンに基づいてメッセージ ID を自動的に挿入します。
 
-このプラグインは、Babel や TypeScript のカスタムトランスフォーマーを必要とせず、[babel-plugin-formatjs](/docs/tooling/babel-plugin) や [@formatjs/ts-transformer](/docs/tooling/ts-transformer) と同じ変換を行います。`oxc-parser` と `magic-string` を使い、コンパイラーに依存しない高速なビルドを実現します。
+このプラグインは、Babel や TypeScript のカスタムトランスフォーマーを必要とせず、[babel-plugin-formatjs](/docs/tooling/babel-plugin) や [@formatjs/ts-transformer](/docs/tooling/ts-transformer) と同じ変換を行います。変換はネイティブコード（Rust と OXC）で実行され、コンパイラーに依存しない高速なビルドを実現します。
 
 ## インストール
 

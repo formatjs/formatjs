@@ -2,7 +2,7 @@
 
 Universal build plugin for FormatJS AST transformations. Supports Vite, Webpack, Rollup, esbuild, Rspack, and Rsbuild with one codebase.
 
-Replicates the functionality of `babel-plugin-formatjs` and `@formatjs/ts-transformer` using `oxc-parser` + `magic-string` for fast, compiler-agnostic builds.
+Replicates the functionality of `babel-plugin-formatjs` and `@formatjs/ts-transformer` in native code (Rust and OXC) for fast, compiler-agnostic builds.
 
 ## Installation
 

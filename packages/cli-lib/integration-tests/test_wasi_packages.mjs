@@ -11,6 +11,7 @@ import {tmpdir} from 'node:os'
 import {join} from 'node:path'
 import {fileURLToPath} from 'node:url'
 import {evaluateStrings} from '../pkg/static-evaluation.js'
+import {transformMessages} from '../pkg/transform.js'
 
 const cli = fileURLToPath(
   new URL('../../cli/pkg/bin/formatjs', import.meta.url)
@@ -23,6 +24,35 @@ const end = start + expression.length
 assert.deepEqual(evaluateStrings(source, 'messages.ts', [{start, end}]), [
   {start, end, value: 'Hello world'},
 ])
+
+assert.deepEqual(
+  transformMessages("$t({id: 'a'})", 'messages.ts', {sourceMap: true}),
+  {
+    code: '$t({id: "a"})',
+    mappings: 'AAAA,CAAC,CAAC,CAAC,CAAC,EAAE,CAAC,CAAC,GAAG,CAAC',
+  }
+)
+assert.equal(
+  transformMessages(
+    "$t({defaultMessage: 'Hi'})",
+    'messages.ts',
+    {},
+    (id, defaultMessage, description) => {
+      assert.equal(id, undefined)
+      assert.equal(description, undefined)
+      return defaultMessage.toLowerCase()
+    }
+  ).code,
+  '$t({id: "hi", defaultMessage: \'Hi\'})'
+)
+const callbackError = new TypeError('no id')
+assert.throws(
+  () =>
+    transformMessages("$t({defaultMessage: 'Hi'})", 'messages.ts', {}, () => {
+      throw callbackError
+    }),
+  error => error === callbackError
+)
 
 const cwd = mkdtempSync(join(tmpdir(), 'formatjs-wasi-'))
 
