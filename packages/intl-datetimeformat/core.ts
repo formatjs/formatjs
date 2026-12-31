@@ -981,23 +981,35 @@ function findIntervalFormat(
   return best
 }
 
+type IntervalFormats = RawDateTimeLocaleData['data']['intervalFormats']
+
+const STYLE_NAMES = ['full', 'long', 'medium', 'short'] as const
+
+// Range patterns are only needed once a locale formats. Expanding them for each
+// registered locale dominates the load time of apps with many locales.
+function expandIntervalFormatsOnce(
+  data: IntervalFormats,
+  templates: RawDateTimeLocaleData['data']['intervalFormatTemplates']
+): () => IntervalFormats {
+  let expanded: IntervalFormats | undefined
+  return () => (expanded ??= expandIntervalFormatTemplates(data, templates))
+}
+
 function parseDateTimeStyles(
   styles: Pick<
     RawDateTimeLocaleData['data'],
-    | 'dateFormat'
-    | 'timeFormat'
-    | 'dateTimeFormat'
-    | 'dateTimeFormatAtTime'
-    | 'intervalFormats'
-  >
+    'dateFormat' | 'timeFormat' | 'dateTimeFormat' | 'dateTimeFormatAtTime'
+  >,
+  getIntervalFormats: () => IntervalFormats
 ) {
-  const {dateFormat, timeFormat, dateTimeFormat, intervalFormats} = styles
+  const {dateFormat, timeFormat, dateTimeFormat} = styles
   // ECMA-402 §11.2.3.7 uses a private connector record.
   // https://tc39.es/ecma402/#sec-datetimeformat-connector-record
   const dateTimeFormatAtTime = HasOwnProperty(styles, 'dateTimeFormatAtTime')
     ? styles.dateTimeFormatAtTime
     : undefined
   const parseStyle = (pattern: string) => {
+    const intervalFormats = getIntervalFormats()
     const format = parseDateTimeSkeleton(
       pattern,
       pattern,
@@ -1026,19 +1038,30 @@ function parseDateTimeStyles(
     }
     return format
   }
+  const parseStyles = (patterns: typeof dateFormat) => {
+    const formats = {} as Record<keyof typeof dateFormat, Formats>
+    for (let index = 0; index < STYLE_NAMES.length; index++) {
+      const style = STYLE_NAMES[index]
+      const pattern = patterns[style]
+      // Reject an invalid pattern at registration, before it is published.
+      parseDateTimeSkeleton(pattern)
+      let parsed: Formats | undefined
+      objectDefineProperty(formats, style, {
+        __proto__: null,
+        configurable: true,
+        enumerable: true,
+        get: () => (parsed ??= parseStyle(pattern)),
+        set(value: Formats) {
+          parsed = value
+        },
+      } as PropertyDescriptor)
+    }
+    return formats
+  }
+
   return {
-    dateFormat: {
-      full: parseStyle(dateFormat.full),
-      long: parseStyle(dateFormat.long),
-      medium: parseStyle(dateFormat.medium),
-      short: parseStyle(dateFormat.short),
-    },
-    timeFormat: {
-      full: parseStyle(timeFormat.full),
-      long: parseStyle(timeFormat.long),
-      medium: parseStyle(timeFormat.medium),
-      short: parseStyle(timeFormat.short),
-    },
+    dateFormat: parseStyles(dateFormat),
+    timeFormat: parseStyles(timeFormat),
     dateTimeFormat: {
       full: parseDateTimeSkeleton(dateTimeFormat.full).pattern,
       long: parseDateTimeSkeleton(dateTimeFormat.long).pattern,
@@ -1139,20 +1162,6 @@ function prepareLocaleData(
     d.formats[patch.calendar] = patch.formats
     d.calendarData[patch.calendar] = patch.data
   }
-  d.intervalFormats = expandIntervalFormatTemplates(
-    d.intervalFormats,
-    d.intervalFormatTemplates
-  )
-  delete d.intervalFormatTemplates
-  for (const calendar of Object.keys(d.calendarData)) {
-    const fields = {__proto__: null, ...d.calendarData[calendar]}
-    fields.intervalFormats = expandIntervalFormatTemplates(
-      fields.intervalFormats,
-      fields.intervalFormatTemplates
-    )
-    delete fields.intervalFormatTemplates
-    d.calendarData[calendar] = fields
-  }
   const {
     dateFormat,
     timeFormat,
@@ -1160,25 +1169,36 @@ function prepareLocaleData(
     dateTimeFormatAtTime,
     formats,
     intervalFormats,
+    intervalFormatTemplates,
     calendarData,
     ...rawData
   } = d
+  const getIntervalFormats = expandIntervalFormatsOnce(
+    intervalFormats,
+    intervalFormatTemplates
+  )
+  const calendarIntervalFormats: Record<string, () => IntervalFormats> = {
+    __proto__: null,
+  } as unknown as Record<string, () => IntervalFormats>
+  for (const calendar of Object.keys(calendarData)) {
+    const fields = {__proto__: null, ...calendarData[calendar]}
+    calendarData[calendar] = fields
+    calendarIntervalFormats[calendar] = expandIntervalFormatsOnce(
+      fields.intervalFormats,
+      fields.intervalFormatTemplates
+    )
+  }
   const processedData: DateTimeFormatLocaleInternalData = {
     ...rawData,
-    ...parseDateTimeStyles({
-      dateFormat,
-      timeFormat,
-      dateTimeFormat,
-      dateTimeFormatAtTime,
-      intervalFormats,
-    }),
+    ...parseDateTimeStyles(
+      {dateFormat, timeFormat, dateTimeFormat, dateTimeFormatAtTime},
+      getIntervalFormats
+    ),
     intervalFormatFallback: intervalFormats.intervalFormatFallback,
     formats: {},
   }
 
   for (const calendar in formats) {
-    const calendarIntervals =
-      calendarData?.[calendar]?.intervalFormats ?? intervalFormats
     let parsed: DateTimeFormatLocaleInternalData['formats'][string] | undefined
     Object.defineProperty(processedData.formats, calendar, {
       enumerable: true,
@@ -1187,6 +1207,8 @@ function prepareLocaleData(
         // ECMA-402 §11.1.2 step 32.g reads the resolved calendar's private formats.
         // https://tc39.es/ecma402/#sec-createdatetimeformat
         const calendarFormats = formats[calendar]
+        const calendarIntervals =
+          calendarIntervalFormats[calendar]?.() ?? getIntervalFormats()
         const skeletons = objectKeys(calendarFormats)
         const prepared: Formats[] = []
         for (let index = 0; index < skeletons.length; index++) {
@@ -1222,7 +1244,11 @@ function prepareLocaleData(
     setDataProperty(processedData, 'calendarData', processedCalendars)
     for (const calendar of Object.keys(calendarData)) {
       const fields = calendarData[calendar]
-      const {intervalFormats: calendarIntervals, ...calendarFields} = fields
+      const {
+        intervalFormats: calendarIntervals,
+        intervalFormatTemplates: _templates,
+        ...calendarFields
+      } = fields
       let parsed: DateTimeFormatLocaleInternalData | undefined
       Object.defineProperty(processedCalendars, calendar, {
         enumerable: true,
@@ -1237,10 +1263,10 @@ function prepareLocaleData(
             leapMonthPatterns: fields.leapMonthPatterns,
             // Keep parsed formats even if a caller supplies a wider locale record.
             formats: processedData.formats,
-            ...parseDateTimeStyles({
-              ...calendarFields,
-              intervalFormats: calendarIntervals,
-            }),
+            ...parseDateTimeStyles(
+              calendarFields,
+              calendarIntervalFormats[calendar]
+            ),
             intervalFormatFallback: calendarIntervals.intervalFormatFallback,
             calendarData: undefined,
           })

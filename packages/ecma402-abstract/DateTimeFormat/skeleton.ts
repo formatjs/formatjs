@@ -65,25 +65,32 @@ export function expandIntervalFormatTemplates(
   templates?: IntervalFormatTemplates
 ): IntervalFormatsData {
   if (!templates) return data
+  const {dates, times} = templates
   const expanded = {...data}
   // Calendars with eras have yyyyMMMd rather than yMMMd. Where both exist, CLDR's
   // own yMd precedes yyyyMd, and a yMd we derive without an era comes last.
   const yearDates = skeletonCreate(null) as Record<string, string>
-  for (const [dateKey, date] of templates.dates) {
+  // This runs when a locale first formats, so it can't use the public iterators.
+  for (let index = 0; index < dates.length; index++) {
+    const dateKey = dates[index][0]
     if (dateKey[0] !== 'y') continue
     const monthDay = skeletonSlice(
       dateKey,
       skeletonStartsWith(dateKey, 'yyyy') ? 4 : 1
     )
-    yearDates[monthDay] ??= date
+    yearDates[monthDay] ??= dates[index][1]
   }
-  for (const [timeKey, time, timeRanges] of templates.times) {
-    for (const [
-      dateKey,
-      date,
-      connector,
-      fallbackConnector,
-    ] of templates.dates) {
+  for (let timeIndex = 0; timeIndex < times.length; timeIndex++) {
+    const timeKey = times[timeIndex][0]
+    const time = times[timeIndex][1]
+    const timeRanges = times[timeIndex][2]
+    const fields = skeletonKeys(timeRanges)
+    for (let dateIndex = 0; dateIndex < dates.length; dateIndex++) {
+      const template = dates[dateIndex]
+      const dateKey = template[0]
+      const date = template[1]
+      const connector = template[2]
+      const fallbackConnector = template[3]
       const key = replaceIntervalToken(
         replaceIntervalToken(connector, '{0}', timeKey),
         '{1}',
@@ -91,7 +98,8 @@ export function expandIntervalFormatTemplates(
       )
       if (expanded[key] !== undefined) continue
       const ranges = skeletonCreate(null) as Record<string, string>
-      for (const field of skeletonKeys(timeRanges)) {
+      for (let index = 0; index < fields.length; index++) {
+        const field = fields[index]
         const info = getRangePatternInfo(timeRanges[field])
         const pattern = replaceIntervalToken(
           replaceIntervalToken(connector, '{0}', info.pattern),
