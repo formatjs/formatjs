@@ -364,10 +364,6 @@ fn callee_name<'a>(callee: &Expression<'a>) -> Option<&'a str> {
     match callee {
         Expression::Identifier(identifier) => Some(identifier.name.as_str()),
         Expression::StaticMemberExpression(member) => Some(member.property.name.as_str()),
-        Expression::ComputedMemberExpression(member) => match &member.expression {
-            Expression::Identifier(identifier) => Some(identifier.name.as_str()),
-            _ => None,
-        },
         _ => None,
     }
 }
@@ -375,7 +371,6 @@ fn callee_name<'a>(callee: &Expression<'a>) -> Option<&'a str> {
 fn property_name<'a>(key: &PropertyKey<'a>) -> Option<&'a str> {
     match key {
         PropertyKey::StaticIdentifier(identifier) => Some(identifier.name.as_str()),
-        PropertyKey::Identifier(identifier) => Some(identifier.name.as_str()),
         PropertyKey::StaticStringLiteral(literal) | PropertyKey::StringLiteral(literal) => {
             literal.value.as_str()
         }

@@ -1,5 +1,14 @@
-import {describe, expect, it} from 'vitest'
+import {describe, expect, it, vi} from 'vitest'
+import * as native from '#packages/cli-lib/native.js'
 import {transformMessages} from '#packages/cli-lib/transform.js'
+
+vi.mock('#packages/cli-lib/native.js', async importOriginal => {
+  const actual = await importOriginal<typeof native>()
+  return {
+    ...actual,
+    loadNative: vi.fn(() => actual.loadNative()),
+  }
+})
 
 describe('transformMessages', () => {
   const source = `$t({defaultMessage: 'Hello', description: 'd'}); $t({id: 'b'})`
@@ -32,4 +41,28 @@ describe('transformMessages', () => {
       ['b', undefined, undefined],
     ])
   })
+
+  it.each([
+    ['malformed JSON', '{not valid json'],
+    ['JSON without string kind', '{"kind":123,"message":"bad"}'],
+    ['JSON missing kind', '{"message":"bad"}'],
+  ])(
+    'rethrows original error when native error is %s',
+    (_label, errorMessage) => {
+      const original = new Error(errorMessage)
+      vi.mocked(native.loadNative).mockReturnValueOnce({
+        transform() {
+          throw original
+        },
+      } as unknown as ReturnType<typeof native.loadNative>)
+
+      let caught: unknown
+      try {
+        transformMessages(source, 'a.ts')
+      } catch (error) {
+        caught = error
+      }
+      expect(caught).toBe(original)
+    }
+  )
 })

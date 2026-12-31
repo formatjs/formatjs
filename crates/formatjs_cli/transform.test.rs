@@ -107,3 +107,36 @@ fn maps_words_replacements_and_utf16_columns() {
         "AAAA,CAAC,CAAC,CAAC;AACH,CAAC,CAAC,CAAC,CAAC,EAAE,CAAC,CAAC,GAAG,CAAC"
     );
 }
+
+#[test]
+fn ignores_computed_identifier_callees_and_keys() {
+    let options = TransformOptions::default();
+    assert_eq!(
+        transform(
+            "obj[formatMessage]({id: 'a', defaultMessage: 'Hi'})",
+            &options
+        ),
+        None
+    );
+    let expected_id = formatjs_cli::id_generator::generate_id(
+        "[sha512:contenthash:base64:6]",
+        Some("Hi"),
+        &None,
+        None,
+    )
+    .unwrap();
+    assert_eq!(
+        transform(
+            "const id = 'k', description = 'd'; $t({[id]: 'a', [description]: 'desc', defaultMessage: 'Hi'})",
+            &options
+        )
+        .as_deref(),
+        Some(
+            format!(
+                "const id = 'k', description = 'd'; $t({{id: \"{expected_id}\", [id]: 'a', [description]: 'desc', defaultMessage: 'Hi'}})"
+            )
+            .as_str()
+        )
+    );
+    assert_eq!(transform("const id = 'k'; $t({[id]: 'a'})", &options), None);
+}

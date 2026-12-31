@@ -27,9 +27,28 @@ export type ResolveMessageId = (
 
 function toMessageSyntaxError(error: unknown): unknown {
   if (!(error instanceof Error) || !error.message.startsWith('{')) return error
-  const {kind, location, message} = JSON.parse(error.message)
-  // Same shape as errors from `@formatjs/icu-messageformat-parser`.
-  return Object.assign(SyntaxError(kind), {location, originalMessage: message})
+  try {
+    const parsed: unknown = JSON.parse(error.message)
+    if (
+      typeof parsed !== 'object' ||
+      parsed === null ||
+      typeof (parsed as {kind?: unknown}).kind !== 'string'
+    ) {
+      return error
+    }
+    const {kind, location, message} = parsed as {
+      kind: string
+      location?: unknown
+      message?: unknown
+    }
+    // Same shape as errors from `@formatjs/icu-messageformat-parser`.
+    return Object.assign(SyntaxError(kind), {
+      location,
+      originalMessage: message,
+    })
+  } catch {
+    return error
+  }
 }
 
 /**
