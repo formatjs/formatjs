@@ -198,6 +198,46 @@ const title = ref<string>(intl.formatMessage({ id: 'setup.script', defaultMessag
 }
 
 #[test]
+fn test_vue_script_with_unpaired_quotes() {
+    let source = r#"<script lang="tsx">
+export const Hint = () => <p>Don't {intl.formatMessage({ id: 'regular.script', defaultMessage: 'Regular script' })}</p>
+</script>
+
+<script setup>
+const removeQuotes = text => text.replace(/'/g, '').replace(/`/g, '')
+const title = intl.formatMessage({ id: 'setup.script', defaultMessage: 'Setup script' })
+</script>
+
+<template>
+  <p>Don't {{ $formatMessage({ id: 'markup', defaultMessage: 'Markup' }) }}</p>
+</template>
+"#;
+
+    let result = extract_sources(
+        &[ExtractSourceInput {
+            filename: "quotes.vue".into(),
+            source: source.into(),
+        }],
+        Some("[contenthash:5]"),
+        false,
+        &[],
+        &[],
+        true,
+        None,
+        false,
+        true,
+    )
+    .unwrap();
+
+    let ids: Vec<_> = result.files[0]
+        .messages
+        .iter()
+        .filter_map(|m| m.id.as_deref())
+        .collect();
+    assert_eq!(ids, vec!["markup", "regular.script", "setup.script"]);
+}
+
+#[test]
 fn test_vue_source_locations_multiline() {
     let result = extract_sources(
         &[ExtractSourceInput {
