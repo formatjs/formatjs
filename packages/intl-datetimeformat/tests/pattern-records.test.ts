@@ -428,3 +428,46 @@ it.each([
   expect(error).toBeUndefined()
   expect(actual).toEqual(expected)
 })
+
+it('expands range patterns when a locale first formats, not when it is registered', () => {
+  const raw = en as unknown as RawDateTimeLocaleData
+  let reads = 0
+  const track = (data: RawDateTimeLocaleData['data']) => ({
+    ...data,
+    intervalFormats: Object.defineProperty({...data.intervalFormats}, 'yMMMd', {
+      enumerable: true,
+      get() {
+        reads++
+        return data.intervalFormats.yMMMd
+      },
+    }),
+  })
+  const data = track(raw.data)
+  data.calendarData = Object.fromEntries(
+    Object.entries(raw.data.calendarData ?? {}).map(([calendar, fields]) => [
+      calendar,
+      track(fields as RawDateTimeLocaleData['data']),
+    ])
+  ) as typeof data.calendarData
+  const range = (locale: string) =>
+    new DateTimeFormat(locale, {
+      dateStyle: 'medium',
+      timeZone: 'UTC',
+    }).formatRange(0, 86_400_000)
+
+  DateTimeFormat.__addLocaleData({locale: 'en-IE', data})
+  expect(reads).toBe(0)
+  expect(range('en-IE')).toBe(range('en'))
+  expect(reads).toBeGreaterThan(0)
+})
+
+it('rejects an invalid style pattern when the locale is registered', () => {
+  const raw = en as unknown as RawDateTimeLocaleData
+  expect(() =>
+    DateTimeFormat.__addLocaleData({
+      locale: 'en-ZA',
+      data: {...raw.data, timeFormat: {...raw.data.timeFormat, short: 'Q'}},
+    })
+  ).toThrow(RangeError)
+  expect(DateTimeFormat.localeData['en-ZA']).toBeUndefined()
+})
