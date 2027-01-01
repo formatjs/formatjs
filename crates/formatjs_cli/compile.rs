@@ -184,11 +184,10 @@ pub(crate) fn expand_translation_files(
                 .into_iter()
                 .filter_map(|e| e.ok())
             {
-                if entry.path().is_file() {
-                    let path_str = entry.path().to_string_lossy();
-                    if fast_glob::glob_match(pattern_str, path_str.as_ref()) {
-                        expanded_files.push(entry.path().to_path_buf());
-                    }
+                if entry.path().is_file()
+                    && crate::extract::glob_match_path(pattern_str, entry.path())
+                {
+                    expanded_files.push(entry.path().to_path_buf());
                 }
             }
         }

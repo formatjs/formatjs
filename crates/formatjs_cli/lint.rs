@@ -11,7 +11,7 @@ use std::fs;
 use std::io::{self, Write};
 use std::path::{Path, PathBuf};
 
-use crate::extract::extract_base_dir;
+use crate::extract::{extract_base_dir, glob_match_path};
 use crate::extractor::determine_source_type;
 
 const MAX_FIX_PASSES: usize = 10;
@@ -229,10 +229,9 @@ fn should_ignore(path: &Path, patterns: &[String]) -> bool {
     if patterns.is_empty() {
         return false;
     }
-    let path_str = path.to_string_lossy();
     patterns
         .iter()
-        .any(|pattern| fast_glob::glob_match(pattern, path_str.as_ref()))
+        .any(|pattern| glob_match_path(pattern, path))
 }
 
 fn is_skipped_dir(entry: &walkdir::DirEntry) -> bool {
@@ -300,8 +299,7 @@ fn resolve_lint_files(patterns: &[String], ignore: &[String]) -> Result<Vec<Path
             if !entry_path.is_file() {
                 continue;
             }
-            let path_str = entry_path.to_string_lossy();
-            if !fast_glob::glob_match(pattern, path_str.as_ref()) {
+            if !glob_match_path(pattern, entry_path) {
                 continue;
             }
             if should_ignore(entry_path, ignore) {
