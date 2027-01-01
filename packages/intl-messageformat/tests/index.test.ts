@@ -22,6 +22,22 @@ it.each([
   ).toBe(expected)
 })
 
+it.each(
+  ['en-US', 'de-DE', 'ja-JP', 'en-US-u-hc-h23'].flatMap(locale =>
+    ['jmm', 'jjmm', 'Jmm', 'MMMdjmm'].map(skeleton => [locale, skeleton])
+  )
+)(
+  'formats a precompiled message like its string in %s: %s',
+  (locale, skeleton) => {
+    const message = `{d, time, ::${skeleton}}`
+    const values = {d: new Date(2026, 2, 5, 17, 7)}
+    const format = (msg: string | ReturnType<typeof parse>) =>
+      new IntlMessageFormat(msg, locale).format(values)
+    expect(format(parse(message))).toBe(format(message))
+    expect(format(parse(message))).toMatch(/(5|17):07/)
+  }
+)
+
 it.each([
   '{n,plural,other{<b>#</b> {m,plural,offset:1 other{#}}}}',
   '{n,plural,offset:1 other{<b>#</b> {g,select,female{F} other{O}}}}',

@@ -455,6 +455,31 @@ fn test_compile_with_transifex_formatter() {
 }
 
 #[test]
+fn test_compile_locale_dependent_hour_to_ast() {
+    let dir = tempdir().unwrap();
+    let file = dir.path().join("en.json");
+    fs::write(&file, r#"{"at": "{t, time, ::jmm}"}"#).unwrap();
+
+    let output = compile_to_string(
+        &[file],
+        Some(Formatter::Simple),
+        true,
+        false,
+        None,
+        false,
+        true,
+        None,
+    )
+    .unwrap();
+    let json: Value = serde_json::from_str(&output).unwrap();
+
+    assert_eq!(
+        json["at"][0]["style"]["parsedOptions"],
+        json!({"hour": "numeric", "minute": "2-digit"})
+    );
+}
+
+#[test]
 fn test_compile_pseudo_locale_requires_ast() {
     let dir = tempdir().unwrap();
     let input_file = dir.path().join("messages.json");
