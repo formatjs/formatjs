@@ -155,12 +155,7 @@ function verifyAst(
           _replacementArgumentWithPound(name, element.children)
           break
         }
-        case TYPE.select: {
-          for (const {value} of Object.values(element.options)) {
-            _replacementArgumentWithPound(name, value)
-          }
-          break
-        }
+        // `#` is plain text inside a nested select, so keep the argument there.
         default:
           break
       }

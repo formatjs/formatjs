@@ -29,10 +29,11 @@ function verifyAst(
   ast: MessageFormatElement[]
 ) {
   const patches: MessagePatch[] = []
+  let hasOneInSelect = false
 
   _verifyAstAndReplace(ast)
 
-  if (patches.length > 0) {
+  if (patches.length > 0 || hasOneInSelect) {
     const patchedMessage = patchMessage(messageNode, ast, content => {
       return patches
         .reduce((magicString, patch) => {
@@ -52,7 +53,7 @@ function verifyAst(
       node: messageNode,
       messageId: 'noMissingIcuPluralOnePlaceholders',
       fix:
-        patchedMessage !== null
+        patches.length > 0 && patchedMessage !== null
           ? fixer => fixer.replaceText(messageNode, patchedMessage)
           : null,
     })
@@ -60,20 +61,24 @@ function verifyAst(
 
   function _verifyAstAndReplace(
     ast: readonly MessageFormatElement[],
-    root = true
+    root = true,
+    inSelect = false
   ) {
     for (const el of ast) {
       if (isPluralElement(el) && el.options['one']) {
         _verifyAstAndReplace(el.options['one'].value, false)
       } else if (isSelectElement(el)) {
         for (const {value} of Object.values(el.options)) {
-          _verifyAstAndReplace(value, root)
+          _verifyAstAndReplace(value, root, true)
         }
       } else if (isTagElement(el)) {
-        _verifyAstAndReplace(el.children, root)
+        _verifyAstAndReplace(el.children, root, inSelect)
       } else if (!root && isLiteralElement(el)) {
         const content = el.value.replace(/\b1\b/, '#')
-        if (content !== el.value && el.location) {
+        if (content !== el.value && inSelect) {
+          // `#` is plain text inside a nested select, so there is no autofix.
+          hasOneInSelect = true
+        } else if (content !== el.value && el.location) {
           patches.push({
             type: 'update',
             start: el.location!.start.offset,

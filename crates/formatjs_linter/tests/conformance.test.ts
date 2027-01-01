@@ -888,6 +888,23 @@ defineMessage({
   description: 'asd'
 })`,
   },
+  {
+    name: 'invalid without autofix: literal 1 only in a select nested in plural one',
+    code: `import {defineMessage} from 'react-intl'
+defineMessage({
+  defaultMessage: "{0, plural, one {{1, select, male {1 man} other {<b>1</b> person}}} other {# people}}",
+  description: 'asd'
+})`,
+  },
+  {
+    name: 'invalid + autofix: literal 1 in a nested select stays',
+    checkFix: true,
+    code: `import {defineMessage} from 'react-intl'
+defineMessage({
+  defaultMessage: "{0, plural, one {1 item {1, select, a {and 1 box} other {}}} other {# items}}",
+  description: 'asd'
+})`,
+  },
 ])
 
 // 19. no-multiple-plurals
@@ -1118,6 +1135,14 @@ defineMessage({
     code: `import {defineMessage} from 'react-intl'
 defineMessage({
   defaultMessage: '{count, plural, offset:1 one {{count} guests} other {{count} guests}}'
+})`,
+  },
+  {
+    name: 'valid: argument in a select nested in plural',
+    expectValid: true,
+    code: `import {defineMessage} from 'react-intl'
+defineMessage({
+  defaultMessage: '{count, plural, one {# man} other {{gender, select, male {{count} men} other {<b>{count}</b> people}}}}'
 })`,
   },
   {

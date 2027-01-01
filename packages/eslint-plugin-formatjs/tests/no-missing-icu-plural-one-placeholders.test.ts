@@ -169,5 +169,56 @@ ruleTester.run(name, rule, {
                 description: 'asd'
             })`,
     },
+    // `#` is plain text inside a nested select
+    {
+      code: `import {defineMessage} from 'react-intl'
+            defineMessage({
+                defaultMessage: "{0, plural, one {{1, select, male {1 man} other {<b>1</b> person}}} other {# people}}",
+                description: 'asd'
+            })`,
+
+      errors: [
+        {
+          messageId: 'noMissingIcuPluralOnePlaceholders',
+        },
+      ],
+    },
+    {
+      code: `import {defineMessage} from 'react-intl'
+            defineMessage({
+                defaultMessage: "{0, plural, one {1 item {1, select, a {and 1 box} other {}}} other {# items}}",
+                description: 'asd'
+            })`,
+
+      errors: [
+        {
+          messageId: 'noMissingIcuPluralOnePlaceholders',
+        },
+      ],
+      output: `import {defineMessage} from 'react-intl'
+            defineMessage({
+                defaultMessage: "{0, plural, one {# item {1, select, a {and 1 box} other {}}} other {# items}}",
+                description: 'asd'
+            })`,
+    },
+    // A plural inside a select is still fixed
+    {
+      code: `import {defineMessage} from 'react-intl'
+            defineMessage({
+                defaultMessage: "{1, select, a {{0, plural, one {1 item} other {# items}}} other {}}",
+                description: 'asd'
+            })`,
+
+      errors: [
+        {
+          messageId: 'noMissingIcuPluralOnePlaceholders',
+        },
+      ],
+      output: `import {defineMessage} from 'react-intl'
+            defineMessage({
+                defaultMessage: "{1, select, a {{0, plural, one {# item} other {# items}}} other {}}",
+                description: 'asd'
+            })`,
+    },
   ],
 })
