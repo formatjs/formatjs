@@ -80,7 +80,7 @@ async function extractAll(source: string) {
   const unpluginIds = [
     ...unpluginTransform(source, filename, {
       idInterpolationPattern: ID_PATTERN,
-    })!.code.matchAll(/\bid="([^"]+)"/g),
+    })!.code.matchAll(/\bid(?::\s*|=)"([^"]+)"/g),
   ].map(match => match[1])
 
   return {
@@ -131,6 +131,29 @@ test.each([
   expect(babel).toEqual(cli)
   expect(ts).toEqual(cli)
   expect(unplugin).toEqual(cli)
+})
+
+test.each([
+  [`'See you soon. ' + 'Bye. '`, 'See you soon. Bye.'],
+  [`' Hello' + ' world'`, 'Hello world'],
+  [
+    `'It shipped. ' + ' It arrives tomorrow.'`,
+    'It shipped. It arrives tomorrow.',
+  ],
+  [`'a\\n' + 'b' + '\\tc'`, 'a b c'],
+])('all extractors normalize whitespace in %s', async (source, message) => {
+  for (const code of [
+    `<FormattedMessage defaultMessage={${source}} description={'d ' + ' e '} />`,
+    `intl.formatMessage({defaultMessage: ${source}, description: 'd ' + ' e '})`,
+  ]) {
+    const {cli, babel, ts, unplugin} = await extractAll(code)
+    expect(Object.values(cli)).toEqual([
+      {defaultMessage: message, description: 'd  e '},
+    ])
+    expect(babel).toEqual(cli)
+    expect(ts).toEqual(cli)
+    expect(unplugin).toEqual(cli)
+  }
 })
 
 test('object descriptions give the same ID in all extractors (#8674)', async () => {

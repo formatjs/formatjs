@@ -595,42 +595,8 @@ impl<'a> MessageExtractor<'a> {
         expr: &Expression,
         preserve_whitespace: Option<bool>,
     ) -> Option<String> {
-        let expr = self.unwrap_transparent_ts_expression(expr);
-        match expr {
-            Expression::StringLiteral(lit) => {
-                let value = lit.value.as_str()?.to_owned();
-                if preserve_whitespace.unwrap_or(self.preserve_whitespace) {
-                    Some(value)
-                } else {
-                    Some(normalize_whitespace(&value))
-                }
-            }
-            Expression::TemplateLiteral(tpl) => {
-                self.extract_template_literal(tpl, preserve_whitespace)
-            }
-            // The tag is ignored: dedent`...` extracts as its raw template, like ts-transformer.
-            Expression::TaggedTemplateExpression(tagged) => {
-                self.extract_template_literal(&tagged.quasi, preserve_whitespace)
-            }
-            // Handle string concatenation (e.g., 'Hello' + ' ' + 'World')
-            Expression::BinaryExpression(bin) if bin.operator == BinaryOperator::Addition => {
-                let left = self.extract_string_literal(&bin.left, Some(true))?;
-                let right = self.extract_string_literal(&bin.right, Some(true))?;
-                Some(format!("{}{}", left, right))
-            }
-            _ => None,
-        }
-    }
-
-    fn extract_template_literal(
-        &self,
-        tpl: &TemplateLiteral,
-        preserve_whitespace: Option<bool>,
-    ) -> Option<String> {
-        if tpl.quasis.len() != 1 || !tpl.expressions.is_empty() {
-            return None;
-        }
-        let value = tpl.quasis[0].value.cooked.as_ref()?.as_str()?.to_owned();
+        // Normalize last, so whitespace around a `+` is handled like in a single literal.
+        let value = extract_raw_string_literal(expr)?;
         if preserve_whitespace.unwrap_or(self.preserve_whitespace) {
             Some(value)
         } else {

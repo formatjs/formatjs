@@ -1378,6 +1378,55 @@ fn test_string_concatenation() {
 }
 
 #[test]
+fn test_string_concatenation_whitespace() {
+    let source = r#"
+            formatMessage({
+                id: 'quotes',
+                defaultMessage: ' foo ' + ' bar\n' + 'baz ',
+                description: 'a ' + ' b '
+            });
+            formatMessage({
+                id: 'templates',
+                defaultMessage: (`foo
+                    bar ` + dedent` baz `) as string
+            });
+        "#;
+
+    let extract = |preserve_whitespace| {
+        extract_messages_from_source(
+            source,
+            &PathBuf::from("test.ts"),
+            SourceType::ts(),
+            false,
+            &[],
+            &["formatMessage".to_string()],
+            HashMap::new(),
+            preserve_whitespace,
+            false,
+            true,
+        )
+        .unwrap()
+    };
+
+    let messages = extract(false);
+    assert_eq!(messages.len(), 2);
+    assert_eq!(messages[0].default_message.as_deref(), Some("foo bar baz"));
+    // Descriptions keep their whitespace.
+    assert_eq!(messages[0].description, Some(serde_json::json!("a  b ")));
+    assert_eq!(messages[1].default_message.as_deref(), Some("foo bar baz"));
+
+    let messages = extract(true);
+    assert_eq!(
+        messages[0].default_message.as_deref(),
+        Some(" foo  bar\nbaz ")
+    );
+    assert_eq!(
+        messages[1].default_message.as_deref(),
+        Some("foo\n                    bar  baz ")
+    );
+}
+
+#[test]
 fn test_non_breaking_space_in_message() {
     let source = r#"
             import { defineMessages } from 'react-intl';

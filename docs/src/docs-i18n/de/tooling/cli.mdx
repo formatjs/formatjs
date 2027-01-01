@@ -442,6 +442,8 @@ Mit der Option `{pragma: "intl-meta"}` wird `// @intl-meta project:my-custom-pro
 
 Legt fest, ob Leerraum und Zeilenumbrüche in der Ausgabe erhalten bleiben. Normalerweise entfernen wir aufeinanderfolgende Leerzeichen und Zeilenumbrüche, da diese häufig zweckentfremdet werden, um die Darstellung zu steuern.
 
+Ohne diese Option werden verkettete Strings zusammengefügt, bevor Leerraum entfernt wird. `'Hello ' + ' world'` wird daher als `Hello world` extrahiert. Generierte IDs basieren auf der resultierenden Nachricht. Setzen Sie diese Option deshalb auf denselben Wert wie `preserveWhitespace` in Ihrem Build-Plugin.
+
 ### `--flatten`
 
 Legt fest, ob Selektoren vorgezogen und Verschachtelungen in Sätzen so weit wie möglich aufgelöst werden. Beispiel:
