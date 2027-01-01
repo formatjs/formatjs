@@ -14,6 +14,10 @@ import {ruleTester} from '#packages/eslint-plugin-formatjs/tests/util'
 ruleTester.run(name, rule, {
   valid: [
     {
+      code: `defineMessage({defaultMessage: 'One line<br>another line'})`,
+      settings: {formatjs: {ignoreTag: true}},
+    },
+    {
       code: `import {defineMessage} from 'react-intl'; defineMessage({defaultMessage: '{day, selectordinal, one {#st of every month} two {#nd of every month} few {#rd of every month} other {#th of every month}}'})`,
     },
     {

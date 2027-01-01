@@ -7,6 +7,10 @@ import {ruleTester} from '#packages/eslint-plugin-formatjs/tests/util'
 ruleTester.run(name, rule, {
   valid: [
     {
+      code: `defineMessage({defaultMessage: 'One line<br>another line'})`,
+      settings: {formatjs: {ignoreTag: true}},
+    },
+    {
       code: `import {defineMessage} from 'react-intl'
             defineMessage({
                 defaultMessage: '1 should be valid',
@@ -64,6 +68,16 @@ ruleTester.run(name, rule, {
     },
   ],
   invalid: [
+    {
+      code: `customMessage({defaultMessage: '{0, plural, one {1 item} other {# items}}'})`,
+      settings: {formatjs: {additionalFunctionNames: ['customMessage']}},
+      errors: [
+        {
+          messageId: 'noMissingIcuPluralOnePlaceholders',
+        },
+      ],
+      output: `customMessage({defaultMessage: "{0, plural, one {# item} other {# items}}"})`,
+    },
     {
       code: `import {defineMessage} from 'react-intl'
             defineMessage({

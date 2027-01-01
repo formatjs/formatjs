@@ -173,7 +173,8 @@ function checkNode(
   node: Node,
   allowlist: AllowedAdjacency[]
 ) {
-  const msgs = extractMessages(node, getSettings(context))
+  const settings = getSettings(context)
+  const msgs = extractMessages(node, settings)
 
   for (const [
     {
@@ -187,7 +188,7 @@ function checkNode(
 
     let ast: MessageFormatElement[]
     try {
-      ast = parse(defaultMessage)
+      ast = parse(defaultMessage, {ignoreTag: settings.ignoreTag})
     } catch (e) {
       context.report({
         node: messageNode,
