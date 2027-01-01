@@ -21,7 +21,7 @@ use oxc_ast::ast::*;
 use oxc_parser::Parser;
 use oxc_span::{GetSpan, SourceType, Span};
 
-use crate::extractor::normalize_whitespace;
+use crate::extractor::{extract_description_object, normalize_whitespace};
 use crate::id_generator::IdGenerator;
 use crate::static_evaluation::EvaluationContext;
 
@@ -69,7 +69,7 @@ pub struct TransformMessage {
     pub id: Option<String>,
     /// Normalized, and flattened when requested.
     pub default_message: Option<String>,
-    pub description: Option<String>,
+    pub description: Option<serde_json::Value>,
     fields: Fields,
     /// Position right after the opening `{`, or the JSX element name and type arguments.
     insertion_point: u32,
@@ -81,6 +81,7 @@ struct Fields {
     id: Option<Field>,
     default_message: Option<Field>,
     description: Option<Field>,
+    description_value: Option<serde_json::Value>,
 }
 
 impl Fields {
@@ -88,7 +89,6 @@ impl Fields {
         match name {
             "id" => Some(&mut self.id),
             "defaultMessage" => Some(&mut self.default_message),
-            "description" => Some(&mut self.description),
             _ => None,
         }
     }
@@ -208,7 +208,31 @@ impl<'a> MessageCollector<'a, '_> {
             let ObjectPropertyKind::ObjectProperty(property) = property else {
                 continue;
             };
-            let Some(slot) = property_name(&property.key).and_then(|name| fields.slot(name)) else {
+            let Some(name) = property_name(&property.key) else {
+                continue;
+            };
+            if name == "description" {
+                let value = match unwrap_expression(&property.value) {
+                    Expression::ObjectExpression(obj) => {
+                        Some(serde_json::Value::Object(extract_description_object(obj)))
+                    }
+                    _ => self
+                        .static_value(&property.value)
+                        .map(serde_json::Value::String),
+                };
+                let Some(value) = value else {
+                    continue;
+                };
+                fields.description_value = Some(value);
+                fields.description = Some(Field {
+                    source_value: String::new(),
+                    property: property.span,
+                    value: property.value.span(),
+                    shorthand: property.shorthand,
+                });
+                continue;
+            }
+            let Some(slot) = fields.slot(name) else {
                 continue;
             };
             let Some(source_value) = self.static_value(&property.value) else {
@@ -241,10 +265,42 @@ impl<'a> MessageCollector<'a, '_> {
             let JSXAttributeName::Identifier(name) = &attribute.name else {
                 continue;
             };
-            let Some(slot) = fields.slot(name.name.as_str()) else {
+            let name = name.name.as_str();
+            let Some(value) = &attribute.value else {
                 continue;
             };
-            let Some(value) = &attribute.value else {
+            if name == "description" {
+                let description_value = match value {
+                    // The parser keeps entities, but the JSX compiler decodes them.
+                    JSXAttributeValue::StringLiteral(literal) => literal
+                        .value
+                        .as_str()
+                        .and_then(decode_jsx_string)
+                        .map(serde_json::Value::String),
+                    JSXAttributeValue::ExpressionContainer(container) => container
+                        .expression
+                        .as_expression()
+                        .and_then(|expression| match unwrap_expression(expression) {
+                            Expression::ObjectExpression(obj) => {
+                                Some(serde_json::Value::Object(extract_description_object(obj)))
+                            }
+                            _ => self.static_value(expression).map(serde_json::Value::String),
+                        }),
+                    _ => None,
+                };
+                let Some(description_value) = description_value else {
+                    continue;
+                };
+                fields.description_value = Some(description_value);
+                fields.description = Some(Field {
+                    source_value: String::new(),
+                    property: attribute.span,
+                    value: value.span(),
+                    shorthand: false,
+                });
+                continue;
+            }
+            let Some(slot) = fields.slot(name) else {
                 continue;
             };
             let source_value = match value {
@@ -277,7 +333,7 @@ impl<'a> MessageCollector<'a, '_> {
         self.push_message(fields, insertion_point, true);
     }
 
-    fn push_message(&mut self, fields: Fields, insertion_point: u32, is_jsx: bool) {
+    fn push_message(&mut self, mut fields: Fields, insertion_point: u32, is_jsx: bool) {
         let value = |field: &Option<Field>| field.as_ref().map(|field| field.source_value.clone());
         let id = value(&fields.id);
         let mut default_message = value(&fields.default_message);
@@ -294,10 +350,11 @@ impl<'a> MessageCollector<'a, '_> {
         {
             default_message = Some(flattened);
         }
+        let description = fields.description_value.take();
         self.messages.push(TransformMessage {
             id,
             default_message,
-            description: value(&fields.description),
+            description,
             fields,
             insertion_point,
             is_jsx,
@@ -427,11 +484,9 @@ pub fn generate_ids(
         let Some(default_message) = non_empty(&message.default_message) else {
             continue;
         };
-        let description =
-            non_empty(&message.description).map(|text| serde_json::Value::String(text.to_owned()));
         message.id = Some(generator.generate(
             Some(default_message),
-            &description,
+            &message.description,
             Some(Path::new(module_id)),
         )?);
     }

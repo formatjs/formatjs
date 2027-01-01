@@ -140,3 +140,24 @@ fn ignores_computed_identifier_callees_and_keys() {
     );
     assert_eq!(transform("const id = 'k'; $t({[id]: 'a'})", &options), None);
 }
+
+#[test]
+fn hashes_and_removes_object_descriptions() {
+    let options = TransformOptions::default();
+    assert_eq!(
+        transform(
+            "defineMessage({defaultMessage: 'Save', description: {text: 'Button in the editor', maxLength: 10}})",
+            &options
+        )
+        .as_deref(),
+        Some("defineMessage({id: \"f3NL2C\", defaultMessage: 'Save',})")
+    );
+    assert_eq!(
+        transform(
+            "<FormattedMessage defaultMessage=\"Save\" description={{'quoted key': {nested: [1, -2.5, true, null, 'x']}, empty: {}}} />",
+            &options
+        )
+        .as_deref(),
+        Some("<FormattedMessage id=\"qOAgMs\" defaultMessage=\"Save\" />")
+    );
+}

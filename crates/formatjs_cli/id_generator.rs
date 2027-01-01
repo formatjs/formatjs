@@ -415,14 +415,92 @@ fn message_content(default_message: Option<&str>, description: &Option<Value>) -
             return content;
         }
         content.push('#');
-        // Extract string value for string types to match TypeScript CLI behavior.
-        // TypeScript uses: typeof description === 'string' ? description : stringify(description)
+        // String descriptions hash as-is; object descriptions hash as sorted
+        // JSON, matching ts-transformer's json-stable-stringify output so
+        // every extractor generates the same ID (#8674).
         match desc {
             Value::String(s) => content.push_str(s),
-            _ => content.push_str(&desc.to_string()),
+            _ => content.push_str(&stringify_description_value(desc)),
         }
     }
     content
+}
+
+/// Serialize a description value the way JavaScript's
+/// `json-stable-stringify` does: object keys sorted (by UTF-16 code unit,
+/// like `Array.prototype.sort`), numbers formatted like `JSON.stringify`.
+fn stringify_description_value(value: &Value) -> String {
+    match value {
+        Value::Null => "null".to_string(),
+        Value::Bool(b) => b.to_string(),
+        Value::Number(n) => format_js_number(n.as_f64().unwrap_or(f64::NAN)),
+        Value::String(s) => serde_json::to_string(s).unwrap_or_default(),
+        Value::Array(items) => {
+            let items: Vec<String> = items.iter().map(stringify_description_value).collect();
+            format!("[{}]", items.join(","))
+        }
+        Value::Object(map) => {
+            let mut entries: Vec<(&String, &Value)> = map.iter().collect();
+            entries.sort_by(|(a, _), (b, _)| a.encode_utf16().cmp(b.encode_utf16()));
+            let entries: Vec<String> = entries
+                .iter()
+                .map(|(key, value)| {
+                    format!(
+                        "{}:{}",
+                        serde_json::to_string(key).unwrap_or_default(),
+                        stringify_description_value(value)
+                    )
+                })
+                .collect();
+            format!("{{{}}}", entries.join(","))
+        }
+    }
+}
+
+/// Format a number like JavaScript's `JSON.stringify` (ECMAScript
+/// `Number::toString`), e.g. `10.0` as `10` and `1e21` as `1e+21`.
+pub fn format_js_number(value: f64) -> String {
+    if !value.is_finite() {
+        return "null".to_string();
+    }
+    if value == 0.0 {
+        return "0".to_string();
+    }
+    // Shortest round-trip digits in scientific form, e.g. "-1.2345e20".
+    let scientific = format!("{:e}", value);
+    let (mantissa, exponent) = scientific.split_once('e').unwrap();
+    let exponent: i32 = exponent.parse().unwrap();
+    let (sign, mantissa) = match mantissa.strip_prefix('-') {
+        Some(rest) => ("-", rest),
+        None => ("", mantissa),
+    };
+    let digits: String = mantissa.chars().filter(|c| *c != '.').collect();
+    let digits = digits.trim_end_matches('0');
+    // ECMAScript formats with `n` = position of the decimal point relative
+    // to the digit string and `k` = number of digits.
+    let k = digits.len() as i32;
+    let n = exponent + 1;
+    let body = if k <= n && n <= 21 {
+        format!("{}{}", digits, "0".repeat((n - k) as usize))
+    } else if 0 < n && n <= 21 {
+        format!("{}.{}", &digits[..n as usize], &digits[n as usize..])
+    } else if -6 < n && n <= 0 {
+        format!("0.{}{}", "0".repeat((-n) as usize), digits)
+    } else {
+        let mantissa = if k == 1 {
+            digits.to_string()
+        } else {
+            format!("{}.{}", &digits[..1], &digits[1..])
+        };
+        let exponent = n - 1;
+        format!(
+            "{}e{}{}",
+            mantissa,
+            if exponent >= 0 { "+" } else { "-" },
+            exponent.abs()
+        )
+    };
+    format!("{sign}{body}")
 }
 
 fn hash_with<D: Digest>(content: &[u8]) -> Vec<u8> {

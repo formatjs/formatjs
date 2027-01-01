@@ -22,7 +22,7 @@ export interface TransformMessagesResult {
 export type ResolveMessageId = (
   id: string | undefined,
   defaultMessage: string | undefined,
-  description: string | undefined
+  description: string | object | undefined
 ) => string | undefined
 
 function toMessageSyntaxError(error: unknown): unknown {
@@ -74,13 +74,16 @@ export function transformMessages(
       moduleId,
       opts,
       resolveId &&
-        ((id, defaultMessage, description) => {
+        ((id, defaultMessage, descriptionJson) => {
           try {
-            // Native code passes null for missing values.
+            // Native code passes null for missing values, and JSON for descriptions
+            // so both strings and objects round-trip across NAPI and WASI.
+            const description: string | object | undefined =
+              descriptionJson != null ? JSON.parse(descriptionJson) : undefined
             return resolveId(
               id ?? undefined,
               defaultMessage ?? undefined,
-              description ?? undefined
+              description
             )
           } catch (error) {
             callbackError = {error}

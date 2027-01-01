@@ -5,6 +5,7 @@ import {printAST} from '@formatjs/icu-messageformat-parser/printer.js'
 import {
   interpolateName,
   normalizeMessageWhitespace,
+  stringifyDescription,
 } from '@formatjs/ts-transformer'
 
 import {type NodePath} from '@babel/core'
@@ -81,6 +82,125 @@ function getMessageDescriptorValue(
   return descriptorValue
 }
 
+// JSON-like literal values in an object description. Anything else
+// (identifiers, calls, spreads, computed keys, ...) is dropped, matching
+// the other extractors (#8674).
+function literalToObj(node: t.Node): unknown {
+  switch (node.type) {
+    case 'StringLiteral':
+    case 'BooleanLiteral':
+      return node.value
+    case 'NumericLiteral':
+      // Match the CLI's JSON extraction: `1e999` is `null`, `-0` is `0`.
+      return Number.isFinite(node.value) ? node.value + 0 : null
+    case 'NullLiteral':
+      return null
+    case 'TemplateLiteral':
+      return node.expressions.length === 0
+        ? (node.quasis[0].value.cooked ?? undefined)
+        : undefined
+    case 'TaggedTemplateExpression':
+      return literalToObj(node.quasi)
+    case 'UnaryExpression': {
+      const operand = literalToObj(node.argument)
+      if (typeof operand === 'number') {
+        if (node.operator === '-') {
+          return -operand + 0
+        }
+        if (node.operator === '+') {
+          return operand
+        }
+      }
+      let argument: t.Node = node.argument
+      while (
+        argument.type === 'TSAsExpression' ||
+        argument.type === 'TSSatisfiesExpression' ||
+        argument.type === 'TSNonNullExpression' ||
+        argument.type === 'TSTypeAssertion' ||
+        argument.type === 'TypeCastExpression' ||
+        argument.type === 'ParenthesizedExpression'
+      ) {
+        argument = argument.expression
+      }
+      if (
+        operand === null &&
+        (node.operator === '-' || node.operator === '+') &&
+        (argument.type === 'NumericLiteral' ||
+          argument.type === 'UnaryExpression')
+      ) {
+        // `-1e999` / `+1e999`: the operand already normalized to `null`.
+        return null
+      }
+      return undefined
+    }
+    case 'BinaryExpression': {
+      if (node.operator !== '+') {
+        return undefined
+      }
+      const left = literalToObj(node.left)
+      const right = literalToObj(node.right)
+      return typeof left === 'string' && typeof right === 'string'
+        ? left + right
+        : undefined
+    }
+    case 'ArrayExpression':
+      return node.elements.map(element =>
+        element ? (literalToObj(element) ?? null) : null
+      )
+    case 'ObjectExpression':
+      return objectExpressionToObj(node)
+    case 'TSAsExpression':
+    case 'TSSatisfiesExpression':
+    case 'TSNonNullExpression':
+    case 'TSTypeAssertion':
+    case 'TypeCastExpression':
+    case 'ParenthesizedExpression':
+      return literalToObj(node.expression)
+    default:
+      return undefined
+  }
+}
+
+function objectExpressionToObj(node: t.ObjectExpression): object {
+  const all: Record<string, unknown> = {}
+  for (const prop of node.properties) {
+    if (prop.type !== 'ObjectProperty' || prop.computed) {
+      continue
+    }
+    let key: string | undefined
+    if (prop.key.type === 'Identifier' || prop.key.type === 'StringLiteral') {
+      key = prop.key.type === 'Identifier' ? prop.key.name : prop.key.value
+    } else if (prop.key.type === 'NumericLiteral') {
+      key = String(prop.key.value)
+    }
+    // A literal `__proto__` key sets the prototype instead of defining a
+    // property, so it never reaches the extracted description.
+    if (key === undefined || key === '__proto__') {
+      continue
+    }
+    const value = literalToObj(prop.value)
+    if (value !== undefined) {
+      all[key] = value
+    }
+  }
+  return all
+}
+
+function getDescriptionValue(
+  path?: MessageDescriptorPath['description']
+): string | object | undefined {
+  if (!path) {
+    return undefined
+  }
+  const expression = path.isJSXExpressionContainer()
+    ? unwrapExpression(path.get('expression') as NodePath<any>)
+    : unwrapExpression(path as NodePath<any>)
+  if (expression.isObjectExpression()) {
+    return objectExpressionToObj(expression.node)
+  }
+  return getMessageDescriptorValue(path)
+}
+
 export function createMessageDescriptor(
   propPaths: [
     NodePath<t.JSXIdentifier> | NodePath<t.Identifier>,
@@ -124,7 +244,7 @@ export function evaluateMessageDescriptor(
     },
     preserveWhitespace
   )
-  const description = getMessageDescriptorValue(descriptorPath.description)
+  const description = getDescriptionValue(descriptorPath.description)
 
   // GH #3537: Apply flatten transformation before calling overrideIdFn
   // so that the ID generation sees the same message format as the final output
@@ -147,12 +267,13 @@ export function evaluateMessageDescriptor(
   if (overrideIdFn) {
     id = overrideIdFn(id, defaultMessage, description, filename)
   } else if (!id && idInterpolationPattern && defaultMessage) {
+    const descriptionText = stringifyDescription(description)
     id = interpolateName(
       {resourcePath: filename} as any,
       idInterpolationPattern,
       {
-        content: description
-          ? `${defaultMessage}#${description}`
+        content: descriptionText
+          ? `${defaultMessage}#${descriptionText}`
           : defaultMessage,
       }
     )
