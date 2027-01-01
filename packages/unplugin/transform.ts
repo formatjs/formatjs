@@ -2,14 +2,14 @@ import {
   transformMessages,
   type ResolveMessageId,
 } from '@formatjs/cli-lib/transform'
-import {interpolateName} from '@formatjs/ts-transformer'
+import {interpolateName, stringifyDescription} from '@formatjs/ts-transformer'
 import type {TransformHookFilter} from 'unplugin'
 
 export interface Options {
   overrideIdFn?: (
     id: string | undefined,
     defaultMessage: string | undefined,
-    description: string | undefined,
+    description: string | object | undefined,
     filePath: string
   ) => string
   idInterpolationPattern?: string
@@ -80,12 +80,13 @@ function createIdResolver(
   }
   return (id, defaultMessage, description) => {
     if (id || !defaultMessage) return id
+    const descriptionText = stringifyDescription(description)
     return interpolateName(
       {resourcePath: moduleId} as any,
       idInterpolationPattern,
       {
-        content: description
-          ? `${defaultMessage}#${description}`
+        content: descriptionText
+          ? `${defaultMessage}#${descriptionText}`
           : defaultMessage,
       }
     )

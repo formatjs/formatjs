@@ -42,6 +42,22 @@ describe('transformMessages', () => {
     ])
   })
 
+  it('passes object descriptions to resolveId and hashes them as sorted JSON', () => {
+    const objSource = `$t({defaultMessage: 'Save', description: {text: 'Button in the editor', maxLength: 10}})`
+    expect(
+      transformMessages(objSource, 'a.ts', {
+        idInterpolationPattern: '[sha512:contenthash:base64:6]',
+      })?.code
+    ).toBe(`$t({id: "f3NL2C", defaultMessage: 'Save',})`)
+
+    let seen: string | object | undefined
+    transformMessages(objSource, 'a.ts', {}, (_id, _msg, desc) => {
+      seen = desc
+      return 'custom'
+    })
+    expect(seen).toEqual({text: 'Button in the editor', maxLength: 10})
+  })
+
   it.each([
     ['malformed JSON', '{not valid json'],
     ['JSON without string kind', '{"kind":123,"message":"bad"}'],

@@ -11,7 +11,6 @@ import type {
   EvaluatedString,
 } from '#packages/cli-lib/static-evaluation.js'
 import type {
-  ResolveMessageId,
   TransformMessagesOptions,
   TransformMessagesResult,
 } from '#packages/cli-lib/transform.js'
@@ -120,7 +119,11 @@ export interface NativeBinding {
     source: string,
     moduleId: string,
     opts?: TransformMessagesOptions,
-    resolveId?: ResolveMessageId
+    resolveId?: (
+      id: string | null | undefined,
+      defaultMessage: string | null | undefined,
+      descriptionJson: string | null | undefined
+    ) => string | undefined
   ): TransformMessagesResult | null
   compile(inputFiles: string[], opts?: NativeCompileOptions): string
   compileFolder(

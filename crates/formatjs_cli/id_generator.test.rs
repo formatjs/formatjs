@@ -386,3 +386,79 @@ fn test_generate_id_matches_typescript_cli() {
     // including JSON quotes around the description string
     assert_eq!(id, "rFvuOJ", "Hash should match TypeScript CLI output");
 }
+
+#[test]
+fn test_generate_id_with_object_description() {
+    // Object descriptions hash as sorted JSON, matching ts-transformer's
+    // json-stable-stringify output (#8674), regardless of source key order
+    // or whether a number was written as `10` or `10.0`.
+    for description in [
+        serde_json::json!({"text": "Button in the editor", "maxLength": 10}),
+        serde_json::json!({"maxLength": 10.0, "text": "Button in the editor"}),
+    ] {
+        assert_eq!(
+            generate_id(
+                "[sha512:contenthash:base64:6]",
+                Some("Save"),
+                &Some(description),
+                None
+            )
+            .unwrap(),
+            "f3NL2C"
+        );
+    }
+    assert_eq!(
+        generate_id(
+            "[content]",
+            Some("Save"),
+            &Some(serde_json::json!({
+                "quoted key": {"nested": [1, -2.5, true, null, "x"]},
+                "empty": {}
+            })),
+            None
+        )
+        .unwrap(),
+        "Save#{\"empty\":{},\"quoted key\":{\"nested\":[1,-2.5,true,null,\"x\"]}}"
+    );
+    assert_eq!(
+        generate_id(
+            "[content]",
+            Some("Hello"),
+            &Some(serde_json::json!({})),
+            None
+        )
+        .unwrap(),
+        "Hello#{}"
+    );
+}
+
+#[test]
+fn test_generate_id_object_description_number_formatting() {
+    // Numbers format as JavaScript's JSON.stringify would (#8674).
+    for (value, expected) in [
+        (10.0, "10"),
+        (1.5, "1.5"),
+        (1e20, "100000000000000000000"),
+        (1e21, "1e+21"),
+        (1e-6, "0.000001"),
+        (1e-7, "1e-7"),
+        (-0.0, "0"),
+        (0.1, "0.1"),
+        (0.30000000000000004, "0.30000000000000004"),
+        (9007199254740992.0, "9007199254740992"),
+        (123456789012345680000.0, "123456789012345680000"),
+        (5e-324, "5e-324"),
+        (1.7976931348623157e308, "1.7976931348623157e+308"),
+    ] {
+        assert_eq!(
+            generate_id(
+                "[content]",
+                Some("Hello"),
+                &Some(serde_json::json!({"value": value})),
+                None
+            )
+            .unwrap(),
+            format!("Hello#{{\"value\":{expected}}}")
+        );
+    }
+}

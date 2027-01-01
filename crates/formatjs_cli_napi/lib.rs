@@ -573,7 +573,7 @@ type ResolveId<'a> =
 
 /// Rewrite the message descriptors in a source file. Returns null when there are none.
 ///
-/// `resolve_id` gets the ID, default message and description, and returns the new ID.
+/// `resolve_id` gets the ID, default message and JSON-encoded description, and returns the new ID.
 #[napi]
 pub fn transform(
     source: String,
@@ -595,10 +595,16 @@ pub fn transform(
         cli_transform::collect_messages(&source, &module_id, &options).map_err(to_napi_error)?;
     if let Some(resolve_id) = resolve_id {
         for message in &mut messages {
+            let description_json = message
+                .description
+                .as_ref()
+                .map(serde_json::to_string)
+                .transpose()
+                .map_err(to_napi_error)?;
             message.id = resolve_id.call(FnArgs::from((
                 message.id.clone(),
                 message.default_message.clone(),
-                message.description.clone(),
+                description_json,
             )))?;
         }
     } else if let Some(pattern) = opts.id_interpolation_pattern {

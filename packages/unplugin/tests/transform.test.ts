@@ -298,6 +298,40 @@ describe('@formatjs/unplugin transform', () => {
     })
   })
 
+  test('object description is hashed as sorted JSON (#8674)', () => {
+    const output = t(
+      `defineMessage({defaultMessage: 'Save', description: {text: 'Button in the editor', maxLength: 10}})`,
+      {idInterpolationPattern: '[sha512:contenthash:base64:6]'}
+    )
+    expect(output).toContain('id: "f3NL2C"')
+    expect(output).not.toContain('description')
+  })
+
+  test('object description uses sorted JSON in non-native interpolation patterns (#8674)', () => {
+    const output = t(
+      `defineMessage({defaultMessage: 'Save', description: {text: 'Button in the editor', maxLength: 10}})`,
+      {idInterpolationPattern: '[content]'}
+    )
+    expect(output).toContain(
+      'id: "Save#{\\"maxLength\\":10,\\"text\\":\\"Button in the editor\\"}"'
+    )
+    expect(output).not.toContain('description')
+  })
+
+  test('overrideIdFn receives the object description (#8674)', () => {
+    let seen: string | object | undefined
+    t(
+      `<FormattedMessage defaultMessage="Save" description={{text: 'Button', nested: {maxLength: 10}}} />`,
+      {
+        overrideIdFn: (_id, _defaultMessage, description) => {
+          seen = description
+          return 'x'
+        },
+      }
+    )
+    expect(seen).toEqual({text: 'Button', nested: {maxLength: 10}})
+  })
+
   describe('description removal', () => {
     test('removes description from call expression', () => {
       const input = `intl.formatMessage({id: 'test', defaultMessage: 'Hello', description: 'greeting'})`

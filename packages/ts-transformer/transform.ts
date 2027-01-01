@@ -6,6 +6,7 @@ import {hoistSelectors} from '@formatjs/icu-messageformat-parser/manipulator.js'
 import {printAST} from '@formatjs/icu-messageformat-parser/printer.js'
 import * as stringifyNs from 'json-stable-stringify'
 import {
+  isArrayLiteralExpression,
   isAsExpression,
   isBinaryExpression,
   isCallExpression,
@@ -19,6 +20,8 @@ import {
   isNonNullExpression,
   isNumericLiteral,
   isObjectLiteralExpression,
+  isParenthesizedExpression,
+  isPrefixUnaryExpression,
   isPropertyAccessExpression,
   isPropertyAssignment,
   isSatisfiesExpression,
@@ -56,6 +59,23 @@ import {normalizeMessageWhitespace} from '#packages/ts-transformer/normalize-whi
 import {type MessageDescriptor} from '#packages/ts-transformer/types.js'
 
 const stringify = (stringifyNs as any).default || stringifyNs
+
+/**
+ * The description text hashed into a generated ID: the string itself, or
+ * sorted JSON for an object description, so every extractor generates the
+ * same ID for the same message (#8674).
+ *
+ * @internal
+ */
+export function stringifyDescription(
+  description: string | object | undefined
+): string | undefined {
+  if (!description) {
+    return undefined
+  }
+  return typeof description === 'string' ? description : stringify(description)
+}
+
 export type Extractor = (filePath: string, msgs: MessageDescriptor[]) => void
 export type MetaExtractor = (
   filePath: string,
@@ -129,12 +149,23 @@ function messageASTToTSNode(
   return f.createArrayLiteralExpression(ast.map(el => objToTSNode(el)))
 }
 
-function literalToObj(n: Node): string | number | boolean | undefined {
+// JSON-like literal values in an object description. Anything else
+// (identifiers, calls, spreads, computed keys, ...) is dropped, matching
+// the other extractors (#8674).
+function literalToObj(node: Expression): unknown {
+  const n = unwrapTransparentTypeScriptExpression(node)
   if (isNumericLiteral(n)) {
-    return +n.text
+    // Match the CLI's JSON extraction: `1e999` is `null`, `-0` is `0`.
+    const value = +n.text
+    return Number.isFinite(value) ? value + 0 : null
   }
-  if (isStringLiteral(n)) {
+  if (isStringLiteral(n) || isNoSubstitutionTemplateLiteral(n)) {
     return n.text
+  }
+  if (isTaggedTemplateExpression(n)) {
+    return isNoSubstitutionTemplateLiteral(n.template)
+      ? n.template.text
+      : undefined
   }
   if (n.kind === SyntaxKind.TrueKeyword) {
     return true
@@ -142,20 +173,70 @@ function literalToObj(n: Node): string | number | boolean | undefined {
   if (n.kind === SyntaxKind.FalseKeyword) {
     return false
   }
+  if (n.kind === SyntaxKind.NullKeyword) {
+    return null
+  }
+  if (isPrefixUnaryExpression(n)) {
+    const operand = literalToObj(n.operand)
+    if (typeof operand === 'number') {
+      if (n.operator === SyntaxKind.MinusToken) {
+        return -operand + 0
+      }
+      if (n.operator === SyntaxKind.PlusToken) {
+        return operand
+      }
+    }
+    const inner = unwrapTransparentTypeScriptExpression(n.operand)
+    if (
+      operand === null &&
+      (n.operator === SyntaxKind.MinusToken ||
+        n.operator === SyntaxKind.PlusToken) &&
+      (isNumericLiteral(inner) || isPrefixUnaryExpression(inner))
+    ) {
+      // `-1e999` / `+1e999`: the operand already normalized to `null`.
+      return null
+    }
+    return undefined
+  }
+  if (isBinaryExpression(n) && n.operatorToken.kind === SyntaxKind.PlusToken) {
+    const left = literalToObj(n.left)
+    const right = literalToObj(n.right)
+    return typeof left === 'string' && typeof right === 'string'
+      ? left + right
+      : undefined
+  }
+  if (isArrayLiteralExpression(n)) {
+    return n.elements.map(element => literalToObj(element) ?? null)
+  }
+  if (isObjectLiteralExpression(n)) {
+    return objectLiteralExpressionToObj(n)
+  }
   return undefined
 }
 
 function objectLiteralExpressionToObj(obj: ObjectLiteralExpression): object {
-  return obj.properties.reduce((all: Record<string, any>, prop) => {
-    if (isPropertyAssignment(prop) && prop.name) {
-      if (isIdentifier(prop.name)) {
-        all[prop.name.text] = literalToObj(prop.initializer)
-      } else if (isStringLiteral(prop.name)) {
-        all[prop.name.text] = literalToObj(prop.initializer)
-      }
+  const all: Record<string, unknown> = {}
+  for (const prop of obj.properties) {
+    if (!isPropertyAssignment(prop) || !prop.name) {
+      continue
     }
-    return all
-  }, {})
+    let key: string | undefined
+    if (isIdentifier(prop.name) || isStringLiteral(prop.name)) {
+      key = prop.name.text
+    } else if (isNumericLiteral(prop.name)) {
+      key = String(+prop.name.text)
+    }
+    // A literal `__proto__` key sets the prototype instead of defining a
+    // property, so it never reaches the extracted description.
+    if (key === undefined || key === '__proto__') {
+      continue
+    }
+    const value = literalToObj(prop.initializer)
+    if (value !== undefined) {
+      all[key] = value
+    }
+  }
+  return all
 }
 
 export interface Opts {
@@ -310,7 +391,8 @@ function unwrapTransparentTypeScriptExpression(node: Expression): Expression {
     isAsExpression(current) ||
     isSatisfiesExpression(current) ||
     isNonNullExpression(current) ||
-    isTypeAssertion(current)
+    isTypeAssertion(current) ||
+    isParenthesizedExpression(current)
   ) {
     current = current.expression
   }
@@ -631,16 +713,13 @@ function extractMessageDescriptor(
     switch (typeof overrideIdFn) {
       case 'string':
         if (!msg.id) {
+          const descriptionText = stringifyDescription(msg.description)
           msg.id = interpolateName(
             {resourcePath: sf.fileName} as any,
             overrideIdFn,
             {
-              content: msg.description
-                ? `${msg.defaultMessage}#${
-                    typeof msg.description === 'string'
-                      ? msg.description
-                      : stringify(msg.description)
-                  }`
+              content: descriptionText
+                ? `${msg.defaultMessage}#${descriptionText}`
                 : msg.defaultMessage,
             }
           )
