@@ -22,5 +22,21 @@ ruleTester.run(name, rule, {
               })`,
       errors: [{messageId: 'camelcase'}],
     },
+    {
+      code: `
+              import {defineMessage} from 'react-intl'
+              defineMessage({
+                  defaultMessage: '{itemCount, number} {startDate, date} {startTime, time} {userKind, select, other {x}}'
+              })`,
+      errors: Array.from({length: 4}, () => ({messageId: 'camelcase'})),
+    },
+    {
+      code: `
+              import {defineMessage} from 'react-intl'
+              defineMessage({
+                  defaultMessage: '{kind, select, a {{firstName}} other {<b>{lastName}</b>}}'
+              })`,
+      errors: [{messageId: 'camelcase'}, {messageId: 'camelcase'}],
+    },
   ],
 })

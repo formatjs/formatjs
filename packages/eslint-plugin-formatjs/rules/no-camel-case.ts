@@ -1,8 +1,7 @@
 import {
   type MessageFormatElement,
-  isArgumentElement,
-  isPluralElement,
   parse,
+  TYPE,
 } from '@formatjs/icu-messageformat-parser'
 import type {Node} from 'estree-jsx'
 import type {Rule} from 'eslint'
@@ -23,20 +22,24 @@ const CAMEL_CASE_REGEX = /[A-Z]/
 function verifyAst(ast: MessageFormatElement[]) {
   const errors: {messageId: MessageIds; data: Record<string, string>}[] = []
   for (const el of ast) {
-    if (isArgumentElement(el)) {
-      if (CAMEL_CASE_REGEX.test(el.value)) {
-        errors.push({messageId: 'camelcase', data: {}})
-      }
-      continue
+    switch (el.type) {
+      case TYPE.argument:
+      case TYPE.number:
+      case TYPE.date:
+      case TYPE.time:
+      case TYPE.plural:
+      case TYPE.select:
+        if (CAMEL_CASE_REGEX.test(el.value)) {
+          errors.push({messageId: 'camelcase', data: {}})
+        }
+        break
     }
-    if (isPluralElement(el)) {
-      if (CAMEL_CASE_REGEX.test(el.value)) {
-        errors.push({messageId: 'camelcase', data: {}})
+    if (el.type === TYPE.plural || el.type === TYPE.select) {
+      for (const option of Object.values(el.options)) {
+        errors.push(...verifyAst(option.value))
       }
-      const {options} = el
-      for (const selector of Object.keys(options)) {
-        errors.push(...verifyAst(options[selector].value))
-      }
+    } else if (el.type === TYPE.tag) {
+      errors.push(...verifyAst(el.children))
     }
   }
 

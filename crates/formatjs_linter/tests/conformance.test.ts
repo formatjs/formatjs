@@ -567,6 +567,28 @@ defineMessage({
   defaultMessage: 'a {placeHolder}'
 })`,
   },
+  {
+    name: 'valid: uppercase only in a style, a selector and a tag',
+    expectValid: true,
+    code: `import {defineMessage} from 'react-intl'
+defineMessage({
+  defaultMessage: '<Link>{at, date, ::MMMd} {kind, select, Foo {a} other {b}}</Link>'
+})`,
+  },
+  {
+    name: 'invalid: camelCase number, date, time and select arguments',
+    code: `import {defineMessage} from 'react-intl'
+defineMessage({
+  defaultMessage: '{itemCount, number} {startDate, date} {startTime, time, short} {userKind, select, other {x}}'
+})`,
+  },
+  {
+    name: 'invalid: camelCase placeholders inside select options and tags',
+    code: `import {defineMessage} from 'react-intl'
+defineMessage({
+  defaultMessage: '{kind, select, a {{firstName}} other {<b>{lastName}</b>}}'
+})`,
+  },
 ])
 
 // 9. no-complex-selectors
