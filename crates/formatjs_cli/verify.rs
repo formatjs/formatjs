@@ -692,12 +692,26 @@ fn extract_parse_error_code(msg: &str) -> Option<String> {
 /// Format error message to match TypeScript CLI output
 fn format_error_message(msg: &str) -> String {
     // Remove quotes around variable names
-    let msg = msg.replace("'", "");
+    let mut msg = msg.replace("'", "");
 
-    // Normalize type names to lowercase (Number -> number, Date -> date, Time -> time)
-    let msg = msg.replace("Number", "number");
-    let msg = msg.replace("Date", "date");
-    let msg = msg.replace("Time", "time");
+    // Normalize type names to lowercase (Number -> number, Date -> date, Time -> time), only where a
+    // type stands: a variable or a message ID may hold the same letters (orderDate)
+    for (name, lower) in [("Number", "number"), ("Date", "date"), ("Time", "time")] {
+        msg = msg
+            .replace(
+                &format!(" of type {name} in message"),
+                &format!(" of type {lower} in message"),
+            )
+            .replace(
+                &format!(" has conflicting types: {name} vs "),
+                &format!(" has conflicting types: {lower} vs "),
+            );
+        if msg.contains(" has conflicting types: ")
+            && let Some(head) = msg.strip_suffix(&format!(" vs {name}"))
+        {
+            msg = format!("{head} vs {lower}");
+        }
+    }
 
     // Handle "Different number of variables" messages
     // The Rust ICU parser doesn't preserve variable order, so we need to extract and sort them
