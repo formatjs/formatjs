@@ -257,7 +257,9 @@ export const rule: Rule.RuleModule = {
       },
 
       // Children expression container
-      'JSXElement > JSXExpressionContainer': (node: JSXExpressionContainer) => {
+      ':matches(JSXElement, JSXFragment) > JSXExpressionContainer': (
+        node: JSXExpressionContainer
+      ) => {
         if (shouldSkipCurrentJsxElement()) {
           return
         }

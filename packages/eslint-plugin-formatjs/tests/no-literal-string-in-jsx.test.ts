@@ -176,6 +176,17 @@ ruleTester.run(name, rule, {
   ],
   invalid: [
     {
+      code: "<>{'test'}</>",
+      errors: [{message: 'Cannot have untranslated text in JSX'}],
+    },
+    {
+      code: "<div><>{a ? 'yes' : 'no'}</></div>",
+      errors: [
+        {message: 'Cannot have untranslated text in JSX'},
+        {message: 'Cannot have untranslated text in JSX'},
+      ],
+    },
+    {
       code: '<h1>Test</h1>',
       errors: [{messageId: 'noLiteralStringInJsx'}],
     },

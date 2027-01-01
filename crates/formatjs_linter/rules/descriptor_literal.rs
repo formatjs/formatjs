@@ -7,7 +7,8 @@ use crate::util::{
 };
 use oxc_ast::ast::{
     BinaryOperator, Expression, JSXAttribute, JSXAttributeItem, JSXAttributeName,
-    JSXAttributeValue, JSXChild, JSXElement, ObjectExpression, ObjectPropertyKind, PropertyKey,
+    JSXAttributeValue, JSXChild, JSXElement, JSXFragment, ObjectExpression, ObjectPropertyKind,
+    PropertyKey,
 };
 use oxc_span::{GetSpan, Span};
 use regex::{Regex, RegexBuilder};
@@ -320,6 +321,20 @@ pub fn check_no_literal_string_in_jsx(ctx: &mut LintContext<'_>, el: &JSXElement
     }
 }
 
+/// A fragment has no tag for the options to match, so its children are always checked.
+pub fn check_no_literal_string_in_jsx_fragment(ctx: &mut LintContext<'_>, frag: &JSXFragment<'_>) {
+    let entry = &ctx.config.rules.no_literal_string_in_jsx;
+    if !entry.severity.is_enabled() {
+        return;
+    }
+    check_jsx_children(
+        ctx,
+        &frag.children,
+        entry.severity,
+        &entry.options.values.exclude,
+    );
+}
+
 fn check_jsx_attribute_value(
     ctx: &mut LintContext<'_>,
     attr: &JSXAttribute<'_>,
@@ -392,10 +407,8 @@ fn check_jsx_children(
                     );
                 }
             }
-            JSXChild::Fragment(frag) => {
-                check_jsx_children(ctx, &frag.children, severity, exclude_values);
-            }
-            JSXChild::Element(_) | JSXChild::Spread(_) => {}
+            // Elements and fragments are visited on their own.
+            JSXChild::Element(_) | JSXChild::Fragment(_) | JSXChild::Spread(_) => {}
         }
     }
 }

@@ -783,6 +783,19 @@ runConformanceCases('no-literal-string-in-jsx', [
     code: `<div>Hello world</div>`,
   },
   {
+    name: 'valid: translated children of a fragment',
+    expectValid: true,
+    code: `<>{f("message")} <div>{b}</div></>`,
+  },
+  {
+    name: 'invalid: literal strings in a fragment',
+    code: `<>Hello {'world'} {cond ? 'yes' : 'no'}</>`,
+  },
+  {
+    name: 'invalid: literal strings in fragments inside elements and expressions',
+    code: `<div><>{'Hello'} <>{'world'}</></>{cond && <>Bye</>}</div>`,
+  },
+  {
     name: 'invalid: built-in aria-label literal string',
     code: `<div aria-label="Close dialog" />`,
   },
