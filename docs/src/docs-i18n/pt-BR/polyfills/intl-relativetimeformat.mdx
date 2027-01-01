@@ -80,6 +80,9 @@ A implementação trata automaticamente formas de plural usando `Intl.PluralRule
 
 ```js
 import '@formatjs/intl-relativetimeformat/polyfill.js'
+import '@formatjs/intl-relativetimeformat/locale-data/en.js'
+import '@formatjs/intl-relativetimeformat/locale-data/fr.js'
+import '@formatjs/intl-relativetimeformat/locale-data/ar.js'
 
 // Basic usage with numeric: 'always' (default)
 const rtf = new Intl.RelativeTimeFormat('en', {style: 'long'})
