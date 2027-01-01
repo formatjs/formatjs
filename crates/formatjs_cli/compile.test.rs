@@ -468,6 +468,7 @@ fn test_compile_locale_dependent_hour_to_ast() {
         None,
         false,
         true,
+        None,
     )
     .unwrap();
     let json: Value = serde_json::from_str(&output).unwrap();
