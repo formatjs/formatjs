@@ -472,6 +472,21 @@ fn test_extract_base_dir() {
 }
 
 #[test]
+fn test_glob_match_path() {
+    assert!(glob_match_path("*.json", Path::new("./en.json")));
+    assert!(glob_match_path("*.json", Path::new("en.json")));
+    assert!(!glob_match_path("*.json", Path::new("./app/en.json")));
+    assert!(glob_match_path("./*.json", Path::new("./en.json")));
+    assert!(glob_match_path("./*.json", Path::new("en.json")));
+    assert!(!glob_match_path("*/en.json", Path::new("./en.json")));
+    assert!(glob_match_path("*/en.json", Path::new("./app/en.json")));
+    assert!(glob_match_path("**/*.json", Path::new("./en.json")));
+    assert!(glob_match_path("**/*.json", Path::new("./app/en.json")));
+    assert!(glob_match_path("*.json", Path::new(r".\en.json")));
+    assert!(!glob_match_path("*/en.json", Path::new(r".\en.json")));
+}
+
+#[test]
 fn test_resolve_files_with_ignore_patterns() {
     let temp_dir = tempfile::tempdir().unwrap();
     let src_dir = temp_dir.path().join("src");

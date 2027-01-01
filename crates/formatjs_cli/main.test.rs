@@ -240,7 +240,12 @@ fn compile_globs_without_a_folder_match_the_current_directory() {
 
     // Absolute because the commands below run from the temp directory.
     let binary = std::fs::canonicalize(std::env::var("FORMATJS_TEST_CLI").unwrap()).unwrap();
-    for pattern in ["*.json", "{en,fr}.json", "*/en.json"] {
+    for (pattern, expected) in [
+        ("*.json", "root"),
+        ("{en,fr}.json", "root"),
+        ("./*.json", "root"),
+        ("*/en.json", "nested"),
+    ] {
         let output = Command::new(&binary)
             .args(["compile", pattern])
             .current_dir(root)
@@ -248,6 +253,6 @@ fn compile_globs_without_a_folder_match_the_current_directory() {
             .unwrap();
         assert!(output.status.success(), "{pattern}: {output:?}");
         let messages: serde_json::Value = serde_json::from_slice(&output.stdout).unwrap();
-        assert_eq!(messages, serde_json::json!({"id": "root"}), "{pattern}");
+        assert_eq!(messages, serde_json::json!({"id": expected}), "{pattern}");
     }
 }

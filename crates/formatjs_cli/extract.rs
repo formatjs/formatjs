@@ -513,20 +513,20 @@ pub fn extract_base_dir(pattern: &str) -> PathBuf {
     }
 }
 
-/// Match a file path against a glob pattern, handling the leading `./` that
-/// `WalkDir::new(".")` prepends for relative patterns.
-pub(crate) fn glob_match_path(pattern: &str, path: &Path) -> bool {
+/// Match a file path against a glob pattern, stripping the synthetic leading
+/// `./` (or `.\`) that `WalkDir::new(".")` prepends so patterns like `*.json`
+/// match `./en.json` and patterns like `*/en.json` do not falsely match `./en.json`.
+pub fn glob_match_path(pattern: &str, path: &Path) -> bool {
     let path_str = path.to_string_lossy();
-    if fast_glob::glob_match(pattern, path_str.as_ref()) {
-        return true;
-    }
-    if let Some(stripped) = path_str
+    let normalized_pattern = pattern
+        .strip_prefix("./")
+        .or_else(|| pattern.strip_prefix(".\\"))
+        .unwrap_or(pattern);
+    let normalized_path = path_str
         .strip_prefix("./")
         .or_else(|| path_str.strip_prefix(".\\"))
-    {
-        return fast_glob::glob_match(pattern, stripped);
-    }
-    false
+        .unwrap_or(path_str.as_ref());
+    fast_glob::glob_match(normalized_pattern, normalized_path)
 }
 
 /// Resolve files from glob patterns, excluding ignore patterns.
