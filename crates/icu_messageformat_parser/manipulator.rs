@@ -512,21 +512,38 @@ pub fn is_structurally_same(
     b: &[MessageFormatElement],
     context: String,
 ) -> StructuralComparisonResult {
+    // Panic on conflicting variable types within a single message
+    // (maintains compatibility with TypeScript implementation)
+    try_is_structurally_same(a, b, context).unwrap_or_else(|e| panic!("{}", e))
+}
+
+/// Tries to check if two ASTs are structurally the same.
+///
+/// This is the same as `is_structurally_same` but returns an error instead of panicking when
+/// one of the ASTs can't be compared.
+///
+/// # Errors
+///
+/// Returns `ManipulatorError::ConflictingVariableType` if one of the ASTs uses the same variable
+/// with conflicting types (e.g., `{x, number}` and `{x, date}`).
+pub fn try_is_structurally_same(
+    a: &[MessageFormatElement],
+    b: &[MessageFormatElement],
+    context: String,
+) -> Result<StructuralComparisonResult, ManipulatorError> {
     let mut a_vars = IndexMap::new();
     let mut b_vars = IndexMap::new();
 
-    // Panic on conflicting variable types within a single message
-    // (maintains compatibility with TypeScript implementation)
-    collect_variables(a, &mut a_vars).unwrap_or_else(|e| panic!("{}", e));
-    collect_variables(b, &mut b_vars).unwrap_or_else(|e| panic!("{}", e));
+    collect_variables(a, &mut a_vars)?;
+    collect_variables(b, &mut b_vars)?;
 
     // Check if they have the same number of variables
     if a_vars.len() != b_vars.len() {
-        return Err(StructuralComparisonError::DifferentVariableCount {
+        return Ok(Err(StructuralComparisonError::DifferentVariableCount {
             a_vars: a_vars.keys().cloned().collect(),
             b_vars: b_vars.keys().cloned().collect(),
             context: Some(context),
-        });
+        }));
     }
 
     // Check if all variables match with the same types
@@ -534,13 +551,13 @@ pub fn is_structurally_same(
         if !b_vars.get(key).is_some_and(|b_types| {
             a_types.len() == b_types.len() && a_types.iter().all(|t| b_types.contains(t))
         }) {
-            return Err(StructuralComparisonError::MissingVariable {
+            return Ok(Err(StructuralComparisonError::MissingVariable {
                 variable: key.clone(),
                 var_type: a_types[0],
                 context: Some(context.clone()),
-            });
+            }));
         }
     }
 
-    Ok(())
+    Ok(Ok(()))
 }

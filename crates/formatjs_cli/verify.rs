@@ -743,7 +743,7 @@ fn compare_message_structure(
     target: &str,
     message_id: Option<&str>,
 ) -> Result<(bool, Option<String>)> {
-    use formatjs_icu_messageformat_parser::{Parser, ParserOptions, is_structurally_same};
+    use formatjs_icu_messageformat_parser::{Parser, ParserOptions, try_is_structurally_same};
 
     // Parse source message
     let parser_options = ParserOptions::default();
@@ -760,8 +760,10 @@ fn compare_message_structure(
 
     // Compare AST structures with message ID as context
     let context = message_id.unwrap_or("unknown");
-    match is_structurally_same(&source_ast, &target_ast, context.to_string()) {
-        Ok(()) => Ok((true, None)),
-        Err(e) => Ok((false, Some(e.to_string()))),
+    match try_is_structurally_same(&source_ast, &target_ast, context.to_string()) {
+        Ok(Ok(())) => Ok((true, None)),
+        Ok(Err(e)) => Ok((false, Some(e.to_string()))),
+        // One of the messages uses a variable with conflicting types
+        Err(e) => Ok((false, Some(format!("[{}] {}", context, e)))),
     }
 }

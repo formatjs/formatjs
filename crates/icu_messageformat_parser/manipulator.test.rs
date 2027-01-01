@@ -422,5 +422,9 @@ fn test_date_time_still_rejects_incompatible_types() {
             std::panic::catch_unwind(|| is_structurally_same(&ast, &ast, "conflict".to_string()))
                 .is_err()
         );
+        assert!(matches!(
+            try_is_structurally_same(&ast, &ast, "conflict".to_string()),
+            Err(ManipulatorError::ConflictingVariableType { variable, .. }) if variable == "x"
+        ));
     }
 }
