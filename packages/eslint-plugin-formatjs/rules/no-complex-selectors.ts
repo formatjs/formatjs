@@ -94,7 +94,7 @@ function checkNode(context: Rule.RuleContext, node: Node) {
         messageId: 'parseError',
         data: {error: e instanceof Error ? e.message : String(e)},
       })
-      return
+      continue
     }
 
     const complexity = calculateComplexity(ast)

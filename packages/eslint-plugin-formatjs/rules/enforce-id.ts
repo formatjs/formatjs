@@ -55,7 +55,7 @@ function checkNode(
         node: messageDescriptorNode ?? node,
         messageId: 'enforceId',
       })
-      return
+      continue
     }
 
     if (idInterpolationPattern) {

@@ -87,6 +87,15 @@ ruleTester.run(name, rule, {
     },
   ],
   invalid: [
+    // A message that can't be parsed doesn't hide the ones after it.
+    {
+      code: `
+defineMessages({
+  first: {defaultMessage: '{'},
+  second: {defaultMessage: 'Hello '},
+})`,
+      errors: [{messageId: 'parseError'}, {messageId: 'trailingWhitespace'}],
+    },
     {
       code: `import {defineMessage} from 'react-intl'; defineMessage({defaultMessage: '{count, plural, other {#items}}'})`,
       errors: [{messageId: 'placeholderAdjacentToWord'}],
