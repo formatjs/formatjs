@@ -225,6 +225,59 @@ fn follow_links_flags_control_symlink_traversal() {
     }
 }
 
+#[cfg(unix)]
+#[test]
+fn ignored_folders_are_not_entered() {
+    let directory = tempfile::tempdir().unwrap();
+    let root = directory.path();
+    for package in ["a", "b"] {
+        let folder = root.join("packages").join(package);
+        std::fs::create_dir_all(folder.join("node_modules")).unwrap();
+        std::fs::write(
+            folder.join("app.ts"),
+            format!("intl.formatMessage({{id: '{package}', defaultMessage: 'Hi'}});"),
+        )
+        .unwrap();
+    }
+    // Two packages that depend on each other, the way pnpm links them.
+    for (package, dependency) in [("a", "b"), ("b", "a")] {
+        std::os::unix::fs::symlink(
+            root.join("packages").join(dependency),
+            root.join("packages")
+                .join(package)
+                .join("node_modules")
+                .join(dependency),
+        )
+        .unwrap();
+    }
+
+    let binary = std::fs::canonicalize(std::env::var("FORMATJS_TEST_CLI").unwrap()).unwrap();
+    let run = |ignore: &str| {
+        Command::new(&binary)
+            .args([
+                "extract",
+                "packages/**/*.ts",
+                "--throws",
+                "--ignore",
+                ignore,
+            ])
+            .current_dir(root)
+            .output()
+            .unwrap()
+    };
+    // Entering node_modules ends in a symlink loop, which --throws reports.
+    for ignore in ["**/node_modules/**", "packages/*/node_modules/**"] {
+        let output = run(ignore);
+        assert!(output.status.success(), "{ignore}: {output:?}");
+        let messages: serde_json::Value = serde_json::from_slice(&output.stdout).unwrap();
+        assert_eq!(messages.as_object().unwrap().len(), 2, "{ignore}");
+    }
+    // These patterns leave some files below the folder in, so it is still read.
+    for ignore in ["**/node_modules/**/*.js", "!**/node_modules/**"] {
+        assert!(!run(ignore).status.success(), "{ignore}");
+    }
+}
+
 #[test]
 fn compile_globs_without_a_folder_match_the_current_directory() {
     let directory = tempfile::tempdir().unwrap();

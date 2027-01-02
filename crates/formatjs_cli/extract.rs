@@ -596,7 +596,10 @@ fn resolve_files_from_globs(
             }
         }
 
-        for entry in crate::walk_dir(&base_dir, follow_links) {
+        for entry in crate::walk_dir(&base_dir, follow_links)
+            .into_iter()
+            .filter_entry(|entry| !is_ignored_dir(entry, ignore))
+        {
             let entry = match entry {
                 Ok(entry) => entry,
                 Err(error) => {
@@ -639,6 +642,21 @@ fn resolve_files_from_globs(
 /// Check if a path should be ignored
 fn should_ignore(path: &Path, patterns: &[String]) -> bool {
     patterns.iter().any(|p| glob_match_path(p, path))
+}
+
+/// Check if the ignore patterns cover everything below a directory, so that it
+/// doesn't have to be entered.
+///
+/// The packages of a pnpm workspace link to each other in their `node_modules`.
+/// Following those links visits a package once per path that leads to it, which
+/// practically never ends in a large workspace.
+pub(crate) fn is_ignored_dir(entry: &walkdir::DirEntry, patterns: &[String]) -> bool {
+    entry.file_type().is_dir()
+        && patterns
+            .iter()
+            .filter(|pattern| !pattern.starts_with('!'))
+            .filter_map(|pattern| pattern.strip_suffix("/**"))
+            .any(|dir_pattern| glob_match_path(dir_pattern, entry.path()))
 }
 
 /// Check if file has supported extension
