@@ -44,7 +44,7 @@ version = "0.0.0"
 dependencies = [
  "icu_calendar",
  "temporal_rs",
- "timezone_provider",
+ "timezone_provider 0.2.6",
  "writeable",
 ]
 
@@ -236,10 +236,10 @@ dependencies = [
 ]
 
 [[package]]
-name = "temporal_rs"
-version = "0.2.6"
+name = "temporal"
+version = "1.0.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "1a978fef907a27736827d336c0bfaab14fb8a7509dd6dc2b43c44e51d59aca5b"
+checksum = "2ff7795e3dc37fc698aa35a8505695742e20491088a177033f20bc1a5432e4e3"
 dependencies = [
  "calendrical_calculations",
  "core_maths",
@@ -247,10 +247,26 @@ dependencies = [
  "icu_locale_core",
  "ixdtf",
  "num-traits",
- "timezone_provider",
+ "temporal_utils",
+ "timezone_provider 1.0.0",
  "tinystr",
  "writeable",
 ]
+
+[[package]]
+name = "temporal_rs"
+version = "1.0.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "31c881e293cd4dc80af613016798b721c116e63d1eadde8de814f5c1c53dfda0"
+dependencies = [
+ "temporal",
+]
+
+[[package]]
+name = "temporal_utils"
+version = "1.0.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "ac381140719b7f1951b3c1766f71eee3c3c72ab59fcdb85509a09f7a09567be3"
 
 [[package]]
 name = "timezone_provider"
@@ -258,6 +274,18 @@ version = "0.2.6"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "89ec4f4eebb4817fde02a411aedc7ac5f66c89c68c49e5d4b17a8139f077af52"
 dependencies = [
+ "tinystr",
+ "zerotrie",
+ "zerovec",
+]
+
+[[package]]
+name = "timezone_provider"
+version = "1.0.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "381c13b3dc290419eadd62daa471cf8e63b39f497c540998dc5ed0a3ae13ba07"
+dependencies = [
+ "temporal_utils",
  "tinystr",
  "zerotrie",
  "zerovec",
