@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.5.9](https://github.com/formatjs/formatjs/compare/formatjs_intl_hermes_v0.5.8...formatjs_intl_hermes_v0.5.9) (2027-01-02)
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * formatjs_intl_segmenter bumped from 1.0.5 to 1.0.6
+    * formatjs_intl_relativetimeformat bumped from 0.2.8 to 0.2.9
+    * formatjs_intl_datetimeformat bumped from 1.2.7 to 1.2.8
+    * formatjs_intl_datetimeformat_calendars bumped from 1.0.10 to 1.0.11
+
 ## [0.5.8](https://github.com/formatjs/formatjs/compare/formatjs_intl_hermes_v0.5.7...formatjs_intl_hermes_v0.5.8) (2026-12-29)
 
 

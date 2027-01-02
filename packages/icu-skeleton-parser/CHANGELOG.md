@@ -3,6 +3,13 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [2.2.1](https://github.com/formatjs/formatjs/compare/@formatjs/icu-skeleton-parser@2.2.0...@formatjs/icu-skeleton-parser@2.2.1) (2027-01-02)
+
+
+### Bug Fixes
+
+* **@formatjs/icu-skeleton-parser:** keep the hour of j skeletons in precompiled messages ([#8718](https://github.com/formatjs/formatjs/issues/8718)) ([e6d0932](https://github.com/formatjs/formatjs/commit/e6d09322fdafdfb2901fe0b4489997b1b5530551))
+
 ## [2.2.0](https://github.com/formatjs/formatjs/compare/@formatjs/icu-skeleton-parser@2.1.13...@formatjs/icu-skeleton-parser@2.2.0) (2026-12-29)
 
 

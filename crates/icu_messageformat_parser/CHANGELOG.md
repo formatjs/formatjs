@@ -1,5 +1,19 @@
 # Changelog
 
+## [2.0.4](https://github.com/formatjs/formatjs/compare/formatjs_icu_messageformat_parser_v2.0.3...formatjs_icu_messageformat_parser_v2.0.4) (2027-01-02)
+
+
+### Bug Fixes
+
+* **formatjs_cli:** report conflicting variable types in verify instead of aborting ([#8720](https://github.com/formatjs/formatjs/issues/8720)) ([e3eda02](https://github.com/formatjs/formatjs/commit/e3eda02dd97c786d965c8d106edd15a307da6565))
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * formatjs_icu_skeleton_parser bumped from 0.2.0 to 0.2.1
+
 ## [2.0.3](https://github.com/formatjs/formatjs/compare/formatjs_icu_messageformat_parser_v2.0.2...formatjs_icu_messageformat_parser_v2.0.3) (2026-12-29)
 
 

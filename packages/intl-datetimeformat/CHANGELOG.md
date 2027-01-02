@@ -3,6 +3,18 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [9.0.3](https://github.com/formatjs/formatjs/compare/@formatjs/intl-datetimeformat@9.0.2...@formatjs/intl-datetimeformat@9.0.3) (2027-01-02)
+
+
+### Bug Fixes
+
+* **@formatjs/intl-datetimeformat:** keep the requested date widths in ranges with a time ([#8704](https://github.com/formatjs/formatjs/issues/8704)) ([b21faea](https://github.com/formatjs/formatjs/commit/b21faeae1156e079eaa3046ce34f2f951efad57a))
+
+
+### Performance Improvements
+
+* **@formatjs/intl-datetimeformat:** expand range patterns when a locale first formats ([#8732](https://github.com/formatjs/formatjs/issues/8732)) ([8b7065d](https://github.com/formatjs/formatjs/commit/8b7065d9a0a21bc51add59ba2ab75d8e1a8b6ab5))
+
 ## [9.0.2](https://github.com/formatjs/formatjs/compare/@formatjs/intl-datetimeformat@9.0.1...@formatjs/intl-datetimeformat@9.0.2) (2026-12-29)
 
 

@@ -3,6 +3,22 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [6.2.5](https://github.com/formatjs/formatjs/compare/@formatjs/intl@6.2.4...@formatjs/intl@6.2.5) (2027-01-02)
+
+
+### Bug Fixes
+
+* **@formatjs/intl:** fall back when a compiled message is empty ([#8703](https://github.com/formatjs/formatjs/issues/8703)) ([44cfb84](https://github.com/formatjs/formatjs/commit/44cfb845d223f84add1f04f0f98d331070881ba1))
+* **intl-messageformat:** format date and time skeletons in the configured time zone ([#8700](https://github.com/formatjs/formatjs/issues/8700)) ([180159e](https://github.com/formatjs/formatjs/commit/180159e20f4c5afdb27d49cc0da944834af78347))
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @formatjs/icu-messageformat-parser bumped to 3.5.25
+    * intl-messageformat bumped to 13.1.1
+
 ## [6.2.4](https://github.com/formatjs/formatjs/compare/@formatjs/intl@6.2.3...@formatjs/intl@6.2.4) (2026-12-29)
 
 
