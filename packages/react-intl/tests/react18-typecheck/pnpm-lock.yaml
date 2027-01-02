@@ -192,8 +192,8 @@ importers:
         specifier: 6.2.3
         version: 6.2.3
       intl-messageformat:
-        specifier: 12.2.2
-        version: 12.2.2
+        specifier: 13.0.0
+        version: 13.0.0
       react:
         specifier: 18.3.1
         version: 18.3.1
@@ -365,9 +365,6 @@ packages:
   csstype@3.2.3:
     resolution: {integrity: sha512-z1HGKcYy2xA8AGQfwrn0PAy+PB7X/GSj3UVJW9qKyn43xWa+gl5nXmU4qqLMRzWVLFC8KusUX8T/0kCiOYpAIQ==}
 
-  intl-messageformat@12.2.2:
-    resolution: {integrity: sha512-tDkCDsIeW9iuvFeowjsbwmGZbYUbnqVkanDlgkzUZl1H5Um7Tp7OJEHNeUpW5MQo5MxEM2XzPt8IZJ5TFv47YQ==}
-
   intl-messageformat@13.0.0:
     resolution: {integrity: sha512-vsGvnD+9LZNd069hpMX8kOQKFQLcoRoFhnO9bTtDUIG1oaBN1/zhk2XxmDZaEZKO0VTazCfB3MK3P6YL7B3Qrg==}
 
@@ -486,11 +483,6 @@ snapshots:
     optional: true
 
   csstype@3.2.3: {}
-
-  intl-messageformat@12.2.2:
-    dependencies:
-      '@formatjs/fast-memoize': 3.1.8
-      '@formatjs/icu-messageformat-parser': 3.5.23
 
   intl-messageformat@13.0.0:
     dependencies:
