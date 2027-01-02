@@ -36,6 +36,20 @@ ruleTester.run(name, rule, {
     },
   ],
   invalid: [
+    // A message that can't be parsed doesn't hide the ones after it.
+    {
+      code: `
+defineMessages({
+  first: {defaultMessage: '{'},
+  second: {defaultMessage: 'two  spaces'},
+})`,
+      errors: [{messageId: 'parseError'}, {messageId: 'noMultipleWhitespaces'}],
+      output: `
+defineMessages({
+  first: {defaultMessage: '{'},
+  second: {defaultMessage: "two spaces"},
+})`,
+    },
     {
       code: "import {defineMessage} from 'react-intl';defineMessage({defaultMessage: 'a \
                   {placeHolder}'})",

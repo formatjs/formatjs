@@ -195,7 +195,7 @@ function checkNode(
         messageId: 'parseError',
         data: {error: e instanceof Error ? e.message : String(e)},
       })
-      return
+      continue
     }
 
     const issues = findMessageIssues(ast, allowlist)

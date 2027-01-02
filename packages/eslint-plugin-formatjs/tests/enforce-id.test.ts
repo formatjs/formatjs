@@ -35,6 +35,16 @@ ruleTester.run(name, rule, {
     {code: emptyFnCall.code, options},
   ],
   invalid: [
+    // Every message without an id is reported, not only the first.
+    {
+      code: `
+defineMessages({
+  first: {defaultMessage: 'a'},
+  second: {defaultMessage: 'b'},
+})`,
+      options: [{idInterpolationPattern: ''}],
+      errors: [{messageId: 'enforceId'}, {messageId: 'enforceId'}],
+    },
     {
       code: `
 intl.formatMessage({ id: 'foo', defaultMessage: '{count, plural, one {#} other {# more}}', description: 'asd'})`,

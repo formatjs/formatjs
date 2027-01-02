@@ -31,6 +31,16 @@ ruleTester.run(name, rule, {
     },
   ],
   invalid: [
+    // A message that can't be parsed doesn't hide the ones after it.
+    {
+      code: `
+defineMessages({
+  first: {defaultMessage: '{'},
+  second: {defaultMessage: '{n, plural, one {a} other {b}}'},
+})`,
+      options: [{limit: 1}],
+      errors: [{messageId: 'parseError'}, {messageId: 'tooComplex'}],
+    },
     // Syntax error
     {
       code: `
