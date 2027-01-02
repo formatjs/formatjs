@@ -38,8 +38,8 @@
   },
   "dependencies": {
     "@bazel/runfiles": "6",
-    "@emnapi/core": "2.0.0-beta.6",
-    "@emnapi/runtime": "2.0.0-beta.6",
+    "@emnapi/core": "2.0.0-rc.1",
+    "@emnapi/runtime": "2.0.0-rc.1",
     "@types/node": "22 || 24 || 26",
     "commander": "15",
     "fast-glob": "3",

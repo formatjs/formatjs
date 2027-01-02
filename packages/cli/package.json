@@ -32,8 +32,8 @@
     "formatjs": "bin/formatjs"
   },
   "dependencies": {
-    "@emnapi/core": "2.0.0-beta.6",
-    "@emnapi/runtime": "2.0.0-beta.6"
+    "@emnapi/core": "2.0.0-rc.1",
+    "@emnapi/runtime": "2.0.0-rc.1"
   },
   "optionalDependencies": {
     "@formatjs/cli-native-darwin-arm64": "workspace:*",
