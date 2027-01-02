@@ -3,6 +3,21 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [6.0.1](https://github.com/formatjs/formatjs/compare/@formatjs/ts-transformer@6.0.0...@formatjs/ts-transformer@6.0.1) (2027-01-02)
+
+
+### Bug Fixes
+
+* **@formatjs/ts-transformer:** keep spread attributes of JSX messages ([#8705](https://github.com/formatjs/formatjs/issues/8705)) ([ce3ad6e](https://github.com/formatjs/formatjs/commit/ce3ad6eb4c74daf6fc71c3a29d59e8d0cfad9eea))
+* standardize object description ID generation across extractors ([#8735](https://github.com/formatjs/formatjs/issues/8735)) ([73479f9](https://github.com/formatjs/formatjs/commit/73479f91a1454dde9b5432736955682ac15b110a))
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @formatjs/icu-messageformat-parser bumped to 3.5.25
+
 ## [6.0.0](https://github.com/formatjs/formatjs/compare/@formatjs/ts-transformer@5.0.0...@formatjs/ts-transformer@6.0.0) (2026-12-29)
 
 

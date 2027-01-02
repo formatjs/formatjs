@@ -3,6 +3,26 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [3.0.1](https://github.com/formatjs/formatjs/compare/@formatjs/unplugin@3.0.0...@formatjs/unplugin@3.0.1) (2027-01-02)
+
+
+### Bug Fixes
+
+* standardize object description ID generation across extractors ([#8735](https://github.com/formatjs/formatjs/issues/8735)) ([73479f9](https://github.com/formatjs/formatjs/commit/73479f91a1454dde9b5432736955682ac15b110a))
+
+
+### Performance Improvements
+
+* **@formatjs/unplugin:** run the source transform in native code ([#8708](https://github.com/formatjs/formatjs/issues/8708)) ([2918172](https://github.com/formatjs/formatjs/commit/2918172bdf95db83da3c5f7bbb972f3ad9a6da26))
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @formatjs/cli-lib bumped to 11.1.0
+    * @formatjs/ts-transformer bumped to 6.0.1
+
 ## [3.0.0](https://github.com/formatjs/formatjs/compare/@formatjs/unplugin@2.1.13...@formatjs/unplugin@3.0.0) (2026-12-29)
 
 

@@ -3,6 +3,16 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [2.1.12](https://github.com/formatjs/formatjs/compare/@formatjs/svelte-intl@2.1.11...@formatjs/svelte-intl@2.1.12) (2027-01-02)
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @formatjs/icu-messageformat-parser bumped to 3.5.25
+    * @formatjs/intl bumped to 6.2.5
+
 ## [2.1.11](https://github.com/formatjs/formatjs/compare/@formatjs/svelte-intl@2.1.10...@formatjs/svelte-intl@2.1.11) (2026-12-29)
 
 

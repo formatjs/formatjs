@@ -1,5 +1,12 @@
 # Changelog
 
+## [2.0.7](https://github.com/formatjs/formatjs/compare/@formatjs/temporal@2.0.6...@formatjs/temporal@2.0.7) (2027-01-02)
+
+
+### Bug Fixes
+
+* make bazel test //... pass on macOS ([#8730](https://github.com/formatjs/formatjs/issues/8730)) ([dc594b1](https://github.com/formatjs/formatjs/commit/dc594b115b14e1aec8377e54b9a171a5a44b2ec4))
+
 ## [2.0.6](https://github.com/formatjs/formatjs/compare/@formatjs/temporal@2.0.5...@formatjs/temporal@2.0.6) (2026-12-29)
 
 ## [2.0.5](https://github.com/formatjs/formatjs/compare/@formatjs/temporal@2.0.4...@formatjs/temporal@2.0.5) (2026-12-21)

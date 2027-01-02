@@ -3,6 +3,16 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [8.1.12](https://github.com/formatjs/formatjs/compare/vue-intl@8.1.11...vue-intl@8.1.12) (2027-01-02)
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @formatjs/icu-messageformat-parser bumped to 3.5.25
+    * @formatjs/intl bumped to 6.2.5
+
 ## [8.1.11](https://github.com/formatjs/formatjs/compare/vue-intl@8.1.10...vue-intl@8.1.11) (2026-12-29)
 
 
