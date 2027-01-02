@@ -10,14 +10,14 @@ permissions:
   contents: read
 
 concurrency:
-  group: darwin-build-main
+  group: darwin-build-${{ github.ref_name }}
   cancel-in-progress: true
 
 jobs:
   darwin-build:
     name: Build all targets (macOS arm64)
     runs-on: macos-26
-    timeout-minutes: 60
+    timeout-minutes: 180
 
     steps:
       - name: Checkout Repository
@@ -27,7 +27,6 @@ jobs:
         uses: bazel-contrib/setup-bazel@0.19.2
         with:
           bazelisk-cache: true
-          disk-cache: darwin-build-main
           repository-cache: true
 
       - name: Build all targets
@@ -43,4 +42,4 @@ jobs:
             )
           fi
 
-          bazel build "${bazel_args[@]}" //...
+          bazel --host_jvm_args=-Xmx3g build "${bazel_args[@]}" //...
