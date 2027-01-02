@@ -410,7 +410,19 @@ fn check_no_camel_case(ctx: &mut LintContext<'_>, ast: &[MessageFormatElement], 
         MessageFormatElement::Argument(a) if has_ascii_uppercase(&a.value) => {
             violations += 1;
         }
+        MessageFormatElement::Number(n) if has_ascii_uppercase(&n.value) => {
+            violations += 1;
+        }
+        MessageFormatElement::Date(d) if has_ascii_uppercase(&d.value) => {
+            violations += 1;
+        }
+        MessageFormatElement::Time(t) if has_ascii_uppercase(&t.value) => {
+            violations += 1;
+        }
         MessageFormatElement::Plural(p) if has_ascii_uppercase(&p.value) => {
+            violations += 1;
+        }
+        MessageFormatElement::Select(s) if has_ascii_uppercase(&s.value) => {
             violations += 1;
         }
         _ => {}
