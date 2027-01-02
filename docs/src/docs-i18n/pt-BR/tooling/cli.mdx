@@ -440,6 +440,8 @@ e com a opção `{pragma: "intl-meta"}`, o parser converte `// @intl-meta projec
 
 Indica se os espaços em branco e as quebras de linha devem ser preservados na saída. Normalmente removemos espaços e quebras de linha consecutivos porque muitas vezes são usados indevidamente para aplicar estilos.
 
+Sem esta opção, as strings concatenadas são unidas antes da remoção dos espaços em branco, portanto `'Hello ' + ' world'` é extraído como `Hello world`. Os IDs gerados se baseiam na mensagem resultante, então defina esta opção com o mesmo valor de `preserveWhitespace` no seu plugin de build.
+
 ### `--flatten`
 
 Indica se os seletores devem ser elevados e o aninhamento das frases reduzido ao máximo. Por exemplo:

@@ -222,7 +222,7 @@ the crate is not published to crates.io.
 - Generated IDs are locale-independent; request-specific `Intl` instances use
   the same descriptor IDs across locale catalogs
 - With `extract --throws`, input metadata and directory traversal errors fail the command instead of producing a partial catalog
-- **Whitespace normalization** (`extractor.rs`): Matches TypeScript CLI behavior exactly, including U+00A0 (non-breaking space) preservation via placeholder technique
+- **Whitespace normalization** (`extractor.rs`): Joins concatenated strings, then collapses Unicode whitespace (including U+00A0) in `defaultMessage`, like the other extractors
 - **ID generation** (`id_generator.rs`): loader-utils style `hash`/`contenthash` interpolation with md5, sha1, and SHA-2 algorithms plus base64/base64url/base62/hex encodings. Hash is computed AFTER flattening (matching TypeScript CLI order)
 - **6 output formatters:** default, simple, crowdin, lokalise, transifex, smartling
 

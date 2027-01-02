@@ -437,6 +437,8 @@ and with option `{pragma: "intl-meta"}`, we'll parse out `// @intl-meta project:
 
 Whether to preserve whitespace and newlines in output. We typically remove consecutive whitespaces and newlines since those often gets abused for styling purposes.
 
+Without this option, concatenated strings are joined before whitespace is removed, so `'Hello ' + ' world'` is extracted as `Hello world`. Generated IDs use the resulting message, so set this option to the same value as `preserveWhitespace` in your build plugin.
+
 ### `--flatten`
 
 Whether to hoist selectors & flatten sentences as much as possible. E.g:

@@ -170,6 +170,8 @@ covers a real read failure with and without an existing output catalog.
 
 Empty string descriptions do not contribute to generated message ID hashes, matching the TypeScript transformer. Keep `description: ""` in extracted catalogs. Regression coverage lives in the Rust ID generator and CLI/unplugin conformance tests.
 
+Extractors join the parts of a concatenated `defaultMessage` before they normalize its whitespace, so repeated whitespace across a `+` collapses like it does in a single literal. Conformance coverage lives in `packages/babel-plugin-formatjs/conformance-tests`.
+
 ## Utility Packages
 
 ### @formatjs/bigdecimal

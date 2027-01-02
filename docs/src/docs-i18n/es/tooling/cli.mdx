@@ -438,6 +438,8 @@ y con la opción `{pragma: "intl-meta"}`, analizaremos `// @intl-meta project:my
 
 Indica si se deben conservar los espacios en blanco y los saltos de línea en la salida. Normalmente eliminamos los espacios en blanco y los saltos de línea consecutivos, ya que a menudo se abusa de ellos con fines de estilo.
 
+Sin esta opción, las cadenas concatenadas se unen antes de eliminar los espacios en blanco, por lo que `'Hello ' + ' world'` se extrae como `Hello world`. Los ID generados se basan en el mensaje resultante, así que asigna a esta opción el mismo valor que a `preserveWhitespace` en tu plugin de compilación.
+
 ### `--flatten`
 
 Indica si se deben elevar los selectores y aplanar las oraciones tanto como sea posible. Por ejemplo:

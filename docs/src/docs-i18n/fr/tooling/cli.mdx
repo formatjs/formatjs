@@ -438,6 +438,8 @@ et avec l'option `{pragma: "intl-meta"}`, nous analyserons `// @intl-meta projec
 
 Indique s'il faut préserver les espaces et les sauts de ligne dans la sortie. Nous supprimons généralement les espaces consécutifs et les sauts de ligne car ils sont souvent utilisés abusivement à des fins de mise en forme.
 
+Sans cette option, les chaînes concaténées sont assemblées avant la suppression des espaces : `'Hello ' + ' world'` est donc extrait sous la forme `Hello world`. Les ID générés reposent sur le message obtenu ; donnez donc à cette option la même valeur qu'à `preserveWhitespace` dans votre plugin de build.
+
 ### `--flatten`
 
 Indique s'il faut remonter les sélecteurs et aplatir les phrases autant que possible. Par exemple :
