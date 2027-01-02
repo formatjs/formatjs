@@ -225,6 +225,158 @@ fn follow_links_flags_control_symlink_traversal() {
     }
 }
 
+#[cfg(unix)]
+#[test]
+fn ignored_folders_are_not_entered() {
+    let directory = tempfile::tempdir().unwrap();
+    let root = directory.path();
+    for package in ["a", "b"] {
+        let folder = root.join("packages").join(package);
+        std::fs::create_dir_all(folder.join("node_modules")).unwrap();
+        std::fs::write(
+            folder.join("app.ts"),
+            format!("intl.formatMessage({{id: '{package}', defaultMessage: 'Hi'}});"),
+        )
+        .unwrap();
+    }
+    // Two packages that depend on each other, the way pnpm links them.
+    for (package, dependency) in [("a", "b"), ("b", "a")] {
+        std::os::unix::fs::symlink(
+            root.join("packages").join(dependency),
+            root.join("packages")
+                .join(package)
+                .join("node_modules")
+                .join(dependency),
+        )
+        .unwrap();
+    }
+
+    let binary = std::fs::canonicalize(std::env::var("FORMATJS_TEST_CLI").unwrap()).unwrap();
+    let run = |ignore: &str| {
+        Command::new(&binary)
+            .args([
+                "extract",
+                "packages/**/*.ts",
+                "--throws",
+                "--ignore",
+                ignore,
+            ])
+            .current_dir(root)
+            .output()
+            .unwrap()
+    };
+    // Entering node_modules ends in a symlink loop, which --throws reports.
+    for ignore in ["**/node_modules/**", "packages/*/node_modules/**"] {
+        let output = run(ignore);
+        assert!(output.status.success(), "{ignore}: {output:?}");
+        let messages: serde_json::Value = serde_json::from_slice(&output.stdout).unwrap();
+        assert_eq!(messages.as_object().unwrap().len(), 2, "{ignore}");
+    }
+    // These patterns leave some files below the folder in, so it is still read.
+    for ignore in ["**/node_modules/**/*.js", "!**/node_modules/**"] {
+        assert!(!run(ignore).status.success(), "{ignore}");
+    }
+}
+
+#[cfg(unix)]
+#[test]
+fn root_ignored_folders_handle_relative_patterns() {
+    let directory = tempfile::tempdir().unwrap();
+    let root = directory.path();
+    std::fs::create_dir_all(root.join("node_modules")).unwrap();
+    std::fs::write(
+        root.join("app.ts"),
+        "intl.formatMessage({id: 'root', defaultMessage: 'Hi'});",
+    )
+    .unwrap();
+    // Symlink loop inside top-level node_modules; entering it causes --throws to fail.
+    std::os::unix::fs::symlink(root, root.join("node_modules").join("loop")).unwrap();
+
+    let binary = std::fs::canonicalize(std::env::var("FORMATJS_TEST_CLI").unwrap()).unwrap();
+    let run = |ignore: &str| {
+        Command::new(&binary)
+            .args(["extract", "**/*.ts", "--throws", "--ignore", ignore])
+            .current_dir(root)
+            .output()
+            .unwrap()
+    };
+
+    for ignore in ["**/node_modules/**", "node_modules/**", "./node_modules/**"] {
+        let output = run(ignore);
+        assert!(output.status.success(), "{ignore}: {output:?}");
+        let messages: serde_json::Value = serde_json::from_slice(&output.stdout).unwrap();
+        assert_eq!(messages.as_object().unwrap().len(), 1, "{ignore}");
+    }
+    for ignore in [
+        "!**/node_modules/**",
+        "**/node_modules/**/*.js",
+        "node_modules/*",
+        "**/*.d.ts",
+    ] {
+        assert!(!run(ignore).status.success(), "{ignore}");
+    }
+}
+
+#[cfg(unix)]
+#[test]
+fn verify_does_not_enter_ignored_folders() {
+    let directory = tempfile::tempdir().unwrap();
+    let root = directory.path();
+
+    // Build a 20-package symlink DAG (p{i}/node_modules/p{j} -> ../../p{j} for i < j).
+    // There are no cycles, so without directory pruning WalkDir visits 2^20 paths.
+    let package_count = 20;
+    for i in 0..package_count {
+        std::fs::create_dir_all(root.join(format!("packages/p{i}/node_modules"))).unwrap();
+    }
+    for i in 0..package_count {
+        for j in (i + 1)..package_count {
+            std::os::unix::fs::symlink(
+                format!("../../p{j}"),
+                root.join(format!("packages/p{i}/node_modules/p{j}")),
+            )
+            .unwrap();
+        }
+    }
+
+    // Invalid JSON inside node_modules must be ignored; real catalogs must be verified.
+    std::fs::create_dir_all(root.join("packages/p0/node_modules/bad")).unwrap();
+    std::fs::write(
+        root.join("packages/p0/node_modules/bad/de.json"),
+        "not valid json",
+    )
+    .unwrap();
+    std::fs::write(root.join("packages/p0/en.json"), r#"{"hello":"Hello"}"#).unwrap();
+    std::fs::write(root.join("packages/p19/fr.json"), r#"{"hello":"Bonjour"}"#).unwrap();
+
+    let binary = std::fs::canonicalize(std::env::var("FORMATJS_TEST_CLI").unwrap()).unwrap();
+    let run_verify = || {
+        Command::new(&binary)
+            .args([
+                "verify",
+                "packages/**/*.json",
+                "--source-locale",
+                "en",
+                "--missing-keys",
+                "--extra-keys",
+                "--structural-equality",
+                "--ignore",
+                "**/node_modules/**",
+            ])
+            .current_dir(root)
+            .output()
+            .unwrap()
+    };
+
+    let output = run_verify();
+    assert!(output.status.success(), "{output:?}");
+
+    // Confirm real translation files were actually read and checked.
+    std::fs::write(root.join("packages/p19/fr.json"), "{}").unwrap();
+    let output = run_verify();
+    assert!(!output.status.success(), "{output:?}");
+}
+
 #[test]
 fn compile_globs_without_a_folder_match_the_current_directory() {
     let directory = tempfile::tempdir().unwrap();

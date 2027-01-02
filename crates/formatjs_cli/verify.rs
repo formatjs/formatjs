@@ -105,6 +105,7 @@ fn expand_translation_files(
         if base_dir.exists() {
             for entry in crate::walk_dir(&base_dir, follow_links)
                 .into_iter()
+                .filter_entry(|entry| !crate::extract::is_ignored_dir(entry, ignore))
                 .filter_map(|e| e.ok())
             {
                 if entry.path().is_file()

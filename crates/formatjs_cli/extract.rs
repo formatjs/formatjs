@@ -596,7 +596,10 @@ fn resolve_files_from_globs(
             }
         }
 
-        for entry in crate::walk_dir(&base_dir, follow_links) {
+        for entry in crate::walk_dir(&base_dir, follow_links)
+            .into_iter()
+            .filter_entry(|entry| !is_ignored_dir(entry, ignore))
+        {
             let entry = match entry {
                 Ok(entry) => entry,
                 Err(error) => {
@@ -639,6 +642,21 @@ fn resolve_files_from_globs(
 /// Check if a path should be ignored
 fn should_ignore(path: &Path, patterns: &[String]) -> bool {
     patterns.iter().any(|p| glob_match_path(p, path))
+}
+
+/// Check if the ignore patterns cover everything below a directory, so that it
+/// doesn't have to be entered.
+///
+/// The packages of a pnpm workspace link to each other in their `node_modules`.
+/// Following those links visits a package once per path that leads to it, which
+/// practically never ends in a large workspace.
+pub(crate) fn is_ignored_dir(entry: &walkdir::DirEntry, patterns: &[String]) -> bool {
+    entry.file_type().is_dir()
+        && patterns
+            .iter()
+            .filter(|pattern| !pattern.starts_with('!'))
+            .filter_map(|pattern| pattern.strip_suffix("/**"))
+            .any(|dir_pattern| glob_match_path(dir_pattern, entry.path()))
 }
 
 /// Check if file has supported extension
@@ -830,4 +848,77 @@ fn extract_pragma(source: &str, pragma: &str) -> BTreeMap<String, String> {
     }
 
     meta
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn find_entry(root: &Path, target: &Path) -> walkdir::DirEntry {
+        walkdir::WalkDir::new(root)
+            .into_iter()
+            .filter_map(|e| e.ok())
+            .find(|e| e.path() == target)
+            .unwrap_or_else(|| panic!("missing entry for {}", target.display()))
+    }
+
+    #[test]
+    fn is_ignored_dir_prunes_only_fully_ignored_directories() {
+        let dir = tempfile::tempdir().unwrap();
+        let root = dir.path();
+
+        let root_nm = root.join("node_modules");
+        let nested_nm = root.join("packages/a/node_modules");
+        let subdir = root.join("a/b");
+        let nm_file = root_nm.join("index.ts");
+
+        fs::create_dir_all(&root_nm).unwrap();
+        fs::create_dir_all(&nested_nm).unwrap();
+        fs::create_dir_all(&subdir).unwrap();
+        fs::write(&nm_file, "").unwrap();
+
+        let root_nm_entry = find_entry(root, &root_nm);
+        let nested_nm_entry = find_entry(root, &nested_nm);
+        let a_entry = find_entry(root, &root.join("a"));
+        let subdir_entry = find_entry(root, &subdir);
+        let nm_file_entry = find_entry(root, &nm_file);
+
+        // `**/node_modules/**` prunes matching directories, never regular files or unrelated dirs.
+        let globstar_nm = vec!["**/node_modules/**".to_string()];
+        assert!(is_ignored_dir(&root_nm_entry, &globstar_nm));
+        assert!(is_ignored_dir(&nested_nm_entry, &globstar_nm));
+        assert!(!is_ignored_dir(&a_entry, &globstar_nm));
+        assert!(!is_ignored_dir(&nm_file_entry, &globstar_nm));
+
+        // Exact directory prefix `.../node_modules/**` prunes only that directory.
+        let exact_nm = vec![format!("{}/node_modules/**", root.display())];
+        assert!(is_ignored_dir(&root_nm_entry, &exact_nm));
+        assert!(!is_ignored_dir(&nested_nm_entry, &exact_nm));
+
+        // Negation patterns must not prune directories.
+        let negated = vec!["!**/node_modules/**".to_string()];
+        assert!(!is_ignored_dir(&root_nm_entry, &negated));
+        assert!(!is_ignored_dir(&nested_nm_entry, &negated));
+
+        // Patterns that only ignore a subset of files or a single level must not over-prune.
+        for pattern in ["**/node_modules/**/*.js", "a/*", "**/a/*", "**/*.d.ts"] {
+            let patterns = vec![pattern.to_string()];
+            assert!(
+                !is_ignored_dir(&root_nm_entry, &patterns),
+                "should not prune root node_modules for {pattern}"
+            );
+            assert!(
+                !is_ignored_dir(&nested_nm_entry, &patterns),
+                "should not prune nested node_modules for {pattern}"
+            );
+            assert!(
+                !is_ignored_dir(&a_entry, &patterns),
+                "should not prune a for {pattern}"
+            );
+            assert!(
+                !is_ignored_dir(&subdir_entry, &patterns),
+                "should not prune a/b for {pattern}"
+            );
+        }
+    }
 }
