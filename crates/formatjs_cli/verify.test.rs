@@ -400,6 +400,43 @@ fn test_check_structural_equality_with_conflicting_types() {
 }
 
 #[test]
+fn test_structural_errors_keep_the_case_of_names() {
+    let locales = HashMap::from([
+        (
+            "en".into(),
+            json!({
+                "checkoutDate": "Ordered on {orderDate, date}",
+                "leadTime": "{maxNumber} of {maxNumber, number}",
+                "total": "{itemNumber} on {orderDate}",
+            }),
+        ),
+        (
+            "fr".into(),
+            json!({
+                "checkoutDate": "Commande du {dateOrder, date}",
+                "leadTime": "{maxNumber} sur {maxNumber, number}",
+                "total": "{itemNumber}",
+            }),
+        ),
+    ]);
+
+    let report = verify_icu_catalogs(&locales, "en", false, false, true).unwrap();
+    let errors: Vec<_> = report.structural_errors["fr"]
+        .iter()
+        .map(|e| e.error.as_str())
+        .collect();
+
+    assert_eq!(
+        errors,
+        [
+            "[checkoutDate] Missing variable orderDate of type date in message",
+            "[leadTime] Variable maxNumber has conflicting types: Argument vs number",
+            "Different number of variables: [itemNumber, orderDate] vs [itemNumber]",
+        ]
+    );
+}
+
+#[test]
 fn test_verify_with_brace_expansion_glob() {
     use tempfile::tempdir;
 
