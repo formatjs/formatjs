@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.2.8](https://github.com/formatjs/formatjs/compare/formatjs_intl_datetimeformat_v1.2.7...formatjs_intl_datetimeformat_v1.2.8) (2027-01-02)
+
+
+### Bug Fixes
+
+* **@formatjs/intl-datetimeformat:** keep the requested date widths in ranges with a time ([#8704](https://github.com/formatjs/formatjs/issues/8704)) ([b21faea](https://github.com/formatjs/formatjs/commit/b21faeae1156e079eaa3046ce34f2f951efad57a))
+
 ## [1.2.7](https://github.com/formatjs/formatjs/compare/formatjs_intl_datetimeformat_v1.2.6...formatjs_intl_datetimeformat_v1.2.7) (2026-12-29)
 
 

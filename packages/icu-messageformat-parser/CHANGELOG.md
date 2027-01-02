@@ -3,6 +3,15 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [3.5.25](https://github.com/formatjs/formatjs/compare/@formatjs/icu-messageformat-parser@3.5.24...@formatjs/icu-messageformat-parser@3.5.25) (2027-01-02)
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @formatjs/icu-skeleton-parser bumped to 2.2.1
+
 ## [3.5.24](https://github.com/formatjs/formatjs/compare/@formatjs/icu-messageformat-parser@3.5.23...@formatjs/icu-messageformat-parser@3.5.24) (2026-12-29)
 
 

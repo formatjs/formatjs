@@ -3,6 +3,22 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [13.0.14](https://github.com/formatjs/formatjs/compare/babel-plugin-formatjs@13.0.13...babel-plugin-formatjs@13.0.14) (2027-01-02)
+
+
+### Bug Fixes
+
+* **formatjs_cli:** normalize whitespace in concatenated messages ([#8737](https://github.com/formatjs/formatjs/issues/8737)) ([e6f58d3](https://github.com/formatjs/formatjs/commit/e6f58d3f34ce52feeb4c69802c6b6ec377156045))
+* standardize object description ID generation across extractors ([#8735](https://github.com/formatjs/formatjs/issues/8735)) ([73479f9](https://github.com/formatjs/formatjs/commit/73479f91a1454dde9b5432736955682ac15b110a))
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @formatjs/icu-messageformat-parser bumped to 3.5.25
+    * @formatjs/ts-transformer bumped to 6.0.1
+
 ## [13.0.13](https://github.com/formatjs/formatjs/compare/babel-plugin-formatjs@13.0.12...babel-plugin-formatjs@13.0.13) (2026-12-29)
 
 

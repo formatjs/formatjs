@@ -1,5 +1,40 @@
 # Changelog
 
+## [2.1.0](https://github.com/formatjs/formatjs/compare/formatjs_cli_v2.0.0...formatjs_cli_v2.1.0) (2027-01-02)
+
+
+### Features
+
+* **@formatjs/cli:** compile catalogs in batch against a source catalog ([#8706](https://github.com/formatjs/formatjs/issues/8706)) ([415acd7](https://github.com/formatjs/formatjs/commit/415acd718b5c0a8344a3378da8f8f905784bd096))
+
+
+### Bug Fixes
+
+* **@formatjs/cli:** keep the other messages of a file when one can't be flattened ([#8726](https://github.com/formatjs/formatjs/issues/8726)) ([e6319d7](https://github.com/formatjs/formatjs/commit/e6319d777409dc297be4c2938a89a593ed56140b))
+* **@formatjs/icu-skeleton-parser:** keep the hour of j skeletons in precompiled messages ([#8718](https://github.com/formatjs/formatjs/issues/8718)) ([e6d0932](https://github.com/formatjs/formatjs/commit/e6d09322fdafdfb2901fe0b4489997b1b5530551))
+* **formatjs_cli:** don't enter ignored folders in extract and verify ([#8747](https://github.com/formatjs/formatjs/issues/8747)) ([e517d42](https://github.com/formatjs/formatjs/commit/e517d42e7f6dafb77419b003a63f289a7f3ed484))
+* **formatjs_cli:** keep the case of variable names in verify errors ([#8741](https://github.com/formatjs/formatjs/issues/8741)) ([cd5350d](https://github.com/formatjs/formatjs/commit/cd5350d4461556153c405aa87d0d2ef05a4504cf))
+* **formatjs_cli:** match globs without a folder in compile ([#8721](https://github.com/formatjs/formatjs/issues/8721)) ([42671db](https://github.com/formatjs/formatjs/commit/42671db750d41051b62496665659c9feeb05f04b))
+* **formatjs_cli:** normalize whitespace in concatenated messages ([#8737](https://github.com/formatjs/formatjs/issues/8737)) ([e6f58d3](https://github.com/formatjs/formatjs/commit/e6f58d3f34ce52feeb4c69802c6b6ec377156045))
+* **formatjs_cli:** read Vue and Svelte scripts up to their closing tag ([#8714](https://github.com/formatjs/formatjs/issues/8714)) ([d86ea3b](https://github.com/formatjs/formatjs/commit/d86ea3bae47ae4e68a015eb6c0d757c034ce0d82))
+* **formatjs_cli:** report conflicting variable types in verify instead of aborting ([#8720](https://github.com/formatjs/formatjs/issues/8720)) ([e3eda02](https://github.com/formatjs/formatjs/commit/e3eda02dd97c786d965c8d106edd15a307da6565))
+* make bazel test //... pass on macOS ([#8730](https://github.com/formatjs/formatjs/issues/8730)) ([dc594b1](https://github.com/formatjs/formatjs/commit/dc594b115b14e1aec8377e54b9a171a5a44b2ec4))
+* standardize object description ID generation across extractors ([#8735](https://github.com/formatjs/formatjs/issues/8735)) ([73479f9](https://github.com/formatjs/formatjs/commit/73479f91a1454dde9b5432736955682ac15b110a))
+
+
+### Performance Improvements
+
+* **@formatjs/unplugin:** run the source transform in native code ([#8708](https://github.com/formatjs/formatjs/issues/8708)) ([2918172](https://github.com/formatjs/formatjs/commit/2918172bdf95db83da3c5f7bbb972f3ad9a6da26))
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * formatjs_icu_messageformat_parser bumped from 2.0.3 to 2.0.4
+    * formatjs_icu_skeleton_parser bumped from 0.2.0 to 0.2.1
+    * formatjs_linter bumped from 1.0.0 to 1.0.1
+
 ## [2.0.0](https://github.com/formatjs/formatjs/compare/formatjs_cli_v1.20.2...formatjs_cli_v2.0.0) (2026-12-29)
 
 

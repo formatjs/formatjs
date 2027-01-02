@@ -3,6 +3,27 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [7.1.0](https://github.com/formatjs/formatjs/compare/@formatjs/cli@7.0.0...@formatjs/cli@7.1.0) (2027-01-02)
+
+
+### Features
+
+* **@formatjs/cli:** compile catalogs in batch against a source catalog ([#8706](https://github.com/formatjs/formatjs/issues/8706)) ([415acd7](https://github.com/formatjs/formatjs/commit/415acd718b5c0a8344a3378da8f8f905784bd096))
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * optionalDependencies
+    * @formatjs/cli-native-darwin-arm64 bumped to 1.1.57
+    * @formatjs/cli-native-darwin-x64 bumped to 1.1.25
+    * @formatjs/cli-native-linux-arm64 bumped to 1.2.57
+    * @formatjs/cli-native-linux-arm64-musl bumped to 1.1.9
+    * @formatjs/cli-native-linux-x64 bumped to 1.1.57
+    * @formatjs/cli-native-linux-x64-musl bumped to 1.1.9
+    * @formatjs/cli-native-win32-arm64 bumped to 1.1.25
+    * @formatjs/cli-native-win32-x64 bumped to 1.1.58
+
 ## [7.0.0](https://github.com/formatjs/formatjs/compare/@formatjs/cli@6.24.8...@formatjs/cli@7.0.0) (2026-12-29)
 
 

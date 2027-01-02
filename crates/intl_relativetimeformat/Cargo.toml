@@ -1,6 +1,6 @@
 [package]
 name = "formatjs_intl_relativetimeformat"
-version = "0.2.8"
+version = "0.2.9"
 edition = "2024"
 authors = ["FormatJS Team", "Long Ho <holevietlong@gmail.com>"]
 description = "ECMA-402 RelativeTimeFormat with on-demand CLDR locale data"

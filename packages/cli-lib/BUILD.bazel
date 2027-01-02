@@ -148,7 +148,7 @@ formatjs_library(
     tsconfig = packages_tsconfig(ESNEXT_TSCONFIG),
     tsconfig_types = ["node"],
     type = "module",
-    version = "11.0.0",  # x-release-please-version
+    version = "11.1.0",  # x-release-please-version
     visibility = ["//visibility:public"],
     exports = {
         ".": "./index.js",

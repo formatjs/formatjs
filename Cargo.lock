@@ -577,7 +577,7 @@ version = "0.2.0"
 
 [[package]]
 name = "formatjs_cli"
-version = "2.0.0"
+version = "2.1.0"
 dependencies = [
  "anyhow",
  "base64",
@@ -626,7 +626,7 @@ dependencies = [
 
 [[package]]
 name = "formatjs_icu_messageformat"
-version = "0.4.0"
+version = "0.4.1"
 dependencies = [
  "fixed_decimal",
  "formatjs_icu_messageformat_parser",
@@ -639,7 +639,7 @@ dependencies = [
 
 [[package]]
 name = "formatjs_icu_messageformat_parser"
-version = "2.0.3"
+version = "2.0.4"
 dependencies = [
  "criterion",
  "formatjs_icu_skeleton_parser",
@@ -662,7 +662,7 @@ dependencies = [
 
 [[package]]
 name = "formatjs_icu_skeleton_parser"
-version = "0.2.0"
+version = "0.2.1"
 dependencies = [
  "once_cell",
  "regex",
@@ -672,7 +672,7 @@ dependencies = [
 
 [[package]]
 name = "formatjs_intl"
-version = "2.3.0"
+version = "2.3.1"
 dependencies = [
  "formatjs_icu_messageformat",
  "formatjs_intl_macros",
@@ -722,7 +722,7 @@ dependencies = [
 
 [[package]]
 name = "formatjs_intl_datetimeformat"
-version = "1.2.7"
+version = "1.2.8"
 dependencies = [
  "formatjs_intl_data",
  "formatjs_intl_getcanonicallocales",
@@ -736,7 +736,7 @@ dependencies = [
 
 [[package]]
 name = "formatjs_intl_datetimeformat_calendars"
-version = "1.0.10"
+version = "1.0.11"
 dependencies = [
  "formatjs_intl_datetimeformat",
  "miniz_oxide",
@@ -777,7 +777,7 @@ dependencies = [
 
 [[package]]
 name = "formatjs_intl_hermes"
-version = "0.5.8"
+version = "0.5.9"
 dependencies = [
  "formatjs_intl_collator",
  "formatjs_intl_datetimeformat",
@@ -826,7 +826,7 @@ dependencies = [
 
 [[package]]
 name = "formatjs_intl_macros"
-version = "1.1.5"
+version = "1.1.6"
 dependencies = [
  "base64",
  "formatjs_icu_messageformat_parser",
@@ -863,7 +863,7 @@ dependencies = [
 
 [[package]]
 name = "formatjs_intl_relativetimeformat"
-version = "0.2.8"
+version = "0.2.9"
 dependencies = [
  "formatjs_intl_data",
  "formatjs_intl_getcanonicallocales",
@@ -877,7 +877,7 @@ dependencies = [
 
 [[package]]
 name = "formatjs_intl_segmenter"
-version = "1.0.5"
+version = "1.0.6"
 dependencies = [
  "formatjs_intl_getcanonicallocales",
  "formatjs_intl_locale",
@@ -903,7 +903,7 @@ version = "0.2.0"
 
 [[package]]
 name = "formatjs_linter"
-version = "1.0.0"
+version = "1.0.1"
 dependencies = [
  "anyhow",
  "base64",
@@ -937,7 +937,7 @@ dependencies = [
 
 [[package]]
 name = "formatjs_temporal"
-version = "2.0.10"
+version = "2.0.11"
 dependencies = [
  "formatjs_intl_datetimeformat_calendars",
  "miniz_oxide",

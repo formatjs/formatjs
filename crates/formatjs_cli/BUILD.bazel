@@ -11,7 +11,7 @@ load(
     "release_binary_windows_x64",
 )
 
-FORMATJS_CLI_VERSION = "2.0.0"  # x-release-please-version
+FORMATJS_CLI_VERSION = "2.1.0"  # x-release-please-version
 
 exports_files(
     [

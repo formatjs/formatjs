@@ -1,5 +1,15 @@
 # Changelog
 
+## [0.4.1](https://github.com/formatjs/formatjs/compare/formatjs_icu_messageformat_v0.4.0...formatjs_icu_messageformat_v0.4.1) (2027-01-02)
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * formatjs_icu_messageformat_parser bumped from 2.0.3 to 2.0.4
+    * formatjs_icu_skeleton_parser bumped from 0.2.0 to 0.2.1
+
 ## [0.4.0](https://github.com/formatjs/formatjs/compare/formatjs_icu_messageformat_v0.3.4...formatjs_icu_messageformat_v0.4.0) (2026-12-29)
 
 

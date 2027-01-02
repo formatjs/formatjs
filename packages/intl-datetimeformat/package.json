@@ -1,6 +1,6 @@
 {
   "name": "@formatjs/intl-datetimeformat",
-  "version": "9.0.2",
+  "version": "9.0.3",
   "description": "Intl.DateTimeFormat polyfill",
   "keywords": [
     "datetimeformat",

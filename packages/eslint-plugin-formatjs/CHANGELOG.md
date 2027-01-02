@@ -3,6 +3,24 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [8.6.3](https://github.com/formatjs/formatjs/compare/eslint-plugin-formatjs@8.6.2...eslint-plugin-formatjs@8.6.3) (2027-01-02)
+
+
+### Bug Fixes
+
+* **eslint-plugin-formatjs:** check every kind of argument in no-camel-case ([#8739](https://github.com/formatjs/formatjs/issues/8739)) ([df30bb6](https://github.com/formatjs/formatjs/commit/df30bb6ba1eb0ccf62f3824e7c7060d257d27ee1))
+* **eslint-plugin-formatjs:** don't write # inside a nested select when autofixing ([#8707](https://github.com/formatjs/formatjs/issues/8707)) ([8499de4](https://github.com/formatjs/formatjs/commit/8499de497b12213f1f6d5bcd27d491ee1dc7a5ef))
+* **eslint-plugin-formatjs:** follow the shared settings in every rule ([#8713](https://github.com/formatjs/formatjs/issues/8713)) ([b686b8c](https://github.com/formatjs/formatjs/commit/b686b8ccdc102db3ac8d34f4e9b6e5d5ba1a3d37))
+* **eslint-plugin-formatjs:** report literal strings in JSX fragments ([#8738](https://github.com/formatjs/formatjs/issues/8738)) ([5b9bd61](https://github.com/formatjs/formatjs/commit/5b9bd616d0288648df9706bbee523f2af949437b))
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @formatjs/icu-messageformat-parser bumped to 3.5.25
+    * @formatjs/ts-transformer bumped to 6.0.1
+
 ## [8.6.2](https://github.com/formatjs/formatjs/compare/eslint-plugin-formatjs@8.6.1...eslint-plugin-formatjs@8.6.2) (2026-12-29)
 
 

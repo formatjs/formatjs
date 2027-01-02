@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.2.9](https://github.com/formatjs/formatjs/compare/formatjs_intl_relativetimeformat_v0.2.8...formatjs_intl_relativetimeformat_v0.2.9) (2027-01-02)
+
+
+### Bug Fixes
+
+* **intl_segmenter,intl_relativetimeformat:** declare the Cargo dependencies used by published crates ([#8709](https://github.com/formatjs/formatjs/issues/8709)) ([9f53b4a](https://github.com/formatjs/formatjs/commit/9f53b4a59b8054284a41557eeb44b83ae1132c47))
+
 ## [0.2.8](https://github.com/formatjs/formatjs/compare/formatjs_intl_relativetimeformat_v0.2.7...formatjs_intl_relativetimeformat_v0.2.8) (2026-12-29)
 
 

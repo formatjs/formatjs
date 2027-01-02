@@ -1,5 +1,22 @@
 # Changelog
 
+## [1.0.1](https://github.com/formatjs/formatjs/compare/formatjs_linter_v1.0.0...formatjs_linter_v1.0.1) (2027-01-02)
+
+
+### Bug Fixes
+
+* **eslint-plugin-formatjs:** check every kind of argument in no-camel-case ([#8739](https://github.com/formatjs/formatjs/issues/8739)) ([df30bb6](https://github.com/formatjs/formatjs/commit/df30bb6ba1eb0ccf62f3824e7c7060d257d27ee1))
+* **eslint-plugin-formatjs:** don't write # inside a nested select when autofixing ([#8707](https://github.com/formatjs/formatjs/issues/8707)) ([8499de4](https://github.com/formatjs/formatjs/commit/8499de497b12213f1f6d5bcd27d491ee1dc7a5ef))
+* **eslint-plugin-formatjs:** report literal strings in JSX fragments ([#8738](https://github.com/formatjs/formatjs/issues/8738)) ([5b9bd61](https://github.com/formatjs/formatjs/commit/5b9bd616d0288648df9706bbee523f2af949437b))
+* standardize object description ID generation across extractors ([#8735](https://github.com/formatjs/formatjs/issues/8735)) ([73479f9](https://github.com/formatjs/formatjs/commit/73479f91a1454dde9b5432736955682ac15b110a))
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * formatjs_icu_messageformat_parser bumped from 2.0.3 to 2.0.4
+
 ## [1.0.0](https://github.com/formatjs/formatjs/compare/formatjs_linter_v0.8.1...formatjs_linter_v1.0.0) (2026-12-29)
 
 

@@ -1,5 +1,20 @@
 # Changelog
 
+## [2.3.1](https://github.com/formatjs/formatjs/compare/formatjs_intl_v2.3.0...formatjs_intl_v2.3.1) (2027-01-02)
+
+
+### Bug Fixes
+
+* **@formatjs/intl:** fall back when a compiled message is empty ([#8703](https://github.com/formatjs/formatjs/issues/8703)) ([44cfb84](https://github.com/formatjs/formatjs/commit/44cfb845d223f84add1f04f0f98d331070881ba1))
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * formatjs_icu_messageformat bumped from 0.4.0 to 0.4.1
+    * formatjs_intl_macros bumped from 1.1.5 to 1.1.6
+
 ## [2.3.0](https://github.com/formatjs/formatjs/compare/formatjs_intl_v2.2.4...formatjs_intl_v2.3.0) (2026-12-29)
 
 

@@ -3,6 +3,20 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [1.8.3](https://github.com/formatjs/formatjs/compare/@formatjs/editor@1.8.2...@formatjs/editor@1.8.3) (2027-01-02)
+
+
+### Bug Fixes
+
+* make bazel test //... pass on macOS ([#8730](https://github.com/formatjs/formatjs/issues/8730)) ([dc594b1](https://github.com/formatjs/formatjs/commit/dc594b115b14e1aec8377e54b9a171a5a44b2ec4))
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @formatjs/icu-messageformat-parser bumped to 3.5.25
+
 ## [1.8.2](https://github.com/formatjs/formatjs/compare/@formatjs/editor@1.8.1...@formatjs/editor@1.8.2) (2026-12-29)
 
 
