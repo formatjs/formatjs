@@ -388,6 +388,16 @@ impl<'a> Visit<'a> for FormatJsVisitor<'a> {
             .ctx
             .config
             .rules
+            .no_literal_string_in_jsx
+            .severity
+            .is_enabled()
+        {
+            descriptor_literal::check_no_literal_string_in_jsx_fragment(&mut self.ctx, frag);
+        }
+        if self
+            .ctx
+            .config
+            .rules
             .no_hardcoded_currency
             .severity
             .is_enabled()

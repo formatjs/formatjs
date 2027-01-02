@@ -176,6 +176,17 @@ ruleTester.run(name, rule, {
   ],
   invalid: [
     {
+      code: "<>{'test'}</>",
+      errors: [{messageId: 'noLiteralStringInJsx'}],
+    },
+    {
+      code: "<div><>{a ? 'yes' : 'no'}</></div>",
+      errors: [
+        {messageId: 'noLiteralStringInJsx'},
+        {messageId: 'noLiteralStringInJsx'},
+      ],
+    },
+    {
       code: '<h1>Test</h1>',
       errors: [{messageId: 'noLiteralStringInJsx'}],
     },
